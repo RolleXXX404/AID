@@ -1,0 +1,14 @@
+UTC 2026-12-28T18:35:44Z
+AID Language 245df7efeb2b2ec60da4e8689de014c262ad2307, clean local clone
+$ python3 -B verification/live_control.py ../aid-core --rust
+aid-core 029271e23f08f4e0363bcae946bce5f2f9e3bf10 (Git archive)
+PASS typed live SQ/CQ: 14 postconditions, 64/32-byte records, reviewed AArch64 code
+$ cargo aidctl build --release --level a0
+$ cargo aidctl run --release --level a0 --cpu cortex-a53 --smp 1 --timeout 300
+@aid:user name=init text="AID Language IPC OK 262144"
+@aid:user name=init text="AID live FAIL n=1 CQ tag"
+@aid:user name=init text="ПРОВАЛ: AID live SQ/CQ"
+@aid:init exit=1
+@aid:done status=init-failed code=1
+PASS negative live control: only the expected tag failed, cleanup confirmed
+UTC 2026-12-28T18:38:38Z, exit 0
