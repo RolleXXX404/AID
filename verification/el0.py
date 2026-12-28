@@ -147,7 +147,7 @@ def run_matrix(core: Path, obj: Path, env: dict, cpus=MATRIX, *, uefi=False, liv
     print(f'PASS unchanged abi, boot, kernel, tools/aidctl and user/sys: {original}', flush=True)
 
 
-def boot_installed(core: Path, obj: Path, env: dict, runs, live, *, rollover=False):
+def boot_installed(core: Path, obj: Path, env: dict, runs, live, *, rollover=False, extra_check=None):
     """Boot an already installed probe. Keep results with seeded cursors distinct."""
     if not runs or (rollover and not live):
         raise ValueError('missing QEMU profile or rollover client')
@@ -187,6 +187,8 @@ def boot_installed(core: Path, obj: Path, env: dict, runs, live, *, rollover=Fal
             kind = 'ROLLOVER' if rollover else 'LIVE'
             print(f'PASS {kind} {boot} {profile.level} {smp} vCPU: sq={count} cq={count} '
                   f'wake={wakes} rings=0 polls=0 user_leaked=0', flush=True)
+        if extra_check is not None:
+            extra_check(report, profile, smp)
         kind = 'SEEDED EL0' if rollover else 'EL0'
         print(f'PASS {kind} {boot} {profile.level} {profile.granule} {smp} vCPU: '
               f'{MARKER}, init passed={passed}, exit=0, done=ok', flush=True)

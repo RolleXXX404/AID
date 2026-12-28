@@ -133,6 +133,10 @@ impl Client {
     }
 
     fn offer(&mut self, handle: u64, mask: u64, mode: u32) -> Check<u32> {
+        self.offer_tag(tag(self.tail), handle, mask, mode)
+    }
+
+    fn offer_tag(&mut self, user_data: u64, handle: u64, mask: u64, mode: u32) -> Check<u32> {
         let at = self.write_offset()?;
         if at == 0 {
             self.full += 1;
@@ -152,7 +156,7 @@ impl Client {
                 row.cast(),
                 self.word(ring::SQ_TAIL).as_ptr(),
                 next,
-                tag(self.tail),
+                user_data,
                 handle,
                 mask,
                 mode,
@@ -516,7 +520,12 @@ impl Client {
     }
 }
 
-fn run_one(n: u32, log: u64, clock: u64, proc_h: u64, ctl: u64, online: u64) -> Check {
+fn with_ring(
+    n: u32,
+    proc_h: u64,
+    ctl: u64,
+    exercise: impl FnOnce(&mut Client, u64, u32) -> Check,
+) -> Check {
     // Reuse the temporary VA of init's completed ring_poll_test. Never replace a mapping.
     let base = vm::MAP_BASE + (9 << 30);
     let bytes = (ring::bytes(n) as u64).next_multiple_of(vm::ALIGN);
@@ -560,6 +569,25 @@ fn run_one(n: u32, log: u64, clock: u64, proc_h: u64, ctl: u64, online: u64) -> 
     };
     let result = (|| {
         ensure(handle != 0 && notify != 0, "RING_CREATE/NOTIFY_CREATE")?;
+        exercise(&mut client, notify, start)
+    })();
+
+    // Try all cleanup operations even after a failed assertion or poll setup.
+    let mut clean = !client.polled || client.set_poll(ctl, ANY_CORE).is_ok();
+    if handle != 0 {
+        clean &= ok(super::close(handle));
+    }
+    if notify != 0 {
+        clean &= ok(super::close(notify));
+    }
+    clean &= ok(super::aspace_unmap(proc_h, base, bytes));
+    clean &= ok(super::close(mo));
+    result?;
+    ensure(clean, "ring cleanup")
+}
+
+fn run_one(n: u32, log: u64, clock: u64, proc_h: u64, ctl: u64, online: u64) -> Check {
+    with_ring(n, proc_h, ctl, |client, notify, start| {
         client.direct(notify, clock)?;
         if n == 8 {
             let other = new_handle(call1(sys::NOTIFY_CREATE, 0));
@@ -578,22 +606,13 @@ fn run_one(n: u32, log: u64, clock: u64, proc_h: u64, ctl: u64, online: u64) -> 
             client.cancelled == 2 && client.retained == 4 + u32::from(n == 8) && client.full == 2,
             "path counts",
         )?;
-        client.empty()
-    })();
+        client.empty()?;
+        log_counts(client, log, start)
+    })
+}
 
-    // Try all cleanup operations even after a failed assertion or poll setup.
-    let mut clean = !client.polled || client.set_poll(ctl, ANY_CORE).is_ok();
-    if handle != 0 {
-        clean &= ok(super::close(handle));
-    }
-    if notify != 0 {
-        clean &= ok(super::close(notify));
-    }
-    clean &= ok(super::aspace_unmap(proc_h, base, bytes));
-    clean &= ok(super::close(mo));
-    result?;
-    ensure(clean, "ring cleanup")?;
-
+fn log_counts(client: &Client, log: u64, start: u32) -> Check {
+    let n = client.n;
     #[cfg(aid_modular)]
     if n == 8 {
         ensure(

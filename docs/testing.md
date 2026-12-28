@@ -95,6 +95,15 @@ python3 -B verification/research/ipc_model.py ../aid-core-current --rust \
 
 [Правила модели](ipc-model.md) включают два положительных сценария и шесть обязательных отказов. Проверка не входит в стандартную сборку. При исчерпании бюджета возвращается код 2.
 
+Для [проверки шести порядков и двухпоточной гонки](ipc-model.md#исполнение-на-aid-core-в-qemu) в отдельном ядре выполните
+
+```bash
+python3 -B verification/research/test_protocol_guest.py -v
+python3 -B verification/research/protocol_guest.py ../aid-core-current --rust --smp 1 2 4 8 12 --uefi
+```
+
+Это дополнительные гостевые программы. В стандартной матрице эти обмены не участвуют.
+
 ## Полная проверка
 
 [Подготовьте клон AID Core и инструменты](aid-core.md#подготовка). Если Rust установлен с помощью rustup, цели добавляются так
