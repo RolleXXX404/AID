@@ -1,0 +1,19 @@
+// The caller checks the domain and the 24-byte memory interval in wasm32.
+const FLAGS_MAX: u32 = 255;
+enum Channel: u32 { Sync = 7; Async = 9; }
+error Decision: u32 { Ok = 0; TooLong = 1; Reserved = 2; WrongChannel = 3; }
+struct Packet { channel: Channel; length: u64; flags: u32; }
+
+proc inspect_packet(p: Packet, limit: u64, channel: Channel) -> Decision
+    uses [read(p)]
+    ensures [
+        p.length > limit => result == Decision.TooLong,
+        p.length <= limit && p.flags > FLAGS_MAX => result == Decision.Reserved,
+        p.length <= limit && p.flags <= FLAGS_MAX && p.channel != channel => result == Decision.WrongChannel,
+        p.length <= limit && p.flags <= FLAGS_MAX && p.channel == channel => result == Decision.Ok
+    ] {
+    guard p.length <= limit else { return Decision.TooLong; }
+    guard p.flags <= FLAGS_MAX else { return Decision.Reserved; }
+    guard p.channel == channel else { return Decision.WrongChannel; }
+    return Decision.Ok;
+}

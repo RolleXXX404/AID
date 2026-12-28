@@ -13,7 +13,7 @@ from verification.native import compile_examples, include_headers
 from verification.access import build_access
 from verification.records import compile_records
 from verification.aid_core import build_object, example_ir
-from verification.wasm import WIRE_SCRIPT
+from verification.wasm import WIRE_SCRIPT, RECORD_SCRIPT, record_ir
 from aidllvm import emit
 from audit import closed
 
@@ -94,6 +94,13 @@ def main():
                             obj, '-o', module], check=True, timeout=30)
             script = WIRE_SCRIPT.replace('O2', f'O{opt}')
             subprocess.run(['node', '-e', script], input=module.read_bytes(), check=True, timeout=60)
+        ir = record_ir(args.rust)
+        for opt in (0, 2):
+            obj.write_bytes(emit(ir, 'wasm32', 'obj', opt))
+            subprocess.run(['wasm-ld','--no-entry','--export=inspect_packet','--export-memory',
+                            obj,'-o',module], check=True, timeout=30)
+            script = RECORD_SCRIPT.replace('O2', f'O{opt}')
+            subprocess.run(['node','-e',script],input=module.read_bytes(),check=True,timeout=60)
 
 
 if __name__ == '__main__':

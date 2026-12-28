@@ -462,3 +462,33 @@ fn diagnostic_span_notes_and_spelling_are_public() {
             .is_none()
     );
 }
+
+#[test]
+fn keep_going_collects_independent_errors_only() {
+    let source = "proc a(q:slot<u32,1>)->u32 uses[publish(q) on 0]{publish q->0;}
+                  proc good()->u32 uses[]{return 1;}
+                  proc underflow()->u32 uses[]{return 0-1;}
+                  proc a()->u32 uses[]{return 0;}";
+    let errors = aidc::check_all(source, Target::Aarch64).err().unwrap();
+    let codes: Vec<_> = errors.iter().map(|e| (e.code, e.line)).collect();
+    assert_eq!(codes, [("E32", 1), ("E16", 3), ("E11", 4)]);
+    assert_eq!(errors[2].notes[0].line, 1);
+    let broken = aidc::check_all("proc f(", Target::Aarch64).err().unwrap();
+    assert_eq!(broken.len(), 1);
+    assert_eq!(broken[0].code, "E02");
+    let good = aidc::check_all(IPC, Target::Aarch64).unwrap();
+    assert_eq!(good.llvm_ir(), FROZEN);
+}
+
+#[test]
+fn nested_block_and_expression_budgets_are_independent() {
+    let depth = 115;
+    let src = format!(
+        "proc f(x:u32)->u32 uses[]{{{}return {}x{};{}}}",
+        "guard x!=0 else {".repeat(depth),
+        "(".repeat(depth),
+        ")".repeat(depth),
+        "}return x;".repeat(depth)
+    );
+    compile(&src, Target::Aarch64).unwrap();
+}

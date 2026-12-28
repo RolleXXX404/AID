@@ -80,7 +80,7 @@ def main(args):
         step('verification/access.py', *frontend)
         step('verification/native.py', *frontend)
         step('verification/records.py', *frontend, timeout=180)
-        step('verification/wasm.py')
+        step('verification/wasm.py', *frontend)
         step('verification/objects.py')
         step('verification/doccheck.py')
         if args.cross:

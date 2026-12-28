@@ -207,6 +207,42 @@ def rust(*args, expected=0, env=None, source=''):
     return p.stderr if expected else p.stdout
 
 
+def check_diagnostics(with_rust):
+    source = ROOT / 'verification/broken_protocol.aid'
+    compilers = [[sys.executable, '-B', ROOT / 'aidc.py']]
+    if with_rust:
+        compilers.append([RUST])
+    expected = [
+        (8, 5, 12, 'E32', None),
+        (14, 12, 16, 'E55', None),
+        (19, 5, 11, 'E61', None),
+        (22, 56, 58, 'E72', 'false'),
+        (27, 20, 22, 'E72', 'undefined'),
+    ]
+    for cmd in compilers:
+        p = subprocess.run(
+            [*cmd, 'check', source, '--keep-going', '--diagnostic-format=json'],
+            text=True,
+            capture_output=True,
+            timeout=45,
+        )
+        require(p.returncode == 1 and not p.stdout, 'partial output from a failed module')
+        items = json.loads(p.stderr)
+        positions = [
+            (x['line'], x['column'], x['end_column'], x['code'], x.get('counterexample', {}).get('cause'))
+            for x in items
+        ]
+        require(positions == expected, f'diagnostic drift: {positions}')
+        require(all(item['help'] and item['notes'] for item in items), 'incomplete protocol diagnostic')
+        result = items[-2]['counterexample']
+        require(int(result['result']) == (int(result['inputs']['x']) + 1) % (1 << 32), 'wrong wrap witness')
+        require(
+            items[-1]['counterexample']['actions'] == [dict(action='cancel', resource='q')],
+            'lost cancelled output witness',
+        )
+    print(f'PASS --keep-going: five protocol errors and two counterexamples in {len(compilers)} CLI(s)')
+
+
 def check_rust_cli():
     relay = (CONTRACTS / 'relay.aid').read_text(encoding='ascii')
     wrong = relay.replace('stage output.count = next;', 'stage output.count = 0;')
@@ -270,6 +306,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--rust', action='store_true')
     args = parser.parse_args()
+    check_diagnostics(args.rust)
     corpus = Corpus()
     counts = Counter()
     for source, expected in cases():
@@ -298,8 +335,11 @@ def main():
             for source in token_changes(path.read_text(encoding='ascii'), ('', '0', '@', 'x')):
                 mutations.add(source)
         require(mutations.codes['OK'] and mutations.codes['E72'], 'missing mutation coverage')
-        print(f'Contract token mutations: {len(mutations.cases)}, including {mutations.codes["E72"]} E72',flush=True)
-        for profile in ('debug','release'):
+        print(
+            f'Contract token mutations: {len(mutations.cases)}, including {mutations.codes["E72"]} E72',
+            flush=True,
+        )
+        for profile in ('debug', 'release'):
             mutations.compare(OUT / profile / 'examples/check_corpus')
     solver = z3_api()
     for path in sorted(CONTRACTS.glob('*.aid')):

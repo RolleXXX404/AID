@@ -45,8 +45,23 @@ pub struct Module<'s> {
 }
 
 pub fn compile(source: &str, target: Target) -> Result<Module<'_>> {
-    let program = parser::parse(source)?;
-    let widths = check::verify(&program, target)?;
+    compile_inner(source, target, false)
+        .map_err(|mut items| Box::new(items.pop().expect("nonempty diagnostics")))
+}
+
+/// Check independent procedures in source order. Parse errors stop the pass.
+/// A partially checked module is never returned, even in this mode.
+pub fn check_all(source: &str, target: Target) -> std::result::Result<Module<'_>, Vec<Diagnostic>> {
+    compile_inner(source, target, true)
+}
+
+fn compile_inner(
+    source: &str,
+    target: Target,
+    keep_going: bool,
+) -> std::result::Result<Module<'_>, Vec<Diagnostic>> {
+    let program = parser::parse(source).map_err(|error| vec![*error])?;
+    let widths = check::verify(&program, target, keep_going)?;
     Ok(Module {
         program,
         widths,

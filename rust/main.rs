@@ -6,13 +6,13 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use aidc::{Target, compile, explain};
+use aidc::{Target, check_all, compile, explain};
 
 const HELP: &str = "aidc-rs (experimental AID Language front end)
 Usage: aidc-rs <check|raw|prove> FILE [--target aarch64|riscv64|x86_64|wasm32] [-o FILE]
               [--diagnostic-format text|json] [--no-guard-fusion]
        aidc-rs explain ERROR_CODE
-  check   Validate the source and print its procedure names
+  check   Validate the source and print its procedure names [--keep-going]
   raw     Emit textual IR before the LLVM optimization pipeline
   prove   Check contracts and print a summary [--proc NAME] [--format json|smt2]
 Use - as FILE to read standard input. The default target is aarch64.";
@@ -27,6 +27,7 @@ enum Action {
 struct Options {
     action: Action,
     json_diagnostics: bool,
+    keep_going: bool,
     smt2: bool,
     proc: Option<String>,
     fuse_guards: bool,
@@ -67,11 +68,13 @@ fn options() -> Result<Option<Options>, String> {
     let mut output = None;
     let mut fuse_guards = true;
     let mut json_diagnostics = false;
+    let mut keep_going = false;
     let mut smt2 = false;
     let mut proc = None;
     let mut target = Target::Aarch64;
     while let Some(arg) = args.next() {
         match arg.to_str() {
+            Some("--keep-going") if action == Action::Check => keep_going = true,
             Some(s) if s == "--diagnostic-format" || s.starts_with("--diagnostic-format=") => {
                 let value = s
                     .strip_prefix("--diagnostic-format=")
@@ -123,6 +126,7 @@ fn options() -> Result<Option<Options>, String> {
     Ok(Some(Options {
         action,
         json_diagnostics,
+        keep_going,
         smt2,
         proc,
         fuse_guards,
@@ -159,7 +163,7 @@ fn execute(options: Options) -> Result<(), String> {
     }
     .map_err(|e| format!("{path}: {e}"))?;
     let text = text.replace("\r\n", "\n").replace('\r', "\n");
-    let diagnostics = |e: Box<aidc::Diagnostic>| {
+    let diagnostics = |e: &aidc::Diagnostic| {
         let name = path.to_string();
         if options.json_diagnostics {
             e.json(&name)
@@ -167,7 +171,18 @@ fn execute(options: Options) -> Result<(), String> {
             e.text(&name, &text)
         }
     };
-    let module = compile(&text, options.target).map_err(diagnostics)?;
+    let module = if options.keep_going {
+        check_all(&text, options.target).map_err(|errors| {
+            let items = errors.iter().map(diagnostics).collect::<Vec<_>>();
+            if options.json_diagnostics {
+                format!("[{}]", items.join(", "))
+            } else {
+                items.join("\n\n")
+            }
+        })?
+    } else {
+        compile(&text, options.target).map_err(|e| diagnostics(&e))?
+    };
     let result = if options.action == Action::Raw {
         if options.fuse_guards {
             module.llvm_ir()
@@ -189,7 +204,7 @@ fn execute(options: Options) -> Result<(), String> {
             }
             module
                 .postconditions_smt2()
-                .map_err(diagnostics)?
+                .map_err(|e| diagnostics(&e))?
                 .into_iter()
                 .find_map(|(name, query)| selected(name).then_some(query))
                 .ok_or("no matching postcondition query")?

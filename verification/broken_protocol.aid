@@ -1,0 +1,29 @@
+// One diagnostic per procedure. The valid identity is deliberately between errors.
+record Header { tag: u64; flags: u32; }
+error Send: u32 { Ok = 0; Refused = 1; }
+enum Kind: u32 { Data = 0; }
+
+proc missing(q: slot<Header>) -> Send uses [publish(q) on Send.Ok] {
+    stage q.tag = 7;
+    publish q -> Send.Ok;
+}
+
+proc identity(x: u32) -> u32 uses [] { return x; }
+
+proc wrong_domain() -> Send uses [] {
+    return Kind.Data;
+}
+
+proc reversed(a: slot<u32,1>, b: slot<u32,1>) -> Send
+    uses [publish(a) on Send.Ok, publish(b) on Send.Ok] ordered [a,b] {
+    finish [cancel b, cancel a] -> Send.Refused;
+}
+
+proc off_by_one(x: u32) -> u32 uses [] ensures [result == x] {
+    return x +% 1;
+}
+
+proc cancelled_field(q: slot<Header>) -> Send uses [publish(q) on Send.Ok]
+    ensures [q.tag == 0] {
+    cancel q -> Send.Refused;
+}

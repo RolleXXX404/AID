@@ -6,7 +6,7 @@ from flow import Block, Branch, Checked, Compute, Finish, Graph, Jump, Phi, Ref,
 from aidopt import fuse_guards as optimize_prefix
 from flowcheck import verify_graph, verify_guard_fusion
 from lower import emit_ir
-from syntax import Constant, Domain, Note, Parser, Procedure, Record, Token, Wire
+from syntax import AidError, Constant, Domain, Note, Parser, Procedure, Record, Token, Wire
 
 
 @dataclass(frozen=True)
@@ -500,24 +500,59 @@ class Checker:
         return None
 
 
-def compile_source(source: str, target: str = 'aarch64', *, fuse_guards: bool = True) -> Module:
+class ModuleErrors(ValueError):
+    """Only independent, fully parsed procedures can contribute multiple errors."""
+    def __init__(self, errors):
+        self.errors = tuple(errors)
+        super().__init__('\n'.join(map(str, self.errors)))
+
+
+def compile_source(source: str, target: str = 'aarch64', *, fuse_guards: bool = True,
+                   keep_going: bool = False) -> Module:
     if type(fuse_guards) is not bool:
         raise ValueError('fuse_guards must be a boolean')
+    if type(keep_going) is not bool:
+        raise ValueError('keep_going must be a boolean')
     if target not in ('aarch64', 'riscv64', 'x86_64', 'wasm32'):
         raise ValueError(f'unknown target {target!r}')
     procs, widths, graphs = {}, {}, {}
-    parser = Parser(source)
-    for p in parser.module():
-        if p.name.s in procs:
-            p.name.fail('E11', 'duplicate procedure')
-        procs[p.name.s] = p
-        graph = Checker(p, widths, target).function()
-        verify_graph(p, graph, target)
-        if fuse_guards:
-            candidate = optimize_prefix(p, graph)
-            if candidate is not graph:
-                verify_guard_fusion(p, graph, candidate, target)
-                graph = candidate
-        graphs[p.name.s] = graph
+    parser = None
+    try:
+        parser = Parser(source)
+        procedures = parser.module()
+    except RecursionError:
+        where = parser.cur if parser else Token('<eof>',1,1)
+        error = AidError(where,'E90','source nesting exceeds Python stack limit')
+        raise ModuleErrors([error]) if keep_going else error
+    except AidError as error:
+        if keep_going:
+            raise ModuleErrors([error]) from error
+        raise
+    errors = []
+    for p in procedures:
+        try:
+            if p.name.s in procs:
+                p.name.fail('E11', 'duplicate procedure',
+                            notes=[Note(procs[p.name.s].name,'first declaration')])
+            procs[p.name.s] = p
+            graph = Checker(p, widths, target).function()
+            verify_graph(p, graph, target)
+            if fuse_guards:
+                candidate = optimize_prefix(p, graph)
+                if candidate is not graph:
+                    verify_guard_fusion(p, graph, candidate, target)
+                    graph = candidate
+            graphs[p.name.s] = graph
+        except AidError as error:
+            if not keep_going:
+                raise
+            errors.append(error)
+        except RecursionError:
+            error = AidError(p.name,'E90','expression nesting exceeds Python stack limit')
+            if not keep_going:
+                raise error
+            errors.append(error)
+    if errors:
+        raise ModuleErrors(errors)
     return Module(procs, widths, parser.wires, graphs, target,
                   parser.constants, parser.domains, parser.records)

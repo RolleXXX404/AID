@@ -5,7 +5,7 @@ from pathlib import Path
 import json
 import sys
 from abi import interface
-from check import compile_source
+from check import ModuleErrors, compile_source
 from aidllvm import TARGETS, emit
 from model import run
 from flow import render
@@ -31,7 +31,11 @@ def main():
     parser.add_argument('--reviewed', action='store_true', help='require an exact reviewed O2 ELF build, implies --closed')
     parser.add_argument('--diagnostic-format', choices=('text', 'json'), default='text',
                         help='format for source diagnostics on stderr')
+    parser.add_argument('--keep-going', action='store_true',
+                        help='check independent procedures after an error, one diagnostic per procedure')
     args = parser.parse_args()
+    if args.keep_going and args.action != 'check':
+        parser.error('--keep-going requires check')
     if args.action == 'explain':
         code = str(args.source)
         if code not in HELP or args.out or args.format or args.proc or args.bind or args.closed or args.reviewed:
@@ -82,7 +86,7 @@ def main():
             else:
                 sys.stdout.buffer.write(data.encode())
             return
-        m = compile_source(source, args.target, fuse_guards=args.fuse_guards)
+        m = compile_source(source, args.target, fuse_guards=args.fuse_guards, keep_going=args.keep_going)
         if args.action == 'build':
             from bundle import build
             report = build(m, original, args.out, args.O, args.closed, reviewed=args.reviewed)
@@ -129,6 +133,9 @@ def main():
             args.out.write_bytes(data)
         else:
             sys.stdout.buffer.write(data)
+    except ModuleErrors as exc:
+        items = [diagnostic(args.source,source,e,args.diagnostic_format) for e in exc.errors]
+        sys.exit('['+', '.join(items)+']' if args.diagnostic_format=='json' else '\n\n'.join(items))
     except AidError as exc:
         sys.exit(diagnostic(args.source, source, exc, args.diagnostic_format))
     except RecursionError:

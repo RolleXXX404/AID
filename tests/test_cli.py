@@ -196,3 +196,53 @@ class ProtocolDiagnosticTests(unittest.TestCase):
         self.assertEqual(set(HELP),used)
         self.assertEqual(invoke('explain','E72').stdout,'E72 '+HELP['E72']+'\n')
         self.assertEqual(invoke('explain','E99').returncode,2)
+
+
+class CollectDiagnosticTests(unittest.TestCase):
+    BAD = '''proc a(q:slot<u32,2>)->u32 uses[publish(q) on 0] {
+    stage q[0]=42;
+    publish q -> 0;
+}
+proc good(x:u32)->u32 uses[] {return x;}
+proc underflow()->u32 uses[] {return 1 - 2;}
+proc a()->u32 uses[] {return 0;}
+'''
+
+    def test_collection_does_not_create_partial_module(self):
+        from check import ModuleErrors
+        with self.assertRaises(ModuleErrors) as group:
+            compile_source(self.BAD, keep_going=True)
+        self.assertEqual([(e.code,e.token.line) for e in group.exception.errors],
+                         [('E32',3),('E16',6),('E11',7)])
+        self.assertEqual(group.exception.errors[-1].notes[0].token.line,1)
+        with self.assertRaises(AidError) as err:
+            compile_source(self.BAD)
+        self.assertEqual(err.exception.code,'E32')
+        with self.assertRaisesRegex(ValueError,'keep_going'):
+            compile_source(self.BAD,keep_going=1)
+
+    def test_json_is_always_a_list_and_the_previous_output_survives(self):
+        with tempfile.TemporaryDirectory() as work:
+            path = Path(work)/'many.aid'
+            out = Path(work)/'names'
+            out.write_text('keep')
+            for source, expected in [(self.BAD,['E32','E16','E11']),
+                                     ('@',['E01']),('proc f() -> u32 uses[]{',['E02'])]:
+                path.write_text(source)
+                result = invoke('check',path,'--keep-going','--diagnostic-format=json','-o',out)
+                self.assertEqual((result.returncode,result.stdout),(1,''))
+                self.assertEqual([x['code'] for x in json.loads(result.stderr)],expected)
+                self.assertEqual(out.read_text(),'keep')
+            path.write_text(self.BAD)
+            result = invoke('check',path,'--keep-going')
+            self.assertTrue(result.stderr.index('E32') < result.stderr.index('E16') < result.stderr.index('E11'))
+            self.assertEqual(invoke('raw',path,'--keep-going').returncode,2)
+            path.write_text('proc a()->u32 uses[]{return 0;} proc b()->u32 uses[]{return 1;}')
+            self.assertEqual(invoke('check',path,'--keep-going').stdout,'OK: a, b\n')
+
+    def test_deep_input_has_a_structured_diagnostic(self):
+        depth=sys.getrecursionlimit()+100
+        source='proc f()->u32 uses[]{return '+ '('*depth + '1' + ')'*depth + ';}'
+        with self.assertRaises(AidError) as err:
+            compile_source(source)
+        self.assertEqual(err.exception.code,'E90')

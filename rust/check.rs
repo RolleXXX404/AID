@@ -83,13 +83,28 @@ struct Checker<'a, 's> {
     domains: &'a [Domain<'s>],
 }
 
-pub fn verify(program: &Program<'_>, target: Target) -> Result<Vec<u8>> {
-    let mut names = BTreeSet::new();
+pub fn verify(
+    program: &Program<'_>,
+    target: Target,
+    keep_going: bool,
+) -> std::result::Result<Vec<u8>, Vec<crate::Diagnostic>> {
+    let mut names = BTreeMap::new();
+    let mut errors = Vec::new();
     let mut widths = vec![0; program.exprs.len()];
     for proc in &program.procs {
-        if !names.insert(proc.name.text) {
-            return Err(proc.name.error("E11", "duplicate procedure"));
+        if let Some(first) = names.get(proc.name.text) {
+            errors.push(
+                *proc
+                    .name
+                    .error("E11", "duplicate procedure")
+                    .note(*first, "first declaration"),
+            );
+            if !keep_going {
+                break;
+            }
+            continue;
         }
+        names.insert(proc.name.text, proc.name);
         let mut checker = Checker {
             params: &proc.params,
             nodes: &program.exprs,
@@ -103,10 +118,21 @@ pub fn verify(program: &Program<'_>, target: Target) -> Result<Vec<u8>> {
             domains: &program.domains,
             records: &program.records,
         };
-        checker.procedure(proc, target)?;
-        crate::post::verify(program, proc, &widths)?;
+        let checked = checker
+            .procedure(proc, target)
+            .and_then(|_| crate::post::verify(program, proc, &widths));
+        if let Err(error) = checked {
+            errors.push(*error);
+            if !keep_going {
+                break;
+            }
+        }
     }
-    Ok(widths)
+    if errors.is_empty() {
+        Ok(widths)
+    } else {
+        Err(errors)
+    }
 }
 
 fn comparison(op: &str) -> bool {
