@@ -22,22 +22,27 @@ def native_target():
     return machine
 
 
+def compile_examples(work, target, opt):
+    inputs = sorted((ROOT / "examples").glob("*.aid"))
+    if not inputs:
+        raise SystemExit("Missing examples/*.aid")
+    objects = []
+    for source in inputs:
+        ir = compile_source(source.read_text(encoding="utf-8"), target).ir
+        obj = Path(work) / (source.stem + ".o")
+        obj.write_bytes(emit(ir, target, "obj", opt))
+        objects.append(obj)
+    return objects
+
+
 def main():
     target = native_target()
     cc = shutil.which("cc")
     if not cc:
         raise SystemExit("A C11 compiler (cc), libc headers and pthread are required.")
-    inputs = sorted((ROOT / "examples").glob("*.aid"))
-    if not inputs:
-        raise SystemExit("Missing examples/*.aid")
     for opt in (0, 2):
         with tempfile.TemporaryDirectory(prefix="aid-native-") as work:
-            objects = []
-            for source in inputs:
-                ir = compile_source(source.read_text(encoding="utf-8"), target).ir
-                obj = Path(work) / (source.stem + ".o")
-                obj.write_bytes(emit(ir, target, "obj", opt))
-                objects.append(obj)
+            objects = compile_examples(work, target, opt)
             binary = Path(work) / "native"
             subprocess.run([cc, "-std=c11", "-Wall", "-Wextra", "-Werror", "-pthread",
                             f"-O{opt}", HERE / "native.c", *objects, "-o", binary],

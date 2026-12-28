@@ -1,12 +1,28 @@
-/* Independent reference tests for the emitted x86_64 and AArch64 objects on Linux. */
+/* Same C11 cases for native Linux and freestanding QEMU userspace. */
+#include <stdatomic.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#ifdef AID_FREESTANDING
+extern _Noreturn void finish(int);
+extern void *memset(void *, int, size_t);
+extern void *memcpy(void *, const void *, size_t);
+extern int memcmp(const void *, const void *, size_t);
+#define CHECK(x) do { if (!(x)) finish(1 + __LINE__ % 254); } while (0)
+#define REPORT(...) ((void)0)
+#else
 #include <inttypes.h>
 #include <pthread.h>
 #include <sched.h>
-#include <stdatomic.h>
-#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#define REPORT printf
+#define CHECK(x) do { if (!(x)) { \
+    fprintf(stderr, "FAIL %s:%d %s\n", __FILE__, __LINE__, #x); \
+    abort(); \
+} } while (0)
+#endif
 
 typedef _Atomic uint32_t signal32;
 _Static_assert(sizeof(signal32) == 4 && _Alignof(signal32) >= 4, "signal ABI");
@@ -19,10 +35,6 @@ extern uint32_t post_signal(uint64_t *, signal32 *, uint32_t, uint64_t, uint64_t
 extern uint64_t ring_bytes(uint64_t);
 
 #define LEN(a) (sizeof(a) / sizeof((a)[0]))
-#define CHECK(x) do { if (!(x)) { \
-    fprintf(stderr, "FAIL %s:%d %s\n", __FILE__, __LINE__, #x); \
-    abort(); \
-} } while (0)
 
 static void test_ipc(void) {
     /* Encode legal packages by total occupied registers and cap count.
@@ -45,18 +57,22 @@ static void test_ipc(void) {
         for (size_t j = 0; j < LEN(outside); j++) {
             uint64_t x8 = (c << 16) | outside[j];
             uint64_t got = ipc_extra(x8);
+#ifdef AID_FREESTANDING
+            if (got != table[c]) finish(42);
+#else
             if (got != table[c]) {
                 fprintf(stderr, "x8=%016" PRIx64 " expected=%" PRIu64 " got=%" PRIu64 "\n",
                         x8, table[c], got);
                 abort();
             }
+#endif
         }
         if (table[c] == UINT64_MAX) invalid++;
         else if (table[c]) extended++;
         else plain++;
     }
     CHECK(plain == 30 && extended == 7680 && invalid == 57826);
-    printf("  PASS ipc_extra: 65536 x 4 = 262144 calls (per set %u short, %u extended, %u invalid)\n",
+    REPORT("  PASS ipc_extra: 65536 x 4 = 262144 calls (per set %u short, %u extended, %u invalid)\n",
            plain, extended, invalid);
 }
 
@@ -86,7 +102,7 @@ static void test_scalars(void) {
             CHECK(byte_count(a, b) == (a && b > UINT64_MAX / a ? 0 : a * b));
         }
     }
-    printf("  PASS ring_bytes=%zu peek=%zu distance=%zu byte_count=%zu\n",
+    REPORT("  PASS ring_bytes=%zu peek=%zu distance=%zu byte_count=%zu\n",
            LEN(sizes) + LEN(edges), LEN(words) + LEN(edges),
            LEN(edges) * LEN(edges), LEN(edges) * LEN(edges));
 }
@@ -114,10 +130,12 @@ static void test_row(void) {
             }
             CHECK(memcmp(lanes, expected, sizeof lanes) == 0);
         }
-    printf("  PASS post_signal: published=%u cancelled=%u, neighboring rows unchanged\n",
+    CHECK(published == 216 && cancelled == 108);
+    REPORT("  PASS post_signal: published=%u cancelled=%u, neighboring rows unchanged\n",
            published, cancelled);
 }
 
+#ifndef AID_FREESTANDING
 /* The reader acknowledges each observed message before the producer reuses the row.
    The counter wraps once. A process timeout is enforced by native.py. */
 enum { N = 50000 };
@@ -152,13 +170,16 @@ static void test_handoff(void) {
         atomic_store_explicit(&ack, start + i, memory_order_release);
     }
     CHECK(pthread_join(writer, NULL) == 0);
-    printf("  PASS two threads: %d handoffs, one u32 wrap\n", N);
+    REPORT("  PASS two threads: %d handoffs, one u32 wrap\n", N);
 }
+#endif
 
 int main(void) {
     test_ipc();
     test_scalars();
     test_row();
+#ifndef AID_FREESTANDING
     test_handoff();
+#endif
     return 0;
 }

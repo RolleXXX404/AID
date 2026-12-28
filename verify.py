@@ -30,6 +30,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--aid-core', type=Path, help='also compare against a local aid-core Git checkout')
     parser.add_argument('--qemu', action='store_true', help='also boot the AArch64 EL0 probe in AID Core')
+    parser.add_argument('--cross', action='store_true', help='also run ELF tests with QEMU user-mode')
     args = parser.parse_args()
     if args.qemu and not args.aid_core:
         parser.error('--qemu requires --aid-core PATH')
@@ -48,6 +49,8 @@ if __name__ == '__main__':
         step('verification/wasm.py')
         step('verification/objects.py')
         step('verification/doccheck.py')
+        if args.cross:
+            step('verification/cross.py', timeout=600)
         if args.aid_core is not None:
             options = ['--qemu'] if args.qemu else []
             step('verification/aid_core.py', str(args.aid_core.resolve()), *options,
