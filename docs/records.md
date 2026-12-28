@@ -64,6 +64,7 @@ python3 -B aidc.py run examples/protocol/dispatch.aid --proc dispatch \
 ```bash
 python3 -B -m unittest discover -s tests -p test_records.py
 python3 -B verification/records.py
+python3 -B verification/record_layouts.py
 python3 -B verify.py --rust --cross
 ```
 
