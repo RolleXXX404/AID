@@ -1,0 +1,23 @@
+// One already reserved AID Rings SQE. Mode 0 signals, mode 1 waits.
+// The common continuation publishes one row. Both cancellations keep the ticket.
+proc post_notify(q: slot<u64, 8>, tag: u64, handle: u64, mask: u64, mode: u32)
+    -> u32 uses [publish(q) on 0] {
+    stage q[1] = tag;
+    guard handle <= 0xffff_ffff else { cancel q -> 1; }
+
+    if mode == 0 {
+        stage q[0] = 28;
+        stage q[3] = mask;
+    } else {
+        guard mode == 1 else { cancel q -> 2; }
+        stage q[3] = 0;
+        stage q[0] = 29;
+    }
+
+    stage q[2] = handle;
+    stage q[4] = 0;
+    stage q[5] = 0;
+    stage q[6] = 0;
+    stage q[7] = 0;
+    publish q -> 0;
+}

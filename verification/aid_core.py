@@ -25,6 +25,9 @@ from verification.native import native_target
 REVISION = '029271e23f08f4e0363bcae946bce5f2f9e3bf10'
 CONTRACTS = {
     'ipc': {'ipc_extra': (64, [('int', 64, 1)])},
+    'notify': {
+        'post_notify': (32, [('slot', 64, 8)] + [('int', 64, 1)] * 3 + [('int', 32, 1)]),
+    },
     'queue': {
         'sq_space': (32, [('signal', 32, 1), ('int', 32, 1), ('int', 32, 1)]),
         'cq_space': (32, [('signal', 32, 1), ('int', 32, 1), ('int', 32, 1)]),

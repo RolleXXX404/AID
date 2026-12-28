@@ -36,6 +36,22 @@ class Stage:
 
 
 @dataclass(frozen=True)
+class Phi:
+    """Choose one staged scalar on entry. The slot itself is never an SSA value."""
+    token: Token
+    slot: str
+    index: int
+    result: Ref
+    incoming: tuple[tuple[str, Ref], ...]
+
+
+@dataclass(frozen=True)
+class Jump:
+    token: Token
+    target: str
+
+
+@dataclass(frozen=True)
 class Branch:
     token: Token
     condition: Ref
@@ -65,8 +81,8 @@ class Finish:
 @dataclass(frozen=True)
 class Block:
     label: str
-    instructions: tuple[Compute | Stage, ...]
-    end: Branch | Checked | Finish
+    instructions: tuple[Phi | Compute | Stage, ...]
+    end: Branch | Checked | Jump | Finish
 
 
 @dataclass(frozen=True)
@@ -93,6 +109,11 @@ def render(proc, graph: Graph) -> str:
         return f'{name.s}:{base}'
 
     def operation(inst):
+        if isinstance(inst, Phi):
+            inputs = ', '.join(f'{label}: {value(v)}' for label, v in inst.incoming)
+            return f'{value(inst.result)} = phi {inst.slot}[{inst.index}] ({inputs})'
+        if isinstance(inst, Jump):
+            return f'jump {inst.target}'
         if isinstance(inst, Stage):
             return f'stage {inst.slot}[{inst.index}] = {value(inst.value)}'
         if isinstance(inst, Compute):

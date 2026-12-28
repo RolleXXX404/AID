@@ -32,6 +32,7 @@ extern uint64_t peek(const uint64_t *, uint64_t);
 extern uint32_t distance(const signal32 *, uint32_t);
 extern uint64_t byte_count(uint64_t, uint64_t);
 extern uint32_t post_signal(uint64_t *, signal32 *, uint32_t, uint64_t, uint64_t, uint64_t);
+extern uint32_t post_notify(uint64_t *, signal32 *, uint32_t, uint64_t, uint64_t, uint64_t, uint32_t);
 extern uint64_t ring_bytes(uint64_t);
 extern uint32_t sq_space(const signal32 *, uint32_t, uint32_t);
 extern uint32_t cq_space(const signal32 *, uint32_t, uint32_t);
@@ -141,6 +142,41 @@ static void test_row(void) {
            published, cancelled);
 }
 
+/* Both arms stage two different scalars. No path may publish twice. */
+static void test_join(void) {
+    unsigned signals = 0, waits = 0, cancelled = 0;
+    const uint32_t modes[] = {0, 1, 2, UINT32_MAX};
+    for (size_t i = 0; i < LEN(edges); ++i) {
+        for (size_t j = 0; j < LEN(edges); ++j) {
+            for (size_t k = 0; k < LEN(modes); ++k) {
+                uint64_t handle = edges[i], mask = edges[j], tag = handle ^ ~mask;
+                uint32_t mode = modes[k];
+                uint32_t before = (uint32_t)mask, next = before + 1u;
+                signal32 tail = before;
+                _Alignas(64) uint64_t rows[24];
+                uint64_t expected[24];
+                for (size_t n = 0; n < LEN(rows); ++n)
+                    rows[n] = expected[n] = UINT64_C(0xa5a5a5a500000000) + n;
+                uint32_t result = post_notify(rows + 8, &tail, next, tag, handle, mask, mode);
+                if (handle > UINT32_MAX || mode > 1) {
+                    CHECK(result == (handle > UINT32_MAX ? 1u : 2u));
+                    CHECK(atomic_load(&tail) == before);
+                    ++cancelled;
+                } else {
+                    uint64_t row[8] = {28 + mode, tag, handle, mode ? 0 : mask, 0, 0, 0, 0};
+                    memcpy(expected + 8, row, sizeof row);
+                    CHECK(result == 0 && atomic_load(&tail) == next);
+                    if (mode) ++waits; else ++signals;
+                }
+                CHECK(memcmp(rows, expected, sizeof rows) == 0);
+            }
+        }
+    }
+    CHECK(signals == 216 && waits == 216 && cancelled == 864);
+    REPORT("  PASS post_notify: %u SIGNAL, %u WAIT, %u local cancellations\n",
+           signals, waits, cancelled);
+}
+
 static void test_queue(void) {
     unsigned valid = 0, positions = 0;
     for (uint32_t n = 0; n <= 512; ++n) {
@@ -224,6 +260,7 @@ int main(void) {
     test_ipc();
     test_scalars();
     test_row();
+    test_join();
     test_queue();
 #ifndef AID_FREESTANDING
     test_handoff();

@@ -46,6 +46,15 @@ def check_guides():
             'wire schema drift')
     require(run(compile_source(pair), 'endpoints', [0xdeadbeef])['result'] == 0xde0000ef,
             'wrong Pair example result')
+    route, = snippets('joins.md', 'aid')
+    joined = compile_source(route)
+    require(joined.ir.count('phi i64') == 1, 'expected a joined field')
+    for mode in (0, 1, 2):
+        slot = dict(row=[9, 9], tail=42, next=43)
+        out = run(joined, 'route', [slot, 111, mode])
+        expected = slot if mode == 2 else dict(row=[28 + mode, 111], tail=43, next=43)
+        require(out['slots']['q'] == expected and out['result'] == (2 if mode == 2 else 0),
+                'wrong joined example result')
     module = compile_source((ROOT / 'examples/memory.aid').read_text(encoding='utf-8'))
     text = render(module.procs['byte_count'], module.graphs['byte_count'])
     require(snippets('compiler.md', 'text') == [text + '\n'], 'flow example drift')
@@ -58,7 +67,7 @@ def check_guides():
         require(actual == json.loads(snippets('compiler.md', 'json')[0]), 'JSON diagnostic drift')
     else:
         raise ValueError('negative example accepted')
-    print(f'PASS {links} local documentation links, wire, flow and JSON examples')
+    print(f'PASS {links} local documentation links, wire, CFG, flow and JSON examples')
 
 
 def main():

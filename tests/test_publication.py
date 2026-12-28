@@ -86,3 +86,23 @@ class PublicationTests(unittest.TestCase):
         code[1] = 'ldp x10, x11, [x3, #24]'
         with self.assertRaisesRegex(ValueError, 'completion read'):
             check_paths('post_completion', code)
+
+
+class NotifyPublicationTests(unittest.TestCase):
+    def test_joined_notify_machine_paths(self):
+        for opt in range(4):
+            with self.subTest(opt=opt):
+                self.assertEqual(check_paths('post_notify', code('notify','post_notify',opt)),
+                                 80 if opt == 0 else 0)
+
+    def test_wait_must_clear_mask(self):
+        program = code('notify','post_notify',2)
+        program[program.index('mov x5, xzr')] = 'mov x5, x5'
+        with self.assertRaisesRegex(ValueError, 'wrong value in word 3'):
+            check_paths('post_notify',program)
+
+    def test_bad_mode_must_cancel(self):
+        program = code('notify','post_notify',2)
+        program[program.index('mov w0, #2')] = 'mov w0, #0'
+        with self.assertRaisesRegex(ValueError, 'incorrect return status'):
+            check_paths('post_notify',program)

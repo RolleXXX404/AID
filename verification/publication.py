@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Check external writes on all paths of two freshly compiled AArch64 functions.
+"""Check external writes on all paths of freshly compiled AArch64 functions.
 
 The recognizer knows just the instructions used by these leaf functions. Values
-retain their input identity. The only permitted decision is on handle[63:32].
+retain their input identity. Decisions cover handle[63:32] and modes 0, 1 or other.
 """
 from __future__ import annotations
 
@@ -47,9 +47,12 @@ MEMORY = re.compile(
 
 
 class PathState:
-    def __init__(self, completion, fits):
+    def __init__(self, completion, fits, mode=None):
         self.completion = completion
         self.fits = fits
+        self.mode = mode
+        self.status = 1 if not fits else (2 if mode == 2 else 0)
+        self.equal = None
         # The upper half of the 32-bit next argument is intentionally unknown.
         self.regs = {'x0': 'row', 'x1': 'tail', 'w2': 'next', 'xzr': 0, 'wzr': 0}
         if completion:
@@ -58,6 +61,10 @@ class PathState:
         else:
             self.regs.update(x3='tag', x4='handle', x5='mask')
             self.expected = [28, 'tag', 'handle', 'mask', 0, 0, 0, 0]
+            if mode is not None:
+                self.regs['w6'] = 'mode'
+                if mode == 1:
+                    self.expected[0], self.expected[3] = 29, 0
         self.depth = self.frame = 0
         self.stack = {}
         self.reads = []
@@ -103,7 +110,7 @@ class PathState:
             self.assign(reg, f'word{offset // 8}')
         elif pointer == 'row':
             require(op in ('str', 'stp') and size == 8, 'invalid row access')
-            require(self.fits, 'row write on cancellation')
+            require(self.status == 0, 'row write on cancellation')
             index = offset // size
             require(index < len(self.expected) and index not in self.writes, 'extra row write')
             require(self.read(reg) == self.expected[index], f'wrong value in word {index}')
@@ -111,7 +118,7 @@ class PathState:
         else:
             require(pointer == 'tail' and op == 'stlr' and size == 4 and offset == 0,
                     'tail must be a release store of u32')
-            require(self.fits and len(self.writes) == len(self.expected), 'early or invalid release')
+            require(self.status == 0 and len(self.writes) == len(self.expected), 'early or invalid release')
             require(self.read(reg) == 'next', 'tail must receive the next ticket')
             self.released = True
 
@@ -124,8 +131,8 @@ class PathState:
             delta = 4
             if inst == 'ret':
                 require(self.depth == 0, 'unbalanced stack on return')
-                require(self.read('w0') == int(not self.fits), 'incorrect return status')
-                require(self.released == self.fits, 'missing or unexpected release')
+                require(self.read('w0') == self.status, 'incorrect return status')
+                require(self.released == (self.status == 0), 'missing or unexpected release')
                 require(sorted(self.reads) == ([0, 1, 2, 3] if self.completion else []),
                         'unexpected source reads')
                 return
@@ -142,7 +149,7 @@ class PathState:
                 src = m[2]
                 if src.startswith('#'):
                     value = int(src[1:])
-                    require(value in (0, 1, 28), 'unexpected immediate')
+                    require(value in (0, 1, 2, 28, 29), 'unexpected immediate')
                 else:
                     require(src[0] == m[1][0], 'mixed move widths')
                     value = self.read(src)
@@ -150,10 +157,21 @@ class PathState:
             elif m := re.fullmatch(r'lsr (x(?:[0-9]|1[0-7])), (x[0-9]+), #32', inst):
                 require(self.read(m[2]) == 'handle', 'unexpected handle test')
                 self.assign(m[1], 'upper_handle')
-            elif m := re.fullmatch(r'(cbz|cbnz) (x[0-9]+), #(-?[0-9]+)', inst):
-                require(self.read(m[2]) == 'upper_handle', 'unmodeled branch condition')
-                if (m[1] == 'cbz') == self.fits:
+            elif m := re.fullmatch(r'(cbz|cbnz) ([wx][0-9]+), #(-?[0-9]+)', inst):
+                test = self.read(m[2])
+                require(test in ('upper_handle', 'mode'), 'unmodeled branch condition')
+                zero = self.fits if test == 'upper_handle' else self.mode == 0
+                if (m[1] == 'cbz') == zero:
                     delta = int(m[3])
+            elif m := re.fullmatch(r'(?:cmp|subs (w(?:[0-9]|1[0-7])),) (w[0-9]+), #1', inst):
+                require(self.read(m[2]) == 'mode', 'unexpected mode comparison')
+                self.equal = self.mode == 1
+                if m[1]:
+                    self.assign(m[1], 'mode_minus_one')
+            elif m := re.fullmatch(r'b\.(eq|ne) #(-?[0-9]+)', inst):
+                require(self.equal is not None, 'branch without a known comparison')
+                if (m[1] == 'eq') == self.equal:
+                    delta = int(m[2])
             elif m := re.fullmatch(r'b #(-?[0-9]+)', inst):
                 delta = int(m[1])
             elif m := MEMORY.fullmatch(inst):
@@ -171,11 +189,13 @@ class PathState:
 
 
 def check_paths(name, code):
-    require(name in ('post_signal', 'post_completion'), 'unsupported ABI')
-    completion = name == 'post_completion'
-    paths = [PathState(completion, True)]
-    if not completion:
-        paths.append(PathState(False, False))
+    require(name in ('post_signal', 'post_completion', 'post_notify'), 'unsupported ABI')
+    if name == 'post_completion':
+        paths = [PathState(True, True)]
+    else:
+        # 2 denotes the entire class of u32 values distinct from both 0 and 1.
+        modes = (0, 1, 2) if name == 'post_notify' else (None,)
+        paths = [PathState(False, fits, mode) for fits in (True, False) for mode in modes]
     for path in paths:
         path.execute(code)
     require(set.union(*(p.visited for p in paths)) == set(range(len(code))), 'unexamined instruction')
@@ -186,7 +206,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--rust', action='store_true', help='use the checked Rust front end')
     args = parser.parse_args()
-    for module, name in [('ring', 'post_signal'), ('queue', 'post_completion')]:
+    for module, name in [('ring', 'post_signal'), ('queue', 'post_completion'),
+                         ('notify', 'post_notify')]:
         ir = example_ir(module, 'aarch64', rust=args.rust)
         for opt in range(4):
             obj = emit(ir, 'aarch64', 'obj', opt)

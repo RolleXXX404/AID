@@ -2,7 +2,7 @@
 from __future__ import annotations
 from dataclasses import dataclass, replace
 
-from flow import Block, Branch, Checked, Compute, Finish, Graph, Ref, Stage
+from flow import Block, Branch, Checked, Compute, Finish, Graph, Jump, Phi, Ref, Stage
 from flowcheck import verify_graph
 from lower import emit_ir
 from syntax import Note, Parser, Procedure, Token, Wire
@@ -31,7 +31,7 @@ def top(ref):
 @dataclass
 class State:
     names: dict[str, Value]
-    pending: dict[int, Token]
+    pending: dict[int, tuple[Token, Ref]]
     path: list[Note]
 
     def fork(self):
@@ -297,9 +297,61 @@ class Checker:
                          f'publication code {success}', result)
         self.terminate(Finish(st.t, st.op, result.ref, self.slot))
 
-    def block(self, env, body, origin):
+    def merge(self, base, paths, token):
+        """Join only live arms. Names introduced by either arm stay local."""
+        left, *others = paths.values()
+        if not others:
+            left.names = {k: left.names[k] for k in base.names}
+            return left
+        right, = others
+        if left.pending.keys() != right.pending.keys():
+            yes = sorted(left.pending.keys() - right.pending.keys())
+            no = sorted(right.pending.keys() - left.pending.keys())
+            notes = [Note(path.pending[i][0], f'{self.slot}[{i}] staged on only one path')
+                     for path, indices in ((left, yes), (right, no)) for i in indices]
+            base.fail(token, 'E37', f'incompatible staged fields for {self.slot} at join, '
+                      f'only in true branch {yes}, only in false branch {no}', notes=notes)
+        result = base.fork()
+        result.path.append(Note(token, 'both branches reach this continuation'))
+        for key, old in base.names.items():
+            a, b = left.names[key], right.names[key]
+            lo, hi = min(a.lo, b.lo), max(a.hi, b.hi)
+            origin = old.origin
+            if (a.lo, a.hi) != (b.lo, b.hi):
+                origin = Note(token, f'{key} joins {a.interval} and {b.interval} as {lo}..{hi}')
+            result.names[key] = replace(old, lo=lo, hi=hi, origin=origin)
+        for i in sorted(left.pending.keys() - base.pending.keys()):
+            inputs = tuple((label, path.pending[i][1]) for label, path in paths.items())
+            ref = inputs[0][1]
+            if ref != inputs[1][1]:
+                ref = self.fresh(ref.width)
+                self.instructions.append(Phi(token, self.slot, i, ref, inputs))
+            result.pending[i] = token, ref
+        return result
+
+    def conditional(self, env, st, labels, can_continue):
+        paths = {}
+        join = None
+        for truth, label, arm in zip((True, False), labels, st.args[1:], strict=True):
+            path = env.fork()
+            narrow(path, st.args[0], truth)
+            self.current = label
+            live = self.block(path, arm, st.t, fallthrough=can_continue)
+            if live is not None:
+                # The actual predecessor may be the exit of a nested branch or guard.
+                if join is None:
+                    self.label += 1
+                    join = f'b{self.label}'
+                paths[self.current] = live
+                self.terminate(Jump(st.t, join))
+        if not paths:
+            return None
+        self.current = join
+        return self.merge(env, paths, st.t)
+
+    def block(self, env, body, origin, *, fallthrough=False):
         done = False
-        for st in body:
+        for position, st in enumerate(body):
             if done:
                 st.t.fail('E34', 'statement after terminal operation')
             op, args = st.op, st.args
@@ -319,32 +371,35 @@ class Checker:
                     env.fail(st.t, 'E24', f'field {i} outside slot range 0..{ty.size-1}')
                 if i in env.pending:
                     env.fail(st.t, 'E35', f'field {i} already staged',
-                             notes=[Note(env.pending[i], 'first staged here')])
+                             notes=[Note(env.pending[i][0], 'first staged here')])
                 val = self.value(env, rhs, ty.width)
                 self.instructions.append(Stage(st.t, slot.s, i, val.ref))
-                env.pending[i] = st.t
+                env.pending[i] = st.t, val.ref
             elif op in ('guard', 'if'):
                 cond = self.value(env, args[0], 1)
                 yes, no = self.labels()
                 self.terminate(Branch(st.t, cond.ref, yes, no))
-                other = env.fork()
-                narrow(other, args[0], False)
-                narrow(env, args[0], True)
                 if op == 'guard':
+                    other = env.fork()
+                    narrow(other, args[0], False)
+                    narrow(env, args[0], True)
                     self.current = no
                     self.block(other, args[1], st.t)
                     self.current = yes
                 else:
-                    self.current = yes
-                    self.block(env, args[1], st.t)
-                    self.current = no
-                    self.block(other, args[2], st.t)
-                    done = True
+                    live = self.conditional(env, st, (yes, no), fallthrough or position + 1 < len(body))
+                    if live is None:
+                        done = True
+                    else:
+                        env = live
             else:
                 self.finish(env, st)
                 done = True
         if not done:
+            if fallthrough:
+                return env
             env.fail(origin, 'E36', 'all paths must end in return, publish or cancel')
+        return None
 
 
 def compile_source(source: str, target: str = 'aarch64') -> Module:

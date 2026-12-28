@@ -29,6 +29,26 @@ struct State<'s> {
     pending: u64,
 }
 
+impl<'s> State<'s> {
+    fn join(&mut self, incoming: &[Self], at: Token<'s>) -> Result<()> {
+        let first = &incoming[0];
+        if incoming.iter().any(|arm| arm.pending != first.pending) {
+            return Err(at.error("E37", "incompatible staged fields at join"));
+        }
+        self.pending = first.pending;
+        // Only names already visible before the branch survive the join.
+        for (name, range) in &mut self.scalars {
+            *range = first.scalars[name];
+            for arm in &incoming[1..] {
+                let other = arm.scalars[name];
+                range.lo = range.lo.min(other.lo);
+                range.hi = range.hi.max(other.hi);
+            }
+        }
+        Ok(())
+    }
+}
+
 struct Checker<'a, 's> {
     nodes: &'a [Expression<'s>],
     widths: &'a mut [u8],
@@ -226,7 +246,8 @@ impl<'s> Checker<'_, 's> {
                 .name
                 .error("E21", "slot requires a publication contract"));
         }
-        self.block(state, &proc.body, proc.name)
+        self.block(state, &proc.body, proc.name, false)?;
+        Ok(())
     }
 
     fn pair(
@@ -328,9 +349,15 @@ impl<'s> Checker<'_, 's> {
         Ok(range)
     }
 
-    fn block(&mut self, mut state: State<'s>, body: &Block<'s>, origin: Token<'s>) -> Result<()> {
+    fn block(
+        &mut self,
+        mut state: State<'s>,
+        body: &Block<'s>,
+        origin: Token<'s>,
+        fallthrough: bool,
+    ) -> Result<Option<State<'s>>> {
         let mut done = false;
-        for stmt in body {
+        for (position, stmt) in body.iter().enumerate() {
             let at = stmt.at;
             if done {
                 return Err(at.error("E34", "statement after terminal operation"));
@@ -353,24 +380,32 @@ impl<'s> Checker<'_, 's> {
                     if a.w == 1 {
                         return Err(at.error("E12", "integer operand required"));
                     }
-                    self.block(state.clone(), failure, at)?;
+                    self.block(state.clone(), failure, at, false)?;
                     state.scalars.insert(name.text, Range::full(a.w));
                 }
                 Stmt::Guard(cond, failure) => {
                     self.value(&state, *cond, Some(1), 0)?;
                     let mut other = state.clone();
                     refine(self.nodes, &mut other, *cond, false);
-                    self.block(other, failure, at)?;
+                    self.block(other, failure, at, false)?;
                     refine(self.nodes, &mut state, *cond, true);
                 }
                 Stmt::If(cond, yes, no) => {
                     self.value(&state, *cond, Some(1), 0)?;
+                    let mut live = Vec::new();
+                    let can_continue = fallthrough || position + 1 < body.len();
                     for (truth, branch) in [(true, yes), (false, no)] {
                         let mut path = state.clone();
                         refine(self.nodes, &mut path, *cond, truth);
-                        self.block(path, branch, at)?;
+                        if let Some(output) = self.block(path, branch, at, can_continue)? {
+                            live.push(output);
+                        }
                     }
-                    done = true;
+                    if live.is_empty() {
+                        done = true;
+                    } else {
+                        state.join(&live, at)?;
+                    }
                 }
                 Stmt::Stage { slot, index, value } => {
                     let ty = self.resource(*slot, Kind::Slot, false)?;
@@ -414,9 +449,12 @@ impl<'s> Checker<'_, 's> {
                 }
             }
         }
-        if !done {
-            return Err(origin.error("E36", "all paths must end in return, publish or cancel"));
+        if done {
+            Ok(None)
+        } else if fallthrough {
+            Ok(Some(state))
+        } else {
+            Err(origin.error("E36", "all paths must end in return, publish or cancel"))
         }
-        Ok(())
     }
 }

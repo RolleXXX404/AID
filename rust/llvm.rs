@@ -17,6 +17,7 @@ struct Writer<'a, 's> {
     lines: Vec<String>,
     temp: usize,
     labels: usize,
+    current: usize,
 }
 
 pub fn render(module: &Module<'_>) -> String {
@@ -30,6 +31,7 @@ pub fn render(module: &Module<'_>) -> String {
             lines: Vec::new(),
             temp: 0,
             labels: 0,
+            current: 0,
         };
         bodies.push(writer.function(proc));
     }
@@ -120,6 +122,7 @@ impl<'s> Writer<'_, 's> {
     }
 
     fn mark(&mut self, id: usize) {
+        self.current = id;
         self.lines.push(format!("b{id}:"));
     }
 
@@ -197,7 +200,7 @@ impl<'s> Writer<'_, 's> {
         ));
     }
 
-    fn block(&mut self, mut state: State<'s>, body: &Block<'s>) {
+    fn block(&mut self, mut state: State<'s>, body: &Block<'s>) -> Option<State<'s>> {
         for stmt in body {
             match &stmt.kind {
                 Stmt::Let { name, value, .. } => {
@@ -238,11 +241,39 @@ impl<'s> Writer<'_, 's> {
                 Stmt::If(cond, success, failure) => {
                     let condition = self.value(&state, *cond);
                     let (yes, no) = self.branch(&condition);
-                    self.mark(yes);
-                    self.block(state.clone(), success);
-                    self.mark(no);
-                    self.block(state, failure);
-                    return;
+                    let mut join = None;
+                    let mut incoming = Vec::new();
+                    for (label, arm) in [(yes, success), (no, failure)] {
+                        self.mark(label);
+                        if let Some(path) = self.block(state.clone(), arm) {
+                            let dest = *join.get_or_insert_with(|| {
+                                self.labels += 1;
+                                self.labels
+                            });
+                            incoming.push((self.current, path.staged));
+                            self.lines.push(format!("  br label %b{dest}"));
+                        }
+                    }
+                    self.mark(join?);
+                    let (left, first) = incoming.remove(0);
+                    state.staged = first;
+                    if let Some((right, other)) = incoming.pop() {
+                        for (index, value) in &mut state.staged {
+                            if *value != other[index] {
+                                let width = self
+                                    .resources
+                                    .values()
+                                    .find(|(_, ty)| ty.kind == Kind::Slot)
+                                    .expect("checked slot")
+                                    .1
+                                    .width;
+                                *value = self.fresh(format!(
+                                    "phi i{width} [ {value}, %b{left} ], [ {}, %b{right} ]",
+                                    other[index]
+                                ));
+                            }
+                        }
+                    }
                 }
                 Stmt::Stage { index, value, .. } => {
                     let v = self.value(&state, *value);
@@ -257,9 +288,10 @@ impl<'s> Writer<'_, 's> {
                     }
                     self.lines
                         .push(format!("  ret i{} {v}", self.module.widths[*id]));
-                    return;
+                    return None;
                 }
             }
         }
+        Some(state)
     }
 }

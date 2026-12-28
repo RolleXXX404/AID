@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from abi import arguments, extension
-from flow import Branch, Checked, Compute, Finish, Graph, Ref, Stage
+from flow import Branch, Checked, Compute, Finish, Graph, Jump, Phi, Ref, Stage
 from flowcheck import verify_graph
 from syntax import Procedure
 
@@ -96,6 +96,13 @@ class Emitter:
             self.ins(f'store atomic i32 {ptr}next, ptr {ptr}tail release, align 4')
         self.ins(f'ret {self.typed(end.result)}')
 
+    def phi(self, inst: Phi):
+        values = [(label, self.ref(value)) for label, value in inst.incoming]
+        if all(value == values[0][1] for _, value in values):
+            return values[0][1]  # distinct source bindings can lower to the same constant
+        args = ', '.join(f'[ {value}, %{label} ]' for label, value in values)
+        return self.fresh(f'phi i{inst.result.width} {args}')
+
     def function(self, graph: Graph):
         self.header()
         staged = {'entry': {}}
@@ -107,12 +114,20 @@ class Emitter:
                 key, value = extracts.pop(block.label)
                 self.values[key] = self.fresh(value)
             for inst in block.instructions:
-                if isinstance(inst, Stage):
+                if isinstance(inst, Phi):
+                    self.values[inst.result.key] = self.phi(inst)
+                    pending[inst.index] = inst.result
+                elif isinstance(inst, Stage):
                     pending[inst.index] = inst.value
                 else:
                     self.values[inst.result.key] = self.compute(inst)
             end = block.end
-            if isinstance(end, Branch):
+            if isinstance(end, Jump):
+                # The verifier requires an explicit Phi for each differing field.
+                # All other staged values are identical on every predecessor.
+                staged.setdefault(end.target, pending)
+                self.ins(f'br label %{end.target}')
+            elif isinstance(end, Branch):
                 self.branch(self.ref(end.condition), end.yes, end.no)
                 staged[end.yes], staged[end.no] = pending, pending.copy()
             elif isinstance(end, Checked):

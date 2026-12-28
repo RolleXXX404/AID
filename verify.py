@@ -10,7 +10,7 @@ from tempfile import TemporaryDirectory
 import unittest
 
 ROOT = Path(__file__).resolve().parent
-PORTABLE = ('core', 'wire', 'queue', 'flow', 'proof', 'abi', 'cli', 'report')
+PORTABLE = ('core', 'wire', 'queue', 'flow', 'joins', 'proof', 'abi', 'cli', 'report')
 
 
 def step(*args, timeout=120):

@@ -53,6 +53,14 @@ python3 -B aidc.py run examples/queue.aid --proc sq_space --args '[4294967294,1,
 
 При переходе хвоста через ноль сохраняются пять свободных мест.
 
+## Слияние ветвей CFG
+
+[Общее продолжение после if](docs/joins.md) позволяет подготовить разные значения полей в двух ветвях и опубликовать строку один раз. Несогласованное состояние слота отклоняется с кодом E37. [Пример post_notify](examples/notify.aid) выбирает между `NOTIFY_SIGNAL` и `NOTIFY_WAIT`.
+
+```bash
+python3 -B aidc.py flow examples/notify.aid
+```
+
 ## Проверка путей
 
 ```bash

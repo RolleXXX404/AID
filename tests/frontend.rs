@@ -226,3 +226,42 @@ fn nested_input_limits_are_diagnostics() {
     );
     error(&nested_blocks, "E90");
 }
+
+#[test]
+fn joins_merge_values_without_merging_slot_identity() {
+    let source = include_str!("../examples/notify.aid");
+    for target in [Target::Aarch64, Target::Riscv64, Target::X86_64] {
+        let ir = compile(source, target).unwrap().llvm_ir();
+        assert_eq!(ir.matches("phi i64").count(), 2);
+        assert!(ir.contains("phi i64 [ 28, %b3 ], [ 29, %b6 ]"));
+        assert_eq!(ir.matches("store atomic").count(), 1);
+        assert_eq!(ir.matches("store i64").count(), 8);
+    }
+    error(&source.replace("stage q[3] = 0;", ""), "E37");
+    error(&source.replace("stage q[4] = 0;", "stage q[3] = 0;"), "E35");
+    error(&source.replace("stage q[4] = 0;", ""), "E32");
+}
+
+#[test]
+fn joins_keep_only_dominating_names_and_live_ranges() {
+    let get = "proc f(v:view<u32,8>,i:u32)->u32 uses[read(v)]{
+        if i<4 {let t=0;}else{guard i<8 else{return 0;}let t=1;}
+        return v[i];}";
+    compile(get, Target::Wasm32).unwrap();
+    error(&get.replace("i<8", "i<=8"), "E24");
+    error(&get.replace("return v[i];", "return t;"), "E13");
+    let single = "proc f(x:u32)->u32 uses[]{ if x>=32 {return 1;}else{} return 1<<x;}";
+    compile(single, Target::Aarch64).unwrap();
+    error(&single.replace("return 1;", ""), "E15");
+}
+
+#[test]
+fn nested_and_checked_joins_have_real_predecessors() {
+    let source = "proc f(q:slot<u32,1>,x:u32)->u32 uses[publish(q) on 0]{
+        if x<4 { if x==0 {stage q[0]=1;}else{stage q[0]=2;} }
+        else {let n=mul_checked(x,2) else {cancel q->1;} stage q[0]=n;}
+        publish q->0;}";
+    let ir = compile(source, Target::Aarch64).unwrap().llvm_ir();
+    assert_eq!(ir.matches("phi i32").count(), 2);
+    assert!(ir.contains("phi i32 [ %v3, %b5 ], [ %v6, %b8 ]"));
+}

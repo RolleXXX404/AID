@@ -89,7 +89,13 @@ def run(module, name, args):
                 if not expr(a[0]):
                     return block(a[1])
             elif op == 'if':
-                return block(a[1] if expr(a[0]) else a[2])
+                outer = env.copy()
+                result = block(a[1] if expr(a[0]) else a[2])
+                if result is not None:
+                    return result
+                # Scalars declared in an arm expire, but staged values survive.
+                env.clear()
+                env.update(outer)
             elif op == 'stage':
                 fields[a[1]] = expr(a[2])
             elif op == 'return':
@@ -109,7 +115,9 @@ def run(module, name, args):
                 else:
                     raise AssertionError(op)
                 return r
-        raise AssertionError('unterminated block')
+        return None
 
     result = block(p.body)
+    if result is None:
+        raise AssertionError('unterminated procedure')
     return dict(result=result, slots=slots, events=events)

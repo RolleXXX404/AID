@@ -115,5 +115,40 @@ class TestLLVMBackend(unittest.TestCase):
         subprocess.run(["node", "-e", script], input=obj, check=True)
 
 
+class JoinBackendTests(unittest.TestCase):
+    def test_nested_phi_is_valid_for_all_native_profiles(self):
+        from check import compile_source
+        src = '''proc f(q:slot<u32,2>, x:u32)->u32 uses[publish(q) on 0] {
+            if x<4 {if x==0 {stage q[0]=1;}else{stage q[0]=x+1;}}
+            else{let y=mul_checked(x,2) else{cancel q->1;} stage q[0]=y;}
+            if x==7 {stage q[1]=100;}else{stage q[1]=200;}
+            publish q->0;}'''
+        for target in ('aarch64','riscv64','x86_64'):
+            ir = compile_source(src, target).ir
+            self.assertEqual(ir.count('phi i32'),3)
+            for opt in range(4):
+                with self.subTest(target=target,opt=opt):
+                    self.assertTrue(emit(ir,target,'obj',opt).startswith(b'\x7fELF'))
+
+    def test_no_spurious_phi_for_identical_values(self):
+        from check import compile_source
+        src = '''proc f(q:slot<u64,1>,x:u32)->u32 uses[publish(q) on 0]{
+            if x==0 {let a=9; stage q[0]=a;}else{let b=9; stage q[0]=b;}
+            publish q->0;}'''
+        ir = compile_source(src).ir
+        self.assertNotIn('phi ',ir)
+        self.assertIn('store i64 9,',ir)
+        emit(ir,'aarch64','obj')
+
+    def test_scalar_join_for_wasm(self):
+        from check import compile_source
+        src = '''proc f(x:u64)->u64 uses[]{
+            if x<4 {}else{guard x<64 else {return 0;}}
+            return 1<<x;}'''
+        ir = compile_source(src,'wasm32').ir
+        self.assertIn('br label',ir)
+        self.assertEqual(emit(ir,'wasm32','obj')[:4],b'\0asm')
+
+
 if __name__ == "__main__":
     unittest.main()

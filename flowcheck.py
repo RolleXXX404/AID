@@ -1,14 +1,14 @@
 """Recompute the Core graph invariants without importing the checker or LLVM.
 
-Every non-entry block has exactly one predecessor. A future graph transformation
-that creates joins or cycles must supply a new rule before those become legal.
+Only forward Jump edges may converge. A join keeps dominating scalar references,
+and must account for the exact value staged on each live edge.
 """
 from __future__ import annotations
 
 from dataclasses import dataclass
 import re
 
-from flow import Branch, Checked, Compute, Finish, Graph, Ref, Stage
+from flow import Branch, Checked, Compute, Finish, Graph, Jump, Phi, Ref, Stage
 from syntax import Procedure
 
 INTEGERS = (32, 64)
@@ -31,7 +31,7 @@ def full(width):
 @dataclass
 class Frame:
     scalars: dict[Ref, tuple[int, int]]
-    fields: set[int]
+    fields: dict[int, Ref]
 
     def fork(self):
         return Frame(self.scalars.copy(), self.fields.copy())
@@ -83,8 +83,9 @@ class Verifier:
         self.effects = {}
         self.keys = set()
         self.producers = {}
-        entry = Frame({}, set())
-        self.incoming = {'entry': entry}
+        entry = Frame({}, {})
+        self.incoming = {'entry': {'': entry}}
+        self.joins = set()
         self.labels = {'entry'}
         require(proc.result in INTEGERS, 'invalid procedure result')
         names = set()
@@ -124,11 +125,55 @@ class Verifier:
         self.keys.add(ref.key)
         frame.scalars[ref] = bounds
 
-    def edge(self, label, frame):
+    def edge(self, label, frame, *, jump=False):
         require(type(label) is str and re.fullmatch('b[1-9][0-9]*', label)
-                and label not in self.labels, 'invalid label, join or cycle')
-        self.labels.add(label)
-        self.incoming[label] = frame
+                and (label not in self.labels or
+                     (jump and label in self.joins and label in self.incoming)),
+                'invalid label, join or cycle')
+        if label not in self.labels:
+            self.labels.add(label)
+            self.incoming[label] = {}
+            if jump:
+                self.joins.add(label)
+        require(self.current not in self.incoming[label], 'duplicate predecessor')
+        self.incoming[label][self.current] = frame
+
+    def enter(self, block, edges):
+        """Only identical field sets can join. Phi inputs are checked on their own edges."""
+        frames = list(edges.values())
+        first = frames[0]
+        if len(frames) == 1:
+            return first, 0
+        require(all(f.fields.keys() == first.fields.keys() for f in frames),
+                'incompatible staged fields at join')
+        common = set(first.scalars).intersection(*(f.scalars for f in frames[1:]))
+        merged = Frame({}, {})
+        for ref in common:
+            merged.scalars[ref] = (min(f.bounds(ref)[0] for f in frames),
+                                   max(f.bounds(ref)[1] for f in frames))
+        for i, value in first.fields.items():
+            if all(f.fields[i] == value for f in frames):
+                merged.fields[i] = value
+        count = 0
+        for phi in block.instructions:
+            if not isinstance(phi, Phi):
+                break
+            require(self.slot is not None and phi.slot == self.slot, 'wrong phi slot')
+            require(type(phi.index) is int and phi.index in first.fields
+                    and phi.index not in merged.fields, 'unexpected or duplicate phi field')
+            require(len(phi.incoming) == len(edges) and {k for k, _ in phi.incoming} == edges.keys(),
+                    'incorrect phi predecessors')
+            require(phi.result.width == self.resources[self.slot].width, 'wrong phi width')
+            bounds = []
+            for label, ref in phi.incoming:
+                edge = edges[label]
+                require(ref == edge.fields[phi.index], 'phi differs from staged value on edge')
+                bounds.append(edge.bounds(ref))
+            self.define(merged, phi.result, (min(b[0] for b in bounds), max(b[1] for b in bounds)))
+            merged.fields[phi.index] = phi.result
+            count += 1
+        require(merged.fields.keys() == first.fields.keys(), 'missing phi for staged field')
+        return merged, count
 
     def operation(self, frame, inst: Compute):
         op, args, w = inst.op, inst.args, inst.result.width
@@ -189,7 +234,9 @@ class Verifier:
         return full(w)
 
     def verify_end(self, frame, end):
-        if isinstance(end, Branch):
+        if isinstance(end, Jump):
+            self.edge(end.target, frame, jump=True)
+        elif isinstance(end, Branch):
             frame.bounds(end.condition)
             require(end.condition.width == 1, 'branch requires bool')
             producer = self.producers.get(end.condition)
@@ -216,7 +263,7 @@ class Verifier:
             else:
                 code = self.effects[self.slot]
                 if end.op == 'publish':
-                    require(frame.fields == set(range(self.resources[self.slot].size)),
+                    require(frame.fields.keys() == set(range(self.resources[self.slot].size)),
                             'incomplete publication')
                     require(bounds == (code, code), 'incorrect publication code')
                 else:
@@ -226,8 +273,9 @@ class Verifier:
     def verify(self, graph: Graph):
         for block in graph.blocks:
             require(block.label in self.incoming, 'duplicate, unreachable or out-of-order block')
-            frame = self.incoming.pop(block.label)
-            for inst in block.instructions:
+            self.current = block.label
+            frame, offset = self.enter(block, self.incoming.pop(block.label))
+            for inst in block.instructions[offset:]:
                 if isinstance(inst, Compute):
                     self.define(frame, inst.result, self.operation(frame, inst))
                     self.producers[inst.result] = inst
@@ -238,7 +286,9 @@ class Verifier:
                     require(type(inst.index) is int and 0 <= inst.index < ty.size
                             and inst.value.width == ty.width, 'invalid staged field')
                     require(inst.index not in frame.fields, 'duplicate staged field')
-                    frame.fields.add(inst.index)
+                    frame.fields[inst.index] = inst.value
+                elif isinstance(inst, Phi):
+                    raise InvalidGraph('phi outside start of join')
                 else:
                     raise InvalidGraph('unexpected instruction')
             self.verify_end(frame, block.end)
