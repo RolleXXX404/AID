@@ -1,0 +1,3842 @@
+{
+  "format": "aid.prefix.cost",
+  "version": 1,
+  "utc": "2026-12-28T22:55:36.273087+00:00",
+  "revision": "eb5168a900c72bcb6b6ba2109dd9f90c7cad1c23",
+  "dirty": false,
+  "prototype": "cfed93b09a26c4dacc6cb773fbce6e216255d283c91d168f90a54244ad02bec2",
+  "python": "3.13.5",
+  "z3": "Z3 version 4.13.3 - 64 bit",
+  "host": "aarch64",
+  "cpu": [
+    6
+  ],
+  "rounds": 20,
+  "warmup": 1,
+  "solver_ms": 5000,
+  "wall_s": 300,
+  "strategy": "qfbv",
+  "measurements": {
+    "1/separate": {
+      "samples": [
+        {
+          "status": "proved",
+          "replies": 1,
+          "mode": "separate",
+          "build_ns": 738334,
+          "solve_ns": 36065833,
+          "total_ns": 36804167
+        },
+        {
+          "status": "proved",
+          "replies": 1,
+          "mode": "separate",
+          "build_ns": 630416,
+          "solve_ns": 42525104,
+          "total_ns": 43155520
+        },
+        {
+          "status": "proved",
+          "replies": 1,
+          "mode": "separate",
+          "build_ns": 628907,
+          "solve_ns": 39781979,
+          "total_ns": 40410886
+        },
+        {
+          "status": "proved",
+          "replies": 1,
+          "mode": "separate",
+          "build_ns": 576303,
+          "solve_ns": 35201145,
+          "total_ns": 35777448
+        },
+        {
+          "status": "proved",
+          "replies": 1,
+          "mode": "separate",
+          "build_ns": 537240,
+          "solve_ns": 33870104,
+          "total_ns": 34407344
+        },
+        {
+          "status": "proved",
+          "replies": 1,
+          "mode": "separate",
+          "build_ns": 590834,
+          "solve_ns": 35462395,
+          "total_ns": 36053229
+        },
+        {
+          "status": "proved",
+          "replies": 1,
+          "mode": "separate",
+          "build_ns": 595677,
+          "solve_ns": 37611667,
+          "total_ns": 38207344
+        },
+        {
+          "status": "proved",
+          "replies": 1,
+          "mode": "separate",
+          "build_ns": 606198,
+          "solve_ns": 36125730,
+          "total_ns": 36731928
+        },
+        {
+          "status": "proved",
+          "replies": 1,
+          "mode": "separate",
+          "build_ns": 559896,
+          "solve_ns": 35307031,
+          "total_ns": 35866927
+        },
+        {
+          "status": "proved",
+          "replies": 1,
+          "mode": "separate",
+          "build_ns": 588229,
+          "solve_ns": 35569896,
+          "total_ns": 36158125
+        },
+        {
+          "status": "proved",
+          "replies": 1,
+          "mode": "separate",
+          "build_ns": 575469,
+          "solve_ns": 36688489,
+          "total_ns": 37263958
+        },
+        {
+          "status": "proved",
+          "replies": 1,
+          "mode": "separate",
+          "build_ns": 601250,
+          "solve_ns": 43067864,
+          "total_ns": 43669114
+        },
+        {
+          "status": "proved",
+          "replies": 1,
+          "mode": "separate",
+          "build_ns": 611250,
+          "solve_ns": 53333489,
+          "total_ns": 53944739
+        },
+        {
+          "status": "proved",
+          "replies": 1,
+          "mode": "separate",
+          "build_ns": 622396,
+          "solve_ns": 77542604,
+          "total_ns": 78165000
+        },
+        {
+          "status": "proved",
+          "replies": 1,
+          "mode": "separate",
+          "build_ns": 633490,
+          "solve_ns": 56111250,
+          "total_ns": 56744740
+        },
+        {
+          "status": "proved",
+          "replies": 1,
+          "mode": "separate",
+          "build_ns": 709011,
+          "solve_ns": 58944531,
+          "total_ns": 59653542
+        },
+        {
+          "status": "proved",
+          "replies": 1,
+          "mode": "separate",
+          "build_ns": 731407,
+          "solve_ns": 51188073,
+          "total_ns": 51919480
+        },
+        {
+          "status": "proved",
+          "replies": 1,
+          "mode": "separate",
+          "build_ns": 610209,
+          "solve_ns": 34477708,
+          "total_ns": 35087917
+        },
+        {
+          "status": "proved",
+          "replies": 1,
+          "mode": "separate",
+          "build_ns": 613698,
+          "solve_ns": 34441667,
+          "total_ns": 35055365
+        },
+        {
+          "status": "proved",
+          "replies": 1,
+          "mode": "separate",
+          "build_ns": 721563,
+          "solve_ns": 33559531,
+          "total_ns": 34281094
+        }
+      ],
+      "bytes": 1385,
+      "queries": 1,
+      "sha256": "436e558f644790892dbcab3516b4898c480f04cbd7dd6489295485d0ae0ae0f8",
+      "warmup": {
+        "status": "proved",
+        "replies": 1,
+        "mode": "separate",
+        "build_ns": 632968,
+        "solve_ns": 34974896,
+        "total_ns": 35607864
+      },
+      "proved": 20,
+      "unknown": 0,
+      "rejected": 0,
+      "status": "proved",
+      "build": {
+        "median_ms": 0.6107295,
+        "p95_ms": 0.731407
+      },
+      "solve": {
+        "median_ms": 36.4071095,
+        "p95_ms": 58.944531
+      },
+      "total": {
+        "median_ms": 37.0340625,
+        "p95_ms": 59.653542
+      }
+    },
+    "1/indices": {
+      "samples": [
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "indices",
+          "build_ns": 629739,
+          "solve_ns": 35610209,
+          "total_ns": 36239948
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "indices",
+          "build_ns": 614375,
+          "solve_ns": 41905000,
+          "total_ns": 42519375
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "indices",
+          "build_ns": 712395,
+          "solve_ns": 44591198,
+          "total_ns": 45303593
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "indices",
+          "build_ns": 555104,
+          "solve_ns": 32945886,
+          "total_ns": 33500990
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "indices",
+          "build_ns": 609843,
+          "solve_ns": 36908594,
+          "total_ns": 37518437
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "indices",
+          "build_ns": 647708,
+          "solve_ns": 37013594,
+          "total_ns": 37661302
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "indices",
+          "build_ns": 740625,
+          "solve_ns": 38462291,
+          "total_ns": 39202916
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "indices",
+          "build_ns": 617187,
+          "solve_ns": 37206563,
+          "total_ns": 37823750
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "indices",
+          "build_ns": 621666,
+          "solve_ns": 37845834,
+          "total_ns": 38467500
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "indices",
+          "build_ns": 641302,
+          "solve_ns": 36684427,
+          "total_ns": 37325729
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "indices",
+          "build_ns": 609791,
+          "solve_ns": 36628177,
+          "total_ns": 37237968
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "indices",
+          "build_ns": 643021,
+          "solve_ns": 39802969,
+          "total_ns": 40445990
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "indices",
+          "build_ns": 659740,
+          "solve_ns": 54763698,
+          "total_ns": 55423438
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "indices",
+          "build_ns": 660886,
+          "solve_ns": 81365468,
+          "total_ns": 82026354
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "indices",
+          "build_ns": 702188,
+          "solve_ns": 67594583,
+          "total_ns": 68296771
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "indices",
+          "build_ns": 737760,
+          "solve_ns": 49751615,
+          "total_ns": 50489375
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "indices",
+          "build_ns": 669584,
+          "solve_ns": 57385729,
+          "total_ns": 58055313
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "indices",
+          "build_ns": 653385,
+          "solve_ns": 35608229,
+          "total_ns": 36261614
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "indices",
+          "build_ns": 639740,
+          "solve_ns": 34827916,
+          "total_ns": 35467656
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "indices",
+          "build_ns": 589323,
+          "solve_ns": 34698541,
+          "total_ns": 35287864
+        }
+      ],
+      "bytes": 1665,
+      "queries": 2,
+      "sha256": "a14d1134b4fb38e4ef8e4cfa06c99503f2e200826a266f66d6a88b6aeef324c7",
+      "warmup": {
+        "status": "proved",
+        "replies": 2,
+        "mode": "indices",
+        "build_ns": 669532,
+        "solve_ns": 36265937,
+        "total_ns": 36935469
+      },
+      "proved": 20,
+      "unknown": 0,
+      "rejected": 0,
+      "status": "proved",
+      "build": {
+        "median_ms": 0.6421615,
+        "p95_ms": 0.73776
+      },
+      "solve": {
+        "median_ms": 37.5261985,
+        "p95_ms": 67.594583
+      },
+      "total": {
+        "median_ms": 38.145625,
+        "p95_ms": 68.296771
+      }
+    },
+    "1/sites": {
+      "samples": [
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "sites",
+          "build_ns": 623646,
+          "solve_ns": 32856458,
+          "total_ns": 33480104
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "sites",
+          "build_ns": 669063,
+          "solve_ns": 36894687,
+          "total_ns": 37563750
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "sites",
+          "build_ns": 748906,
+          "solve_ns": 37624115,
+          "total_ns": 38373021
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "sites",
+          "build_ns": 655782,
+          "solve_ns": 35782864,
+          "total_ns": 36438646
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "sites",
+          "build_ns": 602761,
+          "solve_ns": 34917187,
+          "total_ns": 35519948
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "sites",
+          "build_ns": 1150625,
+          "solve_ns": 36292187,
+          "total_ns": 37442812
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "sites",
+          "build_ns": 858490,
+          "solve_ns": 35310885,
+          "total_ns": 36169375
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "sites",
+          "build_ns": 584167,
+          "solve_ns": 35436615,
+          "total_ns": 36020782
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "sites",
+          "build_ns": 600364,
+          "solve_ns": 35941615,
+          "total_ns": 36541979
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "sites",
+          "build_ns": 902135,
+          "solve_ns": 35020000,
+          "total_ns": 35922135
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "sites",
+          "build_ns": 624063,
+          "solve_ns": 38116302,
+          "total_ns": 38740365
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "sites",
+          "build_ns": 869323,
+          "solve_ns": 40278125,
+          "total_ns": 41147448
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "sites",
+          "build_ns": 653541,
+          "solve_ns": 41415000,
+          "total_ns": 42068541
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "sites",
+          "build_ns": 5079271,
+          "solve_ns": 95875886,
+          "total_ns": 100955157
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "sites",
+          "build_ns": 672708,
+          "solve_ns": 69305261,
+          "total_ns": 69977969
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "sites",
+          "build_ns": 781459,
+          "solve_ns": 49757864,
+          "total_ns": 50539323
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "sites",
+          "build_ns": 690573,
+          "solve_ns": 47254115,
+          "total_ns": 47944688
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "sites",
+          "build_ns": 654166,
+          "solve_ns": 37762553,
+          "total_ns": 38416719
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "sites",
+          "build_ns": 648072,
+          "solve_ns": 34465209,
+          "total_ns": 35113281
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "sites",
+          "build_ns": 639844,
+          "solve_ns": 35663385,
+          "total_ns": 36303229
+        }
+      ],
+      "bytes": 1876,
+      "queries": 2,
+      "sha256": "c016fc79ec1b55bc5edb914fa3c654092b2f9e6bd542205483f0a4b824da05bf",
+      "warmup": {
+        "status": "proved",
+        "replies": 2,
+        "mode": "sites",
+        "build_ns": 635520,
+        "solve_ns": 40766094,
+        "total_ns": 41401614
+      },
+      "proved": 20,
+      "unknown": 0,
+      "rejected": 0,
+      "status": "proved",
+      "build": {
+        "median_ms": 0.6624225,
+        "p95_ms": 1.150625
+      },
+      "solve": {
+        "median_ms": 36.593437,
+        "p95_ms": 69.305261
+      },
+      "total": {
+        "median_ms": 37.503281,
+        "p95_ms": 69.977969
+      }
+    },
+    "1/suffix": {
+      "samples": [
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "suffix",
+          "build_ns": 606198,
+          "solve_ns": 33656979,
+          "total_ns": 34263177
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "suffix",
+          "build_ns": 617917,
+          "solve_ns": 35366094,
+          "total_ns": 35984011
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "suffix",
+          "build_ns": 622395,
+          "solve_ns": 34447292,
+          "total_ns": 35069687
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "suffix",
+          "build_ns": 575573,
+          "solve_ns": 41755989,
+          "total_ns": 42331562
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "suffix",
+          "build_ns": 584896,
+          "solve_ns": 34368020,
+          "total_ns": 34952916
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "suffix",
+          "build_ns": 568125,
+          "solve_ns": 36294114,
+          "total_ns": 36862239
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "suffix",
+          "build_ns": 583281,
+          "solve_ns": 35154740,
+          "total_ns": 35738021
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "suffix",
+          "build_ns": 585886,
+          "solve_ns": 37248229,
+          "total_ns": 37834115
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "suffix",
+          "build_ns": 836198,
+          "solve_ns": 33805625,
+          "total_ns": 34641823
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "suffix",
+          "build_ns": 584792,
+          "solve_ns": 36572552,
+          "total_ns": 37157344
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "suffix",
+          "build_ns": 675469,
+          "solve_ns": 38518594,
+          "total_ns": 39194063
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "suffix",
+          "build_ns": 738542,
+          "solve_ns": 42069948,
+          "total_ns": 42808490
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "suffix",
+          "build_ns": 643489,
+          "solve_ns": 39950781,
+          "total_ns": 40594270
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "suffix",
+          "build_ns": 662812,
+          "solve_ns": 103554011,
+          "total_ns": 104216823
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "suffix",
+          "build_ns": 1090104,
+          "solve_ns": 74712500,
+          "total_ns": 75802604
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "suffix",
+          "build_ns": 833958,
+          "solve_ns": 55920573,
+          "total_ns": 56754531
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "suffix",
+          "build_ns": 658646,
+          "solve_ns": 45099479,
+          "total_ns": 45758125
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "suffix",
+          "build_ns": 578177,
+          "solve_ns": 35650990,
+          "total_ns": 36229167
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "suffix",
+          "build_ns": 731667,
+          "solve_ns": 34861770,
+          "total_ns": 35593437
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "suffix",
+          "build_ns": 599011,
+          "solve_ns": 35154218,
+          "total_ns": 35753229
+        }
+      ],
+      "bytes": 1864,
+      "queries": 2,
+      "sha256": "e21d49c04c99044b6828138ebe8ff2384ce05fe4b8540f6d80cfb38fb93b8aa4",
+      "warmup": {
+        "status": "proved",
+        "replies": 2,
+        "mode": "suffix",
+        "build_ns": 765208,
+        "solve_ns": 36484271,
+        "total_ns": 37249479
+      },
+      "proved": 20,
+      "unknown": 0,
+      "rejected": 0,
+      "status": "proved",
+      "build": {
+        "median_ms": 0.620156,
+        "p95_ms": 0.836198
+      },
+      "solve": {
+        "median_ms": 36.433333,
+        "p95_ms": 74.7125
+      },
+      "total": {
+        "median_ms": 37.0097915,
+        "p95_ms": 75.802604
+      }
+    },
+    "4/separate": {
+      "samples": [
+        {
+          "status": "proved",
+          "replies": 4,
+          "mode": "separate",
+          "build_ns": 819948,
+          "solve_ns": 70610833,
+          "total_ns": 71430781
+        },
+        {
+          "status": "proved",
+          "replies": 4,
+          "mode": "separate",
+          "build_ns": 807761,
+          "solve_ns": 71954687,
+          "total_ns": 72762448
+        },
+        {
+          "status": "proved",
+          "replies": 4,
+          "mode": "separate",
+          "build_ns": 876250,
+          "solve_ns": 78542917,
+          "total_ns": 79419167
+        },
+        {
+          "status": "proved",
+          "replies": 4,
+          "mode": "separate",
+          "build_ns": 807552,
+          "solve_ns": 71047292,
+          "total_ns": 71854844
+        },
+        {
+          "status": "proved",
+          "replies": 4,
+          "mode": "separate",
+          "build_ns": 855052,
+          "solve_ns": 71190833,
+          "total_ns": 72045885
+        },
+        {
+          "status": "proved",
+          "replies": 4,
+          "mode": "separate",
+          "build_ns": 947448,
+          "solve_ns": 76071875,
+          "total_ns": 77019323
+        },
+        {
+          "status": "proved",
+          "replies": 4,
+          "mode": "separate",
+          "build_ns": 849687,
+          "solve_ns": 74615469,
+          "total_ns": 75465156
+        },
+        {
+          "status": "proved",
+          "replies": 4,
+          "mode": "separate",
+          "build_ns": 895573,
+          "solve_ns": 74845469,
+          "total_ns": 75741042
+        },
+        {
+          "status": "proved",
+          "replies": 4,
+          "mode": "separate",
+          "build_ns": 867448,
+          "solve_ns": 72960886,
+          "total_ns": 73828334
+        },
+        {
+          "status": "proved",
+          "replies": 4,
+          "mode": "separate",
+          "build_ns": 841927,
+          "solve_ns": 71832344,
+          "total_ns": 72674271
+        },
+        {
+          "status": "proved",
+          "replies": 4,
+          "mode": "separate",
+          "build_ns": 912864,
+          "solve_ns": 83038594,
+          "total_ns": 83951458
+        },
+        {
+          "status": "proved",
+          "replies": 4,
+          "mode": "separate",
+          "build_ns": 937396,
+          "solve_ns": 84259062,
+          "total_ns": 85196458
+        },
+        {
+          "status": "proved",
+          "replies": 4,
+          "mode": "separate",
+          "build_ns": 962552,
+          "solve_ns": 82831719,
+          "total_ns": 83794271
+        },
+        {
+          "status": "proved",
+          "replies": 4,
+          "mode": "separate",
+          "build_ns": 954479,
+          "solve_ns": 240974063,
+          "total_ns": 241928542
+        },
+        {
+          "status": "proved",
+          "replies": 4,
+          "mode": "separate",
+          "build_ns": 1095729,
+          "solve_ns": 173543646,
+          "total_ns": 174639375
+        },
+        {
+          "status": "proved",
+          "replies": 4,
+          "mode": "separate",
+          "build_ns": 988333,
+          "solve_ns": 103134583,
+          "total_ns": 104122916
+        },
+        {
+          "status": "proved",
+          "replies": 4,
+          "mode": "separate",
+          "build_ns": 963385,
+          "solve_ns": 101937187,
+          "total_ns": 102900572
+        },
+        {
+          "status": "proved",
+          "replies": 4,
+          "mode": "separate",
+          "build_ns": 897344,
+          "solve_ns": 71657448,
+          "total_ns": 72554792
+        },
+        {
+          "status": "proved",
+          "replies": 4,
+          "mode": "separate",
+          "build_ns": 900625,
+          "solve_ns": 76676302,
+          "total_ns": 77576927
+        },
+        {
+          "status": "proved",
+          "replies": 4,
+          "mode": "separate",
+          "build_ns": 805677,
+          "solve_ns": 70416927,
+          "total_ns": 71222604
+        }
+      ],
+      "bytes": 5503,
+      "queries": 4,
+      "sha256": "ecf3c62c76f6786fb8e86bb74f1624adf677f8a16eb22fa645c3b6828f3a5135",
+      "warmup": {
+        "status": "proved",
+        "replies": 4,
+        "mode": "separate",
+        "build_ns": 920885,
+        "solve_ns": 70760365,
+        "total_ns": 71681250
+      },
+      "proved": 20,
+      "unknown": 0,
+      "rejected": 0,
+      "status": "proved",
+      "build": {
+        "median_ms": 0.8964585,
+        "p95_ms": 0.988333
+      },
+      "solve": {
+        "median_ms": 75.458672,
+        "p95_ms": 173.543646
+      },
+      "total": {
+        "median_ms": 76.3801825,
+        "p95_ms": 174.639375
+      }
+    },
+    "4/indices": {
+      "samples": [
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "indices",
+          "build_ns": 823802,
+          "solve_ns": 56512865,
+          "total_ns": 57336667
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "indices",
+          "build_ns": 892083,
+          "solve_ns": 58163854,
+          "total_ns": 59055937
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "indices",
+          "build_ns": 834584,
+          "solve_ns": 62804062,
+          "total_ns": 63638646
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "indices",
+          "build_ns": 832239,
+          "solve_ns": 57266407,
+          "total_ns": 58098646
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "indices",
+          "build_ns": 826094,
+          "solve_ns": 55799427,
+          "total_ns": 56625521
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "indices",
+          "build_ns": 838959,
+          "solve_ns": 58444114,
+          "total_ns": 59283073
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "indices",
+          "build_ns": 870781,
+          "solve_ns": 58948125,
+          "total_ns": 59818906
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "indices",
+          "build_ns": 876094,
+          "solve_ns": 56836198,
+          "total_ns": 57712292
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "indices",
+          "build_ns": 869427,
+          "solve_ns": 59030729,
+          "total_ns": 59900156
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "indices",
+          "build_ns": 879062,
+          "solve_ns": 57465886,
+          "total_ns": 58344948
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "indices",
+          "build_ns": 841510,
+          "solve_ns": 66016823,
+          "total_ns": 66858333
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "indices",
+          "build_ns": 965834,
+          "solve_ns": 63060364,
+          "total_ns": 64026198
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "indices",
+          "build_ns": 932864,
+          "solve_ns": 64103125,
+          "total_ns": 65035989
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "indices",
+          "build_ns": 1003072,
+          "solve_ns": 163010209,
+          "total_ns": 164013281
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "indices",
+          "build_ns": 1055365,
+          "solve_ns": 132042864,
+          "total_ns": 133098229
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "indices",
+          "build_ns": 1051823,
+          "solve_ns": 79749271,
+          "total_ns": 80801094
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "indices",
+          "build_ns": 1068177,
+          "solve_ns": 83078177,
+          "total_ns": 84146354
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "indices",
+          "build_ns": 852239,
+          "solve_ns": 56799844,
+          "total_ns": 57652083
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "indices",
+          "build_ns": 1401354,
+          "solve_ns": 55724219,
+          "total_ns": 57125573
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "indices",
+          "build_ns": 814688,
+          "solve_ns": 56665312,
+          "total_ns": 57480000
+        }
+      ],
+      "bytes": 5527,
+      "queries": 2,
+      "sha256": "6e60ff883ac6efa8711314666e6aa7b8406014b695c33ad5834422fae978da78",
+      "warmup": {
+        "status": "proved",
+        "replies": 2,
+        "mode": "indices",
+        "build_ns": 895625,
+        "solve_ns": 54365417,
+        "total_ns": 55261042
+      },
+      "proved": 20,
+      "unknown": 0,
+      "rejected": 0,
+      "status": "proved",
+      "build": {
+        "median_ms": 0.8734375,
+        "p95_ms": 1.068177
+      },
+      "solve": {
+        "median_ms": 58.6961195,
+        "p95_ms": 132.042864
+      },
+      "total": {
+        "median_ms": 59.5509895,
+        "p95_ms": 133.098229
+      }
+    },
+    "4/sites": {
+      "samples": [
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "sites",
+          "build_ns": 853854,
+          "solve_ns": 58645469,
+          "total_ns": 59499323
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "sites",
+          "build_ns": 807812,
+          "solve_ns": 56474167,
+          "total_ns": 57281979
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "sites",
+          "build_ns": 787865,
+          "solve_ns": 60884271,
+          "total_ns": 61672136
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "sites",
+          "build_ns": 881197,
+          "solve_ns": 54955521,
+          "total_ns": 55836718
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "sites",
+          "build_ns": 876615,
+          "solve_ns": 56942031,
+          "total_ns": 57818646
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "sites",
+          "build_ns": 777604,
+          "solve_ns": 59668490,
+          "total_ns": 60446094
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "sites",
+          "build_ns": 801719,
+          "solve_ns": 58712917,
+          "total_ns": 59514636
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "sites",
+          "build_ns": 803125,
+          "solve_ns": 59785990,
+          "total_ns": 60589115
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "sites",
+          "build_ns": 823334,
+          "solve_ns": 72152343,
+          "total_ns": 72975677
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "sites",
+          "build_ns": 819010,
+          "solve_ns": 58529375,
+          "total_ns": 59348385
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "sites",
+          "build_ns": 835416,
+          "solve_ns": 65709428,
+          "total_ns": 66544844
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "sites",
+          "build_ns": 897344,
+          "solve_ns": 71155625,
+          "total_ns": 72052969
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "sites",
+          "build_ns": 886927,
+          "solve_ns": 71599271,
+          "total_ns": 72486198
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "sites",
+          "build_ns": 957031,
+          "solve_ns": 144586302,
+          "total_ns": 145543333
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "sites",
+          "build_ns": 4688698,
+          "solve_ns": 135523125,
+          "total_ns": 140211823
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "sites",
+          "build_ns": 5958125,
+          "solve_ns": 80280729,
+          "total_ns": 86238854
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "sites",
+          "build_ns": 900677,
+          "solve_ns": 88600209,
+          "total_ns": 89500886
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "sites",
+          "build_ns": 813281,
+          "solve_ns": 55347604,
+          "total_ns": 56160885
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "sites",
+          "build_ns": 811302,
+          "solve_ns": 55945781,
+          "total_ns": 56757083
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "sites",
+          "build_ns": 773854,
+          "solve_ns": 55848802,
+          "total_ns": 56622656
+        }
+      ],
+      "bytes": 4404,
+      "queries": 2,
+      "sha256": "0912ec6a264c0ca9c9db4003bc6afba7eb13feeae4a1670e665c8dfc2fd18d64",
+      "warmup": {
+        "status": "proved",
+        "replies": 2,
+        "mode": "sites",
+        "build_ns": 794010,
+        "solve_ns": 58393334,
+        "total_ns": 59187344
+      },
+      "proved": 20,
+      "unknown": 0,
+      "rejected": 0,
+      "status": "proved",
+      "build": {
+        "median_ms": 0.829375,
+        "p95_ms": 4.688698
+      },
+      "solve": {
+        "median_ms": 59.72724,
+        "p95_ms": 135.523125
+      },
+      "total": {
+        "median_ms": 60.5176045,
+        "p95_ms": 140.211823
+      }
+    },
+    "4/suffix": {
+      "samples": [
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "suffix",
+          "build_ns": 788594,
+          "solve_ns": 48988698,
+          "total_ns": 49777292
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "suffix",
+          "build_ns": 827708,
+          "solve_ns": 77346406,
+          "total_ns": 78174114
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "suffix",
+          "build_ns": 857500,
+          "solve_ns": 56523021,
+          "total_ns": 57380521
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "suffix",
+          "build_ns": 760677,
+          "solve_ns": 48105729,
+          "total_ns": 48866406
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "suffix",
+          "build_ns": 854531,
+          "solve_ns": 47126406,
+          "total_ns": 47980937
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "suffix",
+          "build_ns": 822604,
+          "solve_ns": 63561458,
+          "total_ns": 64384062
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "suffix",
+          "build_ns": 896927,
+          "solve_ns": 49002083,
+          "total_ns": 49899010
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "suffix",
+          "build_ns": 798385,
+          "solve_ns": 48792969,
+          "total_ns": 49591354
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "suffix",
+          "build_ns": 844480,
+          "solve_ns": 96167187,
+          "total_ns": 97011667
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "suffix",
+          "build_ns": 785209,
+          "solve_ns": 50914896,
+          "total_ns": 51700105
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "suffix",
+          "build_ns": 827969,
+          "solve_ns": 49879688,
+          "total_ns": 50707657
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "suffix",
+          "build_ns": 1050000,
+          "solve_ns": 53671146,
+          "total_ns": 54721146
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "suffix",
+          "build_ns": 901041,
+          "solve_ns": 51952448,
+          "total_ns": 52853489
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "suffix",
+          "build_ns": 1076042,
+          "solve_ns": 110843958,
+          "total_ns": 111920000
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "suffix",
+          "build_ns": 920000,
+          "solve_ns": 132991198,
+          "total_ns": 133911198
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "suffix",
+          "build_ns": 2770781,
+          "solve_ns": 62784427,
+          "total_ns": 65555208
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "suffix",
+          "build_ns": 898542,
+          "solve_ns": 74667135,
+          "total_ns": 75565677
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "suffix",
+          "build_ns": 780521,
+          "solve_ns": 47124115,
+          "total_ns": 47904636
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "suffix",
+          "build_ns": 803281,
+          "solve_ns": 47332032,
+          "total_ns": 48135313
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "suffix",
+          "build_ns": 767500,
+          "solve_ns": 47663750,
+          "total_ns": 48431250
+        }
+      ],
+      "bytes": 4382,
+      "queries": 2,
+      "sha256": "cc059e86591381a94cb9a66eaf9a82de36eac364c661aece0ecc816982958deb",
+      "warmup": {
+        "status": "proved",
+        "replies": 2,
+        "mode": "suffix",
+        "build_ns": 985364,
+        "solve_ns": 50902656,
+        "total_ns": 51888020
+      },
+      "proved": 20,
+      "unknown": 0,
+      "rejected": 0,
+      "status": "proved",
+      "build": {
+        "median_ms": 0.8362245,
+        "p95_ms": 1.076042
+      },
+      "solve": {
+        "median_ms": 51.433672,
+        "p95_ms": 110.843958
+      },
+      "total": {
+        "median_ms": 52.276797,
+        "p95_ms": 111.92
+      }
+    },
+    "16/separate": {
+      "samples": [
+        {
+          "status": "proved",
+          "replies": 16,
+          "mode": "separate",
+          "build_ns": 2131302,
+          "solve_ns": 240102291,
+          "total_ns": 242233593
+        },
+        {
+          "status": "proved",
+          "replies": 16,
+          "mode": "separate",
+          "build_ns": 2217448,
+          "solve_ns": 236044323,
+          "total_ns": 238261771
+        },
+        {
+          "status": "proved",
+          "replies": 16,
+          "mode": "separate",
+          "build_ns": 2144219,
+          "solve_ns": 235153229,
+          "total_ns": 237297448
+        },
+        {
+          "status": "proved",
+          "replies": 16,
+          "mode": "separate",
+          "build_ns": 2061718,
+          "solve_ns": 231681250,
+          "total_ns": 233742968
+        },
+        {
+          "status": "proved",
+          "replies": 16,
+          "mode": "separate",
+          "build_ns": 2164167,
+          "solve_ns": 227359895,
+          "total_ns": 229524062
+        },
+        {
+          "status": "proved",
+          "replies": 16,
+          "mode": "separate",
+          "build_ns": 2205156,
+          "solve_ns": 233720208,
+          "total_ns": 235925364
+        },
+        {
+          "status": "proved",
+          "replies": 16,
+          "mode": "separate",
+          "build_ns": 2219948,
+          "solve_ns": 229935261,
+          "total_ns": 232155209
+        },
+        {
+          "status": "proved",
+          "replies": 16,
+          "mode": "separate",
+          "build_ns": 2239167,
+          "solve_ns": 233831458,
+          "total_ns": 236070625
+        },
+        {
+          "status": "proved",
+          "replies": 16,
+          "mode": "separate",
+          "build_ns": 2239375,
+          "solve_ns": 240744375,
+          "total_ns": 242983750
+        },
+        {
+          "status": "proved",
+          "replies": 16,
+          "mode": "separate",
+          "build_ns": 2152812,
+          "solve_ns": 230730990,
+          "total_ns": 232883802
+        },
+        {
+          "status": "proved",
+          "replies": 16,
+          "mode": "separate",
+          "build_ns": 2475729,
+          "solve_ns": 232079115,
+          "total_ns": 234554844
+        },
+        {
+          "status": "proved",
+          "replies": 16,
+          "mode": "separate",
+          "build_ns": 2404792,
+          "solve_ns": 257102031,
+          "total_ns": 259506823
+        },
+        {
+          "status": "proved",
+          "replies": 16,
+          "mode": "separate",
+          "build_ns": 2371771,
+          "solve_ns": 259191302,
+          "total_ns": 261563073
+        },
+        {
+          "status": "proved",
+          "replies": 16,
+          "mode": "separate",
+          "build_ns": 9019740,
+          "solve_ns": 600916406,
+          "total_ns": 609936146
+        },
+        {
+          "status": "proved",
+          "replies": 16,
+          "mode": "separate",
+          "build_ns": 6422031,
+          "solve_ns": 485778438,
+          "total_ns": 492200469
+        },
+        {
+          "status": "proved",
+          "replies": 16,
+          "mode": "separate",
+          "build_ns": 2735573,
+          "solve_ns": 362450208,
+          "total_ns": 365185781
+        },
+        {
+          "status": "proved",
+          "replies": 16,
+          "mode": "separate",
+          "build_ns": 3266250,
+          "solve_ns": 331134270,
+          "total_ns": 334400520
+        },
+        {
+          "status": "proved",
+          "replies": 16,
+          "mode": "separate",
+          "build_ns": 2120469,
+          "solve_ns": 247580052,
+          "total_ns": 249700521
+        },
+        {
+          "status": "proved",
+          "replies": 16,
+          "mode": "separate",
+          "build_ns": 2163750,
+          "solve_ns": 224780782,
+          "total_ns": 226944532
+        },
+        {
+          "status": "proved",
+          "replies": 16,
+          "mode": "separate",
+          "build_ns": 2240677,
+          "solve_ns": 222346719,
+          "total_ns": 224587396
+        }
+      ],
+      "bytes": 42046,
+      "queries": 16,
+      "sha256": "a6754a826e94f7f35418106dd7fec3b5659b9ec52f628f19da1d110216423e10",
+      "warmup": {
+        "status": "proved",
+        "replies": 16,
+        "mode": "separate",
+        "build_ns": 2204323,
+        "solve_ns": 239994219,
+        "total_ns": 242198542
+      },
+      "proved": 20,
+      "unknown": 0,
+      "rejected": 0,
+      "status": "proved",
+      "build": {
+        "median_ms": 2.2295575,
+        "p95_ms": 6.422031
+      },
+      "solve": {
+        "median_ms": 235.598776,
+        "p95_ms": 485.778438
+      },
+      "total": {
+        "median_ms": 237.7796095,
+        "p95_ms": 492.200469
+      }
+    },
+    "16/indices": {
+      "samples": [
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "indices",
+          "build_ns": 2206302,
+          "solve_ns": 86287813,
+          "total_ns": 88494115
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "indices",
+          "build_ns": 2127292,
+          "solve_ns": 87640312,
+          "total_ns": 89767604
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "indices",
+          "build_ns": 2163489,
+          "solve_ns": 89131042,
+          "total_ns": 91294531
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "indices",
+          "build_ns": 2093802,
+          "solve_ns": 83211354,
+          "total_ns": 85305156
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "indices",
+          "build_ns": 2066406,
+          "solve_ns": 85654167,
+          "total_ns": 87720573
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "indices",
+          "build_ns": 2152240,
+          "solve_ns": 90144427,
+          "total_ns": 92296667
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "indices",
+          "build_ns": 2151406,
+          "solve_ns": 84661459,
+          "total_ns": 86812865
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "indices",
+          "build_ns": 2167969,
+          "solve_ns": 87585000,
+          "total_ns": 89752969
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "indices",
+          "build_ns": 2227709,
+          "solve_ns": 88607135,
+          "total_ns": 90834844
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "indices",
+          "build_ns": 2160260,
+          "solve_ns": 86590886,
+          "total_ns": 88751146
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "indices",
+          "build_ns": 2127657,
+          "solve_ns": 88033281,
+          "total_ns": 90160938
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "indices",
+          "build_ns": 2602708,
+          "solve_ns": 96985000,
+          "total_ns": 99587708
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "indices",
+          "build_ns": 2427500,
+          "solve_ns": 96605573,
+          "total_ns": 99033073
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "indices",
+          "build_ns": 11234218,
+          "solve_ns": 224783490,
+          "total_ns": 236017708
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "indices",
+          "build_ns": 15685261,
+          "solve_ns": 239651250,
+          "total_ns": 255336511
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "indices",
+          "build_ns": 3409532,
+          "solve_ns": 123586458,
+          "total_ns": 126995990
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "indices",
+          "build_ns": 2477552,
+          "solve_ns": 107941459,
+          "total_ns": 110419011
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "indices",
+          "build_ns": 2214948,
+          "solve_ns": 88669010,
+          "total_ns": 90883958
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "indices",
+          "build_ns": 2218021,
+          "solve_ns": 82689427,
+          "total_ns": 84907448
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "indices",
+          "build_ns": 2142760,
+          "solve_ns": 83501719,
+          "total_ns": 85644479
+        }
+      ],
+      "bytes": 41137,
+      "queries": 2,
+      "sha256": "3b2e5b2bbc5f7e903fb609e65c669161a9997c20fb20572405740d387363b0b4",
+      "warmup": {
+        "status": "proved",
+        "replies": 2,
+        "mode": "indices",
+        "build_ns": 2228490,
+        "solve_ns": 93606875,
+        "total_ns": 95835365
+      },
+      "proved": 20,
+      "unknown": 0,
+      "rejected": 0,
+      "status": "proved",
+      "build": {
+        "median_ms": 2.1871355,
+        "p95_ms": 11.234218
+      },
+      "solve": {
+        "median_ms": 88.320208,
+        "p95_ms": 224.78349
+      },
+      "total": {
+        "median_ms": 90.497891,
+        "p95_ms": 236.017708
+      }
+    },
+    "16/sites": {
+      "samples": [
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "sites",
+          "build_ns": 1576197,
+          "solve_ns": 68193698,
+          "total_ns": 69769895
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "sites",
+          "build_ns": 1363489,
+          "solve_ns": 68283959,
+          "total_ns": 69647448
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "sites",
+          "build_ns": 1565469,
+          "solve_ns": 71767187,
+          "total_ns": 73332656
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "sites",
+          "build_ns": 1396094,
+          "solve_ns": 68024479,
+          "total_ns": 69420573
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "sites",
+          "build_ns": 1501823,
+          "solve_ns": 69439322,
+          "total_ns": 70941145
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "sites",
+          "build_ns": 1573542,
+          "solve_ns": 67348073,
+          "total_ns": 68921615
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "sites",
+          "build_ns": 1437136,
+          "solve_ns": 66946406,
+          "total_ns": 68383542
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "sites",
+          "build_ns": 1390677,
+          "solve_ns": 69763281,
+          "total_ns": 71153958
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "sites",
+          "build_ns": 1406667,
+          "solve_ns": 67584896,
+          "total_ns": 68991563
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "sites",
+          "build_ns": 1605156,
+          "solve_ns": 67994427,
+          "total_ns": 69599583
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "sites",
+          "build_ns": 1471354,
+          "solve_ns": 70140365,
+          "total_ns": 71611719
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "sites",
+          "build_ns": 1533229,
+          "solve_ns": 75146146,
+          "total_ns": 76679375
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "sites",
+          "build_ns": 1546354,
+          "solve_ns": 74908177,
+          "total_ns": 76454531
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "sites",
+          "build_ns": 1474115,
+          "solve_ns": 186344323,
+          "total_ns": 187818438
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "sites",
+          "build_ns": 3620990,
+          "solve_ns": 154850156,
+          "total_ns": 158471146
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "sites",
+          "build_ns": 1555260,
+          "solve_ns": 104462292,
+          "total_ns": 106017552
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "sites",
+          "build_ns": 1735261,
+          "solve_ns": 87970625,
+          "total_ns": 89705886
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "sites",
+          "build_ns": 1799114,
+          "solve_ns": 64413959,
+          "total_ns": 66213073
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "sites",
+          "build_ns": 1443177,
+          "solve_ns": 66347969,
+          "total_ns": 67791146
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "sites",
+          "build_ns": 1451302,
+          "solve_ns": 66671406,
+          "total_ns": 68122708
+        }
+      ],
+      "bytes": 13247,
+      "queries": 2,
+      "sha256": "2d048a5bfc72f860b223115bfe20bea272d6d78e7ff07db4be1fe3b5d509b3e8",
+      "warmup": {
+        "status": "proved",
+        "replies": 2,
+        "mode": "sites",
+        "build_ns": 1640417,
+        "solve_ns": 76032916,
+        "total_ns": 77673333
+      },
+      "proved": 20,
+      "unknown": 0,
+      "rejected": 0,
+      "status": "proved",
+      "build": {
+        "median_ms": 1.517526,
+        "p95_ms": 1.799114
+      },
+      "solve": {
+        "median_ms": 68.8616405,
+        "p95_ms": 154.850156
+      },
+      "total": {
+        "median_ms": 70.35552,
+        "p95_ms": 158.471146
+      }
+    },
+    "16/suffix": {
+      "samples": [
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "suffix",
+          "build_ns": 1412187,
+          "solve_ns": 57058750,
+          "total_ns": 58470937
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "suffix",
+          "build_ns": 1464844,
+          "solve_ns": 76346770,
+          "total_ns": 77811614
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "suffix",
+          "build_ns": 1406667,
+          "solve_ns": 61208541,
+          "total_ns": 62615208
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "suffix",
+          "build_ns": 1481250,
+          "solve_ns": 55582084,
+          "total_ns": 57063334
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "suffix",
+          "build_ns": 1406927,
+          "solve_ns": 55081562,
+          "total_ns": 56488489
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "suffix",
+          "build_ns": 1454844,
+          "solve_ns": 57458177,
+          "total_ns": 58913021
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "suffix",
+          "build_ns": 1417760,
+          "solve_ns": 57697136,
+          "total_ns": 59114896
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "suffix",
+          "build_ns": 1429948,
+          "solve_ns": 56921354,
+          "total_ns": 58351302
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "suffix",
+          "build_ns": 1422448,
+          "solve_ns": 55505416,
+          "total_ns": 56927864
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "suffix",
+          "build_ns": 1450417,
+          "solve_ns": 57475052,
+          "total_ns": 58925469
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "suffix",
+          "build_ns": 1508646,
+          "solve_ns": 56782604,
+          "total_ns": 58291250
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "suffix",
+          "build_ns": 1838230,
+          "solve_ns": 62885052,
+          "total_ns": 64723282
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "suffix",
+          "build_ns": 1573594,
+          "solve_ns": 62145833,
+          "total_ns": 63719427
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "suffix",
+          "build_ns": 10157500,
+          "solve_ns": 139160937,
+          "total_ns": 149318437
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "suffix",
+          "build_ns": 1563490,
+          "solve_ns": 153165000,
+          "total_ns": 154728490
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "suffix",
+          "build_ns": 5193073,
+          "solve_ns": 92442135,
+          "total_ns": 97635208
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "suffix",
+          "build_ns": 4321198,
+          "solve_ns": 83444895,
+          "total_ns": 87766093
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "suffix",
+          "build_ns": 1404323,
+          "solve_ns": 58757969,
+          "total_ns": 60162292
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "suffix",
+          "build_ns": 1518594,
+          "solve_ns": 58054740,
+          "total_ns": 59573334
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "suffix",
+          "build_ns": 1528125,
+          "solve_ns": 58356719,
+          "total_ns": 59884844
+        }
+      ],
+      "bytes": 13152,
+      "queries": 2,
+      "sha256": "680e229ee2b8e42fe85c85afd1388dfbe5c214db943b4f8d77194eeb70afc297",
+      "warmup": {
+        "status": "proved",
+        "replies": 2,
+        "mode": "suffix",
+        "build_ns": 2123802,
+        "solve_ns": 61924948,
+        "total_ns": 64048750
+      },
+      "proved": 20,
+      "unknown": 0,
+      "rejected": 0,
+      "status": "proved",
+      "build": {
+        "median_ms": 1.473047,
+        "p95_ms": 5.193073
+      },
+      "solve": {
+        "median_ms": 58.2057295,
+        "p95_ms": 139.160937
+      },
+      "total": {
+        "median_ms": 59.729089,
+        "p95_ms": 149.318437
+      }
+    },
+    "64/separate": {
+      "samples": [
+        {
+          "status": "proved",
+          "replies": 64,
+          "mode": "separate",
+          "build_ns": 15089948,
+          "solve_ns": 1810967708,
+          "total_ns": 1826057656
+        },
+        {
+          "status": "proved",
+          "replies": 64,
+          "mode": "separate",
+          "build_ns": 14691719,
+          "solve_ns": 1782770624,
+          "total_ns": 1797462343
+        },
+        {
+          "status": "proved",
+          "replies": 64,
+          "mode": "separate",
+          "build_ns": 14670781,
+          "solve_ns": 1786839634,
+          "total_ns": 1801510415
+        },
+        {
+          "status": "proved",
+          "replies": 64,
+          "mode": "separate",
+          "build_ns": 14515573,
+          "solve_ns": 1763227448,
+          "total_ns": 1777743021
+        },
+        {
+          "status": "proved",
+          "replies": 64,
+          "mode": "separate",
+          "build_ns": 14809688,
+          "solve_ns": 1764426353,
+          "total_ns": 1779236041
+        },
+        {
+          "status": "proved",
+          "replies": 64,
+          "mode": "separate",
+          "build_ns": 15020313,
+          "solve_ns": 1752644270,
+          "total_ns": 1767664583
+        },
+        {
+          "status": "proved",
+          "replies": 64,
+          "mode": "separate",
+          "build_ns": 15241875,
+          "solve_ns": 1772997500,
+          "total_ns": 1788239375
+        },
+        {
+          "status": "proved",
+          "replies": 64,
+          "mode": "separate",
+          "build_ns": 14791771,
+          "solve_ns": 1812106301,
+          "total_ns": 1826898072
+        },
+        {
+          "status": "proved",
+          "replies": 64,
+          "mode": "separate",
+          "build_ns": 15022865,
+          "solve_ns": 1810580103,
+          "total_ns": 1825602968
+        },
+        {
+          "status": "proved",
+          "replies": 64,
+          "mode": "separate",
+          "build_ns": 16558125,
+          "solve_ns": 1938656718,
+          "total_ns": 1955214843
+        },
+        {
+          "status": "proved",
+          "replies": 64,
+          "mode": "separate",
+          "build_ns": 15948542,
+          "solve_ns": 1778593020,
+          "total_ns": 1794541562
+        },
+        {
+          "status": "proved",
+          "replies": 64,
+          "mode": "separate",
+          "build_ns": 16635364,
+          "solve_ns": 2010170312,
+          "total_ns": 2026805676
+        },
+        {
+          "status": "proved",
+          "replies": 64,
+          "mode": "separate",
+          "build_ns": 16654532,
+          "solve_ns": 2008111405,
+          "total_ns": 2024765937
+        },
+        {
+          "status": "proved",
+          "replies": 64,
+          "mode": "separate",
+          "build_ns": 28684636,
+          "solve_ns": 2674886145,
+          "total_ns": 2703570781
+        },
+        {
+          "status": "proved",
+          "replies": 64,
+          "mode": "separate",
+          "build_ns": 90501041,
+          "solve_ns": 2819764114,
+          "total_ns": 2910265155
+        },
+        {
+          "status": "proved",
+          "replies": 64,
+          "mode": "separate",
+          "build_ns": 19053542,
+          "solve_ns": 2260480936,
+          "total_ns": 2279534478
+        },
+        {
+          "status": "proved",
+          "replies": 64,
+          "mode": "separate",
+          "build_ns": 18415416,
+          "solve_ns": 2095879218,
+          "total_ns": 2114294634
+        },
+        {
+          "status": "proved",
+          "replies": 64,
+          "mode": "separate",
+          "build_ns": 15359688,
+          "solve_ns": 1748434478,
+          "total_ns": 1763794166
+        },
+        {
+          "status": "proved",
+          "replies": 64,
+          "mode": "separate",
+          "build_ns": 15230781,
+          "solve_ns": 1749967760,
+          "total_ns": 1765198541
+        },
+        {
+          "status": "proved",
+          "replies": 64,
+          "mode": "separate",
+          "build_ns": 14836823,
+          "solve_ns": 1749110573,
+          "total_ns": 1763947396
+        }
+      ],
+      "bytes": 538761,
+      "queries": 64,
+      "sha256": "681063b11b64d847e9ca7d9c44ff7b9382c4477fb750448ea3cd6e4009246cba",
+      "warmup": {
+        "status": "proved",
+        "replies": 64,
+        "mode": "separate",
+        "build_ns": 15036042,
+        "solve_ns": 1941294322,
+        "total_ns": 1956330364
+      },
+      "proved": 20,
+      "unknown": 0,
+      "rejected": 0,
+      "status": "proved",
+      "build": {
+        "median_ms": 15.236328,
+        "p95_ms": 28.684636
+      },
+      "solve": {
+        "median_ms": 1798.7098685,
+        "p95_ms": 2674.886145
+      },
+      "total": {
+        "median_ms": 1813.5566915,
+        "p95_ms": 2703.570781
+      }
+    },
+    "64/indices": {
+      "samples": [
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "indices",
+          "build_ns": 14774010,
+          "solve_ns": 292717552,
+          "total_ns": 307491562
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "indices",
+          "build_ns": 14865521,
+          "solve_ns": 297775365,
+          "total_ns": 312640886
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "indices",
+          "build_ns": 14842500,
+          "solve_ns": 337630312,
+          "total_ns": 352472812
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "indices",
+          "build_ns": 14633334,
+          "solve_ns": 286503072,
+          "total_ns": 301136406
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "indices",
+          "build_ns": 14814948,
+          "solve_ns": 290809531,
+          "total_ns": 305624479
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "indices",
+          "build_ns": 15233906,
+          "solve_ns": 290488802,
+          "total_ns": 305722708
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "indices",
+          "build_ns": 15341511,
+          "solve_ns": 290177448,
+          "total_ns": 305518959
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "indices",
+          "build_ns": 15991927,
+          "solve_ns": 296231459,
+          "total_ns": 312223386
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "indices",
+          "build_ns": 14963906,
+          "solve_ns": 307011042,
+          "total_ns": 321974948
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "indices",
+          "build_ns": 15429896,
+          "solve_ns": 323349062,
+          "total_ns": 338778958
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "indices",
+          "build_ns": 14567083,
+          "solve_ns": 285162813,
+          "total_ns": 299729896
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "indices",
+          "build_ns": 17682083,
+          "solve_ns": 324617969,
+          "total_ns": 342300052
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "indices",
+          "build_ns": 17837031,
+          "solve_ns": 337289479,
+          "total_ns": 355126510
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "indices",
+          "build_ns": 31376719,
+          "solve_ns": 743261875,
+          "total_ns": 774638594
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "indices",
+          "build_ns": 22125989,
+          "solve_ns": 774730781,
+          "total_ns": 796856770
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "indices",
+          "build_ns": 25010365,
+          "solve_ns": 437809739,
+          "total_ns": 462820104
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "indices",
+          "build_ns": 16560729,
+          "solve_ns": 334555208,
+          "total_ns": 351115937
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "indices",
+          "build_ns": 14890053,
+          "solve_ns": 287822187,
+          "total_ns": 302712240
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "indices",
+          "build_ns": 14887552,
+          "solve_ns": 295422708,
+          "total_ns": 310310260
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "indices",
+          "build_ns": 15110678,
+          "solve_ns": 285180520,
+          "total_ns": 300291198
+        }
+      ],
+      "bytes": 534278,
+      "queries": 2,
+      "sha256": "740f3726033cc9dd032053e1ed37c05271422576a29485f90a19f4f93fc7ead8",
+      "warmup": {
+        "status": "proved",
+        "replies": 2,
+        "mode": "indices",
+        "build_ns": 26327969,
+        "solve_ns": 326858229,
+        "total_ns": 353186198
+      },
+      "proved": 20,
+      "unknown": 0,
+      "rejected": 0,
+      "status": "proved",
+      "build": {
+        "median_ms": 15.172292,
+        "p95_ms": 25.010365
+      },
+      "solve": {
+        "median_ms": 297.003412,
+        "p95_ms": 743.261875
+      },
+      "total": {
+        "median_ms": 312.432136,
+        "p95_ms": 774.638594
+      }
+    },
+    "64/sites": {
+      "samples": [
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "sites",
+          "build_ns": 3794063,
+          "solve_ns": 133917969,
+          "total_ns": 137712032
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "sites",
+          "build_ns": 3669792,
+          "solve_ns": 157688698,
+          "total_ns": 161358490
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "sites",
+          "build_ns": 3740573,
+          "solve_ns": 139714479,
+          "total_ns": 143455052
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "sites",
+          "build_ns": 4334635,
+          "solve_ns": 128462448,
+          "total_ns": 132797083
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "sites",
+          "build_ns": 3770990,
+          "solve_ns": 129778593,
+          "total_ns": 133549583
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "sites",
+          "build_ns": 3850052,
+          "solve_ns": 132342656,
+          "total_ns": 136192708
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "sites",
+          "build_ns": 3955000,
+          "solve_ns": 128302447,
+          "total_ns": 132257447
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "sites",
+          "build_ns": 3912188,
+          "solve_ns": 188366979,
+          "total_ns": 192279167
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "sites",
+          "build_ns": 3961510,
+          "solve_ns": 145642188,
+          "total_ns": 149603698
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "sites",
+          "build_ns": 3820990,
+          "solve_ns": 131045625,
+          "total_ns": 134866615
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "sites",
+          "build_ns": 3785313,
+          "solve_ns": 131777083,
+          "total_ns": 135562396
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "sites",
+          "build_ns": 4416823,
+          "solve_ns": 160950625,
+          "total_ns": 165367448
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "sites",
+          "build_ns": 4525209,
+          "solve_ns": 145614010,
+          "total_ns": 150139219
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "sites",
+          "build_ns": 4064427,
+          "solve_ns": 256120573,
+          "total_ns": 260185000
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "sites",
+          "build_ns": 4338490,
+          "solve_ns": 317419062,
+          "total_ns": 321757552
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "sites",
+          "build_ns": 10966146,
+          "solve_ns": 198057448,
+          "total_ns": 209023594
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "sites",
+          "build_ns": 4319635,
+          "solve_ns": 146466458,
+          "total_ns": 150786093
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "sites",
+          "build_ns": 3856563,
+          "solve_ns": 128349062,
+          "total_ns": 132205625
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "sites",
+          "build_ns": 3885625,
+          "solve_ns": 128503281,
+          "total_ns": 132388906
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "sites",
+          "build_ns": 3967709,
+          "solve_ns": 130061718,
+          "total_ns": 134029427
+        }
+      ],
+      "bytes": 49555,
+      "queries": 2,
+      "sha256": "475a955b99be520ac8c18d458309d7d29f21aef9757bbb0707a96151fa9ac678",
+      "warmup": {
+        "status": "proved",
+        "replies": 2,
+        "mode": "sites",
+        "build_ns": 3938907,
+        "solve_ns": 139610885,
+        "total_ns": 143549792
+      },
+      "proved": 20,
+      "unknown": 0,
+      "rejected": 0,
+      "status": "proved",
+      "build": {
+        "median_ms": 3.933594,
+        "p95_ms": 4.525209
+      },
+      "solve": {
+        "median_ms": 136.816224,
+        "p95_ms": 256.120573
+      },
+      "total": {
+        "median_ms": 140.583542,
+        "p95_ms": 260.185
+      }
+    },
+    "64/suffix": {
+      "samples": [
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "suffix",
+          "build_ns": 4027500,
+          "solve_ns": 94536406,
+          "total_ns": 98563906
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "suffix",
+          "build_ns": 4248021,
+          "solve_ns": 91192812,
+          "total_ns": 95440833
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "suffix",
+          "build_ns": 4380157,
+          "solve_ns": 90083593,
+          "total_ns": 94463750
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "suffix",
+          "build_ns": 3893489,
+          "solve_ns": 88146354,
+          "total_ns": 92039843
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "suffix",
+          "build_ns": 4078177,
+          "solve_ns": 88567291,
+          "total_ns": 92645468
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "suffix",
+          "build_ns": 3770156,
+          "solve_ns": 85460313,
+          "total_ns": 89230469
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "suffix",
+          "build_ns": 3857240,
+          "solve_ns": 86680156,
+          "total_ns": 90537396
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "suffix",
+          "build_ns": 4346980,
+          "solve_ns": 164692708,
+          "total_ns": 169039688
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "suffix",
+          "build_ns": 3912864,
+          "solve_ns": 89626823,
+          "total_ns": 93539687
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "suffix",
+          "build_ns": 3979843,
+          "solve_ns": 86718855,
+          "total_ns": 90698698
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "suffix",
+          "build_ns": 3996406,
+          "solve_ns": 89987240,
+          "total_ns": 93983646
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "suffix",
+          "build_ns": 9596928,
+          "solve_ns": 108483437,
+          "total_ns": 118080365
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "suffix",
+          "build_ns": 4246718,
+          "solve_ns": 100407605,
+          "total_ns": 104654323
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "suffix",
+          "build_ns": 4906354,
+          "solve_ns": 218196302,
+          "total_ns": 223102656
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "suffix",
+          "build_ns": 9922136,
+          "solve_ns": 234752395,
+          "total_ns": 244674531
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "suffix",
+          "build_ns": 26761250,
+          "solve_ns": 138956458,
+          "total_ns": 165717708
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "suffix",
+          "build_ns": 4463750,
+          "solve_ns": 108136771,
+          "total_ns": 112600521
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "suffix",
+          "build_ns": 3942500,
+          "solve_ns": 87361406,
+          "total_ns": 91303906
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "suffix",
+          "build_ns": 3884844,
+          "solve_ns": 84924479,
+          "total_ns": 88809323
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "suffix",
+          "build_ns": 3977553,
+          "solve_ns": 88008125,
+          "total_ns": 91985678
+        }
+      ],
+      "bytes": 49399,
+      "queries": 2,
+      "sha256": "01dfbd1a24d39e2b530f779db53641dce051303d283d39e6f73d6741ff1456bc",
+      "warmup": {
+        "status": "proved",
+        "replies": 2,
+        "mode": "suffix",
+        "build_ns": 9375782,
+        "solve_ns": 97428593,
+        "total_ns": 106804375
+      },
+      "proved": 20,
+      "unknown": 0,
+      "rejected": 0,
+      "status": "proved",
+      "build": {
+        "median_ms": 4.0528385,
+        "p95_ms": 9.922136
+      },
+      "solve": {
+        "median_ms": 90.0354165,
+        "p95_ms": 218.196302
+      },
+      "total": {
+        "median_ms": 94.223698,
+        "p95_ms": 223.102656
+      }
+    },
+    "256/separate": {
+      "samples": [
+        {
+          "status": "proved",
+          "replies": 256,
+          "mode": "separate",
+          "build_ns": 211309375,
+          "solve_ns": 69323226692,
+          "total_ns": 69534536067
+        },
+        {
+          "status": "proved",
+          "replies": 256,
+          "mode": "separate",
+          "build_ns": 202538542,
+          "solve_ns": 70011769453,
+          "total_ns": 70214307995
+        },
+        {
+          "status": "proved",
+          "replies": 256,
+          "mode": "separate",
+          "build_ns": 202809739,
+          "solve_ns": 69842811588,
+          "total_ns": 70045621327
+        },
+        {
+          "status": "proved",
+          "replies": 256,
+          "mode": "separate",
+          "build_ns": 203443489,
+          "solve_ns": 69293150182,
+          "total_ns": 69496593671
+        },
+        {
+          "status": "proved",
+          "replies": 256,
+          "mode": "separate",
+          "build_ns": 204983281,
+          "solve_ns": 69366881380,
+          "total_ns": 69571864661
+        },
+        {
+          "status": "proved",
+          "replies": 256,
+          "mode": "separate",
+          "build_ns": 203396354,
+          "solve_ns": 68623352213,
+          "total_ns": 68826748567
+        },
+        {
+          "status": "proved",
+          "replies": 256,
+          "mode": "separate",
+          "build_ns": 203965573,
+          "solve_ns": 69448970234,
+          "total_ns": 69652935807
+        },
+        {
+          "status": "proved",
+          "replies": 256,
+          "mode": "separate",
+          "build_ns": 201176145,
+          "solve_ns": 70575516380,
+          "total_ns": 70776692525
+        },
+        {
+          "status": "proved",
+          "replies": 256,
+          "mode": "separate",
+          "build_ns": 217641198,
+          "solve_ns": 76493332784,
+          "total_ns": 76710973982
+        },
+        {
+          "status": "proved",
+          "replies": 256,
+          "mode": "separate",
+          "build_ns": 202353281,
+          "solve_ns": 70214381171,
+          "total_ns": 70416734452
+        },
+        {
+          "status": "proved",
+          "replies": 256,
+          "mode": "separate",
+          "build_ns": 201429375,
+          "solve_ns": 71397700129,
+          "total_ns": 71599129504
+        },
+        {
+          "status": "proved",
+          "replies": 256,
+          "mode": "separate",
+          "build_ns": 220829895,
+          "solve_ns": 85962592988,
+          "total_ns": 86183422883
+        },
+        {
+          "status": "proved",
+          "replies": 256,
+          "mode": "separate",
+          "build_ns": 234637188,
+          "solve_ns": 78628844397,
+          "total_ns": 78863481585
+        },
+        {
+          "status": "proved",
+          "replies": 256,
+          "mode": "separate",
+          "build_ns": 223559063,
+          "solve_ns": 75922524710,
+          "total_ns": 76146083773
+        },
+        {
+          "status": "proved",
+          "replies": 256,
+          "mode": "separate",
+          "build_ns": 327583437,
+          "solve_ns": 128560269639,
+          "total_ns": 128887853076
+        },
+        {
+          "status": "proved",
+          "replies": 256,
+          "mode": "separate",
+          "build_ns": 246282969,
+          "solve_ns": 98865999806,
+          "total_ns": 99112282775
+        },
+        {
+          "status": "proved",
+          "replies": 256,
+          "mode": "separate",
+          "build_ns": 236409219,
+          "solve_ns": 84228541999,
+          "total_ns": 84464951218
+        },
+        {
+          "status": "proved",
+          "replies": 256,
+          "mode": "separate",
+          "build_ns": 232679792,
+          "solve_ns": 84066710957,
+          "total_ns": 84299390749
+        },
+        {
+          "status": "proved",
+          "replies": 256,
+          "mode": "separate",
+          "build_ns": 202056927,
+          "solve_ns": 69292186901,
+          "total_ns": 69494243828
+        },
+        {
+          "status": "proved",
+          "replies": 256,
+          "mode": "separate",
+          "build_ns": 201186823,
+          "solve_ns": 71334389556,
+          "total_ns": 71535576379
+        }
+      ],
+      "bytes": 8382520,
+      "queries": 256,
+      "sha256": "4fa7977b6fbe0f074b4660fb4cc6544f9e67a8ff8a1b8d14196e1d5ab1462341",
+      "warmup": {
+        "status": "proved",
+        "replies": 256,
+        "mode": "separate",
+        "build_ns": 218659375,
+        "solve_ns": 72747627420,
+        "total_ns": 72966286795
+      },
+      "proved": 20,
+      "unknown": 0,
+      "rejected": 0,
+      "status": "proved",
+      "build": {
+        "median_ms": 204.474427,
+        "p95_ms": 246.282969
+      },
+      "solve": {
+        "median_ms": 70954.952968,
+        "p95_ms": 98865.999806
+      },
+      "total": {
+        "median_ms": 71156.134452,
+        "p95_ms": 99112.282775
+      }
+    },
+    "256/indices": {
+      "samples": [
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "indices",
+          "build_ns": 203778490,
+          "solve_ns": 3684962186,
+          "total_ns": 3888740676
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "indices",
+          "build_ns": 200590052,
+          "solve_ns": 3707403748,
+          "total_ns": 3907993800
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "indices",
+          "build_ns": 200252031,
+          "solve_ns": 3680090051,
+          "total_ns": 3880342082
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "indices",
+          "build_ns": 200302917,
+          "solve_ns": 3698914842,
+          "total_ns": 3899217759
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "indices",
+          "build_ns": 202854635,
+          "solve_ns": 3684031509,
+          "total_ns": 3886886144
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "indices",
+          "build_ns": 204438125,
+          "solve_ns": 3642895675,
+          "total_ns": 3847333800
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "indices",
+          "build_ns": 204625729,
+          "solve_ns": 3567590103,
+          "total_ns": 3772215832
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "indices",
+          "build_ns": 201199896,
+          "solve_ns": 3555501457,
+          "total_ns": 3756701353
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "indices",
+          "build_ns": 203984635,
+          "solve_ns": 3802022551,
+          "total_ns": 4006007186
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "indices",
+          "build_ns": 202306510,
+          "solve_ns": 3703830468,
+          "total_ns": 3906136978
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "indices",
+          "build_ns": 201981822,
+          "solve_ns": 3729885416,
+          "total_ns": 3931867238
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "indices",
+          "build_ns": 205571615,
+          "solve_ns": 4325968227,
+          "total_ns": 4531539842
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "indices",
+          "build_ns": 235570834,
+          "solve_ns": 4024627706,
+          "total_ns": 4260198540
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "indices",
+          "build_ns": 225636718,
+          "solve_ns": 4032303072,
+          "total_ns": 4257939790
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "indices",
+          "build_ns": 281092083,
+          "solve_ns": 6639843331,
+          "total_ns": 6920935414
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "indices",
+          "build_ns": 265219167,
+          "solve_ns": 4379483904,
+          "total_ns": 4644703071
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "indices",
+          "build_ns": 256325104,
+          "solve_ns": 5489345988,
+          "total_ns": 5745671092
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "indices",
+          "build_ns": 231380104,
+          "solve_ns": 4623829790,
+          "total_ns": 4855209894
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "indices",
+          "build_ns": 202812761,
+          "solve_ns": 3617447706,
+          "total_ns": 3820260467
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "indices",
+          "build_ns": 202518959,
+          "solve_ns": 3629821873,
+          "total_ns": 3832340832
+        }
+      ],
+      "bytes": 8364096,
+      "queries": 2,
+      "sha256": "0ea81fde02ed35681569aeb1dcbfc15992b2f0cf7aaa8bee0398eb3e274d1e2e",
+      "warmup": {
+        "status": "proved",
+        "replies": 2,
+        "mode": "indices",
+        "build_ns": 214521875,
+        "solve_ns": 4039248696,
+        "total_ns": 4253770571
+      },
+      "proved": 20,
+      "unknown": 0,
+      "rejected": 0,
+      "status": "proved",
+      "build": {
+        "median_ms": 203.8815625,
+        "p95_ms": 265.219167
+      },
+      "solve": {
+        "median_ms": 3705.617108,
+        "p95_ms": 5489.345988
+      },
+      "total": {
+        "median_ms": 3907.065389,
+        "p95_ms": 5745.671092
+      }
+    },
+    "256/sites": {
+      "samples": [
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "sites",
+          "build_ns": 13093645,
+          "solve_ns": 480431302,
+          "total_ns": 493524947
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "sites",
+          "build_ns": 13561563,
+          "solve_ns": 464454896,
+          "total_ns": 478016459
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "sites",
+          "build_ns": 13459114,
+          "solve_ns": 465539063,
+          "total_ns": 478998177
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "sites",
+          "build_ns": 13314739,
+          "solve_ns": 460177657,
+          "total_ns": 473492396
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "sites",
+          "build_ns": 14046094,
+          "solve_ns": 469562656,
+          "total_ns": 483608750
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "sites",
+          "build_ns": 13392813,
+          "solve_ns": 460260260,
+          "total_ns": 473653073
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "sites",
+          "build_ns": 13189115,
+          "solve_ns": 451621562,
+          "total_ns": 464810677
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "sites",
+          "build_ns": 13088437,
+          "solve_ns": 458706302,
+          "total_ns": 471794739
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "sites",
+          "build_ns": 13861510,
+          "solve_ns": 458754271,
+          "total_ns": 472615781
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "sites",
+          "build_ns": 14402343,
+          "solve_ns": 453049271,
+          "total_ns": 467451614
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "sites",
+          "build_ns": 13396511,
+          "solve_ns": 457853698,
+          "total_ns": 471250209
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "sites",
+          "build_ns": 15822343,
+          "solve_ns": 470910886,
+          "total_ns": 486733229
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "sites",
+          "build_ns": 15397395,
+          "solve_ns": 510766719,
+          "total_ns": 526164114
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "sites",
+          "build_ns": 15976875,
+          "solve_ns": 517311875,
+          "total_ns": 533288750
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "sites",
+          "build_ns": 18052604,
+          "solve_ns": 682159375,
+          "total_ns": 700211979
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "sites",
+          "build_ns": 20833645,
+          "solve_ns": 718264635,
+          "total_ns": 739098280
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "sites",
+          "build_ns": 17632292,
+          "solve_ns": 559104479,
+          "total_ns": 576736771
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "sites",
+          "build_ns": 15652552,
+          "solve_ns": 542590729,
+          "total_ns": 558243281
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "sites",
+          "build_ns": 13480521,
+          "solve_ns": 454737239,
+          "total_ns": 468217760
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "sites",
+          "build_ns": 13512240,
+          "solve_ns": 449311510,
+          "total_ns": 462823750
+        }
+      ],
+      "bytes": 198796,
+      "queries": 2,
+      "sha256": "042640d722f179f01a7e225f2bdb0a6d589fcb6786827c97a1b922bb60e9cd9a",
+      "warmup": {
+        "status": "proved",
+        "replies": 2,
+        "mode": "sites",
+        "build_ns": 13285521,
+        "solve_ns": 462537135,
+        "total_ns": 475822656
+      },
+      "proved": 20,
+      "unknown": 0,
+      "rejected": 0,
+      "status": "proved",
+      "build": {
+        "median_ms": 13.7115365,
+        "p95_ms": 18.052604
+      },
+      "solve": {
+        "median_ms": 464.9969795,
+        "p95_ms": 682.159375
+      },
+      "total": {
+        "median_ms": 478.507318,
+        "p95_ms": 700.211979
+      }
+    },
+    "256/suffix": {
+      "samples": [
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "suffix",
+          "build_ns": 14376979,
+          "solve_ns": 272474323,
+          "total_ns": 286851302
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "suffix",
+          "build_ns": 13206406,
+          "solve_ns": 272854375,
+          "total_ns": 286060781
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "suffix",
+          "build_ns": 13839584,
+          "solve_ns": 273127916,
+          "total_ns": 286967500
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "suffix",
+          "build_ns": 13779375,
+          "solve_ns": 275823177,
+          "total_ns": 289602552
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "suffix",
+          "build_ns": 13760573,
+          "solve_ns": 266595000,
+          "total_ns": 280355573
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "suffix",
+          "build_ns": 14523542,
+          "solve_ns": 263925885,
+          "total_ns": 278449427
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "suffix",
+          "build_ns": 13617709,
+          "solve_ns": 260058229,
+          "total_ns": 273675938
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "suffix",
+          "build_ns": 13393021,
+          "solve_ns": 257885364,
+          "total_ns": 271278385
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "suffix",
+          "build_ns": 13790677,
+          "solve_ns": 263422135,
+          "total_ns": 277212812
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "suffix",
+          "build_ns": 14051771,
+          "solve_ns": 263973854,
+          "total_ns": 278025625
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "suffix",
+          "build_ns": 13880417,
+          "solve_ns": 280456562,
+          "total_ns": 294336979
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "suffix",
+          "build_ns": 13841042,
+          "solve_ns": 283461822,
+          "total_ns": 297302864
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "suffix",
+          "build_ns": 15556875,
+          "solve_ns": 291051458,
+          "total_ns": 306608333
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "suffix",
+          "build_ns": 15381302,
+          "solve_ns": 288710260,
+          "total_ns": 304091562
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "suffix",
+          "build_ns": 20463750,
+          "solve_ns": 439372239,
+          "total_ns": 459835989
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "suffix",
+          "build_ns": 16313802,
+          "solve_ns": 429924063,
+          "total_ns": 446237865
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "suffix",
+          "build_ns": 15894063,
+          "solve_ns": 327866198,
+          "total_ns": 343760261
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "suffix",
+          "build_ns": 16288802,
+          "solve_ns": 302716667,
+          "total_ns": 319005469
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "suffix",
+          "build_ns": 13743229,
+          "solve_ns": 258935834,
+          "total_ns": 272679063
+        },
+        {
+          "status": "proved",
+          "replies": 2,
+          "mode": "suffix",
+          "build_ns": 13640364,
+          "solve_ns": 254778646,
+          "total_ns": 268419010
+        }
+      ],
+      "bytes": 198255,
+      "queries": 2,
+      "sha256": "937e1c157c1a7e4894ffa3775610039a75e15c4118eeb1e57f74f5aa3dedad77",
+      "warmup": {
+        "status": "proved",
+        "replies": 2,
+        "mode": "suffix",
+        "build_ns": 14087813,
+        "solve_ns": 258015885,
+        "total_ns": 272103698
+      },
+      "proved": 20,
+      "unknown": 0,
+      "rejected": 0,
+      "status": "proved",
+      "build": {
+        "median_ms": 13.8607295,
+        "p95_ms": 16.313802
+      },
+      "solve": {
+        "median_ms": 272.9911455,
+        "p95_ms": 429.924063
+      },
+      "total": {
+        "median_ms": 286.909401,
+        "p95_ms": 446.237865
+      }
+    }
+  },
+  "end_utc": "2026-12-28T23:25:56.406784+00:00"
+}
