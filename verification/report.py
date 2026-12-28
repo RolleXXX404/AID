@@ -35,8 +35,8 @@ def metadata(args):
             tools['LLVM'] = 'недоступна'
         commands += ['cc', 'nm', 'node']
         try:
-            from verification.proof import z3_api
-            tools['libz3'] = z3_api().Z3_get_full_version().decode('ascii')
+            import solver_bridge
+            tools['libz3'] = solver_bridge.version()
         except (AttributeError, OSError):
             tools['libz3'] = 'недоступна'
         if args.rust and shutil.which('z3'):

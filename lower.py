@@ -170,10 +170,19 @@ class Emitter:
 
 
 def emit_ir(procs: dict[str, Procedure], graphs: dict[str, Graph], target: str) -> str:
+    ir, _ = emit_with_proofs(procs, graphs, target)
+    return ir
+
+
+def emit_with_proofs(procs: dict[str, Procedure], graphs: dict[str, Graph], target: str):
+    """Verify the current graph afresh, returning the exact proofs used for emission."""
     decls = set()
     body = []
+    proofs = []
     for name, p in procs.items():
         graph = graphs[name]
-        verify_graph(p, graph, target)
+        proof = verify_graph(p, graph, target)
+        if proof is not None:
+            proofs.append(proof)
         body.append(Emitter(p, decls, target).function(graph))
-    return '\n\n'.join(sorted(decls) + body) + '\n'
+    return '\n\n'.join(sorted(decls) + body) + '\n', tuple(proofs)

@@ -13,6 +13,7 @@ from abi import CNameError, interface, target_info
 from aidllvm import emit_bundle, version
 from audit import imports
 from flow import Compute, render
+from lower import emit_with_proofs
 from objectinfo import inspect_elf, inspect_wasm
 
 ROOT = Path(__file__).resolve().parent
@@ -89,7 +90,7 @@ def generate(module, source: bytes, opt: int, require_closed: bool, *, reviewed=
         require_closed = True
     if require_closed and target == 'wasm32':
         raise ValueError('--closed requires an ELF target')
-    ir = module.ir
+    ir, proofs = emit_with_proofs(module.procs, module.graphs, module.target)
     products = emit_bundle(ir, target, opt)
     obj = products['obj']
     flows = [render(p, module.graphs[name]) for name, p in module.procs.items()]
@@ -113,14 +114,12 @@ def generate(module, source: bytes, opt: int, require_closed: bool, *, reviewed=
         for test in module.graphs[name].blocks[0].instructions
         if isinstance(test, Compute) and test.op == 'bounded_pow2'
     ]
-    if any(p.ensures for p in module.procs.values()):
-        from postcheck import Obligations
-        report['proofs'] = []
-        for name, proc in module.procs.items():
-            if proc.ensures:
-                obligations = Obligations(proc, module.graphs[name])
-                files[f'proof-{name}.smt2'] = obligations.smt2().encode('ascii')
-                report['proofs'].append(obligations.summary())
+    if proofs:
+        import solver_bridge
+        tools['libz3'] = solver_bridge.version()
+        report['proofs'] = [proof.summary() for proof in proofs]
+        for proof in proofs:
+            files[f'proof-{proof.procedure}.smt2'] = proof.query.encode('ascii')
     if target == 'wasm32':
         report['undefined_symbols'] = None
         report['object'] = inspect_wasm(obj)

@@ -509,13 +509,20 @@ class ModuleErrors(ValueError):
 
 def compile_source(source: str, target: str = 'aarch64', *, fuse_guards: bool = True,
                    keep_going: bool = False) -> Module:
+    module, _ = compile_with_proofs(source, target, fuse_guards=fuse_guards, keep_going=keep_going)
+    return module
+
+
+def compile_with_proofs(source: str, target: str = 'aarch64', *, fuse_guards: bool = True,
+                        keep_going: bool = False):
+    """Check all procedures and return proof snapshots for exactly this pass."""
     if type(fuse_guards) is not bool:
         raise ValueError('fuse_guards must be a boolean')
     if type(keep_going) is not bool:
         raise ValueError('keep_going must be a boolean')
     if target not in ('aarch64', 'riscv64', 'x86_64', 'wasm32'):
         raise ValueError(f'unknown target {target!r}')
-    procs, widths, graphs = {}, {}, {}
+    procs, widths, graphs, proofs = {}, {}, {}, []
     parser = None
     try:
         parser = Parser(source)
@@ -536,13 +543,15 @@ def compile_source(source: str, target: str = 'aarch64', *, fuse_guards: bool = 
                             notes=[Note(procs[p.name.s].name,'first declaration')])
             procs[p.name.s] = p
             graph = Checker(p, widths, target).function()
-            verify_graph(p, graph, target)
+            proof = verify_graph(p, graph, target)
             if fuse_guards:
                 candidate = optimize_prefix(p, graph)
                 if candidate is not graph:
-                    verify_guard_fusion(p, graph, candidate, target)
+                    proof = verify_guard_fusion(p, graph, candidate, target)
                     graph = candidate
             graphs[p.name.s] = graph
+            if proof is not None:
+                proofs.append(proof)
         except AidError as error:
             if not keep_going:
                 raise
@@ -554,5 +563,6 @@ def compile_source(source: str, target: str = 'aarch64', *, fuse_guards: bool = 
             errors.append(error)
     if errors:
         raise ModuleErrors(errors)
-    return Module(procs, widths, parser.wires, graphs, target,
-                  parser.constants, parser.domains, parser.records)
+    module = Module(procs, widths, parser.wires, graphs, target,
+                    parser.constants, parser.domains, parser.records)
+    return module, tuple(proofs)

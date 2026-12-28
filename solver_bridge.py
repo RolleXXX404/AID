@@ -1,4 +1,5 @@
 """Small Z3 C API adapter for compiler-generated QF_BV. Also embedded by aidc-rs."""
+
 from __future__ import annotations
 
 import ctypes as C
@@ -10,6 +11,13 @@ class SolverError(RuntimeError):
     pass
 
 
+def version():
+    lib = C.CDLL('libz3.so.4')
+    lib.Z3_get_full_version.argtypes = []
+    lib.Z3_get_full_version.restype = C.c_char_p
+    return lib.Z3_get_full_version().decode('ascii')
+
+
 def solve(program, count, names):
     """Check all obligations in source order. No positive result on solver errors."""
     if not 0 < count or any(not re.fullmatch('[a-z][a-z0-9_]*', name) for name in names):
@@ -19,8 +27,11 @@ def solve(program, count, names):
         ptr, string = C.c_void_p, C.c_char_p
         handler_type = C.CFUNCTYPE(None, ptr, C.c_int)
         for key, restype, *args in [
-            ('mk_config', ptr), ('del_config', None, ptr), ('mk_context', ptr, ptr),
-            ('del_context', None, ptr), ('set_error_handler', None, ptr, handler_type),
+            ('mk_config', ptr),
+            ('del_config', None, ptr),
+            ('mk_context', ptr, ptr),
+            ('del_context', None, ptr),
+            ('set_error_handler', None, ptr, handler_type),
             ('eval_smtlib2_string', string, ptr, string),
         ]:
             fn = getattr(lib, 'Z3_' + key)
@@ -54,8 +65,11 @@ def solve(program, count, names):
             if status == 'sat':
                 model = request(f'(get-value ({" ".join(names)}))')
                 entries = re.findall(r'\(([a-z][a-z0-9_]*)\s+#x([0-9a-fA-F]+)\)', model)
-                if (len(entries) != len(names) or {k for k, _ in entries} != set(names)
-                        or not all(len(v) in (8, 16) for _,v in entries)):
+                if (
+                    len(entries) != len(names)
+                    or {k for k, _ in entries} != set(names)
+                    or not all(len(v) in (8, 16) for _, v in entries)
+                ):
                     raise SolverError('incomplete counterexample')
                 return index, {key: int(value, 16) for key, value in entries}
             if status != 'unsat':
@@ -80,4 +94,4 @@ if __name__ == '__main__':
         print('unsat')
     else:
         index, model = answer
-        print('sat', index, *(f'{name}={value}' for name,value in model.items()))
+        print('sat', index, *(f'{name}={value}' for name, value in model.items()))

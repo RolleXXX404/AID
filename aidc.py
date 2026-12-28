@@ -5,7 +5,7 @@ from pathlib import Path
 import json
 import sys
 from abi import interface
-from check import ModuleErrors, compile_source
+from check import ModuleErrors, compile_with_proofs
 from aidllvm import TARGETS, emit
 from model import run
 from flow import render
@@ -86,7 +86,8 @@ def main():
             else:
                 sys.stdout.buffer.write(data.encode())
             return
-        m = compile_source(source, args.target, fuse_guards=args.fuse_guards, keep_going=args.keep_going)
+        m, verified = compile_with_proofs(source, args.target, fuse_guards=args.fuse_guards,
+                                          keep_going=args.keep_going)
         if args.action == 'build':
             from bundle import build
             report = build(m, original, args.out, args.O, args.closed, reviewed=args.reviewed)
@@ -97,15 +98,13 @@ def main():
         if args.action == 'check':
             data = ('OK: ' + ', '.join(m.procs) + '\n').encode()
         elif args.action == 'prove':
-            from postcheck import Obligations
-            proofs = [Obligations(p, m.graphs[name]) for name, p in m.procs.items()
-                      if p.ensures and (not args.proc or name == args.proc)]
+            proofs = [p for p in verified if not args.proc or p.procedure == args.proc]
             if not proofs:
                 raise ValueError('no matching procedure with postconditions')
             if args.format == 'smt2':
                 if len(proofs) != 1:
                     raise ValueError('select one procedure with --proc for SMT-LIB export')
-                data = proofs[0].smt2().encode('ascii')
+                data = proofs[0].query.encode('ascii')
             else:
                 data = (json.dumps([o.summary() for o in proofs], indent=2) + '\n').encode()
         elif args.action == 'run':

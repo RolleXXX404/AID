@@ -36,7 +36,7 @@ def split(ir, target, opt):
     return {kind: aidllvm.emit(ir, target, kind, opt) for kind in ('obj', 'ir', 'asm')}
 
 
-def paired(label, rounds, prepare, left, right, check=lambda a, b: a == b):
+def measure_pairs(label, rounds, prepare, left, right, check=lambda a, b: a == b):
     samples = []
     for i in range(-WARM_UP, rounds):
         arg = prepare(i)
@@ -50,6 +50,11 @@ def paired(label, rounds, prepare, left, right, check=lambda a, b: a == b):
             raise ValueError(f'{label}: mismatch on iteration {i}')
         if i >= 0:
             samples.append(durations)
+    return samples
+
+
+def paired(label, rounds, prepare, left, right, check=lambda a, b: a == b):
+    samples = measure_pairs(label, rounds, prepare, left, right, check)
     a, b = zip(*samples)
     ratio = median(x/y for x, y in samples)
     wins = sum(x > y for x, y in samples)

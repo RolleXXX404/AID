@@ -412,14 +412,14 @@ def verify_graph(proc: Procedure, graph: Graph, target: str):
         Verifier(proc, target).verify(graph)
         if proc.ensures:
             from postcheck import Obligations
-            Obligations(proc, graph).check()
+            return Obligations(proc, graph).check()
     except InvalidGraph as exc:
         raise InvalidGraph(f'{proc.name.s}: {exc}') from exc
 
 
 def verify_guard_fusion(proc: Procedure, before: Graph, after: Graph, target: str):
     """Validate a proposed contraction against the original verified CFG, without the AST matcher."""
-    verify_graph(proc, after, target)
+    proof = verify_graph(proc, after, target)
     require(len(before.blocks) >= 7 and len(after.blocks) == len(before.blocks) - 4,
             'wrong size after guard fusion')
     entry = after.blocks[0]
@@ -446,3 +446,4 @@ def verify_guard_fusion(proc: Procedure, before: Graph, after: Graph, target: st
     require(expected == actual, 'guard operands changed')
     require(entry.end == c.end and test.result == c.end.condition
             and after.blocks[1:] == before.blocks[5:], 'changed guard continuation')
+    return proof
