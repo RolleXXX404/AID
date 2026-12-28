@@ -215,3 +215,60 @@ def emit(ir: str, target: str, kind: str = "asm", opt: int = 2, *, pic: bool = F
         if not output.value:
             raise RuntimeError("LLVM failed to return an output buffer")
         return C.string_at(lib.LLVMGetBufferStart(output), lib.LLVMGetBufferSize(output))
+
+
+def version() -> str:
+    """Return the version reported by the loaded C library."""
+    values = (C.c_uint(), C.c_uint(), C.c_uint())
+    _library().LLVMGetVersion(*(C.byref(v) for v in values))
+    return '.'.join(str(v.value) for v in values)
+
+
+@cache
+def _disassembler(backend):
+    """Bind the optional disassembler only when inspecting an emitted ELF."""
+    lib = _library()
+    _initialize(backend)
+    try:
+        init = getattr(lib, f'LLVMInitialize{backend}Disassembler')
+        init.restype, init.argtypes = None, []
+        init()
+        p, s = C.c_void_p, C.c_char_p
+        lib.LLVMCreateDisasmCPUFeatures.argtypes = [s, s, s, p, C.c_int, p, p]
+        lib.LLVMCreateDisasmCPUFeatures.restype = p
+        lib.LLVMDisasmInstruction.argtypes = [p, p, C.c_uint64, C.c_uint64, p, C.c_size_t]
+        lib.LLVMDisasmInstruction.restype = C.c_size_t
+        lib.LLVMDisasmDispose.argtypes = [p]
+        lib.LLVMDisasmDispose.restype = None
+    except AttributeError as ex:
+        raise RuntimeError(f'LLVM build lacks {backend} disassembly support') from ex
+    return lib
+
+
+def disassemble(code: bytes, target: str, address: int = 0):
+    """Return (section address, instruction bytes, LLVM text) for one ELF symbol."""
+    if target not in TARGETS or target == 'wasm32':
+        raise ValueError('disassembly requires a native target')
+    profile = TARGETS[target]
+    with _LOCK:
+        lib = _disassembler(profile.backend)
+    context = lib.LLVMCreateDisasmCPUFeatures(profile.triple, profile.cpu, profile.features,
+                                              None, 0, None, None)
+    if not context:
+        raise RuntimeError(f'cannot create {target} disassembler')
+    try:
+        buf = C.create_string_buffer(code)
+        out = C.create_string_buffer(1024)
+        instructions = []
+        pos = 0
+        while pos < len(code):
+            size = lib.LLVMDisasmInstruction(context, C.byref(buf, pos), len(code) - pos,
+                                             address + pos, out, len(out))
+            if not 0 < size <= len(code) - pos:
+                raise RuntimeError(f'undecodable {target} instruction at {address + pos:#x}')
+            text = ' '.join(out.value.decode('utf-8').split())
+            instructions.append((address + pos, code[pos:pos + size], text))
+            pos += size
+        return instructions
+    finally:
+        lib.LLVMDisasmDispose(context)

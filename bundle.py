@@ -1,0 +1,98 @@
+"""Reproducible, self-describing build directories for aidc."""
+from __future__ import annotations
+
+from hashlib import sha256
+import json
+import os
+from pathlib import Path
+import platform
+import subprocess
+from tempfile import TemporaryDirectory
+
+from abi import CNameError, interface, target_info
+from aidllvm import emit, version
+from audit import imports
+from flow import render
+from objectinfo import inspect_elf, inspect_wasm
+
+ROOT = Path(__file__).resolve().parent
+COMPILER_FILES = (
+    'abi.py', 'aidc.py', 'aidllvm.py', 'audit.py', 'bundle.py', 'check.py',
+    'diagnostics.py', 'flow.py', 'flowcheck.py', 'lower.py', 'model.py',
+    'objectinfo.py', 'reviewed.json', 'syntax.py',
+)
+
+
+def digest(data):
+    return sha256(data).hexdigest()
+
+
+def nm_version():
+    result = subprocess.run(['nm', '--version'], env=dict(os.environ, LC_ALL='C'),
+                            capture_output=True, text=True, timeout=15)
+    if result.returncode or not result.stdout.strip():
+        raise RuntimeError('unable to identify nm')
+    return result.stdout.splitlines()[0]
+
+
+def generate(module, source: bytes, opt: int, require_closed: bool):
+    target = module.target
+    if require_closed and target == 'wasm32':
+        raise ValueError('--closed requires an ELF target')
+    ir = module.ir
+    obj = emit(ir, target, 'obj', opt)
+    flows = [render(p, module.graphs[name]) for name, p in module.procs.items()]
+    files = {
+        'source.aid': source,
+        'abi.json': interface(module).encode(),
+        'flow.txt': ('\n\n'.join(flows) + '\n').encode(),
+        'raw.ll': ir.encode(),
+        'target.ll': emit(ir, target, 'ir', opt),
+        'module.s': emit(ir, target, 'asm', opt),
+        'module.o': obj,
+    }
+    tools = dict(python=platform.python_version(), llvm=version())
+    report = dict(format='aid.build', version=1, target=target_info(target), optimization=opt,
+                  tools=tools, require_closed=require_closed,
+                  compiler_sha256={f: digest((ROOT / f).read_bytes()) for f in COMPILER_FILES})
+    if target == 'wasm32':
+        report['undefined_symbols'] = None
+        report['object'] = inspect_wasm(obj)
+    else:
+        references = json.loads((ROOT / 'reviewed.json').read_text(encoding='utf-8'))
+        undefined = imports(obj)
+        if require_closed and undefined:
+            raise ValueError(f'unresolved symbols in object: {undefined}')
+        report['undefined_symbols'] = [line.split()[-1] for line in undefined.splitlines()]
+        tools['nm'] = nm_version()
+        meta, listing = inspect_elf(obj, target, references)
+        exported = [s['name'] for s in meta['functions'] if s['global_symbol']]
+        if sorted(exported) != sorted(module.procs):
+            raise ValueError('ELF function exports disagree with checked module')
+        report['object'] = meta
+        files['disassembly.txt'] = listing.encode()
+        files['module.rs'] = interface(module, 'rust').encode()
+        try:
+            files['module.h'] = interface(module, 'c').encode()
+        except CNameError as error:
+            report['c_header_error'] = str(error)
+
+    report['files'] = {name: dict(bytes=len(data), sha256=digest(data))
+                       for name, data in files.items()}
+    files['report.json'] = (json.dumps(report, indent=2, sort_keys=True) + '\n').encode()
+    files['SHA256SUMS'] = ''.join(f'{digest(data)}  {name}\n' for name, data in sorted(files.items())).encode()
+    return files, report
+
+
+def build(module, source: bytes, target_dir: Path, opt: int, require_closed: bool):
+    """Publish only after all emission and checks have succeeded."""
+    if target_dir.exists() or target_dir.is_symlink():
+        raise ValueError(f'output already exists: {target_dir}. Choose a new build directory')
+    files, report = generate(module, source, opt, require_closed)
+    target_dir.parent.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(prefix='.aid-build-', dir=target_dir.parent) as tmp:
+        path = Path(tmp)
+        for name, data in files.items():
+            (path / name).write_bytes(data)
+        path.rename(target_dir)
+    return report

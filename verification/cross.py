@@ -23,8 +23,8 @@ FLAGS = {
 
 def main():
     cc = shutil.which('clang-19') or shutil.which('clang')
-    if not cc or not shutil.which('ld.lld'):
-        raise SystemExit('Install Clang and LLD to build the freestanding test harness.')
+    if not cc or not all(shutil.which(tool) for tool in ('ld.lld', 'wasm-ld', 'node')):
+        raise SystemExit('Install Clang, LLD (ld.lld and wasm-ld) and Node.js for the cross tests.')
     for target, flags in FLAGS.items():
         emulator = shutil.which(f'qemu-{target}')
         if not emulator:
@@ -63,7 +63,6 @@ def main():
                                      '(42 = IPC mismatch, CHECK = 1 + line % 254)')
                 else:
                     print(f'PASS qemu-{target} O{opt}: C11 IPC, scalars and SQE', flush=True)
-
 
     # O0 can contain relocations and a stack pointer. Link it before running in Node.
     with tempfile.TemporaryDirectory(prefix='aid-wasm-') as work:

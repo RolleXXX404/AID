@@ -1,6 +1,7 @@
 """Check executable snippets, the displayed assembly and the offline reader."""
 import base64
 import hashlib
+import json
 from pathlib import Path
 import re
 import subprocess
@@ -9,6 +10,9 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from aidllvm import emit
 from check import compile_source
+from diagnostics import diagnostic
+from flow import render
+from model import run
 from syntax import AidError
 from verification.wasm import SCRIPT
 
@@ -18,7 +22,47 @@ def require(ok, msg):
         raise ValueError(msg)
 
 
+def snippets(name, language):
+    source = (ROOT / 'docs' / name).read_text(encoding='utf-8')
+    return re.findall(r'^```' + language + r'\n(.*?)^```', source, re.S | re.M)
+
+
+def check_guides():
+    links = 0
+    for folder in (ROOT, ROOT / 'docs', ROOT / 'verification'):
+        for path in folder.glob('*.md'):
+            source = path.read_text(encoding='utf-8')
+            for link in re.findall(r'\]\((?!https?:)([^)]+)\)', source):
+                name, _, anchor = link.partition('#')
+                target = path.parent / name if name else path
+                require(target.exists(), f'{path.name}: missing {link}')
+                if anchor:
+                    headings = re.findall(r'^#+ (.+)$', target.read_text(encoding='utf-8'), re.M)
+                    ids = [re.sub(r'[^\w -]', '', s.lower()).replace(' ', '-') for s in headings]
+                    require(anchor in ids, f'{path.name}: missing heading {link}')
+                links += 1
+    wire, pair = snippets('wire.md', 'aid')
+    require(wire in (ROOT / 'examples/wire/msg_info.aid').read_text(encoding='utf-8'),
+            'wire schema drift')
+    require(run(compile_source(pair), 'endpoints', [0xdeadbeef])['result'] == 0xde0000ef,
+            'wrong Pair example result')
+    module = compile_source((ROOT / 'examples/memory.aid').read_text(encoding='utf-8'))
+    text = render(module.procs['byte_count'], module.graphs['byte_count'])
+    require(snippets('compiler.md', 'text') == [text + '\n'], 'flow example drift')
+    broken = 'verification/broken.aid'
+    source = (ROOT / broken).read_text(encoding='utf-8')
+    try:
+        compile_source(source)
+    except AidError as ex:
+        actual = json.loads(diagnostic(broken, source, ex, 'json'))
+        require(actual == json.loads(snippets('compiler.md', 'json')[0]), 'JSON diagnostic drift')
+    else:
+        raise ValueError('negative example accepted')
+    print(f'PASS {links} local documentation links, wire, flow and JSON examples')
+
+
 def main():
+    check_guides()
     doc = ROOT / 'AID-Language-0.1.md'
     md = doc.read_text(encoding='utf-8')
     reader = doc.with_suffix('.html').read_text(encoding='utf-8')

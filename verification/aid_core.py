@@ -17,6 +17,7 @@ from abi import interface
 from aidllvm import emit
 from audit import closed
 from check import compile_source
+from verification.doccheck import snippets
 from verification.el0 import MATRIX, run_matrix
 from verification.native import native_target
 
@@ -108,6 +109,8 @@ def compare_host(core: Path, work: Path):
                        cwd=work, env=rust_env, check=True, timeout=90)
         return binary
 
+    example, = snippets('abi.md', 'rust')
+    (work / 'caller.rs').write_text(example, encoding='utf-8')
     for opt, mutant in [(0, False), (2, False), (2, True)]:
         print(f'{target} Linux O{opt}' + (' (negative control)' if mutant else ''), flush=True)
         ipc = build_object(work, 'ipc', target, opt, mutant=mutant)
@@ -115,6 +118,10 @@ def compare_host(core: Path, work: Path):
         binary = link('host', opt, ring, ipc)
         if not mutant:
             subprocess.run([binary], check=True, cwd=work, timeout=60)
+            subprocess.run(['rustc', '--edition=2024', 'caller.rs', '-Clink-arg=ring.o',
+                            '-o', 'caller'], cwd=work, env=env, check=True, timeout=90)
+            subprocess.run([work / 'caller'], cwd=work, check=True, timeout=30)
+            print('PASS Rust caller from docs/abi.md', flush=True)
             wire = build_object(work, 'wire/msg_info', target, opt, binding='rust')
             subprocess.run([link('wire', opt, wire)], check=True, cwd=work, timeout=60)
             continue

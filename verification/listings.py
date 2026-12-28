@@ -1,0 +1,50 @@
+#!/usr/bin/env python3
+"""Compare reviewed symbol bytes with separately assembled listings and fresh objects."""
+from pathlib import Path
+import json
+import shutil
+import subprocess
+import sys
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from aidllvm import emit
+from check import compile_source
+from objectinfo import inspect_elf, MACHINES
+
+
+def main():
+    cc = shutil.which('clang-19') or shutil.which('clang')
+    if not cc:
+        raise SystemExit('Clang with native AArch64, RISC-V and x86 targets required')
+    refs = json.loads((ROOT / 'reviewed.json').read_text(encoding='utf-8'))
+    if set(refs) != set(MACHINES):
+        raise ValueError('incomplete target coverage')
+    with tempfile.TemporaryDirectory(prefix='aid-listings-') as tmp:
+        obj = Path(tmp) / 'listing.o'
+        for target in MACHINES:
+            flags = ['-march=rv64ima', '-mabi=lp64', '-mno-relax'] if target == 'riscv64' else []
+            seen = set()
+            for stem in ('ipc', 'memory', 'ring'):
+                path = f'verification/asm/{stem}.{target}.s'
+                subprocess.run([cc, '-target', f'{target}-unknown-elf', *flags, '-c',
+                                ROOT / path, '-o', obj], check=True, timeout=30)
+                source = (ROOT / 'examples' / f'{stem}.aid').read_text(encoding='utf-8')
+                module = compile_source(source, target)
+                for data in (obj.read_bytes(), emit(module.ir, target, 'obj', 2)):
+                    meta, _ = inspect_elf(data, target, refs)
+                    if {s['name'] for s in meta['functions']} != set(module.procs):
+                        raise ValueError(f'{path}: wrong function set')
+                    for symbol in meta['functions']:
+                        if symbol['reference'] != path:
+                            raise ValueError(f"{path}: review required for {symbol['name']}")
+                        seen.add(symbol['name'])
+            if seen != set(refs[target]):
+                raise ValueError(f'{target}: untested reference')
+            print(f'PASS {target}: {len(seen)} reviewed functions, listings == fresh O2')
+
+
+if __name__ == '__main__':
+    main()

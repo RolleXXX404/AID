@@ -151,13 +151,17 @@ def annotations(proc):
             yield f'return {code} publishes {name.s} with release ordering, other codes cancel'
 
 
+class CNameError(ValueError):
+    """The exported symbol cannot be declared as-is in a C11 header."""
+
+
 def c_header(module):
     declarations = []
     atomic_widths = set()
     for proc in module.procs.values():
         symbol = proc.name.s
         if symbol in C_RESERVED or symbol.startswith(('_', 'atomic_', 'memory_order_')):
-            raise ValueError(f'{symbol!r} is reserved in C headers, rename the exported procedure')
+            raise CNameError(f'{symbol!r} is reserved in C headers, rename the exported procedure')
         args = list(arguments(proc))
         atomic_widths.update(a.width for a in args if a.atomic)
         params = ', '.join(a.c() for a in args) or 'void'

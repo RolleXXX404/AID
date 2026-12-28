@@ -50,6 +50,7 @@ if __name__ == '__main__':
         step('verification/objects.py')
         step('verification/doccheck.py')
         if args.cross:
+            step('verification/listings.py')
             step('verification/cross.py', timeout=600)
         if args.aid_core is not None:
             options = ['--qemu'] if args.qemu else []

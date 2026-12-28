@@ -15,22 +15,24 @@ from syntax import AidError
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action', choices=('check', 'run', 'flow', 'abi', 'raw', 'ir', 'asm', 'obj'))
+    parser.add_argument('action', choices=('check', 'run', 'flow', 'abi', 'raw', 'ir', 'asm', 'obj', 'build'))
     parser.add_argument('source', type=Path)
     parser.add_argument('--target', choices=TARGETS, default='aarch64')
     parser.add_argument('-O', type=int, choices=range(4), default=2)
-    parser.add_argument('-o', '--out', type=Path)
+    parser.add_argument('-o', '--out', type=Path, help='output file or a new directory for build')
     parser.add_argument('--format', choices=('json', 'c', 'rust'), help='interface format for abi (default json)')
     parser.add_argument('--proc', help='procedure name for run, optional filter for flow')
     parser.add_argument('--args', default='[]', help='JSON array of inputs for run')
-    parser.add_argument('--closed', action='store_true', help='reject undefined ELF symbols in obj (requires nm)')
+    parser.add_argument('--closed', action='store_true', help='reject undefined ELF symbols in obj or build (requires nm)')
     parser.add_argument('--diagnostic-format', choices=('text', 'json'), default='text',
                         help='format for source diagnostics on stderr')
     args = parser.parse_args()
     if args.format and args.action != 'abi':
         parser.error('--format requires abi')
-    if args.closed and (args.action != 'obj' or args.target == 'wasm32'):
-        parser.error('--closed requires obj and a native target')
+    if args.closed and (args.action not in ('obj', 'build') or args.target == 'wasm32'):
+        parser.error('--closed requires obj or build and a native target')
+    if args.action == 'build' and not args.out:
+        parser.error('build requires -o NEW_DIRECTORY')
     if args.action == 'obj' and not args.out:
         parser.error('obj requires -o FILE')
     if args.action == 'run' and not args.proc:
@@ -39,8 +41,16 @@ def main():
         if args.out and (args.source.resolve() == args.out.resolve()
                          or (args.out.exists() and args.source.samefile(args.out))):
             parser.error('refusing to overwrite the input source')
-        source = args.source.read_text(encoding='utf-8')
+        original = args.source.read_bytes()
+        source = original.decode('utf-8').replace('\r\n', '\n').replace('\r', '\n')
         m = compile_source(source, args.target)
+        if args.action == 'build':
+            from bundle import build
+            report = build(m, original, args.out, args.O, args.closed)
+            if 'c_header_error' in report:
+                print(f"warning: {report['c_header_error']}", file=sys.stderr)
+            print(f'OK: {args.out / "report.json"}')
+            return
         if args.action == 'check':
             data = ('OK: ' + ', '.join(m.procs) + '\n').encode()
         elif args.action == 'run':
@@ -69,7 +79,7 @@ def main():
     except RecursionError:
         sys.exit(f'{args.source}: source nesting too deep for this prototype')
     except (ValueError, RuntimeError, OSError) as exc:
-        sys.exit(f'{args.source}:{exc}')
+        sys.exit(f'{args.source}: {exc}')
 
 
 if __name__ == '__main__':

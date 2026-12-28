@@ -1,0 +1,98 @@
+{
+  "aarch64": {
+    "byte_count": {
+      "listing": "verification/asm/memory.aarch64.s",
+      "sha256": "93e3ac30b8f3e307e616e476afdbbcdfd4579a12fd883a65b32f7644b4727aaa",
+      "stack_frame_bytes": 0
+    },
+    "distance": {
+      "listing": "verification/asm/memory.aarch64.s",
+      "sha256": "06673975e621625916af0d84b3e0cf9c332de105b858e9acca6666da25e6d49b",
+      "stack_frame_bytes": 0
+    },
+    "ipc_extra": {
+      "listing": "verification/asm/ipc.aarch64.s",
+      "sha256": "b8b3a4ffe592328a0432498ab2ddbf049272bf4960cb0963942e82cc410acf16",
+      "stack_frame_bytes": 0
+    },
+    "peek": {
+      "listing": "verification/asm/memory.aarch64.s",
+      "sha256": "ca749ef4b2e943ee1265e89933c4fe088eb9d603eb448993763df325ac111091",
+      "stack_frame_bytes": 0
+    },
+    "post_signal": {
+      "listing": "verification/asm/ring.aarch64.s",
+      "sha256": "db3ad320b1bdb8f8afee9f9dbefdd4c128fe4d914d27b2beeacb808feb3df3b9",
+      "stack_frame_bytes": 0
+    },
+    "ring_bytes": {
+      "listing": "verification/asm/ring.aarch64.s",
+      "sha256": "aa70ff7a649901b85a0ef0ee2e089a7d50fca07c036c4e228b470a4f233b3675",
+      "stack_frame_bytes": 0
+    }
+  },
+  "riscv64": {
+    "byte_count": {
+      "listing": "verification/asm/memory.riscv64.s",
+      "sha256": "b87bbcec54cdef3b34d6cf36c334cb4a70c04c3033bbb53249ed4f0c9c7709b5",
+      "stack_frame_bytes": 0
+    },
+    "distance": {
+      "listing": "verification/asm/memory.riscv64.s",
+      "sha256": "a5dc25fa40634cbceac6cc1c10925d2161663e08a4367e96219d915f02749cff",
+      "stack_frame_bytes": 0
+    },
+    "ipc_extra": {
+      "listing": "verification/asm/ipc.riscv64.s",
+      "sha256": "88af6175d9e00c886837dd63cf79976a2cc05fff71d9ff4431e5381b414901db",
+      "stack_frame_bytes": 0
+    },
+    "peek": {
+      "listing": "verification/asm/memory.riscv64.s",
+      "sha256": "84d9db0e925aee00b9c9cec85f0306a69f2c19aed969deba073bc631f13a26d9",
+      "stack_frame_bytes": 0
+    },
+    "post_signal": {
+      "listing": "verification/asm/ring.riscv64.s",
+      "sha256": "6c264ba9027968314d8c16061adfcb686472efdaf53a873012dbeea28551cb25",
+      "stack_frame_bytes": 0
+    },
+    "ring_bytes": {
+      "listing": "verification/asm/ring.riscv64.s",
+      "sha256": "1577b821d1e25e4099f97037217a9f1be25bd8027c736eab5ff47fd93901cf92",
+      "stack_frame_bytes": 0
+    }
+  },
+  "x86_64": {
+    "byte_count": {
+      "listing": "verification/asm/memory.x86_64.s",
+      "sha256": "f2bb2a5eba8d2ee524557dadd48f2c5dddc2c9f236f286447cd434110d28c65d",
+      "stack_frame_bytes": 0
+    },
+    "distance": {
+      "listing": "verification/asm/memory.x86_64.s",
+      "sha256": "1d389007ad6a1fa92ad045e6acde942f09ad22267d3d0ff78da8dd6991b807f7",
+      "stack_frame_bytes": 0
+    },
+    "ipc_extra": {
+      "listing": "verification/asm/ipc.x86_64.s",
+      "sha256": "5bea9885a0afcb6b97db9dcde6e07dcf792b9873514215c850189dae75c5be80",
+      "stack_frame_bytes": 0
+    },
+    "peek": {
+      "listing": "verification/asm/memory.x86_64.s",
+      "sha256": "aa1670c10e79dba9de30ae9986444ae4b2eef06a04b27fcb0f7db924f4ef90d5",
+      "stack_frame_bytes": 0
+    },
+    "post_signal": {
+      "listing": "verification/asm/ring.x86_64.s",
+      "sha256": "0b79494c8f2a36c027ef8094e9a0939e4c7a944915dd119f3b2b579a750e431f",
+      "stack_frame_bytes": 0
+    },
+    "ring_bytes": {
+      "listing": "verification/asm/ring.x86_64.s",
+      "sha256": "411569a4dfa0200eb48d64a3f8e8c46bed32848dad99a6bd605e9a7f9bf9b20b",
+      "stack_frame_bytes": 0
+    }
+  }
+}

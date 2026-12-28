@@ -61,6 +61,13 @@ python3 -B aidc.py asm examples/ring.aid --target aarch64 -O2
 python3 -B aidc.py obj examples/ring.aid --target aarch64 -O2 --closed -o ring.o
 ```
 
+Для [сборки с отчётом](docs/build.md) укажите новый каталог. Там будут исходник, ABI, граф, LLVM IR, объект, листинг, дизассемблированные функции ELF и контрольные суммы.
+
+```bash
+python3 -B aidc.py build examples/ring.aid --target aarch64 -O2 --closed -o build/ring-arm
+(cd build/ring-arm && sha256sum -c SHA256SUMS)
+```
+
 ## Проверка прототипа
 
 Запускайте на Linux x86‑64 или AArch64. Помимо Python и LLVM понадобятся CC под именем `cc`, заголовки libc и pthread, GNU nm, `libz3.so.4`, Node.js с WebAssembly и BigInt. Версии и результаты новых прогонов записаны в [журнале испытаний](TESTS.md). Сценарий ничего не скачивает, не устанавливает и не требует доступа к плате.
