@@ -7,15 +7,12 @@
 	.type	sq_space,@function
 sq_space:
 	addiw	a3, a2, -1
-	li	a4, 256
-	bgeu	a3, a4, .LBB0_2
-	addiw	a3, a2, 511
-	and	a3, a3, a2
-	beqz	a3, .LBB0_3
-.LBB0_2:
+	ori	a4, a2, -256
+	and	a3, a3, a4
+	beqz	a3, .LBB0_2
 	li	a0, 0
 	ret
-.LBB0_3:
+.LBB0_2:
 	lw	a0, 0(a0)
 	fence	r, rw
 	subw	a1, a2, a1
@@ -32,15 +29,12 @@ sq_space:
 	.type	cq_space,@function
 cq_space:
 	addiw	a3, a2, -1
-	li	a4, 256
-	bgeu	a3, a4, .LBB1_2
-	addiw	a3, a2, 511
-	and	a3, a3, a2
-	beqz	a3, .LBB1_3
-.LBB1_2:
+	ori	a4, a2, -256
+	and	a3, a3, a4
+	beqz	a3, .LBB1_2
 	li	a0, 0
 	ret
-.LBB1_3:
+.LBB1_2:
 	lw	a0, 0(a0)
 	fence	r, rw
 	slliw	a2, a2, 1
@@ -57,15 +51,15 @@ cq_space:
 	.p2align	2
 	.type	sq_offset,@function
 sq_offset:
-	addiw	a2, a1, -1
-	sltiu	a3, a2, 256
-	and	a1, a1, a2
-	seqz	a1, a1
+	addi	a2, a1, -1
+	addiw	a3, a1, -1
+	ori	a1, a1, -256
 	and	a1, a3, a1
+	snez	a1, a1
 	and	a0, a2, a0
 	slli	a0, a0, 6
 	addiw	a0, a0, 64
-	neg	a1, a1
+	addi	a1, a1, -1
 	and	a0, a1, a0
 	ret
 .Lfunc_end2:
@@ -76,15 +70,12 @@ sq_offset:
 	.type	cq_offset,@function
 cq_offset:
 	addiw	a2, a1, -1
-	li	a3, 256
-	bgeu	a2, a3, .LBB3_2
-	addiw	a2, a1, 511
-	and	a2, a2, a1
-	beqz	a2, .LBB3_3
-.LBB3_2:
+	ori	a3, a1, -256
+	and	a2, a2, a3
+	beqz	a2, .LBB3_2
 	li	a0, 0
 	ret
-.LBB3_3:
+.LBB3_2:
 	slli	a2, a1, 6
 	slli	a1, a1, 1
 	addi	a1, a1, -1

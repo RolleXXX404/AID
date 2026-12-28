@@ -40,8 +40,13 @@ def check_client_code(code):
 
 
 def prepare(example_module, *, rust=False):
+    from check import compile_source
+    from verification.fusion import functions as ir_functions
+    from verification.guards_a64 import compare, SIGNATURES
+    from verification.proof import z3_api
     from verification.publication import check_paths, instructions
     result = LiveObjects({}, {}, {})
+    solver = z3_api()
     for name, names in CLIENT.items():
         source, module = example_module(name, 'aarch64')
         # Select complete checked functions, excluding host-side simulation of CQ production.
@@ -61,6 +66,16 @@ def prepare(example_module, *, rust=False):
             exports[symbol] = data
         if set(exports) != set(names):
             raise ValueError(f'{name}: missing guest functions')
+        # Check the objects actually bound into init, which can differ from a
+        # full example module after unused procedures have been removed.
+        if any(symbol in SIGNATURES for symbol in names):
+            reference = compile_source(source, 'aarch64', fuse_guards=False)
+            before = ir_functions(checked_ir(source, reference, rust, fuse_guards=False))
+            for symbol in names:
+                if symbol in SIGNATURES:
+                    witnesses = compare(solver, symbol, before[symbol], instructions(obj, symbol))
+                    if any(witnesses):
+                        raise ValueError(f'{symbol}: guest machine code diverges from IR: {witnesses}')
         view = replace(module, procs={key: module.procs[key] for key in names},
                        graphs={key: module.graphs[key] for key in names})
         result.code.update(exports)

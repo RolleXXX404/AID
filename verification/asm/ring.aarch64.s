@@ -26,13 +26,11 @@ post_signal:
 	.type	ring_bytes,@function
 ring_bytes:
 	mov	w8, #64
-	add	x9, x0, #511
-	sub	x10, x0, #1
+	sub	x9, x0, #1
+	orr	x10, x0, #0xffffffffffffff00
 	orr	x8, x8, x0, lsl #7
-	tst	x9, x0
-	csel	x8, xzr, x8, ne
-	cmp	x10, #256
-	csel	x0, x8, xzr, lo
+	tst	x9, x10
+	csel	x0, x8, xzr, eq
 	ret
 .Lfunc_end1:
 	.size	ring_bytes, .Lfunc_end1-ring_bytes

@@ -27,18 +27,13 @@ post_signal:
 	.type	ring_bytes,@function
 ring_bytes:
 	leaq	-1(%rdi), %rcx
-	cmpq	$256, %rcx
-	jae	.LBB1_1
-	movq	%rdi, %rax
-	leaq	511(%rdi), %rcx
-	testq	%rdi, %rcx
-	je	.LBB1_4
-.LBB1_1:
+	movq	%rdi, %rdx
+	orq	$-256, %rdx
+	shlq	$7, %rdi
+	leaq	64(%rdi), %rsi
 	xorl	%eax, %eax
-	retq
-.LBB1_4:
-	shlq	$7, %rax
-	orq	$64, %rax
+	testq	%rdx, %rcx
+	cmoveq	%rsi, %rax
 	retq
 .Lfunc_end1:
 	.size	ring_bytes, .Lfunc_end1-ring_bytes

@@ -38,7 +38,8 @@ class ObjectSession:
             self._items.clear()
             self._bytes = 0
 
-    def compile(self, source: str, target='aarch64', opt=2, *, pic=False, closed=False) -> Product:
+    def compile(self, source: str, target='aarch64', opt=2, *, pic=False, closed=False,
+                fuse_guards=True) -> Product:
         # Validate flags even on hits. In Python False and 0 compare equal.
         if type(source) is not str or type(target) is not str:
             raise ValueError('expected a source string and target name')
@@ -49,7 +50,7 @@ class ObjectSession:
         if target == 'wasm32' and (pic or closed):
             raise ValueError('pic and closed require an ELF target')
         source = source.replace('\r\n', '\n').replace('\r', '\n')
-        module = compile_source(source, target)
+        module = compile_source(source, target, fuse_guards=fuse_guards)
         ir = module.ir  # Includes independent graph verification before lowering.
         # Compare the full IR, never a caller-provided digest or a pathname.
         # The loaded LLVM instance and compiler code are fixed for this process.
@@ -80,7 +81,7 @@ class ObjectSession:
         self._bytes += size
 
 
-def batch(lines, output, target, opt, closed):
+def batch(lines, output, target, opt, closed, *, fuse_guards=True):
     """JSON Lines: one UTF-8 encoded JSON source string in, one result out."""
     session = ObjectSession()
     failed = False
@@ -91,7 +92,7 @@ def batch(lines, output, target, opt, closed):
             if not isinstance(source, str):
                 raise ValueError('expected a JSON string containing AID source')
             source.encode('utf-8')  # Reject lone surrogate escapes.
-            product = session.compile(source, target, opt, closed=closed)
+            product = session.compile(source, target, opt, closed=closed, fuse_guards=fuse_guards)
         except AidError as ex:
             error = json.loads(diagnostic(f'input-{count}', source, ex, 'json'))
             result = dict(ok=False, error=error)

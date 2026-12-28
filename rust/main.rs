@@ -9,13 +9,14 @@ use std::process::ExitCode;
 use aidc::{Target, compile};
 
 const HELP: &str = "aidc-rs (experimental AID Language front end)
-Usage: aidc-rs <check|raw> FILE [--target aarch64|riscv64|x86_64|wasm32] [-o FILE]
+Usage: aidc-rs <check|raw> FILE [--target aarch64|riscv64|x86_64|wasm32] [--no-guard-fusion] [-o FILE]
   check   Validate the source and print its procedure names
-  raw     Emit unoptimized textual LLVM IR
+  raw     Emit textual IR before the LLVM optimization pipeline
 Use - as FILE to read standard input. The default target is aarch64.";
 
 struct Options {
     raw: bool,
+    fuse_guards: bool,
     input: PathBuf,
     target: Target,
     output: Option<PathBuf>,
@@ -38,9 +39,11 @@ fn options() -> Result<Option<Options>, String> {
     };
     let mut input = None;
     let mut output = None;
+    let mut fuse_guards = true;
     let mut target = Target::Aarch64;
     while let Some(arg) = args.next() {
         match arg.to_str() {
+            Some("--no-guard-fusion") => fuse_guards = false,
             Some("-o" | "--out") => {
                 output = Some(PathBuf::from(args.next().ok_or("missing output path")?));
             }
@@ -56,6 +59,7 @@ fn options() -> Result<Option<Options>, String> {
     }
     Ok(Some(Options {
         raw,
+        fuse_guards,
         input: input.ok_or("missing source path")?,
         target,
         output,
@@ -91,7 +95,11 @@ fn execute(options: Options) -> Result<(), String> {
     let text = text.replace("\r\n", "\n").replace('\r', "\n");
     let module = compile(&text, options.target).map_err(|e| format!("{path}:{e}"))?;
     let result = if options.raw {
-        module.llvm_ir()
+        if options.fuse_guards {
+            module.llvm_ir()
+        } else {
+            module.llvm_ir_unfused()
+        }
     } else {
         format!("OK: {}\n", module.symbols().collect::<Vec<_>>().join(", "))
     };

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Measure six AArch64 leaf functions after running each implementation in the same harness."""
+"""Compare equivalent AArch64 functions in all four variants with the same C11 harness."""
 from __future__ import annotations
 
 import argparse
@@ -18,21 +18,48 @@ from verification.aid_core import HERE, snapshot
 from verification.native import compile_examples, include_headers
 from verification.publication import check_paths, instructions
 
-NAMES = ('ipc_extra', 'post_signal', 'ring_bytes', 'peek', 'distance', 'byte_count')
+ORIGINAL = ('ipc_extra', 'post_signal', 'ring_bytes', 'peek', 'distance', 'byte_count')
+CLIENT = ('sq_space', 'sq_offset', 'cq_offset', 'need_wakeup', 'distance', 'post_notify', 'accept_cqe')
+CAPACITY = ('sq_space', 'cq_space', 'sq_offset', 'cq_offset', 'ring_bytes')
+NAMES = ORIGINAL + ('sq_space', 'cq_space', 'sq_offset', 'cq_offset', 'need_wakeup',
+                    'post_completion', 'post_notify', 'accept_cqe')
 TARGET = 'aarch64-unknown-none-softfloat'
 
 
-def rust_baseline(core, work):
+def rust_baseline(core, work, matched=False):
     flags = ['rustc', '--edition=2024', '--target', TARGET, '-Ctarget-cpu=generic',
              '-Copt-level=2', '-Cpanic=abort', '-Crelocation-model=static', '-Ccodegen-units=1']
     lib = work / 'libaid_abi.rlib'
     subprocess.run([*flags, '--crate-name=aid_abi', '--crate-type=rlib',
                     core / 'abi/src/lib.rs', '-o', lib], cwd=work, check=True, timeout=90)
-    obj = work / 'baseline.o'
+    obj = work / ('matched.o' if matched else 'baseline.o')
+    if matched:
+        flags.extend(['--cfg', 'matched_mask'])
     subprocess.run([*flags, '--crate-name=baseline', '--crate-type=lib', '--emit=obj',
                     '--extern', f'aid_abi={lib}', HERE / 'core/baseline.rs', '-o', obj],
                    cwd=work, check=True, timeout=90)
     return obj
+
+
+def variants(core, work):
+    baseline = work / 'unfused'
+    baseline.mkdir()
+    return {
+        'unfused': compile_examples(baseline, 'aarch64', 2, fuse_guards=False),
+        'aid': compile_examples(work, 'aarch64', 2),
+        'rust': [rust_baseline(core, work)],
+        'matched': [rust_baseline(core, work, True)],
+    }
+
+
+def compare_variants(versions):
+    records = {key: measure(objects) for key, objects in versions.items()}
+    for pair in [('unfused', 'aid'), ('rust', 'matched')]:
+        a, b = [records[k] for k in pair]
+        for name in set(NAMES) - set(CAPACITY):
+            if a[name]['sha256'] != b[name]['sha256']:
+                raise ValueError(f'unrelated code changed: {name} {pair}')
+    return records
 
 
 def run_cases(work, harness, objects):
@@ -76,31 +103,30 @@ def main():
     with tempfile.TemporaryDirectory(prefix='aid-size-') as tmp:
         work = Path(tmp)
         core = snapshot(args.repository, work)
-        objects = compile_examples(work, 'aarch64', 2)
-        aid = [work / f'{name}.o' for name in ('ipc', 'memory', 'ring')]
-        rust = [rust_baseline(core, work)]
-        # Link exactly the same compiled C tests and queue helpers in both runs.
-        # Only the six named functions switch implementation.
-        harness = [work / 'queue.o', work / 'notify.o', work / 'completion.o']
+        versions = variants(core, work)
+        records = compare_variants(versions)
+        harness = []
         for name in ('native', 'cross'):
             obj = work / f'{name}.o'
             subprocess.run([cc, '--target=aarch64-linux-gnu', '-mgeneral-regs-only',
                             '-O2', '-std=c11', '-Wall', '-Wextra', '-Werror', '-DAID_FREESTANDING',
                             '-ffreestanding', '-fno-stack-protector', '-fno-pie',
-                            *include_headers(objects), '-c', HERE / f'{name}.c', '-o', obj],
+                            *include_headers(versions['aid']), '-c', HERE / f'{name}.c', '-o', obj],
                            cwd=work, check=True, timeout=60)
             harness.append(obj)
-        left, right = measure(aid), measure(rust)
-        for label, inputs in (('AID', aid), ('Rust', rust)):
+        for label, inputs in versions.items():
             run_cases(work, harness, inputs)
             print(f'PASS {label}: same C11 corpus, no unresolved symbols, post_signal paths checked')
-        print('symbol           AID bytes   Rust bytes   identical bytes')
+        print('symbol             unfused       AID      Rust   matched   AID=Rust   AID=matched')
         for name in NAMES:
-            a, b = left[name], right[name]
-            same = 'yes' if a['sha256'] == b['sha256'] else 'no'
-            print(f"{name:16} {a['bytes']:9} {b['bytes']:12}   {same}")
-        print(f"sum              {sum(s['bytes'] for s in left.values()):9} "
-              f"{sum(s['bytes'] for s in right.values()):12}")
+            sizes = ''.join(f"{r[name]['bytes']:10}" for r in records.values())
+            equal = ['yes' if records['aid'][name]['sha256'] == records[k][name]['sha256'] else 'no'
+                     for k in ('rust', 'matched')]
+            print(f'{name:16}{sizes} {equal[0]:>10} {equal[1]:>13}')
+        for label, subset in [('original six', ORIGINAL), ('five guards', CAPACITY),
+                              ('live seven', CLIENT), ('all fourteen', NAMES)]:
+            print(f'{label:16}' + ''.join(f"{sum(r[n]['bytes'] for n in subset):10}"
+                                          for r in records.values()))
 
 
 if __name__ == '__main__':

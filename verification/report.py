@@ -82,7 +82,9 @@ def render(log, args, start, duration, status, environment):
     cargo = sum(map(int, re.findall(r'^test result: ok\. (\d+) passed;', log, re.M)))
     frontends = re.findall(r'^PASS (debug|release): (\d+) cases, (\d+) identical IR, '
                            r'(\d+) identical codes and positions', log, re.M)
-    proofs = re.findall(r'^.*mismatch: UNSAT \(', log, re.M)
+    proofs = len(re.findall(r'^.*mismatch: UNSAT \(', log, re.M))
+    proofs += sum(map(int, re.findall(r'^PASS all \d+ limits in u\d+: (\d+) UNSAT results, '
+                                      r'both IR variants$', log, re.M)))
     controls = re.findall(r'^(?:PASS )?mutant .+: SAT ', log, re.M)
     boots = re.findall(r'^PASS EL0 (direct|UEFI/ACPI) (A\d) (\w+) (\d+) vCPU: '
                        r'AID Language IPC OK (\d+), init passed=(\d+), exit=0, done=ok$', log, re.M)
@@ -95,7 +97,7 @@ def render(log, args, start, duration, status, environment):
         lines.append(f'- Сравнение Rust {mode} с Python на {total} случаях. '
                      f'Совпало {accepted} результатов IR и {rejected} отказов с координатами.')
     if proofs:
-        lines.append(f'- Запросов о расхождении с результатом UNSAT — {len(proofs)}. '
+        lines.append(f'- Запросов о расхождении с результатом UNSAT — {proofs}. '
                      f'Обнаружено контрольных ошибок SAT — {len(controls)}.')
     if boots:
         lines.extend(['', '## Подтверждённые загрузки EL0', '',

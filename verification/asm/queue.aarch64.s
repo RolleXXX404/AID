@@ -5,15 +5,12 @@
 	.type	sq_space,@function
 sq_space:
 	sub	w8, w2, #1
-	cmp	w8, #256
-	b.hs	.LBB0_2
-	add	w8, w2, #511
-	tst	w8, w2
-	b.eq	.LBB0_3
-.LBB0_2:
+	orr	w9, w2, #0xffffff00
+	tst	w8, w9
+	b.eq	.LBB0_2
 	mov	w0, wzr
 	ret
-.LBB0_3:
+.LBB0_2:
 	ldar	w8, [x0]
 	sub	w8, w1, w8
 	subs	w8, w2, w8
@@ -27,15 +24,12 @@ sq_space:
 	.type	cq_space,@function
 cq_space:
 	sub	w8, w2, #1
-	cmp	w8, #256
-	b.hs	.LBB1_2
-	add	w8, w2, #511
-	tst	w8, w2
-	b.eq	.LBB1_3
-.LBB1_2:
+	orr	w9, w2, #0xffffff00
+	tst	w8, w9
+	b.eq	.LBB1_2
 	mov	w0, wzr
 	ret
-.LBB1_3:
+.LBB1_2:
 	ldar	w8, [x0]
 	lsl	w9, w2, #1
 	sub	w8, w1, w8
@@ -49,14 +43,13 @@ cq_space:
 	.p2align	2
 	.type	sq_offset,@function
 sq_offset:
-	sub	w9, w1, #1
-	mov	w8, #256
-	and	w10, w9, w0
-	tst	w1, w9
-	lsl	w10, w10, #6
-	ccmp	w9, w8, #2, eq
-	add	w8, w10, #64
-	csel	w0, w8, wzr, lo
+	sub	w8, w1, #1
+	orr	w10, w1, #0xffffff00
+	and	w9, w8, w0
+	tst	w8, w10
+	lsl	w9, w9, #6
+	add	w9, w9, #64
+	csel	w0, w9, wzr, eq
 	ret
 .Lfunc_end2:
 	.size	sq_offset, .Lfunc_end2-sq_offset
@@ -66,15 +59,12 @@ sq_offset:
 	.type	cq_offset,@function
 cq_offset:
 	sub	w8, w1, #1
-	cmp	w8, #256
-	b.hs	.LBB3_2
-	add	w8, w1, #511
-	tst	w8, w1
-	b.eq	.LBB3_3
-.LBB3_2:
+	orr	w9, w1, #0xffffff00
+	tst	w8, w9
+	b.eq	.LBB3_2
 	mov	w0, wzr
 	ret
-.LBB3_3:
+.LBB3_2:
 	lsl	w8, w1, #1
 	lsl	w9, w1, #6
 	sub	w8, w8, #1

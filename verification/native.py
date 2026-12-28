@@ -25,16 +25,17 @@ def native_target():
     return machine
 
 
-def compile_examples(work, target, opt, *, rust=False):
+def compile_examples(work, target, opt, *, rust=False, fuse_guards=True):
     inputs = sorted((ROOT / "examples").glob("*.aid"))
     if not inputs:
         raise SystemExit("Missing examples/*.aid")
     objects = []
     for source in inputs:
         text = source.read_text(encoding="utf-8")
-        module = compile_source(text, target)
+        module = compile_source(text, target, fuse_guards=fuse_guards)
         obj = Path(work) / (source.stem + ".o")
-        obj.write_bytes(emit(checked_ir(text, module, rust), target, "obj", opt))
+        obj.write_bytes(emit(checked_ir(text, module, rust, fuse_guards=fuse_guards),
+                             target, "obj", opt))
         obj.with_suffix('.h').write_text(interface(module, 'c'), encoding='utf-8')
         objects.append(obj)
     return objects

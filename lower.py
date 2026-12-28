@@ -53,6 +53,16 @@ class Emitter:
         op, args, w = inst.op, inst.args, inst.result.width
         if op == 'bind':
             return self.ref(args[0])
+        if op == 'bounded_pow2':
+            # Unsigned wrap at zero is intentional. Both masks must vanish:
+            # the input has one set bit and its predecessor fits below K.
+            n, limit = args
+            word = f'i{n.width}'
+            pred = self.fresh(f'sub {self.typed(n)}, 1')
+            extra = self.fresh(f'and {self.typed(n)}, {pred}')
+            high = self.fresh(f'and {word} {pred}, {(1 << n.width) - limit.key}')
+            bad = self.fresh(f'or {word} {extra}, {high}')
+            return self.fresh(f'icmp eq {word} {bad}, 0')
         if op == 'bits':
             start, length = inst.spans[0]
             shifted = self.fresh(f'lshr {self.typed(args[0])}, {start}')

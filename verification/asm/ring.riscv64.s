@@ -32,17 +32,13 @@ post_signal:
 	.type	ring_bytes,@function
 ring_bytes:
 	addi	a1, a0, -1
-	li	a2, 256
-	bgeu	a1, a2, .LBB1_2
-	addi	a1, a0, 511
-	and	a1, a1, a0
-	beqz	a1, .LBB1_3
-.LBB1_2:
-	li	a0, 0
-	ret
-.LBB1_3:
+	ori	a2, a0, -256
+	and	a1, a1, a2
+	snez	a1, a1
 	slli	a0, a0, 7
 	addi	a0, a0, 64
+	addi	a1, a1, -1
+	and	a0, a1, a0
 	ret
 .Lfunc_end1:
 	.size	ring_bytes, .Lfunc_end1-ring_bytes

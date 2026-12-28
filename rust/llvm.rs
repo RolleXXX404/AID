@@ -20,7 +20,7 @@ struct Writer<'a, 's> {
     current: usize,
 }
 
-pub fn render(module: &Module<'_>) -> String {
+pub fn render(module: &Module<'_>, fuse_guards: bool) -> String {
     let mut declarations = BTreeSet::new();
     let mut bodies = Vec::new();
     for proc in &module.program.procs {
@@ -33,7 +33,7 @@ pub fn render(module: &Module<'_>) -> String {
             labels: 0,
             current: 0,
         };
-        bodies.push(writer.function(proc));
+        bodies.push(writer.function(proc, fuse_guards));
     }
     declarations
         .into_iter()
@@ -63,8 +63,67 @@ fn opcode(op: &str) -> &'static str {
     }
 }
 
+// Match the checked tree independently of the Python CFG. No calls, reads,
+// partial arithmetic in the exit arms, or different error codes may disappear.
+fn capacity<'s>(program: &Program<'s>, proc: &Procedure<'s>) -> Option<(&'s str, u8, u64)> {
+    let expr = &program.exprs;
+    let literal = |id: Id| match expr[id].kind {
+        Expr::Literal(k) => Some(k),
+        _ => None,
+    };
+    let name = |id: Id| matches!(expr[id].kind, Expr::Name).then_some(expr[id].at.text);
+    let binary = |id: Id, op: &str| match expr[id].kind {
+        Expr::Binary(x, y) if expr[id].at.text == op => Some((x, y)),
+        _ => None,
+    };
+    let guard = |index: usize| {
+        let Stmt::Guard(test, failure) = &proc.body.get(index)?.kind else {
+            return None;
+        };
+        let [
+            Statement {
+                kind: Stmt::Return(id),
+                ..
+            },
+        ] = failure.as_slice()
+        else {
+            return None;
+        };
+        Some((*test, literal(*id)?))
+    };
+    let (a, first) = guard(0)?;
+    let (b, second) = guard(1)?;
+    let (c, third) = guard(2)?;
+    let (n, one) = binary(a, ">=")?;
+    let (other, k) = binary(b, "<=")?;
+    let (bits, zero) = binary(c, "==")?;
+    let (value, pred) = binary(bits, "&")?;
+    let (base, step) = binary(pred, "-")?;
+    let argument = name(n)?;
+    let maximum = literal(k)?;
+    if first != second
+        || first != third
+        || !maximum.is_power_of_two()
+        || literal(one)? != 1
+        || literal(zero)? != 0
+        || literal(step)? != 1
+        || name(other)? != argument
+        || name(value)? != argument
+        || name(base)? != argument
+    {
+        return None;
+    }
+    Some((argument, program_width(proc, argument)?, maximum))
+}
+
+fn program_width(proc: &Procedure<'_>, name: &str) -> Option<u8> {
+    proc.params
+        .iter()
+        .find_map(|(id, ty)| (id.text == name && ty.kind == Kind::Int).then_some(ty.width))
+}
+
 impl<'s> Writer<'_, 's> {
-    fn function(mut self, proc: &Procedure<'s>) -> String {
+    fn function(mut self, proc: &Procedure<'s>, fuse_guards: bool) -> String {
         let mut params = Vec::new();
         let mut state = State::default();
         let signext = self.module.target == Target::Riscv64;
@@ -108,7 +167,26 @@ impl<'s> Writer<'_, 's> {
             params.join(", ")
         ));
         self.lines.push("entry:".into());
-        self.block(state, &proc.body);
+        if fuse_guards && let Some((name, w, k)) = capacity(&self.module.program, proc) {
+            let n = &state.scalars[name];
+            let prev = self.fresh(format!("sub i{w} {n}, 1"));
+            let bits = self.fresh(format!("and i{w} {n}, {prev}"));
+            let high_mask = mask(w) ^ (k - 1);
+            let high = self.fresh(format!("and i{w} {prev}, {high_mask}"));
+            let invalid = self.fresh(format!("or i{w} {bits}, {high}"));
+            let test = self.fresh(format!("icmp eq i{w} {invalid}, 0"));
+            // Keep the labels of the original third guard and every later block.
+            self.labels = 4;
+            let (yes, no) = self.branch(&test);
+            self.mark(no);
+            if let Stmt::Guard(_, failure) = &proc.body[2].kind {
+                self.block(state.clone(), failure);
+            }
+            self.mark(yes);
+            self.block(state, &proc.body[3..]);
+        } else {
+            self.block(state, &proc.body);
+        }
         self.lines.push("}".into());
         self.lines.join("\n")
     }
@@ -212,7 +290,7 @@ impl<'s> Writer<'_, 's> {
         ));
     }
 
-    fn block(&mut self, mut state: State<'s>, body: &Block<'s>) -> Option<State<'s>> {
+    fn block(&mut self, mut state: State<'s>, body: &[Statement<'s>]) -> Option<State<'s>> {
         for stmt in body {
             match &stmt.kind {
                 Stmt::Let { name, value, .. } => {

@@ -12,12 +12,12 @@ from tempfile import TemporaryDirectory
 from abi import CNameError, interface, target_info
 from aidllvm import emit_bundle, version
 from audit import imports
-from flow import render
+from flow import Compute, render
 from objectinfo import inspect_elf, inspect_wasm
 
 ROOT = Path(__file__).resolve().parent
 COMPILER_FILES = (
-    'abi.py', 'aidc.py', 'aidllvm.py', 'audit.py', 'bundle.py', 'check.py',
+    'abi.py', 'aidc.py', 'aidllvm.py', 'aidopt.py', 'audit.py', 'bundle.py', 'check.py',
     'diagnostics.py', 'flow.py', 'flowcheck.py', 'lower.py', 'model.py',
     'objectinfo.py', 'reviewed.json', 'syntax.py',
 )
@@ -56,6 +56,13 @@ def generate(module, source: bytes, opt: int, require_closed: bool):
     report = dict(format='aid.build', version=1, target=target_info(target), optimization=opt,
                   tools=tools, require_closed=require_closed,
                   compiler_sha256={f: digest((ROOT / f).read_bytes()) for f in COMPILER_FILES})
+    report['guard_fusions'] = [
+        dict(procedure=name, parameter=proc.params[int(test.args[0].key[1:])][0].s,
+             width=test.args[0].width, maximum=test.args[1].key)
+        for name, proc in module.procs.items()
+        for test in module.graphs[name].blocks[0].instructions
+        if isinstance(test, Compute) and test.op == 'bounded_pow2'
+    ]
     if target == 'wasm32':
         report['undefined_symbols'] = None
         report['object'] = inspect_wasm(obj)

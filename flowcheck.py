@@ -48,6 +48,14 @@ class Frame:
 
 def refine(frame, comparison, truth):
     """Apply a comparison to its edge using independent interval intersection."""
+    if comparison is not None and comparison.op == 'bounded_pow2':
+        if truth:
+            var, maximum = comparison.args
+            lo, hi = frame.bounds(var)
+            clipped = max(1, lo), min(maximum.key, hi)
+            if clipped[0] <= clipped[1]:
+                frame.scalars[var] = clipped
+        return
     if comparison is None or comparison.op not in COMPARISONS:
         return
     var, bound = comparison.args
@@ -200,6 +208,12 @@ class Verifier:
                     frame.observed.add(bounds[0][0])
             return full(w)
         require(inst.resource is None, 'unexpected resource')
+        if op == 'bounded_pow2':
+            require(len(args) == 2 and w == 1 and args[0].width in INTEGERS
+                    and args[0].width == args[1].width and type(args[0].key) is str
+                    and type(args[1].key) is int and args[1].key.bit_count() == 1,
+                    'invalid bounded power-of-two predicate')
+            return 0, 1
         if op == 'bind':
             require(len(args) == 1 and w == args[0].width, 'invalid scalar binding')
             return bounds[0]
@@ -320,3 +334,34 @@ def verify_graph(proc: Procedure, graph: Graph, target: str):
         Verifier(proc, target).verify(graph)
     except InvalidGraph as exc:
         raise InvalidGraph(f'{proc.name.s}: {exc}') from exc
+
+
+def verify_guard_fusion(proc: Procedure, before: Graph, after: Graph, target: str):
+    """Validate a proposed contraction against the original verified CFG, without the AST matcher."""
+    verify_graph(proc, after, target)
+    require(len(before.blocks) >= 7 and len(after.blocks) == len(before.blocks) - 4,
+            'wrong size after guard fusion')
+    entry = after.blocks[0]
+    require(len(entry.instructions) == 1 and isinstance(entry.instructions[0], Compute)
+            and entry.instructions[0].op == 'bounded_pow2', 'missing fused predicate')
+    test = entry.instructions[0]
+    n, maximum = test.args
+    require(n.key.startswith('p'), 'guard reads a non-parameter')
+    zero, one = Ref(0, n.width), Ref(1, n.width)
+    a, b, c = before.blocks[:6:2]
+    stops = before.blocks[1:6:2]
+    require([len(x.instructions) for x in (a, b, c)] == [1, 1, 3], 'extra work in guard')
+    for block, stop, yes in zip((a, b, c), stops, (b, c, before.blocks[6]), strict=True):
+        require(isinstance(block.end, Branch) and block.end.yes == yes.label
+                and block.end.no == stop.label and all(isinstance(x, Compute) for x in block.instructions)
+                and block.end.condition == block.instructions[-1].result, 'guard edges changed')
+        require(not stop.instructions and isinstance(stop.end, Finish) and stop.end.op == 'return'
+                and type(stop.end.result.key) is int
+                and stop.end.result == stops[-1].end.result, 'distinct or effectful refusals')
+    sub, bits, eq = c.instructions
+    expected = [('>=', (n, one)), ('<=', (n, maximum)), ('-', (n, one)),
+                ('&', (n, sub.result)), ('==', (bits.result, zero))]
+    actual = [(i.op, i.args) for block in (a, b, c) for i in block.instructions]
+    require(expected == actual, 'guard operands changed')
+    require(entry.end == c.end and test.result == c.end.condition
+            and after.blocks[1:] == before.blocks[5:], 'changed guard continuation')

@@ -47,7 +47,18 @@ def collect(path):
     records = []
     for name, target, source, inputs in corpus():
         try:
-            module = compile_source(source, target)
+            # Compare the same pass configuration with the historical compiler.
+            # The default and reference paths are compared separately below.
+            if Path(path).resolve() == ROOT:
+                module = compile_source(source, target, fuse_guards=False)
+                current = compile_source(source, target)
+                if current.ir != module.ir:
+                    if name not in ('ring', 'queue'):
+                        raise RuntimeError(f'unexpected guard optimization in {name}')
+                    from verification.fusion import verify_example
+                    verify_example(name, target, source)
+            else:
+                module = compile_source(source, target)
         except AidError as ex:
             records.append([name, target, source, ex.code, [], None])
         else:

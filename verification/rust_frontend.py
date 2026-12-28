@@ -23,6 +23,7 @@ def cargo(command, *args):
 
 
 def extra_cases():
+    from verification.fusion import specimen
     # Keep the grammar comparison separate from the procedure/slot oracles.
     for path in sorted((ROOT / 'examples').rglob('*.aid')):
         source = path.read_text(encoding='utf-8')
@@ -40,6 +41,13 @@ def extra_cases():
                       'W.pack(a=256,b=0)', 'W.pack(a=1,b=2)', 'W._(x)'):
             yield f'wire W:u32 {{{fields}}} proc f(x:u32)->u32 uses[]{{return {value};}}'
     for w in (32, 64):
+        for power in range(w):
+            probe = specimen(w, power)
+            yield probe
+            yield probe.replace('return 0;', 'return 9;', 1)
+            yield probe.replace('entries - 1', 'entries -% 1')
+            yield probe.replace('entries &', 'second &').replace(
+                f'(entries:u{w})', f'(entries:u{w}, second:u{w})')
         for size in (1, 2, 8, 63, 64):
             header = f'proc f(q:slot<u{w},{size}>, x:u{w})->u32 uses[publish(q) on 9]{{'
             stages = ''.join(f'stage q[{i}]=x;' for i in reversed(range(size)))

@@ -19,6 +19,8 @@ def main():
     parser.add_argument('source', type=Path, help='AID source, or a JSONL file / - for batch')
     parser.add_argument('--target', choices=TARGETS, default='aarch64')
     parser.add_argument('-O', type=int, choices=range(4), default=2)
+    parser.add_argument('--no-guard-fusion', action='store_false', dest='fuse_guards',
+                        help='retain the original three capacity guards in the checked graph')
     parser.add_argument('-o', '--out', type=Path, help='output file or a new directory for build')
     parser.add_argument('--format', choices=('json', 'c', 'rust'), help='interface format for abi (default json)')
     parser.add_argument('--proc', help='procedure name for run, optional filter for flow')
@@ -37,9 +39,11 @@ def main():
         from incremental import batch
         try:
             if args.source == Path('-'):
-                sys.exit(batch(sys.stdin.buffer, sys.stdout, args.target, args.O, args.closed))
+                sys.exit(batch(sys.stdin.buffer, sys.stdout, args.target, args.O, args.closed,
+                               fuse_guards=args.fuse_guards))
             with args.source.open('rb') as lines:
-                sys.exit(batch(lines, sys.stdout, args.target, args.O, args.closed))
+                sys.exit(batch(lines, sys.stdout, args.target, args.O, args.closed,
+                               fuse_guards=args.fuse_guards))
         except (OSError, RuntimeError, ValueError) as exc:
             sys.exit(f'{args.source}: {exc}')
     if args.action == 'build' and not args.out:
@@ -54,7 +58,7 @@ def main():
             parser.error('refusing to overwrite the input source')
         original = args.source.read_bytes()
         source = original.decode('utf-8').replace('\r\n', '\n').replace('\r', '\n')
-        m = compile_source(source, args.target)
+        m = compile_source(source, args.target, fuse_guards=args.fuse_guards)
         if args.action == 'build':
             from bundle import build
             report = build(m, original, args.out, args.O, args.closed)

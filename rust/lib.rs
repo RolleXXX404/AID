@@ -76,6 +76,11 @@ impl<'s> Module<'s> {
     }
 
     pub fn llvm_ir(&self) -> String {
-        llvm::render(self)
+        llvm::render(self, true)
+    }
+
+    /// Reference path for differential validation of the capacity predicate.
+    pub fn llvm_ir_unfused(&self) -> String {
+        llvm::render(self, false)
     }
 }

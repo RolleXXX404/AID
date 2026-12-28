@@ -3,7 +3,8 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 
 from flow import Block, Branch, Checked, Compute, Finish, Graph, Jump, Phi, Ref, Stage
-from flowcheck import verify_graph
+from aidopt import fuse_guards as optimize_prefix
+from flowcheck import verify_graph, verify_guard_fusion
 from lower import emit_ir
 from syntax import Note, Parser, Procedure, Token, Wire
 
@@ -415,7 +416,9 @@ class Checker:
         return None
 
 
-def compile_source(source: str, target: str = 'aarch64') -> Module:
+def compile_source(source: str, target: str = 'aarch64', *, fuse_guards: bool = True) -> Module:
+    if type(fuse_guards) is not bool:
+        raise ValueError('fuse_guards must be a boolean')
     if target not in ('aarch64', 'riscv64', 'x86_64', 'wasm32'):
         raise ValueError(f'unknown target {target!r}')
     procs, widths, graphs = {}, {}, {}
@@ -426,5 +429,10 @@ def compile_source(source: str, target: str = 'aarch64') -> Module:
         procs[p.name.s] = p
         graph = Checker(p, widths, target).function()
         verify_graph(p, graph, target)
+        if fuse_guards:
+            candidate = optimize_prefix(p, graph)
+            if candidate is not graph:
+                verify_guard_fusion(p, graph, candidate, target)
+                graph = candidate
         graphs[p.name.s] = graph
     return Module(procs, widths, parser.wires, graphs, target)

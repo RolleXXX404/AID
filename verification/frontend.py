@@ -7,13 +7,14 @@ OUT = ROOT / 'target'
 RUST = OUT / 'release/aidc-rs'
 
 
-def checked_ir(source, module, rust):
+def checked_ir(source, module, rust, *, fuse_guards=True):
     reference = module.ir
     if not rust:
         return reference
     if not RUST.is_file():
         raise SystemExit('Run cargo build --offline --locked --release --bin aidc-rs first.')
-    proc = subprocess.run([RUST, 'raw', '-', '--target', module.target],
+    options = [] if fuse_guards else ['--no-guard-fusion']
+    proc = subprocess.run([RUST, 'raw', '-', '--target', module.target, *options],
                           input=source.encode(), capture_output=True, timeout=30)
     if proc.returncode:
         raise RuntimeError(f'Rust rejected a checked program: {proc.stderr.decode()}')

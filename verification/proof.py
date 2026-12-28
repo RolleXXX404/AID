@@ -50,9 +50,11 @@ def translate(ir):
     return translate_tree(ir, "ipc_extra", ("x8",), 64, operations=OP)
 
 
-def translate_tree(ir, function, inputs, bits, *, snapshot=False, operations=EXTENDED):
+def translate_tree(ir, function, inputs, bits, *, snapshot=False, operations=EXTENDED,
+                   observe_load=False):
     """Only the raw compiler dialect. Every line and both arms must be checked."""
     require(bits in (32, 64) and (not snapshot or bits == 32), "unsupported input width")
+    require(not observe_load or snapshot, "load observations require a snapshot")
     word = f"i{bits}"
     params = {f"%p{i}": name for i, name in enumerate(inputs)}
     sorts = {key: ("ptr" if snapshot and key == "%p0" else word) for key in params}
@@ -73,7 +75,7 @@ def translate_tree(ir, function, inputs, bits, *, snapshot=False, operations=EXT
     seen, bound = set(), set()
     loads = 0
 
-    def visit(name, inherited):
+    def visit(name, inherited, loaded=False):
         nonlocal loads
         require(name in blocks and name not in seen and blocks[name],
                 f"missing, repeated or empty block {name}")
@@ -98,6 +100,7 @@ def translate_tree(ir, function, inputs, bits, *, snapshot=False, operations=EXT
                 sort = "i1" if op.startswith("icmp") else word
             elif snapshot and (m := LOAD.fullmatch(line)):
                 loads += 1
+                loaded = True
                 dest, sort, expr = m[1], word, value("%p0", "ptr")
             elif snapshot and (m := USUB.fullmatch(line)):
                 dest, left, right = m.groups()
@@ -119,9 +122,11 @@ def translate_tree(ir, function, inputs, bits, *, snapshot=False, operations=EXT
 
         if ret := re.fullmatch(rf"ret {word} ({ARG})", term):
             result = value(ret[1])
+            if observe_load:
+                result = f"(_ bv{int(loaded)} {bits})"
         elif br := BRANCH.fullmatch(term):
             cond = value(br[1], "i1")
-            result = f"(ite {cond} {visit(br[2], types)} {visit(br[3], types)})"
+            result = f"(ite {cond} {visit(br[2], types, loaded)} {visit(br[3], types, loaded)})"
         else:
             raise ValueError(f"unsupported terminator {term!r}")
         return "".join(bindings) + result + ")" * len(bindings)

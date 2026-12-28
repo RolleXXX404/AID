@@ -5,12 +5,10 @@
 	.type	sq_space,@function
 sq_space:
 	leal	-1(%rdx), %eax
-	cmpl	$256, %eax
-	jae	.LBB0_3
-	leal	511(%rdx), %eax
-	testl	%edx, %eax
+	movl	%edx, %ecx
+	orl	$-256, %ecx
+	testl	%ecx, %eax
 	je	.LBB0_2
-.LBB0_3:
 	xorl	%eax, %eax
 	retq
 .LBB0_2:
@@ -29,12 +27,10 @@ sq_space:
 	.type	cq_space,@function
 cq_space:
 	leal	-1(%rdx), %eax
-	cmpl	$256, %eax
-	jae	.LBB1_3
-	leal	511(%rdx), %eax
-	testl	%edx, %eax
+	movl	%edx, %ecx
+	orl	$-256, %ecx
+	testl	%ecx, %eax
 	je	.LBB1_2
-.LBB1_3:
 	xorl	%eax, %eax
 	retq
 .LBB1_2:
@@ -54,14 +50,13 @@ cq_space:
 	.type	sq_offset,@function
 sq_offset:
 	leal	-1(%rsi), %ecx
+	orl	$-256, %esi
 	andl	%ecx, %edi
 	shll	$6, %edi
-	leal	64(%rdi), %eax
-	xorl	%edx, %edx
-	testl	%ecx, %esi
-	cmovnel	%edx, %eax
-	cmpl	$256, %ecx
-	cmovael	%edx, %eax
+	leal	64(%rdi), %edx
+	xorl	%eax, %eax
+	testl	%esi, %ecx
+	cmovel	%edx, %eax
 	retq
 .Lfunc_end2:
 	.size	sq_offset, .Lfunc_end2-sq_offset
@@ -71,15 +66,13 @@ sq_offset:
 	.type	cq_offset,@function
 cq_offset:
 	leal	-1(%rsi), %ecx
+	movl	%esi, %edx
+	orl	$-256, %edx
 	xorl	%eax, %eax
-	cmpl	$256, %ecx
-	jae	.LBB3_3
-	leal	511(%rsi), %ecx
-	testl	%esi, %ecx
-	je	.LBB3_2
-.LBB3_3:
+	testl	%edx, %ecx
+	je	.LBB3_1
 	retq
-.LBB3_2:
+.LBB3_1:
 	movl	%esi, %eax
 	shll	$6, %eax
 	leal	-1(,%rsi,2), %ecx

@@ -36,6 +36,12 @@ PASS: complete experiment
         self.assertIn('| UEFI/ACPI | A2 | 16K | 12 | 262144 | 584 |', text)
         self.assertIn('name&#124;version', text)
 
+    def test_includes_both_fusion_limit_series(self):
+        log = ('PASS all 32 limits in u32: 64 UNSAT results, both IR variants\n'
+               'PASS all 64 limits in u64: 128 UNSAT results, both IR variants\n'
+               'PASS A64 O2 sq_space acquire mismatch: UNSAT (11 instructions)\n')
+        self.assertIn('UNSAT — 193.', render(log, [], TIME, 0, 0, TOOLS))
+
     def test_failure_after_ir(self):
         log = '$ python3 -B aidc.py raw input\nRunning tests/ (no skips allowed)\nFAILED\n'
         text = render(log, [], TIME, 0, 1, TOOLS)

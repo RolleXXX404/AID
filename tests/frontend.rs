@@ -291,3 +291,49 @@ fn join_intersects_read_sets_and_excludes_retained_arm() {
     let ok = source.replace("let a=c[0];", "retain c->1;");
     compile(&ok, Target::Aarch64).unwrap();
 }
+
+#[test]
+fn fuse_only_three_matching_guards() {
+    let source = "proc f(n:u32)->u32 uses[]{
+        guard n>=1 else{return 7;}
+        guard n<=256 else{return 7;}
+        guard (n & (n-1))==0 else{return 7;}
+        return n-1;}";
+    let module = compile(source, Target::Aarch64).unwrap();
+    let ir = module.llvm_ir();
+    assert_eq!(ir.matches("br i1").count(), 1);
+    assert!(ir.contains("and i32 %v1, 4294967040"));
+    assert_eq!(module.llvm_ir_unfused().matches("br i1").count(), 3);
+    for other in [
+        source.replace("256", "255"),
+        source.replace("n>=1", "n>0"),
+        source.replacen("return 7;", "return 3;", 1),
+        source.replace("n-1)", "n-%1)"),
+    ] {
+        let module = compile(&other, Target::Aarch64).unwrap();
+        assert_eq!(module.llvm_ir(), module.llvm_ir_unfused());
+    }
+    error(&source.replace("n-1;", "n-2;"), "E16");
+}
+
+#[test]
+fn every_limit_in_both_word_sizes() {
+    for width in [32, 64] {
+        for power in 0..width {
+            let k = 1u64 << power;
+            let source = format!(
+                "proc fits(n:u{width})->u32 uses[]{{guard n>=1 else{{return 0;}}
+                guard n<={k} else{{return 0;}}guard (n & (n-1))==0 else{{return 0;}}
+                return 1;}}"
+            );
+            let module = compile(&source, Target::Aarch64).unwrap();
+            assert_eq!(module.llvm_ir().matches("br i1").count(), 1);
+            let mask = (1u128 << width) - u128::from(k);
+            assert!(
+                module
+                    .llvm_ir()
+                    .contains(&format!("and i{width} %v1, {mask}"))
+            );
+        }
+    }
+}
