@@ -205,6 +205,7 @@ class Procedure:
     requires: tuple[Node, ...] = ()
     loops: tuple = ()
     aliases: dict[str,str] = field(default_factory=dict)
+    retries: tuple = ()
 
     @property
     def symbol(self):
@@ -274,10 +275,12 @@ class Parser:
         self.expanded_tokens = 0
         self.loops = []
         self.when_depth = 0
+        self.retry_depth=0
+        self.retries=[]
 
     def take(self, expected=None):
         t = self.cur
-        if self.indices:
+        if self.indices or self.retry_depth:
             self.expanded_tokens+=1
             if self.expanded_tokens>131072:
                 t.fail('E81','loop expansion exceeds 131072 tokens')
@@ -652,6 +655,7 @@ class Parser:
                     self.take(';')
                 self.in_post = False
             self.loops=[]
+            self.retries=[]
             if internal and self.cur.s == '=':
                 token = self.take()
                 body = [Node(token,'return',(self.expr(),))]
@@ -659,7 +663,7 @@ class Parser:
             else:
                 body = self.block()
             procs.append(Procedure(name,params,result,effects,body,order,
-                                   self.returns,tuple(posts),internal,tuple(pres),tuple(self.loops),self.aliases))
+                                   self.returns,tuple(posts),internal,tuple(pres),tuple(self.loops),self.aliases,tuple(self.retries)))
         if not procs:
             self.cur.fail('E02', 'empty module')
         return procs
@@ -697,7 +701,7 @@ class Parser:
             token.fail('E80','expected an ordered range of at most 256 iterations')
         count=stop-start
         self.loop_budget-=max(1,count)
-        if self.loop_budget<0 or len(self.indices)>=8:
+        if self.loop_budget<0 or len(self.indices)+self.retry_depth>=8:
             token.fail('E81','loop expansion exceeds depth 8 or 4096 iterations')
         self.loops.append((token.line,index.s,start,stop,dynamic))
         # Replay the original token stream, preserving source locations.
@@ -727,6 +731,55 @@ class Parser:
                 prefix.append(Node(token,'limit',(limit,stop)))
         return Node(token,'scope',(index,prefix+iterations,False))
 
+    def retry(self,token):
+        if self.retry_depth+len(self.indices)>=8:
+            token.fail('E81','loop nesting exceeds 8')
+        flag=replace(token,s=f'$retry{self.retry_depth}')
+        self.retry_depth+=1
+        limit=None
+        if self.cur.s=='limit':
+            self.take()
+            limit=self.nat()
+        marker,saved=self.cur,self.stream
+        # A compiler-only word records whether the previous test requested
+        # another attempt. It cannot be named or modified in AID source.
+        zero=Node(token,'lit',(0,))
+        body=[Node(token,'var',(flag,zero,32))]
+        attempt=0
+        while True:
+            self.cur=marker
+            self.stream,saved=tee(saved)
+            step=self.block()
+            test=self.take('when')
+            condition=self.expr()
+            selected=Node(test,'select',(condition,Node(test,'lit',(1,)),Node(test,'lit',(0,))))
+            step.append(Node(test,'assign',(flag,selected)))
+            if attempt==0:
+                body.append(Node(token,'scope',(None,step,False)))
+                if self.cur.s=='limit' and limit is None:
+                    self.take()
+                    limit=self.nat()
+                if limit is None or not 1<=limit<=256:
+                    token.fail('E99','do needs one limit in 1..256')
+                self.loop_budget-=limit
+                if self.loop_budget<0:
+                    token.fail('E81','loop expansion exceeds 4096 iterations')
+                continuation=(self.cur,self.stream)
+            else:
+                enabled=Node(replace(token,s='!='),'!=',(Node(flag,'name'),zero))
+                body.append(Node(token,'if',(enabled,step,[])))
+            attempt+=1
+            if attempt>=limit:break
+        self.cur,self.stream=continuation
+        self.retry_depth-=1
+        self.retries.append((token.line,limit))
+        if self.cur.s!='exhausted':
+            self.cur.fail('E99','expected exhausted with a terminating failure path')
+        failed=self.take()
+        stopped=Node(replace(failed,s='=='),'==',(Node(flag,'name'),zero))
+        body.append(Node(failed,'guard',(stopped,self.failure())))
+        return Node(token,'scope',(None,body,False))
+
     def alias(self,source,dest):
         root=self.aliases.get(source.s,source.s)
         ty=self.params.get(root)
@@ -740,6 +793,8 @@ class Parser:
     def statement(self):
         t = self.take()
         op = t.s
+        if op=='do' and self.cur.s in ('{','limit'):
+            return self.retry(t)
         if op in ('loan','edit') and IDENT.fullmatch(self.cur.s):
             source=self.name()
             self.take('as')
@@ -803,14 +858,22 @@ class Parser:
                 slot=self.name()
             else:
                 slot,op=t,'store'
-            if self.cur.s == '.':
+            member=self.cur.s=='.'
+            if member:
                 i = self.member(slot)
             else:
                 self.indexed(slot)
                 i = self.nat()
                 self.take(']')
+            update=None
+            if op=='store' and self.cur.s in ('+','-','*','+%','-%','*%','&','|','^','<<','>>'):
+                update=self.take()
             self.take('=')
-            args = (slot, i, self.expr())
+            rhs=self.expr()
+            if update:
+                lhs=Node(slot,'member',(i,)) if member else Node(slot,'index',(Node(slot,'lit',(i,)),))
+                rhs=Node(update,update.s,(lhs,rhs))
+            args = (slot,i,rhs)
         elif op in ('publish', 'cancel', 'consume', 'retain'):
             slot = self.name()
             self.take('->')

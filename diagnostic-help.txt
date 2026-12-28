@@ -70,3 +70,4 @@ E95 End conflicting borrows first. A loan is shared for reading and an edit is e
 E96 Drop every owned memory object on each exit. Slots and receipts require their own terminal actions.
 E97 Continuing branches must agree on owners and borrows of every object.
 E98 A memory write requires exclusive access and a declared write effect.
+E99 Give do one limit of 1..256 attempts and a terminating exhausted branch after when.

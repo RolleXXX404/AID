@@ -45,6 +45,14 @@ static int check_span(uint64_t a, uint64_t b) {
 }
 
 int main(void) {
+    for (uint32_t n=0;n<10;++n) CHECK(attempts(n)==(n==0 ? 1u : n>4 ? 5u : n));
+    CHECK(attempts(UINT32_MAX)==5);
+    for(unsigned success=0;success<2;++success) {
+        _Atomic uint32_t tail=UINT32_MAX,ready=success ? 0x80000000u : 0;
+        uint32_t payload=3;
+        CHECK(try_offer(&payload,&tail,0,&ready,42)==(success ? Aid_Offer_Sent : Aid_Offer_Busy));
+        CHECK(payload==(success ? 42u : 3u) && tail==(success ? 0u : UINT32_MAX));
+    }
     uint32_t sizes[]={0,1,4095,4096,4097,UINT32_MAX};
     for(unsigned i=0;i<6;++i) {
         uint32_t used=sizes[i];

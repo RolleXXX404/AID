@@ -40,6 +40,7 @@ def _invoke(module, name, args):
     if not isinstance(args, list) or len(args) != len(p.params):
         raise ValueError(f'expected JSON array of {len(p.params)} arguments')
     env, slots, receipts, fields, events = {}, {}, {}, {}, []
+    observations={}
     owners = {}
     for (param, ty), arg in zip(p.params, args):
         if ty.kind in ('slot', 'receipt', 'view') and isinstance(arg, (dict, list)):
@@ -52,7 +53,12 @@ def _invoke(module, name, args):
     types = {param.s: ty for param, ty in p.params}
     for (param, ty), arg in zip(p.params, deepcopy(args)):
         key = param.s
-        if ty.kind in ('int', 'signal'):
+        if ty.kind=='signal' and isinstance(arg,dict) and set(arg)=={'reads'}:
+            if not isinstance(arg['reads'],list) or not all(valid(v,ty.width) for v in arg['reads']):
+                raise ValueError(f'{key}: expected a sequence of u{ty.width} observations')
+            observations[key]=iter(arg['reads'])
+            ok=True
+        elif ty.kind in ('int', 'signal'):
             try:
                 arg = scalar(arg, ty)
             except ValueError as ex:
@@ -142,6 +148,11 @@ def _invoke(module, name, args):
             return env[key][i]
         if op == 'acquire':
             events.append(['acquire', a[0].s])
+            if a[0].s in observations:
+                try:
+                    return next(observations[a[0].s])
+                except StopIteration:
+                    raise ValueError(f'{a[0].s}: missing an acquire observation') from None
             return env[a[0].s]
         x, y = expr(a[0]), expr(a[1])
         if op in ('>>', '<<') and y >= module.widths[id(a[0])]:

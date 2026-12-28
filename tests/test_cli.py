@@ -195,7 +195,8 @@ class ProtocolDiagnosticTests(unittest.TestCase):
         used = {c for path in files for c in re.findall(r"""['"](E\d\d)['"]""",path.read_text(encoding='utf-8'))}
         self.assertEqual(set(HELP),used)
         self.assertEqual(invoke('explain','E72').stdout,'E72 '+HELP['E72']+'\n')
-        self.assertEqual(invoke('explain','E99').returncode,2)
+        self.assertEqual(invoke('explain','E99').stdout,'E99 '+HELP['E99']+'\n')
+        self.assertEqual(invoke('explain','E00').returncode,2)
 
 
 class CollectDiagnosticTests(unittest.TestCase):

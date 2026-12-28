@@ -615,3 +615,19 @@ fn move_and_borrows_preserve_identity() {
         "E97",
     );
 }
+
+#[test]
+fn retry_requires_a_limit_and_an_explicit_failure_path() {
+    let source = "proc f(s:signal<u32>)->u32 uses[acquire(s)]{
+        do {let sample=acquire(s);} when sample==0 limit 4 exhausted return 1;return 0;}";
+    let ir = compile(source, Target::Aarch64).unwrap().llvm_ir();
+    assert_eq!(ir.matches("load atomic").count(), 4);
+    error(&source.replace("limit 4", "limit 0"), "E99");
+    error(&source.replace("limit 4", ""), "E99");
+    error(&source.replace("exhausted return 1;", ""), "E99");
+    error(
+        &source.replace("exhausted return 1;", "exhausted {}"),
+        "E36",
+    );
+    error(&source.replace("return 0;", "return sample;"), "E13");
+}

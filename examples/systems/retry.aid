@@ -1,0 +1,26 @@
+const TRIES: u32 = 4;
+error Offer: u32 { Sent = 0; Busy = 1; }
+
+proc try_offer(q: own slot<u32,1>, ready: signal<u32>, payload: u32) -> Offer
+    uses [acquire(ready), publish(q) on Offer.Sent]
+    ensures [result == Offer.Sent => published(q) && q[0] == payload,
+             result == Offer.Busy => cancelled(q)] {
+    do {
+        let current = acquire(ready);
+    } when current == 0 limit TRIES exhausted {
+        cancel q -> Offer.Busy;
+    }
+    stage q[0] = payload;
+    publish q -> Offer.Sent;
+}
+
+proc attempts(need: u32) -> u32 uses []
+    ensures [need == 0 => result == 1,
+             need >= 1 && need <= TRIES => result == need,
+             need > TRIES => result == 5] {
+    let mut count: u32 = 0;
+    do limit TRIES {
+        count += 1;
+    } when count < need exhausted return 5;
+    return count;
+}

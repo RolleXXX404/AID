@@ -77,6 +77,7 @@ struct Parser<'s> {
     remaining: usize,
     expanded: usize,
     when_depth: usize,
+    retry_depth: usize,
 }
 
 pub fn parse(mut lexer: Lexer<'_>) -> Result<Program<'_>> {
@@ -100,6 +101,7 @@ pub fn parse(mut lexer: Lexer<'_>) -> Result<Program<'_>> {
         remaining: 4096,
         expanded: 0,
         when_depth: 0,
+        retry_depth: 0,
     };
     loop {
         match parser.current.text {
@@ -129,7 +131,7 @@ pub fn parse(mut lexer: Lexer<'_>) -> Result<Program<'_>> {
 impl<'s> Parser<'s> {
     fn take(&mut self) -> Result<Token<'s>> {
         let previous = self.current;
-        if !self.indices.is_empty() {
+        if !self.indices.is_empty() || self.retry_depth > 0 {
             self.expanded += 1;
             if self.expanded > 131072 {
                 return Err(previous.error("E81", "loop expansion exceeds 131072 tokens"));
@@ -466,6 +468,7 @@ impl<'s> Parser<'s> {
         let next_identifier = self.current.text.as_bytes()[0].is_ascii_alphabetic()
             || self.current.text.starts_with('_');
         let kind = match at.text {
+            "do" if matches!(self.current.text, "{" | "limit") => self.retry(at, depth)?,
             "loan" | "edit" if next_identifier => {
                 let source = self.name()?;
                 self.expect("as")?;
@@ -575,7 +578,8 @@ impl<'s> Parser<'s> {
                 } else {
                     at
                 };
-                let index = if self.current.text == "." {
+                let member = self.current.text == ".";
+                let index = if member {
                     self.member(slot)?
                 } else {
                     self.indexed(slot)?;
@@ -583,8 +587,26 @@ impl<'s> Parser<'s> {
                     self.expect("]")?;
                     key
                 };
+                let update = if at.text != "stage"
+                    && matches!(
+                        self.current.text,
+                        "+" | "-" | "*" | "+%" | "-%" | "*%" | "&" | "|" | "^" | "<<" | ">>"
+                    ) {
+                    Some(self.take()?)
+                } else {
+                    None
+                };
                 self.expect("=")?;
-                let value = self.expr(1, 0)?;
+                let mut value = self.expr(1, 0)?;
+                if let Some(operator) = update {
+                    let lhs = if member {
+                        self.push(slot, Expr::Member(index))
+                    } else {
+                        let k = self.push(slot, Expr::Literal(index));
+                        self.push(slot, Expr::Index(k))
+                    };
+                    value = self.push(operator, Expr::Binary(lhs, value));
+                }
                 self.expect(";")?;
                 if at.text == "stage" {
                     Stmt::Stage { slot, index, value }

@@ -217,6 +217,8 @@ def render(proc, graph: Graph) -> str:
     for line,index,start,stop,dynamic in proc.loops:
         form='dynamic limit' if dynamic else 'static end'
         lines.append(f'  loop {line}: {index} from {start}, {form} {stop}, unrolled {stop-start}')
+    for line,limit in proc.retries:
+        lines.append(f'  do {line}: when true retries, exhausted after {limit} attempts')
     for block in graph.blocks:
         lines.append(block.label + ':')
         for inst in (*block.instructions, block.end):

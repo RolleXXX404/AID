@@ -78,6 +78,7 @@ def main(args):
         step('verification/linear_ir.py', *frontend)
         step('verification/publication.py', *frontend)
         step('verification/ordered_a64.py', *frontend)
+        step('verification/retry_a64.py',*frontend,timeout=180)
         step('verification/guards_a64.py', *frontend)
         step('verification/access.py', *frontend)
         step('verification/native.py', *frontend)

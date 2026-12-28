@@ -111,6 +111,14 @@ def check_guides():
         require(trial['result']==int(n==2**64-1) and trial['objects']['c']==dict(key=9,count=min(n+1,2**64-1)),
                 'ownership example drift')
     print('PASS module and ownership guides: two files, borrow, drop, snapshots and overflow')
+    poll,=snippets('retry.md','aid')
+    require(poll in (ROOT/'examples/systems/retry.aid').read_text(encoding='ascii'),'retry guide drift')
+    retry=compile_source(poll)
+    for ready,expected in [([1],0),([0,0,0,1],0),([0,0,0,0],1)]:
+        answer=run(retry,'try_offer',[dict(row=[9],tail=41,next=42),dict(reads=ready),7])
+        require(answer['result']==expected and answer['slots']['q']['tail']==42-expected,'retry mismatch')
+        require(sum(x[0]=='acquire' for x in answer['events'])==len(ready),'unexpected retry read count')
+    print('PASS do-when-exhausted guide: first, last and exhausted traces')
     wire, pair = snippets('wire.md', 'aid')
     require(wire in (ROOT / 'examples/wire/msg_info.aid').read_text(encoding='utf-8'),
             'wire schema drift')
