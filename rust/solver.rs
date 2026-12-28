@@ -37,9 +37,13 @@ fn check_command(program: &str) -> &'static str {
 }
 
 pub fn queries(program: &str, count: usize) -> String {
+    queries_for(program, 0..count)
+}
+
+fn queries_for(program: &str, indices: std::ops::Range<usize>) -> String {
     let mut input = program.to_owned();
     let check = check_command(program);
-    for index in 0..count {
+    for index in indices {
         input.push_str(&format!(
             "(push 1)\n(assert (not claim{index}))\n{check}\n(pop 1)\n"
         ));
@@ -57,8 +61,13 @@ fn witness(index: usize, values: Values, names: &[String]) -> Answer {
 // No unsafe FFI in the Rust compiler. A standalone z3 executable is sufficient.
 // On machines with only libz3, the same small C API adapter as in aidc.py runs
 // in isolated Python. It receives SMT-LIB, not AID source.
-fn bridge(program: &str, count: usize, names: &[String]) -> Answer {
-    let input = format!("{count}\n{}\n{program}", names.join(" "));
+fn bridge(program: &str, indices: std::ops::Range<usize>, names: &[String]) -> Answer {
+    let task = if indices.start == 0 {
+        indices.end.to_string()
+    } else {
+        format!("replay {}", indices.start)
+    };
+    let input = format!("{task}\n{}\n{program}", names.join(" "));
     let out = invoke(
         "python3",
         &["-I", "-S", "-B", "-c", include_str!("../solver_bridge.py")],
@@ -78,7 +87,7 @@ fn bridge(program: &str, count: usize, names: &[String]) -> Answer {
     let id = fields
         .next()
         .and_then(|s| s.parse::<usize>().ok())
-        .filter(|i| *i < count)
+        .filter(|i| indices.contains(i))
         .ok_or("missing failed clause")?;
     let mut values = Values::new();
     for item in fields {
@@ -97,8 +106,20 @@ fn bridge(program: &str, count: usize, names: &[String]) -> Answer {
 }
 
 pub fn solve(program: &str, count: usize, names: &[String]) -> Answer {
+    check(program, 0..count, names)
+}
+
+/// Search for a shorter witness only after an actual rejection.
+pub fn replay_claim(program: &str, index: usize, names: &[String]) -> Answer {
+    check(program, index..index + 1, names)
+}
+
+fn check(program: &str, indices: std::ops::Range<usize>, names: &[String]) -> Answer {
+    if indices.is_empty() {
+        return Err("missing proof obligations".into());
+    }
     let args = ["-in", "-smt2"];
-    let result = match invoke("z3", &args, &queries(program, count)) {
+    let result = match invoke("z3", &args, &queries_for(program, indices.clone())) {
         // A non-directory component of PATH may make execvp return ENOTDIR
         // when there is no executable. A solver that ran and failed must
         // still fail the build.
@@ -108,7 +129,7 @@ pub fn solve(program: &str, count: usize, names: &[String]) -> Answer {
                 io::ErrorKind::NotFound | io::ErrorKind::NotADirectory
             ) =>
         {
-            return bridge(program, count, names);
+            return bridge(program, indices, names);
         }
         Err(e) => return Err(format!("Z3 failed: {e}")),
         Ok(answer) => answer,
@@ -123,10 +144,10 @@ pub fn solve(program: &str, count: usize, names: &[String]) -> Answer {
         }
     }
     let results: Vec<_> = replies.collect();
-    if results.len() != count {
+    if results.len() != indices.len() {
         return Err("unexpected solver output".into());
     }
-    for (index, status) in results.into_iter().enumerate() {
+    for (index, status) in indices.zip(results) {
         match status {
             "unsat" => continue,
             "sat" => {}

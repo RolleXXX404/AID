@@ -1,0 +1,307 @@
+"""Finite, token-aware changes to a checked procedure's body. No header rewrites."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from hashlib import sha256
+import re
+
+from syntax import IDENT, lex, number
+
+INVERT = {'==': '!=', '!=': '==', '<': '>=', '>=': '<', '>': '<=', '<=': '>'}
+BOUNDARY = {'<': '<=', '<=': '<', '>': '>=', '>=': '>'}
+DECISIONS = {'cancel': 'publish', 'publish': 'cancel', 'consume': 'retain', 'retain': 'consume'}
+OPERATORS = (
+    'invert',
+    'boundary',
+    'limit',
+    'variant',
+    'index',
+    'source',
+    'acquire_swap',
+    'acquire_remove',
+    'acquire_add',
+    'publish',
+    'finish',
+)
+
+
+def digest(text):
+    return sha256(text.encode('utf-8')).hexdigest()
+
+
+@dataclass(frozen=True)
+class Edit:
+    start: int
+    end: int
+    replacement: str
+
+
+@dataclass(frozen=True)
+class Candidate:
+    operator: str
+    edits: tuple[Edit, ...]
+
+
+class Body:
+    """Positions refer to the unmodified normalized source, including comments."""
+
+    def __init__(self, source, module, name):
+        self.text = source
+        self.proc = module.exports[name]
+        self.module = module
+        self.lines = [0] + [i + 1 for i, c in enumerate(source) if c == '\n']
+        tokens = list(lex(source))
+        start = next(
+            i for i, t in enumerate(tokens) if (t.line, t.col) == (self.proc.name.line, self.proc.name.col)
+        )
+        head = next(i for i in range(start, len(tokens)) if tokens[i].s == '{')
+        self.opening = self.offset(tokens[head])
+        self.contract_start = next(
+            (
+                self.offset(tokens[i])
+                for i in range(start, head)
+                if tokens[i].s == 'ensures' and i > start and tokens[i - 1].s == ']'
+            ),
+            None,
+        )
+        depth = 0
+        for end in range(head, len(tokens)):
+            depth += int(tokens[end].s == '{') - int(tokens[end].s == '}')
+            if not depth:
+                break
+        self.start, self.end = self.opening + 1, self.offset(tokens[end])
+        self.tokens = tokens[head + 1 : end]
+        self.words = [t.s for t in self.tokens]
+        self.names = {t.s for t in tokens}
+        self.params = {t.s: ty for t, ty in self.proc.params}
+        self.signals = [name for name, t in self.params.items() if t.kind == 'signal']
+        self.pairs = {}
+        stack = []
+        for i, w in enumerate(self.words):
+            if w in ('[', '(', '{'):
+                stack.append(i)
+            elif w in (']', ')', '}'):
+                self.pairs[stack.pop()] = i
+        self.variants = []
+        if self.proc.returns and self.proc.returns.kind in ('error', 'enum'):
+            self.variants = [t.s for t, _ in self.proc.returns.variants]
+
+    def offset(self, t):
+        return self.lines[t.line - 1] + t.col - 1
+
+    def span(self, i, j, replacement):
+        return Edit(
+            self.offset(self.tokens[i]), self.offset(self.tokens[j]) + len(self.words[j]), replacement
+        )
+
+    def fragment(self, i, j):
+        e = self.span(i, j, '')
+        return self.text[e.start : e.end]
+
+    def through(self, start, word):
+        pos = start
+        while pos < len(self.words):
+            if self.words[pos] == word:
+                return pos
+            if self.words[pos] in (';', '}'):
+                break
+            pos = self.pairs.get(pos, pos) + 1
+        return None
+
+    def apply(self, candidate):
+        parts = []
+        pos = 0
+        for edit in candidate.edits:
+            if not self.start <= edit.start <= edit.end <= self.end or edit.start < pos:
+                raise ValueError('mutation outside the selected body or overlapping changes')
+            parts.extend((self.text[pos : edit.start], edit.replacement))
+            pos = edit.end
+        parts.append(self.text[pos:])
+        return ''.join(parts)
+
+    def describe(self, candidate):
+        from bisect import bisect_right
+
+        def location(offset):
+            line = bisect_right(self.lines, offset)
+            return dict(line=line, column=offset - self.lines[line - 1] + 1)
+
+        return [
+            dict(
+                start=location(e.start),
+                end=location(e.end),
+                original=self.text[e.start : e.end],
+                replacement=e.replacement,
+            )
+            for e in candidate.edits
+        ]
+
+    def interpreted_source(self, changed):
+        # Only the test interpreter may execute a statically valid rejected
+        # body for witness replay. Preserve line and column coordinates.
+        if self.contract_start is None:
+            return changed
+        i, j = self.contract_start, self.opening
+        return changed[:i] + re.sub(r'[^\n]', ' ', changed[i:j]) + changed[j:]
+
+    def limits(self, i):
+        arg = self.tokens[i]
+        if arg.s[0].isdigit():
+            return number(arg)
+        c = self.module.constants.get(arg.s)
+        if c and not c.domain:
+            return c.value
+        return None
+
+    def generate(self, allowed=OPERATORS):
+        seen = set()
+        for candidate in self._sites():
+            if candidate.operator not in allowed or candidate.edits in seen:
+                continue
+            if all(self.text[e.start : e.end] == e.replacement for e in candidate.edits):
+                continue
+            seen.add(candidate.edits)
+            yield candidate
+
+    def _sites(self):
+        def one(kind, i, j, value):
+            return Candidate(kind, (self.span(i, j, value),))
+
+        w = self.words
+        bindings = []
+        indices = {}
+        atom = 'unused'
+        while atom in self.names:
+            atom += '_'
+        for i, op in enumerate(w):
+            prev = w[i - 1] if i else '{'
+            following = w[i + 1] if i + 1 < len(w) else ''
+            if op in INVERT:
+                yield one('invert', i, i, INVERT[op])
+            elif op == 'is':
+                start = i - int(prev == '!')
+                alternate = 'is' if prev == '!' else '!is'
+                if (
+                    prev == '!'
+                    and start > 0
+                    and self.offset(self.tokens[start])
+                    == self.offset(self.tokens[start - 1]) + len(w[start - 1])
+                ):
+                    alternate = ' ' + alternate
+                yield one('invert', start, i, alternate)
+            if op in BOUNDARY:
+                yield one('boundary', i, i, BOUNDARY[op])
+            if op in INVERT and following and following[0].isdigit():
+                current = number(self.tokens[i + 1])
+                for edge in (current - 1, current + 1):
+                    if 0 <= edge < 1 << 64:
+                        yield one('boundary', i + 1, i + 1, str(edge))
+            if op == 'limit' and following:
+                value = self.limits(i + 1)
+                if value is not None:
+                    for alt in (value - 1, value + 1):
+                        if 0 <= alt <= 2**64 - 1:
+                            yield one('limit', i + 1, i + 1, str(alt))
+            if op in ('return', '->') and self.variants:
+                # The last component of an error/enum variant is sufficient
+                # even for a qualified type. Leave the domain untouched.
+                j = self.through(i + 1, ';')
+                if j is not None and j >= i + 4 and w[j - 2] == '.' and w[j - 1] in self.variants:
+                    for alt in self.variants:
+                        yield one('variant', j - 1, j - 1, alt)
+            if op == 'finish' and following == '[':
+                end = self.pairs[i + 1]
+                toggles = []
+                for k in range(i + 2, end):
+                    if w[k] in DECISIONS and w[k - 1] in ('[', ','):
+                        toggle = self.span(k, k, DECISIONS[w[k]])
+                        toggles.append(toggle)
+                        yield Candidate('finish', (toggle,))
+                if len(toggles) > 1:
+                    yield Candidate('finish', tuple(toggles))
+                # Try a coherent alternative for the whole ordered group.
+                j = self.through(end + 1, ';')
+                if toggles and j is not None and w[j - 2] == '.' and w[j - 1] in self.variants:
+                    for alt in self.variants:
+                        if alt != w[j - 1]:
+                            yield Candidate('finish', (*toggles, self.span(j - 1, j - 1, alt)))
+                if toggles and j == end + 3 and w[end + 2][0].isdigit() and not self.proc.returns:
+                    codes = {code for _, _, code in self.proc.effects if code is not None}
+                    for code in sorted(codes | {0, 1}):
+                        if code != number(self.tokens[end + 2]):
+                            yield Candidate('finish', (*toggles, self.span(end + 2, end + 2, str(code))))
+            if op in DECISIONS and prev in ('{', ';', '}', 'else', 'exhausted', '->'):
+                yield one('finish', i, i, DECISIONS[op])
+            if op == 'stage':
+                eq = self.through(i + 1, '=')
+                j = self.through(i + 1, ';')
+                if eq is not None and j is not None and j > eq + 1:
+                    for value in ('0', '1'):
+                        yield one('publish', eq + 1, j - 1, value)
+                    for name, ty in self.params.items():
+                        if ty.kind == 'int':
+                            yield one('publish', eq + 1, j - 1, name)
+            if following == '[' and op in self.params and self.params[op].kind in ('receipt', 'view'):
+                end = self.pairs[i + 1]
+                if w[end + 1 : end + 2] != ['=']:
+                    for value in ('0', '1'):
+                        yield one('index', i + 2, end - 1, value)
+                    for other, ty in self.params.items():
+                        if (
+                            other != op
+                            and ty.kind in ('receipt', 'view')
+                            and ty.width == self.params[op].width
+                        ):
+                            yield one('source', i, i, other)
+                    key = tuple(w[i + 2 : end])
+                    if len(key) == 3 and key[1] == '.' or len(key) == 1 and IDENT.fullmatch(key[0]):
+                        indices[key] = True
+            if op == 'acquire' and following == '(':
+                end = self.pairs[i + 1]
+                yield one('acquire_remove', i, end, '0')
+                for other in self.signals:
+                    if other != w[i + 2]:
+                        yield one('source', i + 2, i + 2, other)
+            if op == 'let':
+                eq = self.through(i + 1, '=')
+                if (
+                    eq is not None
+                    and w[eq + 1 : eq + 3] == ['acquire', '(']
+                    and w[eq + 5 : eq + 6] == [';']
+                ):
+                    end = eq + 5
+                    bindings.append((i, end, w[eq + 3]))
+                    yield one('acquire_remove', i, end, '')
+            if op in (
+                'let',
+                'return',
+                'finish',
+                'stage',
+                'guard',
+                'publish',
+                'cancel',
+                'consume',
+                'retain',
+            ) and prev in ('{', '}', ';'):
+                for signal in self.signals:
+                    offset = self.offset(self.tokens[i])
+                    yield Candidate(
+                        'acquire_add', (Edit(offset, offset, f'let {atom} = acquire({signal}); '),)
+                    )
+        for (i, j, a), (k, l, b) in zip(bindings, bindings[1:]):
+            if j + 1 == k and a != b:
+                yield Candidate(
+                    'acquire_swap',
+                    (self.span(i, j, self.fragment(k, l)), self.span(k, l, self.fragment(i, j))),
+                )
+        # A correlated choice can feed both a lookup and an audit field.
+        # Mutate their shared source in a single variant, not the contracts.
+        for key in indices:
+            edits = []
+            for pos in range(len(w) - len(key) + 1):
+                if tuple(w[pos : pos + len(key)]) != key or pos == 0 or w[pos - 1] not in ('[', '='):
+                    continue
+                edits.append(self.span(pos, pos + len(key) - 1, '0'))
+            if len(edits) > 1:
+                yield Candidate('index', tuple(edits))

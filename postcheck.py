@@ -713,7 +713,7 @@ class Obligations:
             bound = (low + high) // 2
             query = fixed + f'(assert (bvule {weight} {word(bound, 32)}))\n'
             try:
-                shorter = solver_bridge.solve(query, index + 1, names)
+                shorter = solver_bridge.replay_claim(query, index, names)
             except solver_bridge.SolverError:
                 # The original SAT witness is sufficient to reject the source.
                 break

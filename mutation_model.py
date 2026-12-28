@@ -1,0 +1,486 @@
+"""Relational query over two independently checked procedures and common inputs.
+
+The observable projection includes ordered memory events, final writable cells,
+published fields, return code and endpoint dispositions. A SAT model must replay
+in the independent source interpreter. Unsupported cases are inconclusive.
+"""
+
+from __future__ import annotations
+
+from dataclasses import replace
+from collections import Counter
+from hashlib import sha256
+import re
+
+from flow import Branch, Checked, Compute, Finish, Jump, Store
+from model import run
+from postcheck import Obligations, any_of, both, choose, word
+import solver_bridge
+from syntax import Node
+
+MEMORY = {'read', 'store', 'write', 'release', 'cancel', 'retain', 'acquire'}
+MAX_EVENTS = 512
+TAGS = tuple(sorted(MEMORY))
+
+
+class Inconclusive(ValueError):
+    pass
+
+
+def default_word(ty):
+    d = ty.domain
+    if not d or d.address:
+        return 0
+    return d.low if d.value_class else d.variants[0][1]
+
+
+def arguments(proc, scalars, streams):
+    """Use one FFI-valid representative for cursors not read by the body."""
+    args = []
+    for token, ty in proc.params:
+        name = token.s
+        if ty.kind == 'int':
+            args.append(int(scalars.get(name, default_word(ty))))
+        elif ty.kind == 'signal':
+            args.append({'reads': list(map(int, streams.get(name, ())))})
+        else:
+            fields = {}
+            for index in range(ty.size):
+                key = ty.field(index)
+                label = f'{name}.{key}' if ty.record else f'{name}[{key}]'
+                fields[key] = int(scalars.get(label, default_word(ty.element(index))))
+            row = fields if ty.record else list(fields.values())
+            if ty.kind == 'view':
+                args.append(row)
+            else:
+                cursor = 'tail' if ty.kind == 'slot' else 'head'
+                args.append({'row': row, cursor: 0xFFFF_FFFF, 'next': 0})
+    return args
+
+
+def trace(module, name, args):
+    p = module.exports[name]
+    values = {t.s: v for (t, _), v in zip(p.params, args, strict=True)}
+    result = run(module, name, args)
+    histories = {t.s: [] for t, ty in p.params if ty.kind == 'signal'}
+    order = []
+    actions = []
+    cursors = {}
+    for event in result['events']:
+        op, key, *rest = event
+        if op == 'acquire':
+            arg = values[key]
+            value = arg['reads'][len(histories[key])] if isinstance(arg, dict) else arg
+            histories[key].append(value)
+            order.append(key)
+        if op in ('release', 'cancel', 'retain'):
+            publishing = key in result['slots']
+            cursor = 'tail' if publishing else 'head'
+            row = result['slots' if publishing else 'receipts'][key]
+            action = ('publish' if publishing else 'consume') if op == 'release' else op
+            actions.append({'action': action, 'resource': key})
+            cursors[key] = {'cursor': cursor, 'initial': values[key][cursor], 'final': row[cursor]}
+    return dict(**result, actions=actions, cursors=cursors, observations=histories, acquire_order=order)
+
+
+def observable(out):
+    data = {k: v for k, v in out.items() if k != 'events'}
+    data['events'] = [e for e in out['events'] if e[0] in MEMORY]
+    return data
+
+
+def query_size(program, index):
+    """Canonical SMT-LIB including the failed-clause check, without get-value."""
+    data = (
+        program
+        + f'(push 1)\n(assert (not claim{index}))\n{solver_bridge.check_command(program)}\n(pop 1)\n'
+    ).encode('ascii')
+    return dict(bytes=len(data), queries=data.count(b'(check-sat'), sha256=sha256(data).hexdigest())
+
+
+def paired(left, right, name, args):
+    a = trace(left, name, args)
+    b = trace(right, name, args)
+    x, y = observable(a), observable(b)
+    changed = sorted(k for k in x.keys() | y.keys() if x.get(k) != y.get(k))
+    return dict(input=args, original=a, mutant=b, changed=changed)
+
+
+def witness_args(left, right, name, scalars, streams):
+    # A shorter reader need not have supplied every observation used by
+    # the other body. Extend only the unconstrained suffix, then trim it.
+    sizes = {}
+    for module in (left, right):
+        counts = {}
+        for block in module.graphs[name].blocks:
+            for inst in block.instructions:
+                if isinstance(inst, Compute) and inst.op == 'acquire':
+                    counts[inst.resource] = counts.get(inst.resource, 0) + 1
+        for key, n in counts.items():
+            sizes[key] = max(sizes.get(key, 0), n)
+    data = {
+        key: [*streams.get(key, ()), *([0] * max(0, n - len(streams.get(key, ()))))]
+        for key, n in sizes.items()
+    }
+    args = arguments(left.exports[name], scalars, data)
+    pair = paired(left, right, name, args)
+    for (token, ty), arg in zip(left.exports[name].params, args, strict=True):
+        if ty.kind == 'signal':
+            used = max(len(pair[side]['observations'][token.s]) for side in ('original', 'mutant'))
+            del arg['reads'][used:]
+    return args
+
+
+def replay_rejection(left, right, name, example):
+    args = witness_args(left, right, name, example['inputs'], example.get('observations', {}))
+    pair = paired(left, right, name, args)
+    out = pair['mutant']
+    expected = {k: list(map(int, v)) for k, v in example.get('observations', {}).items()}
+    if (
+        str(out['result']) != example['result']
+        or out['actions'] != example['actions']
+        or out['observations'] != expected
+        or out['acquire_order'] != example.get('acquire_order', [])
+    ):
+        raise Inconclusive('the reported model does not replay in the source interpreter')
+    return pair
+
+
+def prefix_symbols(body, prefix):
+    symbols = set(re.findall(r'^\((?:declare-const|define-fun) ([a-z][a-z0-9_]*) ', body, re.M))
+
+    def rename(text):
+        return re.sub(r'\b[a-z][a-z0-9_]*\b', lambda m: prefix + m[0] if m[0] in symbols else m[0], text)
+
+    return rename
+
+
+class Executable(Obligations):
+    """Translate scalar helper bodies exactly after both real call checks passed."""
+
+    def __init__(self, module, name, budget=None):
+        self.module = module
+        self.budget = [512] if budget is None else budget
+        proc = module.procs[name]
+        zero = Node(proc.name, 'lit', (0,))
+        formula = replace(proc, requires=(), ensures=(Node(proc.name, '==', (zero, zero)),))
+        super().__init__(formula, module.graphs[name])
+
+    def call(self, inst, on, fields):
+        fn = self.module.procs[inst.resource]
+        if any(ty.kind != 'int' for _, ty in fn.params):
+            raise Inconclusive('the relation does not expand helpers with memory loans')
+        self.budget[0] -= 1
+        if self.budget[0] < 0:
+            raise Inconclusive('relational helper expansion limit exceeded')
+        body = Executable(self.module, inst.resource, self.budget)
+        if body.reads or set(body.inputs) != {f'p{i}' for i in range(len(fn.params))}:
+            raise Inconclusive('unexpected non-scalar input to a pure function')
+        self.call_count += 1
+        prefix = f'helper{self.call_count}_'
+        rename = prefix_symbols(body.program(), prefix)
+        # Pure helpers have no observable memory events. Their formal domain
+        # restrictions hold on the call path. Do not assert them unconditionally.
+        for i, arg in enumerate(inst.args):
+            self.define(f'{prefix}p{i}', arg.width, self.ref(arg))
+        self.lines.extend(rename(s) for s in body.lines if s.startswith('(define-fun '))
+        return prefix + 'ret'
+
+
+class Side:
+    def __init__(self, module, name, prefix):
+        proc = module.exports[name]
+        graph = module.graphs[name]
+        self.prefix = prefix
+        # Both modules have already passed the real obligations. We need the
+        # guarded values, not the contracts as assumptions or extra axioms.
+        self.p = Executable(module, name)
+        self.outputs = ['ret']
+        self.events = {}
+        self.graph = graph
+        self.sites = 0
+        by_name = {t.s: ty for t, ty in proc.params}
+        for token, ty in proc.params:
+            key = token.s
+            if ty.kind in ('slot', 'receipt'):
+                action = 'publish' if ty.kind == 'slot' else 'consume'
+                self.outputs.append(self.p.outcome(action, key))
+            if ty.kind == 'slot' or ty.writable:
+                for i in range(ty.size):
+                    width = ty.element(i).width
+                    paths = []
+                    for on, exit, fields in self.p.exits:
+                        if ty.kind == 'slot':
+                            if ('publish', key) not in exit.decisions():
+                                continue
+                            v = fields[key, i]
+                        else:
+                            v = fields[key, i] if (key, i) in fields else self.p.memory(key, i)
+                        paths.append((on, v))
+                    self.outputs.append(self.p.share(choose(paths, word(0, width)), width))
+
+        def event(op, key, index=None):
+            self.events.setdefault(block.label, []).append((op, key, index))
+            self.sites += 1
+
+        for block in graph.blocks:
+            for inst in block.instructions:
+                if isinstance(inst, Compute) and inst.op == 'acquire':
+                    event('acquire', inst.resource)
+                elif isinstance(inst, Compute) and inst.op in ('member', 'index'):
+                    idx = inst.args[0]
+                    sub = self.p.ref(idx)
+                    if idx.width == 32:
+                        sub = f'((_ zero_extend 32) {sub})'
+                    event('read', inst.resource, sub)
+                elif isinstance(inst, Store):
+                    event('store', inst.resource, word(inst.index, 64))
+            if isinstance(block.end, Finish):
+                for op, key in block.end.decisions():
+                    if op == 'publish':
+                        for j in range(by_name[key].size):
+                            event('write', key, word(j, 64))
+                    event('release' if op in ('consume', 'publish') else op, key)
+
+    def pack_events(self, capacity):
+        # A nonzero tag for (operation, parameter) plus the 6-bit field
+        # index already verified below 64. Capacity bounds the whole path,
+        # so left-padding with zeros is injective, including empty traces.
+        unit = 6 + max(1, (len(self.p.params) * len(TAGS)).bit_length())
+        width = unit * max(1, capacity)
+        zero = word(0, width)
+        incoming = {'entry': [('true', zero)]}
+        exits = []
+        for block in self.graph.blocks:
+            options = incoming.pop(block.label)
+            state = options[0][1] if len(options) == 1 else self.p.share(choose(options, zero), width)
+            for op, key, index in self.events.get(block.label, []):
+                tag = 1 + self.p.params[key][0] * len(TAGS) + TAGS.index(op)
+                item = word(tag << 6, width)
+                if index is not None:
+                    number = f'((_ zero_extend {width - 6}) ((_ extract 5 0) {index}))'
+                    item = f'(bvor {item} {number})'
+                state = self.p.share(f'(bvor (bvshl {state} {word(unit, width)}) {item})', width)
+            on = 'reach_' + block.label
+            end = block.end
+            if isinstance(end, Finish):
+                exits.append((on, state))
+                continue
+            if isinstance(end, Jump):
+                targets = [end.target]
+            elif isinstance(end, Branch):
+                targets = [end.yes, end.no]
+            elif isinstance(end, Checked):
+                targets = [end.success, end.failure]
+            else:
+                raise Inconclusive('unrecognised terminator')
+            for target in targets:
+                incoming.setdefault(target, []).append((on, state))
+        self.outputs.append(self.p.share(choose(exits, zero), width))
+
+    def encode(self, capacity, lengths):
+        self.pack_events(capacity)
+        # Feed one symbolic vector of observations to both variants. Each
+        # load selects the input at the number of earlier reads on its path.
+        # Site values and activation flags remain available for replay.
+        sites = {r.symbol: r for r in self.p.reads}
+        rows = []
+        for line in self.p.lines:
+            if line.startswith(('(set-', ';')):
+                continue
+            if match := re.match(r'\(declare-const (a[0-9]+) ', line):
+                symbol = match[1]
+                site = sites[symbol]
+                param, ty = self.p.params[site.signal]
+                w = ty.width
+                cases = [
+                    (f'(= {site.before} {word(i, w)})', f'stream_{param}_{i}')
+                    for i in range(lengths[site.signal])
+                ]
+                selected = choose(cases, word(0, w))
+                line = f'(define-fun {symbol} () (_ BitVec {w}) {selected})'
+            rows.append(line)
+        body = '\n'.join(rows)
+        self.term = prefix_symbols(body, self.prefix)
+        self.program = self.term(body)
+        self.inputs = {k for k in self.p.inputs if k.startswith(('p', 'm'))}
+
+    def decode(self, model):
+        scalars = {self.p.inputs[k]: model[self.prefix + k] for k in self.inputs}
+        streams = {}
+        for site in self.p.reads:
+            flag = model[self.prefix + site.active]
+            if flag not in (0, 1):
+                raise Inconclusive('invalid activity flag')
+            if flag:
+                streams.setdefault(site.signal, []).append(model[self.prefix + site.symbol])
+        return scalars, streams
+
+
+def compare(left, right, name, timeout=5000):
+    """One finite equality query, after checking the common domain is nonempty."""
+    for key in ('params', 'effects', 'result', 'returns', 'order', 'requires', 'ensures'):
+        if getattr(left.exports[name], key) != getattr(right.exports[name], key):
+            raise Inconclusive(f'procedure {key} changed')
+    a, b = Side(left, name, 'l_'), Side(right, name, 'r_')
+    capacity = max(a.sites, b.sites)
+    if capacity > MAX_EVENTS:
+        raise Inconclusive('event comparison budget exceeded')
+    lengths = Counter(r.signal for r in a.p.reads) | Counter(r.signal for r in b.p.reads)
+    if sum(n**2 for n in lengths.values()) > 65536:
+        raise Inconclusive('observation selection budget exceeded')
+    if not 1 <= timeout <= 5000:
+        raise ValueError('the comparison timeout must be between 1 and 5000 ms')
+    lines = ['(set-logic QF_BV)', f'(set-option :timeout {int(timeout)})']
+    for signal, n in sorted(lengths.items()):
+        index, ty = a.p.params[signal]
+        lines.extend(f'(declare-const stream_{index}_{i} (_ BitVec {ty.width}))' for i in range(n))
+    for side in (a, b):
+        side.encode(capacity, lengths)
+        lines.append(side.program)
+    names = []
+    for side in (a, b):
+        names.extend(side.prefix + key for key in side.p.inputs)
+        names.extend(side.prefix + site.active for site in side.p.reads)
+        names.extend([side.prefix + 'ret', side.prefix + 'coverage'])
+    for k in sorted(a.inputs & b.inputs):
+        lines.append(f'(assert (= l_{k} r_{k}))')
+    diffs = [f'(distinct {a.term(x)} {b.term(y)})' for x, y in zip(a.outputs, b.outputs, strict=True)]
+    lines.extend(
+        [
+            '(check-sat)',
+            f'(define-fun claim0 () Bool (and (= l_coverage #x00000001) '
+            f'(= r_coverage #x00000001) (not {any_of(diffs)})))',
+        ]
+    )
+    program = '\n'.join(lines) + '\n'
+    meta = dict(
+        logic='QF_BV',
+        **query_size(program, 0),
+        event_sites=[a.sites, b.sites],
+    )
+    try:
+        failure = solver_bridge.solve(program, 1, names)
+    except solver_bridge.SolverError as ex:
+        return 'UNKNOWN', None, dict(meta, reason=str(ex))
+    if failure is None:
+        return 'equivalent', None, meta
+    _, model = failure
+    if model['l_coverage'] != 1 or model['r_coverage'] != 1:
+        raise Inconclusive('invalid path coverage')
+    x, xs = a.decode(model)
+    y, ys = b.decode(model)
+    if any(x[k] != y[k] for k in x.keys() & y.keys()):
+        raise Inconclusive('inconsistent initial words')
+    streams = {}
+    for key in xs.keys() | ys.keys():
+        l, r = xs.get(key, []), ys.get(key, [])
+        length = min(len(l), len(r))
+        if l[:length] != r[:length]:
+            raise Inconclusive('inconsistent signal streams')
+        streams[key] = l if len(l) >= len(r) else r
+    args = arguments(left.exports[name], x | y, streams)
+    pair = paired(left, right, name, args)
+    if (
+        not pair['changed']
+        or pair['original']['result'] != model['l_ret']
+        or pair['mutant']['result'] != model['r_ret']
+    ):
+        raise Inconclusive('a symbolic difference did not replay')
+    return 'different', pair, meta
+
+
+def confirm_violation(source, module, name, error, args):
+    """Pin the failed condition to a concrete input, including *executed* reads.
+
+    Build a test-only obligation set, with no route to code generation. For
+    E76, only operations through the failing call may contribute observations.
+    """
+    from check import Checker
+    from flowcheck import Verifier
+    from syntax import Parser
+
+    example = error.counterexample
+    parsed = Parser(source)
+    proc = next(p for p in parsed.module() if p.name.s == name)
+    helpers = {k: v for k, v in module.procs.items() if v.internal}
+    graph = Checker(proc, {}, module.target, helpers).function()
+    Verifier(proc, module.target, helpers).verify(graph)
+    ob = Obligations(proc, graph, helpers)
+    if error.code == 'E76':
+        found = [
+            (i, call)
+            for i, call in enumerate(ob.calls)
+            if call[0].line == error.token.line
+            and call[0].col == error.token.col
+            and call[3] == example['condition']
+            and call[1].name.s == example['callee']
+        ]
+        if len(found) != 1 or found[0][1][4][0] != 1:
+            raise Inconclusive('cannot pin the failed call unambiguously')
+        index, call = found[0]
+        limit = ob.call_reads[call[4][0]]
+    else:
+        if ob.call_count:
+            raise Inconclusive('cannot certify concrete function outputs for a modular counterexample')
+        index = len(ob.calls) + example['condition'] - 1
+        limit = len(ob.reads)
+    if not 0 <= index < ob.count:
+        raise Inconclusive('missing failed obligation')
+    terms = []
+    for i, ((token, ty), value) in enumerate(zip(proc.params, args, strict=True)):
+        if ty.kind == 'int':
+            terms.append(f'(= p{i} {word(value, ty.width)})')
+        elif ty.kind == 'signal':
+            samples = example.get('observations', {}).get(token.s, [])
+            if list(map(str, value['reads'][: len(samples)])) != samples:
+                raise Inconclusive('signal prefix differs from the counterexample')
+            sites = [s for s in ob.reads[:limit] if s.signal == token.s]
+            if len(sites) * len(samples) > 65536:
+                raise Inconclusive('observation replay budget exceeded')
+            active = [s.active for s in sites]
+            total = (
+                (active[0] if len(active) == 1 else f'(bvadd {" ".join(active)})')
+                if active
+                else word(0, 32)
+            )
+            terms.append(f'(= {total} {word(len(samples), 32)})')
+            for site in sites:
+                cases = [
+                    both(
+                        f'(= {site.before} {word(j, ty.width)})',
+                        f'(= {site.symbol} {word(int(v), ty.width)})',
+                    )
+                    for j, v in enumerate(samples)
+                ]
+                terms.append(f'(=> (= {site.active} #x00000001) {any_of(cases)})')
+        else:
+            row = value if ty.kind == 'view' else value['row']
+            for j in range(ty.size):
+                sym = f'm{i}_{j}'
+                if sym in ob.inputs:
+                    terms.append(f'(= {sym} {word(row[ty.field(j)], ty.element(j).width)})')
+    terms.append(f'(= d{index} {word(int(example["cause"] == "false"), 32)})')
+    if error.code == 'E72':
+        terms.append(f'(= ret {word(int(example["result"]), proc.result)})')
+    program = ob.program() + f'(assert {both(*terms)})\n'
+    keys = ['coverage', 'site', 'ret', *(site.active for site in ob.reads[:limit]), *ob.argument_keys]
+    failure = solver_bridge.replay_claim(program, index, keys)
+    if failure is None or failure[0] != index or failure[1]['coverage'] != 1:
+        raise Inconclusive('the failed clause did not reproduce on the supplied input')
+    model = failure[1]
+    order = [site.signal for site in ob.reads[:limit] if model[site.active]]
+    if order != example.get('acquire_order', []):
+        raise Inconclusive('the observed order differs on replay')
+    if error.code == 'E76':
+        actual = {label: str(model[key]) for key, (n, label) in ob.argument_keys.items() if n == call[4][0]}
+        if actual != example['arguments']:
+            raise Inconclusive('the invalid arguments did not replay')
+    elif ob.exits[model['site']][1].token.line != example['exit_line']:
+        raise Inconclusive('the failing exit did not replay')
+    return dict(
+        logic='QF_BV',
+        condition=example['condition'],
+        cause=example['cause'],
+        **query_size(program, index),
+    )

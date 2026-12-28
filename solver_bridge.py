@@ -32,7 +32,16 @@ def version():
 
 def solve(program, count, names):
     """Check all obligations in source order. No positive result on solver errors."""
-    if not 0 < count or any(not re.fullmatch('[a-z][a-z0-9_]*', name) for name in names):
+    return _check(program, range(count), names)
+
+
+def replay_claim(program, index, names):
+    """Reproduce one already rejected claim. Never used to authorize emission."""
+    return _check(program, range(index, index + 1), names)
+
+
+def _check(program, indices, names):
+    if not indices or indices.start < 0 or any(not re.fullmatch('[a-z][a-z0-9_]*', name) for name in names):
         raise SolverError('invalid postcondition query')
     try:
         lib = C.CDLL('libz3.so.4')
@@ -78,7 +87,7 @@ def solve(program, count, names):
                 raise SolverError('inconclusive entry feasibility check')
         elif initial:
             raise SolverError('unexpected solver output before assertions')
-        for index in range(count):
+        for index in indices:
             status = request(f'(push 1) (assert (not claim{index})) {check_command(program)}')
             if status == 'sat':
                 model = request(f'(get-value ({" ".join(names)}))')
@@ -102,10 +111,17 @@ def solve(program, count, names):
 if __name__ == '__main__':
     # The Rust compiler creates the formula itself, then uses just this adapter.
     # No AID text is parsed, compiled, or evaluated by the adapter.
-    count = int(sys.stdin.readline())
+    task = sys.stdin.readline().split()
+    if len(task) == 1:
+        run = solve
+    elif len(task) == 2 and task[0] == 'replay':
+        run = replay_claim
+    else:
+        sys.exit('invalid solver operation')
+    count = int(task[-1])
     names = sys.stdin.readline().split()
     try:
-        answer = solve(sys.stdin.read(), count, names)
+        answer = run(sys.stdin.read(), count, names)
     except Infeasible:
         print('infeasible')
         sys.exit(0)

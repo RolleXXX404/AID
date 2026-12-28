@@ -69,6 +69,19 @@ python3 -B verification/retry_sizes.py --rust
 
 [Факты на рёбрах повторов](../verification/retry_contracts.py) входят в переносимую проверку. Системные контракты, [история чтений](observations.md) и анализ AArch64 входят в полную проверку. Опция `--mutations` добавляет отдельное удаление и замену токенов в двенадцати программах. [Стенд C11](../verification/systems.c) проверяет все 13 примеров из `examples/systems` на хосте и с `--cross` на трёх целях QEMU при O0–O3. Для [сравнения размеров](../verification/retry_sizes.py) дополнительно нужен коммит `35c69d3` в местной истории Git. Стенд запрещает сетевую подкачку и запускает прежний компилятор во временном каталоге.
 
+## Порядок сигналов и полнота контрактов
+
+После сборки фронтендов можно отдельно сравнить все пять пределов повторов, воспроизвести проверки [FrameGate](mutations.md) и измерить стоимость проверки порядка. Передавайте новые пути для результатов.
+
+```bash
+python3 -B verification/event_order.py --rust --all-limits -o order-check.json
+python3 -B verification/order_cost.py --rounds 20 -o order-cost.json
+python3 -B verification/frame_gate.py --rust --all-sites -o frame-run
+python3 -B aidc.py replay frame-run/FrameGate.json --case buffer --rust
+```
+
+Стандартный прогон включает проверки `before` и небольшие контроли семантического сравнения. Полный перебор изменений, воспроизведение всех четырнадцати случаев и измерение времени запускаются отдельно. Файлы мутаций содержат исходный код.
+
 ## Полная проверка
 
 [Подготовьте клон AID Core и инструменты](aid-core.md#подготовка). Если Rust установлен с помощью rustup, цели добавляются так

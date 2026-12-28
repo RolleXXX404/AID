@@ -1098,7 +1098,7 @@ impl<'a, 's> Proof<'a, 's> {
                 "{fixed}(assert (bvule (bvadd {terms}) {}))\n",
                 bv(bound as u64, 32)
             );
-            let Ok(result) = solver::solve(&query, index + 1, names) else {
+            let Ok(result) = solver::replay_claim(&query, index, names) else {
                 break;
             };
             let Some((failed, candidate)) = result else {

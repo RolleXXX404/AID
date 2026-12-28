@@ -1,0 +1,5698 @@
+{
+  "format": "aid.mutations",
+  "version": 1,
+  "source": "// FrameGate: queue one display command for a stable frame request.\n// The host reserves all rows and pins both handle tables for this call.\n// Each signal belongs to this request. A valid grant stays valid.\n// Out-of-range words mean \"pending\". acquire observes, never reserves.\n\nconst BUFFER_TRIES: u32 = 4;\nconst PLANE_TRIES: u32 = 3;\n\nvalue class Buffer(val index: u32) in 0..3;\nvalue class Plane(val index: u32) in 0..2;\n\nerror Submit: u32 { Queued = 0; NoBuffer = 1; NoPlane = 2; }\nrecord Present { frame: u64; surface: u64; target: u64; }\nrecord Trace { frame: u64; buffer_id: u32; plane_id: u32; }\n\nproc queue_frame(req: receipt<u64,1>, cmd: slot<Present>, log: slot<Trace>,\n                 ready: signal<u32>, route: signal<u32>,\n                 surfaces: view<u64,3>, targets: view<u64,2>) -> Submit\n    uses [\n        read(req), read(surfaces), read(targets),\n        acquire(ready), acquire(route),\n        publish(cmd) on Submit.Queued, publish(log) on Submit.Queued,\n        consume(req) on Submit.Queued\n    ]\n    ordered [cmd, log, req]\n    ensures [\n        result == Submit.Queued => published(cmd) && published(log) && consumed(req),\n        result != Submit.Queued => cancelled(cmd) && cancelled(log) && retained(req),\n        published(cmd) => cmd.frame == req[0] && log.frame == cmd.frame,\n        published(log) => log.buffer_id < 3 && log.plane_id < 2,\n        published(log) && log.buffer_id == 0 => cmd.surface == surfaces[0],\n        published(log) && log.buffer_id == 1 => cmd.surface == surfaces[1],\n        published(log) && log.buffer_id == 2 => cmd.surface == surfaces[2],\n        published(log) && log.plane_id == 0 => cmd.target == targets[0],\n        published(log) && log.plane_id == 1 => cmd.target == targets[1],\n        reads(ready) >= 1 && reads(ready) <= BUFFER_TRIES,\n        reads(ready) > 1 => observed(ready, 0) >= 3,\n        reads(ready) > 2 => observed(ready, 1) >= 3,\n        reads(ready) > 3 => observed(ready, 2) >= 3,\n        result == Submit.NoBuffer => reads(ready) == BUFFER_TRIES &&\n            observed(ready, reads(ready) - 1) >= 3 && reads(route) == 0,\n        result != Submit.NoBuffer => observed(ready, reads(ready) - 1) < 3 &&\n            reads(route) >= 1 && reads(route) <= PLANE_TRIES,\n        reads(route) > 1 => observed(route, 0) >= 2,\n        reads(route) > 2 => observed(route, 1) >= 2,\n        result == Submit.NoPlane => reads(route) == PLANE_TRIES &&\n            observed(route, reads(route) - 1) >= 2,\n        published(log) => log.buffer_id == observed(ready, reads(ready) - 1) &&\n            log.plane_id == observed(route, reads(route) - 1)\n    ] {\n    let mut b: u32 = 0;\n    do {\n        b = acquire(ready);\n    } when b !is Buffer limit BUFFER_TRIES exhausted {\n        finish [cancel cmd, cancel log, retain req] -> Submit.NoBuffer;\n    }\n\n    let mut p: u32 = 0;\n    do {\n        p = acquire(route);\n    } when p !is Plane limit PLANE_TRIES exhausted {\n        finish [cancel cmd, cancel log, retain req] -> Submit.NoPlane;\n    }\n\n    let frame = req[0];\n    stage cmd.frame = frame;\n    stage cmd.surface = surfaces[b.index];\n    stage cmd.target = targets[p.index];\n\n    stage log.frame = frame;\n    stage log.buffer_id = b.index;\n    stage log.plane_id = p.index;\n    finish [publish cmd, publish log, consume req] -> Submit.Queued;\n}\n",
+  "source_sha256": "6b2f96de1523bf5bd21b354277700d50933eaa2aa55ce02a36aa5694c43326ba",
+  "procedure": "queue_frame",
+  "model": "shared input words and per-signal histories, ordered memory events, final cells and dispositions",
+  "header_sha256": "919718c09fa056717b669d5701fec698398d4737c0c4ff2bc804d57d27ef7bf3",
+  "target": "aarch64",
+  "frontends": {
+    "python": {
+      "status": "accepted",
+      "proof_bytes": 18216,
+      "queries": 19,
+      "ir_sha256": "877c80275ef01c828b969c01cd03c26e8be25f125fd3757decda89ba9fcae5a3"
+    },
+    "rust": {
+      "status": "accepted",
+      "ir_sha256": "877c80275ef01c828b969c01cd03c26e8be25f125fd3757decda89ba9fcae5a3"
+    }
+  },
+  "options": {
+    "operators": [
+      "invert",
+      "boundary",
+      "limit",
+      "variant",
+      "index",
+      "source",
+      "acquire_swap",
+      "acquire_remove",
+      "acquire_add",
+      "publish",
+      "finish"
+    ],
+    "max_mutants": 128,
+    "budget_ms": 600000,
+    "comparison_timeout_ms": 5000
+  },
+  "truncated": false,
+  "status": "complete",
+  "timings": {
+    "measured": 7,
+    "median_ms": 4494.220206,
+    "p95_ms": 7174.404633
+  },
+  "counts": {
+    "static_rejected": 0,
+    "contract_rejected": 7,
+    "different": 0,
+    "equivalent": 0,
+    "UNKNOWN": 0
+  },
+  "elapsed_ns": 30320813894,
+  "mutations": [
+    {
+      "id": "buffer",
+      "operator": "index",
+      "edits": [
+        {
+          "start": {
+            "line": 67,
+            "column": 34
+          },
+          "end": {
+            "line": 67,
+            "column": 41
+          },
+          "original": "b.index",
+          "replacement": "0"
+        },
+        {
+          "start": {
+            "line": 71,
+            "column": 27
+          },
+          "end": {
+            "line": 71,
+            "column": 34
+          },
+          "original": "b.index",
+          "replacement": "0"
+        }
+      ],
+      "mutant_sha256": "48b6ac16c2fb484867058e7579f8780b075e389c7f731e43a9263a2449c044ae",
+      "frontends": {
+        "python": {
+          "status": "rejected",
+          "code": "E72",
+          "line": 48,
+          "column": 24,
+          "message": "postcondition 19 is false for a reachable input",
+          "counterexample": {
+            "condition": 19,
+            "cause": "false",
+            "inputs": {
+              "req[0]": "0",
+              "surfaces[0]": "0",
+              "targets[0]": "0",
+              "targets[1]": "0",
+              "surfaces[1]": "0",
+              "surfaces[2]": "0",
+              "acquire(ready)#1": "2",
+              "acquire(route)#2": "0"
+            },
+            "result": "0",
+            "exit_line": 73,
+            "actions": [
+              {
+                "action": "publish",
+                "resource": "cmd"
+              },
+              {
+                "action": "publish",
+                "resource": "log"
+              },
+              {
+                "action": "consume",
+                "resource": "req"
+              }
+            ],
+            "observations": {
+              "ready": [
+                "2"
+              ],
+              "route": [
+                "0"
+              ]
+            },
+            "acquire_order": [
+              "ready",
+              "route"
+            ]
+          }
+        },
+        "rust": {
+          "status": "rejected",
+          "code": "E72",
+          "line": 48,
+          "column": 24,
+          "message": "postcondition 19 is false for a reachable input",
+          "counterexample": {
+            "condition": 19,
+            "cause": "false",
+            "result": "0",
+            "exit_line": 73,
+            "inputs": {
+              "acquire(ready)#1": "2",
+              "acquire(route)#2": "1",
+              "req[0]": "0",
+              "surfaces[0]": "0",
+              "surfaces[1]": "0",
+              "surfaces[2]": "0",
+              "targets[0]": "0",
+              "targets[1]": "0"
+            },
+            "observations": {
+              "ready": [
+                "2"
+              ],
+              "route": [
+                "1"
+              ]
+            },
+            "acquire_order": [
+              "ready",
+              "route"
+            ],
+            "actions": [
+              {
+                "action": "publish",
+                "resource": "cmd"
+              },
+              {
+                "action": "publish",
+                "resource": "log"
+              },
+              {
+                "action": "consume",
+                "resource": "req"
+              }
+            ]
+          }
+        }
+      },
+      "classification": "contract_rejected",
+      "counterexamples": {
+        "python": {
+          "input": [
+            {
+              "row": [
+                0
+              ],
+              "head": 4294967295,
+              "next": 0
+            },
+            {
+              "row": {
+                "frame": 0,
+                "surface": 0,
+                "target": 0
+              },
+              "tail": 4294967295,
+              "next": 0
+            },
+            {
+              "row": {
+                "frame": 0,
+                "buffer_id": 0,
+                "plane_id": 0
+              },
+              "tail": 4294967295,
+              "next": 0
+            },
+            {
+              "reads": [
+                2
+              ]
+            },
+            {
+              "reads": [
+                0
+              ]
+            },
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0
+            ]
+          ],
+          "original": {
+            "result": 0,
+            "slots": {
+              "cmd": {
+                "row": {
+                  "frame": 0,
+                  "surface": 0,
+                  "target": 0
+                },
+                "tail": 0,
+                "next": 0
+              },
+              "log": {
+                "row": {
+                  "frame": 0,
+                  "buffer_id": 2,
+                  "plane_id": 0
+                },
+                "tail": 0,
+                "next": 0
+              }
+            },
+            "events": [
+              [
+                "acquire",
+                "ready"
+              ],
+              [
+                "acquire",
+                "route"
+              ],
+              [
+                "read",
+                "req",
+                0
+              ],
+              [
+                "read",
+                "surfaces",
+                2
+              ],
+              [
+                "read",
+                "targets",
+                0
+              ],
+              [
+                "write",
+                "cmd",
+                "frame"
+              ],
+              [
+                "write",
+                "cmd",
+                "surface"
+              ],
+              [
+                "write",
+                "cmd",
+                "target"
+              ],
+              [
+                "release",
+                "cmd",
+                0
+              ],
+              [
+                "write",
+                "log",
+                "frame"
+              ],
+              [
+                "write",
+                "log",
+                "buffer_id"
+              ],
+              [
+                "write",
+                "log",
+                "plane_id"
+              ],
+              [
+                "release",
+                "log",
+                0
+              ],
+              [
+                "release",
+                "req",
+                0
+              ]
+            ],
+            "variant": "Submit.Queued",
+            "receipts": {
+              "req": {
+                "row": [
+                  0
+                ],
+                "head": 0,
+                "next": 0
+              }
+            },
+            "actions": [
+              {
+                "action": "publish",
+                "resource": "cmd"
+              },
+              {
+                "action": "publish",
+                "resource": "log"
+              },
+              {
+                "action": "consume",
+                "resource": "req"
+              }
+            ],
+            "cursors": {
+              "cmd": {
+                "cursor": "tail",
+                "initial": 4294967295,
+                "final": 0
+              },
+              "log": {
+                "cursor": "tail",
+                "initial": 4294967295,
+                "final": 0
+              },
+              "req": {
+                "cursor": "head",
+                "initial": 4294967295,
+                "final": 0
+              }
+            },
+            "observations": {
+              "ready": [
+                2
+              ],
+              "route": [
+                0
+              ]
+            },
+            "acquire_order": [
+              "ready",
+              "route"
+            ]
+          },
+          "mutant": {
+            "result": 0,
+            "slots": {
+              "cmd": {
+                "row": {
+                  "frame": 0,
+                  "surface": 0,
+                  "target": 0
+                },
+                "tail": 0,
+                "next": 0
+              },
+              "log": {
+                "row": {
+                  "frame": 0,
+                  "buffer_id": 0,
+                  "plane_id": 0
+                },
+                "tail": 0,
+                "next": 0
+              }
+            },
+            "events": [
+              [
+                "acquire",
+                "ready"
+              ],
+              [
+                "acquire",
+                "route"
+              ],
+              [
+                "read",
+                "req",
+                0
+              ],
+              [
+                "read",
+                "surfaces",
+                0
+              ],
+              [
+                "read",
+                "targets",
+                0
+              ],
+              [
+                "write",
+                "cmd",
+                "frame"
+              ],
+              [
+                "write",
+                "cmd",
+                "surface"
+              ],
+              [
+                "write",
+                "cmd",
+                "target"
+              ],
+              [
+                "release",
+                "cmd",
+                0
+              ],
+              [
+                "write",
+                "log",
+                "frame"
+              ],
+              [
+                "write",
+                "log",
+                "buffer_id"
+              ],
+              [
+                "write",
+                "log",
+                "plane_id"
+              ],
+              [
+                "release",
+                "log",
+                0
+              ],
+              [
+                "release",
+                "req",
+                0
+              ]
+            ],
+            "variant": "Submit.Queued",
+            "receipts": {
+              "req": {
+                "row": [
+                  0
+                ],
+                "head": 0,
+                "next": 0
+              }
+            },
+            "actions": [
+              {
+                "action": "publish",
+                "resource": "cmd"
+              },
+              {
+                "action": "publish",
+                "resource": "log"
+              },
+              {
+                "action": "consume",
+                "resource": "req"
+              }
+            ],
+            "cursors": {
+              "cmd": {
+                "cursor": "tail",
+                "initial": 4294967295,
+                "final": 0
+              },
+              "log": {
+                "cursor": "tail",
+                "initial": 4294967295,
+                "final": 0
+              },
+              "req": {
+                "cursor": "head",
+                "initial": 4294967295,
+                "final": 0
+              }
+            },
+            "observations": {
+              "ready": [
+                2
+              ],
+              "route": [
+                0
+              ]
+            },
+            "acquire_order": [
+              "ready",
+              "route"
+            ]
+          },
+          "changed": [
+            "events",
+            "slots"
+          ],
+          "recheck": {
+            "logic": "QF_BV",
+            "condition": 19,
+            "cause": "false",
+            "bytes": 17168,
+            "queries": 1,
+            "sha256": "bc7ef075e4b34d5a718c99a053ca9b09f0aeff01134c3da39795e36ef10d3650"
+          }
+        },
+        "rust": {
+          "input": [
+            {
+              "row": [
+                0
+              ],
+              "head": 4294967295,
+              "next": 0
+            },
+            {
+              "row": {
+                "frame": 0,
+                "surface": 0,
+                "target": 0
+              },
+              "tail": 4294967295,
+              "next": 0
+            },
+            {
+              "row": {
+                "frame": 0,
+                "buffer_id": 0,
+                "plane_id": 0
+              },
+              "tail": 4294967295,
+              "next": 0
+            },
+            {
+              "reads": [
+                2
+              ]
+            },
+            {
+              "reads": [
+                1
+              ]
+            },
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0
+            ]
+          ],
+          "original": {
+            "result": 0,
+            "slots": {
+              "cmd": {
+                "row": {
+                  "frame": 0,
+                  "surface": 0,
+                  "target": 0
+                },
+                "tail": 0,
+                "next": 0
+              },
+              "log": {
+                "row": {
+                  "frame": 0,
+                  "buffer_id": 2,
+                  "plane_id": 1
+                },
+                "tail": 0,
+                "next": 0
+              }
+            },
+            "events": [
+              [
+                "acquire",
+                "ready"
+              ],
+              [
+                "acquire",
+                "route"
+              ],
+              [
+                "read",
+                "req",
+                0
+              ],
+              [
+                "read",
+                "surfaces",
+                2
+              ],
+              [
+                "read",
+                "targets",
+                1
+              ],
+              [
+                "write",
+                "cmd",
+                "frame"
+              ],
+              [
+                "write",
+                "cmd",
+                "surface"
+              ],
+              [
+                "write",
+                "cmd",
+                "target"
+              ],
+              [
+                "release",
+                "cmd",
+                0
+              ],
+              [
+                "write",
+                "log",
+                "frame"
+              ],
+              [
+                "write",
+                "log",
+                "buffer_id"
+              ],
+              [
+                "write",
+                "log",
+                "plane_id"
+              ],
+              [
+                "release",
+                "log",
+                0
+              ],
+              [
+                "release",
+                "req",
+                0
+              ]
+            ],
+            "variant": "Submit.Queued",
+            "receipts": {
+              "req": {
+                "row": [
+                  0
+                ],
+                "head": 0,
+                "next": 0
+              }
+            },
+            "actions": [
+              {
+                "action": "publish",
+                "resource": "cmd"
+              },
+              {
+                "action": "publish",
+                "resource": "log"
+              },
+              {
+                "action": "consume",
+                "resource": "req"
+              }
+            ],
+            "cursors": {
+              "cmd": {
+                "cursor": "tail",
+                "initial": 4294967295,
+                "final": 0
+              },
+              "log": {
+                "cursor": "tail",
+                "initial": 4294967295,
+                "final": 0
+              },
+              "req": {
+                "cursor": "head",
+                "initial": 4294967295,
+                "final": 0
+              }
+            },
+            "observations": {
+              "ready": [
+                2
+              ],
+              "route": [
+                1
+              ]
+            },
+            "acquire_order": [
+              "ready",
+              "route"
+            ]
+          },
+          "mutant": {
+            "result": 0,
+            "slots": {
+              "cmd": {
+                "row": {
+                  "frame": 0,
+                  "surface": 0,
+                  "target": 0
+                },
+                "tail": 0,
+                "next": 0
+              },
+              "log": {
+                "row": {
+                  "frame": 0,
+                  "buffer_id": 0,
+                  "plane_id": 1
+                },
+                "tail": 0,
+                "next": 0
+              }
+            },
+            "events": [
+              [
+                "acquire",
+                "ready"
+              ],
+              [
+                "acquire",
+                "route"
+              ],
+              [
+                "read",
+                "req",
+                0
+              ],
+              [
+                "read",
+                "surfaces",
+                0
+              ],
+              [
+                "read",
+                "targets",
+                1
+              ],
+              [
+                "write",
+                "cmd",
+                "frame"
+              ],
+              [
+                "write",
+                "cmd",
+                "surface"
+              ],
+              [
+                "write",
+                "cmd",
+                "target"
+              ],
+              [
+                "release",
+                "cmd",
+                0
+              ],
+              [
+                "write",
+                "log",
+                "frame"
+              ],
+              [
+                "write",
+                "log",
+                "buffer_id"
+              ],
+              [
+                "write",
+                "log",
+                "plane_id"
+              ],
+              [
+                "release",
+                "log",
+                0
+              ],
+              [
+                "release",
+                "req",
+                0
+              ]
+            ],
+            "variant": "Submit.Queued",
+            "receipts": {
+              "req": {
+                "row": [
+                  0
+                ],
+                "head": 0,
+                "next": 0
+              }
+            },
+            "actions": [
+              {
+                "action": "publish",
+                "resource": "cmd"
+              },
+              {
+                "action": "publish",
+                "resource": "log"
+              },
+              {
+                "action": "consume",
+                "resource": "req"
+              }
+            ],
+            "cursors": {
+              "cmd": {
+                "cursor": "tail",
+                "initial": 4294967295,
+                "final": 0
+              },
+              "log": {
+                "cursor": "tail",
+                "initial": 4294967295,
+                "final": 0
+              },
+              "req": {
+                "cursor": "head",
+                "initial": 4294967295,
+                "final": 0
+              }
+            },
+            "observations": {
+              "ready": [
+                2
+              ],
+              "route": [
+                1
+              ]
+            },
+            "acquire_order": [
+              "ready",
+              "route"
+            ]
+          },
+          "changed": [
+            "events",
+            "slots"
+          ],
+          "recheck": {
+            "logic": "QF_BV",
+            "condition": 19,
+            "cause": "false",
+            "bytes": 17168,
+            "queries": 1,
+            "sha256": "03bc382a5b06620315af1a9241c111e4397d309c0d662618dc2ae2a1209934ec"
+          }
+        }
+      },
+      "elapsed_ns": 5187807915
+    },
+    {
+      "id": "plane",
+      "operator": "index",
+      "edits": [
+        {
+          "start": {
+            "line": 68,
+            "column": 32
+          },
+          "end": {
+            "line": 68,
+            "column": 39
+          },
+          "original": "p.index",
+          "replacement": "0"
+        },
+        {
+          "start": {
+            "line": 72,
+            "column": 26
+          },
+          "end": {
+            "line": 72,
+            "column": 33
+          },
+          "original": "p.index",
+          "replacement": "0"
+        }
+      ],
+      "mutant_sha256": "b92773c8364b3780653b7ce3f1f83a36616a999132d3eb8aea0b1ee4f0fbbb63",
+      "frontends": {
+        "python": {
+          "status": "rejected",
+          "code": "E72",
+          "line": 48,
+          "column": 24,
+          "message": "postcondition 19 is false for a reachable input",
+          "counterexample": {
+            "condition": 19,
+            "cause": "false",
+            "inputs": {
+              "req[0]": "0",
+              "surfaces[0]": "0",
+              "surfaces[1]": "0",
+              "surfaces[2]": "0",
+              "targets[0]": "0",
+              "targets[1]": "0",
+              "acquire(ready)#1": "1",
+              "acquire(route)#2": "1"
+            },
+            "result": "0",
+            "exit_line": 73,
+            "actions": [
+              {
+                "action": "publish",
+                "resource": "cmd"
+              },
+              {
+                "action": "publish",
+                "resource": "log"
+              },
+              {
+                "action": "consume",
+                "resource": "req"
+              }
+            ],
+            "observations": {
+              "ready": [
+                "1"
+              ],
+              "route": [
+                "1"
+              ]
+            },
+            "acquire_order": [
+              "ready",
+              "route"
+            ]
+          }
+        },
+        "rust": {
+          "status": "rejected",
+          "code": "E72",
+          "line": 48,
+          "column": 24,
+          "message": "postcondition 19 is false for a reachable input",
+          "counterexample": {
+            "condition": 19,
+            "cause": "false",
+            "result": "0",
+            "exit_line": 73,
+            "inputs": {
+              "acquire(ready)#1": "1",
+              "acquire(route)#2": "1",
+              "req[0]": "0",
+              "surfaces[0]": "0",
+              "surfaces[1]": "0",
+              "surfaces[2]": "0",
+              "targets[0]": "0",
+              "targets[1]": "0"
+            },
+            "observations": {
+              "ready": [
+                "1"
+              ],
+              "route": [
+                "1"
+              ]
+            },
+            "acquire_order": [
+              "ready",
+              "route"
+            ],
+            "actions": [
+              {
+                "action": "publish",
+                "resource": "cmd"
+              },
+              {
+                "action": "publish",
+                "resource": "log"
+              },
+              {
+                "action": "consume",
+                "resource": "req"
+              }
+            ]
+          }
+        }
+      },
+      "classification": "contract_rejected",
+      "counterexamples": {
+        "python": {
+          "input": [
+            {
+              "row": [
+                0
+              ],
+              "head": 4294967295,
+              "next": 0
+            },
+            {
+              "row": {
+                "frame": 0,
+                "surface": 0,
+                "target": 0
+              },
+              "tail": 4294967295,
+              "next": 0
+            },
+            {
+              "row": {
+                "frame": 0,
+                "buffer_id": 0,
+                "plane_id": 0
+              },
+              "tail": 4294967295,
+              "next": 0
+            },
+            {
+              "reads": [
+                1
+              ]
+            },
+            {
+              "reads": [
+                1
+              ]
+            },
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0
+            ]
+          ],
+          "original": {
+            "result": 0,
+            "slots": {
+              "cmd": {
+                "row": {
+                  "frame": 0,
+                  "surface": 0,
+                  "target": 0
+                },
+                "tail": 0,
+                "next": 0
+              },
+              "log": {
+                "row": {
+                  "frame": 0,
+                  "buffer_id": 1,
+                  "plane_id": 1
+                },
+                "tail": 0,
+                "next": 0
+              }
+            },
+            "events": [
+              [
+                "acquire",
+                "ready"
+              ],
+              [
+                "acquire",
+                "route"
+              ],
+              [
+                "read",
+                "req",
+                0
+              ],
+              [
+                "read",
+                "surfaces",
+                1
+              ],
+              [
+                "read",
+                "targets",
+                1
+              ],
+              [
+                "write",
+                "cmd",
+                "frame"
+              ],
+              [
+                "write",
+                "cmd",
+                "surface"
+              ],
+              [
+                "write",
+                "cmd",
+                "target"
+              ],
+              [
+                "release",
+                "cmd",
+                0
+              ],
+              [
+                "write",
+                "log",
+                "frame"
+              ],
+              [
+                "write",
+                "log",
+                "buffer_id"
+              ],
+              [
+                "write",
+                "log",
+                "plane_id"
+              ],
+              [
+                "release",
+                "log",
+                0
+              ],
+              [
+                "release",
+                "req",
+                0
+              ]
+            ],
+            "variant": "Submit.Queued",
+            "receipts": {
+              "req": {
+                "row": [
+                  0
+                ],
+                "head": 0,
+                "next": 0
+              }
+            },
+            "actions": [
+              {
+                "action": "publish",
+                "resource": "cmd"
+              },
+              {
+                "action": "publish",
+                "resource": "log"
+              },
+              {
+                "action": "consume",
+                "resource": "req"
+              }
+            ],
+            "cursors": {
+              "cmd": {
+                "cursor": "tail",
+                "initial": 4294967295,
+                "final": 0
+              },
+              "log": {
+                "cursor": "tail",
+                "initial": 4294967295,
+                "final": 0
+              },
+              "req": {
+                "cursor": "head",
+                "initial": 4294967295,
+                "final": 0
+              }
+            },
+            "observations": {
+              "ready": [
+                1
+              ],
+              "route": [
+                1
+              ]
+            },
+            "acquire_order": [
+              "ready",
+              "route"
+            ]
+          },
+          "mutant": {
+            "result": 0,
+            "slots": {
+              "cmd": {
+                "row": {
+                  "frame": 0,
+                  "surface": 0,
+                  "target": 0
+                },
+                "tail": 0,
+                "next": 0
+              },
+              "log": {
+                "row": {
+                  "frame": 0,
+                  "buffer_id": 1,
+                  "plane_id": 0
+                },
+                "tail": 0,
+                "next": 0
+              }
+            },
+            "events": [
+              [
+                "acquire",
+                "ready"
+              ],
+              [
+                "acquire",
+                "route"
+              ],
+              [
+                "read",
+                "req",
+                0
+              ],
+              [
+                "read",
+                "surfaces",
+                1
+              ],
+              [
+                "read",
+                "targets",
+                0
+              ],
+              [
+                "write",
+                "cmd",
+                "frame"
+              ],
+              [
+                "write",
+                "cmd",
+                "surface"
+              ],
+              [
+                "write",
+                "cmd",
+                "target"
+              ],
+              [
+                "release",
+                "cmd",
+                0
+              ],
+              [
+                "write",
+                "log",
+                "frame"
+              ],
+              [
+                "write",
+                "log",
+                "buffer_id"
+              ],
+              [
+                "write",
+                "log",
+                "plane_id"
+              ],
+              [
+                "release",
+                "log",
+                0
+              ],
+              [
+                "release",
+                "req",
+                0
+              ]
+            ],
+            "variant": "Submit.Queued",
+            "receipts": {
+              "req": {
+                "row": [
+                  0
+                ],
+                "head": 0,
+                "next": 0
+              }
+            },
+            "actions": [
+              {
+                "action": "publish",
+                "resource": "cmd"
+              },
+              {
+                "action": "publish",
+                "resource": "log"
+              },
+              {
+                "action": "consume",
+                "resource": "req"
+              }
+            ],
+            "cursors": {
+              "cmd": {
+                "cursor": "tail",
+                "initial": 4294967295,
+                "final": 0
+              },
+              "log": {
+                "cursor": "tail",
+                "initial": 4294967295,
+                "final": 0
+              },
+              "req": {
+                "cursor": "head",
+                "initial": 4294967295,
+                "final": 0
+              }
+            },
+            "observations": {
+              "ready": [
+                1
+              ],
+              "route": [
+                1
+              ]
+            },
+            "acquire_order": [
+              "ready",
+              "route"
+            ]
+          },
+          "changed": [
+            "events",
+            "slots"
+          ],
+          "recheck": {
+            "logic": "QF_BV",
+            "condition": 19,
+            "cause": "false",
+            "bytes": 17191,
+            "queries": 1,
+            "sha256": "f75feba80d1d3b4b710e89c9571c512b8504fd72272132fb0b29d94b11f42f5a"
+          }
+        },
+        "rust": {
+          "input": [
+            {
+              "row": [
+                0
+              ],
+              "head": 4294967295,
+              "next": 0
+            },
+            {
+              "row": {
+                "frame": 0,
+                "surface": 0,
+                "target": 0
+              },
+              "tail": 4294967295,
+              "next": 0
+            },
+            {
+              "row": {
+                "frame": 0,
+                "buffer_id": 0,
+                "plane_id": 0
+              },
+              "tail": 4294967295,
+              "next": 0
+            },
+            {
+              "reads": [
+                1
+              ]
+            },
+            {
+              "reads": [
+                1
+              ]
+            },
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0
+            ]
+          ],
+          "original": {
+            "result": 0,
+            "slots": {
+              "cmd": {
+                "row": {
+                  "frame": 0,
+                  "surface": 0,
+                  "target": 0
+                },
+                "tail": 0,
+                "next": 0
+              },
+              "log": {
+                "row": {
+                  "frame": 0,
+                  "buffer_id": 1,
+                  "plane_id": 1
+                },
+                "tail": 0,
+                "next": 0
+              }
+            },
+            "events": [
+              [
+                "acquire",
+                "ready"
+              ],
+              [
+                "acquire",
+                "route"
+              ],
+              [
+                "read",
+                "req",
+                0
+              ],
+              [
+                "read",
+                "surfaces",
+                1
+              ],
+              [
+                "read",
+                "targets",
+                1
+              ],
+              [
+                "write",
+                "cmd",
+                "frame"
+              ],
+              [
+                "write",
+                "cmd",
+                "surface"
+              ],
+              [
+                "write",
+                "cmd",
+                "target"
+              ],
+              [
+                "release",
+                "cmd",
+                0
+              ],
+              [
+                "write",
+                "log",
+                "frame"
+              ],
+              [
+                "write",
+                "log",
+                "buffer_id"
+              ],
+              [
+                "write",
+                "log",
+                "plane_id"
+              ],
+              [
+                "release",
+                "log",
+                0
+              ],
+              [
+                "release",
+                "req",
+                0
+              ]
+            ],
+            "variant": "Submit.Queued",
+            "receipts": {
+              "req": {
+                "row": [
+                  0
+                ],
+                "head": 0,
+                "next": 0
+              }
+            },
+            "actions": [
+              {
+                "action": "publish",
+                "resource": "cmd"
+              },
+              {
+                "action": "publish",
+                "resource": "log"
+              },
+              {
+                "action": "consume",
+                "resource": "req"
+              }
+            ],
+            "cursors": {
+              "cmd": {
+                "cursor": "tail",
+                "initial": 4294967295,
+                "final": 0
+              },
+              "log": {
+                "cursor": "tail",
+                "initial": 4294967295,
+                "final": 0
+              },
+              "req": {
+                "cursor": "head",
+                "initial": 4294967295,
+                "final": 0
+              }
+            },
+            "observations": {
+              "ready": [
+                1
+              ],
+              "route": [
+                1
+              ]
+            },
+            "acquire_order": [
+              "ready",
+              "route"
+            ]
+          },
+          "mutant": {
+            "result": 0,
+            "slots": {
+              "cmd": {
+                "row": {
+                  "frame": 0,
+                  "surface": 0,
+                  "target": 0
+                },
+                "tail": 0,
+                "next": 0
+              },
+              "log": {
+                "row": {
+                  "frame": 0,
+                  "buffer_id": 1,
+                  "plane_id": 0
+                },
+                "tail": 0,
+                "next": 0
+              }
+            },
+            "events": [
+              [
+                "acquire",
+                "ready"
+              ],
+              [
+                "acquire",
+                "route"
+              ],
+              [
+                "read",
+                "req",
+                0
+              ],
+              [
+                "read",
+                "surfaces",
+                1
+              ],
+              [
+                "read",
+                "targets",
+                0
+              ],
+              [
+                "write",
+                "cmd",
+                "frame"
+              ],
+              [
+                "write",
+                "cmd",
+                "surface"
+              ],
+              [
+                "write",
+                "cmd",
+                "target"
+              ],
+              [
+                "release",
+                "cmd",
+                0
+              ],
+              [
+                "write",
+                "log",
+                "frame"
+              ],
+              [
+                "write",
+                "log",
+                "buffer_id"
+              ],
+              [
+                "write",
+                "log",
+                "plane_id"
+              ],
+              [
+                "release",
+                "log",
+                0
+              ],
+              [
+                "release",
+                "req",
+                0
+              ]
+            ],
+            "variant": "Submit.Queued",
+            "receipts": {
+              "req": {
+                "row": [
+                  0
+                ],
+                "head": 0,
+                "next": 0
+              }
+            },
+            "actions": [
+              {
+                "action": "publish",
+                "resource": "cmd"
+              },
+              {
+                "action": "publish",
+                "resource": "log"
+              },
+              {
+                "action": "consume",
+                "resource": "req"
+              }
+            ],
+            "cursors": {
+              "cmd": {
+                "cursor": "tail",
+                "initial": 4294967295,
+                "final": 0
+              },
+              "log": {
+                "cursor": "tail",
+                "initial": 4294967295,
+                "final": 0
+              },
+              "req": {
+                "cursor": "head",
+                "initial": 4294967295,
+                "final": 0
+              }
+            },
+            "observations": {
+              "ready": [
+                1
+              ],
+              "route": [
+                1
+              ]
+            },
+            "acquire_order": [
+              "ready",
+              "route"
+            ]
+          },
+          "changed": [
+            "events",
+            "slots"
+          ],
+          "recheck": {
+            "logic": "QF_BV",
+            "condition": 19,
+            "cause": "false",
+            "bytes": 17191,
+            "queries": 1,
+            "sha256": "f75feba80d1d3b4b710e89c9571c512b8504fd72272132fb0b29d94b11f42f5a"
+          }
+        }
+      },
+      "elapsed_ns": 7174404633
+    },
+    {
+      "id": "short-buffer",
+      "operator": "limit",
+      "edits": [
+        {
+          "start": {
+            "line": 54,
+            "column": 31
+          },
+          "end": {
+            "line": 54,
+            "column": 43
+          },
+          "original": "BUFFER_TRIES",
+          "replacement": "3"
+        }
+      ],
+      "mutant_sha256": "735248b992b653cc5d0e4282716fce2c6c2cf262168e03939db88ee3ea465a37",
+      "frontends": {
+        "python": {
+          "status": "rejected",
+          "code": "E72",
+          "line": 40,
+          "column": 35,
+          "message": "postcondition 14 is false for a reachable input",
+          "counterexample": {
+            "condition": 14,
+            "cause": "false",
+            "inputs": {
+              "req[0]": "0",
+              "surfaces[0]": "0",
+              "surfaces[1]": "0",
+              "surfaces[2]": "0",
+              "targets[0]": "0",
+              "targets[1]": "0",
+              "acquire(ready)#1": "3",
+              "acquire(ready)#2": "3",
+              "acquire(ready)#3": "2147483648"
+            },
+            "result": "1",
+            "exit_line": 55,
+            "actions": [
+              {
+                "action": "cancel",
+                "resource": "cmd"
+              },
+              {
+                "action": "cancel",
+                "resource": "log"
+              },
+              {
+                "action": "retain",
+                "resource": "req"
+              }
+            ],
+            "observations": {
+              "ready": [
+                "3",
+                "3",
+                "2147483648"
+              ],
+              "route": []
+            },
+            "acquire_order": [
+              "ready",
+              "ready",
+              "ready"
+            ]
+          }
+        },
+        "rust": {
+          "status": "rejected",
+          "code": "E72",
+          "line": 40,
+          "column": 35,
+          "message": "postcondition 14 is false for a reachable input",
+          "counterexample": {
+            "condition": 14,
+            "cause": "false",
+            "result": "1",
+            "exit_line": 55,
+            "inputs": {
+              "acquire(ready)#1": "3",
+              "acquire(ready)#2": "3",
+              "acquire(ready)#3": "2147483648",
+              "req[0]": "0",
+              "surfaces[0]": "0",
+              "surfaces[1]": "0",
+              "surfaces[2]": "0",
+              "targets[0]": "0",
+              "targets[1]": "0"
+            },
+            "observations": {
+              "ready": [
+                "3",
+                "3",
+                "2147483648"
+              ],
+              "route": []
+            },
+            "acquire_order": [
+              "ready",
+              "ready",
+              "ready"
+            ],
+            "actions": [
+              {
+                "action": "cancel",
+                "resource": "cmd"
+              },
+              {
+                "action": "cancel",
+                "resource": "log"
+              },
+              {
+                "action": "retain",
+                "resource": "req"
+              }
+            ]
+          }
+        }
+      },
+      "classification": "contract_rejected",
+      "counterexamples": {
+        "python": {
+          "input": [
+            {
+              "row": [
+                0
+              ],
+              "head": 4294967295,
+              "next": 0
+            },
+            {
+              "row": {
+                "frame": 0,
+                "surface": 0,
+                "target": 0
+              },
+              "tail": 4294967295,
+              "next": 0
+            },
+            {
+              "row": {
+                "frame": 0,
+                "buffer_id": 0,
+                "plane_id": 0
+              },
+              "tail": 4294967295,
+              "next": 0
+            },
+            {
+              "reads": [
+                3,
+                3,
+                2147483648,
+                0
+              ]
+            },
+            {
+              "reads": [
+                0
+              ]
+            },
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0
+            ]
+          ],
+          "original": {
+            "result": 0,
+            "slots": {
+              "cmd": {
+                "row": {
+                  "frame": 0,
+                  "surface": 0,
+                  "target": 0
+                },
+                "tail": 0,
+                "next": 0
+              },
+              "log": {
+                "row": {
+                  "frame": 0,
+                  "buffer_id": 0,
+                  "plane_id": 0
+                },
+                "tail": 0,
+                "next": 0
+              }
+            },
+            "events": [
+              [
+                "acquire",
+                "ready"
+              ],
+              [
+                "acquire",
+                "ready"
+              ],
+              [
+                "acquire",
+                "ready"
+              ],
+              [
+                "acquire",
+                "ready"
+              ],
+              [
+                "acquire",
+                "route"
+              ],
+              [
+                "read",
+                "req",
+                0
+              ],
+              [
+                "read",
+                "surfaces",
+                0
+              ],
+              [
+                "read",
+                "targets",
+                0
+              ],
+              [
+                "write",
+                "cmd",
+                "frame"
+              ],
+              [
+                "write",
+                "cmd",
+                "surface"
+              ],
+              [
+                "write",
+                "cmd",
+                "target"
+              ],
+              [
+                "release",
+                "cmd",
+                0
+              ],
+              [
+                "write",
+                "log",
+                "frame"
+              ],
+              [
+                "write",
+                "log",
+                "buffer_id"
+              ],
+              [
+                "write",
+                "log",
+                "plane_id"
+              ],
+              [
+                "release",
+                "log",
+                0
+              ],
+              [
+                "release",
+                "req",
+                0
+              ]
+            ],
+            "variant": "Submit.Queued",
+            "receipts": {
+              "req": {
+                "row": [
+                  0
+                ],
+                "head": 0,
+                "next": 0
+              }
+            },
+            "actions": [
+              {
+                "action": "publish",
+                "resource": "cmd"
+              },
+              {
+                "action": "publish",
+                "resource": "log"
+              },
+              {
+                "action": "consume",
+                "resource": "req"
+              }
+            ],
+            "cursors": {
+              "cmd": {
+                "cursor": "tail",
+                "initial": 4294967295,
+                "final": 0
+              },
+              "log": {
+                "cursor": "tail",
+                "initial": 4294967295,
+                "final": 0
+              },
+              "req": {
+                "cursor": "head",
+                "initial": 4294967295,
+                "final": 0
+              }
+            },
+            "observations": {
+              "ready": [
+                3,
+                3,
+                2147483648,
+                0
+              ],
+              "route": [
+                0
+              ]
+            },
+            "acquire_order": [
+              "ready",
+              "ready",
+              "ready",
+              "ready",
+              "route"
+            ]
+          },
+          "mutant": {
+            "result": 1,
+            "slots": {
+              "cmd": {
+                "row": {
+                  "frame": 0,
+                  "surface": 0,
+                  "target": 0
+                },
+                "tail": 4294967295,
+                "next": 0
+              },
+              "log": {
+                "row": {
+                  "frame": 0,
+                  "buffer_id": 0,
+                  "plane_id": 0
+                },
+                "tail": 4294967295,
+                "next": 0
+              }
+            },
+            "events": [
+              [
+                "acquire",
+                "ready"
+              ],
+              [
+                "acquire",
+                "ready"
+              ],
+              [
+                "acquire",
+                "ready"
+              ],
+              [
+                "cancel",
+                "cmd"
+              ],
+              [
+                "cancel",
+                "log"
+              ],
+              [
+                "retain",
+                "req"
+              ]
+            ],
+            "variant": "Submit.NoBuffer",
+            "receipts": {
+              "req": {
+                "row": [
+                  0
+                ],
+                "head": 4294967295,
+                "next": 0
+              }
+            },
+            "actions": [
+              {
+                "action": "cancel",
+                "resource": "cmd"
+              },
+              {
+                "action": "cancel",
+                "resource": "log"
+              },
+              {
+                "action": "retain",
+                "resource": "req"
+              }
+            ],
+            "cursors": {
+              "cmd": {
+                "cursor": "tail",
+                "initial": 4294967295,
+                "final": 4294967295
+              },
+              "log": {
+                "cursor": "tail",
+                "initial": 4294967295,
+                "final": 4294967295
+              },
+              "req": {
+                "cursor": "head",
+                "initial": 4294967295,
+                "final": 4294967295
+              }
+            },
+            "observations": {
+              "ready": [
+                3,
+                3,
+                2147483648
+              ],
+              "route": []
+            },
+            "acquire_order": [
+              "ready",
+              "ready",
+              "ready"
+            ]
+          },
+          "changed": [
+            "acquire_order",
+            "actions",
+            "cursors",
+            "events",
+            "observations",
+            "receipts",
+            "result",
+            "slots",
+            "variant"
+          ],
+          "recheck": {
+            "logic": "QF_BV",
+            "condition": 14,
+            "cause": "false",
+            "bytes": 16555,
+            "queries": 1,
+            "sha256": "daeab3f731a3b2025a270ef1f765214d17da7fe8de03a31b33b0b77266dd2916"
+          }
+        },
+        "rust": {
+          "input": [
+            {
+              "row": [
+                0
+              ],
+              "head": 4294967295,
+              "next": 0
+            },
+            {
+              "row": {
+                "frame": 0,
+                "surface": 0,
+                "target": 0
+              },
+              "tail": 4294967295,
+              "next": 0
+            },
+            {
+              "row": {
+                "frame": 0,
+                "buffer_id": 0,
+                "plane_id": 0
+              },
+              "tail": 4294967295,
+              "next": 0
+            },
+            {
+              "reads": [
+                3,
+                3,
+                2147483648,
+                0
+              ]
+            },
+            {
+              "reads": [
+                0
+              ]
+            },
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0
+            ]
+          ],
+          "original": {
+            "result": 0,
+            "slots": {
+              "cmd": {
+                "row": {
+                  "frame": 0,
+                  "surface": 0,
+                  "target": 0
+                },
+                "tail": 0,
+                "next": 0
+              },
+              "log": {
+                "row": {
+                  "frame": 0,
+                  "buffer_id": 0,
+                  "plane_id": 0
+                },
+                "tail": 0,
+                "next": 0
+              }
+            },
+            "events": [
+              [
+                "acquire",
+                "ready"
+              ],
+              [
+                "acquire",
+                "ready"
+              ],
+              [
+                "acquire",
+                "ready"
+              ],
+              [
+                "acquire",
+                "ready"
+              ],
+              [
+                "acquire",
+                "route"
+              ],
+              [
+                "read",
+                "req",
+                0
+              ],
+              [
+                "read",
+                "surfaces",
+                0
+              ],
+              [
+                "read",
+                "targets",
+                0
+              ],
+              [
+                "write",
+                "cmd",
+                "frame"
+              ],
+              [
+                "write",
+                "cmd",
+                "surface"
+              ],
+              [
+                "write",
+                "cmd",
+                "target"
+              ],
+              [
+                "release",
+                "cmd",
+                0
+              ],
+              [
+                "write",
+                "log",
+                "frame"
+              ],
+              [
+                "write",
+                "log",
+                "buffer_id"
+              ],
+              [
+                "write",
+                "log",
+                "plane_id"
+              ],
+              [
+                "release",
+                "log",
+                0
+              ],
+              [
+                "release",
+                "req",
+                0
+              ]
+            ],
+            "variant": "Submit.Queued",
+            "receipts": {
+              "req": {
+                "row": [
+                  0
+                ],
+                "head": 0,
+                "next": 0
+              }
+            },
+            "actions": [
+              {
+                "action": "publish",
+                "resource": "cmd"
+              },
+              {
+                "action": "publish",
+                "resource": "log"
+              },
+              {
+                "action": "consume",
+                "resource": "req"
+              }
+            ],
+            "cursors": {
+              "cmd": {
+                "cursor": "tail",
+                "initial": 4294967295,
+                "final": 0
+              },
+              "log": {
+                "cursor": "tail",
+                "initial": 4294967295,
+                "final": 0
+              },
+              "req": {
+                "cursor": "head",
+                "initial": 4294967295,
+                "final": 0
+              }
+            },
+            "observations": {
+              "ready": [
+                3,
+                3,
+                2147483648,
+                0
+              ],
+              "route": [
+                0
+              ]
+            },
+            "acquire_order": [
+              "ready",
+              "ready",
+              "ready",
+              "ready",
+              "route"
+            ]
+          },
+          "mutant": {
+            "result": 1,
+            "slots": {
+              "cmd": {
+                "row": {
+                  "frame": 0,
+                  "surface": 0,
+                  "target": 0
+                },
+                "tail": 4294967295,
+                "next": 0
+              },
+              "log": {
+                "row": {
+                  "frame": 0,
+                  "buffer_id": 0,
+                  "plane_id": 0
+                },
+                "tail": 4294967295,
+                "next": 0
+              }
+            },
+            "events": [
+              [
+                "acquire",
+                "ready"
+              ],
+              [
+                "acquire",
+                "ready"
+              ],
+              [
+                "acquire",
+                "ready"
+              ],
+              [
+                "cancel",
+                "cmd"
+              ],
+              [
+                "cancel",
+                "log"
+              ],
+              [
+                "retain",
+                "req"
+              ]
+            ],
+            "variant": "Submit.NoBuffer",
+            "receipts": {
+              "req": {
+                "row": [
+                  0
+                ],
+                "head": 4294967295,
+                "next": 0
+              }
+            },
+            "actions": [
+              {
+                "action": "cancel",
+                "resource": "cmd"
+              },
+              {
+                "action": "cancel",
+                "resource": "log"
+              },
+              {
+                "action": "retain",
+                "resource": "req"
+              }
+            ],
+            "cursors": {
+              "cmd": {
+                "cursor": "tail",
+                "initial": 4294967295,
+                "final": 4294967295
+              },
+              "log": {
+                "cursor": "tail",
+                "initial": 4294967295,
+                "final": 4294967295
+              },
+              "req": {
+                "cursor": "head",
+                "initial": 4294967295,
+                "final": 4294967295
+              }
+            },
+            "observations": {
+              "ready": [
+                3,
+                3,
+                2147483648
+              ],
+              "route": []
+            },
+            "acquire_order": [
+              "ready",
+              "ready",
+              "ready"
+            ]
+          },
+          "changed": [
+            "acquire_order",
+            "actions",
+            "cursors",
+            "events",
+            "observations",
+            "receipts",
+            "result",
+            "slots",
+            "variant"
+          ],
+          "recheck": {
+            "logic": "QF_BV",
+            "condition": 14,
+            "cause": "false",
+            "bytes": 16555,
+            "queries": 1,
+            "sha256": "daeab3f731a3b2025a270ef1f765214d17da7fe8de03a31b33b0b77266dd2916"
+          }
+        }
+      },
+      "elapsed_ns": 3516316197
+    },
+    {
+      "id": "short-plane",
+      "operator": "limit",
+      "edits": [
+        {
+          "start": {
+            "line": 61,
+            "column": 30
+          },
+          "end": {
+            "line": 61,
+            "column": 41
+          },
+          "original": "PLANE_TRIES",
+          "replacement": "2"
+        }
+      ],
+      "mutant_sha256": "3b9076c3095bbc420a3d723c5e43507c83764cdfc4d8077ebfd85dc74ee46279",
+      "frontends": {
+        "python": {
+          "status": "rejected",
+          "code": "E72",
+          "line": 46,
+          "column": 34,
+          "message": "postcondition 18 is false for a reachable input",
+          "counterexample": {
+            "condition": 18,
+            "cause": "false",
+            "inputs": {
+              "req[0]": "0",
+              "surfaces[0]": "0",
+              "surfaces[1]": "0",
+              "surfaces[2]": "0",
+              "targets[0]": "0",
+              "targets[1]": "0",
+              "acquire(ready)#1": "0",
+              "acquire(route)#2": "2147483648",
+              "acquire(route)#3": "2147483648"
+            },
+            "result": "2",
+            "exit_line": 62,
+            "actions": [
+              {
+                "action": "cancel",
+                "resource": "cmd"
+              },
+              {
+                "action": "cancel",
+                "resource": "log"
+              },
+              {
+                "action": "retain",
+                "resource": "req"
+              }
+            ],
+            "observations": {
+              "ready": [
+                "0"
+              ],
+              "route": [
+                "2147483648",
+                "2147483648"
+              ]
+            },
+            "acquire_order": [
+              "ready",
+              "route",
+              "route"
+            ]
+          }
+        },
+        "rust": {
+          "status": "rejected",
+          "code": "E72",
+          "line": 46,
+          "column": 34,
+          "message": "postcondition 18 is false for a reachable input",
+          "counterexample": {
+            "condition": 18,
+            "cause": "false",
+            "result": "2",
+            "exit_line": 62,
+            "inputs": {
+              "acquire(ready)#1": "0",
+              "acquire(route)#2": "4294967294",
+              "acquire(route)#3": "4294967294",
+              "req[0]": "0",
+              "surfaces[0]": "0",
+              "surfaces[1]": "0",
+              "surfaces[2]": "0",
+              "targets[0]": "0",
+              "targets[1]": "0"
+            },
+            "observations": {
+              "ready": [
+                "0"
+              ],
+              "route": [
+                "4294967294",
+                "4294967294"
+              ]
+            },
+            "acquire_order": [
+              "ready",
+              "route",
+              "route"
+            ],
+            "actions": [
+              {
+                "action": "cancel",
+                "resource": "cmd"
+              },
+              {
+                "action": "cancel",
+                "resource": "log"
+              },
+              {
+                "action": "retain",
+                "resource": "req"
+              }
+            ]
+          }
+        }
+      },
+      "classification": "contract_rejected",
+      "counterexamples": {
+        "python": {
+          "input": [
+            {
+              "row": [
+                0
+              ],
+              "head": 4294967295,
+              "next": 0
+            },
+            {
+              "row": {
+                "frame": 0,
+                "surface": 0,
+                "target": 0
+              },
+              "tail": 4294967295,
+              "next": 0
+            },
+            {
+              "row": {
+                "frame": 0,
+                "buffer_id": 0,
+                "plane_id": 0
+              },
+              "tail": 4294967295,
+              "next": 0
+            },
+            {
+              "reads": [
+                0
+              ]
+            },
+            {
+              "reads": [
+                2147483648,
+                2147483648,
+                0
+              ]
+            },
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0
+            ]
+          ],
+          "original": {
+            "result": 0,
+            "slots": {
+              "cmd": {
+                "row": {
+                  "frame": 0,
+                  "surface": 0,
+                  "target": 0
+                },
+                "tail": 0,
+                "next": 0
+              },
+              "log": {
+                "row": {
+                  "frame": 0,
+                  "buffer_id": 0,
+                  "plane_id": 0
+                },
+                "tail": 0,
+                "next": 0
+              }
+            },
+            "events": [
+              [
+                "acquire",
+                "ready"
+              ],
+              [
+                "acquire",
+                "route"
+              ],
+              [
+                "acquire",
+                "route"
+              ],
+              [
+                "acquire",
+                "route"
+              ],
+              [
+                "read",
+                "req",
+                0
+              ],
+              [
+                "read",
+                "surfaces",
+                0
+              ],
+              [
+                "read",
+                "targets",
+                0
+              ],
+              [
+                "write",
+                "cmd",
+                "frame"
+              ],
+              [
+                "write",
+                "cmd",
+                "surface"
+              ],
+              [
+                "write",
+                "cmd",
+                "target"
+              ],
+              [
+                "release",
+                "cmd",
+                0
+              ],
+              [
+                "write",
+                "log",
+                "frame"
+              ],
+              [
+                "write",
+                "log",
+                "buffer_id"
+              ],
+              [
+                "write",
+                "log",
+                "plane_id"
+              ],
+              [
+                "release",
+                "log",
+                0
+              ],
+              [
+                "release",
+                "req",
+                0
+              ]
+            ],
+            "variant": "Submit.Queued",
+            "receipts": {
+              "req": {
+                "row": [
+                  0
+                ],
+                "head": 0,
+                "next": 0
+              }
+            },
+            "actions": [
+              {
+                "action": "publish",
+                "resource": "cmd"
+              },
+              {
+                "action": "publish",
+                "resource": "log"
+              },
+              {
+                "action": "consume",
+                "resource": "req"
+              }
+            ],
+            "cursors": {
+              "cmd": {
+                "cursor": "tail",
+                "initial": 4294967295,
+                "final": 0
+              },
+              "log": {
+                "cursor": "tail",
+                "initial": 4294967295,
+                "final": 0
+              },
+              "req": {
+                "cursor": "head",
+                "initial": 4294967295,
+                "final": 0
+              }
+            },
+            "observations": {
+              "ready": [
+                0
+              ],
+              "route": [
+                2147483648,
+                2147483648,
+                0
+              ]
+            },
+            "acquire_order": [
+              "ready",
+              "route",
+              "route",
+              "route"
+            ]
+          },
+          "mutant": {
+            "result": 2,
+            "slots": {
+              "cmd": {
+                "row": {
+                  "frame": 0,
+                  "surface": 0,
+                  "target": 0
+                },
+                "tail": 4294967295,
+                "next": 0
+              },
+              "log": {
+                "row": {
+                  "frame": 0,
+                  "buffer_id": 0,
+                  "plane_id": 0
+                },
+                "tail": 4294967295,
+                "next": 0
+              }
+            },
+            "events": [
+              [
+                "acquire",
+                "ready"
+              ],
+              [
+                "acquire",
+                "route"
+              ],
+              [
+                "acquire",
+                "route"
+              ],
+              [
+                "cancel",
+                "cmd"
+              ],
+              [
+                "cancel",
+                "log"
+              ],
+              [
+                "retain",
+                "req"
+              ]
+            ],
+            "variant": "Submit.NoPlane",
+            "receipts": {
+              "req": {
+                "row": [
+                  0
+                ],
+                "head": 4294967295,
+                "next": 0
+              }
+            },
+            "actions": [
+              {
+                "action": "cancel",
+                "resource": "cmd"
+              },
+              {
+                "action": "cancel",
+                "resource": "log"
+              },
+              {
+                "action": "retain",
+                "resource": "req"
+              }
+            ],
+            "cursors": {
+              "cmd": {
+                "cursor": "tail",
+                "initial": 4294967295,
+                "final": 4294967295
+              },
+              "log": {
+                "cursor": "tail",
+                "initial": 4294967295,
+                "final": 4294967295
+              },
+              "req": {
+                "cursor": "head",
+                "initial": 4294967295,
+                "final": 4294967295
+              }
+            },
+            "observations": {
+              "ready": [
+                0
+              ],
+              "route": [
+                2147483648,
+                2147483648
+              ]
+            },
+            "acquire_order": [
+              "ready",
+              "route",
+              "route"
+            ]
+          },
+          "changed": [
+            "acquire_order",
+            "actions",
+            "cursors",
+            "events",
+            "observations",
+            "receipts",
+            "result",
+            "slots",
+            "variant"
+          ],
+          "recheck": {
+            "logic": "QF_BV",
+            "condition": 18,
+            "cause": "false",
+            "bytes": 16639,
+            "queries": 1,
+            "sha256": "c87c884b059b775e9e2c007e83aa3a790236b9a33d464f260734429f3386fdb6"
+          }
+        },
+        "rust": {
+          "input": [
+            {
+              "row": [
+                0
+              ],
+              "head": 4294967295,
+              "next": 0
+            },
+            {
+              "row": {
+                "frame": 0,
+                "surface": 0,
+                "target": 0
+              },
+              "tail": 4294967295,
+              "next": 0
+            },
+            {
+              "row": {
+                "frame": 0,
+                "buffer_id": 0,
+                "plane_id": 0
+              },
+              "tail": 4294967295,
+              "next": 0
+            },
+            {
+              "reads": [
+                0
+              ]
+            },
+            {
+              "reads": [
+                4294967294,
+                4294967294,
+                0
+              ]
+            },
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0
+            ]
+          ],
+          "original": {
+            "result": 0,
+            "slots": {
+              "cmd": {
+                "row": {
+                  "frame": 0,
+                  "surface": 0,
+                  "target": 0
+                },
+                "tail": 0,
+                "next": 0
+              },
+              "log": {
+                "row": {
+                  "frame": 0,
+                  "buffer_id": 0,
+                  "plane_id": 0
+                },
+                "tail": 0,
+                "next": 0
+              }
+            },
+            "events": [
+              [
+                "acquire",
+                "ready"
+              ],
+              [
+                "acquire",
+                "route"
+              ],
+              [
+                "acquire",
+                "route"
+              ],
+              [
+                "acquire",
+                "route"
+              ],
+              [
+                "read",
+                "req",
+                0
+              ],
+              [
+                "read",
+                "surfaces",
+                0
+              ],
+              [
+                "read",
+                "targets",
+                0
+              ],
+              [
+                "write",
+                "cmd",
+                "frame"
+              ],
+              [
+                "write",
+                "cmd",
+                "surface"
+              ],
+              [
+                "write",
+                "cmd",
+                "target"
+              ],
+              [
+                "release",
+                "cmd",
+                0
+              ],
+              [
+                "write",
+                "log",
+                "frame"
+              ],
+              [
+                "write",
+                "log",
+                "buffer_id"
+              ],
+              [
+                "write",
+                "log",
+                "plane_id"
+              ],
+              [
+                "release",
+                "log",
+                0
+              ],
+              [
+                "release",
+                "req",
+                0
+              ]
+            ],
+            "variant": "Submit.Queued",
+            "receipts": {
+              "req": {
+                "row": [
+                  0
+                ],
+                "head": 0,
+                "next": 0
+              }
+            },
+            "actions": [
+              {
+                "action": "publish",
+                "resource": "cmd"
+              },
+              {
+                "action": "publish",
+                "resource": "log"
+              },
+              {
+                "action": "consume",
+                "resource": "req"
+              }
+            ],
+            "cursors": {
+              "cmd": {
+                "cursor": "tail",
+                "initial": 4294967295,
+                "final": 0
+              },
+              "log": {
+                "cursor": "tail",
+                "initial": 4294967295,
+                "final": 0
+              },
+              "req": {
+                "cursor": "head",
+                "initial": 4294967295,
+                "final": 0
+              }
+            },
+            "observations": {
+              "ready": [
+                0
+              ],
+              "route": [
+                4294967294,
+                4294967294,
+                0
+              ]
+            },
+            "acquire_order": [
+              "ready",
+              "route",
+              "route",
+              "route"
+            ]
+          },
+          "mutant": {
+            "result": 2,
+            "slots": {
+              "cmd": {
+                "row": {
+                  "frame": 0,
+                  "surface": 0,
+                  "target": 0
+                },
+                "tail": 4294967295,
+                "next": 0
+              },
+              "log": {
+                "row": {
+                  "frame": 0,
+                  "buffer_id": 0,
+                  "plane_id": 0
+                },
+                "tail": 4294967295,
+                "next": 0
+              }
+            },
+            "events": [
+              [
+                "acquire",
+                "ready"
+              ],
+              [
+                "acquire",
+                "route"
+              ],
+              [
+                "acquire",
+                "route"
+              ],
+              [
+                "cancel",
+                "cmd"
+              ],
+              [
+                "cancel",
+                "log"
+              ],
+              [
+                "retain",
+                "req"
+              ]
+            ],
+            "variant": "Submit.NoPlane",
+            "receipts": {
+              "req": {
+                "row": [
+                  0
+                ],
+                "head": 4294967295,
+                "next": 0
+              }
+            },
+            "actions": [
+              {
+                "action": "cancel",
+                "resource": "cmd"
+              },
+              {
+                "action": "cancel",
+                "resource": "log"
+              },
+              {
+                "action": "retain",
+                "resource": "req"
+              }
+            ],
+            "cursors": {
+              "cmd": {
+                "cursor": "tail",
+                "initial": 4294967295,
+                "final": 4294967295
+              },
+              "log": {
+                "cursor": "tail",
+                "initial": 4294967295,
+                "final": 4294967295
+              },
+              "req": {
+                "cursor": "head",
+                "initial": 4294967295,
+                "final": 4294967295
+              }
+            },
+            "observations": {
+              "ready": [
+                0
+              ],
+              "route": [
+                4294967294,
+                4294967294
+              ]
+            },
+            "acquire_order": [
+              "ready",
+              "route",
+              "route"
+            ]
+          },
+          "changed": [
+            "acquire_order",
+            "actions",
+            "cursors",
+            "events",
+            "observations",
+            "receipts",
+            "result",
+            "slots",
+            "variant"
+          ],
+          "recheck": {
+            "logic": "QF_BV",
+            "condition": 18,
+            "cause": "false",
+            "bytes": 16639,
+            "queries": 1,
+            "sha256": "dd5d57a1c14ec8ecf0d45ef7b85f609837a3b94d4fe5c615fc021dcc972b8b0d"
+          }
+        }
+      },
+      "elapsed_ns": 3171986926
+    },
+    {
+      "id": "wrong-cause",
+      "operator": "variant",
+      "edits": [
+        {
+          "start": {
+            "line": 62,
+            "column": 63
+          },
+          "end": {
+            "line": 62,
+            "column": 70
+          },
+          "original": "NoPlane",
+          "replacement": "NoBuffer"
+        }
+      ],
+      "mutant_sha256": "021aed0dfbb8c9cda56541eed6873c434b7c013d0172e28326dddeb0f567e241",
+      "frontends": {
+        "python": {
+          "status": "rejected",
+          "code": "E72",
+          "line": 40,
+          "column": 35,
+          "message": "postcondition 14 is false for a reachable input",
+          "counterexample": {
+            "condition": 14,
+            "cause": "false",
+            "inputs": {
+              "req[0]": "0",
+              "surfaces[0]": "0",
+              "surfaces[1]": "0",
+              "surfaces[2]": "0",
+              "targets[0]": "0",
+              "targets[1]": "0",
+              "acquire(ready)#1": "0",
+              "acquire(route)#2": "4294967294",
+              "acquire(route)#3": "4294967294",
+              "acquire(route)#4": "4294967294"
+            },
+            "result": "1",
+            "exit_line": 62,
+            "actions": [
+              {
+                "action": "cancel",
+                "resource": "cmd"
+              },
+              {
+                "action": "cancel",
+                "resource": "log"
+              },
+              {
+                "action": "retain",
+                "resource": "req"
+              }
+            ],
+            "observations": {
+              "ready": [
+                "0"
+              ],
+              "route": [
+                "4294967294",
+                "4294967294",
+                "4294967294"
+              ]
+            },
+            "acquire_order": [
+              "ready",
+              "route",
+              "route",
+              "route"
+            ]
+          }
+        },
+        "rust": {
+          "status": "rejected",
+          "code": "E72",
+          "line": 40,
+          "column": 35,
+          "message": "postcondition 14 is false for a reachable input",
+          "counterexample": {
+            "condition": 14,
+            "cause": "false",
+            "result": "1",
+            "exit_line": 62,
+            "inputs": {
+              "acquire(ready)#1": "0",
+              "acquire(route)#2": "4294967294",
+              "acquire(route)#3": "4294967294",
+              "acquire(route)#4": "4294967294",
+              "req[0]": "0",
+              "surfaces[0]": "0",
+              "surfaces[1]": "0",
+              "surfaces[2]": "0",
+              "targets[0]": "0",
+              "targets[1]": "0"
+            },
+            "observations": {
+              "ready": [
+                "0"
+              ],
+              "route": [
+                "4294967294",
+                "4294967294",
+                "4294967294"
+              ]
+            },
+            "acquire_order": [
+              "ready",
+              "route",
+              "route",
+              "route"
+            ],
+            "actions": [
+              {
+                "action": "cancel",
+                "resource": "cmd"
+              },
+              {
+                "action": "cancel",
+                "resource": "log"
+              },
+              {
+                "action": "retain",
+                "resource": "req"
+              }
+            ]
+          }
+        }
+      },
+      "classification": "contract_rejected",
+      "counterexamples": {
+        "python": {
+          "input": [
+            {
+              "row": [
+                0
+              ],
+              "head": 4294967295,
+              "next": 0
+            },
+            {
+              "row": {
+                "frame": 0,
+                "surface": 0,
+                "target": 0
+              },
+              "tail": 4294967295,
+              "next": 0
+            },
+            {
+              "row": {
+                "frame": 0,
+                "buffer_id": 0,
+                "plane_id": 0
+              },
+              "tail": 4294967295,
+              "next": 0
+            },
+            {
+              "reads": [
+                0
+              ]
+            },
+            {
+              "reads": [
+                4294967294,
+                4294967294,
+                4294967294
+              ]
+            },
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0
+            ]
+          ],
+          "original": {
+            "result": 2,
+            "slots": {
+              "cmd": {
+                "row": {
+                  "frame": 0,
+                  "surface": 0,
+                  "target": 0
+                },
+                "tail": 4294967295,
+                "next": 0
+              },
+              "log": {
+                "row": {
+                  "frame": 0,
+                  "buffer_id": 0,
+                  "plane_id": 0
+                },
+                "tail": 4294967295,
+                "next": 0
+              }
+            },
+            "events": [
+              [
+                "acquire",
+                "ready"
+              ],
+              [
+                "acquire",
+                "route"
+              ],
+              [
+                "acquire",
+                "route"
+              ],
+              [
+                "acquire",
+                "route"
+              ],
+              [
+                "cancel",
+                "cmd"
+              ],
+              [
+                "cancel",
+                "log"
+              ],
+              [
+                "retain",
+                "req"
+              ]
+            ],
+            "variant": "Submit.NoPlane",
+            "receipts": {
+              "req": {
+                "row": [
+                  0
+                ],
+                "head": 4294967295,
+                "next": 0
+              }
+            },
+            "actions": [
+              {
+                "action": "cancel",
+                "resource": "cmd"
+              },
+              {
+                "action": "cancel",
+                "resource": "log"
+              },
+              {
+                "action": "retain",
+                "resource": "req"
+              }
+            ],
+            "cursors": {
+              "cmd": {
+                "cursor": "tail",
+                "initial": 4294967295,
+                "final": 4294967295
+              },
+              "log": {
+                "cursor": "tail",
+                "initial": 4294967295,
+                "final": 4294967295
+              },
+              "req": {
+                "cursor": "head",
+                "initial": 4294967295,
+                "final": 4294967295
+              }
+            },
+            "observations": {
+              "ready": [
+                0
+              ],
+              "route": [
+                4294967294,
+                4294967294,
+                4294967294
+              ]
+            },
+            "acquire_order": [
+              "ready",
+              "route",
+              "route",
+              "route"
+            ]
+          },
+          "mutant": {
+            "result": 1,
+            "slots": {
+              "cmd": {
+                "row": {
+                  "frame": 0,
+                  "surface": 0,
+                  "target": 0
+                },
+                "tail": 4294967295,
+                "next": 0
+              },
+              "log": {
+                "row": {
+                  "frame": 0,
+                  "buffer_id": 0,
+                  "plane_id": 0
+                },
+                "tail": 4294967295,
+                "next": 0
+              }
+            },
+            "events": [
+              [
+                "acquire",
+                "ready"
+              ],
+              [
+                "acquire",
+                "route"
+              ],
+              [
+                "acquire",
+                "route"
+              ],
+              [
+                "acquire",
+                "route"
+              ],
+              [
+                "cancel",
+                "cmd"
+              ],
+              [
+                "cancel",
+                "log"
+              ],
+              [
+                "retain",
+                "req"
+              ]
+            ],
+            "variant": "Submit.NoBuffer",
+            "receipts": {
+              "req": {
+                "row": [
+                  0
+                ],
+                "head": 4294967295,
+                "next": 0
+              }
+            },
+            "actions": [
+              {
+                "action": "cancel",
+                "resource": "cmd"
+              },
+              {
+                "action": "cancel",
+                "resource": "log"
+              },
+              {
+                "action": "retain",
+                "resource": "req"
+              }
+            ],
+            "cursors": {
+              "cmd": {
+                "cursor": "tail",
+                "initial": 4294967295,
+                "final": 4294967295
+              },
+              "log": {
+                "cursor": "tail",
+                "initial": 4294967295,
+                "final": 4294967295
+              },
+              "req": {
+                "cursor": "head",
+                "initial": 4294967295,
+                "final": 4294967295
+              }
+            },
+            "observations": {
+              "ready": [
+                0
+              ],
+              "route": [
+                4294967294,
+                4294967294,
+                4294967294
+              ]
+            },
+            "acquire_order": [
+              "ready",
+              "route",
+              "route",
+              "route"
+            ]
+          },
+          "changed": [
+            "result",
+            "variant"
+          ],
+          "recheck": {
+            "logic": "QF_BV",
+            "condition": 14,
+            "cause": "false",
+            "bytes": 17669,
+            "queries": 1,
+            "sha256": "0bac5500898c506dd0cdfc65880142bfd2a20c7dbb6321e83a9aa957b66a0b4a"
+          }
+        },
+        "rust": {
+          "input": [
+            {
+              "row": [
+                0
+              ],
+              "head": 4294967295,
+              "next": 0
+            },
+            {
+              "row": {
+                "frame": 0,
+                "surface": 0,
+                "target": 0
+              },
+              "tail": 4294967295,
+              "next": 0
+            },
+            {
+              "row": {
+                "frame": 0,
+                "buffer_id": 0,
+                "plane_id": 0
+              },
+              "tail": 4294967295,
+              "next": 0
+            },
+            {
+              "reads": [
+                0
+              ]
+            },
+            {
+              "reads": [
+                4294967294,
+                4294967294,
+                4294967294
+              ]
+            },
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0
+            ]
+          ],
+          "original": {
+            "result": 2,
+            "slots": {
+              "cmd": {
+                "row": {
+                  "frame": 0,
+                  "surface": 0,
+                  "target": 0
+                },
+                "tail": 4294967295,
+                "next": 0
+              },
+              "log": {
+                "row": {
+                  "frame": 0,
+                  "buffer_id": 0,
+                  "plane_id": 0
+                },
+                "tail": 4294967295,
+                "next": 0
+              }
+            },
+            "events": [
+              [
+                "acquire",
+                "ready"
+              ],
+              [
+                "acquire",
+                "route"
+              ],
+              [
+                "acquire",
+                "route"
+              ],
+              [
+                "acquire",
+                "route"
+              ],
+              [
+                "cancel",
+                "cmd"
+              ],
+              [
+                "cancel",
+                "log"
+              ],
+              [
+                "retain",
+                "req"
+              ]
+            ],
+            "variant": "Submit.NoPlane",
+            "receipts": {
+              "req": {
+                "row": [
+                  0
+                ],
+                "head": 4294967295,
+                "next": 0
+              }
+            },
+            "actions": [
+              {
+                "action": "cancel",
+                "resource": "cmd"
+              },
+              {
+                "action": "cancel",
+                "resource": "log"
+              },
+              {
+                "action": "retain",
+                "resource": "req"
+              }
+            ],
+            "cursors": {
+              "cmd": {
+                "cursor": "tail",
+                "initial": 4294967295,
+                "final": 4294967295
+              },
+              "log": {
+                "cursor": "tail",
+                "initial": 4294967295,
+                "final": 4294967295
+              },
+              "req": {
+                "cursor": "head",
+                "initial": 4294967295,
+                "final": 4294967295
+              }
+            },
+            "observations": {
+              "ready": [
+                0
+              ],
+              "route": [
+                4294967294,
+                4294967294,
+                4294967294
+              ]
+            },
+            "acquire_order": [
+              "ready",
+              "route",
+              "route",
+              "route"
+            ]
+          },
+          "mutant": {
+            "result": 1,
+            "slots": {
+              "cmd": {
+                "row": {
+                  "frame": 0,
+                  "surface": 0,
+                  "target": 0
+                },
+                "tail": 4294967295,
+                "next": 0
+              },
+              "log": {
+                "row": {
+                  "frame": 0,
+                  "buffer_id": 0,
+                  "plane_id": 0
+                },
+                "tail": 4294967295,
+                "next": 0
+              }
+            },
+            "events": [
+              [
+                "acquire",
+                "ready"
+              ],
+              [
+                "acquire",
+                "route"
+              ],
+              [
+                "acquire",
+                "route"
+              ],
+              [
+                "acquire",
+                "route"
+              ],
+              [
+                "cancel",
+                "cmd"
+              ],
+              [
+                "cancel",
+                "log"
+              ],
+              [
+                "retain",
+                "req"
+              ]
+            ],
+            "variant": "Submit.NoBuffer",
+            "receipts": {
+              "req": {
+                "row": [
+                  0
+                ],
+                "head": 4294967295,
+                "next": 0
+              }
+            },
+            "actions": [
+              {
+                "action": "cancel",
+                "resource": "cmd"
+              },
+              {
+                "action": "cancel",
+                "resource": "log"
+              },
+              {
+                "action": "retain",
+                "resource": "req"
+              }
+            ],
+            "cursors": {
+              "cmd": {
+                "cursor": "tail",
+                "initial": 4294967295,
+                "final": 4294967295
+              },
+              "log": {
+                "cursor": "tail",
+                "initial": 4294967295,
+                "final": 4294967295
+              },
+              "req": {
+                "cursor": "head",
+                "initial": 4294967295,
+                "final": 4294967295
+              }
+            },
+            "observations": {
+              "ready": [
+                0
+              ],
+              "route": [
+                4294967294,
+                4294967294,
+                4294967294
+              ]
+            },
+            "acquire_order": [
+              "ready",
+              "route",
+              "route",
+              "route"
+            ]
+          },
+          "changed": [
+            "result",
+            "variant"
+          ],
+          "recheck": {
+            "logic": "QF_BV",
+            "condition": 14,
+            "cause": "false",
+            "bytes": 17669,
+            "queries": 1,
+            "sha256": "0bac5500898c506dd0cdfc65880142bfd2a20c7dbb6321e83a9aa957b66a0b4a"
+          }
+        }
+      },
+      "elapsed_ns": 5036095155
+    },
+    {
+      "id": "extra-ready",
+      "operator": "acquire_add",
+      "edits": [
+        {
+          "start": {
+            "line": 65,
+            "column": 5
+          },
+          "end": {
+            "line": 65,
+            "column": 5
+          },
+          "original": "",
+          "replacement": "let unused = acquire(ready); "
+        }
+      ],
+      "mutant_sha256": "fd64d30308efda45f71f533ed97fec11a221b5ea219f29b472ca411f4b0ead18",
+      "frontends": {
+        "python": {
+          "status": "rejected",
+          "code": "E72",
+          "line": 36,
+          "column": 27,
+          "message": "postcondition 10 is false for a reachable input",
+          "counterexample": {
+            "condition": 10,
+            "cause": "false",
+            "inputs": {
+              "req[0]": "0",
+              "surfaces[0]": "0",
+              "surfaces[1]": "0",
+              "surfaces[2]": "0",
+              "targets[0]": "0",
+              "targets[1]": "0",
+              "acquire(ready)#1": "3",
+              "acquire(ready)#2": "3",
+              "acquire(ready)#3": "3",
+              "acquire(ready)#4": "0",
+              "acquire(route)#5": "0",
+              "acquire(ready)#6": "0"
+            },
+            "result": "0",
+            "exit_line": 73,
+            "actions": [
+              {
+                "action": "publish",
+                "resource": "cmd"
+              },
+              {
+                "action": "publish",
+                "resource": "log"
+              },
+              {
+                "action": "consume",
+                "resource": "req"
+              }
+            ],
+            "observations": {
+              "ready": [
+                "3",
+                "3",
+                "3",
+                "0",
+                "0"
+              ],
+              "route": [
+                "0"
+              ]
+            },
+            "acquire_order": [
+              "ready",
+              "ready",
+              "ready",
+              "ready",
+              "route",
+              "ready"
+            ]
+          }
+        },
+        "rust": {
+          "status": "rejected",
+          "code": "E72",
+          "line": 36,
+          "column": 27,
+          "message": "postcondition 10 is false for a reachable input",
+          "counterexample": {
+            "condition": 10,
+            "cause": "false",
+            "result": "0",
+            "exit_line": 73,
+            "inputs": {
+              "acquire(ready)#1": "3",
+              "acquire(ready)#2": "2147483648",
+              "acquire(ready)#3": "3620364999",
+              "acquire(ready)#4": "0",
+              "acquire(ready)#6": "0",
+              "acquire(route)#5": "0",
+              "req[0]": "0",
+              "surfaces[0]": "0",
+              "surfaces[1]": "0",
+              "surfaces[2]": "0",
+              "targets[0]": "0",
+              "targets[1]": "0"
+            },
+            "observations": {
+              "ready": [
+                "3",
+                "2147483648",
+                "3620364999",
+                "0",
+                "0"
+              ],
+              "route": [
+                "0"
+              ]
+            },
+            "acquire_order": [
+              "ready",
+              "ready",
+              "ready",
+              "ready",
+              "route",
+              "ready"
+            ],
+            "actions": [
+              {
+                "action": "publish",
+                "resource": "cmd"
+              },
+              {
+                "action": "publish",
+                "resource": "log"
+              },
+              {
+                "action": "consume",
+                "resource": "req"
+              }
+            ]
+          }
+        }
+      },
+      "classification": "contract_rejected",
+      "counterexamples": {
+        "python": {
+          "input": [
+            {
+              "row": [
+                0
+              ],
+              "head": 4294967295,
+              "next": 0
+            },
+            {
+              "row": {
+                "frame": 0,
+                "surface": 0,
+                "target": 0
+              },
+              "tail": 4294967295,
+              "next": 0
+            },
+            {
+              "row": {
+                "frame": 0,
+                "buffer_id": 0,
+                "plane_id": 0
+              },
+              "tail": 4294967295,
+              "next": 0
+            },
+            {
+              "reads": [
+                3,
+                3,
+                3,
+                0,
+                0
+              ]
+            },
+            {
+              "reads": [
+                0
+              ]
+            },
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0
+            ]
+          ],
+          "original": {
+            "result": 0,
+            "slots": {
+              "cmd": {
+                "row": {
+                  "frame": 0,
+                  "surface": 0,
+                  "target": 0
+                },
+                "tail": 0,
+                "next": 0
+              },
+              "log": {
+                "row": {
+                  "frame": 0,
+                  "buffer_id": 0,
+                  "plane_id": 0
+                },
+                "tail": 0,
+                "next": 0
+              }
+            },
+            "events": [
+              [
+                "acquire",
+                "ready"
+              ],
+              [
+                "acquire",
+                "ready"
+              ],
+              [
+                "acquire",
+                "ready"
+              ],
+              [
+                "acquire",
+                "ready"
+              ],
+              [
+                "acquire",
+                "route"
+              ],
+              [
+                "read",
+                "req",
+                0
+              ],
+              [
+                "read",
+                "surfaces",
+                0
+              ],
+              [
+                "read",
+                "targets",
+                0
+              ],
+              [
+                "write",
+                "cmd",
+                "frame"
+              ],
+              [
+                "write",
+                "cmd",
+                "surface"
+              ],
+              [
+                "write",
+                "cmd",
+                "target"
+              ],
+              [
+                "release",
+                "cmd",
+                0
+              ],
+              [
+                "write",
+                "log",
+                "frame"
+              ],
+              [
+                "write",
+                "log",
+                "buffer_id"
+              ],
+              [
+                "write",
+                "log",
+                "plane_id"
+              ],
+              [
+                "release",
+                "log",
+                0
+              ],
+              [
+                "release",
+                "req",
+                0
+              ]
+            ],
+            "variant": "Submit.Queued",
+            "receipts": {
+              "req": {
+                "row": [
+                  0
+                ],
+                "head": 0,
+                "next": 0
+              }
+            },
+            "actions": [
+              {
+                "action": "publish",
+                "resource": "cmd"
+              },
+              {
+                "action": "publish",
+                "resource": "log"
+              },
+              {
+                "action": "consume",
+                "resource": "req"
+              }
+            ],
+            "cursors": {
+              "cmd": {
+                "cursor": "tail",
+                "initial": 4294967295,
+                "final": 0
+              },
+              "log": {
+                "cursor": "tail",
+                "initial": 4294967295,
+                "final": 0
+              },
+              "req": {
+                "cursor": "head",
+                "initial": 4294967295,
+                "final": 0
+              }
+            },
+            "observations": {
+              "ready": [
+                3,
+                3,
+                3,
+                0
+              ],
+              "route": [
+                0
+              ]
+            },
+            "acquire_order": [
+              "ready",
+              "ready",
+              "ready",
+              "ready",
+              "route"
+            ]
+          },
+          "mutant": {
+            "result": 0,
+            "slots": {
+              "cmd": {
+                "row": {
+                  "frame": 0,
+                  "surface": 0,
+                  "target": 0
+                },
+                "tail": 0,
+                "next": 0
+              },
+              "log": {
+                "row": {
+                  "frame": 0,
+                  "buffer_id": 0,
+                  "plane_id": 0
+                },
+                "tail": 0,
+                "next": 0
+              }
+            },
+            "events": [
+              [
+                "acquire",
+                "ready"
+              ],
+              [
+                "acquire",
+                "ready"
+              ],
+              [
+                "acquire",
+                "ready"
+              ],
+              [
+                "acquire",
+                "ready"
+              ],
+              [
+                "acquire",
+                "route"
+              ],
+              [
+                "acquire",
+                "ready"
+              ],
+              [
+                "read",
+                "req",
+                0
+              ],
+              [
+                "read",
+                "surfaces",
+                0
+              ],
+              [
+                "read",
+                "targets",
+                0
+              ],
+              [
+                "write",
+                "cmd",
+                "frame"
+              ],
+              [
+                "write",
+                "cmd",
+                "surface"
+              ],
+              [
+                "write",
+                "cmd",
+                "target"
+              ],
+              [
+                "release",
+                "cmd",
+                0
+              ],
+              [
+                "write",
+                "log",
+                "frame"
+              ],
+              [
+                "write",
+                "log",
+                "buffer_id"
+              ],
+              [
+                "write",
+                "log",
+                "plane_id"
+              ],
+              [
+                "release",
+                "log",
+                0
+              ],
+              [
+                "release",
+                "req",
+                0
+              ]
+            ],
+            "variant": "Submit.Queued",
+            "receipts": {
+              "req": {
+                "row": [
+                  0
+                ],
+                "head": 0,
+                "next": 0
+              }
+            },
+            "actions": [
+              {
+                "action": "publish",
+                "resource": "cmd"
+              },
+              {
+                "action": "publish",
+                "resource": "log"
+              },
+              {
+                "action": "consume",
+                "resource": "req"
+              }
+            ],
+            "cursors": {
+              "cmd": {
+                "cursor": "tail",
+                "initial": 4294967295,
+                "final": 0
+              },
+              "log": {
+                "cursor": "tail",
+                "initial": 4294967295,
+                "final": 0
+              },
+              "req": {
+                "cursor": "head",
+                "initial": 4294967295,
+                "final": 0
+              }
+            },
+            "observations": {
+              "ready": [
+                3,
+                3,
+                3,
+                0,
+                0
+              ],
+              "route": [
+                0
+              ]
+            },
+            "acquire_order": [
+              "ready",
+              "ready",
+              "ready",
+              "ready",
+              "route",
+              "ready"
+            ]
+          },
+          "changed": [
+            "acquire_order",
+            "events",
+            "observations"
+          ],
+          "recheck": {
+            "logic": "QF_BV",
+            "condition": 10,
+            "cause": "false",
+            "bytes": 18860,
+            "queries": 1,
+            "sha256": "43e9406f1003943b0e8a3782b2160f95b0cd348b007e71396700a038a8828bba"
+          }
+        },
+        "rust": {
+          "input": [
+            {
+              "row": [
+                0
+              ],
+              "head": 4294967295,
+              "next": 0
+            },
+            {
+              "row": {
+                "frame": 0,
+                "surface": 0,
+                "target": 0
+              },
+              "tail": 4294967295,
+              "next": 0
+            },
+            {
+              "row": {
+                "frame": 0,
+                "buffer_id": 0,
+                "plane_id": 0
+              },
+              "tail": 4294967295,
+              "next": 0
+            },
+            {
+              "reads": [
+                3,
+                2147483648,
+                3620364999,
+                0,
+                0
+              ]
+            },
+            {
+              "reads": [
+                0
+              ]
+            },
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0
+            ]
+          ],
+          "original": {
+            "result": 0,
+            "slots": {
+              "cmd": {
+                "row": {
+                  "frame": 0,
+                  "surface": 0,
+                  "target": 0
+                },
+                "tail": 0,
+                "next": 0
+              },
+              "log": {
+                "row": {
+                  "frame": 0,
+                  "buffer_id": 0,
+                  "plane_id": 0
+                },
+                "tail": 0,
+                "next": 0
+              }
+            },
+            "events": [
+              [
+                "acquire",
+                "ready"
+              ],
+              [
+                "acquire",
+                "ready"
+              ],
+              [
+                "acquire",
+                "ready"
+              ],
+              [
+                "acquire",
+                "ready"
+              ],
+              [
+                "acquire",
+                "route"
+              ],
+              [
+                "read",
+                "req",
+                0
+              ],
+              [
+                "read",
+                "surfaces",
+                0
+              ],
+              [
+                "read",
+                "targets",
+                0
+              ],
+              [
+                "write",
+                "cmd",
+                "frame"
+              ],
+              [
+                "write",
+                "cmd",
+                "surface"
+              ],
+              [
+                "write",
+                "cmd",
+                "target"
+              ],
+              [
+                "release",
+                "cmd",
+                0
+              ],
+              [
+                "write",
+                "log",
+                "frame"
+              ],
+              [
+                "write",
+                "log",
+                "buffer_id"
+              ],
+              [
+                "write",
+                "log",
+                "plane_id"
+              ],
+              [
+                "release",
+                "log",
+                0
+              ],
+              [
+                "release",
+                "req",
+                0
+              ]
+            ],
+            "variant": "Submit.Queued",
+            "receipts": {
+              "req": {
+                "row": [
+                  0
+                ],
+                "head": 0,
+                "next": 0
+              }
+            },
+            "actions": [
+              {
+                "action": "publish",
+                "resource": "cmd"
+              },
+              {
+                "action": "publish",
+                "resource": "log"
+              },
+              {
+                "action": "consume",
+                "resource": "req"
+              }
+            ],
+            "cursors": {
+              "cmd": {
+                "cursor": "tail",
+                "initial": 4294967295,
+                "final": 0
+              },
+              "log": {
+                "cursor": "tail",
+                "initial": 4294967295,
+                "final": 0
+              },
+              "req": {
+                "cursor": "head",
+                "initial": 4294967295,
+                "final": 0
+              }
+            },
+            "observations": {
+              "ready": [
+                3,
+                2147483648,
+                3620364999,
+                0
+              ],
+              "route": [
+                0
+              ]
+            },
+            "acquire_order": [
+              "ready",
+              "ready",
+              "ready",
+              "ready",
+              "route"
+            ]
+          },
+          "mutant": {
+            "result": 0,
+            "slots": {
+              "cmd": {
+                "row": {
+                  "frame": 0,
+                  "surface": 0,
+                  "target": 0
+                },
+                "tail": 0,
+                "next": 0
+              },
+              "log": {
+                "row": {
+                  "frame": 0,
+                  "buffer_id": 0,
+                  "plane_id": 0
+                },
+                "tail": 0,
+                "next": 0
+              }
+            },
+            "events": [
+              [
+                "acquire",
+                "ready"
+              ],
+              [
+                "acquire",
+                "ready"
+              ],
+              [
+                "acquire",
+                "ready"
+              ],
+              [
+                "acquire",
+                "ready"
+              ],
+              [
+                "acquire",
+                "route"
+              ],
+              [
+                "acquire",
+                "ready"
+              ],
+              [
+                "read",
+                "req",
+                0
+              ],
+              [
+                "read",
+                "surfaces",
+                0
+              ],
+              [
+                "read",
+                "targets",
+                0
+              ],
+              [
+                "write",
+                "cmd",
+                "frame"
+              ],
+              [
+                "write",
+                "cmd",
+                "surface"
+              ],
+              [
+                "write",
+                "cmd",
+                "target"
+              ],
+              [
+                "release",
+                "cmd",
+                0
+              ],
+              [
+                "write",
+                "log",
+                "frame"
+              ],
+              [
+                "write",
+                "log",
+                "buffer_id"
+              ],
+              [
+                "write",
+                "log",
+                "plane_id"
+              ],
+              [
+                "release",
+                "log",
+                0
+              ],
+              [
+                "release",
+                "req",
+                0
+              ]
+            ],
+            "variant": "Submit.Queued",
+            "receipts": {
+              "req": {
+                "row": [
+                  0
+                ],
+                "head": 0,
+                "next": 0
+              }
+            },
+            "actions": [
+              {
+                "action": "publish",
+                "resource": "cmd"
+              },
+              {
+                "action": "publish",
+                "resource": "log"
+              },
+              {
+                "action": "consume",
+                "resource": "req"
+              }
+            ],
+            "cursors": {
+              "cmd": {
+                "cursor": "tail",
+                "initial": 4294967295,
+                "final": 0
+              },
+              "log": {
+                "cursor": "tail",
+                "initial": 4294967295,
+                "final": 0
+              },
+              "req": {
+                "cursor": "head",
+                "initial": 4294967295,
+                "final": 0
+              }
+            },
+            "observations": {
+              "ready": [
+                3,
+                2147483648,
+                3620364999,
+                0,
+                0
+              ],
+              "route": [
+                0
+              ]
+            },
+            "acquire_order": [
+              "ready",
+              "ready",
+              "ready",
+              "ready",
+              "route",
+              "ready"
+            ]
+          },
+          "changed": [
+            "acquire_order",
+            "events",
+            "observations"
+          ],
+          "recheck": {
+            "logic": "QF_BV",
+            "condition": 10,
+            "cause": "false",
+            "bytes": 18950,
+            "queries": 1,
+            "sha256": "d6c24fb6b8c0d951c9aacc76eedfd5417a2c5e64304acc364f426b462cefabdd"
+          }
+        }
+      },
+      "elapsed_ns": 1737645468
+    },
+    {
+      "id": "early-route",
+      "operator": "acquire_add",
+      "edits": [
+        {
+          "start": {
+            "line": 55,
+            "column": 9
+          },
+          "end": {
+            "line": 55,
+            "column": 9
+          },
+          "original": "",
+          "replacement": "let unused = acquire(route); "
+        }
+      ],
+      "mutant_sha256": "d328e12c9e7d1f2a9567a3db2e428c4fe9444a48530f2f58278dcf56a517c5c9",
+      "frontends": {
+        "python": {
+          "status": "rejected",
+          "code": "E72",
+          "line": 40,
+          "column": 35,
+          "message": "postcondition 14 is false for a reachable input",
+          "counterexample": {
+            "condition": 14,
+            "cause": "false",
+            "inputs": {
+              "req[0]": "0",
+              "surfaces[0]": "0",
+              "surfaces[1]": "0",
+              "surfaces[2]": "0",
+              "targets[0]": "0",
+              "targets[1]": "0",
+              "acquire(ready)#1": "3",
+              "acquire(ready)#2": "3",
+              "acquire(ready)#3": "3",
+              "acquire(ready)#4": "2147483648",
+              "acquire(route)#5": "0"
+            },
+            "result": "1",
+            "exit_line": 55,
+            "actions": [
+              {
+                "action": "cancel",
+                "resource": "cmd"
+              },
+              {
+                "action": "cancel",
+                "resource": "log"
+              },
+              {
+                "action": "retain",
+                "resource": "req"
+              }
+            ],
+            "observations": {
+              "ready": [
+                "3",
+                "3",
+                "3",
+                "2147483648"
+              ],
+              "route": [
+                "0"
+              ]
+            },
+            "acquire_order": [
+              "ready",
+              "ready",
+              "ready",
+              "ready",
+              "route"
+            ]
+          }
+        },
+        "rust": {
+          "status": "rejected",
+          "code": "E72",
+          "line": 40,
+          "column": 35,
+          "message": "postcondition 14 is false for a reachable input",
+          "counterexample": {
+            "condition": 14,
+            "cause": "false",
+            "result": "1",
+            "exit_line": 55,
+            "inputs": {
+              "acquire(ready)#1": "3",
+              "acquire(ready)#2": "3",
+              "acquire(ready)#3": "2147483648",
+              "acquire(ready)#4": "3",
+              "acquire(route)#5": "0",
+              "req[0]": "0",
+              "surfaces[0]": "0",
+              "surfaces[1]": "0",
+              "surfaces[2]": "0",
+              "targets[0]": "0",
+              "targets[1]": "0"
+            },
+            "observations": {
+              "ready": [
+                "3",
+                "3",
+                "2147483648",
+                "3"
+              ],
+              "route": [
+                "0"
+              ]
+            },
+            "acquire_order": [
+              "ready",
+              "ready",
+              "ready",
+              "ready",
+              "route"
+            ],
+            "actions": [
+              {
+                "action": "cancel",
+                "resource": "cmd"
+              },
+              {
+                "action": "cancel",
+                "resource": "log"
+              },
+              {
+                "action": "retain",
+                "resource": "req"
+              }
+            ]
+          }
+        }
+      },
+      "classification": "contract_rejected",
+      "counterexamples": {
+        "python": {
+          "input": [
+            {
+              "row": [
+                0
+              ],
+              "head": 4294967295,
+              "next": 0
+            },
+            {
+              "row": {
+                "frame": 0,
+                "surface": 0,
+                "target": 0
+              },
+              "tail": 4294967295,
+              "next": 0
+            },
+            {
+              "row": {
+                "frame": 0,
+                "buffer_id": 0,
+                "plane_id": 0
+              },
+              "tail": 4294967295,
+              "next": 0
+            },
+            {
+              "reads": [
+                3,
+                3,
+                3,
+                2147483648
+              ]
+            },
+            {
+              "reads": [
+                0
+              ]
+            },
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0
+            ]
+          ],
+          "original": {
+            "result": 1,
+            "slots": {
+              "cmd": {
+                "row": {
+                  "frame": 0,
+                  "surface": 0,
+                  "target": 0
+                },
+                "tail": 4294967295,
+                "next": 0
+              },
+              "log": {
+                "row": {
+                  "frame": 0,
+                  "buffer_id": 0,
+                  "plane_id": 0
+                },
+                "tail": 4294967295,
+                "next": 0
+              }
+            },
+            "events": [
+              [
+                "acquire",
+                "ready"
+              ],
+              [
+                "acquire",
+                "ready"
+              ],
+              [
+                "acquire",
+                "ready"
+              ],
+              [
+                "acquire",
+                "ready"
+              ],
+              [
+                "cancel",
+                "cmd"
+              ],
+              [
+                "cancel",
+                "log"
+              ],
+              [
+                "retain",
+                "req"
+              ]
+            ],
+            "variant": "Submit.NoBuffer",
+            "receipts": {
+              "req": {
+                "row": [
+                  0
+                ],
+                "head": 4294967295,
+                "next": 0
+              }
+            },
+            "actions": [
+              {
+                "action": "cancel",
+                "resource": "cmd"
+              },
+              {
+                "action": "cancel",
+                "resource": "log"
+              },
+              {
+                "action": "retain",
+                "resource": "req"
+              }
+            ],
+            "cursors": {
+              "cmd": {
+                "cursor": "tail",
+                "initial": 4294967295,
+                "final": 4294967295
+              },
+              "log": {
+                "cursor": "tail",
+                "initial": 4294967295,
+                "final": 4294967295
+              },
+              "req": {
+                "cursor": "head",
+                "initial": 4294967295,
+                "final": 4294967295
+              }
+            },
+            "observations": {
+              "ready": [
+                3,
+                3,
+                3,
+                2147483648
+              ],
+              "route": []
+            },
+            "acquire_order": [
+              "ready",
+              "ready",
+              "ready",
+              "ready"
+            ]
+          },
+          "mutant": {
+            "result": 1,
+            "slots": {
+              "cmd": {
+                "row": {
+                  "frame": 0,
+                  "surface": 0,
+                  "target": 0
+                },
+                "tail": 4294967295,
+                "next": 0
+              },
+              "log": {
+                "row": {
+                  "frame": 0,
+                  "buffer_id": 0,
+                  "plane_id": 0
+                },
+                "tail": 4294967295,
+                "next": 0
+              }
+            },
+            "events": [
+              [
+                "acquire",
+                "ready"
+              ],
+              [
+                "acquire",
+                "ready"
+              ],
+              [
+                "acquire",
+                "ready"
+              ],
+              [
+                "acquire",
+                "ready"
+              ],
+              [
+                "acquire",
+                "route"
+              ],
+              [
+                "cancel",
+                "cmd"
+              ],
+              [
+                "cancel",
+                "log"
+              ],
+              [
+                "retain",
+                "req"
+              ]
+            ],
+            "variant": "Submit.NoBuffer",
+            "receipts": {
+              "req": {
+                "row": [
+                  0
+                ],
+                "head": 4294967295,
+                "next": 0
+              }
+            },
+            "actions": [
+              {
+                "action": "cancel",
+                "resource": "cmd"
+              },
+              {
+                "action": "cancel",
+                "resource": "log"
+              },
+              {
+                "action": "retain",
+                "resource": "req"
+              }
+            ],
+            "cursors": {
+              "cmd": {
+                "cursor": "tail",
+                "initial": 4294967295,
+                "final": 4294967295
+              },
+              "log": {
+                "cursor": "tail",
+                "initial": 4294967295,
+                "final": 4294967295
+              },
+              "req": {
+                "cursor": "head",
+                "initial": 4294967295,
+                "final": 4294967295
+              }
+            },
+            "observations": {
+              "ready": [
+                3,
+                3,
+                3,
+                2147483648
+              ],
+              "route": [
+                0
+              ]
+            },
+            "acquire_order": [
+              "ready",
+              "ready",
+              "ready",
+              "ready",
+              "route"
+            ]
+          },
+          "changed": [
+            "acquire_order",
+            "events",
+            "observations"
+          ],
+          "recheck": {
+            "logic": "QF_BV",
+            "condition": 14,
+            "cause": "false",
+            "bytes": 18450,
+            "queries": 1,
+            "sha256": "b7800cc91186e440c96b41b328f05fe1dff1aaef6b9242b36e4eaa67df5ecf5e"
+          }
+        },
+        "rust": {
+          "input": [
+            {
+              "row": [
+                0
+              ],
+              "head": 4294967295,
+              "next": 0
+            },
+            {
+              "row": {
+                "frame": 0,
+                "surface": 0,
+                "target": 0
+              },
+              "tail": 4294967295,
+              "next": 0
+            },
+            {
+              "row": {
+                "frame": 0,
+                "buffer_id": 0,
+                "plane_id": 0
+              },
+              "tail": 4294967295,
+              "next": 0
+            },
+            {
+              "reads": [
+                3,
+                3,
+                2147483648,
+                3
+              ]
+            },
+            {
+              "reads": [
+                0
+              ]
+            },
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0
+            ]
+          ],
+          "original": {
+            "result": 1,
+            "slots": {
+              "cmd": {
+                "row": {
+                  "frame": 0,
+                  "surface": 0,
+                  "target": 0
+                },
+                "tail": 4294967295,
+                "next": 0
+              },
+              "log": {
+                "row": {
+                  "frame": 0,
+                  "buffer_id": 0,
+                  "plane_id": 0
+                },
+                "tail": 4294967295,
+                "next": 0
+              }
+            },
+            "events": [
+              [
+                "acquire",
+                "ready"
+              ],
+              [
+                "acquire",
+                "ready"
+              ],
+              [
+                "acquire",
+                "ready"
+              ],
+              [
+                "acquire",
+                "ready"
+              ],
+              [
+                "cancel",
+                "cmd"
+              ],
+              [
+                "cancel",
+                "log"
+              ],
+              [
+                "retain",
+                "req"
+              ]
+            ],
+            "variant": "Submit.NoBuffer",
+            "receipts": {
+              "req": {
+                "row": [
+                  0
+                ],
+                "head": 4294967295,
+                "next": 0
+              }
+            },
+            "actions": [
+              {
+                "action": "cancel",
+                "resource": "cmd"
+              },
+              {
+                "action": "cancel",
+                "resource": "log"
+              },
+              {
+                "action": "retain",
+                "resource": "req"
+              }
+            ],
+            "cursors": {
+              "cmd": {
+                "cursor": "tail",
+                "initial": 4294967295,
+                "final": 4294967295
+              },
+              "log": {
+                "cursor": "tail",
+                "initial": 4294967295,
+                "final": 4294967295
+              },
+              "req": {
+                "cursor": "head",
+                "initial": 4294967295,
+                "final": 4294967295
+              }
+            },
+            "observations": {
+              "ready": [
+                3,
+                3,
+                2147483648,
+                3
+              ],
+              "route": []
+            },
+            "acquire_order": [
+              "ready",
+              "ready",
+              "ready",
+              "ready"
+            ]
+          },
+          "mutant": {
+            "result": 1,
+            "slots": {
+              "cmd": {
+                "row": {
+                  "frame": 0,
+                  "surface": 0,
+                  "target": 0
+                },
+                "tail": 4294967295,
+                "next": 0
+              },
+              "log": {
+                "row": {
+                  "frame": 0,
+                  "buffer_id": 0,
+                  "plane_id": 0
+                },
+                "tail": 4294967295,
+                "next": 0
+              }
+            },
+            "events": [
+              [
+                "acquire",
+                "ready"
+              ],
+              [
+                "acquire",
+                "ready"
+              ],
+              [
+                "acquire",
+                "ready"
+              ],
+              [
+                "acquire",
+                "ready"
+              ],
+              [
+                "acquire",
+                "route"
+              ],
+              [
+                "cancel",
+                "cmd"
+              ],
+              [
+                "cancel",
+                "log"
+              ],
+              [
+                "retain",
+                "req"
+              ]
+            ],
+            "variant": "Submit.NoBuffer",
+            "receipts": {
+              "req": {
+                "row": [
+                  0
+                ],
+                "head": 4294967295,
+                "next": 0
+              }
+            },
+            "actions": [
+              {
+                "action": "cancel",
+                "resource": "cmd"
+              },
+              {
+                "action": "cancel",
+                "resource": "log"
+              },
+              {
+                "action": "retain",
+                "resource": "req"
+              }
+            ],
+            "cursors": {
+              "cmd": {
+                "cursor": "tail",
+                "initial": 4294967295,
+                "final": 4294967295
+              },
+              "log": {
+                "cursor": "tail",
+                "initial": 4294967295,
+                "final": 4294967295
+              },
+              "req": {
+                "cursor": "head",
+                "initial": 4294967295,
+                "final": 4294967295
+              }
+            },
+            "observations": {
+              "ready": [
+                3,
+                3,
+                2147483648,
+                3
+              ],
+              "route": [
+                0
+              ]
+            },
+            "acquire_order": [
+              "ready",
+              "ready",
+              "ready",
+              "ready",
+              "route"
+            ]
+          },
+          "changed": [
+            "acquire_order",
+            "events",
+            "observations"
+          ],
+          "recheck": {
+            "logic": "QF_BV",
+            "condition": 14,
+            "cause": "false",
+            "bytes": 18450,
+            "queries": 1,
+            "sha256": "9a3e634b4016eb2c1e0b087960903a8e3c42fa103c973e08d96c4c23e83dd3c1"
+          }
+        }
+      },
+      "elapsed_ns": 4494220206
+    }
+  ],
+  "files": [
+    {
+      "name": "FrameGateHistory.aid",
+      "first_line": 1,
+      "last_line": 75,
+      "sha256": "6b2f96de1523bf5bd21b354277700d50933eaa2aa55ce02a36aa5694c43326ba"
+    }
+  ]
+}
