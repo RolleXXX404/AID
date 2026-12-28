@@ -25,6 +25,14 @@ from verification.native import native_target
 REVISION = '029271e23f08f4e0363bcae946bce5f2f9e3bf10'
 CONTRACTS = {
     'ipc': {'ipc_extra': (64, [('int', 64, 1)])},
+    'queue': {
+        'sq_space': (32, [('signal', 32, 1), ('int', 32, 1), ('int', 32, 1)]),
+        'cq_space': (32, [('signal', 32, 1), ('int', 32, 1), ('int', 32, 1)]),
+        'sq_offset': (32, [('int', 32, 1)] * 2),
+        'cq_offset': (32, [('int', 32, 1)] * 2),
+        'need_wakeup': (32, [('signal', 32, 1)]),
+        'post_completion': (32, [('slot', 64, 4), ('view', 64, 4)]),
+    },
     'wire/msg_info': {
         'ipc_extra': (64, [('int', 64, 1)]),
         'ipc_encode': (64, [('int', 64, 1)] * 5),
@@ -95,7 +103,7 @@ def cargo_env():
     return env
 
 
-def compare_host(core: Path, work: Path, *, rust=False):
+def compare_host(core: Path, work: Path, *, rust=False, queue_repeat=1):
     target = native_target()
     env = cargo_env()
     subprocess.run(['cargo', 'build', '--offline', '--locked', '--release', '-p', 'aid-abi'],
@@ -104,7 +112,8 @@ def compare_host(core: Path, work: Path, *, rust=False):
 
     def link(program, opt, module, *other_objects):
         binary = work / program
-        rust_env = dict(env, AID_MODULE_DECLS=str(module.with_suffix('.rs').resolve()))
+        rust_env = dict(env, AID_MODULE_DECLS=str(module.with_suffix('.rs').resolve()),
+                        AID_RING_DECLS=str((work / 'ring.rs').resolve()))
         subprocess.run(['rustc', '--edition=2024', HERE / 'core' / (program + '.rs'),
                         '--extern', f'aid_abi={abi}', '-Cpanic=abort', f'-Copt-level={opt}',
                         *(f'-Clink-arg={obj}' for obj in (module, *other_objects)), '-o', binary],
@@ -124,6 +133,12 @@ def compare_host(core: Path, work: Path, *, rust=False):
                             '-o', 'caller'], cwd=work, env=env, check=True, timeout=90)
             subprocess.run([work / 'caller'], cwd=work, check=True, timeout=30)
             print('PASS Rust caller from docs/abi.md', flush=True)
+            queue = build_object(work, 'queue', target, opt, binding='rust', rust=rust)
+            queue_test = link('queue', opt, queue, ring)
+            for attempt in range(queue_repeat):
+                if queue_repeat > 1:
+                    print(f'SQ/CQ repetition {attempt + 1}/{queue_repeat}', flush=True)
+                subprocess.run([queue_test], check=True, cwd=work, timeout=100)
             wire = build_object(work, 'wire/msg_info', target, opt, binding='rust', rust=rust)
             subprocess.run([link('wire', opt, wire)], check=True, cwd=work, timeout=60)
             continue
@@ -138,16 +153,20 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('repository', type=Path, help='local Git checkout containing ' + REVISION)
     parser.add_argument('--rust', action='store_true', help='use the checked Rust front end')
+    parser.add_argument('--queue-repeat', type=int, default=1,
+                        help='repeat the SQ/CQ test per optimization level')
     parser.add_argument('--qemu', action='store_true', help='also run the AArch64 EL0 matrix')
     parser.add_argument('--uefi', action='store_true', help='also boot the 12-vCPU A2 UEFI/ACPI profile')
     parser.add_argument('--smp', type=int, nargs='+', choices=MATRIX, help='select QEMU vCPU counts')
     args = parser.parse_args()
     if args.smp and not args.qemu:
         parser.error('--smp requires --qemu')
+    if args.queue_repeat < 1:
+        parser.error('--queue-repeat must be positive')
     with tempfile.TemporaryDirectory(prefix='aid-abi-') as tmp:
         work = Path(tmp)
         core = snapshot(args.repository, work)
-        compare_host(core, work, rust=args.rust)
+        compare_host(core, work, rust=args.rust, queue_repeat=args.queue_repeat)
         if args.qemu or args.uefi:
             obj = build_object(work, 'ipc', 'aarch64', 2, rust=args.rust)
             cpus = (args.smp or MATRIX) if args.qemu else ()

@@ -1,0 +1,75 @@
+aid-core 029271e23f08f4e0363bcae946bce5f2f9e3bf10 (Git archive)
+   Compiling aid-abi v0.1.0 (<temp>/aid-core/abi)
+    Finished `release` profile [optimized + debuginfo] target(s) in 2.95s
+aarch64 Linux O0
+PASS MsgInfo::decode_extended: 262144 calls [120, 30720, 231304]
+PASS ring::bytes=531 Sqe::to_words=216 cancelled=108
+PASS Rust caller from docs/abi.md
+SQ/CQ repetition 1/10
+PASS SQ/CQ: 9 capacities, cancellation, wrap, backpressure, wakeup recheck
+PASS SQ/CQ: 30000 ordered round trips, capacities 1/8/256, two threads
+SQ/CQ repetition 2/10
+PASS SQ/CQ: 9 capacities, cancellation, wrap, backpressure, wakeup recheck
+PASS SQ/CQ: 30000 ordered round trips, capacities 1/8/256, two threads
+SQ/CQ repetition 3/10
+PASS SQ/CQ: 9 capacities, cancellation, wrap, backpressure, wakeup recheck
+PASS SQ/CQ: 30000 ordered round trips, capacities 1/8/256, two threads
+SQ/CQ repetition 4/10
+PASS SQ/CQ: 9 capacities, cancellation, wrap, backpressure, wakeup recheck
+PASS SQ/CQ: 30000 ordered round trips, capacities 1/8/256, two threads
+SQ/CQ repetition 5/10
+PASS SQ/CQ: 9 capacities, cancellation, wrap, backpressure, wakeup recheck
+PASS SQ/CQ: 30000 ordered round trips, capacities 1/8/256, two threads
+SQ/CQ repetition 6/10
+PASS SQ/CQ: 9 capacities, cancellation, wrap, backpressure, wakeup recheck
+PASS SQ/CQ: 30000 ordered round trips, capacities 1/8/256, two threads
+SQ/CQ repetition 7/10
+PASS SQ/CQ: 9 capacities, cancellation, wrap, backpressure, wakeup recheck
+PASS SQ/CQ: 30000 ordered round trips, capacities 1/8/256, two threads
+SQ/CQ repetition 8/10
+PASS SQ/CQ: 9 capacities, cancellation, wrap, backpressure, wakeup recheck
+PASS SQ/CQ: 30000 ordered round trips, capacities 1/8/256, two threads
+SQ/CQ repetition 9/10
+PASS SQ/CQ: 9 capacities, cancellation, wrap, backpressure, wakeup recheck
+PASS SQ/CQ: 30000 ordered round trips, capacities 1/8/256, two threads
+SQ/CQ repetition 10/10
+PASS SQ/CQ: 9 capacities, cancellation, wrap, backpressure, wakeup recheck
+PASS SQ/CQ: 30000 ordered round trips, capacities 1/8/256, two threads
+PASS wire MsgInfo: 262144 decode, 132106 encode (30840 valid)
+aarch64 Linux O2
+PASS MsgInfo::decode_extended: 262144 calls [120, 30720, 231304]
+PASS ring::bytes=531 Sqe::to_words=216 cancelled=108
+PASS Rust caller from docs/abi.md
+SQ/CQ repetition 1/10
+PASS SQ/CQ: 9 capacities, cancellation, wrap, backpressure, wakeup recheck
+PASS SQ/CQ: 30000 ordered round trips, capacities 1/8/256, two threads
+SQ/CQ repetition 2/10
+PASS SQ/CQ: 9 capacities, cancellation, wrap, backpressure, wakeup recheck
+PASS SQ/CQ: 30000 ordered round trips, capacities 1/8/256, two threads
+SQ/CQ repetition 3/10
+PASS SQ/CQ: 9 capacities, cancellation, wrap, backpressure, wakeup recheck
+PASS SQ/CQ: 30000 ordered round trips, capacities 1/8/256, two threads
+SQ/CQ repetition 4/10
+PASS SQ/CQ: 9 capacities, cancellation, wrap, backpressure, wakeup recheck
+PASS SQ/CQ: 30000 ordered round trips, capacities 1/8/256, two threads
+SQ/CQ repetition 5/10
+PASS SQ/CQ: 9 capacities, cancellation, wrap, backpressure, wakeup recheck
+PASS SQ/CQ: 30000 ordered round trips, capacities 1/8/256, two threads
+SQ/CQ repetition 6/10
+PASS SQ/CQ: 9 capacities, cancellation, wrap, backpressure, wakeup recheck
+PASS SQ/CQ: 30000 ordered round trips, capacities 1/8/256, two threads
+SQ/CQ repetition 7/10
+PASS SQ/CQ: 9 capacities, cancellation, wrap, backpressure, wakeup recheck
+PASS SQ/CQ: 30000 ordered round trips, capacities 1/8/256, two threads
+SQ/CQ repetition 8/10
+PASS SQ/CQ: 9 capacities, cancellation, wrap, backpressure, wakeup recheck
+PASS SQ/CQ: 30000 ordered round trips, capacities 1/8/256, two threads
+SQ/CQ repetition 9/10
+PASS SQ/CQ: 9 capacities, cancellation, wrap, backpressure, wakeup recheck
+PASS SQ/CQ: 30000 ordered round trips, capacities 1/8/256, two threads
+SQ/CQ repetition 10/10
+PASS SQ/CQ: 9 capacities, cancellation, wrap, backpressure, wakeup recheck
+PASS SQ/CQ: 30000 ordered round trips, capacities 1/8/256, two threads
+PASS wire MsgInfo: 262144 decode, 132106 encode (30840 valid)
+aarch64 Linux O2 (negative control)
+PASS negative control: IPC mismatch x8=0x0000000000400000 Rust=0x0000000000000000 AID=0xffffffffffffffff

@@ -33,6 +33,12 @@ extern uint32_t distance(const signal32 *, uint32_t);
 extern uint64_t byte_count(uint64_t, uint64_t);
 extern uint32_t post_signal(uint64_t *, signal32 *, uint32_t, uint64_t, uint64_t, uint64_t);
 extern uint64_t ring_bytes(uint64_t);
+extern uint32_t sq_space(const signal32 *, uint32_t, uint32_t);
+extern uint32_t cq_space(const signal32 *, uint32_t, uint32_t);
+extern uint32_t sq_offset(uint32_t, uint32_t);
+extern uint32_t cq_offset(uint32_t, uint32_t);
+extern uint32_t need_wakeup(const signal32 *);
+extern uint32_t post_completion(uint64_t *, signal32 *, uint32_t, const uint64_t *);
 
 #define LEN(a) (sizeof(a) / sizeof((a)[0]))
 
@@ -135,6 +141,46 @@ static void test_row(void) {
            published, cancelled);
 }
 
+static void test_queue(void) {
+    unsigned valid = 0, positions = 0;
+    for (uint32_t n = 0; n <= 512; ++n) {
+        signal32 head = 0;
+        if (n == 0 || n > 256 || (n & (n - 1)) != 0) {
+            CHECK(sq_space(&head, 0, n) == 0 && cq_space(&head, 0, n) == 0);
+            CHECK(sq_offset(0, n) == 0 && cq_offset(0, n) == 0);
+            continue;
+        }
+        ++valid;
+        for (uint32_t i = 0; i <= 2 * n + 1; ++i) {
+            uint32_t ticket = UINT32_MAX - n + i;
+            CHECK(sq_offset(ticket, n) == 64 + (ticket % n) * 64);
+            CHECK(cq_offset(ticket, n) == 64 + n * 64 + (ticket % (2 * n)) * 32);
+            atomic_store(&head, UINT32_MAX - n);
+            CHECK(sq_space(&head, ticket, n) == (i <= n ? n - i : 0));
+            CHECK(cq_space(&head, ticket, n) == (i <= 2 * n ? 2 * n - i : 0));
+            ++positions;
+        }
+        atomic_store(&head, 1);
+        CHECK(!sq_space(&head, 0, n) && !cq_space(&head, 0, n));
+    }
+    CHECK(valid == 9 && positions == 1040);
+    for (size_t i = 0; i < LEN(edges); ++i) {
+        signal32 flags = (uint32_t)edges[i];
+        atomic_thread_fence(memory_order_seq_cst);
+        CHECK(need_wakeup(&flags) == (edges[i] & 1));
+        uint64_t before[12], rows[12];
+        for (size_t j = 0; j < LEN(rows); ++j) rows[j] = before[j] = edges[i] + j;
+        uint64_t words[] = {edges[i], ~edges[i], 11, 42};
+        signal32 tail = UINT32_MAX;
+        CHECK(post_completion(&rows[4], &tail, 0, words) == 0);
+        CHECK(atomic_load_explicit(&tail, memory_order_acquire) == 0);
+        memcpy(before + 4, words, sizeof words);
+        CHECK(memcmp(before, rows, sizeof rows) == 0);
+    }
+    REPORT("  PASS queue: %u capacities, %u ticket positions, %zu completions\n",
+           valid, positions, LEN(edges));
+}
+
 #ifndef AID_FREESTANDING
 /* The reader acknowledges each observed message before the producer reuses the row.
    The counter wraps once. A process timeout is enforced by native.py. */
@@ -178,6 +224,7 @@ int main(void) {
     test_ipc();
     test_scalars();
     test_row();
+    test_queue();
 #ifndef AID_FREESTANDING
     test_handoff();
 #endif

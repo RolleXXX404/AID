@@ -1,0 +1,51 @@
+// AID Rings v2. One producer on each side. The adapter owns the reservation.
+// Invalid capacities and inconsistent counters give no space, never a free slot.
+proc sq_space(head: signal<u32>, tail: u32, n: u32) -> u32 uses [acquire(head)] {
+    guard n >= 1 else { return 0; }
+    guard n <= 256 else { return 0; }
+    guard (n & (n - 1)) == 0 else { return 0; }
+    let used = tail -% acquire(head);
+    let room = sub_checked(n, used) else { return 0; }
+    return room;
+}
+
+proc cq_space(head: signal<u32>, tail: u32, n: u32) -> u32 uses [acquire(head)] {
+    guard n >= 1 else { return 0; }
+    guard n <= 256 else { return 0; }
+    guard (n & (n - 1)) == 0 else { return 0; }
+    let used = tail -% acquire(head);
+    let room = sub_checked(2 * n, used) else { return 0; }
+    return room;
+}
+
+// Physical byte offsets from the header. Offset 0 signals invalid capacity.
+proc sq_offset(ticket: u32, n: u32) -> u32 uses [] {
+    guard n >= 1 else { return 0; }
+    guard n <= 256 else { return 0; }
+    guard (n & (n - 1)) == 0 else { return 0; }
+    return 64 + (ticket & (n - 1)) * 64;
+}
+
+proc cq_offset(ticket: u32, n: u32) -> u32 uses [] {
+    guard n >= 1 else { return 0; }
+    guard n <= 256 else { return 0; }
+    guard (n & (n - 1)) == 0 else { return 0; }
+    return 64 + n * 64 + (ticket & (2 * n - 1)) * 32;
+}
+
+// Precondition in polling mode: the adapter has issued a SeqCst fence
+// after publication. This read does not by itself wake a sleeping consumer.
+proc need_wakeup(flags: signal<u32>) -> u32 uses [acquire(flags)] {
+    return acquire(flags) & 1;
+}
+
+// Mirror-side test only. The caller has reserved one free completion row.
+// 'words' is an independent snapshot encoded by aid_abi::ring::Cqe::to_words.
+proc post_completion(q: slot<u64, 4>, words: view<u64, 4>)
+    -> u32 uses [publish(q) on 0, read(words)] {
+    stage q[0] = words[0];
+    stage q[1] = words[1];
+    stage q[2] = words[2];
+    stage q[3] = words[3];
+    publish q -> 0;
+}

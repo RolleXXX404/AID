@@ -15,7 +15,7 @@ TARGETS = ('aarch64', 'riscv64', 'x86_64', 'wasm32')
 def corpus():
     from test_core import CASES
 
-    for name in ('ipc', 'memory', 'ring', 'wire/msg_info'):
+    for name in ('ipc', 'memory', 'ring', 'wire/msg_info', 'queue'):
         source = (ROOT / 'examples' / f'{name}.aid').read_text(encoding='utf-8')
         for target in TARGETS:
             yield name, target, source, []
