@@ -82,6 +82,19 @@ python3 -B aidc.py replay frame-run/FrameGate.json --case buffer --rust
 
 Стандартный прогон включает проверки `before` и небольшие контроли семантического сравнения. Полный перебор изменений, воспроизведение всех четырнадцати случаев и измерение времени запускаются отдельно. Файлы мутаций содержат исходный код.
 
+## Составные протоколы
+
+Локальная копия `../aid-core-current` должна содержать коммит `23f58dc7bab433789ab8364e723eaa1bc5b9d025`. Стенд использует только чтение закреплённого Git-объекта. Для базовых испытаний ниже оставьте прежний каталог `../aid-core`.
+
+```bash
+python3 -B verification/research/test_ipc_model.py -v
+python3 -B verification/research/ipc_model.py ../aid-core-current --rust --depth 32 -o ipc-run.json
+python3 -B verification/research/ipc_model.py ../aid-core-current --rust \
+    --replay ipc-run.json --show shared-notify
+```
+
+[Правила модели](ipc-model.md) включают два положительных сценария и шесть обязательных отказов. Проверка не входит в стандартную сборку. При исчерпании бюджета возвращается код 2.
+
 ## Полная проверка
 
 [Подготовьте клон AID Core и инструменты](aid-core.md#подготовка). Если Rust установлен с помощью rustup, цели добавляются так

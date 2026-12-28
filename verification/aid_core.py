@@ -24,6 +24,7 @@ from verification.live import prepare
 from verification.native import native_target
 
 REVISION = '029271e23f08f4e0363bcae946bce5f2f9e3bf10'
+NOTIFICATION_REVISION = '23f58dc7bab433789ab8364e723eaa1bc5b9d025'
 CONTRACTS = {
     'access8': {
         name: (32, [('signal', 32, 1), ('int', 32, 1)])
@@ -65,22 +66,24 @@ CONTRACTS['systems/ack'] = CONTRACTS['completion']
 CONTRACTS['systems/observe'] = {'observe_cq': CONTRACTS['memory']['distance']}
 
 
-def snapshot(repository: Path, work: Path) -> Path:
+def snapshot(repository: Path, work: Path, *, revision: str = REVISION) -> Path:
     """Only materialize the pinned Git object. Never edit or build in the caller's checkout."""
+    if revision not in (REVISION, NOTIFICATION_REVISION):
+        raise ValueError('unsupported local aid-core revision')
     core = work / 'aid-core'
     core.mkdir()
     archive = work / 'source.tar'
     git = ['git', '--no-replace-objects', '-C', repository.resolve()]
-    env = dict(os.environ, GIT_NO_LAZY_FETCH='1', GIT_TERMINAL_PROMPT='0')
+    env = dict(os.environ, GIT_ALLOW_PROTOCOL='file', GIT_NO_LAZY_FETCH='1', GIT_TERMINAL_PROMPT='0')
     try:
-        subprocess.run([*git, 'archive', '--format=tar', f'--output={archive.resolve()}', REVISION],
+        subprocess.run([*git, 'archive', '--format=tar', f'--output={archive.resolve()}', revision],
                        env=env, check=True, timeout=90)
     except subprocess.CalledProcessError:
-        raise SystemExit(f'Cannot export aid-core {REVISION} from {repository}. '
+        raise SystemExit(f'Cannot export aid-core {revision} from {repository}. '
                          'Check the repository path and fetch the pinned commit.') from None
     subprocess.run(['tar', '-xf', archive, '-C', core], check=True, timeout=90)
     archive.unlink()
-    print(f'aid-core {REVISION} (Git archive)', flush=True)
+    print(f'aid-core {revision} (Git archive)', flush=True)
     return core
 
 
