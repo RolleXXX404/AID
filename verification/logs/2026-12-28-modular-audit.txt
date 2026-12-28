@@ -1,0 +1,134 @@
+UTC 2026-12-28T21:54:16Z
+AID Language 4926369ea0d935e43d3ea458a87fdad3fca15857, clean local clone
+$ git diff --check 9dac222..HEAD
+$ cargo fmt --all -- --check
+$ rustfmt --edition 2024 --check verification/core/build.rs verification/core/live.rs
+$ cargo clippy --offline --locked --all-targets -- -D warnings
+    Checking aidc v0.1.0 (<project>)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 6.41s
+$ cargo build --offline --locked --example check_corpus
+   Compiling aidc v0.1.0 (<project>)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 22.36s
+$ cargo build --offline --locked --release --example check_corpus --bin aidc-rs
+   Compiling aidc v0.1.0 (<project>)
+    Finished `release` profile [optimized] target(s) in 26.96s
+$ python3 -B verification/retry_sizes.py --rust
+LLVM 19.1.7, function bytes, same inputs, 35c69d31c15126c527a4a8f770fb1ba9aedd827f -> local
+aarch64 O1 try_offer 80 -> 56 (-24)
+aarch64 O1 attempts 60 -> 56 (-4)
+aarch64 O2 try_offer 56 -> 56 (+0)
+aarch64 O2 attempts 60 -> 56 (-4)
+aarch64 O3 try_offer 56 -> 56 (+0)
+aarch64 O3 attempts 60 -> 56 (-4)
+aarch64 O1 observe_cq 108 -> 72 (-36)
+aarch64 O2 observe_cq 88 -> 72 (-16)
+aarch64 O3 observe_cq 88 -> 72 (-16)
+aarch64 O0 post_notify 220 -> 216 (-4)
+aarch64 O1 post_notify 80 -> 80 (+0)
+aarch64 O2 post_notify 80 -> 80 (+0)
+aarch64 O3 post_notify 80 -> 80 (+0)
+riscv64 O1 try_offer 92 -> 76 (-16)
+riscv64 O1 attempts 88 -> 48 (-40)
+riscv64 O2 try_offer 76 -> 76 (+0)
+riscv64 O2 attempts 84 -> 48 (-36)
+riscv64 O3 try_offer 76 -> 76 (+0)
+riscv64 O3 attempts 84 -> 48 (-36)
+riscv64 O1 observe_cq 108 -> 84 (-24)
+riscv64 O2 observe_cq 116 -> 84 (-32)
+riscv64 O3 observe_cq 116 -> 84 (-32)
+riscv64 O0 post_notify 228 -> 224 (-4)
+riscv64 O1 post_notify 96 -> 96 (+0)
+riscv64 O2 post_notify 96 -> 96 (+0)
+riscv64 O3 post_notify 96 -> 96 (+0)
+x86_64 O1 try_offer 52 -> 38 (-14)
+x86_64 O1 attempts 46 -> 37 (-9)
+x86_64 O2 try_offer 38 -> 38 (+0)
+x86_64 O2 attempts 46 -> 37 (-9)
+x86_64 O3 try_offer 38 -> 38 (+0)
+x86_64 O3 attempts 46 -> 37 (-9)
+x86_64 O1 observe_cq 67 -> 39 (-28)
+x86_64 O2 observe_cq 58 -> 39 (-19)
+x86_64 O3 observe_cq 58 -> 39 (-19)
+x86_64 O0 post_notify 206 -> 204 (-2)
+x86_64 O1 post_notify 81 -> 81 (+0)
+x86_64 O2 post_notify 81 -> 81 (+0)
+x86_64 O3 post_notify 81 -> 81 (+0)
+$ python3 -B verification/compat.py
+PASS proc self-call still rejected: E02 -> E78
+PASS vs 37dcc98: 3445 cases, 2257 accepted, 1188 rejected, 4 wire IR changes, identical O1-O3 objects
+$ python3 -B verification/record_edges.py --rust --cross
+PASS host aarch64 u32 first: 66 clauses, O0..O3, 64 calls, 512 bytes each
+PASS host aarch64 u64 first: 66 clauses, O0..O3, 64 calls, 512 bytes each
+PASS QEMU aarch64 u32 first: 66 clauses, O0..O3, 64 calls, 512 bytes each
+PASS QEMU aarch64 u64 first: 66 clauses, O0..O3, 64 calls, 512 bytes each
+PASS QEMU riscv64 u32 first: 66 clauses, O0..O3, 64 calls, 512 bytes each
+PASS QEMU riscv64 u64 first: 66 clauses, O0..O3, 64 calls, 512 bytes each
+PASS QEMU x86_64 u32 first: 66 clauses, O0..O3, 64 calls, 512 bytes each
+PASS QEMU x86_64 u64 first: 66 clauses, O0..O3, 64 calls, 512 bytes each
+$ python3 -B verification/record_layouts.py --rust --cross
+PASS layouts {'layouts': 530, 'fields': 4478, 'padding_bytes': 3720} checks {'OK': 530, 'E32': 530, 'E38': 530, 'E35': 530, 'E55': 530}
+PASS debug: 2650 cases, 530 identical IR, 2120 identical codes and positions (4 error codes)
+PASS release: 2650 cases, 530 identical IR, 2120 identical codes and positions (4 error codes)
+PASS host C11 structure assertions
+PASS aarch64 C11 structure assertions
+PASS riscv64 C11 structure assertions
+PASS x86_64 C11 structure assertions
+PASS host Rust repr(C) offset_of, size_of and align_of
+$ python3 -B verification/reproducible.py --protocol
+PASS bounds.aid aarch64 O2: 13 identical files in both builds
+PASS cq.aid aarch64 O2: 13 identical files in both builds
+PASS fanout.aid aarch64 O2: 13 identical files in both builds
+PASS relay.aid aarch64 O2: 13 identical files in both builds
+PASS sq.aid aarch64 O2: 13 identical files in both builds
+PASS submission.aid aarch64 O2: 13 identical files in both builds
+PASS ack.aid aarch64 O2: 13 identical files in both builds
+PASS observe.aid aarch64 O2: 14 identical files in both builds
+PASS retry.aid aarch64 O2: 14 identical files in both builds
+PASS bounds.aid riscv64 O2: 13 identical files in both builds
+PASS cq.aid riscv64 O2: 13 identical files in both builds
+PASS fanout.aid riscv64 O2: 13 identical files in both builds
+PASS relay.aid riscv64 O2: 13 identical files in both builds
+PASS sq.aid riscv64 O2: 13 identical files in both builds
+PASS submission.aid riscv64 O2: 13 identical files in both builds
+PASS ack.aid riscv64 O2: 13 identical files in both builds
+PASS observe.aid riscv64 O2: 14 identical files in both builds
+PASS retry.aid riscv64 O2: 14 identical files in both builds
+PASS bounds.aid x86_64 O2: 13 identical files in both builds
+PASS cq.aid x86_64 O2: 13 identical files in both builds
+PASS fanout.aid x86_64 O2: 13 identical files in both builds
+PASS relay.aid x86_64 O2: 13 identical files in both builds
+PASS sq.aid x86_64 O2: 13 identical files in both builds
+PASS submission.aid x86_64 O2: 13 identical files in both builds
+PASS ack.aid x86_64 O2: 13 identical files in both builds
+PASS observe.aid x86_64 O2: 14 identical files in both builds
+PASS retry.aid x86_64 O2: 14 identical files in both builds
+PASS bounds.aid wasm32 O2: 10 identical files in both builds
+PASS protocol_wasm.aid wasm32 O2: 10 identical files in both builds
+$ python3 -B verification/audit_matrix.py
+PASS aarch64: 76 ELF objects, definition and imports agree with GNU nm
+PASS riscv64: 76 ELF objects, definition and imports agree with GNU nm
+PASS x86_64: 76 ELF objects, definition and imports agree with GNU nm
+$ python3 -B verification/target_order.py
+PASS mixed targets: seed=11 workers=3 bundles=804
+PASS mixed targets: seed=12 workers=1 bundles=804
+PASS mixed targets: seed=13 workers=3 bundles=804
+PASS mixed targets: seed=14 workers=1 bundles=804
+PASS mixed targets: seed=15 workers=3 bundles=804
+PASS mixed targets: seed=16 workers=1 bundles=804
+$ python3 -B verification/observations.py --rust --mutations
+PASS retry legacy fixture: 6 cases, {'OK': 1, 'E30': 1, 'E33': 1, 'E35': 1, 'E72': 2}
+PASS debug: 6 cases, 1 identical IR, 5 identical codes and positions (4 error codes)
+PASS release: 6 cases, 1 identical IR, 5 identical codes and positions (4 error codes)
+PASS retry observations: 140 cases, {'OK': 54, 'E72': 54, 'E71': 10, 'E76': 1, 'E70': 11, 'E75': 2, 'E02': 4, 'E03': 4}
+PASS debug: 140 cases, 54 identical IR, 86 identical codes and positions (7 error codes)
+PASS release: 140 cases, 54 identical IR, 86 identical codes and positions (7 error codes)
+PASS Python observations: replayed E72 ready=[0] and a,b,a, checked absent index, full u64 and E76 call prefix
+PASS Rust observations: replayed E72 ready=[0] and a,b,a, checked absent index, full u64 and E76 call prefix
+PASS observations: 74 claims replayed in 2 encodings, including a 256-attempt history
+PASS observations aarch64: 10 interfaces unchanged, 40 identical IR, assembly and ELF pairs with and without ensures
+PASS observations riscv64: 10 interfaces unchanged, 40 identical IR, assembly and ELF pairs with and without ensures
+PASS observations x86_64: 10 interfaces unchanged, 40 identical IR, assembly and ELF pairs with and without ensures
+PASS retry token mutations: 6323 cases from 12 sources
+PASS debug: 6323 cases, 71 identical IR, 6252 identical codes and positions (29 error codes)
+PASS release: 6323 cases, 71 identical IR, 6252 identical codes and positions (29 error codes)
+UTC 2026-12-28T22:09:01Z, exit 0

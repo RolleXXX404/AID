@@ -1,0 +1,112 @@
+UTC 2026-12-28T22:02:40Z
+AID Language 4926369ea0d935e43d3ea458a87fdad3fca15857, clean local clone
+$ rustc --version
+rustc 1.88.0 (6b00bc388 2025-06-23)
+$ cargo test --offline --locked
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 38 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.19s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+$ cargo build --offline --locked --example check_corpus
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.31s
+$ cargo build --offline --locked --release --example check_corpus --bin aidc-rs
+   Compiling aidc v0.1.0 (<project>)
+    Finished `release` profile [optimized] target(s) in 37.19s
+Rust solver: no z3 binary in PATH, Python adapter with libz3.so.4
+$ python3 -B verification/retry_contracts.py --rust
+PASS retry edges: 81 cases, {'OK': 40, 'E16': 7, 'E24': 15, 'E34': 1, 'E91': 16, 'E94': 1, 'E13': 1}
+PASS debug: 81 cases, 40 identical IR, 41 identical codes and positions (6 error codes)
+PASS release: 81 cases, 40 identical IR, 41 identical codes and positions (6 error codes)
+PASS retry bit masks: 192 cases, {'OK': 8, 'E24': 184}
+PASS debug: 192 cases, 8 identical IR, 184 identical codes and positions (1 error codes)
+PASS release: 192 cases, 8 identical IR, 184 identical codes and positions (1 error codes)
+$ python3 -B verification/observations.py --rust
+PASS retry legacy fixture: 6 cases, {'OK': 1, 'E30': 1, 'E33': 1, 'E35': 1, 'E72': 2}
+PASS debug: 6 cases, 1 identical IR, 5 identical codes and positions (4 error codes)
+PASS release: 6 cases, 1 identical IR, 5 identical codes and positions (4 error codes)
+PASS retry observations: 140 cases, {'OK': 54, 'E72': 54, 'E71': 10, 'E76': 1, 'E70': 11, 'E75': 2, 'E02': 4, 'E03': 4}
+PASS debug: 140 cases, 54 identical IR, 86 identical codes and positions (7 error codes)
+PASS release: 140 cases, 54 identical IR, 86 identical codes and positions (7 error codes)
+PASS Python observations: replayed E72 ready=[0] and a,b,a, checked absent index, full u64 and E76 call prefix
+PASS Rust observations: replayed E72 ready=[0] and a,b,a, checked absent index, full u64 and E76 call prefix
+PASS observations: 74 claims replayed in 2 encodings, including a 256-attempt history
+PASS observations aarch64: 10 interfaces unchanged, 40 identical IR, assembly and ELF pairs with and without ensures
+PASS observations riscv64: 10 interfaces unchanged, 40 identical IR, assembly and ELF pairs with and without ensures
+PASS observations x86_64: 10 interfaces unchanged, 40 identical IR, assembly and ELF pairs with and without ensures
+$ python3 -B verification/system_contracts.py --rust
+PASS system programs: 412 cases, {'OK': 104, 'E76': 11, 'E16': 5, 'E75': 3, 'E72': 17, 'E77': 9, 'E78': 4, 'E13': 7, 'E12': 5, 'E70': 2, 'E71': 1, 'E55': 11, 'E79': 2, 'E80': 3, 'E83': 2, 'E82': 4, 'E11': 3, 'E81': 1, 'E32': 1, 'E35': 2, 'E38': 4, 'E24': 3, 'E37': 2, 'E02': 2, 'E91': 16, 'E93': 2, 'E92': 14, 'E10': 1, 'E31': 1, 'E30': 2, 'E86': 6, 'E85': 3, 'E87': 5, 'E84': 3, 'E89': 1, 'E21': 2, 'E95': 110, 'E94': 14, 'E96': 5, 'E97': 2, 'E98': 3, 'E61': 2, 'E99': 5, 'E36': 1, 'E33': 1, 'E58': 2, 'E57': 2, 'E56': 1}
+PASS debug: 412 cases, 104 identical IR, 308 identical codes and positions (47 error codes)
+PASS release: 412 cases, 104 identical IR, 308 identical codes and positions (47 error codes)
+PASS Rust multi-file source locations and protected dependencies
+PASS system proof replay accept_cqe: 7 claims, 0 call checks, 2 encodings
+PASS system proof replay make_span: 2 claims, 0 call checks, 2 encodings
+PASS system proof replay span_bytes: 2 claims, 0 call checks, 2 encodings
+PASS system proof replay successor: 1 claims, 0 call checks, 2 encodings
+PASS system proof replay next_pair: 3 claims, 2 call checks, 2 encodings
+PASS system proof replay bump_checked: 3 claims, 1 call checks, 2 encodings
+PASS system proof replay length: 2 claims, 0 call checks, 2 encodings
+PASS system proof replay append_one: 5 claims, 2 call checks, 2 encodings
+PASS system proof replay sum_prefix: 5 claims, 0 call checks, 2 encodings
+PASS system proof replay copy_words: 3 claims, 0 call checks, 2 encodings
+PASS system proof replay aidm_3_net_2_rx_5_scale: 2 claims, 0 call checks, 2 encodings
+PASS system proof replay aidm_3_net_2_rx_6_offset: 1 claims, 0 call checks, 2 encodings
+PASS system proof replay aidm_3_net_2_tx_6_offset: 1 claims, 0 call checks, 2 encodings
+PASS system proof replay ring_position: 3 claims, 0 call checks, 2 encodings
+PASS system proof replay aidm_4_ring_6_cursor_8_distance: 1 claims, 0 call checks, 2 encodings
+PASS system proof replay observe_cq: 9 claims, 0 call checks, 2 encodings
+PASS system proof replay advance: 6 claims, 0 call checks, 2 encodings
+PASS system proof replay relay_counter: 3 claims, 0 call checks, 2 encodings
+PASS system proof replay update_row: 3 claims, 0 call checks, 2 encodings
+PASS system proof replay try_offer: 6 claims, 0 call checks, 2 encodings
+PASS system proof replay attempts: 3 claims, 0 call checks, 2 encodings
+PASS system proof replay post_notify: 7 claims, 0 call checks, 2 encodings
+PASS system proof replay slot_number: 1 claims, 0 call checks, 2 encodings
+PASS system proof replay lane_or_first: 2 claims, 0 call checks, 2 encodings
+PASS system proof replay pick: 2 claims, 0 call checks, 2 encodings
+PASS system proof replay lane_index: 2 claims, 0 call checks, 2 encodings
+PASS system proof replay known_channel: 2 claims, 0 call checks, 2 encodings
+PASS system proof replay classify_word: 4 claims, 0 call checks, 2 encodings
+PASS system proof replay command: 3 claims, 0 call checks, 2 encodings
+$ python3 -B verification/postconditions.py --rust
+PASS --keep-going: five protocol errors and two counterexamples in 2 CLI(s)
+PASS contract corpus: 163 programs, 49 accepted, 160 clauses proved, 34 false, 14 undefined, 66 static errors
+PASS debug: 163 cases, 49 identical IR, 114 identical codes and positions (13 error codes)
+PASS release: 163 cases, 49 identical IR, 114 identical codes and positions (13 error codes)
+PASS Rust proof CLI: JSON witness, spelling, unchanged files and 5 solver failures
+Contract token mutations: 5922, including 79 E72
+PASS debug: 5922 cases, 47 identical IR, 5875 identical codes and positions (22 error codes)
+PASS release: 5922 cases, 47 identical IR, 5875 identical codes and positions (22 error codes)
+PASS proof replay clamp: 3 clauses, 2 encodings
+PASS proof replay accept_cqe: 7 clauses, 2 encodings
+PASS proof replay fanout: 9 clauses, 2 encodings
+PASS proof replay relay: 5 clauses, 2 encodings
+PASS proof replay post_notify: 7 clauses, 2 encodings
+$ python3 -B verification/retry_a64.py --rust
+PASS A64 O1 try_offer: 16 traces, 14 instructions, exact acquire count and releases
+PASS A64 O1 attempts mismatch: UNSAT (14 instructions)
+PASS A64 O1 sample result mismatch: UNSAT (16 instructions)
+PASS A64 O1 sample acquire count mismatch: UNSAT (16 instructions)
+PASS A64 O2 try_offer: 16 traces, 14 instructions, exact acquire count and releases
+PASS A64 O2 attempts mismatch: UNSAT (14 instructions)
+PASS A64 O2 sample result mismatch: UNSAT (16 instructions)
+PASS A64 O2 sample acquire count mismatch: UNSAT (16 instructions)
+PASS mutant A64 sample result: SAT s0=0x00000007 s1=0x00000005 s2=0x80000000 s3=0x00000001 actual=0x00000008 expected=0x00000006
+PASS mutant A64 sample acquire count: SAT s0=0x00000007 s1=0x00000000 s2=0x00000000 s3=0x00000000 actual=0x00000001 expected=0x00000002
+PASS mutant A64 attempts exhausted: SAT need=0x22f048d6 actual=0x00000004 expected=0x00000005
+PASS A64 try_offer: four altered control or memory operations rejected
+PASS A64 O3 try_offer: 16 traces, 14 instructions, exact acquire count and releases
+PASS A64 O3 attempts mismatch: UNSAT (14 instructions)
+PASS A64 O3 sample result mismatch: UNSAT (16 instructions)
+PASS A64 O3 sample acquire count mismatch: UNSAT (16 instructions)
+$ python3 -B verification/observe_a64.py --rust
+PASS observe_cq: replayed four rejected observer histories
+PASS A64 O1 observe_cq distance mismatch: UNSAT (18 instructions)
+PASS A64 O1 observe_cq acquire count mismatch: UNSAT (18 instructions)
+PASS A64 O2 observe_cq distance mismatch: UNSAT (18 instructions)
+PASS A64 O2 observe_cq acquire count mismatch: UNSAT (18 instructions)
+PASS mutant A64 observe_cq mov w9, #16: SAT head=0x00000000 tail0=0xfffffffd tail1=0x00000000 tail2=0xfffffffd tail3=0xfffffffd actual=0x00000010 expected=0x00000011
+PASS mutant A64 observe_cq b.eq #40: SAT head=0x00000000 tail0=0xffffffff tail1=0xffffffff tail2=0xffffffff tail3=0x00000000 actual=0x00000002 expected=0x00000001
+PASS A64 observe_cq: four altered loads or branches rejected
+PASS A64 O3 observe_cq distance mismatch: UNSAT (18 instructions)
+PASS A64 O3 observe_cq acquire count mismatch: UNSAT (18 instructions)
+UTC 2026-12-28T22:15:02Z, exit 0

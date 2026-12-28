@@ -118,7 +118,7 @@ python3 -B aidc.py explain E72
 
 ## На AID Core
 
-Клиент EL0 записывает [именованную строку SQ](examples/contracts/sq.aid) и подтверждает [ответ CQ](examples/contracts/cq.aid). Для этих двух процедур доказаны 14 постусловий. В [обычном режиме](verification/logs/2026-12-28-protocol-dynamic.txt) и [со специализацией](verification/logs/2026-12-28-protocol.md) все **31 074 заявки в каждом прогоне** получили ожидаемые ответы. Проверены девять ёмкостей кольца в шести локальных загрузках QEMU на AArch64. [Переход курсоров через ноль](docs/rollover.md) проверяется отдельно в одноразовой сборке.
+Клиент EL0 записывает [строку SQ](examples/systems/submission.aid) и подтверждает [ответ CQ](examples/systems/ack.aid). Для этих двух процедур доказаны 14 постусловий, ещё 9 для [опроса CQ](examples/systems/observe.aid). В [модульном режиме](verification/logs/2026-12-28-modular-live.txt) и [со специализацией](verification/logs/2026-12-28-modular.md) все **31 074 заявки в каждом прогоне** получили ожидаемые ответы. Проверены девять ёмкостей кольца в шести локальных загрузках QEMU на AArch64. [Переход курсоров через ноль](docs/rollover.md) проверяется отдельно в одноразовой сборке.
 
 ```bash
 python3 -B verify.py --portable
@@ -127,4 +127,4 @@ python3 -B verification/aid_core.py ../aid-core --live --modular --smp 1
 
 Для второй команды нужны [локальная копия AID Core и инструменты](docs/aid-core.md#подготовка). Флаг [`--modular`](docs/live.md#модульный-клиент) выбирает фиксированную раскладку, владение и проверенный опрос CQ при N = 8. Проект находится на стадии прототипа. Испытания на физической плате и DMA остаются открытыми.
 
-[Последний полный отчёт](verification/logs/2026-12-28-protocol.md) · [Методика SQ/CQ](docs/live.md) · [Все режимы проверки](docs/testing.md) · [Журнал результатов](TESTS.md) · [Знак проекта](docs/brand/)
+[Полный отчёт с AID Core](verification/logs/2026-12-28-modular.md) · [Методика SQ/CQ](docs/live.md) · [Все режимы проверки](docs/testing.md) · [Журнал результатов](TESTS.md) · [Знак проекта](docs/brand/)
