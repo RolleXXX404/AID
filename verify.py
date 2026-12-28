@@ -51,6 +51,7 @@ if __name__ == '__main__':
         if args.rust:
             step('verification/rust_frontend.py', timeout=900)
         step('verification/contracts.py', *frontend)
+        step('verification/publication.py', *frontend)
         step('verification/native.py', *frontend)
         step('verification/wasm.py')
         step('verification/objects.py')
