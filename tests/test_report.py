@@ -43,6 +43,11 @@ PASS: complete experiment
         self.assertIn('Последний этап — `модульные тесты Python`', text)
         self.assertNotIn('Подтверждённые загрузки', text)
 
+    def test_missing_git_does_not_assume_an_unversioned_directory(self):
+        text = render('PASS: portable checks', ['--portable'], TIME, 0, 0, (None, None, {}))
+        self.assertIn('неизвестной ревизией Git', text)
+        self.assertNotIn('вне Git', text)
+
     def test_untrusted_output_stays_in_code_block(self):
         text = render('```\n# example\n```', [], TIME, 0, 1, TOOLS)
         self.assertIn('````text\n```\n# example\n```\n````', text)

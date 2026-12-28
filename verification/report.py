@@ -59,7 +59,7 @@ def normalize(text, core):
 def render(log, args, start, duration, status, environment):
     revision, dirty, tools = environment
     result = 'успех' if status == 0 else 'ошибка'
-    revision = f'`{revision}`' if revision else 'вне Git'
+    revision = f'`{revision}`' if revision else 'с неизвестной ревизией Git'
     if dirty:
         revision += ' с локальными изменениями'
     lines = [

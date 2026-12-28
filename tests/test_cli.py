@@ -1,5 +1,6 @@
 """Public CLI and diagnostic regression tests. No LLVM library required."""
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -112,16 +113,25 @@ class CliTests(unittest.TestCase):
             self.assertEqual(json.loads(result.stderr)['code'], 'E32')
             self.assertEqual(out.read_text(), 'keep')
 
-    def test_reject_source_hard_link(self):
+    def test_reject_source_alias(self):
         with tempfile.TemporaryDirectory() as work:
             src = Path(work) / 'source.aid'
             other = Path(work) / 'output'
             src.write_text('proc f()->u32 uses[] {return 0;}')
-            other.hardlink_to(src)
-            result = invoke('raw', src, '-o', other)
-            self.assertEqual(result.returncode, 2)
-            self.assertIn('overwrite', result.stderr)
-            self.assertTrue(src.read_text().startswith('proc f'))
+            aliases = [src]
+            if hasattr(os, 'link'):
+                other.hardlink_to(src)
+                aliases.append(other)
+            if hasattr(os, 'symlink') and os.name == 'posix':
+                symbolic = Path(work) / 'symbolic'
+                symbolic.symlink_to(src)
+                aliases.append(symbolic)
+            for output in aliases:
+                with self.subTest(path=output.name):
+                    result = invoke('raw', src, '-o', output)
+                    self.assertEqual(result.returncode, 2)
+                    self.assertIn('overwrite', result.stderr)
+                    self.assertEqual(src.read_text(), 'proc f()->u32 uses[] {return 0;}')
 
     def test_flow_filter(self):
         result = invoke('flow', 'examples/ring.aid', '--proc', 'post_signal')
