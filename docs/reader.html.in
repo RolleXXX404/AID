@@ -177,8 +177,8 @@ catch{document.documentElement.classList.toggle("dark",matchMedia("(prefers-colo
 <a class="skip" href="#text">Перейти к тексту</a>
 <header><div class="bar">
 <a class="brand" href="#top" aria-label="AID Language, к началу">
-<svg aria-hidden="true" viewBox="0 0 32 28"><path d="M.8 26 14.3 2h3.5l13.4 24h-5.8L16 8.7 6.6 26z"/>
-<path d="M11 26 16 17l5 9z" opacity=".66"/></svg>
+<svg aria-hidden="true" viewBox="0 0 138 112"><path fill="var(--ink)" d="M0 112 56 0h26l56 112h-26L69 25l-43 87Z"/>
+<path d="m69 59 16 16-16 16-16-16Z"/></svg>
 AID Language</a>
 <button id="menu" aria-label="Содержание" aria-expanded="false" aria-controls="toc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h11"/></svg><span>Содержание</span></button>
 <button id="theme" aria-label="Переключить тему">

@@ -6,6 +6,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import xml.etree.ElementTree as ET
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from aidllvm import emit
@@ -29,10 +30,12 @@ def snippets(name, language):
 
 def check_guides():
     links = 0
-    for folder in (ROOT, ROOT / 'docs', ROOT / 'verification'):
+    for folder in (ROOT, ROOT / 'docs', ROOT / 'docs/brand', ROOT / 'verification'):
         for path in folder.glob('*.md'):
             source = path.read_text(encoding='utf-8')
-            for link in re.findall(r'\]\((?!https?:)([^)]+)\)', source):
+            inline = re.findall(r'\]\((?!https?:)([^)]+)\)', source)
+            html = re.findall(r'<(?:a|img)\b[^>]*?\b(?:href|src)="(?!https?:)([^"]+)"', source)
+            for link in inline + html:
                 name, _, anchor = link.partition('#')
                 target = path.parent / name if name else path
                 require(target.exists(), f'{path.name}: missing {link}')
@@ -41,6 +44,26 @@ def check_guides():
                     ids = [re.sub(r'[^\w -]', '', s.lower()).replace(' ', '-') for s in headings]
                     require(anchor in ids, f'{path.name}: missing heading {link}')
                 links += 1
+    for name in ('aid.svg', 'header.svg'):
+        root = ET.parse(ROOT / 'docs/brand' / name).getroot()
+        require(root.tag == '{http://www.w3.org/2000/svg}svg' and 'viewBox' in root.attrib,
+                f'{name}: missing SVG viewBox')
+    sample, = snippets('../README.md', 'aid')
+    source = (ROOT / 'examples/completion.aid').read_text(encoding='utf-8')
+    require(sample.split() == source[source.index('proc '):].split(), 'README example drift')
+    mod = compile_source(sample)
+    for v0, status, head in [(42, 0, 8), (43, 3, 7)]:
+        entry = dict(row=[3, 0, 42, 0], head=7, next=8)
+        out = run(mod, 'accept_cqe', [entry, 3, 0, v0, 0])
+        require((out['result'], out['receipts']['c']['head']) == (status, head),
+                'README confirmation mismatch')
+    try:
+        compile_source(sample.replace('guard c[2] == v0 else { retain c -> 3; }', ''))
+    except AidError as ex:
+        require(ex.code == 'E38', 'README negative example did not produce E38')
+    else:
+        raise ValueError('incomplete README confirmation accepted')
+    print('PASS README example: consume, retain, E38 and SVG assets')
     wire, pair = snippets('wire.md', 'aid')
     require(wire in (ROOT / 'examples/wire/msg_info.aid').read_text(encoding='utf-8'),
             'wire schema drift')

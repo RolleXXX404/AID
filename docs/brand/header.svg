@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 288" width="1120" height="288" role="img" aria-labelledby="name desc">
+  <title id="name">AID Language</title>
+  <desc id="desc">Четыре пути сливаются в один. Ромб внутри буквы A обозначает общую точку публикации.</desc>
+  <defs>
+    <linearGradient id="ink">
+      <stop stop-color="#0b1620"/>
+      <stop offset="1" stop-color="#11252e"/>
+    </linearGradient>
+    <pattern id="grid" width="28" height="28" patternUnits="userSpaceOnUse" x="6" y="4">
+      <circle r="1.25" fill="#74c9bc" opacity=".34"/>
+    </pattern>
+    <linearGradient id="fade">
+      <stop stop-color="#0b1620" stop-opacity="1"/>
+      <stop offset=".4" stop-color="#0d1c26" stop-opacity="1"/>
+      <stop offset=".61" stop-color="#0d1c26" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect width="1120" height="288" rx="24" fill="url(#ink)"/>
+  <rect x="7" y="7" width="1106" height="274" rx="24" fill="url(#grid)"/>
+  <rect width="1120" height="288" rx="24" fill="url(#fade)"/>
+  <g transform="translate(86 61)" fill="#edf5f4">
+    <path d="M0 112 56 0h26l56 112h-26L69 25l-43 87Z"/>
+    <path d="m69 59 16 16-16 16-16-16Z" fill="#59e3c0"/>
+    <path d="M159 0h25v112h-25Z"/>
+    <path fill-rule="evenodd" d="M216 0h49c36 0 60 22 60 56s-24 56-60 56h-49Zm25 23v66h23c22 0 35-12 35-33s-13-33-35-33Z"/>
+    <g transform="translate(3 145)" fill="none" stroke="#abd3ce" stroke-width="2.7">
+      <path d="M0 0v19h15 M42 20 51 0h2l9 20M46 13h12 M86 20V1h1l15 18h1V0 M147 4a10 10 0 1 0 0 12v-6h-8 M172 0v12c0 11 17 11 17 0V0 M214 20l9-20h2l9 20m-16-7h12 M276 4a10 10 0 1 0 0 12v-6h-8 M319 1h-15v18h15m-15-9h13"/>
+    </g>
+  </g>
+  <g fill="none" stroke-linejoin="round" stroke-width="3">
+    <path stroke="#38606b" d="M510 60h112l28 28h84l56 56h112 M510 228h112l28-28h84l56-56 M566 116h56l28-28 M566 172h56l28 28"/>
+    <path stroke="#59e3c0" d="M510 228h112l28-28h84l56-56h224"/>
+  </g>
+  <g fill="#10222c" stroke="#68949a" stroke-width="3">
+    <circle cx="510" cy="60" r="7"/><circle cx="566" cy="116" r="7"/>
+    <circle cx="566" cy="172" r="7"/><circle cx="510" cy="228" r="7" stroke="#59e3c0"/>
+    <path d="m650 76 12 12-12 12-12-12Z"/>
+    <path stroke="#59e3c0" d="m650 188 12 12-12 12-12-12Z"/>
+  </g>
+  <path fill="#59e3c0" stroke="#10222c" stroke-width="5" d="m790 120 24 24-24 24-24-24Z"/>
+  <path fill="#edf5f4" d="M1004 134h20v20h-20Z"/>
+</svg>
