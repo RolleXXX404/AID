@@ -8,7 +8,7 @@ import sys
 
 # MsgInfo::decode_extended, projected to invalid / extra count (proof.md).
 # This side uses field slices and short unsigned vectors, independent of IR.
-SPEC = """
+DECODER_DOMAIN = """
 (set-option :timeout 5000)
 (set-logic QF_BV)
 (declare-const x8 (_ BitVec 64))
@@ -22,15 +22,22 @@ SPEC = """
   (and (bvule words (_ bv7 5)) (bvule caps (_ bv4 5))
        (bvule (bvadd words caps) (_ bv7 5))
        (or extended (= lenm1 #x00)) (bvule extra (_ bv256 9))))
+"""
+SPEC = DECODER_DOMAIN + """
 (define-fun expected () (_ BitVec 64)
   (ite valid ((_ zero_extend 55) extra) #xffffffffffffffff))
 """
 
 OP = {"and": "bvand", "lshr": "bvlshr", "add": "bvadd", "icmp ule": "bvule",
       "icmp ult": "bvult", "icmp ugt": "bvugt", "icmp eq": "=", "icmp ne": "distinct"}
-ARG = r"(?:%p0|%v[0-9]+|0|[1-9][0-9]{0,19})"
-ASSIGN = re.compile(rf"(%v[0-9]+) = ({'|'.join(OP)}) i64 ({ARG}), ({ARG})")
+EXTENDED = {**OP, "sub": "bvsub", "shl": "bvshl", "or": "bvor", "mul": "bvmul",
+            "icmp uge": "bvuge"}
+ARG = r"(?:%p[0-9]+|%v[0-9]+|0|[1-9][0-9]{0,19})"
 BRANCH = re.compile(r"br i1 (%v[0-9]+), label %(b[0-9]+), label %(b[0-9]+)")
+LOAD = re.compile(r"(%v[0-9]+) = load atomic i32, ptr %p0 acquire, align 4")
+USUB = re.compile(r"(%v[0-9]+) = call \{ i32, i1 \} @llvm\.usub\.with\.overflow\.i32"
+                  rf"\(i32 ({ARG}), i32 ({ARG})\)")
+EXTRACT = re.compile(r"(%v[0-9]+) = extractvalue \{ i32, i1 \} (%v[0-9]+), ([01])")
 
 
 def require(ok, msg):
@@ -39,11 +46,22 @@ def require(ok, msg):
 
 
 def translate(ir):
+    """Keep the original single-function decoder dialect narrow."""
+    return translate_tree(ir, "ipc_extra", ("x8",), 64, operations=OP)
+
+
+def translate_tree(ir, function, inputs, bits, *, snapshot=False, operations=EXTENDED):
     """Only the raw compiler dialect. Every line and both arms must be checked."""
+    require(bits in (32, 64) and (not snapshot or bits == 32), "unsupported input width")
+    word = f"i{bits}"
+    params = {f"%p{i}": name for i, name in enumerate(inputs)}
+    sorts = {key: ("ptr" if snapshot and key == "%p0" else word) for key in params}
+    signature = ", ".join(f"{ty} {key}" for key, ty in sorts.items())
+    assign = re.compile(rf"(%v[0-9]+) = ({'|'.join(operations)}) {word} ({ARG}), ({ARG})")
     require(len(ir) < 65536 and re.fullmatch(r"[ -~\t\n]+", ir), "unexpected IR encoding or size")
     lines = [s.strip() for s in ir.split("\n") if s.strip()]
     require(3 <= len(lines) <= 256 and lines[:2] == [
-        "define i64 @ipc_extra(i64 %p0) {", "entry:"] and lines[-1] == "}", "IR envelope")
+        f"define {word} @{function}({signature}) {{", "entry:"] and lines[-1] == "}", "IR envelope")
     blocks = {}
     for line in lines[1:-1]:
         if re.fullmatch(r"(?:entry|b[0-9]+):", line):
@@ -53,35 +71,53 @@ def translate(ir):
         else:
             blocks[name].append(line)
     seen, bound = set(), set()
+    loads = 0
 
     def visit(name, inherited):
+        nonlocal loads
         require(name in blocks and name not in seen and blocks[name],
                 f"missing, repeated or empty block {name}")
         seen.add(name)
         types = inherited.copy()
 
-        def value(arg, sort="i64"):
+        def value(arg, sort=word):
             if arg.isdecimal():
-                require(sort == "i64" and int(arg) < 1 << 64, f"bad literal {arg}")
-                return f"(_ bv{arg} 64)"
+                require(sort == word and int(arg) < 1 << bits, f"bad literal {arg}")
+                return f"(_ bv{arg} {bits})"
             require(types.get(arg) == sort, f"invalid {sort} use of {arg}")
-            return "x8" if arg == "%p0" else arg[1:]
+            return params.get(arg, arg[1:])
 
         *body, term = blocks[name]
         bindings = []
         for line in body:
-            m = ASSIGN.fullmatch(line)
-            require(m, f"unsupported instruction {line!r}")
-            dest, op, left, right = m.groups()
+            if m := assign.fullmatch(line):
+                dest, op, left, right = m.groups()
+                if op in ("lshr", "shl"):
+                    require(right.isdecimal() and int(right) < bits, "unsafe shift amount")
+                expr = f"({operations[op]} {value(left)} {value(right)})"
+                sort = "i1" if op.startswith("icmp") else word
+            elif snapshot and (m := LOAD.fullmatch(line)):
+                loads += 1
+                dest, sort, expr = m[1], word, value("%p0", "ptr")
+            elif snapshot and (m := USUB.fullmatch(line)):
+                dest, left, right = m.groups()
+                a, b = value(left), value(right)
+                # The intrinsic returns (difference modulo 2^32, unsigned borrow).
+                sort = "pair"
+                expr = f"(bvsub {a} {b})"
+                bindings.append(f"(let (({dest[1:]}_borrow (bvult {a} {b}))) ")
+            elif snapshot and (m := EXTRACT.fullmatch(line)):
+                dest, pair, index = m.groups()
+                sort = word if index == "0" else "i1"
+                expr = value(pair, "pair") + ("" if index == "0" else "_borrow")
+            else:
+                raise ValueError(f"unsupported instruction {line!r}")
             require(dest not in bound, f"duplicate SSA name {dest}")
-            if op == "lshr":
-                require(right.isdecimal() and int(right) < 64, "unsafe shift amount")
-            expr = f"({OP[op]} {value(left)} {value(right)})"
             bindings.append(f"(let (({dest[1:]} {expr})) ")
             bound.add(dest)
-            types[dest] = "i1" if op.startswith("icmp") else "i64"
+            types[dest] = sort
 
-        if ret := re.fullmatch(rf"ret i64 ({ARG})", term):
+        if ret := re.fullmatch(rf"ret {word} ({ARG})", term):
             result = value(ret[1])
         elif br := BRANCH.fullmatch(term):
             cond = value(br[1], "i1")
@@ -90,8 +126,9 @@ def translate(ir):
             raise ValueError(f"unsupported terminator {term!r}")
         return "".join(bindings) + result + ")" * len(bindings)
 
-    result = visit("entry", {"%p0": "i64"})
+    result = visit("entry", sorts)
     require(seen == blocks.keys(), "unreachable block")
+    require(loads == int(snapshot), "expected exactly one acquire in a snapshot function")
     return result
 
 
@@ -108,9 +145,9 @@ def z3_api():
     return lib
 
 
-def mismatch(lib, expr):
-    query = SPEC + f"""
-(define-fun actual () (_ BitVec 64) {expr})
+def mismatch(lib, expr, *, spec=SPEC, inputs=("x8",), bits=64):
+    query = spec + f"""
+(define-fun actual () (_ BitVec {bits}) {expr})
 (assert (distinct actual expected))
 (check-sat)
 """
@@ -127,13 +164,15 @@ def mismatch(lib, expr):
         if status == "unsat":
             return None
         require(status == "sat", f"inconclusive solver response {status!r}")
-        model = evaluate("(get-value (x8 actual expected))")
-        fields = re.findall(r"\((x8|actual|expected)\s+#x([0-9a-fA-F]{16})\)", model)
-        require(len(fields) == 3 and {k for k, _ in fields} == {"x8", "actual", "expected"},
+        names = (*inputs, "actual", "expected")
+        model = evaluate(f"(get-value ({' '.join(names)}))")
+        digits = bits // 4
+        fields = re.findall(rf"\((\w+)\s+#x([0-9a-fA-F]{{{digits}}})\)", model)
+        require(len(fields) == len(names) and {k for k, _ in fields} == set(names),
                 f"unexpected model {model!r}")
         values = {k: int(v, 16) for k, v in fields}
         require(values["actual"] != values["expected"], "bad witness")
-        return " ".join(f"{k}=0x{v:016x}" for k, v in values.items())
+        return " ".join(f"{k}=0x{v:0{digits}x}" for k, v in values.items())
     finally:
         lib.Z3_del_context(ctx)
 

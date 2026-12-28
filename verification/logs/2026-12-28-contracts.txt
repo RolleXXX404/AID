@@ -1,0 +1,14 @@
+Z3 4.13.3.0
+PASS wire decoder mismatch: UNSAT (1 x u64)
+PASS wire encoder mismatch: UNSAT (5 x u64)
+PASS decode(encode(fields)) mismatch: UNSAT (5 x u64)
+PASS encode(valid header fields) mismatch: UNSAT (1 x u64)
+PASS mutant ipc_encode (extra < 256): SAT nr=0x000000000000006d label=0x00000000624452d3 data_words=0x0000000000000001 cap_count=0x0000000000000004 extra_words=0x0000000000000100 actual=0xffffffffffffffff expected=0x624452d3ffc1006d
+PASS ipc_encode: counterexample replayed on both source programs
+PASS sq_offset mismatch: UNSAT (2 x u32)
+PASS sq_space mismatch: UNSAT (3 x u32)
+PASS cq_offset mismatch: UNSAT (2 x u32)
+PASS cq_space mismatch: UNSAT (3 x u32)
+PASS mutant cq_space (sub_checked(n, used)): SAT head=0x8ca7c43b tail=0x8ca7c479 entries=0x00000020 actual=0x00000000 expected=0x00000002
+PASS cq_space: counterexample replayed on both source programs
+PASS need_wakeup mismatch: UNSAT (1 x u32)
