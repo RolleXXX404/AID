@@ -46,6 +46,28 @@ python3 -B verification/frame_gate.py --rust --all-sites -o frame-run
 
 Готовые отчёты для [девяти условий](../verification/logs/2026-12-28-framegate.json) и [девятнадцати условий](../verification/logs/2026-12-28-framegate-history.json) принимаются той же командой `replay`. В первом сохранены семь различий, во втором семь опровержений. Статические отказы в эти семь не включены.
 
+Отдельно проверены все 83 варианта текущего генератора на каждом файле. Для [девяти условий](../verification/logs/2026-12-28-framegate-full.json) статические проверки отклонили 28 вариантов, постусловия ещё 17, для оставшихся 38 найдено наблюдаемое различие. Для [девятнадцати условий](../verification/logs/2026-12-28-framegate-history-full.json) статические проверки отклонили те же 28 вариантов, контракт все остальные 55. В каждой серии было ноль UNKNOWN. Нумерация полной серии начинается с `M0001`. При сравнении разных редакций файла сопоставляйте замену и изменённый участок тела, поскольку при добавлении условий изменяются координаты.
+
+Чтобы проверить каждое решение в двух полных отчётах, запустите в корне проекта после сборки Rust
+
+```bash
+python3 -B - <<'PY'
+import json
+from pathlib import Path
+from semantic_verify import replay
+
+for suffix in ('', '-history'):
+    path = Path(f'verification/logs/2026-12-28-framegate{suffix}-full.json')
+    report = json.loads(path.read_text(encoding='utf-8'))
+    assert len(report['mutations']) == 83
+    for item in report['mutations']:
+        result = replay(report, item['id'], rust=True)
+        assert result['verified'] and result['classification'] == item['classification']
+        assert set(result['checked_frontends']) == {'python', 'rust'}
+    print(path, report['counts'])
+PY
+```
+
 ## Пять исходов
 
 | Поле `classification` | Что установлено |
