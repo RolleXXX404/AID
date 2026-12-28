@@ -1,0 +1,20 @@
+AID: LLVM 19.1.7, aarch64, O2, static
+rustc 1.100.1 (20ddd0171 2026-11-25)
+binary: rustc
+commit-hash: 20ddd01716a87c0fcf06ae4752d85a4abc15bcdf
+commit-date: 2026-11-25
+host: aarch64-unknown-linux-gnu
+release: 1.100.1
+LLVM version: 23.1.5
+Rust: aarch64-unknown-none-softfloat, O2, static
+aid-core 029271e23f08f4e0363bcae946bce5f2f9e3bf10 (Git archive)
+PASS AID: same C11 corpus, no unresolved symbols, post_signal paths checked
+PASS Rust: same C11 corpus, no unresolved symbols, post_signal paths checked
+symbol           AID bytes   Rust bytes   identical bytes
+ipc_extra               64           76   no
+post_signal             52           52   no
+ring_bytes              36           36   no
+peek                    24           24   no
+distance                12           12   yes
+byte_count              20           20   yes
+sum                    208          220
