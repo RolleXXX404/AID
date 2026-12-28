@@ -20,6 +20,8 @@ python3 -B verify.py --portable --report build/portable.md
 | `--cross` | Повторная сборка эталонных листингов, нативный перебор слияний, три гостевых архитектуры и связанные модули Wasm32 | Clang, LLD с `ld.lld` и `wasm-ld`, команды `qemu-aarch64`, `qemu-riscv64`, `qemu-x86_64` |
 | `--aid-core ПУТЬ` | Сверка с [крейтами закреплённой ревизии](aid-core.md), запуск кода из документации и стенда очереди | Git, tar, Cargo, rustc и Git-клон ядра с коммитом `029271e` |
 | `--live` | [Реальные очереди SQ/CQ](live.md) в гостевом AID Core. Если профиль не задан, запускаются пять прямых загрузок | Локальный `--aid-core` и зависимости выбранной загрузки |
+| `--modular` | [Клиент с фиксированными полями и проверенным опросом CQ](live.md#модульный-клиент) | Требуется `--live` |
+| `--specialized` | Дополнительные процедуры выбора строки при N = 8. Сочетается с `--modular` | Требуется `--live` |
 | `--qemu` | Пять прямых загрузок A0 | `--aid-core`, `qemu-system-aarch64`, цель Rust `aarch64-unknown-none-softfloat` и binutils для AArch64 |
 | `--uefi` | Загрузка A2 с 12 vCPU, EDK2, ACPI и страницами 16 КиБ | Зависимости прямой загрузки, EDK2 и цель Rust `aarch64-unknown-uefi`. Сам флаг `--qemu` необязателен |
 
@@ -50,6 +52,23 @@ python3 -B verification/ordered_a64.py --rust
 
 В профиле Wasm32 [проверка пакета](../verification/protocol_wasm.aid) использует только входную структуру и целочисленные коды. [Стенд Node.js](../verification/wasm.py) проверяет все четыре исхода, беззнаковые границы `u64`, смещения 0, 8 и 16 в строке длиной 24 байта и сохранность байтов вплоть до конца линейной памяти. В стандартном режиме выполняется объект O2 без релокаций. В `--cross` дополнительно выполняются связанные `wasm-ld` модули O0 и O2. Атомарные и линейные ресурсы в Wasm32 по-прежнему отклоняются с E07.
 
+## Системные модули и повторы
+
+Для проверок с `--rust` сначала создайте обе сборки `check_corpus` и CLI через `verification/rust_frontend.py`. Первая команда ниже также запускает стандартный корпус фронтендов.
+
+```bash
+python3 -B verification/rust_frontend.py
+python3 -B verification/retry_contracts.py --rust
+python3 -B verification/system_contracts.py --rust
+python3 -B verification/observations.py --rust --mutations
+python3 -B verification/retry_a64.py --rust
+python3 -B verification/observe_a64.py --rust
+python3 -B verification/systems.py --rust --cross
+python3 -B verification/retry_sizes.py --rust
+```
+
+[Факты на рёбрах повторов](../verification/retry_contracts.py) входят в переносимую проверку. Системные контракты, [история чтений](observations.md) и анализ AArch64 входят в полную проверку. Опция `--mutations` добавляет отдельное удаление и замену токенов в двенадцати программах. [Стенд C11](../verification/systems.c) проверяет все 13 примеров из `examples/systems` на хосте и с `--cross` на трёх целях QEMU при O0–O3. Для [сравнения размеров](../verification/retry_sizes.py) дополнительно нужен коммит `35c69d3` в местной истории Git. Стенд запрещает сетевую подкачку и запускает прежний компилятор во временном каталоге.
+
 ## Полная проверка
 
 [Подготовьте клон AID Core и инструменты](aid-core.md#подготовка). Если Rust установлен с помощью rustup, цели добавляются так
@@ -61,7 +80,7 @@ rustup target add aarch64-unknown-none-softfloat aarch64-unknown-uefi
 Для ориентира на Debian 13 используются пакеты `python3`, `libllvm19`, `libz3-4`, `build-essential`, `binutils`, `nodejs`, `clang-19`, `lld`, `qemu-user`, `qemu-system-arm`, `qemu-efi-aarch64`, `git` и `tar`. На хосте x86‑64 для обработки чужих ELF пригодится `binutils-multiarch`.
 
 ```bash
-python3 -B verify.py --rust --cross --aid-core ../aid-core --qemu --uefi --live \
+python3 -B verify.py --rust --cross --aid-core ../aid-core --qemu --uefi --live --modular --specialized \
     --report build/full.md
 ```
 
@@ -81,7 +100,7 @@ python3 -B verification/aid_core.py ../aid-core --rust --queue-repeat 10
 
 Для проверки реакции на неверную метку в госте запустите [отрицательный опыт](live.md#дополнительные-меры-проверки) отдельной командой `python3 -B verification/live_control.py ../aid-core`.
 
-Для [опыта с переходом курсоров через ноль](rollover.md) запустите `python3 -B verification/rollover.py ../aid-core --smp 1 4 --uefi`. Сценарий отдельно меняет начальные значения в одноразовой сборке ядра. Это изменение исключено из `verify.py --live`. Журналы двух режимов ведутся раздельно.
+Для [опыта с переходом курсоров через ноль](rollover.md) запустите `python3 -B verification/rollover.py ../aid-core --smp 1 4 --uefi`. Сценарий отдельно меняет начальные значения в одноразовой сборке ядра. Это изменение исключено из `verify.py --live`. Журналы двух режимов ведутся раздельно. Флаги `--modular` и `--specialized` доступны также в `rollover.py`. Две намеренные ошибки адаптера, в метке CQ и локальной голове, проверяются [отдельными загрузками](live.md#отрицательные-проверки-адаптера).
 
 ## Как вести журнал
 

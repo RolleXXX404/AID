@@ -481,6 +481,22 @@ fn keep_going_collects_independent_errors_only() {
 }
 
 #[test]
+fn terminal_when_fallback_uses_the_same_ir_as_a_guard() {
+    let subject = "proc choose(s:signal<u32>, a:signal<u32>, b:signal<u32>)->u32
+        uses[acquire(s),acquire(a),acquire(b)]{let mut x:u32=0;";
+    let select =
+        "when(val n=acquire(s)){0->{x=42;}1->{let k=acquire(a);x=k;}else->return acquire(b);}";
+    let guard = "let n=acquire(s);if n==0{x=42;}else{guard n==1 else return acquire(b);let k=acquire(a);x=k;}";
+    let program = |body: &str| format!("{subject}{body}return x;}}");
+    for target in [Target::Aarch64, Target::Riscv64, Target::X86_64] {
+        let ir = compile(&program(select), target).unwrap().llvm_ir();
+        assert_eq!(ir, compile(&program(guard), target).unwrap().llvm_ir());
+        assert_eq!(ir.matches("load atomic").count(), 3);
+    }
+    error(&program(select).replace("return x;", "return k;"), "E13");
+}
+
+#[test]
 fn history_operators_require_a_postcondition_and_a_signal() {
     let src = |text: &str| {
         format!(

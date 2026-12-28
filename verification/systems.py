@@ -23,7 +23,8 @@ from verification.frontend import checked_ir
 from verification.native import native_target, include_headers
 
 EXAMPLES = ROOT / 'examples/systems'
-MODULES = ['layout', 'address','calls','loops','values','when','modules','ownership','loans','retry']
+MODULES = ['layout', 'address', 'calls', 'loops', 'values', 'when', 'modules', 'ownership', 'loans',
+           'retry', 'submission', 'ack', 'observe']
 
 
 def exercise(work, target, rust, cross):
@@ -98,7 +99,8 @@ def exercise(work, target, rust, cross):
             closed(out.read_bytes())
         subprocess.run([emulator, out] if cross else [out], check=True, timeout=30)
         mode = 'QEMU' if cross else 'host'
-        print(f'PASS systems {mode} {target} O{level}: {len(programs)} modules, records, addresses, calls, loops, values, when', flush=True)
+        print(f'PASS systems {mode} {target} O{level}: {len(programs)} modules, records, addresses, calls, '
+              'loops, values, when, ownership, bounded SQ/CQ', flush=True)
 
 
 def main():

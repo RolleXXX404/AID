@@ -47,7 +47,7 @@ def review_fingerprint(report):
 def listing_path(stem, profile):
     # Typed SQ/CQ have distinct build identities, and intentionally share the
     # separately assembled listings of their word-based counterparts.
-    code = {'sq':'notify', 'cq':'completion'}.get(stem, stem)
+    code = {'sq': 'notify', 'cq': 'completion', 'submission': 'notify', 'ack': 'completion'}.get(stem, stem)
     return f'verification/asm/{code}.{profile}.s'
 
 

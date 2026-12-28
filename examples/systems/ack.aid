@@ -1,0 +1,30 @@
+// The second word includes the entire bit pattern of the status and flags.
+// The error code returned to the adapter identifies the FIRST mismatch.
+error CqeResult: u32 { Ok = 0; Tag = 1; Status = 2; Value0 = 3; Value1 = 4; }
+record Completion layout(size=32, align=8) {
+    user_data: u64 at 0;
+    status_flags: u64 at 8;
+    value0: u64 at 16;
+    value1: u64 at 24;
+}
+
+proc accept_cqe(c: own receipt<Completion>, tag: u64, status_flags: u64, v0: u64, v1: u64)
+    -> CqeResult uses [read(c), consume(c) on CqeResult.Ok]
+    ensures [
+        c.user_data != tag => result == CqeResult.Tag,
+        c.user_data == tag && c.status_flags != status_flags => result == CqeResult.Status,
+        c.user_data == tag && c.status_flags == status_flags && c.value0 != v0 => result == CqeResult.Value0,
+        c.user_data == tag && c.status_flags == status_flags && c.value0 == v0 && c.value1 != v1 => result == CqeResult.Value1,
+        c.user_data == tag && c.status_flags == status_flags && c.value0 == v0 && c.value1 == v1 => result == CqeResult.Ok,
+        result == CqeResult.Ok => consumed(c),
+        result != CqeResult.Ok => retained(c)
+    ] {
+    let entry = move c;
+    when {
+        entry.user_data != tag -> retain entry -> CqeResult.Tag;
+        entry.status_flags != status_flags -> retain entry -> CqeResult.Status;
+        entry.value0 != v0 -> retain entry -> CqeResult.Value0;
+        entry.value1 != v1 -> retain entry -> CqeResult.Value1;
+        else -> consume entry -> CqeResult.Ok;
+    }
+}

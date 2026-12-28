@@ -21,28 +21,65 @@ def verify(text):
     require('PASS: complete experiment' in text or text.rstrip().endswith('exit 0'), 'unfinished run')
     require('AID live FAIL' not in text and 'с локальными изменениями' not in text, 'failed or dirty run')
     seeded = 'TEST ONLY: nonzero initial SQ/CQ cursors' in text
-    fixed = 'PASS live client: 9 functions, 396 bytes match the packaged init' in text
-    require(fixed or 'PASS live client: 7 functions, 324 bytes match the packaged init' in text,
-            'unexpected client')
+    clients = [line for line in text.splitlines() if line.startswith('PASS live client:')]
+    profiles = {f'PASS live client: {7+2*fixed+modular} functions, '
+                f'{324+72*fixed+72*modular} bytes match the packaged init': (fixed, modular)
+                for fixed in (False, True) for modular in (False, True)}
+    require(len(clients) == 1 and clients[0] in profiles, 'unexpected client')
+    fixed, modular = profiles[clients[0]]
     if text.startswith('# Прогон'):
         summary = text.split('## Вывод', 1)[0]
-        require('**Результат — успех, код 0.**' in summary
-                and all(f'`{field}=0`' in summary for field in ('rings', 'polls', 'user_leaked')),
-                'missing successful status or cleanup summary')
+        require(
+            '**Результат — успех, код 0.**' in summary
+            and all(f'`{field}=0`' in summary for field in ('rings', 'polls', 'user_leaked')),
+            'missing successful status or cleanup summary',
+        )
         if fixed:
-            require('24774 вызовов выбора строки SQ и 24780 вызовов выбора строки CQ' in summary,
-                    'wrong fixed-call summary')
-    stamp = 'restored disposable archive, source stamp' if seeded else 'unchanged abi, boot, kernel, tools/aidctl and user/sys'
+            require(
+                '24774 вызовов выбора строки SQ и 24780 вызовов выбора строки CQ' in summary,
+                'wrong fixed-call summary',
+            )
+    stamp = (
+        'restored disposable archive, source stamp'
+        if seeded
+        else 'unchanged abi, boot, kernel, tools/aidctl and user/sys'
+    )
     require(f'PASS {stamp}: {STAMP}' in text, 'missing source stamp')
-    lines = [line for line in text.splitlines() if line.startswith((
-        '@aid:user name=init text="AID live SQ/CQ', '@aid:user name=init text="AID fixed',
-        '@aid:objs ', '@aid:pools ', 'PASS LIVE ', 'PASS ROLLOVER ', 'PASS EL0 ', 'PASS SEEDED EL0 '))]
-    width = 13 + int(fixed)
-    require(len(lines) == len(PROFILE)*width, 'wrong number of events')
+    lines = [
+        line
+        for line in text.splitlines()
+        if line.startswith(
+            (
+                '@aid:user name=init text="AID live SQ/CQ',
+                '@aid:user name=init text="AID fixed',
+                '@aid:objs ',
+                '@aid:pools ',
+                'PASS LIVE ',
+                'PASS ROLLOVER ',
+                'PASS EL0 ',
+                'PASS SEEDED EL0 ',
+            )
+        )
+        or (line.startswith('@aid:user ') and ' text="AID modular' in line)
+    ]
+    width = 13 + int(fixed) + int(modular)
+    require(len(lines) == len(PROFILE) * width, 'wrong number of events')
     totals = {k: 0 for k in ('sq', 'cq', 'cancel', 'retain', 'full', 'reverse', 'stream')}
     wakes = []
+    probes = []
     for i, (boot, level, granule, cpus) in enumerate(PROFILE):
-        group = lines[i*width:(i+1)*width]
+        group = lines[i * width : (i + 1) * width]
+        if modular:
+            probe = re.fullmatch(
+                r'@aid:user name=init text="AID modular n=8 calls=([1-9][0-9]{0,2}) '
+                r'ready=3 exhausted=([1-9][0-9]{0,2})"',
+                group.pop(3),
+            )
+            require(
+                probe and 4 <= int(probe[1]) <= 601 and int(probe[1]) == 3 + int(probe[2]),
+                'invalid modular CQ counts or placement',
+            )
+            probes.append(int(probe[1]))
         if fixed:
             require(group.pop(3) == FIXED, 'wrong fixed-call counts or placement')
         sq = cq = wake = 0
@@ -52,13 +89,20 @@ def verify(text):
             items = [field.split('=') for field in fields[1].split()]
             row = {k: int(v) for k, v in items}
             require(len(items) == len(row) == 11 and row['n'] == n, 'bad fields or ring order')
-            require(row['sq'] == row['cq'] == expected and row['cancel'] == row['full'] == 2,
-                    'bad transfer count')
-            require((row['retain'], row['reverse'], row['stream']) ==
-                    ((5, 2, 4096) if n == 8 else (4, 0, 0)), 'bad retry or stream count')
+            require(
+                row['sq'] == row['cq'] == expected and row['cancel'] == row['full'] == 2,
+                'bad transfer count',
+            )
+            require(
+                (row['retain'], row['reverse'], row['stream']) == ((5, 2, 4096) if n == 8 else (4, 0, 0)),
+                'bad retry or stream count',
+            )
             require(1 <= row['wake'] <= 8195 if n == 8 else row['wake'] == 0, 'bad wakeup count')
-            require(row['start'] == (2**32 - (30 if n == 8 else n) if seeded else 0)
-                    and row['end'] == row['start'] + expected - int(seeded)*2**32, 'bad rollover')
+            require(
+                row['start'] == (2**32 - (30 if n == 8 else n) if seeded else 0)
+                and row['end'] == row['start'] + expected - int(seeded) * 2**32,
+                'bad rollover',
+            )
             sq += row['sq']
             cq += row['cq']
             wake += row['wake']
@@ -82,7 +126,15 @@ def verify(text):
                     and f'| {boot} | {level} | {granule} | {cpus} | 262144 | {checks} |' in text,
                     'report table disagrees with log')
         wakes.append(wake)
-    return dict(seeded=seeded, fixed=fixed, boots=len(wakes), rings=len(wakes)*len(CAPS),
+    if modular:
+        calls = sum(probes)
+        ready = 3 * len(probes)
+        if text.startswith('# Прогон'):
+            require(f'выполнено {calls} вызовов `observe_cq`. Готовых ответов — {ready}, '
+                    f'исчерпаний четырёх попыток — {calls-ready}.' in summary,
+                    'wrong modular summary')
+        totals.update(probes=probes, ready=ready, exhausted=calls-ready)
+    return dict(seeded=seeded, fixed=fixed, modular=modular, boots=len(wakes), rings=len(wakes)*len(CAPS),
                 **totals, wake=wakes)
 
 

@@ -25,6 +25,7 @@ def sources():
     yield 'access', source
     yield 'access8', specialize(source, 'n', 8)
     for group, stems in [('protocol', ('dispatch', 'forward')),
+                         ('systems', ('submission', 'ack', 'observe', 'retry')),
                          ('contracts', ('bounds', 'relay', 'fanout', 'sq', 'cq'))]:
         for stem in stems:
             yield stem, (ROOT / 'examples' / group / f'{stem}.aid').read_text(encoding='ascii')
@@ -49,7 +50,7 @@ def main():
                 module = compile_source(source, target)
                 for data in (obj.read_bytes(), emit(module.ir, target, 'obj', 2)):
                     meta, _ = inspect_elf(data, target, refs)
-                    if {s['name'] for s in meta['functions']} != set(module.procs):
+                    if {s['name'] for s in meta['functions']} != set(module.exports):
                         raise ValueError(f'{path}: wrong function set')
                     for symbol in meta['functions']:
                         if symbol['reference'] != path:

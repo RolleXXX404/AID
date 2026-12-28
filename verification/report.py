@@ -63,6 +63,34 @@ def normalize(text, core):
     return re.sub(rf'{tmp}/(?:tmp|aid-)[^/\s)]+', '<temp>', text)
 
 
+def frontend_rows(log):
+    """Keep distinct corpora and build configurations identifiable in the summary."""
+    suites = {
+        'rust_frontend': 'Ядро языка и протоколы',
+        'postconditions': 'Контракты',
+        'system_contracts': 'Системные программы',
+        'joins_native': 'Слияния CFG',
+        'records': 'Типизированные записи',
+    }
+    labels = {
+        'PASS retry edges:': 'Факты на рёбрах повторов',
+        'PASS retry bit masks:': 'Битовые маски',
+        'PASS retry legacy fixture:': 'Исходный пример повтора',
+        'PASS retry observations:': 'История acquire',
+        'Contract token mutations:': 'Замены токенов в контрактах',
+    }
+    current = 'Отдельный прогон'
+    for line in log.splitlines():
+        if m := re.match(r'^\$ python3 -B verification/(\w+)\.py', line):
+            current = suites.get(m[1], m[1])
+        for marker, name in labels.items():
+            if line.startswith(marker):
+                current = name
+        if m := re.match(r'^PASS (debug|release): (\d+) cases, (\d+) identical IR, '
+                         r'(\d+) identical codes and positions', line):
+            yield (current, *m.groups())
+
+
 def render(log, args, start, duration, status, environment):
     revision, dirty, tools = environment
     result = 'успех' if status == 0 else 'ошибка'
@@ -87,8 +115,7 @@ def render(log, args, start, duration, status, environment):
 
     cases = re.findall(r'^Ran (\d+) tests? in ', log, re.M)
     cargo = sum(map(int, re.findall(r'^test result: ok\. (\d+) passed;', log, re.M)))
-    frontends = re.findall(r'^PASS (debug|release): (\d+) cases, (\d+) identical IR, '
-                           r'(\d+) identical codes and positions', log, re.M)
+    frontends = list(frontend_rows(log))
     proofs = len(re.findall(r'^.*mismatch: UNSAT \(', log, re.M))
     proofs += sum(map(int, re.findall(r'^PASS all \d+ limits in u\d+: (\d+) UNSAT results, '
                                       r'both IR variants$', log, re.M)))
@@ -108,12 +135,24 @@ def render(log, args, start, duration, status, environment):
         lines.append(f'- В корпусе постусловий принято {accepted} из {total} программ. '
                      f'Доказано условий — {proved}. Найдено ложных условий — {false}, '
                      f'неопределённых выражений — {undefined}, статических ошибок — {static}.')
-    for mode, total, accepted, rejected in frontends:
-        lines.append(f'- Сравнение Rust {mode} с Python на {total} случаях. '
-                     f'Совпало {accepted} результатов IR и {rejected} отказов с координатами.')
+    history = re.search(r'^PASS observations: (\d+) claims replayed in (\d+) encodings', log, re.M)
+    if history:
+        lines.append(f'- Проверка истории acquire. Повторено условий — {history[1]}, '
+                     f'независимых представлений SMT-LIB — {history[2]}.')
+    objects = re.findall(r'^PASS observations (\w+): (\d+) interfaces unchanged, (\d+) identical IR, '
+                         r'assembly and ELF pairs with and without ensures$', log, re.M)
+    if objects:
+        pairs = sum(int(n) for _, _, n in objects)
+        lines.append(f'- В {pairs} парах с условиями и без них совпали ABI вызовов, IR, '
+                     f'ассемблер и объекты ELF. Цели — {", ".join(row[0] for row in objects)}.')
     if proofs:
         lines.append(f'- Запросов о расхождении с результатом UNSAT — {proofs}. '
                      f'Обнаружено контрольных ошибок SAT — {len(controls)}.')
+    if frontends:
+        lines.extend(['', '## Сверка Rust с Python', '',
+                      '| Набор | Rust | Программ | Совпало IR | Совпали отказы и координаты |',
+                      '|---|---|---:|---:|---:|'])
+        lines.extend('| ' + ' | '.join(row) + ' |' for row in frontends)
     if boots:
         lines.extend(['', '## Подтверждённые загрузки EL0', '',
                       '| Загрузка | Уровень | Гранула | vCPU | Сравнений IPC | Проверок init |',
@@ -133,6 +172,12 @@ def render(log, args, start, duration, status, environment):
             sq_calls, cq_calls = (sum(map(int, column)) for column in zip(*fixed, strict=True))
             lines.extend(['', f'Для N = 8 зафиксировано {sq_calls} вызовов выбора строки SQ '
                           f'и {cq_calls} вызовов выбора строки CQ в специализированном режиме.'])
+        probes = re.findall(r'^@aid:user name=init text="AID modular n=8 calls=(\d+) ready=(\d+) '
+                            r'exhausted=(\d+)"$', log, re.M)
+        if '--modular' in args and len(probes) == len(live):
+            calls, ready, exhausted = (sum(map(int, column)) for column in zip(*probes, strict=True))
+            lines.extend(['', f'При N = 8 выполнено {calls} вызовов `observe_cq`. '
+                          f'Готовых ответов — {ready}, исчерпаний четырёх попыток — {exhausted}.'])
     if status:
         steps = re.findall(r'^(?:\$ (.+)|Running tests/ .*?)$', log, re.M)
         if not steps and 'Checking LLVM library' in log:
@@ -148,7 +193,7 @@ def render(log, args, start, duration, status, environment):
 
 def capture(args):
     """Run the same suite without --report, keeping the console output live."""
-    flags = [f'--{key}' for key in ('portable', 'rust', 'cross', 'qemu', 'uefi', 'live', 'specialized')
+    flags = [f'--{key}' for key in ('portable', 'rust', 'cross', 'qemu', 'uefi', 'live', 'specialized', 'modular')
              if getattr(args, key, False)]
     portable = flags.copy()
     if args.aid_core:

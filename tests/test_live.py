@@ -28,6 +28,45 @@ def trace(*, rollover=False):
 
 
 class LiveReportTests(unittest.TestCase):
+    def test_modular_poll_counts_both_paths_and_preserves_order(self):
+        for fixed in (False, True):
+            for seeded in (False, True):
+                original = trace(rollover=seeded)
+                options = dict(rollover=seeded, specialized=fixed, modular=True)
+                extra = [FIXED_EVENT] if fixed else []
+                for calls in (4, 17, 601):
+                    probe = (
+                        f'@aid:user name=init text="AID modular n=8 calls={calls} '
+                        f'ready=3 exhausted={calls - 3}"'
+                    )
+                    log = original[:4] + [probe] + extra + original[4:]
+                    count, _, evidence = check_log(log, MARKER, **options)
+                    self.assertEqual(count, 5179)
+                    self.assertEqual(evidence[3 : 4 + len(extra)], [probe] + extra)
+                    with self.assertRaisesRegex(ValueError, 'unexpected modular'):
+                        check_log(log, MARKER, rollover=seeded, specialized=fixed)
+                    for bad in (
+                        original[:4] + extra + original[4:],
+                        log + [probe],
+                        original[:3] + [probe] + original[3:4] + extra + original[4:],
+                        original[:4] + extra + original[4:5] + [probe] + original[5:],
+                    ):
+                        with self.assertRaisesRegex(ValueError, 'modular'):
+                            check_log(bad, MARKER, **options)
+                    if fixed:
+                        with self.assertRaisesRegex(ValueError, 'modular'):
+                            check_log(original[:4] + extra + [probe] + original[4:], MARKER, **options)
+                    for old, new in (
+                        ('name=init', 'name=echo'),
+                        ('n=8', 'n=4'),
+                        ('ready=3', 'ready=2'),
+                        (f'calls={calls}', 'calls=602'),
+                        (f'exhausted={calls - 3}', 'exhausted=0'),
+                        (f'exhausted={calls - 3}', f'exhausted={calls - 2}'),
+                    ):
+                        with self.subTest(old=old, new=new), self.assertRaisesRegex(ValueError, 'modular'):
+                            check_log(log[:4] + [probe.replace(old, new)] + log[5:], MARKER, **options)
+
     def test_require_exact_fixed_abi_marker_before_the_eight_entry_result(self):
         for rollover in (False, True):
             ordinary = trace(rollover=rollover)
@@ -88,8 +127,16 @@ class LiveReportTests(unittest.TestCase):
                 check_log(log, MARKER)
 
     def test_short_stream_or_bad_accounting(self):
-        for field in ('sq=4125','cq=4125','cancel=2','retain=5','full=2','wake=3',
-                      'reverse=2','stream=4096'):
+        for field in (
+            'sq=4125',
+            'cq=4125',
+            'cancel=2',
+            'retain=5',
+            'full=2',
+            'wake=3',
+            'reverse=2',
+            'stream=4096',
+        ):
             log = trace()
             log[4] = log[4].replace(field, field.split('=')[0] + '=0')
             with self.subTest(field=field), self.assertRaises(ValueError):
@@ -100,11 +147,46 @@ class LiveReportTests(unittest.TestCase):
             for corrupt in (f'{field}=1', f'{field}=0 {field}=2'):
                 log = trace()
                 log[index] = log[index].replace(f'{field}=0', corrupt)
-                with self.subTest(corrupt=corrupt), self.assertRaisesRegex(ValueError,'cleanup'):
+                with self.subTest(corrupt=corrupt), self.assertRaisesRegex(ValueError, 'cleanup'):
                     check_log(log, MARKER)
 
 
 class LiveBuildTests(unittest.TestCase):
+    def test_modular_client_uses_only_reviewed_specializations(self):
+        old = prepare(example_module)
+        for fixed in (False, True):
+            client = prepare(example_module, modular=True, specialized=fixed)
+            self.assertTrue(client.modular)
+            self.assertEqual(len(client.code), 8 + 2 * fixed)
+            self.assertEqual(sum(map(len, client.code.values())), 396 + 72 * fixed)
+            self.assertEqual(len(client.code['observe_cq']), 72)
+            for symbol in old.code:
+                self.assertEqual(client.code[symbol], old.code[symbol])
+            self.assertEqual(client.bindings['observe'].count('// ensures '), 9)
+            self.assertIn('pub fn observe_cq(', client.bindings['observe'])
+            self.assertNotIn('pub fn aidm_', client.bindings['observe'])
+            with self.assertRaisesRegex(ValueError, 'unexpected'):
+                check_client_code(client.code, specialized=fixed)
+            with self.assertRaisesRegex(ValueError, 'unreviewed'):
+                check_client_code(dict(client.code, observe_cq=b'changed'), modular=True, specialized=fixed)
+        for name, old_path in [('notify', 'contracts/sq'), ('completion', 'contracts/cq')]:
+            with self.assertRaisesRegex(ValueError, 'fixed layout'):
+                check_protocol(name, example_module(old_path, 'aarch64')[1], modular=True)
+
+    def test_weaker_observer_contract_cannot_enter_the_guest(self):
+        from check import compile_source
+        def altered(name, target):
+            src, module = example_module(name, target)
+            if name == 'systems/observe':
+                changed = src.replace('reads(tail) <= ATTEMPTS','reads(tail) <= 5')
+                self.assertNotEqual(src,changed)
+                weaker = compile_source(changed,target)
+                self.assertEqual(module.ir,weaker.ir)
+                return changed, weaker
+            return src,module
+        with self.assertRaisesRegex(ValueError,'no unique reviewed'):
+            prepare(altered,modular=True)
+
     def test_require_the_typed_layout_and_all_clauses(self):
         from check import compile_source
         for name, contract in (('notify','sq'), ('completion','cq')):
@@ -199,6 +281,26 @@ class NegativeLiveTests(unittest.TestCase):
             elif key == 'leak':
                 report['data']['log'][5] = '@aid:objs rings=1 polls=0'
             else:
-                report['data']['log'].insert(2,trace()[1])
+                report['data']['log'].insert(2, trace()[1])
             with self.subTest(case=key), self.assertRaises(ValueError):
                 check_failure(report)
+
+    def test_bad_head_requires_three_completed_rings_and_exact_failure(self):
+        from verification.live_control import check_failure
+
+        report = self.failure()
+        log = report['data']['log']
+        log[1] = '@aid:user name=init text="AID live FAIL n=8 CQ probe distance"'
+        log[1:1] = trace()[1:4]
+        self.assertEqual(len(check_failure(report, bad_head=True)), 8)
+        with self.assertRaises(ValueError):
+            check_failure(report)
+        for bad in (
+            log[:3] + log[4:],
+            log + [trace()[4]],
+            log + [FIXED_EVENT],
+            log + [log[4].replace('distance', 'other')],
+            [s.replace('rings=0', 'rings=0 rings=1') for s in log],
+        ):
+            with self.assertRaises(ValueError):
+                check_failure({**report, 'data':{**report['data'],'log':bad}},bad_head=True)

@@ -11,6 +11,8 @@ mod aid {
     include!("aid_live/memory.rs");
     #[cfg(aid_fixed_eight)]
     include!("aid_live/access8.rs");
+    #[cfg(aid_modular)]
+    include!("aid_live/observe.rs");
 }
 
 const _: () = {
@@ -19,6 +21,14 @@ const _: () = {
     assert!(aid::Aid_NotifyCommand::Signal.0 == sys::NOTIFY_SIGNAL as u64);
     assert!(aid::Aid_NotifyCommand::Wait.0 == sys::NOTIFY_WAIT as u64);
     assert!(aid::Aid_const_MAX_HANDLE == u32::MAX as u64);
+    #[cfg(aid_modular)]
+    {
+        assert!(aid::Aid_const_aidm_4_ring_6_cursor_8_ATTEMPTS == 4);
+        assert!(aid::Aid_aidm_4_ring_6_cursor_10_ReadyCount::new(16).is_some());
+        assert!(aid::Aid_aidm_4_ring_6_cursor_10_ReadyCount::new(17).is_none());
+        assert!(aid::Aid_HandleWord::new(u32::MAX as u64).is_some());
+        assert!(aid::Aid_HandleWord::new(1 << 32).is_none());
+    }
     assert!(core::mem::size_of::<aid::Aid_NotifySqe>() == ring::SQE_BYTES);
     assert!(core::mem::size_of::<aid::Aid_Completion>() == ring::CQE_BYTES);
     assert!(ring::SQE_WORDS == 8 && ring::CQE_WORDS == 4);
@@ -55,6 +65,10 @@ struct Client {
     fixed_sq: u32,
     #[cfg(aid_fixed_eight)]
     fixed_cq: u32,
+    #[cfg(aid_modular)]
+    probe_calls: u32,
+    #[cfg(aid_modular)]
+    probe_ready: u32,
 }
 
 impl Client {
@@ -74,6 +88,18 @@ impl Client {
         let used = unsafe { aid::distance(self.word(ring::CQ_TAIL).as_ptr(), self.head) };
         ensure(used <= 2 * self.n, "CQ distance")?;
         Ok(used)
+    }
+
+    #[cfg(aid_modular)]
+    fn probe(&mut self) -> Check<u32> {
+        ensure(self.n == 8, "CQ probe capacity")?;
+        // SAFETY: the aligned atomic remains mapped for all four reads.
+        // The kernel owns CQ_TAIL and only this client advances CQ_HEAD.
+        let ready = unsafe { aid::observe_cq(self.word(ring::CQ_TAIL).as_ptr(), self.head) };
+        ensure(ready <= 16, "CQ probe distance")?;
+        self.probe_calls += 1;
+        self.probe_ready += u32::from(ready != 0);
+        Ok(ready)
     }
 
     fn needs_wakeup(&self) -> bool {
@@ -392,7 +418,17 @@ impl Client {
         self.kick(must_sleep)?;
         // Do not wait via RING_ENTER here: that would mask a missing kick.
         for _ in 0..200 {
-            if self.pending()? != 0 {
+            #[cfg(aid_modular)]
+            let ready = self.probe()?;
+            #[cfg(not(aid_modular))]
+            let ready = self.pending()?;
+            if ready != 0 {
+                // There is exactly one outstanding request at each of these sites.
+                #[cfg(aid_modular)]
+                ensure(
+                    ready == 1 && self.pending()? == ready,
+                    "CQ probe disagreement",
+                )?;
                 return Ok(());
             }
             super::sleep_ns(clock, 5 * MS);
@@ -448,6 +484,9 @@ impl Client {
     }
 
     fn poll_test(&mut self, notify: u64, clock: u64, ctl: u64, online: u64) -> Check {
+        // The queue is empty and polling is still disabled. Force exhaustion.
+        #[cfg(aid_modular)]
+        ensure(self.probe()? == 0, "expected empty CQ")?;
         self.set_poll(ctl, online.saturating_sub(1))?;
         for _ in 0..100 {
             super::sleep_ns(clock, 10 * MS);
@@ -514,6 +553,10 @@ fn run_one(n: u32, log: u64, clock: u64, proc_h: u64, ctl: u64, online: u64) -> 
         fixed_sq: 0,
         #[cfg(aid_fixed_eight)]
         fixed_cq: 0,
+        #[cfg(aid_modular)]
+        probe_calls: 0,
+        #[cfg(aid_modular)]
+        probe_ready: 0,
     };
     let result = (|| {
         ensure(handle != 0 && notify != 0, "RING_CREATE/NOTIFY_CREATE")?;
@@ -550,6 +593,33 @@ fn run_one(n: u32, log: u64, clock: u64, proc_h: u64, ctl: u64, online: u64) -> 
     clean &= ok(super::close(mo));
     result?;
     ensure(clean, "ring cleanup")?;
+
+    #[cfg(aid_modular)]
+    if n == 8 {
+        ensure(
+            (4..=601).contains(&client.probe_calls) && client.probe_ready == 3,
+            "CQ probe counts",
+        )?;
+        let mut calls = [0; 20];
+        let mut ready = [0; 20];
+        let mut empty = [0; 20];
+        write_parts(
+            log,
+            &[
+                "AID modular n=8 calls=",
+                decimal(client.probe_calls.into(), &mut calls),
+                " ready=",
+                decimal(client.probe_ready.into(), &mut ready),
+                " exhausted=",
+                decimal((client.probe_calls - client.probe_ready).into(), &mut empty),
+            ],
+        );
+    } else {
+        ensure(
+            client.probe_calls == 0 && client.probe_ready == 0,
+            "CQ probe on wrong capacity",
+        )?;
+    }
 
     #[cfg(aid_fixed_eight)]
     if n == 8 {

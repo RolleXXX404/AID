@@ -80,7 +80,8 @@ def main(args):
         step('verification/linear_ir.py', *frontend)
         step('verification/publication.py', *frontend)
         step('verification/ordered_a64.py', *frontend)
-        step('verification/retry_a64.py',*frontend,timeout=180)
+        step('verification/retry_a64.py', *frontend, timeout=180)
+        step('verification/observe_a64.py', *frontend, timeout=180)
         step('verification/guards_a64.py', *frontend)
         step('verification/access.py', *frontend)
         step('verification/native.py', *frontend)
@@ -98,6 +99,8 @@ def main(args):
                 options.append('--live')
             if args.specialized:
                 options.append('--specialized')
+            if args.modular:
+                options.append('--modular')
             if args.uefi:
                 options.append('--uefi')
             step('verification/aid_core.py', str(args.aid_core.resolve()), *options, *frontend,
@@ -112,6 +115,7 @@ if __name__ == '__main__':
     parser.add_argument('--qemu', action='store_true', help='also boot the AArch64 EL0 probe in AID Core')
     parser.add_argument('--live', action='store_true', help='test mapped AID SQ/CQ in local QEMU EL0')
     parser.add_argument('--specialized', action='store_true', help='use fixed offsets for N=8 in --live')
+    parser.add_argument('--modular', action='store_true', help='use modular SQ/CQ and bounded polling in --live')
     parser.add_argument('--uefi', action='store_true', help='also boot A2 with EDK2, ACPI and 16 KiB pages')
     parser.add_argument('--rust', action='store_true', help='compare front ends and use Rust IR for machine tests')
     parser.add_argument('--cross', action='store_true', help='also run ELF tests with QEMU user-mode')
@@ -119,6 +123,8 @@ if __name__ == '__main__':
     options = parser.parse_args()
     if options.specialized and not options.live:
         parser.error('--specialized requires --live')
+    if options.modular and not options.live:
+        parser.error('--modular requires --live')
     if (options.qemu or options.uefi or options.live) and not options.aid_core:
         parser.error('guest tests (--live, --qemu, --uefi) require --aid-core PATH')
     if options.portable and (options.aid_core or options.cross):

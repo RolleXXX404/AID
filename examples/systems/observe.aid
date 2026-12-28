@@ -1,0 +1,35 @@
+// Specialization for an N=8 client. The completion queue holds 16 entries.
+module ring::cursor {
+    pub const ATTEMPTS: u32 = 4;
+    pub value class ReadyCount(u32) in 1..=16;
+    pub fn distance(tail: u32, head: u32) -> u32
+        ensures [result == tail -% head]
+        = tail -% head;
+}
+use ring::cursor::ATTEMPTS;
+use ring::cursor::ReadyCount;
+use ring::cursor::distance;
+
+// 0 exhausted, 1..16 entries available, 17 inconsistent distance.
+proc observe_cq(tail: signal<u32>, head: u32) -> u32 uses [acquire(tail)]
+    ensures [
+        reads(tail) >= 1 && reads(tail) <= ATTEMPTS,
+        reads(tail) > 1 => observed(tail, 0) == head,
+        reads(tail) > 2 => observed(tail, 1) == head,
+        reads(tail) > 3 => observed(tail, 2) == head,
+        observed(tail, reads(tail) - 1) == head => reads(tail) == ATTEMPTS && result == 0,
+        (observed(tail, reads(tail) - 1) -% head) is ReadyCount =>
+            result == observed(tail, reads(tail) - 1) -% head,
+        observed(tail, reads(tail) - 1) -% head > 16 => result == 17,
+        result <= 17,
+        result != 0 && result != 17 => result is ReadyCount
+    ] {
+    let mut count: u32 = 0;
+    do {
+        count = distance(acquire(tail), head);
+    } when count == 0 limit ATTEMPTS exhausted return 0;
+    return when (val n = count) {
+        is ReadyCount -> n.value;
+        else -> 17;
+    };
+}

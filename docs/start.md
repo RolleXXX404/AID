@@ -161,5 +161,7 @@ python3 -B verify.py --aid-core ../aid-core --qemu
 Флаг `--uefi` включает [дополнительную загрузку через EDK2 и ACPI](aid-core.md#дополнительный-профиль-uefi-и-acpi) с 12 vCPU и страницами 16 КиБ. Для полной локальной проверки с живыми кольцами добавьте `--live`
 
 ```bash
-python3 -B verify.py --rust --cross --aid-core ../aid-core --qemu --uefi --live --report build/live.md
+python3 -B verify.py --rust --cross --aid-core ../aid-core --qemu --uefi --live --modular --report build/live.md
 ```
+
+Флаг [`--modular`](live.md#модульный-клиент) использует клиент с проверенной историей чтений. Для знакомства с языком без загрузки ядра откройте [модули и импорты](modules.md), [права на память](ownership.md) и [пример безопасного повтора](retry.md#факты-на-выходах). В [руководстве по испытаниям](testing.md#системные-модули-и-повторы) приведены отдельные команды для каждого этапа.

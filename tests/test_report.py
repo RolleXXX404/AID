@@ -15,6 +15,19 @@ TOOLS = ('abc', '', {'Python': '3.13', 'cc': 'name|version'})
 
 
 class ReportTests(unittest.TestCase):
+    def test_history_evidence_keeps_corpus_names_and_source_pairs(self):
+        log = """$ python3 -B verification/observations.py --rust
+PASS retry observations: 140 cases, {}
+PASS release: 140 cases, 54 identical IR, 86 identical codes and positions (7 error codes)
+PASS observations: 74 claims replayed in 2 encodings, including a 256-attempt history
+PASS observations aarch64: 10 interfaces unchanged, 40 identical IR, assembly and ELF pairs with and without ensures
+PASS observations riscv64: 10 interfaces unchanged, 40 identical IR, assembly and ELF pairs with and without ensures
+"""
+        text = render(log, ['--rust'], TIME, 0, 0, TOOLS)
+        self.assertIn('| История acquire | release | 140 | 54 | 86 |', text)
+        self.assertIn('Повторено условий — 74', text)
+        self.assertIn('В 80 парах', text)
+
     def test_postconditions_are_counted_separately(self):
         log = ('PASS contract corpus: 8 programs, 3 accepted, 11 clauses proved, '
                '2 false, 1 undefined, 2 static errors\n')
@@ -39,7 +52,7 @@ PASS: complete experiment
         self.assertIn('успех, код 0', text)
         self.assertIn('Python — 3', text)
         self.assertIn('Cargo — 4', text)
-        self.assertIn('19 случаях', text)
+        self.assertIn('| Отдельный прогон | release | 19 | 10 | 9 |', text)
         self.assertIn('UNSAT — 2', text)
         self.assertIn('SAT — 1', text)
         self.assertIn('| UEFI/ACPI | A2 | 16K | 12 | 262144 | 584 |', text)
@@ -72,6 +85,12 @@ PASS: complete experiment
         marker = '@aid:user name=init text="AID fixed n=8 sq_checks=4129 cq_checks=4130"\n'
         fixed = render(marker * 2 + log, ['--live', '--specialized'], TIME, 0, 0, TOOLS)
         self.assertIn('8258 вызовов выбора строки SQ и 8260 вызовов', fixed)
+        probes = ('@aid:user name=init text="AID modular n=8 calls=4 ready=3 exhausted=1"\n'
+                  '@aid:user name=init text="AID modular n=8 calls=8 ready=3 exhausted=5"\n')
+        summary = render(probes + log, ['--live', '--modular'], TIME, 0, 0, TOOLS)
+        self.assertIn('выполнено 12 вызовов `observe_cq`. Готовых ответов — 6, исчерпаний четырёх попыток — 6.', summary)
+        missing = render(log, ['--live', '--modular'], TIME, 0, 0, TOOLS)
+        self.assertNotIn('observe_cq', missing)
         bad = render(log.replace('rings=0', 'rings=1'), ['--live'], TIME, 0, 1, TOOLS)
         self.assertNotIn('## Живые кольца', bad)
 

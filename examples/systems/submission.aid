@@ -1,0 +1,55 @@
+// AID SQE in its eight-word representation. These two commands carry
+// neither flags nor deadline. Preserve rejection of arbitrary external modes.
+const MAX_HANDLE: u64 = 0xffff_ffff;
+enum NotifyCommand: u64 { Signal = 28; Wait = 29; }
+error NotifyResult: u32 { Ok = 0; WideHandle = 1; BadMode = 2; }
+value class HandleWord(val word: u64) in 0..=MAX_HANDLE;
+record NotifySqe layout(size=64, align=8) {
+    command: NotifyCommand at 0;
+    user_data: u64 at 8;
+    handle: u64 at 16;
+    mask: u64 at 24;
+    arg2: u64 at 32;
+    arg3: u64 at 40;
+    arg4: u64 at 48;
+    arg5: u64 at 56;
+}
+
+proc post_notify(q: own slot<NotifySqe>, tag: u64, handle: u64, mask: u64, mode: u32)
+    -> NotifyResult uses [publish(q) on NotifyResult.Ok]
+    ensures [
+        handle > MAX_HANDLE => result == NotifyResult.WideHandle && cancelled(q),
+        handle <= MAX_HANDLE && mode > 1 => result == NotifyResult.BadMode && cancelled(q),
+        handle <= MAX_HANDLE && mode <= 1 => result == NotifyResult.Ok && published(q),
+        published(q) => q.user_data == tag && q.handle == handle,
+        published(q) && mode == 0 => q.command == NotifyCommand.Signal && q.mask == mask,
+        published(q) && mode == 1 => q.command == NotifyCommand.Wait && q.mask == 0,
+        published(q) => q.arg2 == 0 && q.arg3 == 0 && q.arg4 == 0 && q.arg5 == 0
+    ] {
+    let pending = move q;
+    stage pending.user_data = tag;
+    guard handle is HandleWord else cancel pending -> NotifyResult.WideHandle;
+
+    when (mode) {
+        0 -> {
+            edit pending as row {
+                stage row.command = NotifyCommand.Signal;
+                stage row.mask = mask;
+            }
+        }
+        1 -> {
+            edit pending as row {
+                stage row.mask = 0;
+                stage row.command = NotifyCommand.Wait;
+            }
+        }
+        else -> cancel pending -> NotifyResult.BadMode;
+    }
+
+    stage pending.handle = handle.word;
+    stage pending.arg2 = 0;
+    stage pending.arg3 = 0;
+    stage pending.arg4 = 0;
+    stage pending.arg5 = 0;
+    publish pending -> NotifyResult.Ok;
+}

@@ -5,13 +5,14 @@
 <p align="center">
   <a href="docs/start.md"><strong>Начать</strong></a> ·
   <a href="docs/protocol.md">Протоколы</a> ·
+  <a href="docs/systems.md">Системный код</a> ·
   <a href="AID-Language-0.1.md">Ядро 0.1</a> ·
   <a href="examples/">Примеры</a> ·
   <a href="TESTS.md">Испытания</a> ·
   <a href="ROADMAP.md">План развития</a>
 </p>
 
-**AID Language** — экспериментальный системный язык для IPC и очередей [AID Core](https://github.com/RolleXXX404/aid-core). Компилятор проверяет, что на каждом пути процедура завершила работу с ресурсом и вернула согласованный с этим действием код.
+**AID Language** — экспериментальный системный язык для IPC и очередей [AID Core](https://github.com/RolleXXX404/aid-core). Оба компилятора проверяют владение, границы доступа и завершение ресурсов на каждом пути. В контрактах можно связать результат с точной последовательностью атомарных чтений.
 
 ## Один ответ, два исхода
 
@@ -46,6 +47,27 @@ python3 -B aidc.py run examples/completion.aid --proc accept_cqe \
 
 [Практикум](docs/start.md) · [Интерактивная книга для локального запуска](AID-Language-0.1.html) · [Команды сборки](docs/build.md)
 
+## Четыре попытки найти строку
+
+Клиент читает номер строки до первого значения в диапазоне 0…3. На обычном выходе `n` уже имеет тип `Lane`. Компилятор разрешает доступ без повторной проверки индекса.
+
+```aid
+value class Lane(val index: u32) in 0..4;
+
+proc pick_ready(a: view<u32,4>, s: signal<u32>) -> u32
+    uses [read(a), acquire(s)] {
+    let mut n: u32 = 0;
+    do {
+        n = acquire(s);
+    } when n !is Lane limit 4 exhausted return 0;
+    return a[n.index];
+}
+```
+
+Для наблюдений `[9, 8, 2]` читается `a[2]`. После четырёх неподходящих слов процедура возвращает 0 без обращения к массиву. Если перед обращением заново прочитать `s`, доказательство для прежнего слова уже не подходит.
+
+В [публикации слота](examples/systems/retry.aid) условия `reads(ready)` и `observed(ready, i)` проверяют момент остановки. Инверсия условия повтора отклоняется с **E72**. Для воспроизведения ошибки достаточно одного нуля. [История чтений](docs/observations.md) существует только при доказательстве.
+
 ## Протокол с проверяемым результатом
 
 В [relay](examples/contracts/relay.aid) клиент принимает запись с меткой и счётчиком. Он проверяет метку, увеличивает счётчик и публикует новую запись до подтверждения входа. При ошибке метки или переполнении сохраняются обе строки и оба курсора.
@@ -62,6 +84,9 @@ python3 -B aidc.py explain E72
 | Область | Что изучить |
 | --- | --- |
 | Данные | [Поля структур, const, enum и error](docs/records.md) · [Пример dispatch](examples/protocol/dispatch.aid) |
+| Системный код | [Функции и контракты вызовов](docs/systems.md) · [Модули и имена](docs/modules.md) · [Владение и заимствование](docs/ownership.md) |
+| Представление | [Типизированные адреса](docs/systems.md#типизированные-адреса) · [Фиксированная раскладка](examples/systems/layout.aid) · [Value classes и smart casts](docs/choices.md) |
+| Управление | [Выбор ветви when](docs/choices.md#две-формы-when) · [Циклы for](docs/systems.md#конечные-циклы-и-локальные-значения) · [Повтор do … when … exhausted](docs/retry.md) |
 | Обязательства | [Несколько ресурсов](docs/multiple.md) · [Постусловия](docs/postconditions.md) · [Диагностика](docs/compiler.md#диагностика) |
 | Протоколы | [Поля wire](docs/wire.md) · [Слоты и публикация](docs/queue.md) · [Подтверждение receipt](docs/receipts.md) |
 | Компилятор | [Граф и диагностика](docs/compiler.md) · [Слияние ветвей](docs/joins.md) · [Фронтенд Rust](docs/rust.md) · [Измерения](verification/performance.md) |
@@ -75,6 +100,8 @@ python3 -B aidc.py explain E72
 
 Для [пяти модулей с постусловиями](docs/performance.md#стоимость-проверки-постусловий) удаление повторного запроса к Z3 ускорило подготовку IR и отчёта в **1,47–1,48 раза**. Сами доказательства увеличили время проверки исходника. В двух процедурах SQ/CQ получился побайтно тот же машинный код, что и у исходных реализаций на массивах.
 
+После перехода на прямые рёбра повторов [опрос CQ](examples/systems/observe.aid) при O2 занимает **72 байта вместо 88** на AArch64. [Стенд размеров](verification/retry_sizes.py) компилирует один и тот же исходник старой и текущей версиями. [Сравнение с контрактами и без них](verification/observations.py) проверяет совпадение IR, ассемблера и ELF на десяти программах.
+
 [График и условия сравнения с Rust](verification/performance.md) · [Что взяли из Rattle](docs/performance.md) · [Границы проверки](verification/proof.md)
 
 ## На AID Core
@@ -83,9 +110,9 @@ python3 -B aidc.py explain E72
 
 ```bash
 python3 -B verify.py --portable
-python3 -B verification/aid_core.py ../aid-core --live --smp 1
+python3 -B verification/aid_core.py ../aid-core --live --modular --smp 1
 ```
 
-Для второй команды нужны [локальная копия AID Core и инструменты](docs/aid-core.md#подготовка). Проект находится на стадии прототипа. Испытания на физической плате и DMA остаются открытыми.
+Для второй команды нужны [локальная копия AID Core и инструменты](docs/aid-core.md#подготовка). Флаг [`--modular`](docs/live.md#модульный-клиент) выбирает фиксированную раскладку, владение и проверенный опрос CQ при N = 8. Проект находится на стадии прототипа. Испытания на физической плате и DMA остаются открытыми.
 
 [Последний полный отчёт](verification/logs/2026-12-28-protocol.md) · [Методика SQ/CQ](docs/live.md) · [Все режимы проверки](docs/testing.md) · [Журнал результатов](TESTS.md) · [Знак проекта](docs/brand/)

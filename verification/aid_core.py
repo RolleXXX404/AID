@@ -60,6 +60,9 @@ CONTRACTS = {
 }
 CONTRACTS['contracts/sq'] = CONTRACTS['notify']
 CONTRACTS['contracts/cq'] = CONTRACTS['completion']
+CONTRACTS['systems/submission'] = CONTRACTS['notify']
+CONTRACTS['systems/ack'] = CONTRACTS['completion']
+CONTRACTS['systems/observe'] = {'observe_cq': CONTRACTS['memory']['distance']}
 
 
 def snapshot(repository: Path, work: Path) -> Path:
@@ -94,7 +97,7 @@ def example_module(name: str, target: str, *, mutant: bool = False):
         source = source.replace('guard caps <= 4', 'guard caps < 4')
     module = compile_source(source, target)
     signatures = {proc: (p.result, [(t.kind, t.width, t.size) for _, t in p.params])
-                  for proc, p in module.procs.items()}
+                  for proc, p in module.procs.items() if proc in module.exports}
     if signatures != CONTRACTS[name]:
         raise ValueError(f'{name}: AID signatures disagree with Rust FFI declarations')
     return source, module
@@ -180,12 +183,15 @@ def main():
                         help='repeat the SQ/CQ test per optimization level')
     parser.add_argument('--live', action='store_true', help='exercise real SQ/CQ in local QEMU EL0')
     parser.add_argument('--specialized', action='store_true', help='use checked fixed offsets for N=8')
+    parser.add_argument('--modular', action='store_true', help='use modular SQ/CQ and bounded polling in --live')
     parser.add_argument('--qemu', action='store_true', help='also run the AArch64 EL0 matrix')
     parser.add_argument('--uefi', action='store_true', help='also boot the 12-vCPU A2 UEFI/ACPI profile')
     parser.add_argument('--smp', type=int, nargs='+', choices=MATRIX, help='select QEMU vCPU counts')
     args = parser.parse_args()
     if args.specialized and not args.live:
         parser.error('--specialized requires --live')
+    if args.modular and not args.live:
+        parser.error('--modular requires --live')
     if args.live and not args.uefi:
         args.qemu = True
     if args.smp and not args.qemu:
@@ -199,7 +205,8 @@ def main():
         if args.qemu or args.uefi:
             obj = build_object(work, 'ipc', 'aarch64', 2, rust=args.rust)
             cpus = (args.smp or MATRIX) if args.qemu else ()
-            live = prepare(example_module, rust=args.rust, specialized=args.specialized) if args.live else None
+            live = prepare(example_module, rust=args.rust, specialized=args.specialized,
+                           modular=args.modular) if args.live else None
             run_matrix(core, obj, cargo_env(), cpus, uefi=args.uefi, live=live)
 
 

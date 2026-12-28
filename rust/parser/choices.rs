@@ -211,6 +211,23 @@ impl<'s> Parser<'s> {
                 (Arm::Expression(a), Arm::Expression(b)) => {
                     Arm::Expression(self.push(start, Expr::Select(cond, a, b)))
                 }
+                (Arm::Block(mut a), Arm::Block(b))
+                    if fallback
+                        && b.len() == 1
+                        && terminal(&b[0])
+                        && !a.last().is_some_and(terminal) =>
+                {
+                    // Executing the fallback ends the procedure. The other
+                    // arm can continue directly inside the when scope.
+                    a.insert(
+                        0,
+                        Statement {
+                            at: start,
+                            kind: Stmt::Guard(cond, b),
+                        },
+                    );
+                    Arm::Block(a)
+                }
                 (Arm::Block(a), Arm::Block(b)) => Arm::Block(vec![Statement {
                     at: start,
                     kind: Stmt::If(cond, a, b),
@@ -257,4 +274,8 @@ impl<'s> Parser<'s> {
             discard: false,
         })
     }
+}
+
+fn terminal(stmt: &Statement<'_>) -> bool {
+    matches!(stmt.kind, Stmt::Return(_) | Stmt::Finish { .. })
 }

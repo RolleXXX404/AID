@@ -29,6 +29,8 @@ def matrix(protocol):
         else:
             for name in ('bounds', 'cq', 'fanout', 'relay', 'sq'):
                 yield folder / f'{name}.aid', target, 2
+            for name in ('submission', 'ack', 'observe', 'retry'):
+                yield ROOT / 'examples/systems' / f'{name}.aid', target, 2
 
 
 def check_build(work, path, source, target, opt, protocol):
@@ -61,14 +63,19 @@ def check_build(work, path, source, target, opt, protocol):
         report = json.loads(files['report.json'])
         if target != 'wasm32' and not report.get('review'):
             raise RuntimeError('missing reviewed release identity')
-        (proof,) = report['proofs']
-        smt = files[f'proof-{proof["procedure"]}.smt2']
-        if (
-            proof['status'] != 'proved'
-            or proof['query_sha256'] != sha256(smt).hexdigest()
-            or proof['conditions'] != smt.count(b'(check-sat)')
-        ):
-            raise RuntimeError('invalid proof manifest')
+        inputs = {name for name in files if name.endswith('.smt2')}
+        if not inputs or len(inputs) != len(report['proofs']):
+            raise RuntimeError('missing or additional proof files')
+        for proof in report['proofs']:
+            name = f'proof-{proof["procedure"]}.smt2'
+            smt = files[name]
+            inputs.remove(name)
+            if (
+                proof['status'] != 'proved'
+                or proof['query_sha256'] != sha256(smt).hexdigest()
+                or proof['conditions'] + int(bool(proof.get('entry_sat'))) != smt.count(b'(check-sat')
+            ):
+                raise RuntimeError('invalid proof manifest')
     return files
 
 

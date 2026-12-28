@@ -113,10 +113,12 @@ def evaluate(code, inputs, signals=()):
             require('w0' not in regs and reads < len(signals), 'invalid acquire address or read count')
             regs[m[1]] = signals[reads]
             reads += 1
-        elif m := re.fullmatch(rf'mov ({reg}), (#\d+)', line):
-            regs[m[1]] = word(m[2])
-        elif m := re.fullmatch(rf'cmp ({reg}), ({reg}|#\d+)', line):
-            x, y = word(m[1]), word(m[2])
+        elif m := re.fullmatch(rf'mov ({reg}), (#\d+|wzr)', line):
+            regs[m[1]] = '#x00000000' if m[2] == 'wzr' else word(m[2])
+        elif m := re.fullmatch(rf'(?:cmp|subs ({reg}),) ({reg}), ({reg}|#\d+)', line):
+            x, y = word(m[2]), word(m[3])
+            if m[1]:
+                regs[m[1]] = f'(bvsub {x} {y})'
             flags = {
                 cond: f'({op} {x} {y})'
                 for cond, op in [

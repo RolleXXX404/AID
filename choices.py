@@ -5,6 +5,8 @@ from __future__ import annotations
 from dataclasses import replace
 from syntax import Node, Note
 
+TERMINALS = {'return', 'finish', 'publish', 'cancel', 'consume', 'retain'}
+
 
 class Patterns:
     def __init__(self, parser, binder, stable):
@@ -144,6 +146,15 @@ def choice(p, at, expression):
     for start, test, arm in reversed(arms):
         if expression:
             tail = Node(start, 'select', (test, arm, tail))
+        elif (
+            has_else
+            and len(tail) == 1
+            and tail[0].op in TERMINALS
+            and (not arm or arm[-1].op not in TERMINALS)
+        ):
+            # The fallback has no continuation. Keep the successful arm in
+            # the enclosing when scope, avoiding a single-predecessor join.
+            tail = [Node(start, 'guard', (test, tail)), *arm]
         else:
             tail = [Node(start, 'if', (test, arm, tail))]
     if expression:

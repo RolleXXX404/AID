@@ -1,0 +1,945 @@
+# Прогон AID Language
+
+**Результат — успех, код 0.**
+
+- Начало 2026-12-28 21:32:23 UTC. Длительность 754.8 с.
+- Исходники `1265492518561dffa3e499603ba3e95a69a6754e`.
+- Хост Linux aarch64.
+
+## Как повторить
+
+```bash
+python3 -B verify.py --rust --cross
+```
+
+## Окружение
+
+| Инструмент | Версия |
+|---|---|
+| Python | 3.13.5 |
+| LLVM | 19.1.7 |
+| libz3 | 4.13.3.0 |
+| cc | cc (Debian 14.2.0-19) 14.2.0 |
+| nm | GNU nm (GNU Binutils for Debian) 2.44 |
+| node | v22.24.0 |
+| z3 | Z3 version 4.13.3 - 64 bit |
+| rustc | rustc 1.100.1 (20ddd0171 2026-11-25) |
+| cargo | cargo 1.100.1 (3acc79c0c 2026-11-05) |
+| clang-19 | Debian clang version 19.1.7 (3+b1) |
+| ld.lld | Debian LLD 19.1.7 (compatible with GNU linkers) |
+| wasm-ld | Debian LLD 19.1.7 |
+| qemu-riscv64 | qemu-riscv64 version 10.0.13 (Debian 1:10.0.13+ds-0+deb13u1) |
+| qemu-x86_64 | qemu-x86_64 version 10.0.13 (Debian 1:10.0.13+ds-0+deb13u1) |
+| qemu-aarch64 | qemu-aarch64 version 10.0.13 (Debian 1:10.0.13+ds-0+deb13u1) |
+
+## Проверки
+
+- Запущено модульных тестов Python — 376.
+- Пройдено тестов Cargo — 37.
+- В корпусе постусловий принято 49 из 163 программ. Доказано условий — 160. Найдено ложных условий — 34, неопределённых выражений — 14, статических ошибок — 66.
+- Сравнение Rust debug с Python на 89514 случаях. Совпало 7350 результатов IR и 82164 отказов с координатами.
+- Сравнение Rust release с Python на 89514 случаях. Совпало 7350 результатов IR и 82164 отказов с координатами.
+- Сравнение Rust debug с Python на 81 случаях. Совпало 40 результатов IR и 41 отказов с координатами.
+- Сравнение Rust release с Python на 81 случаях. Совпало 40 результатов IR и 41 отказов с координатами.
+- Сравнение Rust debug с Python на 192 случаях. Совпало 8 результатов IR и 184 отказов с координатами.
+- Сравнение Rust release с Python на 192 случаях. Совпало 8 результатов IR и 184 отказов с координатами.
+- Сравнение Rust debug с Python на 163 случаях. Совпало 49 результатов IR и 114 отказов с координатами.
+- Сравнение Rust release с Python на 163 случаях. Совпало 49 результатов IR и 114 отказов с координатами.
+- Сравнение Rust debug с Python на 5922 случаях. Совпало 47 результатов IR и 5875 отказов с координатами.
+- Сравнение Rust release с Python на 5922 случаях. Совпало 47 результатов IR и 5875 отказов с координатами.
+- Сравнение Rust debug с Python на 409 случаях. Совпало 101 результатов IR и 308 отказов с координатами.
+- Сравнение Rust release с Python на 409 случаях. Совпало 101 результатов IR и 308 отказов с координатами.
+- Сравнение Rust debug с Python на 6 случаях. Совпало 1 результатов IR и 5 отказов с координатами.
+- Сравнение Rust release с Python на 6 случаях. Совпало 1 результатов IR и 5 отказов с координатами.
+- Сравнение Rust debug с Python на 140 случаях. Совпало 54 результатов IR и 86 отказов с координатами.
+- Сравнение Rust release с Python на 140 случаях. Совпало 54 результатов IR и 86 отказов с координатами.
+- Сравнение Rust release с Python на 96 случаях. Совпало 96 результатов IR и 0 отказов с координатами.
+- Сравнение Rust release с Python на 39447 случаях. Совпало 3280 результатов IR и 36167 отказов с координатами.
+- Запросов о расхождении с результатом UNSAT — 334. Обнаружено контрольных ошибок SAT — 28.
+
+## Вывод
+
+Пути проекта, клона ядра и временных каталогов сокращены.
+
+```text
+Linux aarch64 Python 3.13.5
+Checking LLVM library
+LLVM 19.1.7
+
+$ python3 -B aidc.py raw examples/ipc.aid -o <temp>/ipc.ll
+Fresh IR == verification/ipc.ll, sha256: ade7c4cbb6707486960f4abbda80af23f684c684bff134ca395fddc491718f74
+
+Running tests/ (no skips allowed)
+test_cli_json_does_not_load_llvm (test_abi.AbiTests.test_cli_json_does_not_load_llvm) ... ok
+test_contract_retains_full_u64 (test_abi.AbiTests.test_contract_retains_full_u64) ... ok
+test_expanded_slot_in_middle (test_abi.AbiTests.test_expanded_slot_in_middle) ... ok
+test_other_native_profiles (test_abi.AbiTests.test_other_native_profiles) ... ok
+test_pointer_qualifiers (test_abi.AbiTests.test_pointer_qualifiers) ... ok
+test_reject_c_conflict (test_abi.AbiTests.test_reject_c_conflict) ... ok
+test_rust_alias_keeps_link_name (test_abi.AbiTests.test_rust_alias_keeps_link_name) ... ok
+test_wire_ranges_and_wasm_pointer (test_abi.AbiTests.test_wire_ranges_and_wasm_pointer) ... ok
+test_zero_arguments (test_abi.AbiTests.test_zero_arguments) ... ok
+test_every_event_is_required (test_aid_core.GuestReports.test_every_event_is_required) ... ok
+test_inconsistent_granule_or_cpu (test_aid_core.GuestReports.test_inconsistent_granule_or_cpu) ... ok
+test_success (test_aid_core.GuestReports.test_success) ... ok
+test_uefi_requires_firmware_handoff_and_acpi (test_aid_core.GuestReports.test_uefi_requires_firmware_handoff_and_acpi) ... ok
+test_wrong_machine_or_timeout (test_aid_core.GuestReports.test_wrong_machine_or_timeout) ... ok
+test_wrong_order_or_duplicate (test_aid_core.GuestReports.test_wrong_order_or_duplicate) ... ok
+test_wrong_origin (test_aid_core.GuestReports.test_wrong_origin) ... ok
+test_boot_package (test_aid_core.IntegrationInputs.test_boot_package) ... ok
+test_incompatible_ffi_rejected (test_aid_core.IntegrationInputs.test_incompatible_ffi_rejected) ... ok
+test_known_instructions_and_negative_control (test_aid_core.IntegrationInputs.test_known_instructions_and_negative_control) ... ok
+test_overlay_requires_expected_source (test_aid_core.IntegrationInputs.test_overlay_requires_expected_source) ... ok
+test_wrong_target (test_aid_core.IntegrationInputs.test_wrong_target) ... ok
+test_empty_external_report_cannot_hide_a_reference (test_audit.AuditTests.test_empty_external_report_cannot_hide_a_reference) ... ok
+test_exact_native_profiles_retain_the_import_check (test_audit.AuditTests.test_exact_native_profiles_retain_the_import_check) ... ok
+test_strong_and_weak_imports_are_never_closed (test_audit.AuditTests.test_strong_and_weak_imports_are_never_closed) ... ok
+test_tool_error_and_truncated_headers_fail (test_audit.AuditTests.test_tool_error_and_truncated_headers_fail) ... ok
+test_unknown_definitions_use_both_nm_checks (test_audit.AuditTests.test_unknown_definitions_use_both_nm_checks) ... ok
+test_nested_phi_is_valid_for_all_native_profiles (test_backend.JoinBackendTests.test_nested_phi_is_valid_for_all_native_profiles) ... ok
+test_no_spurious_phi_for_identical_values (test_backend.JoinBackendTests.test_no_spurious_phi_for_identical_values) ... ok
+test_scalar_join_for_wasm (test_backend.JoinBackendTests.test_scalar_join_for_wasm) ... ok
+test_atomic_lowering (test_backend.TestLLVMBackend.test_atomic_lowering) ... ok
+test_bad_arguments (test_backend.TestLLVMBackend.test_bad_arguments) ... ok
+test_invalid_ir (test_backend.TestLLVMBackend.test_invalid_ir) ... ok
+test_ir_and_objects (test_backend.TestLLVMBackend.test_ir_and_objects) ... ok
+test_native_pic (test_backend.TestLLVMBackend.test_native_pic) ... ok
+test_o2_constant_folding (test_backend.TestLLVMBackend.test_o2_constant_folding) ... ok
+test_pic_is_elf_only (test_backend.TestLLVMBackend.test_pic_is_elf_only) ... ok
+test_relocation_free_wasm_fixture (test_backend.TestLLVMBackend.test_relocation_free_wasm_fixture) ... ok
+test_wasm_atomic_rejected (test_backend.TestLLVMBackend.test_wasm_atomic_rejected) ... ok
+test_bad_sections_and_bad_instructions (test_build.BuildTests.test_bad_sections_and_bad_instructions) ... ok
+test_c_name_conflict_does_not_discard_elf (test_build.BuildTests.test_c_name_conflict_does_not_discard_elf) ... ok
+test_cli_preserves_input_bytes (test_build.BuildTests.test_cli_preserves_input_bytes) ... ok
+test_failed_checks_leave_no_partial_output (test_build.BuildTests.test_failed_checks_leave_no_partial_output) ... ok
+test_native_reports_match_checked_ir_and_actual_object (test_build.BuildTests.test_native_reports_match_checked_ir_and_actual_object) ... ok
+test_output_is_reproducible_in_other_directories (test_build.BuildTests.test_output_is_reproducible_in_other_directories) ... ok
+test_unknown_is_not_zero_stack (test_build.BuildTests.test_unknown_is_not_zero_stack) ... ok
+test_wasm_is_relocatable_and_not_a_native_audit (test_build.BuildTests.test_wasm_is_relocatable_and_not_a_native_audit) ... ok
+test_flow_filter (test_cli.CliTests.test_flow_filter) ... ok
+test_json_is_for_errors (test_cli.CliTests.test_json_is_for_errors) ... ok
+test_no_output_clobber_on_error (test_cli.CliTests.test_no_output_clobber_on_error) ... ok
+test_reject_source_alias (test_cli.CliTests.test_reject_source_alias) ... ok
+test_collection_does_not_create_partial_module (test_cli.CollectDiagnosticTests.test_collection_does_not_create_partial_module) ... ok
+test_deep_input_has_a_structured_diagnostic (test_cli.CollectDiagnosticTests.test_deep_input_has_a_structured_diagnostic) ... ok
+test_json_is_always_a_list_and_the_previous_output_survives (test_cli.CollectDiagnosticTests.test_json_is_always_a_list_and_the_previous_output_survives) ... ok
+test_already_staged (test_cli.DiagnosticTests.test_already_staged) ... ok
+test_false_branch_and_reversed_comparison (test_cli.DiagnosticTests.test_false_branch_and_reversed_comparison) ... ok
+test_incomplete_block_after_let_points_to_opening_statement (test_cli.DiagnosticTests.test_incomplete_block_after_let_points_to_opening_statement) ... ok
+test_missing_token_at_eof (test_cli.DiagnosticTests.test_missing_token_at_eof) ... ok
+test_overflow_path (test_cli.DiagnosticTests.test_overflow_path) ... ok
+test_path_does_not_include_sibling (test_cli.DiagnosticTests.test_path_does_not_include_sibling) ... ok
+test_text_source_and_caret (test_cli.DiagnosticTests.test_text_source_and_caret) ... ok
+test_wrapping_loses_bound (test_cli.DiagnosticTests.test_wrapping_loses_bound) ... ok
+test_exact_spelling_span_and_unique_edit (test_cli.ProtocolDiagnosticTests.test_exact_spelling_span_and_unique_edit) ... ok
+test_help_catalog_and_public_command (test_cli.ProtocolDiagnosticTests.test_help_catalog_and_public_command) ... ok
+test_named_fields_and_order_positions (test_cli.ProtocolDiagnosticTests.test_named_fields_and_order_positions) ... ok
+test_variants_and_nominal_type_notes (test_cli.ProtocolDiagnosticTests.test_variants_and_nominal_type_notes) ... ok
+test_acquire_requires_effect (test_core.Negative.test_acquire_requires_effect) ... ok
+test_ambiguous_status (test_core.Negative.test_ambiguous_status) ... ok
+test_bad_index (test_core.Negative.test_bad_index) ... ok
+test_bad_status (test_core.Negative.test_bad_status) ... ok
+test_bool_guard (test_core.Negative.test_bool_guard) ... ok
+test_bool_return (test_core.Negative.test_bool_return) ... ok
+test_branch_leak (test_core.Negative.test_branch_leak) ... ok
+test_call (test_core.Negative.test_call) ... ok
+test_double_terminal (test_core.Negative.test_double_terminal) ... ok
+test_duplicate_fn (test_core.Negative.test_duplicate_fn) ... ok
+test_effect_on_scalar (test_core.Negative.test_effect_on_scalar) ... ok
+test_empty (test_core.Negative.test_empty) ... ok
+test_fake_success (test_core.Negative.test_fake_success) ... ok
+test_false_refinement (test_core.Negative.test_false_refinement) ... ok
+test_hidden_failure (test_core.Negative.test_hidden_failure) ... ok
+test_implicit_destruction (test_core.Negative.test_implicit_destruction) ... ok
+test_integer_as_bool (test_core.Negative.test_integer_as_bool) ... ok
+test_junk_character (test_core.Negative.test_junk_character) ... ok
+test_lost_branch (test_core.Negative.test_lost_branch) ... ok
+test_missing_contract (test_core.Negative.test_missing_contract) ... ok
+test_missing_end (test_core.Negative.test_missing_end) ... ok
+test_missing_field (test_core.Negative.test_missing_field) ... ok
+test_mix_widths (test_core.Negative.test_mix_widths) ... ok
+test_no_read_effect (test_core.Negative.test_no_read_effect) ... ok
+test_off_by_one (test_core.Negative.test_off_by_one) ... ok
+test_out_of_range (test_core.Negative.test_out_of_range) ... ok
+test_overflow (test_core.Negative.test_overflow) ... ok
+test_overflow_constant (test_core.Negative.test_overflow_constant) ... ok
+test_same_effects (test_core.Negative.test_same_effects) ... ok
+test_shadowing (test_core.Negative.test_shadowing) ... ok
+test_shift_const (test_core.Negative.test_shift_const) ... ok
+test_shift_input (test_core.Negative.test_shift_input) ... ok
+test_slot_as_view (test_core.Negative.test_slot_as_view) ... ok
+test_slot_copy (test_core.Negative.test_slot_copy) ... ok
+test_too_wide (test_core.Negative.test_too_wide) ... ok
+test_twice (test_core.Negative.test_twice) ... ok
+test_two_slots (test_core.Negative.test_two_slots) ... ok
+test_underflow (test_core.Negative.test_underflow) ... ok
+test_unknown_effect (test_core.Negative.test_unknown_effect) ... ok
+test_unknown_identifier (test_core.Negative.test_unknown_identifier) ... ok
+test_zero_width (test_core.Negative.test_zero_width) ... ok
+test_acquire (test_core.Positive.test_acquire) ... ok
+test_checked_ops (test_core.Positive.test_checked_ops) ... ok
+test_ipc_edges (test_core.Positive.test_ipc_edges) ... ok
+test_ipc_frozen_ir (test_core.Positive.test_ipc_frozen_ir) ... ok
+test_other_edge (test_core.Positive.test_other_edge) ... ok
+test_precedence_and_wrap (test_core.Positive.test_precedence_and_wrap) ... ok
+test_read (test_core.Positive.test_read) ... ok
+test_reject_bad_model_inputs (test_core.Positive.test_reject_bad_model_inputs) ... ok
+test_ring_bytes (test_core.Positive.test_ring_bytes) ... ok
+test_shift_range (test_core.Positive.test_shift_range) ... ok
+test_stage_and_cancel (test_core.Positive.test_stage_and_cancel) ... ok
+test_status_not_zero (test_core.Positive.test_status_not_zero) ... ok
+test_cancel_after_acquire (test_core.Profiles.test_cancel_after_acquire) ... ok
+test_context (test_core.Profiles.test_context) ... ok
+test_reserved_symbol (test_core.Profiles.test_reserved_symbol) ... ok
+test_wasm_check (test_core.Profiles.test_wasm_check) ... ok
+test_artifacts_match_every_standalone_emitter (test_emit_bundle.SharedBackendTests.test_artifacts_match_every_standalone_emitter) ... ok
+test_clone_failure_does_not_publish_partial_artifacts (test_emit_bundle.SharedBackendTests.test_clone_failure_does_not_publish_partial_artifacts) ... ok
+test_llvm_rejects_bad_inputs_before_clone (test_emit_bundle.SharedBackendTests.test_llvm_rejects_bad_inputs_before_clone) ... ok
+test_optimize_once_and_verify_before_emission (test_emit_bundle.SharedBackendTests.test_optimize_once_and_verify_before_emission) ... ok
+test_parallel_consumers_and_pic (test_emit_bundle.SharedBackendTests.test_parallel_consumers_and_pic) ... ok
+test_wasm_does_not_change_native_dispatch_or_add_relocations (test_emit_bundle.SharedBackendTests.test_wasm_does_not_change_native_dispatch_or_add_relocations) ... ok
+test_cancel_code (test_flow.FlowTests.test_cancel_code) ... ok
+test_check_does_not_render_ir (test_flow.FlowTests.test_check_does_not_render_ir) ... ok
+test_checked_value_not_on_failure_edge (test_flow.FlowTests.test_checked_value_not_on_failure_edge) ... ok
+test_cycle_or_join (test_flow.FlowTests.test_cycle_or_join) ... ok
+test_index_guard_recomputed (test_flow.FlowTests.test_index_guard_recomputed) ... ok
+test_live_slot_return (test_flow.FlowTests.test_live_slot_return) ... ok
+test_lost_field (test_flow.FlowTests.test_lost_field) ... ok
+test_missing_effect_and_wasm (test_flow.FlowTests.test_missing_effect_and_wasm) ... ok
+test_no_definition_twice (test_flow.FlowTests.test_no_definition_twice) ... ok
+test_orphan_or_duplicate_block (test_flow.FlowTests.test_orphan_or_duplicate_block) ... ok
+test_pack_width_and_overlap (test_flow.FlowTests.test_pack_width_and_overlap) ... ok
+test_publish_code (test_flow.FlowTests.test_publish_code) ... ok
+test_repeated_field (test_flow.FlowTests.test_repeated_field) ... ok
+test_reverify_before_lowering (test_flow.FlowTests.test_reverify_before_lowering) ... ok
+test_shift_range_recomputed (test_flow.FlowTests.test_shift_range_recomputed) ... ok
+test_unproven_arithmetic_after_swapped_edges (test_flow.FlowTests.test_unproven_arithmetic_after_swapped_edges) ... ok
+test_checked_specialization_and_incremental (test_functions.CallTests.test_checked_specialization_and_incremental) ... ok
+test_concrete_execution_and_internal_linkage (test_functions.CallTests.test_concrete_execution_and_internal_linkage) ... ok
+test_failing_helper_does_not_authorize_an_assumption (test_functions.CallTests.test_failing_helper_does_not_authorize_an_assumption) ... ok
+test_invalid_call_has_no_result (test_functions.CallTests.test_invalid_call_has_no_result) ... ok
+test_proof_program_and_bundle (test_functions.CallTests.test_proof_program_and_bundle) ... ok
+test_recheck_graph_before_lowering (test_functions.CallTests.test_recheck_graph_before_lowering) ... ok
+test_requirements_and_call_shapes (test_functions.CallTests.test_requirements_and_call_shapes) ... ok
+test_all_supported_limits (test_fusion.GuardTests.test_all_supported_limits) ... ok
+test_cannot_optimize_an_invalid_source (test_fusion.GuardTests.test_cannot_optimize_an_invalid_source) ... ok
+test_graph_contraction_and_reference (test_fusion.GuardTests.test_graph_contraction_and_reference) ... ok
+test_linear_exits_cannot_be_folded (test_fusion.GuardTests.test_linear_exits_cannot_be_folded) ... ok
+test_trailing_acquire_is_still_conditional (test_fusion.GuardTests.test_trailing_acquire_is_still_conditional) ... ok
+test_unmatched_and_effectful_guards_are_preserved (test_fusion.GuardTests.test_unmatched_and_effectful_guards_are_preserved) ... ok
+test_invalid_fused_type_or_bound (test_fusion.GuardValidationTests.test_invalid_fused_type_or_bound) ... ok
+test_typed_but_changed_failure_or_continuation_is_rejected (test_fusion.GuardValidationTests.test_typed_but_changed_failure_or_continuation_is_rejected) ... ok
+test_typed_but_changed_limit_is_rejected (test_fusion.GuardValidationTests.test_typed_but_changed_limit_is_rejected) ... ok
+test_fixed_offset_and_single_acquire_are_both_checked (test_guard_machine.MachineTests.test_fixed_offset_and_single_acquire_are_both_checked) ... ok
+test_malformed_machine_access (test_guard_machine.MachineTests.test_malformed_machine_access) ... ok
+test_semantic_mask_and_carry_mutations (test_guard_machine.MachineTests.test_semantic_mask_and_carry_mutations) ... ok
+test_session_and_report_use_selected_guard_mode (test_guard_machine.MachineTests.test_session_and_report_use_selected_guard_mode) ... ok
+test_signature_and_load_predicate (test_guard_machine.MachineTests.test_signature_and_load_predicate) ... ok
+test_dynamic_ranks_on_paths (test_history.HistoryTests.test_dynamic_ranks_on_paths) ... ok
+test_equal_ir_cache_cannot_bypass_a_claim (test_history.HistoryTests.test_equal_ir_cache_cannot_bypass_a_claim) ... ok
+test_examples (test_history.HistoryTests.test_examples) ... ok
+test_explicit_and_implicit_last_index_agree (test_history.HistoryTests.test_explicit_and_implicit_last_index_agree) ... ok
+test_interleaved_signal_histories (test_history.HistoryTests.test_interleaved_signal_histories) ... ok
+test_malformed_acquire_flags_fail_closed (test_history.HistoryTests.test_malformed_acquire_flags_fail_closed) ... ok
+test_metadata_specialization_and_no_runtime_checks (test_history.HistoryTests.test_metadata_specialization_and_no_runtime_checks) ... ok
+test_original_gap_and_replay (test_history.HistoryTests.test_original_gap_and_replay) ... ok
+test_precondition_witness_stops_at_the_call (test_history.HistoryTests.test_precondition_witness_stops_at_the_call) ... ok
+test_replay_exact_path_and_signal_order (test_history.HistoryTests.test_replay_exact_path_and_signal_order) ... ok
+test_undefined_index_respects_laziness (test_history.HistoryTests.test_undefined_index_respects_laziness) ... ok
+test_validation_cannot_rely_on_an_old_proof (test_history.HistoryTests.test_validation_cannot_rely_on_an_old_proof) ... ok
+test_batch_jsonl (test_incremental.ReuseTests.test_batch_jsonl) ... ok
+test_cli_batch_matches_individual_object (test_incremental.ReuseTests.test_cli_batch_matches_individual_object) ... ok
+test_edit_regenerate_and_revert (test_incremental.ReuseTests.test_edit_regenerate_and_revert) ... ok
+test_invalid_flags_do_not_alias_hits (test_incremental.ReuseTests.test_invalid_flags_do_not_alias_hits) ... ok
+test_lru_pressure_and_clear (test_incremental.ReuseTests.test_lru_pressure_and_clear) ... ok
+test_no_cache_commit_on_error_and_closed_audit_every_time (test_incremental.ReuseTests.test_no_cache_commit_on_error_and_closed_audit_every_time) ... ok
+test_no_reuse_across_target_opt_or_relocation (test_incremental.ReuseTests.test_no_reuse_across_target_opt_or_relocation) ... ok
+test_no_skipped_source_checks_or_stale_objects (test_incremental.ReuseTests.test_no_skipped_source_checks_or_stale_objects) ... ok
+test_parallel_requests (test_incremental.ReuseTests.test_parallel_requests) ... ok
+test_bad_phi_and_limit_in_graph (test_iterations.IterationTests.test_bad_phi_and_limit_in_graph) ... ok
+test_bound_is_evaluated_once (test_iterations.IterationTests.test_bound_is_evaluated_once) ... ok
+test_controls (test_iterations.IterationTests.test_controls) ... ok
+test_fixed_and_nested (test_iterations.IterationTests.test_fixed_and_nested) ... ok
+test_prefix_and_model_trace (test_iterations.IterationTests.test_prefix_and_model_trace) ... ok
+test_branch_local_scalar_cannot_escape_through_rewritten_graph (test_joins.GraphJoinTests.test_branch_local_scalar_cannot_escape_through_rewritten_graph) ... ok
+test_field_masks_and_jumps_recomputed (test_joins.GraphJoinTests.test_field_masks_and_jumps_recomputed) ... ok
+test_malformed_phi (test_joins.GraphJoinTests.test_malformed_phi) ... ok
+test_missing_repeated_or_misplaced_phi (test_joins.GraphJoinTests.test_missing_repeated_or_misplaced_phi) ... ok
+test_shift_range_not_taken_from_one_arm (test_joins.GraphJoinTests.test_shift_range_not_taken_from_one_arm) ... ok
+test_both_terminal_reject_following_code (test_joins.JoinTests.test_both_terminal_reject_following_code) ... ok
+test_branch_local_names_expire (test_joins.JoinTests.test_branch_local_names_expire) ... ok
+test_checked_success_has_its_own_predecessor (test_joins.JoinTests.test_checked_success_has_its_own_predecessor) ... ok
+test_diamond_and_release (test_joins.JoinTests.test_diamond_and_release) ... ok
+test_duplicate_after_join_and_incomplete_publish (test_joins.JoinTests.test_duplicate_after_join_and_incomplete_publish) ... ok
+test_early_publish_and_cancel_do_not_rejoin (test_joins.JoinTests.test_early_publish_and_cancel_do_not_rejoin) ... ok
+test_nested_diamonds_keep_lexical_state (test_joins.JoinTests.test_nested_diamonds_keep_lexical_state) ... ok
+test_no_guard_or_checked_failure_fallthrough (test_joins.JoinTests.test_no_guard_or_checked_failure_fallthrough) ... ok
+test_notify_example (test_joins.JoinTests.test_notify_example) ... ok
+test_ranges_join_by_hull_and_keep_the_only_live_edge (test_joins.JoinTests.test_ranges_join_by_hull_and_keep_the_only_live_edge) ... ok
+test_sequential_joins_do_not_duplicate_reads_or_lose_fields (test_joins.JoinTests.test_sequential_joins_do_not_duplicate_reads_or_lose_fields) ... ok
+test_slot_identity_and_mask_must_agree_even_before_cancel (test_joins.JoinTests.test_slot_identity_and_mask_must_agree_even_before_cancel) ... ok
+test_exact_trace_shapes (test_linear_ir.LinearIRTests.test_exact_trace_shapes) ... ok
+test_original_pair (test_linear_ir.LinearIRTests.test_original_pair) ... ok
+test_phi_uses_predecessor_labels_not_textual_order (test_linear_ir.LinearIRTests.test_phi_uses_predecessor_labels_not_textual_order) ... ok
+test_reject_wrong_edges_or_instructions (test_linear_ir.LinearIRTests.test_reject_wrong_edges_or_instructions) ... ok
+test_reject_wrong_receipt_access (test_linear_ir.LinearIRTests.test_reject_wrong_receipt_access) ... ok
+test_well_typed_semantic_errors_have_witnesses (test_linear_ir.LinearIRTests.test_well_typed_semantic_errors_have_witnesses) ... ok
+test_adapter_refuses_to_edit_a_git_checkout (test_live.LiveBuildTests.test_adapter_refuses_to_edit_a_git_checkout) ... ok
+test_fixed_functions_are_separate_and_checked (test_live.LiveBuildTests.test_fixed_functions_are_separate_and_checked) ... PASS typed live SQ/CQ: 14 postconditions, 64/32-byte records, reviewed AArch64 code
+ok
+test_guest_has_only_client_functions (test_live.LiveBuildTests.test_guest_has_only_client_functions) ... PASS typed live SQ/CQ: 14 postconditions, 64/32-byte records, reviewed AArch64 code
+ok
+test_require_the_typed_layout_and_all_clauses (test_live.LiveBuildTests.test_require_the_typed_layout_and_all_clauses) ... ok
+test_cleanup_required (test_live.LiveReportTests.test_cleanup_required) ... ok
+test_each_event_is_required (test_live.LiveReportTests.test_each_event_is_required) ... ok
+test_require_exact_fixed_abi_marker_before_the_eight_entry_result (test_live.LiveReportTests.test_require_exact_fixed_abi_marker_before_the_eight_entry_result) ... ok
+test_seeded_and_zero_origin_runs_are_distinct (test_live.LiveReportTests.test_seeded_and_zero_origin_runs_are_distinct) ... ok
+test_short_stream_or_bad_accounting (test_live.LiveReportTests.test_short_stream_or_bad_accounting) ... ok
+test_summary (test_live.LiveReportTests.test_summary) ... ok
+test_wrong_origin_reordered_duplicate_or_guest_failure (test_live.LiveReportTests.test_wrong_origin_reordered_duplicate_or_guest_failure) ... ok
+test_only_exact_guest_failure_counts_as_control (test_live.NegativeLiveTests.test_only_exact_guest_failure_counts_as_control) ... ok
+test_bad_graph_resolution_or_swapped_phi (test_multiple.MultipleTests.test_bad_graph_resolution_or_swapped_phi) ... ok
+test_checked_failure_and_multiple_early_exits (test_multiple.MultipleTests.test_checked_failure_and_multiple_early_exits) ... ok
+test_declaration_and_disposition_failures (test_multiple.MultipleTests.test_declaration_and_disposition_failures) ... ok
+test_explicit_partial_outcome (test_multiple.MultipleTests.test_explicit_partial_outcome) ... ok
+test_receipt_reads_are_per_endpoint (test_multiple.MultipleTests.test_receipt_reads_are_per_endpoint) ... ok
+test_release_order_and_unmodified_error (test_multiple.MultipleTests.test_release_order_and_unmodified_error) ... ok
+test_shared_rows_rejected (test_multiple.MultipleTests.test_shared_rows_rejected) ... ok
+test_two_slots_same_index_different_widths (test_multiple.MultipleTests.test_two_slots_same_index_different_widths) ... ok
+test_cli_files_and_protected_paths (test_namespaces.NamespaceTests.test_cli_files_and_protected_paths) ... ok
+test_closed_multifile_build_and_specialization (test_namespaces.NamespaceTests.test_closed_multifile_build_and_specialization) ... ok
+test_distinct_linkage_and_visibility (test_namespaces.NamespaceTests.test_distinct_linkage_and_visibility) ... ok
+test_namespace_matrix (test_namespaces.NamespaceTests.test_namespace_matrix) ... ok
+test_check_values_status_actions_and_early_writes (test_ordered_a64.MachineTraceTests.test_check_values_status_actions_and_early_writes) ... ok
+test_require_exact_instruction_semantics_and_abi_inputs (test_ordered_a64.MachineTraceTests.test_require_exact_instruction_semantics_and_abi_inputs) ... ok
+test_alias_guard_and_abi (test_ownership.OwnershipTests.test_alias_guard_and_abi) ... ok
+test_controls (test_ownership.OwnershipTests.test_controls) ... ok
+test_erased_borrowing_matches_direct_access (test_ownership.OwnershipTests.test_erased_borrowing_matches_direct_access) ... ok
+test_graph_replays_moves_drops_and_exclusivity (test_ownership.OwnershipTests.test_graph_replays_moves_drops_and_exclusivity) ... ok
+test_loans_observe_the_state_at_the_call (test_ownership.OwnershipTests.test_loans_observe_the_state_at_the_call) ... ok
+test_update_snapshots_and_no_writes_on_failure (test_ownership.OwnershipTests.test_update_snapshots_and_no_writes_on_failure) ... ok
+test_all_commands_block_before_output (test_postconditions.ContractTests.test_all_commands_block_before_output) ... ok
+test_arithmetic_range_is_an_obligation (test_postconditions.ContractTests.test_arithmetic_range_is_an_obligation) ... ok
+test_batch_and_cache_never_skip_proofs (test_postconditions.ContractTests.test_batch_and_cache_never_skip_proofs) ... ok
+test_cancelled_output_is_undefined_and_short_circuited (test_postconditions.ContractTests.test_cancelled_output_is_undefined_and_short_circuited) ... ok
+test_command_proofs_and_bundle (test_postconditions.ContractTests.test_command_proofs_and_bundle) ... ok
+test_no_runtime_or_abi_cost (test_postconditions.ContractTests.test_no_runtime_or_abi_cost) ... ok
+test_phi_and_multiple_dispositions (test_postconditions.ContractTests.test_phi_and_multiple_dispositions) ... ok
+test_report_for_fused_guards_is_for_the_final_graph (test_postconditions.ContractTests.test_report_for_fused_guards_is_for_the_final_graph) ... ok
+test_reports_use_the_verified_query_without_repeating_the_solver (test_postconditions.ContractTests.test_reports_use_the_verified_query_without_repeating_the_solver) ... ok
+test_revalidate_graph_before_lowering (test_postconditions.ContractTests.test_revalidate_graph_before_lowering) ... ok
+test_row_snapshot_and_domain (test_postconditions.ContractTests.test_row_snapshot_and_domain) ... ok
+test_snapshots_and_exits (test_postconditions.ContractTests.test_snapshots_and_exits) ... ok
+test_solver_failures_are_fatal_even_after_success (test_postconditions.ContractTests.test_solver_failures_are_fatal_even_after_success) ... ok
+test_specialization_preserves_typed_clauses (test_postconditions.ContractTests.test_specialization_preserves_typed_clauses) ... ok
+test_structural_errors_and_ghost_reads (test_postconditions.ContractTests.test_structural_errors_and_ghost_reads) ... ok
+test_symbolic_acquires_are_fresh (test_postconditions.ContractTests.test_symbolic_acquires_are_fresh) ... ok
+test_three_resources_follow_each_declared_order (test_postconditions.ContractTests.test_three_resources_follow_each_declared_order) ... ok
+test_wrong_value_has_replayable_counterexample (test_postconditions.ContractTests.test_wrong_value_has_replayable_counterexample) ... ok
+test_difference_and_borrow_are_separate_sorts (test_proof.ProofTranslation.test_difference_and_borrow_are_separate_sorts) ... ok
+test_no_access_to_sibling_definitions (test_proof.ProofTranslation.test_no_access_to_sibling_definitions) ... ok
+test_no_silent_assumption_about_other_widths (test_proof.ProofTranslation.test_no_silent_assumption_about_other_widths) ... ok
+test_packing_requires_constant_in_range_shifts (test_proof.ProofTranslation.test_packing_requires_constant_in_range_shifts) ... ok
+test_pointer_is_only_a_load_source (test_proof.ProofTranslation.test_pointer_is_only_a_load_source) ... ok
+test_strict_decoder (test_proof.ProofTranslation.test_strict_decoder) ... ok
+test_bad_mode_must_cancel (test_publication.NotifyPublicationTests.test_bad_mode_must_cancel) ... ok
+test_joined_notify_machine_paths (test_publication.NotifyPublicationTests.test_joined_notify_machine_paths) ... ok
+test_wait_must_clear_mask (test_publication.NotifyPublicationTests.test_wait_must_clear_mask) ... ok
+test_cq_source_must_be_disjoint_and_complete (test_publication.PublicationTests.test_cq_source_must_be_disjoint_and_complete) ... ok
+test_early_release_or_non_atomic_store (test_publication.PublicationTests.test_early_release_or_non_atomic_store) ... ok
+test_reject_unknown_branch_and_extra_code (test_publication.PublicationTests.test_reject_unknown_branch_and_extra_code) ... ok
+test_stack_and_all_paths (test_publication.PublicationTests.test_stack_and_all_paths) ... ok
+test_stack_spill_and_return (test_publication.PublicationTests.test_stack_spill_and_return) ... ok
+test_store_before_guard_would_touch_cancelled_row (test_publication.PublicationTests.test_store_before_guard_would_touch_cancelled_row) ... ok
+test_transient_store_on_cancel (test_publication.PublicationTests.test_transient_store_on_cancel) ... ok
+test_wrong_ticket_and_wrong_value (test_publication.PublicationTests.test_wrong_ticket_and_wrong_value) ... ok
+test_no_head_release_on_mismatch (test_publication.ReceiptPublicationTests.test_no_head_release_on_mismatch) ... ok
+test_sixteen_equality_patterns (test_publication.ReceiptPublicationTests.test_sixteen_equality_patterns) ... ok
+test_wrong_expected_word_and_wrong_head (test_publication.ReceiptPublicationTests.test_wrong_expected_word_and_wrong_head) ... ok
+test_all_capacities_and_wrap (test_queue.QueueTests.test_all_capacities_and_wrap) ... ok
+test_completion_publication_order (test_queue.QueueTests.test_completion_publication_order) ... ok
+test_distance_is_not_an_unbounded_reservation (test_queue.QueueTests.test_distance_is_not_an_unbounded_reservation) ... ok
+test_invalid_capacity_never_reads_head (test_queue.QueueTests.test_invalid_capacity_never_reads_head) ... ok
+test_removed_completion_field (test_queue.QueueTests.test_removed_completion_field) ... ok
+test_wakeup_only_observes_low_bit (test_queue.QueueTests.test_wakeup_only_observes_low_bit) ... ok
+test_negative_controls (test_queue.WakeupOrderTests.test_negative_controls) ... ok
+test_ordered (test_queue.WakeupOrderTests.test_ordered) ... ok
+test_abi (test_receipt.ReceiptTests.test_abi) ... ok
+test_contextual_identifiers (test_receipt.ReceiptTests.test_contextual_identifiers) ... ok
+test_exact_cqe_or_retain_without_advancing (test_receipt.ReceiptTests.test_exact_cqe_or_retain_without_advancing) ... ok
+test_graph_rechecks_receipt_independently (test_receipt.ReceiptTests.test_graph_rechecks_receipt_independently) ... ok
+test_index_must_name_one_word_to_count (test_receipt.ReceiptTests.test_index_must_name_one_word_to_count) ... ok
+test_intersection_on_live_edges (test_receipt.ReceiptTests.test_intersection_on_live_edges) ... ok
+test_linear_exits_and_permissions (test_receipt.ReceiptTests.test_linear_exits_and_permissions) ... ok
+test_model_rejects_bad_snapshots (test_receipt.ReceiptTests.test_model_rejects_bad_snapshots) ... ok
+test_retained_arm_excluded_from_required_reads (test_receipt.ReceiptTests.test_retained_arm_excluded_from_required_reads) ... ok
+test_closed_arithmetic_errors (test_records.TypeTests.test_closed_arithmetic_errors) ... ok
+test_constants_in_types_and_expressions (test_records.TypeTests.test_constants_in_types_and_expressions) ... ok
+test_empty_or_malformed_domains_do_not_enter_graph_proofs (test_records.TypeTests.test_empty_or_malformed_domains_do_not_enter_graph_proofs) ... ok
+test_graph_cannot_change_types_or_layout (test_records.TypeTests.test_graph_cannot_change_types_or_layout) ... ok
+test_invalid_module_declarations (test_records.TypeTests.test_invalid_module_declarations) ... ok
+test_layout_and_padding (test_records.TypeTests.test_layout_and_padding) ... ok
+test_model_and_retry (test_records.TypeTests.test_model_and_retry) ... ok
+test_named_view_and_bad_field (test_records.TypeTests.test_named_view_and_bad_field) ... ok
+test_nominal_domain_cannot_be_forged (test_records.TypeTests.test_nominal_domain_cannot_be_forged) ... ok
+test_nominal_tags_and_explicit_extraction (test_records.TypeTests.test_nominal_tags_and_explicit_extraction) ... ok
+test_specialization_checks_declarations_and_nominal_values (test_records.TypeTests.test_specialization_checks_declarations_and_nominal_values) ... ok
+test_capture_handles_failure_and_preserves_old_file (test_report.ReportTests.test_capture_handles_failure_and_preserves_old_file) ... ok
+test_failure_after_ir (test_report.ReportTests.test_failure_after_ir) ... ok
+test_includes_both_fusion_limit_series (test_report.ReportTests.test_includes_both_fusion_limit_series) ... ok
+test_known_paths_are_shortened (test_report.ReportTests.test_known_paths_are_shortened) ... ok
+test_live_totals_come_from_clean_guest_checks (test_report.ReportTests.test_live_totals_come_from_clean_guest_checks) ... ok
+test_missing_git_does_not_assume_an_unversioned_directory (test_report.ReportTests.test_missing_git_does_not_assume_an_unversioned_directory) ... ok
+test_postconditions_are_counted_separately (test_report.ReportTests.test_postconditions_are_counted_separately) ... ok
+test_summary_is_based_on_recorded_events (test_report.ReportTests.test_summary_is_based_on_recorded_events) ... ok
+test_untrusted_output_stays_in_code_block (test_report.ReportTests.test_untrusted_output_stays_in_code_block) ... ok
+test_all_ready_paths (test_retry.RetryTests.test_all_ready_paths) ... ok
+test_attempt_semantics_and_report (test_retry.RetryTests.test_attempt_semantics_and_report) ... ok
+test_controls (test_retry.RetryTests.test_controls) ... ok
+test_early_return_stops_observations (test_retry.RetryTests.test_early_return_stops_observations) ... ok
+test_examples (test_retry_facts.RetryEdges.test_examples) ... ok
+test_graph_rechecks_each_test (test_retry_facts.RetryEdges.test_graph_rechecks_each_test) ... ok
+test_graph_rechecks_version_and_store (test_retry_facts.RetryEdges.test_graph_rechecks_version_and_store) ... ok
+test_independent_observations (test_retry_facts.RetryEdges.test_independent_observations) ... ok
+test_normal_and_exhausted (test_retry_facts.RetryEdges.test_normal_and_exhausted) ... ok
+test_sample_checked_addition (test_retry_facts.RetryEdges.test_sample_checked_addition) ... ok
+test_all_reviews_are_accounted_for (test_reviewed.ReviewTests.test_all_reviews_are_accounted_for) ... ok
+test_contract_weakening_is_not_a_reviewed_build (test_reviewed.ReviewTests.test_contract_weakening_is_not_a_reviewed_build) ... ok
+test_drift_in_each_artifact_and_in_audit_is_rejected (test_reviewed.ReviewTests.test_drift_in_each_artifact_and_in_audit_is_rejected) ... ok
+test_even_a_comment_changes_the_review_without_changing_machine_code (test_reviewed.ReviewTests.test_even_a_comment_changes_the_review_without_changing_machine_code) ... ok
+test_flags_and_mutation_do_not_leave_a_bundle (test_reviewed.ReviewTests.test_flags_and_mutation_do_not_leave_a_bundle) ... ok
+test_record_stack_measurements_distinguish_incoming_arguments (test_reviewed.ReviewTests.test_record_stack_measurements_distinguish_incoming_arguments) ... ok
+test_rejected_object_cannot_replace_previous_file (test_reviewed.ReviewTests.test_rejected_object_cannot_replace_previous_file) ... ok
+test_checkout_is_refused_before_any_source_change (test_rollover.RolloverTests.test_checkout_is_refused_before_any_source_change) ... ok
+test_drift_during_run_is_detected_and_restored (test_rollover.RolloverTests.test_drift_during_run_is_detected_and_restored) ... ok
+test_failed_boot_restores_both_files (test_rollover.RolloverTests.test_failed_boot_restores_both_files) ... ok
+test_only_initialization_and_client_opt_in_are_inserted (test_rollover.RolloverTests.test_only_initialization_and_client_opt_in_are_inserted) ... ok
+test_wrong_version_and_duplicate_markers_fail_closed (test_rollover.RolloverTests.test_wrong_version_and_duplicate_markers_fail_closed) ... ok
+test_bindings_and_limits (test_specialize.SpecializationTests.test_bindings_and_limits) ... ok
+test_cannot_mask_an_invalid_source_or_collide (test_specialize.SpecializationTests.test_cannot_mask_an_invalid_source_or_collide) ... ok
+test_cli_writes_new_source_only (test_specialize.SpecializationTests.test_cli_writes_new_source_only) ... ok
+test_every_capacity_and_arithmetic_edge (test_specialize.SpecializationTests.test_every_capacity_and_arithmetic_edge) ... ok
+test_linear_arguments_stay_live (test_specialize.SpecializationTests.test_linear_arguments_stay_live) ... ok
+test_name_and_effects_are_preserved (test_specialize.SpecializationTests.test_name_and_effects_are_preserved) ... ok
+test_reject_edited_body_or_binding (test_specialize.SpecializationTests.test_reject_edited_body_or_binding) ... ok
+test_address_spaces_and_overflow (test_system_layout.SystemLayoutTests.test_address_spaces_and_overflow) ... ok
+test_declared_layout_rules (test_system_layout.SystemLayoutTests.test_declared_layout_rules) ... ok
+test_fixed_record_abi (test_system_layout.SystemLayoutTests.test_fixed_record_abi) ... ok
+test_independent_layout_recheck (test_system_layout.SystemLayoutTests.test_independent_layout_recheck) ... ok
+test_invalid_space_in_graph (test_system_layout.SystemLayoutTests.test_invalid_space_in_graph) ... ok
+test_maximum_padding_and_name_collision (test_system_layout.SystemLayoutTests.test_maximum_padding_and_name_collision) ... ok
+test_provenance_cannot_be_forged (test_system_layout.SystemLayoutTests.test_provenance_cannot_be_forged) ... ok
+test_boundary_and_abi (test_values.ValueClassTests.test_boundary_and_abi) ... ok
+test_controls (test_values.ValueClassTests.test_controls) ... ok
+test_input_validation (test_values.ValueClassTests.test_input_validation) ... ok
+test_smart_cast_and_refusal (test_values.ValueClassTests.test_smart_cast_and_refusal) ... ok
+test_wrong_test_edge_cannot_license_a_cast (test_values.ValueClassTests.test_wrong_test_edge_cannot_license_a_cast) ... ok
+test_controls (test_when.WhenTests.test_controls) ... ok
+test_lazy_evaluation_and_single_subject (test_when.WhenTests.test_lazy_evaluation_and_single_subject) ... ok
+test_numerical_and_resource_outcomes (test_when.WhenTests.test_numerical_and_resource_outcomes) ... ok
+test_subjectless_and_exhaustive (test_when.WhenTests.test_subjectless_and_exhaustive) ... ok
+test_checked_field_bounds (test_wire.WireTests.test_checked_field_bounds) ... ok
+test_contextual_wire (test_wire.WireTests.test_contextual_wire) ... ok
+test_exact_concept_example (test_wire.WireTests.test_exact_concept_example) ... ok
+test_full_width_and_repeated_reserved (test_wire.WireTests.test_full_width_and_repeated_reserved) ... ok
+test_invalid_access_and_pack (test_wire.WireTests.test_invalid_access_and_pack) ... ok
+test_invalid_layouts (test_wire.WireTests.test_invalid_layouts) ... ok
+test_out_of_range_parameters (test_wire.WireTests.test_out_of_range_parameters) ... ok
+test_reference_roundtrip (test_wire.WireTests.test_reference_roundtrip) ... ok
+test_reserved_zeroes_refine_bound (test_wire.WireTests.test_reserved_zeroes_refine_bound) ... ok
+test_source_order_and_reserved_bits (test_wire.WireTests.test_source_order_and_reserved_bits) ... ok
+
+----------------------------------------------------------------------
+Ran 376 tests in 85.787s
+
+OK
+
+$ python3 -B verification/protocol.py
+PASS bounded slot language: 8190 traces, 22 accepted (6 publish, 16 cancel), 8168 rejected
+PASS branching slots: 25725 programs, 225 accepted, 25500 rejected, 450 paths executed
+PASS CFG joins: 27783 programs, 329 accepted, 27454 rejected, 658 paths executed, 26 phi values
+PASS receipt joins: 11664 programs, 2951 accepted, 8713 rejected, 5902 paths executed
+PASS ordered resources: 6144 programs, 912 accepted, 5232 rejected, 160 releases
+
+$ python3 -B verification/rust_frontend.py
+   Compiling aidc v0.1.0 (<project>)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 15.44s
+     Running unittests rust/lib.rs (target/debug/build/aidc/e2f885d531fa03b6/out/aidc-e2f885d531fa03b6)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests rust/main.rs (target/debug/build/aidc/b71ba3c77a3de4e6/out/aidc_rs-b71ba3c77a3de4e6)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/frontend.rs (target/debug/build/aidc/41408acfa8960ac6/out/frontend-41408acfa8960ac6)
+
+running 37 tests
+test bounded_range_and_mutable_joins ... ok
+test all_64_fields_are_required ... ok
+test constants_are_checked_and_enums_remain_nominal ... ok
+test contracts_reject_invalid_types_before_solving ... ok
+test distinct_module_names_and_private_implementation ... ok
+test diagnostic_span_notes_and_spelling_are_public ... ok
+test evaluation_order_survives_wire_packing ... ok
+test deeply_nested_contracts_and_constants_are_diagnostics ... ok
+test exhaustive_and_lazy_when ... ok
+test explicit_offsets_and_address_domains ... ok
+test fuse_only_three_matching_guards ... ok
+test join_intersects_read_sets_and_excludes_retained_arm ... ok
+test history_operators_require_a_postcondition_and_a_signal ... ok
+test joins_keep_only_dominating_names_and_live_ranges ... ok
+test ipc_and_wire_use_the_frozen_decoder ... ok
+test joins_merge_values_without_merging_slot_identity ... ok
+test keep_going_collects_independent_errors_only ... ok
+test lexical_positions_and_literal_limits ... ok
+test move_and_borrows_preserve_identity ... ok
+test nested_and_checked_joins_have_real_predecessors ... ok
+test nested_input_limits_are_diagnostics ... ok
+test no_write_before_cancel_and_release_last ... ok
+test only_fully_observed_receipts_can_be_consumed ... ok
+test ordinary_bounds_handle_min_and_max ... ok
+test private_functions_and_non_recursive_calls ... ok
+test retry_edges_are_original_predicates ... ok
+test retry_requires_a_limit_and_an_explicit_failure_path ... ok
+test rv64_uses_signed_extension_for_calls_only ... ok
+test slots_and_signals_are_not_wasm_values ... ok
+test every_limit_in_both_word_sizes ... ok
+test two_independent_field_masks_and_phis ... ok
+test nested_block_and_expression_budgets_are_independent ... ok
+test wire_rejects_bad_layout_and_truncation ... ok
+test value_class_evidence_is_path_local ... ok
+test wrong_resource_paths ... ok
+test typed_record_dispatch_and_release_order ... ok
+test cli_preserves_existing_files_on_failure ... ok
+
+test result: ok. 37 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+
+   Doc-tests aidc
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.08s
+   Compiling aidc v0.1.0 (<project>)
+    Finished `release` profile [optimized] target(s) in 20.02s
+PASS bounded slot language: 8190 traces, 22 accepted (6 publish, 16 cancel), 8168 rejected
+PASS branching slots: 25725 programs, 225 accepted, 25500 rejected, 450 paths executed
+PASS CFG joins: 27783 programs, 329 accepted, 27454 rejected, 658 paths executed, 26 phi values
+PASS receipt joins: 11664 programs, 2951 accepted, 8713 rejected, 5902 paths executed
+PASS ordered resources: 6144 programs, 912 accepted, 5232 rejected, 160 releases
+PASS debug: 89514 cases, 7350 identical IR, 82164 identical codes and positions (43 error codes)
+PASS release: 89514 cases, 7350 identical IR, 82164 identical codes and positions (43 error codes)
+PASS Rust CLI: frozen IPC IR
+
+$ python3 -B verification/retry_contracts.py --rust
+PASS retry edges: 81 cases, {'OK': 40, 'E16': 7, 'E24': 15, 'E34': 1, 'E91': 16, 'E94': 1, 'E13': 1}
+PASS debug: 81 cases, 40 identical IR, 41 identical codes and positions (6 error codes)
+PASS release: 81 cases, 40 identical IR, 41 identical codes and positions (6 error codes)
+PASS retry bit masks: 192 cases, {'OK': 8, 'E24': 184}
+PASS debug: 192 cases, 8 identical IR, 184 identical codes and positions (1 error codes)
+PASS release: 192 cases, 8 identical IR, 184 identical codes and positions (1 error codes)
+
+$ python3 -B verification/postconditions.py --rust
+PASS --keep-going: five protocol errors and two counterexamples in 2 CLI(s)
+PASS contract corpus: 163 programs, 49 accepted, 160 clauses proved, 34 false, 14 undefined, 66 static errors
+PASS debug: 163 cases, 49 identical IR, 114 identical codes and positions (13 error codes)
+PASS release: 163 cases, 49 identical IR, 114 identical codes and positions (13 error codes)
+PASS Rust proof CLI: JSON witness, spelling, unchanged files and 5 solver failures
+Contract token mutations: 5922, including 79 E72
+PASS debug: 5922 cases, 47 identical IR, 5875 identical codes and positions (22 error codes)
+PASS release: 5922 cases, 47 identical IR, 5875 identical codes and positions (22 error codes)
+PASS proof replay clamp: 3 clauses, 2 encodings
+PASS proof replay accept_cqe: 7 clauses, 2 encodings
+PASS proof replay fanout: 9 clauses, 2 encodings
+PASS proof replay relay: 5 clauses, 2 encodings
+PASS proof replay post_notify: 7 clauses, 2 encodings
+
+$ python3 -B verification/system_contracts.py --rust
+PASS system programs: 409 cases, {'OK': 101, 'E76': 11, 'E16': 5, 'E75': 3, 'E72': 17, 'E77': 9, 'E78': 4, 'E13': 7, 'E12': 5, 'E70': 2, 'E71': 1, 'E55': 11, 'E79': 2, 'E80': 3, 'E83': 2, 'E82': 4, 'E11': 3, 'E81': 1, 'E32': 1, 'E35': 2, 'E38': 4, 'E24': 3, 'E37': 2, 'E02': 2, 'E91': 16, 'E93': 2, 'E92': 14, 'E10': 1, 'E31': 1, 'E30': 2, 'E86': 6, 'E85': 3, 'E87': 5, 'E84': 3, 'E89': 1, 'E21': 2, 'E95': 110, 'E94': 14, 'E96': 5, 'E97': 2, 'E98': 3, 'E61': 2, 'E99': 5, 'E36': 1, 'E33': 1, 'E58': 2, 'E57': 2, 'E56': 1}
+PASS debug: 409 cases, 101 identical IR, 308 identical codes and positions (47 error codes)
+PASS release: 409 cases, 101 identical IR, 308 identical codes and positions (47 error codes)
+PASS Rust multi-file source locations and protected dependencies
+PASS system proof replay make_span: 2 claims, 0 call checks, 2 encodings
+PASS system proof replay span_bytes: 2 claims, 0 call checks, 2 encodings
+PASS system proof replay successor: 1 claims, 0 call checks, 2 encodings
+PASS system proof replay next_pair: 3 claims, 2 call checks, 2 encodings
+PASS system proof replay bump_checked: 3 claims, 1 call checks, 2 encodings
+PASS system proof replay length: 2 claims, 0 call checks, 2 encodings
+PASS system proof replay append_one: 5 claims, 2 call checks, 2 encodings
+PASS system proof replay sum_prefix: 5 claims, 0 call checks, 2 encodings
+PASS system proof replay copy_words: 3 claims, 0 call checks, 2 encodings
+PASS system proof replay aidm_3_net_2_rx_5_scale: 2 claims, 0 call checks, 2 encodings
+PASS system proof replay aidm_3_net_2_rx_6_offset: 1 claims, 0 call checks, 2 encodings
+PASS system proof replay aidm_3_net_2_tx_6_offset: 1 claims, 0 call checks, 2 encodings
+PASS system proof replay ring_position: 3 claims, 0 call checks, 2 encodings
+PASS system proof replay advance: 6 claims, 0 call checks, 2 encodings
+PASS system proof replay relay_counter: 3 claims, 0 call checks, 2 encodings
+PASS system proof replay update_row: 3 claims, 0 call checks, 2 encodings
+PASS system proof replay try_offer: 6 claims, 0 call checks, 2 encodings
+PASS system proof replay attempts: 3 claims, 0 call checks, 2 encodings
+PASS system proof replay slot_number: 1 claims, 0 call checks, 2 encodings
+PASS system proof replay lane_or_first: 2 claims, 0 call checks, 2 encodings
+PASS system proof replay pick: 2 claims, 0 call checks, 2 encodings
+PASS system proof replay lane_index: 2 claims, 0 call checks, 2 encodings
+PASS system proof replay known_channel: 2 claims, 0 call checks, 2 encodings
+PASS system proof replay classify_word: 4 claims, 0 call checks, 2 encodings
+PASS system proof replay command: 3 claims, 0 call checks, 2 encodings
+
+$ python3 -B verification/observations.py --rust
+PASS retry legacy fixture: 6 cases, {'OK': 1, 'E30': 1, 'E33': 1, 'E35': 1, 'E72': 2}
+PASS debug: 6 cases, 1 identical IR, 5 identical codes and positions (4 error codes)
+PASS release: 6 cases, 1 identical IR, 5 identical codes and positions (4 error codes)
+PASS retry observations: 140 cases, {'OK': 54, 'E72': 54, 'E71': 10, 'E76': 1, 'E70': 11, 'E75': 2, 'E02': 4, 'E03': 4}
+PASS debug: 140 cases, 54 identical IR, 86 identical codes and positions (7 error codes)
+PASS release: 140 cases, 54 identical IR, 86 identical codes and positions (7 error codes)
+PASS Python observations: replayed E72 ready=[0] and a,b,a, checked absent index, full u64 and E76 call prefix
+PASS Rust observations: replayed E72 ready=[0] and a,b,a, checked absent index, full u64 and E76 call prefix
+PASS observations: 74 claims replayed in 2 encodings, including a 256-attempt history
+PASS observations aarch64: 10 interfaces unchanged, 40 identical IR, assembly and ELF pairs with and without ensures
+PASS observations riscv64: 10 interfaces unchanged, 40 identical IR, assembly and ELF pairs with and without ensures
+PASS observations x86_64: 10 interfaces unchanged, 40 identical IR, assembly and ELF pairs with and without ensures
+
+$ python3 -B verification/systems.py --rust --cross
+PASS systems host aarch64 O0: 10 modules, records, addresses, calls, loops, values, when
+PASS systems host aarch64 O1: 10 modules, records, addresses, calls, loops, values, when
+PASS systems host aarch64 O2: 10 modules, records, addresses, calls, loops, values, when
+PASS systems host aarch64 O3: 10 modules, records, addresses, calls, loops, values, when
+PASS systems QEMU aarch64 O0: 10 modules, records, addresses, calls, loops, values, when
+PASS systems QEMU aarch64 O1: 10 modules, records, addresses, calls, loops, values, when
+PASS systems QEMU aarch64 O2: 10 modules, records, addresses, calls, loops, values, when
+PASS systems QEMU aarch64 O3: 10 modules, records, addresses, calls, loops, values, when
+PASS systems QEMU riscv64 O0: 10 modules, records, addresses, calls, loops, values, when
+PASS systems QEMU riscv64 O1: 10 modules, records, addresses, calls, loops, values, when
+PASS systems QEMU riscv64 O2: 10 modules, records, addresses, calls, loops, values, when
+PASS systems QEMU riscv64 O3: 10 modules, records, addresses, calls, loops, values, when
+PASS systems QEMU x86_64 O0: 10 modules, records, addresses, calls, loops, values, when
+PASS systems QEMU x86_64 O1: 10 modules, records, addresses, calls, loops, values, when
+PASS systems QEMU x86_64 O2: 10 modules, records, addresses, calls, loops, values, when
+PASS systems QEMU x86_64 O3: 10 modules, records, addresses, calls, loops, values, when
+
+$ python3 -B verification/typed_rings.py --rust
+PASS typed notify: 400 snapshots, 5 rejected changes, 12 identical ELF objects, O2 function bytes {'aarch64': 80, 'riscv64': 96, 'x86_64': 81}
+PASS typed completion: 192 snapshots, 5 rejected changes, 12 identical ELF objects, O2 function bytes {'aarch64': 92, 'riscv64': 68, 'x86_64': 62}
+
+$ python3 -B verification/proof.py <temp>/ipc.ll
+Z3 4.13.3.0
+ipc_extra mismatch: UNSAT (all 2^64 defined inputs)
+mutant caps < 4: SAT x8=0x00000000ffc00000 actual=0xffffffffffffffff expected=0x0000000000000100
+
+$ python3 -B verification/contracts.py --rust
+Z3 4.13.3.0
+PASS wire decoder mismatch: UNSAT (1 x u64)
+PASS wire encoder mismatch: UNSAT (5 x u64)
+PASS decode(encode(fields)) mismatch: UNSAT (5 x u64)
+PASS encode(valid header fields) mismatch: UNSAT (1 x u64)
+PASS mutant ipc_encode (extra < 256): SAT nr=0x000000000000006d label=0x00000000624452d3 data_words=0x0000000000000001 cap_count=0x0000000000000004 extra_words=0x0000000000000100 actual=0xffffffffffffffff expected=0x624452d3ffc1006d
+PASS ipc_encode: counterexample replayed on both source programs
+PASS sq_offset mismatch: UNSAT (2 x u32)
+PASS sq_space mismatch: UNSAT (3 x u32)
+PASS cq_offset mismatch: UNSAT (2 x u32)
+PASS cq_space mismatch: UNSAT (3 x u32)
+PASS mutant cq_space (sub_checked(n, used)): SAT head=0xfc75e6c5 tail=0xfc75e808 entries=0x00000100 actual=0x00000000 expected=0x000000bd
+PASS cq_space: counterexample replayed on both source programs
+PASS need_wakeup mismatch: UNSAT (1 x u32)
+PASS distance mismatch: UNSAT (2 x u32)
+PASS mutant distance (let t = acquire(tail); if t < head { return 0; } else { return t -% head; }): SAT tail=0x00000001 head=0xfffffff7 actual=0x00000000 expected=0x0000000a
+PASS distance: counterexample replayed on both source programs
+
+$ python3 -B verification/fusion.py --rust
+PASS all 32 limits in u32: 64 UNSAT results, both IR variants
+PASS all 64 limits in u64: 128 UNSAT results, both IR variants
+PASS release: 96 cases, 96 identical IR, 0 identical codes and positions (0 error codes)
+PASS ring_bytes result before/after mismatch: UNSAT (aarch64)
+PASS ring_bytes result contract mismatch: UNSAT (aarch64)
+PASS cq_offset result before/after mismatch: UNSAT (aarch64)
+PASS cq_space result before/after mismatch: UNSAT (aarch64)
+PASS cq_space acquire presence before/after mismatch: UNSAT (aarch64)
+PASS cq_space acquire presence contract mismatch: UNSAT (aarch64)
+PASS sq_offset result before/after mismatch: UNSAT (aarch64)
+PASS sq_space result before/after mismatch: UNSAT (aarch64)
+PASS sq_space acquire presence before/after mismatch: UNSAT (aarch64)
+PASS sq_space acquire presence contract mismatch: UNSAT (aarch64)
+PASS mutant capacity mask: SAT head=0x13cee900 tail=0x13cee900 entries=0x00000200 actual=0x00000200 expected=0x00000000
+PASS speculative acquire result mismatch: UNSAT (negative control, result only)
+PASS mutant speculative acquire: SAT head=0x00000000 tail=0x00000000 entries=0x4554c000 actual=0x00000001 expected=0x00000000
+
+$ python3 -B verification/linear_ir.py --rust
+PASS post_notify event mismatch: UNSAT (status, ordered accesses, words and cursor)
+PASS accept_cqe event mismatch: UNSAT (status, ordered accesses, words and cursor)
+PASS mutant post_notify trace: SAT tag=0x0000000000000000 handle=0x0000000000000000 mask=0x0000000000000000 mode=0x0000000000000001 next_ticket=0x0000000000000000 actual=0x0000000000000001 expected=0x0000000000000000
+PASS post_notify witness: original and mutant reproduced on aarch64 O0 and O2
+PASS mutant accept_cqe trace: SAT expected_tag=0x0000000000000000 status_flags=0x0000000000000000 v0=0x0000000000000000 v1=0x0000000000000000 row0=0xffffffffffffffff row1=0xffffffffffffffff row2=0xffffffffffffffff row3=0xffffffffffffffff next_ticket=0x0000000000000000 actual=0x0000000000000001 expected=0x0000000000000000
+PASS accept_cqe witness: original and mutant reproduced on aarch64 O0 and O2
+
+$ python3 -B verification/publication.py --rust
+PASS AArch64 O0 post_signal: 33 instructions, frame=48, all paths checked
+PASS AArch64 O1 post_signal: 13 instructions, frame=0, all paths checked
+PASS AArch64 O2 post_signal: 13 instructions, frame=0, all paths checked
+PASS AArch64 O3 post_signal: 13 instructions, frame=0, all paths checked
+PASS AArch64 O0 post_completion: 11 instructions, frame=0, all paths checked
+PASS AArch64 O1 post_completion: 7 instructions, frame=0, all paths checked
+PASS AArch64 O2 post_completion: 7 instructions, frame=0, all paths checked
+PASS AArch64 O3 post_completion: 7 instructions, frame=0, all paths checked
+PASS AArch64 O0 post_notify: 54 instructions, frame=80, all paths checked
+PASS AArch64 O1 post_notify: 20 instructions, frame=0, all paths checked
+PASS AArch64 O2 post_notify: 20 instructions, frame=0, all paths checked
+PASS AArch64 O3 post_notify: 20 instructions, frame=0, all paths checked
+PASS AArch64 O0 accept_cqe: 47 instructions, frame=48, all paths checked
+PASS AArch64 O1 accept_cqe: 23 instructions, frame=0, all paths checked
+PASS AArch64 O2 accept_cqe: 23 instructions, frame=0, all paths checked
+PASS AArch64 O3 accept_cqe: 23 instructions, frame=0, all paths checked
+
+$ python3 -B verification/ordered_a64.py --rust
+PASS ordered A64 O1 forward mismatch: UNSAT (2 paths, 12 instructions)
+PASS ordered A64 O2 forward mismatch: UNSAT (2 paths, 12 instructions)
+PASS mutant ordered A64 forward: SAT wrong ticket
+PASS mutant ordered A64 forward: SAT out of order
+PASS mutant ordered A64 forward: SAT wrong payload
+PASS ordered A64 O3 forward mismatch: UNSAT (2 paths, 12 instructions)
+PASS ordered A64 O1 dispatch mismatch: UNSAT (3 paths, 22 instructions)
+PASS ordered A64 O2 dispatch mismatch: UNSAT (3 paths, 22 instructions)
+PASS mutant ordered A64 dispatch: SAT wrong ticket
+PASS mutant ordered A64 dispatch: SAT out of order
+PASS mutant ordered A64 dispatch: SAT nonzero padding
+PASS ordered A64 O3 dispatch mismatch: UNSAT (3 paths, 22 instructions)
+PASS ordered A64 O1 relay mismatch: UNSAT (3 paths, 15 instructions)
+PASS ordered A64 O2 relay mismatch: UNSAT (3 paths, 15 instructions)
+PASS mutant ordered A64 relay: SAT wrong ticket
+PASS mutant ordered A64 relay: SAT out of order
+PASS mutant ordered A64 relay: SAT wrong increment
+PASS ordered A64 O3 relay mismatch: UNSAT (3 paths, 15 instructions)
+PASS ordered A64 O1 fanout mismatch: UNSAT (3 paths, 26 instructions)
+PASS ordered A64 O2 fanout mismatch: UNSAT (3 paths, 26 instructions)
+PASS mutant ordered A64 fanout: SAT wrong ticket
+PASS mutant ordered A64 fanout: SAT out of order
+PASS mutant ordered A64 fanout: SAT wrong flags
+PASS mutant ordered A64 fanout: SAT wrong audit lane
+PASS ordered A64 O3 fanout mismatch: UNSAT (3 paths, 26 instructions)
+
+$ python3 -B verification/retry_a64.py --rust
+PASS A64 O1 try_offer: 16 traces, 14 instructions, exact acquire count and releases
+PASS A64 O1 attempts mismatch: UNSAT (14 instructions)
+PASS A64 O1 sample result mismatch: UNSAT (16 instructions)
+PASS A64 O1 sample acquire count mismatch: UNSAT (16 instructions)
+PASS A64 O2 try_offer: 16 traces, 14 instructions, exact acquire count and releases
+PASS A64 O2 attempts mismatch: UNSAT (14 instructions)
+PASS A64 O2 sample result mismatch: UNSAT (16 instructions)
+PASS A64 O2 sample acquire count mismatch: UNSAT (16 instructions)
+PASS mutant A64 sample result: SAT s0=0x00000007 s1=0x00000005 s2=0x80000000 s3=0x00000001 actual=0x00000008 expected=0x00000006
+PASS mutant A64 sample acquire count: SAT s0=0x00000007 s1=0x00000000 s2=0x00000000 s3=0x00000000 actual=0x00000001 expected=0x00000002
+PASS mutant A64 attempts exhausted: SAT need=0x22f048d6 actual=0x00000004 expected=0x00000005
+PASS A64 try_offer: four altered control or memory operations rejected
+PASS A64 O3 try_offer: 16 traces, 14 instructions, exact acquire count and releases
+PASS A64 O3 attempts mismatch: UNSAT (14 instructions)
+PASS A64 O3 sample result mismatch: UNSAT (16 instructions)
+PASS A64 O3 sample acquire count mismatch: UNSAT (16 instructions)
+
+$ python3 -B verification/guards_a64.py --rust
+PASS A64 O1 ring_bytes result mismatch: UNSAT (7 instructions)
+PASS A64 O2 ring_bytes result mismatch: UNSAT (7 instructions)
+PASS A64 O3 ring_bytes result mismatch: UNSAT (7 instructions)
+PASS A64 O1 distance result mismatch: UNSAT (3 instructions)
+PASS A64 O1 distance acquire mismatch: UNSAT (3 instructions)
+PASS A64 O2 distance result mismatch: UNSAT (3 instructions)
+PASS A64 O2 distance acquire mismatch: UNSAT (3 instructions)
+PASS A64 O3 distance result mismatch: UNSAT (3 instructions)
+PASS A64 O3 distance acquire mismatch: UNSAT (3 instructions)
+PASS A64 O1 sq_space result mismatch: UNSAT (11 instructions)
+PASS A64 O1 sq_space acquire mismatch: UNSAT (11 instructions)
+PASS A64 O1 cq_space result mismatch: UNSAT (12 instructions)
+PASS A64 O1 cq_space acquire mismatch: UNSAT (12 instructions)
+PASS A64 O1 sq_offset result mismatch: UNSAT (8 instructions)
+PASS A64 O1 cq_offset result mismatch: UNSAT (13 instructions)
+PASS A64 O1 need_wakeup result mismatch: UNSAT (3 instructions)
+PASS A64 O1 need_wakeup acquire mismatch: UNSAT (3 instructions)
+PASS A64 O2 sq_space result mismatch: UNSAT (11 instructions)
+PASS A64 O2 sq_space acquire mismatch: UNSAT (11 instructions)
+PASS mutant A64 upper mask: SAT head=0x518fffa2 tail=0x51900000 entries=0x00000200 actual=0x000001a2 expected=0x00000000
+PASS mutant A64 acquire predicate: SAT head=0x00000000 tail=0x00000000 entries=0x00000200 actual=0x00000001 expected=0x00000000
+PASS A64 O2 cq_space result mismatch: UNSAT (12 instructions)
+PASS A64 O2 cq_space acquire mismatch: UNSAT (12 instructions)
+PASS A64 O2 sq_offset result mismatch: UNSAT (8 instructions)
+PASS A64 O2 cq_offset result mismatch: UNSAT (13 instructions)
+PASS A64 O2 need_wakeup result mismatch: UNSAT (3 instructions)
+PASS A64 O2 need_wakeup acquire mismatch: UNSAT (3 instructions)
+PASS A64 O3 sq_space result mismatch: UNSAT (11 instructions)
+PASS A64 O3 sq_space acquire mismatch: UNSAT (11 instructions)
+PASS A64 O3 cq_space result mismatch: UNSAT (12 instructions)
+PASS A64 O3 cq_space acquire mismatch: UNSAT (12 instructions)
+PASS A64 O3 sq_offset result mismatch: UNSAT (8 instructions)
+PASS A64 O3 cq_offset result mismatch: UNSAT (13 instructions)
+PASS A64 O3 need_wakeup result mismatch: UNSAT (3 instructions)
+PASS A64 O3 need_wakeup acquire mismatch: UNSAT (3 instructions)
+
+$ python3 -B verification/access.py --rust
+PASS access sq_write_offset result mismatch: UNSAT (all cursor pairs)
+PASS access sq_write_offset acquire mismatch: UNSAT (all cursor pairs)
+PASS access cq_read_offset result mismatch: UNSAT (all cursor pairs)
+PASS access cq_read_offset acquire mismatch: UNSAT (all cursor pairs)
+PASS A64 O1 sq_write_offset result mismatch: UNSAT (14 instructions)
+PASS A64 O1 sq_write_offset acquire mismatch: UNSAT (14 instructions)
+PASS A64 O1 cq_read_offset result mismatch: UNSAT (20 instructions)
+PASS A64 O1 cq_read_offset acquire mismatch: UNSAT (20 instructions)
+PASS A64 O2 sq_write_offset result mismatch: UNSAT (14 instructions)
+PASS A64 O2 sq_write_offset acquire mismatch: UNSAT (14 instructions)
+PASS A64 O2 cq_read_offset result mismatch: UNSAT (20 instructions)
+PASS A64 O2 cq_read_offset acquire mismatch: UNSAT (20 instructions)
+PASS A64 O3 sq_write_offset result mismatch: UNSAT (14 instructions)
+PASS A64 O3 sq_write_offset acquire mismatch: UNSAT (14 instructions)
+PASS A64 O3 cq_read_offset result mismatch: UNSAT (20 instructions)
+PASS A64 O3 cq_read_offset acquire mismatch: UNSAT (20 instructions)
+PASS access sq_write_offset__n_1 result mismatch: UNSAT (all cursor pairs)
+PASS access sq_write_offset__n_1 acquire mismatch: UNSAT (all cursor pairs)
+PASS access cq_read_offset__n_1 result mismatch: UNSAT (all cursor pairs)
+PASS access cq_read_offset__n_1 acquire mismatch: UNSAT (all cursor pairs)
+PASS access sq_write_offset__n_2 result mismatch: UNSAT (all cursor pairs)
+PASS access sq_write_offset__n_2 acquire mismatch: UNSAT (all cursor pairs)
+PASS access cq_read_offset__n_2 result mismatch: UNSAT (all cursor pairs)
+PASS access cq_read_offset__n_2 acquire mismatch: UNSAT (all cursor pairs)
+PASS access sq_write_offset__n_4 result mismatch: UNSAT (all cursor pairs)
+PASS access sq_write_offset__n_4 acquire mismatch: UNSAT (all cursor pairs)
+PASS access cq_read_offset__n_4 result mismatch: UNSAT (all cursor pairs)
+PASS access cq_read_offset__n_4 acquire mismatch: UNSAT (all cursor pairs)
+PASS access sq_write_offset__n_8 result mismatch: UNSAT (all cursor pairs)
+PASS access sq_write_offset__n_8 acquire mismatch: UNSAT (all cursor pairs)
+PASS access cq_read_offset__n_8 result mismatch: UNSAT (all cursor pairs)
+PASS access cq_read_offset__n_8 acquire mismatch: UNSAT (all cursor pairs)
+PASS A64 O1 sq_write_offset__n_8 result mismatch: UNSAT (7 instructions)
+PASS A64 O1 sq_write_offset__n_8 acquire mismatch: UNSAT (7 instructions)
+PASS A64 O1 cq_read_offset__n_8 result mismatch: UNSAT (11 instructions)
+PASS A64 O1 cq_read_offset__n_8 acquire mismatch: UNSAT (11 instructions)
+PASS A64 O2 sq_write_offset__n_8 result mismatch: UNSAT (7 instructions)
+PASS A64 O2 sq_write_offset__n_8 acquire mismatch: UNSAT (7 instructions)
+PASS A64 O2 cq_read_offset__n_8 result mismatch: UNSAT (11 instructions)
+PASS A64 O2 cq_read_offset__n_8 acquire mismatch: UNSAT (11 instructions)
+PASS A64 O3 sq_write_offset__n_8 result mismatch: UNSAT (7 instructions)
+PASS A64 O3 sq_write_offset__n_8 acquire mismatch: UNSAT (7 instructions)
+PASS A64 O3 cq_read_offset__n_8 result mismatch: UNSAT (11 instructions)
+PASS A64 O3 cq_read_offset__n_8 acquire mismatch: UNSAT (11 instructions)
+PASS mutant sq_write_offset__n_8 wrong capacity: SAT observed=0xf7fffff8 ticket=0xf8000004 actual=0x00000000 expected=0x00000140
+PASS mutant cq_read_offset__n_8 wrong capacity: SAT observed=0x59400020 ticket=0x59400000 actual=0x00000001 expected=0x00000440
+PASS access sq_write_offset__n_16 result mismatch: UNSAT (all cursor pairs)
+PASS access sq_write_offset__n_16 acquire mismatch: UNSAT (all cursor pairs)
+PASS access cq_read_offset__n_16 result mismatch: UNSAT (all cursor pairs)
+PASS access cq_read_offset__n_16 acquire mismatch: UNSAT (all cursor pairs)
+PASS access sq_write_offset__n_32 result mismatch: UNSAT (all cursor pairs)
+PASS access sq_write_offset__n_32 acquire mismatch: UNSAT (all cursor pairs)
+PASS access cq_read_offset__n_32 result mismatch: UNSAT (all cursor pairs)
+PASS access cq_read_offset__n_32 acquire mismatch: UNSAT (all cursor pairs)
+PASS access sq_write_offset__n_64 result mismatch: UNSAT (all cursor pairs)
+PASS access sq_write_offset__n_64 acquire mismatch: UNSAT (all cursor pairs)
+PASS access cq_read_offset__n_64 result mismatch: UNSAT (all cursor pairs)
+PASS access cq_read_offset__n_64 acquire mismatch: UNSAT (all cursor pairs)
+PASS access sq_write_offset__n_128 result mismatch: UNSAT (all cursor pairs)
+PASS access sq_write_offset__n_128 acquire mismatch: UNSAT (all cursor pairs)
+PASS access cq_read_offset__n_128 result mismatch: UNSAT (all cursor pairs)
+PASS access cq_read_offset__n_128 acquire mismatch: UNSAT (all cursor pairs)
+PASS access sq_write_offset__n_256 result mismatch: UNSAT (all cursor pairs)
+PASS access sq_write_offset__n_256 acquire mismatch: UNSAT (all cursor pairs)
+PASS access cq_read_offset__n_256 result mismatch: UNSAT (all cursor pairs)
+PASS access cq_read_offset__n_256 acquire mismatch: UNSAT (all cursor pairs)
+
+$ python3 -B verification/native.py --rust
+aarch64 Linux O0 (6 modules)
+  PASS ipc_extra: 65536 x 4 = 262144 calls (per set 30 short, 7680 extended, 57826 invalid)
+  PASS ring_bytes=531 peek=26 distance=324 byte_count=324
+  PASS post_signal: published=216 cancelled=108, neighboring rows unchanged
+  PASS post_notify: 216 SIGNAL, 216 WAIT, 864 local cancellations
+  PASS accept_cqe: 18 consumed, 4608 retained, head wrap
+  PASS queue: 9 capacities, 1040 ticket positions, 18 completions
+  PASS two threads: 50000 handoffs, one u32 wrap
+aarch64 Linux O2 (6 modules)
+  PASS ipc_extra: 65536 x 4 = 262144 calls (per set 30 short, 7680 extended, 57826 invalid)
+  PASS ring_bytes=531 peek=26 distance=324 byte_count=324
+  PASS post_signal: published=216 cancelled=108, neighboring rows unchanged
+  PASS post_notify: 216 SIGNAL, 216 WAIT, 864 local cancellations
+  PASS accept_cqe: 18 consumed, 4608 retained, head wrap
+  PASS queue: 9 capacities, 1040 ticket positions, 18 completions
+  PASS two threads: 50000 handoffs, one u32 wrap
+
+$ python3 -B verification/records.py --rust
+PASS C11 aarch64 O0: 196 dispatch, 2 forward, 98 relay, 6 clamp, 48 fanout
+PASS Rust FFI: 16 dispatch, 8 relay, 6 clamp, 16 fanout
+PASS C11 aarch64 O2: 196 dispatch, 2 forward, 98 relay, 6 clamp, 48 fanout
+PASS Rust FFI: 16 dispatch, 8 relay, 6 clamp, 16 fanout
+
+$ python3 -B verification/wasm.py --rust
+PASS wasm32 O2 ipc_extra, bits 16..31: 65536 cases; invalid=57826, short=30, extended=7680
+PASS wasm32 O2 ipc_extra, bits 16..31: 65536 cases; invalid=57826, short=30, extended=7680
+PASS wasm32 O2 wire: 15420 roundtrips, 6 rejections
+PASS wasm32 O2 record: 1152 calls, four typed outcomes, unchanged bytes
+
+$ python3 -B verification/objects.py
+PASS aarch64: 12 example objects, no undefined symbols; 16-zero control O2 without attribute: U memset; with: none
+PASS riscv64: 12 example objects, no undefined symbols; 16-zero control O2 without attribute: U memset; with: none
+PASS x86_64: 12 example objects, no undefined symbols; 16-zero control O2 without attribute: none; with: none
+
+$ python3 -B verification/doccheck.py
+PASS wasm32 O2 ipc_extra, bits 16..31: 65536 cases; invalid=57826, short=30, extended=7680
+PASS README example: consume, retain, E38 and SVG assets
+PASS protocol guides: clamp proof, forward, dispatch declarations, relay and fanout releases
+PASS systems guides: layout, function, loop, casts and lazy when
+PASS module and ownership guides: two files, borrow, drop, snapshots and overflow
+PASS do-when-exhausted guide: first, last and exhausted traces
+PASS history guide: unchanged sample IR and inverted ready=[0] witness
+PASS 660 local documentation links, wire, CFG, flow and JSON examples
+PASS 6 procedures, E32, assembly excerpt, 15 chapters, HTML anchors, JS syntax
+Embedded Wasm SHA-256: d1200e7f5423425f7dc22c366408aa4d702afb20790f6e946d72448abe8cfc2c
+
+$ python3 -B verification/listings.py
+PASS aarch64: 23 reviewed functions, listings == fresh O2
+PASS riscv64: 23 reviewed functions, listings == fresh O2
+PASS x86_64: 23 reviewed functions, listings == fresh O2
+
+$ python3 -B verification/joins_native.py --rust
+PASS CFG joins: 27783 programs, 329 accepted, 27454 rejected, 658 paths executed, 26 phi values
+PASS receipt joins: 11664 programs, 2951 accepted, 8713 rejected, 5902 paths executed
+PASS release: 39447 cases, 3280 identical IR, 36167 identical codes and positions (8 error codes)
+aarch64 O0:
+PASS 3280 programs, 6560 native paths
+aarch64 O2:
+PASS 3280 programs, 6560 native paths
+
+$ python3 -B verification/cross.py --rust
+PASS qemu-aarch64 O0: C11 IPC, scalars and SQE
+PASS qemu-aarch64 O2: C11 IPC, scalars and SQE
+PASS qemu-aarch64 O2: rejected IPC negative control
+PASS qemu-aarch64 O0: wire roundtrips and rejections
+PASS qemu-aarch64 O2: wire roundtrips and rejections
+PASS qemu-aarch64 O0: 9 specialized sizes, 18432 cursor cases
+PASS qemu-aarch64 O2: 9 specialized sizes, 18432 cursor cases
+PASS qemu-aarch64 O0: 196 dispatch, 2 forward, 98 relay, 6 clamp, 48 fanout
+PASS qemu-aarch64 O2: 196 dispatch, 2 forward, 98 relay, 6 clamp, 48 fanout
+PASS qemu-riscv64 O0: C11 IPC, scalars and SQE
+PASS qemu-riscv64 O2: C11 IPC, scalars and SQE
+PASS qemu-riscv64 O2: rejected IPC negative control
+PASS qemu-riscv64 O0: wire roundtrips and rejections
+PASS qemu-riscv64 O2: wire roundtrips and rejections
+PASS qemu-riscv64 O0: 9 specialized sizes, 18432 cursor cases
+PASS qemu-riscv64 O2: 9 specialized sizes, 18432 cursor cases
+PASS qemu-riscv64 O0: 196 dispatch, 2 forward, 98 relay, 6 clamp, 48 fanout
+PASS qemu-riscv64 O2: 196 dispatch, 2 forward, 98 relay, 6 clamp, 48 fanout
+PASS qemu-x86_64 O0: C11 IPC, scalars and SQE
+PASS qemu-x86_64 O2: C11 IPC, scalars and SQE
+PASS qemu-x86_64 O2: rejected IPC negative control
+PASS qemu-x86_64 O0: wire roundtrips and rejections
+PASS qemu-x86_64 O2: wire roundtrips and rejections
+PASS qemu-x86_64 O0: 9 specialized sizes, 18432 cursor cases
+PASS qemu-x86_64 O2: 9 specialized sizes, 18432 cursor cases
+PASS qemu-x86_64 O0: 196 dispatch, 2 forward, 98 relay, 6 clamp, 48 fanout
+PASS qemu-x86_64 O2: 196 dispatch, 2 forward, 98 relay, 6 clamp, 48 fanout
+PASS wasm32 O0 ipc_extra, bits 16..31: 65536 cases; invalid=57826, short=30, extended=7680
+PASS wasm32 O0 wire: 15420 roundtrips, 6 rejections
+PASS wasm32 O2 ipc_extra, bits 16..31: 65536 cases; invalid=57826, short=30, extended=7680
+PASS wasm32 O2 wire: 15420 roundtrips, 6 rejections
+PASS wasm32 O0 record: 1152 calls, four typed outcomes, unchanged bytes
+PASS wasm32 O2 record: 1152 calls, four typed outcomes, unchanged bytes
+
+PASS: complete experiment
+```

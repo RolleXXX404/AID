@@ -44,7 +44,50 @@ static int check_span(uint64_t a, uint64_t b) {
     return 0;
 }
 
+static int check_client(void) {
+    uint32_t heads[] = {0, 1, 16, UINT32_MAX-16, UINT32_MAX};
+    uint32_t distances[] = {0, 1, 2, 15, 16, 17, 18, UINT32_MAX};
+    for (unsigned i=0; i<5; ++i) {
+        for (unsigned j=0; j<8; ++j) {
+            uint32_t h=heads[i], d=distances[j];
+            _Atomic uint32_t tail=h+d;
+            CHECK(observe_cq(&tail,h)==(d<=16 ? d : 17));
+            CHECK(tail==h+d);
+        }
+    }
+    for (unsigned mode=0; mode<3; ++mode) {
+        for (unsigned wide=0; wide<2; ++wide) {
+            _Atomic uint32_t tail=UINT32_MAX;
+            Aid_NotifySqe sqe={9, 8, 7, 6, 5, 4, 3, 2};
+            uint64_t handle=(uint64_t)UINT32_MAX+wide;
+            CHECK(Aid_valid_HandleWord(handle)==!wide);
+            Aid_NotifyResult status=post_notify(&sqe,&tail,0,42,handle,123,mode);
+            CHECK(status==(wide ? Aid_NotifyResult_WideHandle :
+                          mode>1 ? Aid_NotifyResult_BadMode : Aid_NotifyResult_Ok));
+            CHECK(tail==(status ? UINT32_MAX : 0));
+            if (status) {
+                CHECK(sqe.command==9 && sqe.user_data==8 && sqe.handle==7 && sqe.mask==6);
+                CHECK(sqe.arg2==5 && sqe.arg3==4 && sqe.arg4==3 && sqe.arg5==2);
+            } else {
+                CHECK(sqe.command==28u+mode && sqe.user_data==42 && sqe.handle==handle);
+                CHECK(sqe.mask==(mode ? 0u : 123u) && !(sqe.arg2|sqe.arg3|sqe.arg4|sqe.arg5));
+            }
+        }
+    }
+    const Aid_Completion cqe={10, UINT64_MAX, 12, 13};
+    for (unsigned mask=0; mask<16; ++mask) {
+        _Atomic uint32_t head=UINT32_MAX;
+        uint32_t result=accept_cqe(&cqe,&head,0,10+(mask&1),UINT64_MAX-((uint64_t)(mask&2)<<32),
+                                   12+(mask&4),13+(mask&8));
+        CHECK(result==((mask&1) ? 1u : (mask&2) ? 2u : (mask&4) ? 3u : (mask&8) ? 4u : 0u));
+        CHECK(head==(mask ? UINT32_MAX : 0));
+    }
+    return 0;
+}
+
 int main(void) {
+    int client = check_client();
+    if (client) return client;
     for (uint32_t n=0;n<10;++n) CHECK(attempts(n)==(n==0 ? 1u : n>4 ? 5u : n));
     CHECK(attempts(UINT32_MAX)==5);
     for(unsigned success=0;success<2;++success) {

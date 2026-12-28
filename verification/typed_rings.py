@@ -17,7 +17,7 @@ from objectinfo import inspect_elf, require
 from syntax import AidError
 from verification.aid_core import example_module
 from verification.frontend import checked_ir
-from verification.live import TYPED, check_protocol
+from verification.live import MODULAR, TYPED, check_protocol
 
 MAX = (1 << 64) - 1
 HIGH = (1 << 32) - 1
@@ -43,7 +43,7 @@ def trials(sq):
             yield words, args, (change & -change).bit_length()
 
 
-def compare_trace(sq, old, new):
+def compare_trace(sq, old, new, *, modular=False):
     key, label, cursor = ('q', 'slots', 'tail') if sq else ('c', 'receipts', 'head')
     (proc,) = new.procs.values()
     fields = [f.name.s for f in proc.params[0][1].record.fields]
@@ -64,6 +64,14 @@ def compare_trace(sq, old, new):
         else:
             tag, handle, mask, mode = args
             require(row['row'] == [28 + mode, tag, handle, 0 if mode else mask, 0, 0, 0, 0], 'bad SQ words')
+        if modular:
+            # Validate the ownership events before comparing the observable
+            # memory and endpoint events against the original word interface.
+            rights = [['move', 'q', 'pending']] if sq else [['move', 'c', 'entry']]
+            if sq and not code:
+                rights.extend([['edit', 'pending', 'row'], ['end', 'row']])
+            require(right['events'][: len(rights)] == rights, 'unexpected ownership sequence')
+            del right['events'][: len(rights)]
         for event in right['events']:
             if event[0] in ('read', 'write'):
                 event[2] = fields.index(event[2])
@@ -72,8 +80,27 @@ def compare_trace(sq, old, new):
     return count
 
 
-def controls(name, source):
-    if name == 'notify':
+def controls(name, source, *, modular=False):
+    if modular and name == 'notify':
+        mutations = [
+            ('stage row.mask = mask;', 'stage row.mask = 0;'),
+            ('stage pending.user_data = tag;', 'stage pending.user_data = mask;'),
+            ('stage row.command = NotifyCommand.Wait;', 'stage row.command = NotifyCommand.Signal;'),
+            ('stage pending.arg5 = 0;', 'stage pending.arg5 = 1;'),
+            ('cancel pending -> NotifyResult.BadMode;', 'cancel pending -> NotifyResult.WideHandle;'),
+        ]
+    elif modular:
+        mutations = [
+            ('entry.user_data != tag', 'entry.user_data != v0'),
+            (
+                'entry.status_flags != status_flags',
+                'bits(entry.status_flags,0,32) != bits(status_flags,0,32)',
+            ),
+            ('entry.value0 != v0', 'entry.value0 != v1'),
+            ('entry.value1 != v1', 'entry.value1 != v0'),
+            ('retain entry -> CqeResult.Tag;', 'retain entry -> CqeResult.Status;'),
+        ]
+    elif name == 'notify':
         mutations = [
             ('stage q.mask = mask;', 'stage q.mask = 0;'),
             ('stage q.user_data = tag;', 'stage q.user_data = mask;'),
@@ -103,25 +130,29 @@ def controls(name, source):
     return len(mutations)
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--rust', action='store_true')
-    args = parser.parse_args()
-    for name, typed in TYPED.items():
+def compare_clients(rust, modular):
+    profile = 'modular' if modular else 'typed'
+    for name in TYPED:
+        typed = (MODULAR if modular else TYPED)[name]
         objects = 0
         sizes = {}
+        unoptimized = {}
         for target in ('aarch64', 'riscv64', 'x86_64'):
             old, before = example_module(name, target)
             new, after = example_module(typed, target)
-            check_protocol(name, after)
-            a, b = (checked_ir(src, mod, args.rust) for src, mod in [(old, before), (new, after)])
+            check_protocol(name, after, modular=modular)
+            a, b = (checked_ir(src, mod, rust) for src, mod in [(old, before), (new, after)])
             if target == 'aarch64':
-                count = compare_trace(name == 'notify', before, after)
-                rejected = controls(name, new)
+                count = compare_trace(name == 'notify', before, after, modular=modular)
+                rejected = controls(name, new, modular=modular)
             for opt in range(4):
                 ref = emit(a, target, 'obj', opt)
                 obj = emit(b, target, 'obj', opt)
                 closed(obj)
+                if opt == 0 and modular and name == 'notify':
+                    unoptimized[target] = tuple(
+                        inspect_elf(o, target, {})[0]['functions'][0]['bytes'] for o in (ref, obj)
+                    )
                 require(ref == obj, f'{name} {target} O{opt}: object drift')
                 if opt == 2:
                     info, _ = inspect_elf(obj, target, {})
@@ -129,10 +160,20 @@ def main():
                     sizes[target] = fn['bytes']
                 objects += 1
         print(
-            f'PASS typed {name}: {count} snapshots, {rejected} rejected changes, '
+            f'PASS {profile} {name}: {count} snapshots, {rejected} rejected changes, '
             f'{objects} identical ELF objects, O2 function bytes {sizes}',
             flush=True,
         )
+        if unoptimized:
+            print(f'O0 {profile} {name} function bytes (word, modular): {unoptimized}')
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--rust', action='store_true')
+    args = parser.parse_args()
+    for modular in (False, True):
+        compare_clients(args.rust, modular)
 
 
 if __name__ == '__main__':

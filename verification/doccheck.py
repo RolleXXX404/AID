@@ -48,7 +48,18 @@ def check_guides():
         root = ET.parse(ROOT / 'docs/brand' / name).getroot()
         require(root.tag == '{http://www.w3.org/2000/svg}svg' and 'viewBox' in root.attrib,
                 f'{name}: missing SVG viewBox')
-    sample, = snippets('../README.md', 'aid')
+    sample, pick = snippets('../README.md', 'aid')
+    picker = compile_source(pick)
+    for words, value in [([9, 8, 2], 12), ([4, 5, 6, 7], 0)]:
+        chosen = run(picker, 'pick_ready', [[10, 11, 12, 13], {'reads': words}])
+        events = [['acquire', 's']] * len(words) + ([['read', 'a', 2]] if value else [])
+        require(chosen['result'] == value and chosen['events'] == events, 'README retry mismatch')
+    try:
+        compile_source(pick.replace('return a[n.index]', 'n = acquire(s); return a[n.index]'))
+    except AidError as ex:
+        require(ex.code == 'E91', 'stale cast must fail with E91')
+    else:
+        raise ValueError('README retry allowed a stale cast')
     source = (ROOT / 'examples/completion.aid').read_text(encoding='utf-8')
     require(sample.split() == source[source.index('proc '):].split(), 'README example drift')
     mod = compile_source(sample)
@@ -63,7 +74,7 @@ def check_guides():
         require(ex.code == 'E38', 'README negative example did not produce E38')
     else:
         raise ValueError('incomplete README confirmation accepted')
-    print('PASS README example: consume, retain, E38 and SVG assets')
+    print('PASS README examples: consume, retain, retry, exhaustion, E38, E91 and SVG assets')
     clamp, = snippets('postconditions.md', 'aid')
     require(clamp == (ROOT / 'examples/contracts/bounds.aid').read_text(encoding='ascii'),
             'postcondition example drift')
