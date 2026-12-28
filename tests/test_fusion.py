@@ -32,6 +32,8 @@ class GuardTests(unittest.TestCase):
                 self.assertIn('bounded_pow2', render(b.procs['f'], b.graphs['f']))
                 self.assertEqual(a.ir.count('br i1'), 3)
                 self.assertEqual(b.ir.count('br i1'), 1)
+                self.assertEqual(' align 16 {' in b.ir, target == 'aarch64' and width == 32)
+                self.assertNotIn(' align 16 {', a.ir)
                 self.assertNotIn('nuw', b.ir)
                 self.assertNotIn('nsw', b.ir)
                 self.assertIn(f'and i{width} %v1, {(1 << width) - 256}', b.ir)

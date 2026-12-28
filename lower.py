@@ -34,7 +34,7 @@ class Emitter:
     def typed(self, value: Ref):
         return f'i{value.width} {self.ref(value)}'
 
-    def header(self):
+    def header(self, graph):
         params = [arg.llvm(self.target) for arg in arguments(self.proc)]
         has_slot = False
         for i, (name, ty) in enumerate(self.proc.params):
@@ -46,6 +46,11 @@ class Emitter:
                 has_slot |= ty.kind == 'slot'
         ext = 'signext ' if extension(self.proc.result, self.target) else ''
         attr = ' "no-builtins"' if has_slot else ''
+        # Bound code padding to the compact u32 capacity predicates on A64.
+        if self.target == 'aarch64' and any(
+                isinstance(i, Compute) and i.op == 'bounded_pow2' and i.args[0].width == 32
+                for i in graph.blocks[0].instructions):
+            attr = ' align 16' + attr
         result = f'{ext}i{self.proc.result}'
         self.lines.append(f'define {result} @{self.proc.name.s}({", ".join(params)}){attr} {{')
 
@@ -118,7 +123,7 @@ class Emitter:
         return self.fresh(f'phi i{inst.result.width} {args}')
 
     def function(self, graph: Graph):
-        self.header()
+        self.header(graph)
         staged = {'entry': {}}
         extracts = {}
         for block in graph.blocks:

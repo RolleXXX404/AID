@@ -35,8 +35,45 @@ def nm_version():
     return result.stdout.splitlines()[0]
 
 
-def generate(module, source: bytes, opt: int, require_closed: bool):
+def review_fingerprint(report):
+    """Content identity for an exact release bundle, excluding env and the report itself."""
+    spec = {name: report[name] for name in ('target', 'optimization', 'files', 'object', 'guard_fusions')}
+    return digest(json.dumps(spec, sort_keys=True, separators=(',', ':')).encode('utf-8'))
+
+
+def match_review(report, files):
+    funcs = report['object']['functions']
+    if (not funcs or report['undefined_symbols'] or not report['require_closed']
+            or any(not f['reference'] or f['stack_frame_bytes'] is None for f in funcs)):
+        raise ValueError('review requires definitions, known code and stack frames for every symbol')
+    table_path = ROOT / 'reviewed-builds.json'
+    raw = table_path.read_bytes()
+    registry = json.loads(raw)
+    if (not isinstance(registry, dict) or registry.get('format') != 'aid.review'
+            or registry.get('version') != 1 or not isinstance(registry.get('targets'), dict)):
+        raise ValueError('invalid review registry')
+    profile = report['target']['name']
+    expected = registry['targets'].get(profile)
+    if not isinstance(expected, dict):
+        raise ValueError(f'no reviews for {profile}')
+    fingerprint = review_fingerprint(report)
+    matches = [stem for stem, value in expected.items() if value == fingerprint]
+    if len(matches) != 1:
+        raise ValueError('no unique reviewed build for these inputs and artifacts')
+    stem, = matches
+    expected_listing = f'verification/asm/{stem}.{profile}.s'
+    if (any(f['reference'] != expected_listing for f in funcs)
+            or (ROOT / expected_listing).read_bytes() != files['module.s']):
+        raise ValueError('reviewed assembly listing differs from this build')
+    return dict(module=stem, sha256=fingerprint, registry_sha256=digest(raw))
+
+
+def generate(module, source: bytes, opt: int, require_closed: bool, *, reviewed=False):
     target = module.target
+    if reviewed:
+        if target == 'wasm32' or opt != 2:
+            raise ValueError('--reviewed requires a native ELF target and O2')
+        require_closed = True
     if require_closed and target == 'wasm32':
         raise ValueError('--closed requires an ELF target')
     ir = module.ir
@@ -87,16 +124,18 @@ def generate(module, source: bytes, opt: int, require_closed: bool):
 
     report['files'] = {name: dict(bytes=len(data), sha256=digest(data))
                        for name, data in files.items()}
+    if reviewed:
+        report['review'] = match_review(report, files)
     files['report.json'] = (json.dumps(report, indent=2, sort_keys=True) + '\n').encode()
     files['SHA256SUMS'] = ''.join(f'{digest(data)}  {name}\n' for name, data in sorted(files.items())).encode()
     return files, report
 
 
-def build(module, source: bytes, target_dir: Path, opt: int, require_closed: bool):
+def build(module, source: bytes, target_dir: Path, opt: int, require_closed: bool, *, reviewed=False):
     """Publish only after all emission and checks have succeeded."""
     if target_dir.exists() or target_dir.is_symlink():
         raise ValueError(f'output already exists: {target_dir}. Choose a new build directory')
-    files, report = generate(module, source, opt, require_closed)
+    files, report = generate(module, source, opt, require_closed, reviewed=reviewed)
     target_dir.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(prefix='.aid-build-', dir=target_dir.parent) as tmp:
         path = Path(tmp)

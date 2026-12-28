@@ -13,6 +13,16 @@ sys.path.insert(0, str(ROOT))
 from aidllvm import emit
 from check import compile_source
 from objectinfo import inspect_elf, MACHINES
+from specialize import specialize
+from verification.access import ACCESS
+
+
+def sources():
+    for stem in ('ipc', 'memory', 'ring', 'queue', 'notify', 'completion'):
+        yield stem, (ROOT / 'examples' / f'{stem}.aid').read_text(encoding='utf-8')
+    source = ACCESS.read_text(encoding='utf-8')
+    yield 'access', source
+    yield 'access8', specialize(source, 'n', 8)
 
 
 def main():
@@ -27,11 +37,10 @@ def main():
         for target in MACHINES:
             flags = ['-march=rv64ima', '-mabi=lp64', '-mno-relax'] if target == 'riscv64' else []
             seen = set()
-            for stem in ('ipc', 'memory', 'ring', 'queue', 'notify', 'completion'):
+            for stem, source in sources():
                 path = f'verification/asm/{stem}.{target}.s'
                 subprocess.run([cc, '-target', f'{target}-unknown-elf', *flags, '-c',
                                 ROOT / path, '-o', obj], check=True, timeout=30)
-                source = (ROOT / 'examples' / f'{stem}.aid').read_text(encoding='utf-8')
                 module = compile_source(source, target)
                 for data in (obj.read_bytes(), emit(module.ir, target, 'obj', 2)):
                     meta, _ = inspect_elf(data, target, refs)

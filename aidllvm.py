@@ -6,11 +6,11 @@ Use emit(ir, target, kind, opt) -> bytes. The library loads on first use.
 from __future__ import annotations
 
 import ctypes as C
-from contextlib import ExitStack
+from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass
 from functools import cache
 import os
-from threading import Lock
+from threading import Condition, Lock
 
 
 @dataclass(frozen=True)
@@ -30,6 +30,27 @@ TARGETS = {
     "wasm32": _Profile("WebAssembly", b"wasm32-unknown-unknown", b"generic", b""),
 }
 _LOCK = Lock()
+_EMISSION = Condition()
+_native_users = 0
+
+
+@contextmanager
+def _target_scope(target):
+    """Keep the Wasm backend's global LLVM option writes away from native jobs."""
+    global _native_users
+    with _EMISSION:
+        if target == 'wasm32':
+            _EMISSION.wait_for(lambda: not _native_users)
+            yield
+            return
+        _native_users += 1
+    try:
+        yield
+    finally:
+        with _EMISSION:
+            _native_users -= 1
+            if not _native_users:
+                _EMISSION.notify_all()
 
 
 @cache
@@ -96,6 +117,7 @@ def _library():
     for inst in ("Load", "Store", "AtomicCmpXchg", "AtomicRMW", "Fence"):
         bind("IsA" + inst + "Inst", ptr, ptr)
     bind("GetOrdering", num, ptr)
+    bind("AddTargetDependentFunctionAttr", None, ptr, text, text)
     return lib
 
 
@@ -130,12 +152,14 @@ def _reject_wasm_atomics(lib, module):
 
 def emit(ir: str, target: str, kind: str = "asm", opt: int = 2, *, pic: bool = False) -> bytes:
     """Parse IR, configure the target, verify and optionally optimize, then emit."""
-    return _outputs(ir, target, (kind,), opt, pic)[kind]
+    with _target_scope(target):
+        return _outputs(ir, target, (kind,), opt, pic)[kind]
 
 
 def emit_bundle(ir: str, target: str, opt: int = 2, *, pic: bool = False) -> dict[str, bytes]:
     """Produce all three views of one verified, optimized module."""
-    return _outputs(ir, target, ("ir", "asm", "obj"), opt, pic)
+    with _target_scope(target):
+        return _outputs(ir, target, ("ir", "asm", "obj"), opt, pic)
 
 
 def _outputs(ir, target, kinds, opt, pic):
@@ -192,6 +216,16 @@ def _outputs(ir, target, kinds, opt, pic):
         layout = lib.LLVMCreateTargetDataLayout(tm)
         cleanup.callback(lib.LLVMDisposeTargetData, layout)
         lib.LLVMSetModuleDataLayout(mod, layout)
+
+        # LLVM 19's Wasm lowering changes the process-wide minimum size of a
+        # jump table. Native AID leaves keep direct control flow regardless of
+        # which backend ran first. Leave declarations (e.g. intrinsics) alone.
+        if target != "wasm32":
+            function = lib.LLVMGetFirstFunction(mod)
+            while function:
+                if lib.LLVMGetFirstBasicBlock(function):
+                    lib.LLVMAddTargetDependentFunctionAttr(function, b"no-jump-tables", b"true")
+                function = lib.LLVMGetNextFunction(function)
 
         def verify(module):
             # LLVMReturnStatusAction = 2; never request abort-on-error.

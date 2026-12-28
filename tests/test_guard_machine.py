@@ -6,7 +6,9 @@ from aidllvm import emit
 from bundle import generate
 from check import compile_source
 from incremental import ObjectSession
+from specialize import specialize
 from verification.fusion import formula, functions
+from verification.access import ACCESS, validate
 from verification.guards_a64 import compare, machine
 from verification.proof import z3_api
 from verification.publication import instructions
@@ -58,3 +60,17 @@ class MachineTests(unittest.TestCase):
             self.assertEqual(len(report['guard_fusions']), count)
             for record in report['guard_fusions']:
                 self.assertEqual((record['parameter'], record['width'], record['maximum']), ('n', 32, 256))
+
+    def test_fixed_offset_and_single_acquire_are_both_checked(self):
+        bound = compile_source(specialize(ACCESS.read_text(encoding='utf-8'), 'n', 8))
+        name = 'sq_write_offset__n_8'
+        ir = functions(bound.ir)[name]
+        code = instructions(emit(bound.ir, 'aarch64', 'obj', 2), name)
+        self.assertIsNone(validate(z3_api(), ir, name, 8))
+        self.assertIsNotNone(validate(z3_api(), ir, name, 16))
+        changed = [s.replace('#6, #3', '#6, #4') for s in code]
+        result, event = compare(z3_api(), name, ir, changed)
+        self.assertIsNotNone(result)
+        self.assertIsNone(event)
+        with self.assertRaisesRegex(ValueError, 'bit insert'):
+            machine([s.replace('#6, #3', '#6, #32') for s in code], name)

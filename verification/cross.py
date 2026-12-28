@@ -10,6 +10,7 @@ import tempfile
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 from verification.native import compile_examples, include_headers
+from verification.access import build_access
 from verification.aid_core import build_object, example_ir
 from verification.wasm import WIRE_SCRIPT
 from aidllvm import emit
@@ -34,8 +35,12 @@ def main():
         if not emulator:
             raise SystemExit(f'Missing qemu-{target} (qemu-user)')
         with tempfile.TemporaryDirectory(prefix='aid-cross-') as work:
-            for opt, case in ((0, 'native'), (2, 'native'), (2, 'control'), (0, 'wire'), (2, 'wire')):
-                if case == 'wire':
+            for opt, case in ((0, 'native'), (2, 'native'), (2, 'control'), (0, 'wire'),
+                              (2, 'wire'), (0, 'access'), (2, 'access')):
+                if case == 'access':
+                    objects = [build_access(Path(work), target, opt, rust=args.rust)]
+                    source = HERE / 'access.c'
+                elif case == 'wire':
                     objects = [build_object(Path(work), 'wire/msg_info', target, opt, binding='c', rust=args.rust)]
                     source = HERE / 'wire.c'
                 else:
@@ -59,6 +64,9 @@ def main():
                     if proc.returncode != 42:
                         raise SystemExit(f'{target}: IPC negative control returned {proc.returncode}, expected 42')
                     print(f'PASS qemu-{target} O{opt}: rejected IPC negative control', flush=True)
+                elif case == 'access':
+                    proc.check_returncode()
+                    print(f'PASS qemu-{target} O{opt}: 9 specialized sizes, 18432 cursor cases', flush=True)
                 elif case == 'wire':
                     proc.check_returncode()
                     print(f'PASS qemu-{target} O{opt}: wire roundtrips and rejections', flush=True)

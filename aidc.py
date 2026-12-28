@@ -15,7 +15,8 @@ from syntax import AidError
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action', choices=('check', 'run', 'flow', 'abi', 'raw', 'ir', 'asm', 'obj', 'build', 'batch'))
+    parser.add_argument('action', choices=('check', 'run', 'flow', 'abi', 'raw', 'ir', 'asm', 'obj',
+                                          'build', 'batch', 'specialize'))
     parser.add_argument('source', type=Path, help='AID source, or a JSONL file / - for batch')
     parser.add_argument('--target', choices=TARGETS, default='aarch64')
     parser.add_argument('-O', type=int, choices=range(4), default=2)
@@ -23,16 +24,22 @@ def main():
                         help='retain the original three capacity guards in the checked graph')
     parser.add_argument('-o', '--out', type=Path, help='output file or a new directory for build')
     parser.add_argument('--format', choices=('json', 'c', 'rust'), help='interface format for abi (default json)')
-    parser.add_argument('--proc', help='procedure name for run, optional filter for flow')
+    parser.add_argument('--proc', help='procedure name for run, optional filter for flow or specialize')
+    parser.add_argument('--bind', help='specialize a scalar parameter, e.g. --bind n=8')
     parser.add_argument('--args', default='[]', help='JSON array of inputs for run')
-    parser.add_argument('--closed', action='store_true', help='reject undefined ELF symbols in obj or build (requires nm)')
+    parser.add_argument('--closed', action='store_true', help='reject undefined ELF symbols in obj, build or batch')
+    parser.add_argument('--reviewed', action='store_true', help='require an exact reviewed O2 ELF build, implies --closed')
     parser.add_argument('--diagnostic-format', choices=('text', 'json'), default='text',
                         help='format for source diagnostics on stderr')
     args = parser.parse_args()
+    if (args.action == 'specialize') != (args.bind is not None):
+        parser.error('specialize requires --bind NAME=VALUE and only specialize takes --bind')
     if args.format and args.action != 'abi':
         parser.error('--format requires abi')
     if args.closed and (args.action not in ('obj', 'build', 'batch') or args.target == 'wasm32'):
         parser.error('--closed requires obj, build or batch and a native target')
+    if args.reviewed and (args.action not in ('obj', 'build') or args.target == 'wasm32' or args.O != 2):
+        parser.error('--reviewed requires obj or build and a native ELF target at O2')
     if args.action == 'batch':
         if args.out or args.proc or args.args != '[]':
             parser.error('batch uses standard output and takes no procedure arguments')
@@ -58,10 +65,20 @@ def main():
             parser.error('refusing to overwrite the input source')
         original = args.source.read_bytes()
         source = original.decode('utf-8').replace('\r\n', '\n').replace('\r', '\n')
+        if args.action == 'specialize':
+            from specialize import binding, specialize
+            data = specialize(source, *binding(args.bind), proc=args.proc, target=args.target)
+            if args.out:
+                # Never replace an unrelated source, including via a symlink.
+                with args.out.open('xb') as file:
+                    file.write(data.encode())
+            else:
+                sys.stdout.buffer.write(data.encode())
+            return
         m = compile_source(source, args.target, fuse_guards=args.fuse_guards)
         if args.action == 'build':
             from bundle import build
-            report = build(m, original, args.out, args.O, args.closed)
+            report = build(m, original, args.out, args.O, args.closed, reviewed=args.reviewed)
             if 'c_header_error' in report:
                 print(f"warning: {report['c_header_error']}", file=sys.stderr)
             print(f'OK: {args.out / "report.json"}')
@@ -80,9 +97,13 @@ def main():
             data = ('\n\n'.join(graphs) + '\n').encode()
         elif args.action == 'raw':
             data = m.ir.encode()
+        elif args.reviewed:
+            from bundle import generate
+            files, _ = generate(m, original, args.O, True, reviewed=True)
+            data = files['module.o']
         else:
             data = emit(m.ir, args.target, args.action, args.O)
-        if args.closed:
+        if args.closed and not args.reviewed:
             from audit import closed
             closed(data)
         if args.out:

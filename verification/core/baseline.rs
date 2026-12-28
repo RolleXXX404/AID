@@ -172,3 +172,41 @@ pub extern "C" fn accept_cqe(
     head.store(next, Ordering::Release);
     0
 }
+
+#[cfg(access_paths)]
+mod access {
+    use super::{AtomicU32, Ordering, ring, valid};
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn sq_write_offset(head: &AtomicU32, ticket: u32, n: u32) -> u32 {
+        if !valid(n) || ticket.wrapping_sub(head.load(Ordering::Acquire)) >= n {
+            return 0;
+        }
+        ring::sq_offset(ticket & (n - 1)) as u32
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn cq_read_offset(tail: &AtomicU32, ticket: u32, n: u32) -> u32 {
+        if !valid(n) {
+            return 0;
+        }
+        let count = tail.load(Ordering::Acquire).wrapping_sub(ticket);
+        if count == 0 {
+            return 0;
+        }
+        if count > 2 * n {
+            return 1;
+        }
+        ring::cq_offset(n, ticket & (2 * n - 1)) as u32
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn sq_write_offset__n_8(head: &AtomicU32, ticket: u32) -> u32 {
+        sq_write_offset(head, ticket, 8)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn cq_read_offset__n_8(tail: &AtomicU32, ticket: u32) -> u32 {
+        cq_read_offset(tail, ticket, 8)
+    }
+}

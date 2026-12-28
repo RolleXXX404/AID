@@ -73,7 +73,9 @@ def main():
         parser.error('output already exists')
     if options.cpu is not None:
         os.sched_setaffinity(0, {options.cpu})
-    paths = sorted((ROOT / 'examples').rglob('*.aid'))
+    # Preserve the seven-module workload as new examples are added.
+    paths = [ROOT / 'examples' / f'{name}.aid' for name in
+             ('completion', 'ipc', 'memory', 'notify', 'queue', 'ring', 'wire/msg_info')]
     names = [str(path.relative_to(ROOT / 'examples')) for path in paths]
     sources = [path.read_text(encoding='utf-8') for path in paths]
     report = dict(utc=datetime.now(timezone.utc).isoformat(), revision=git('rev-parse', 'HEAD'),

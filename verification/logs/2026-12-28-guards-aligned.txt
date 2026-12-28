@@ -1,0 +1,34 @@
+AID: LLVM 19.1.7, aarch64, O2, static
+rustc 1.100.1 (20ddd0171 2026-11-25)
+binary: rustc
+commit-hash: 20ddd01716a87c0fcf06ae4752d85a4abc15bcdf
+commit-date: 2026-11-25
+host: aarch64-unknown-linux-gnu
+release: 1.100.1
+LLVM version: 23.1.5
+Rust: aarch64-unknown-none-softfloat, O2, static
+aid-core 029271e23f08f4e0363bcae946bce5f2f9e3bf10 (Git archive)
+PASS unfused: same C11 corpus, no unresolved symbols, post_signal paths checked
+PASS aid: same C11 corpus, no unresolved symbols, post_signal paths checked
+PASS rust: same C11 corpus, no unresolved symbols, post_signal paths checked
+PASS matched: same C11 corpus, no unresolved symbols, post_signal paths checked
+symbol             unfused       AID      Rust   matched   AID=Rust   AID=matched
+ipc_extra               64        64        76        76         no            no
+post_signal             52        52        52        52         no            no
+ring_bytes              36        28        36        28         no            no
+peek                    24        24        24        24         no            no
+distance                12        12        12        12        yes           yes
+byte_count              20        20        20        20        yes           yes
+sq_space                52        44        52        44         no           yes
+cq_space                56        48        56        48         no           yes
+sq_offset               36        32        40        32         no           yes
+cq_offset               60        52        60        52         no           yes
+need_wakeup             12        12        12        12        yes           yes
+post_completion         28        28        28        28         no            no
+post_notify             80        80        80        80         no            no
+accept_cqe              92        92        92        92        yes           yes
+original six           208       200       220       212
+five guards            240       204       244       204
+live seven             344       324       348       324
+all fourteen           624       588       640       600
+executable bytes       624       592       640       600

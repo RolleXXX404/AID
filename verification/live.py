@@ -21,6 +21,8 @@ CLIENT = {
     'queue': ('sq_space', 'sq_offset', 'cq_offset', 'need_wakeup'),
     'memory': ('distance',),
 }
+FIXED = ('sq_write_offset__n_8', 'cq_read_offset__n_8')
+FIXED_EVENT = '@aid:user name=init text="AID fixed n=8 sq_checks=4129 cq_checks=4130"'
 
 
 @dataclass
@@ -28,26 +30,33 @@ class LiveObjects:
     objects: dict[str, bytes]
     bindings: dict[str, str]
     code: dict[str, bytes]
+    specialized: bool = False
 
 
-def check_client_code(code):
+def check_client_code(code, *, specialized=False):
     refs = json.loads((HERE.parent / 'reviewed.json').read_text(encoding='utf-8'))['aarch64']
-    if set(code) != {name for functions in CLIENT.values() for name in functions}:
+    expected = {name for functions in CLIENT.values() for name in functions}
+    if specialized:
+        expected.update(FIXED)
+    if set(code) != expected:
         raise ValueError('incomplete or unexpected live client function set')
     for symbol, body in code.items():
         if refs[symbol]['sha256'] != sha256(body).hexdigest():
             raise ValueError(f'{symbol}: unreviewed live client instructions')
 
 
-def prepare(example_module, *, rust=False):
+def prepare(example_module, *, rust=False, specialized=False):
     from check import compile_source
     from verification.fusion import functions as ir_functions
     from verification.guards_a64 import compare, SIGNATURES
     from verification.proof import z3_api
     from verification.publication import check_paths, instructions
-    result = LiveObjects({}, {}, {})
+    result = LiveObjects({}, {}, {}, specialized)
     solver = z3_api()
-    for name, names in CLIENT.items():
+    selected_modules = dict(CLIENT)
+    if specialized:
+        selected_modules['access8'] = FIXED
+    for name, names in selected_modules.items():
         source, module = example_module(name, 'aarch64')
         # Select complete checked functions, excluding host-side simulation of CQ production.
         checked = checked_ir(source, module, rust)
@@ -73,6 +82,11 @@ def prepare(example_module, *, rust=False):
             before = ir_functions(checked_ir(source, reference, rust, fuse_guards=False))
             for symbol in names:
                 if symbol in SIGNATURES:
+                    if symbol in FIXED:
+                        from verification.access import validate
+                        for observe in (False, True):
+                            if validate(solver, before[symbol], symbol, 8, observe) is not None:
+                                raise ValueError(f'{symbol}: bad specialization contract')
                     witnesses = compare(solver, symbol, before[symbol], instructions(obj, symbol))
                     if any(witnesses):
                         raise ValueError(f'{symbol}: guest machine code diverges from IR: {witnesses}')
@@ -81,7 +95,7 @@ def prepare(example_module, *, rust=False):
         result.code.update(exports)
         result.objects[name] = obj
         result.bindings[name] = interface(view, 'rust')
-    check_client_code(result.code)
+    check_client_code(result.code, specialized=specialized)
     check_paths('post_notify', instructions(result.objects['notify'], 'post_notify'))
     check_paths('accept_cqe', instructions(result.objects['completion'], 'accept_cqe'))
     return result
@@ -104,7 +118,7 @@ EVENT = re.compile(
     r'start=(\d+) end=(\d+)"')
 
 
-def check_log(log, marker, *, rollover=False):
+def check_log(log, marker, *, rollover=False, specialized=False):
     """Require a complete transaction trace from init and clean kernel counters."""
     if any('AID live FAIL' in line for line in log):
         raise ValueError('EL0 reported a live ring failure')
@@ -112,6 +126,16 @@ def check_log(log, marker, *, rollover=False):
               if line.startswith('@aid:user name=init text="AID live SQ/CQ')]
     if len(events) != len(CAPACITIES):
         raise ValueError('expected one live SQ/CQ event for every capacity')
+    # DEBUG_WRITE prints both "[init] ..." and an @aid:user event. Only the
+    # latter identifies a machine event, just as for per-capacity counters.
+    fixed = [(i, s) for i, s in enumerate(log)
+             if s.startswith('@aid:user ') and ' text="AID fixed ' in s]
+    if specialized:
+        if (len(fixed) != 1 or fixed[0][1] != FIXED_EVENT or
+                not events[2][0] < fixed[0][0] < events[3][0]):
+            raise ValueError(f'missing or wrong N=8 specialization evidence: {fixed!r}')
+    elif fixed:
+        raise ValueError('unexpected specialized calls')
     first = log.index(f'@aid:user name=init text="{marker}"')
     end = log.index('@aid:init exit=0')
     total = num_wake = 0
@@ -140,6 +164,8 @@ def check_log(log, marker, *, rollover=False):
             raise ValueError('wrong poll wakeup count')
         total += sq
         num_wake += wake
+        if specialized and n == 8:
+            trace.append(FIXED_EVENT)
         trace.append(line)
     for prefix, required in (('@aid:objs ', ('rings=0', 'polls=0')),
                              ('@aid:pools ', ('root_used=0', 'user_leaked=0'))):

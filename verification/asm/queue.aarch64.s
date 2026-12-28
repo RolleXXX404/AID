@@ -1,7 +1,7 @@
 	.text
 	.file	"aid.ll"
 	.globl	sq_space
-	.p2align	2
+	.p2align	4
 	.type	sq_space,@function
 sq_space:
 	sub	w8, w2, #1
@@ -20,7 +20,7 @@ sq_space:
 	.size	sq_space, .Lfunc_end0-sq_space
 
 	.globl	cq_space
-	.p2align	2
+	.p2align	4
 	.type	cq_space,@function
 cq_space:
 	sub	w8, w2, #1
@@ -40,7 +40,7 @@ cq_space:
 	.size	cq_space, .Lfunc_end1-cq_space
 
 	.globl	sq_offset
-	.p2align	2
+	.p2align	4
 	.type	sq_offset,@function
 sq_offset:
 	sub	w8, w1, #1
@@ -55,7 +55,7 @@ sq_offset:
 	.size	sq_offset, .Lfunc_end2-sq_offset
 
 	.globl	cq_offset
-	.p2align	2
+	.p2align	4
 	.type	cq_offset,@function
 cq_offset:
 	sub	w8, w1, #1

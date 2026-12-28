@@ -96,6 +96,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('repository', type=Path, help='local Git checkout containing the pinned revision')
     parser.add_argument('--rust', action='store_true', help='use the checked Rust front end')
+    parser.add_argument('--specialized', action='store_true', help='exercise fixed offsets at N=8')
     parser.add_argument('--smp', type=int, nargs='+', choices=MATRIX, default=[1, 4])
     parser.add_argument('--uefi', action='store_true', help='also run the A2 ACPI profile')
     args = parser.parse_args()
@@ -107,7 +108,7 @@ def main():
         core = snapshot(args.repository, work)
         original = source_stamp(core)
         ipc = build_object(work, 'ipc', 'aarch64', 2, rust=args.rust)
-        client = prepare(example_module, rust=args.rust)
+        client = prepare(example_module, rust=args.rust, specialized=args.specialized)
         install_probe(core, ipc, client)
         if source_stamp(core) != original:
             raise ValueError('unexpected change before rollover test')

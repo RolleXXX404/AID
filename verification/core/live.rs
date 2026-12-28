@@ -9,6 +9,8 @@ mod aid {
     include!("aid_live/completion.rs");
     include!("aid_live/queue.rs");
     include!("aid_live/memory.rs");
+    #[cfg(aid_fixed_eight)]
+    include!("aid_live/access8.rs");
 }
 
 const _: () = {
@@ -44,6 +46,10 @@ struct Client {
     wakeups: u32,
     reversed: u32,
     streamed: u32,
+    #[cfg(aid_fixed_eight)]
+    fixed_sq: u32,
+    #[cfg(aid_fixed_eight)]
+    fixed_cq: u32,
 }
 
 impl Client {
@@ -79,13 +85,28 @@ impl Client {
         Ok(room)
     }
 
-    fn offer(&mut self, handle: u64, mask: u64, mode: u32) -> Check<u32> {
+    fn write_offset(&mut self) -> Check<usize> {
+        #[cfg(aid_fixed_eight)]
+        if self.n == 8 {
+            self.fixed_sq += 1;
+            // SAFETY: n matches the specialized ABI. One acquire of SQ_HEAD.
+            return Ok(unsafe {
+                aid::sq_write_offset__n_8(self.word(ring::SQ_HEAD).as_ptr(), self.tail)
+            } as usize);
+        }
         if self.space()? == 0 {
+            return Ok(0);
+        }
+        // SAFETY: integer ABI only. The caller validates the offset before use.
+        Ok(unsafe { aid::sq_offset(self.tail, self.n) } as usize)
+    }
+
+    fn offer(&mut self, handle: u64, mask: u64, mode: u32) -> Check<u32> {
+        let at = self.write_offset()?;
+        if at == 0 {
             self.full += 1;
             return Ok(FULL);
         }
-        // SAFETY: integer ABI only. Cross-check against the pinned ABI before deriving a pointer.
-        let at = unsafe { aid::sq_offset(self.tail, self.n) } as usize;
         ensure(at == ring::sq_offset(self.tail % self.n), "SQ offset")?;
         // SAFETY: the current ticket reserves one aligned 64-byte row until publication.
         let row: *mut [u64; 8] = unsafe { self.base.add(at).cast() };
@@ -150,16 +171,30 @@ impl Client {
         )
     }
 
-    fn inspect(&mut self, expected: [u64; 4], mismatch: u32) -> Check {
+    fn read_offset(&mut self) -> Check<usize> {
+        #[cfg(aid_fixed_eight)]
+        if self.n == 8 {
+            self.fixed_cq += 1;
+            // SAFETY: n matches the specialized ABI. One acquire of CQ_TAIL.
+            let at =
+                unsafe { aid::cq_read_offset__n_8(self.word(ring::CQ_TAIL).as_ptr(), self.head) };
+            ensure(at != 0, "empty CQ")?;
+            ensure(at != 1, "CQ distance")?;
+            return Ok(at as usize);
+        }
         ensure(self.pending()? != 0, "empty CQ")?;
-        // SAFETY: only scalar arguments. Layout is checked against aid_abi before each access.
-        let at = unsafe { aid::cq_offset(self.head, self.n) } as usize;
+        // SAFETY: integer ABI only. The caller validates the offset before use.
+        Ok(unsafe { aid::cq_offset(self.head, self.n) } as usize)
+    }
+
+    fn inspect(&mut self, expected: [u64; 4], mismatch: u32) -> Check {
+        let at = self.read_offset()?;
         ensure(
             at == ring::cq_offset(self.n, self.head % (2 * self.n)),
             "CQ offset",
         )?;
         let next = self.head.wrapping_add(1);
-        // SAFETY: the acquire in pending observed a published CQE. The kernel cannot
+        // SAFETY: the acquire in read_offset observed a published CQE. The kernel cannot
         // reuse this row until the sole reader releases CQ_HEAD. We never write the row.
         let result = unsafe {
             aid::accept_cqe(
@@ -464,6 +499,10 @@ fn run_one(n: u32, log: u64, clock: u64, proc_h: u64, ctl: u64, online: u64) -> 
         wakeups: 0,
         reversed: 0,
         streamed: 0,
+        #[cfg(aid_fixed_eight)]
+        fixed_sq: 0,
+        #[cfg(aid_fixed_eight)]
+        fixed_cq: 0,
     };
     let result = (|| {
         ensure(handle != 0 && notify != 0, "RING_CREATE/NOTIFY_CREATE")?;
@@ -500,6 +539,31 @@ fn run_one(n: u32, log: u64, clock: u64, proc_h: u64, ctl: u64, online: u64) -> 
     clean &= ok(super::close(mo));
     result?;
     ensure(clean, "ring cleanup")?;
+
+    #[cfg(aid_fixed_eight)]
+    if n == 8 {
+        ensure(
+            client.fixed_sq == client.tail.wrapping_sub(start) + client.cancelled + client.full
+                && client.fixed_cq == client.head.wrapping_sub(start) + client.retained,
+            "specialized call counts",
+        )?;
+        let mut sq = [0; 20];
+        let mut cq = [0; 20];
+        write_parts(
+            log,
+            &[
+                "AID fixed n=8 sq_checks=",
+                decimal(client.fixed_sq.into(), &mut sq),
+                " cq_checks=",
+                decimal(client.fixed_cq.into(), &mut cq),
+            ],
+        );
+    } else {
+        ensure(
+            client.fixed_sq == 0 && client.fixed_cq == 0,
+            "specialization on wrong capacity",
+        )?;
+    }
 
     let mut a = [0; 20];
     let mut b = [0; 20];

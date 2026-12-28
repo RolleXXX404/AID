@@ -180,7 +180,8 @@ def boot_installed(core: Path, obj: Path, env: dict, runs, live, *, rollover=Fal
         passed = check_report(report, smp, profile)
         boot = 'UEFI/ACPI' if profile.acpi else 'direct'
         if live:
-            count, wakes, trace = rings.check_log(report['data']['log'], MARKER, rollover=rollover)
+            count, wakes, trace = rings.check_log(report['data']['log'], MARKER, rollover=rollover,
+                                                  specialized=live.specialized)
             for line in trace:
                 print(line, flush=True)
             kind = 'ROLLOVER' if rollover else 'LIVE'

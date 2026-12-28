@@ -2,6 +2,12 @@
 fn main() {
     let dir = std::env::var("CARGO_MANIFEST_DIR").unwrap();
     let live = std::path::Path::new("src/aid_live.rs").exists();
+    println!("cargo:rustc-check-cfg=cfg(aid_fixed_eight)");
+    if live && std::path::Path::new("src/aid_live/access8.rs").exists() {
+        println!("cargo:rustc-cfg=aid_fixed_eight");
+        println!("cargo:rerun-if-changed=access8.o");
+        println!("cargo:rustc-link-arg-bin=aid-init={dir}/access8.o");
+    }
     for name in ["ipc", "notify", "completion", "queue", "memory"] {
         if live || name == "ipc" {
             println!("cargo:rerun-if-changed={name}.o");

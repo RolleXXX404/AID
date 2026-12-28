@@ -24,6 +24,10 @@ from verification.publication import instructions
 
 SIGNATURES = {**INPUTS, 'distance': (32, ('tail', 'head')), 'need_wakeup': (32, ('flags',))}
 READERS = {'sq_space', 'cq_space', 'need_wakeup', 'distance'}
+for base in ('sq_write_offset', 'cq_read_offset'):
+    SIGNATURES[base] = (32, ('observed', 'ticket', 'entries'))
+    SIGNATURES[base + '__n_8'] = (32, ('observed', 'ticket'))
+    READERS.update((base, base + '__n_8'))
 MODULES = {'ring': ('ring_bytes',), 'memory': ('distance',),
            'queue': ('sq_space', 'cq_space', 'sq_offset', 'cq_offset', 'need_wakeup')}
 REG = r'[wx](?:[0-9]|1[0-5])'
@@ -46,6 +50,11 @@ def machine(code, name):
     def literal(k):
         require(0 <= k < 1 << bits, 'literal too wide')
         return f'(_ bv{k} {bits})'
+
+    def subtract_flags(a, b):
+        return {cc: f'({op} {a} {b})' for cc, op in (
+            ('eq', '='), ('ne', 'distinct'), ('lo', 'bvult'), ('ls', 'bvule'),
+            ('hi', 'bvugt'), ('hs', 'bvuge'))}
 
     def execute(pc, env, flags, loaded):
         nonlocal budget
@@ -89,6 +98,13 @@ def machine(code, name):
                 loaded = True
             elif m := re.fullmatch(rf'lsl ({REG}), ({REG}), #([0-9]+)', line):
                 put(m[1], shift(get(m[2]), int(m[3])))
+            elif m := re.fullmatch(rf'ubfiz ({REG}), ({REG}), #([0-9]+), #([0-9]+)', line):
+                offset, width = int(m[3]), int(m[4])
+                require(width > 0 and offset + width <= bits, 'invalid bit insert')
+                field = f'(bvand {get(m[2])} {literal((1 << width) - 1)})'
+                put(m[1], shift(field, offset))
+            elif m := re.fullmatch(rf'cmp ({REG}), ({SRC})', line):
+                flags = subtract_flags(get(m[1]), get(m[2]))
             elif m := re.fullmatch(rf'(add|sub|subs|and|orr) ({REG}), ({REG}), ({SRC})(?:, lsl #([0-9]+))?', line):
                 op, dst, left, right, amount = m.groups()
                 a, b = get(left), get(right)
@@ -97,20 +113,22 @@ def machine(code, name):
                 operator = {'sub': 'bvsub', 'subs': 'bvsub', 'add': 'bvadd',
                             'and': 'bvand', 'orr': 'bvor'}[op]
                 if op == 'subs':
-                    flags = {'lo': f'(bvult {a} {b})', 'eq': f'(= {a} {b})'}
+                    flags = subtract_flags(a, b)
                 put(dst, f'({operator} {a} {b})')
             elif m := re.fullmatch(rf'tst ({REG}), ({REG})', line):
-                flags = {'eq': f'(= (bvand {get(m[1])} {get(m[2])}) {literal(0)})'}
-            elif m := re.fullmatch(rf'csel ({REG}), ({SRC}), ({SRC}), (eq|lo)', line):
+                zero = f'(= (bvand {get(m[1])} {get(m[2])}) {literal(0)})'
+                flags = {'eq': zero, 'ne': f'(not {zero})'}
+            elif m := re.fullmatch(rf'csel ({REG}), ({SRC}), ({SRC}), (eq|lo|hs|hi)', line):
                 require(m[4] in flags, 'csel without valid flags')
                 put(m[1], f'(ite {flags[m[4]]} {get(m[2])} {get(m[3])})')
-            elif m := re.fullmatch(r'b\.eq #([0-9]+)', line):
-                distance = int(m[1])
-                require('eq' in flags and distance > 4 and distance % 4 == 0,
+            elif m := re.fullmatch(r'b\.(eq|ne|ls) #([0-9]+)', line):
+                distance = int(m[2])
+                require(m[1] in flags and distance > 4 and distance % 4 == 0,
                         'invalid conditional jump')
+                condition = flags[m[1]]
                 yes = execute(pc + distance // 4, env.copy(), flags, loaded)
                 no = execute(pc + 1, env.copy(), flags, loaded)
-                return tuple(f'(ite {flags["eq"]} {a} {b})' for a, b in zip(yes, no, strict=True))
+                return tuple(f'(ite {condition} {a} {b})' for a, b in zip(yes, no, strict=True))
             else:
                 raise ValueError(f'unsupported A64 instruction {line}')
             pc += 1

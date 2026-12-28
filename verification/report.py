@@ -112,6 +112,12 @@ def render(log, args, start, duration, status, environment):
                       '|---|---|---:|---:|---:|---:|'])
         lines.extend('| ' + ' | '.join(row) + ' |' for row in live)
         lines.extend(['', 'После каждого запуска ядро подтвердило `rings=0`, `polls=0` и `user_leaked=0`.'])
+        fixed = re.findall(r'^@aid:user name=init text="AID fixed n=8 sq_checks=(\d+) cq_checks=(\d+)"$',
+                           log, re.M)
+        if '--specialized' in args and len(fixed) == len(live):
+            sq_calls, cq_calls = (sum(map(int, column)) for column in zip(*fixed, strict=True))
+            lines.extend(['', f'Для N = 8 зафиксировано {sq_calls} вызовов выбора строки SQ '
+                          f'и {cq_calls} вызовов выбора строки CQ в специализированном режиме.'])
     if status:
         steps = re.findall(r'^(?:\$ (.+)|Running tests/ .*?)$', log, re.M)
         if not steps and 'Checking LLVM library' in log:
@@ -127,7 +133,8 @@ def render(log, args, start, duration, status, environment):
 
 def capture(args):
     """Run the same suite without --report, keeping the console output live."""
-    flags = [f'--{key}' for key in ('portable', 'rust', 'cross', 'qemu', 'uefi', 'live') if getattr(args, key)]
+    flags = [f'--{key}' for key in ('portable', 'rust', 'cross', 'qemu', 'uefi', 'live', 'specialized')
+             if getattr(args, key, False)]
     portable = flags.copy()
     if args.aid_core:
         flags += ['--aid-core', str(args.aid_core.resolve())]

@@ -58,3 +58,17 @@ print(emit(ir, "aarch64", "asm", 2).decode())
 - [LLVM 19.1.7, IRReader.cpp](https://github.com/llvm/llvm-project/blob/llvmorg-19.1.7/llvm/lib/IRReader/IRReader.cpp) — передача владения входным буфером в `LLVMParseIRInContext`.
 - [WebAssembly Object File Linking](https://github.com/WebAssembly/tool-conventions/blob/main/Linking.md) — отличие объектного файла от модуля после компоновки.
 - [WebAssembly JavaScript Interface](https://webassembly.github.io/spec/js-api/) — преобразование `ToJSValue` для `i64`.
+
+## Независимость целей
+
+В LLVM 19.1.7 код [WebAssemblyISelLowering](https://github.com/llvm/llvm-project/blob/llvmorg-19.1.7/llvm/lib/Target/WebAssembly/WebAssemblyISelLowering.cpp#L344) устанавливает порог таблицы переходов в 2. В [TargetLoweringBase](https://github.com/llvm/llvm-project/blob/llvmorg-19.1.7/llvm/lib/CodeGen/TargetLoweringBase.cpp#L1830-L1835) это общее для процесса значение. В смешанной сборке выпуск Wasm повлиял на последующий код x86‑64 для `post_notify`. Появились таблица переходов и релокации. Раздельные запуски на единственной нативной цели этот случай не воспроизводили.
+
+В нативных профилях AID перед оптимизацией устанавливается атрибут LLVM [no-jump-tables](https://releases.llvm.org/19.1.0/docs/LangRef.html#function-attributes). Он отключает генерацию таблиц переходов и поиска при понижении `switch`. Это часть настройки целевой машины. В исходном `raw.ll` её нет, в `target.ll` она видна. Атрибут может увеличить код на других программах с большим числом вариантов. Эффект проверен на текущих модулях. Компилятор не делает общего заявления об отсутствии косвенных переходов в произвольном LLVM IR.
+
+Внутри Python-моста генерация Wasm исключает одновременную генерацию нативного кода. Разные нативные задания могут выполняться одновременно, у каждого собственные контекст и модуль. Ограничение относится к клиентам `aidllvm` данного процесса. Иные пользователи общего LLVM через сторонние библиотеки в эту синхронизацию не входят.
+
+```bash
+python3 -B verification/target_order.py
+```
+
+[Стенд](../verification/target_order.py) чередует четыре цели в шести порядках, последовательно и с тремя рабочими потоками. Проверяются байты IR, ассемблера и объекта, а начальные нативные варианты также сверяются с листингами.

@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from aidllvm import version
 from audit import closed
-from objectinfo import inspect_elf
+from objectinfo import elf_sections, inspect_elf
 from verification.aid_core import HERE, snapshot
 from verification.native import compile_examples, include_headers
 from verification.publication import check_paths, instructions
@@ -26,7 +26,7 @@ NAMES = ORIGINAL + ('sq_space', 'cq_space', 'sq_offset', 'cq_offset', 'need_wake
 TARGET = 'aarch64-unknown-none-softfloat'
 
 
-def rust_baseline(core, work, matched=False):
+def rust_baseline(core, work, matched=False, *, access=False):
     flags = ['rustc', '--edition=2024', '--target', TARGET, '-Ctarget-cpu=generic',
              '-Copt-level=2', '-Cpanic=abort', '-Crelocation-model=static', '-Ccodegen-units=1']
     lib = work / 'libaid_abi.rlib'
@@ -35,6 +35,8 @@ def rust_baseline(core, work, matched=False):
     obj = work / ('matched.o' if matched else 'baseline.o')
     if matched:
         flags.extend(['--cfg', 'matched_mask'])
+    if access:
+        flags.extend(['--cfg', 'access_paths'])
     subprocess.run([*flags, '--crate-name=baseline', '--crate-type=lib', '--emit=obj',
                     '--extern', f'aid_abi={lib}', HERE / 'core/baseline.rs', '-o', obj],
                    cwd=work, check=True, timeout=90)
@@ -62,6 +64,12 @@ def compare_variants(versions):
     return records
 
 
+def executable_bytes(objects):
+    """Include padding inside each executable section, not ELF headers or gaps between sections."""
+    return sum(s.size for path in objects for s in elf_sections(path.read_bytes(), 'aarch64')
+               if s.flags & 4)
+
+
 def run_cases(work, harness, objects):
     binary = work / 'cases'
     subprocess.run(['ld.lld', '-m', 'aarch64elf', '--entry=_start', '-static',
@@ -70,7 +78,7 @@ def run_cases(work, harness, objects):
     subprocess.run(['qemu-aarch64', binary], cwd=work, check=True, timeout=60)
 
 
-def measure(objects):
+def measure(objects, names=NAMES):
     symbols = {}
     for obj in objects:
         data = obj.read_bytes()
@@ -78,14 +86,14 @@ def measure(objects):
         meta, _ = inspect_elf(data, 'aarch64', {})
         for symbol in meta['functions']:
             name = symbol['name']
-            if name in symbols or name not in NAMES or not symbol['global_symbol']:
+            if name in symbols or name not in names or not symbol['global_symbol']:
                 raise ValueError(f'unexpected or duplicate function: {name}')
             if name == 'post_signal':
                 frame = check_paths(name, instructions(data, name))
                 if frame:
                     raise ValueError('revisit the publication stack comparison')
             symbols[name] = symbol
-    if set(symbols) != set(NAMES):
+    if set(symbols) != set(names):
         raise ValueError('incomplete function set')
     return symbols
 
@@ -127,6 +135,7 @@ def main():
                               ('live seven', CLIENT), ('all fourteen', NAMES)]:
             print(f'{label:16}' + ''.join(f"{sum(r[n]['bytes'] for n in subset):10}"
                                           for r in records.values()))
+        print('executable bytes' + ''.join(f'{executable_bytes(inputs):10}' for inputs in versions.values()))
 
 
 if __name__ == '__main__':

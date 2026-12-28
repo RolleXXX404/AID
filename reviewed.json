@@ -15,6 +15,16 @@
       "sha256": "bd6ff1d070c57c14d508eff5fe1f945c0ab0fd2e23d0ccdda6a9a5a454a9b6c3",
       "stack_frame_bytes": 0
     },
+    "cq_read_offset": {
+      "listing": "verification/asm/access.aarch64.s",
+      "sha256": "7c235596e79d947e53b660e54d9855b11d7144da17ce34e7d77c2a7b6765ed01",
+      "stack_frame_bytes": 0
+    },
+    "cq_read_offset__n_8": {
+      "listing": "verification/asm/access8.aarch64.s",
+      "sha256": "04035e8527f9d960ea5d9f303ffa9ebef987291f4648d2308bc88fa3aae52f93",
+      "stack_frame_bytes": 0
+    },
     "cq_space": {
       "listing": "verification/asm/queue.aarch64.s",
       "sha256": "4010c03459d3fa854bc916c93333a3f8f6fc78ab25eb0c93b26831db45757401",
@@ -69,6 +79,16 @@
       "listing": "verification/asm/queue.aarch64.s",
       "sha256": "f29cd037aeabbcf6edee4c6483eb57bdab07c88b52c92ed5aa0893ba78ae7e28",
       "stack_frame_bytes": 0
+    },
+    "sq_write_offset": {
+      "listing": "verification/asm/access.aarch64.s",
+      "sha256": "80394fce9bb334b0bd2f4f635d40cecd5725b304f6942b52beafc9447f26b508",
+      "stack_frame_bytes": 0
+    },
+    "sq_write_offset__n_8": {
+      "listing": "verification/asm/access8.aarch64.s",
+      "sha256": "f71c98bf41ba4b7374fca5ff07d0665ae7f5f4ba863db884b549e99e2aa22b91",
+      "stack_frame_bytes": 0
     }
   },
   "riscv64": {
@@ -85,6 +105,16 @@
     "cq_offset": {
       "listing": "verification/asm/queue.riscv64.s",
       "sha256": "83ea2f3385a1a6973d820ca8715da628b2735bbbc935c01dae9ec67cc62b13f1",
+      "stack_frame_bytes": 0
+    },
+    "cq_read_offset": {
+      "listing": "verification/asm/access.riscv64.s",
+      "sha256": "99616231e6538a90535334058bd14766ef1d4fe15a59b495c8f3303b18a3c127",
+      "stack_frame_bytes": 0
+    },
+    "cq_read_offset__n_8": {
+      "listing": "verification/asm/access8.riscv64.s",
+      "sha256": "ee76f6ec097b5f2ce55096766df2fc9f421f56c93f2e7b2fb07936eef04041fb",
       "stack_frame_bytes": 0
     },
     "cq_space": {
@@ -141,6 +171,16 @@
       "listing": "verification/asm/queue.riscv64.s",
       "sha256": "ac001620621b7367b5b6250afca4e6063028eb5e03f9f35305e6ecdee3733f90",
       "stack_frame_bytes": 0
+    },
+    "sq_write_offset": {
+      "listing": "verification/asm/access.riscv64.s",
+      "sha256": "c31df6c8536381ace659afa6d72dde18b76892b8d140871c6d2a9bc5792e0dcb",
+      "stack_frame_bytes": 0
+    },
+    "sq_write_offset__n_8": {
+      "listing": "verification/asm/access8.riscv64.s",
+      "sha256": "2b9fa9664e3c45aafd1fb9a0ea48330ec42c0fdb67188aa8e1d6d718e14cd050",
+      "stack_frame_bytes": 0
     }
   },
   "x86_64": {
@@ -157,6 +197,16 @@
     "cq_offset": {
       "listing": "verification/asm/queue.x86_64.s",
       "sha256": "1b80efd1594ea43847ba13b8bcb3d683fd7b395e96aa992368d4aae8cbf181cc",
+      "stack_frame_bytes": 0
+    },
+    "cq_read_offset": {
+      "listing": "verification/asm/access.x86_64.s",
+      "sha256": "972bd67daf0281b21de23bd18ff32ec699bbc2f5913d5379f28ab6ae50b3783b",
+      "stack_frame_bytes": 0
+    },
+    "cq_read_offset__n_8": {
+      "listing": "verification/asm/access8.x86_64.s",
+      "sha256": "2aaffb158a025eb2f86cb32d9e950bfb3ea5fe17e69798f601ed26dce912da59",
       "stack_frame_bytes": 0
     },
     "cq_space": {
@@ -212,6 +262,16 @@
     "sq_space": {
       "listing": "verification/asm/queue.x86_64.s",
       "sha256": "3b80cf952c32b302792158502dc66d7a077851608bc226b5db6ca9eed71269a2",
+      "stack_frame_bytes": 0
+    },
+    "sq_write_offset": {
+      "listing": "verification/asm/access.x86_64.s",
+      "sha256": "9e9af3ff0965f04e89a6e185b6226b55ac72d2aeca3aeb8fabe80846c3356138",
+      "stack_frame_bytes": 0
+    },
+    "sq_write_offset__n_8": {
+      "listing": "verification/asm/access8.x86_64.s",
+      "sha256": "f0439f78a8088a75ecf5f4d91beaf940471356e0426daa10d710b911266303b3",
       "stack_frame_bytes": 0
     }
   }

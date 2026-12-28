@@ -1,0 +1,22 @@
+// One acquire snapshot and a checked offset. The caller owns the SQ producer.
+// 0 means no write. The function itself neither reserves memory nor changes a cursor.
+proc sq_write_offset(head: signal<u32>, ticket: u32, n: u32) -> u32 uses [acquire(head)] {
+    guard n >= 1 else { return 0; }
+    guard n <= 256 else { return 0; }
+    guard (n & (n - 1)) == 0 else { return 0; }
+    let used = ticket -% acquire(head);
+    guard used < n else { return 0; }
+    return 64 + (ticket & (n - 1)) * 64;
+}
+
+// 0 means empty or invalid capacity. 1 reports an inconsistent distance.
+// Only offsets at or above the header can identify a row.
+proc cq_read_offset(tail: signal<u32>, ticket: u32, n: u32) -> u32 uses [acquire(tail)] {
+    guard n >= 1 else { return 0; }
+    guard n <= 256 else { return 0; }
+    guard (n & (n - 1)) == 0 else { return 0; }
+    let available = acquire(tail) -% ticket;
+    guard available >= 1 else { return 0; }
+    guard available <= 2 * n else { return 1; }
+    return 64 + n * 64 + (ticket & (2 * n - 1)) * 32;
+}

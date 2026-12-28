@@ -64,7 +64,10 @@ def verify_example(stem, target, source, *, rust=False, verbose=False):
     require(changed == expected and old.keys() == new.keys(), 'unexpected changed procedures')
     for name in sorted(changed):
         before, after = old[name], new[name]
-        require(before.splitlines()[0] == after.splitlines()[0], 'ABI changed')
+        header = before.splitlines()[0]
+        if target == 'aarch64' and INPUTS[name][0] == 32:
+            header = header.removesuffix(' {') + ' align 16 {'
+        require(header == after.splitlines()[0], 'ABI or expected alignment changed')
         require(before.split('b6:\n', 1)[1] == after.split('b6:\n', 1)[1],
                 'changed failure or continuation IR')
         # RV64 signext is part of the call boundary. Both signatures were checked

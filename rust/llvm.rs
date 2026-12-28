@@ -160,14 +160,23 @@ impl<'s> Writer<'_, 's> {
         } else {
             ""
         };
+        let candidate = fuse_guards
+            .then(|| capacity(&self.module.program, proc))
+            .flatten();
+        let alignment =
+            if self.module.target == Target::Aarch64 && matches!(candidate, Some((_, 32, _))) {
+                " align 16"
+            } else {
+                ""
+            };
         self.lines.push(format!(
-            "define {ext}i{} @{}({}){attribute} {{",
+            "define {ext}i{} @{}({}){alignment}{attribute} {{",
             proc.result,
             proc.name.text,
             params.join(", ")
         ));
         self.lines.push("entry:".into());
-        if fuse_guards && let Some((name, w, k)) = capacity(&self.module.program, proc) {
+        if let Some((name, w, k)) = candidate {
             let n = &state.scalars[name];
             let prev = self.fresh(format!("sub i{w} {n}, 1"));
             let bits = self.fresh(format!("and i{w} {n}, {prev}"));

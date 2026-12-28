@@ -8,12 +8,29 @@ from unittest.mock import patch
 import aidllvm
 from bundle import build
 from check import compile_source
+from objectinfo import elf_sections
 
 ROOT = Path(__file__).resolve().parents[1]
 IPC = (ROOT / 'verification/ipc.ll').read_text(encoding='ascii')
 
 
 class SharedBackendTests(unittest.TestCase):
+    def test_wasm_does_not_change_native_dispatch_or_add_relocations(self):
+        source = (ROOT / 'examples/notify.aid').read_text(encoding='utf-8')
+        ir = compile_source(source, 'x86_64').ir
+        ref = (ROOT / 'verification/asm/notify.x86_64.s').read_bytes()
+        before = aidllvm.emit_bundle(ir, 'x86_64')
+        for opt in range(4):
+            aidllvm.emit(IPC, 'wasm32', 'obj', opt)
+            after = aidllvm.emit_bundle(ir, 'x86_64')
+            self.assertEqual(after, before)
+            self.assertEqual(after['asm'], ref)
+            self.assertIn(b'"no-jump-tables"="true"', after['ir'])
+            self.assertNotIn(b'LJTI', after['asm'])
+            sections = elf_sections(after['obj'], 'x86_64')
+            self.assertFalse(any(s.kind in (4, 9) and s.size and sections[s.info].flags & 4
+                                 for s in sections))
+
     def test_artifacts_match_every_standalone_emitter(self):
         cases = 0
         for target in aidllvm.TARGETS:

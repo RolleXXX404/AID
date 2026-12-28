@@ -62,8 +62,12 @@ def translate_tree(ir, function, inputs, bits, *, snapshot=False, operations=EXT
     assign = re.compile(rf"(%v[0-9]+) = ({'|'.join(operations)}) {word} ({ARG}), ({ARG})")
     require(len(ir) < 65536 and re.fullmatch(r"[ -~\t\n]+", ir), "unexpected IR encoding or size")
     lines = [s.strip() for s in ir.split("\n") if s.strip()]
-    require(3 <= len(lines) <= 256 and lines[:2] == [
-        f"define {word} @{function}({signature}) {{", "entry:"] and lines[-1] == "}", "IR envelope")
+    header = f"define {word} @{function}({signature})"
+    accepted = {header + " {"}
+    if bits == 32:
+        accepted.add(header + " align 16 {")
+    require(3 <= len(lines) <= 256 and lines[0] in accepted
+            and lines[1] == "entry:" and lines[-1] == "}", "IR envelope")
     blocks = {}
     for line in lines[1:-1]:
         if re.fullmatch(r"(?:entry|b[0-9]+):", line):

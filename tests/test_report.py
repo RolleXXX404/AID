@@ -60,6 +60,9 @@ PASS: complete experiment
         text = render(log, ['--live'], TIME, 0, 0, TOOLS)
         self.assertIn('| direct | A0 | 4 | 4651 | 4651 | 3 |', text)
         self.assertIn('| UEFI/ACPI | A2 | 12 | 4651 | 4651 | 9 |', text)
+        marker = '@aid:user name=init text="AID fixed n=8 sq_checks=4129 cq_checks=4130"\n'
+        fixed = render(marker * 2 + log, ['--live', '--specialized'], TIME, 0, 0, TOOLS)
+        self.assertIn('8258 вызовов выбора строки SQ и 8260 вызовов', fixed)
         bad = render(log.replace('rings=0', 'rings=1'), ['--live'], TIME, 0, 1, TOOLS)
         self.assertNotIn('## Живые кольца', bad)
 

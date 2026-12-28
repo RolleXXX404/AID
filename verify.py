@@ -10,7 +10,8 @@ from tempfile import TemporaryDirectory
 import unittest
 
 ROOT = Path(__file__).resolve().parent
-PORTABLE = ('core', 'wire', 'queue', 'flow', 'joins', 'receipt', 'fusion', 'proof', 'abi', 'cli', 'report')
+PORTABLE = ('core', 'wire', 'queue', 'flow', 'joins', 'receipt', 'fusion', 'specialize',
+            'proof', 'abi', 'cli', 'report')
 
 
 def step(*args, timeout=120):
@@ -73,6 +74,7 @@ def main(args):
         step('verification/linear_ir.py', *frontend)
         step('verification/publication.py', *frontend)
         step('verification/guards_a64.py', *frontend)
+        step('verification/access.py', *frontend)
         step('verification/native.py', *frontend)
         step('verification/wasm.py')
         step('verification/objects.py')
@@ -85,6 +87,8 @@ def main(args):
             options = ['--qemu'] if args.qemu else []
             if args.live:
                 options.append('--live')
+            if args.specialized:
+                options.append('--specialized')
             if args.uefi:
                 options.append('--uefi')
             step('verification/aid_core.py', str(args.aid_core.resolve()), *options, *frontend,
@@ -98,11 +102,14 @@ if __name__ == '__main__':
     parser.add_argument('--aid-core', type=Path, help='also compare against a local aid-core Git checkout')
     parser.add_argument('--qemu', action='store_true', help='also boot the AArch64 EL0 probe in AID Core')
     parser.add_argument('--live', action='store_true', help='test mapped AID SQ/CQ in local QEMU EL0')
+    parser.add_argument('--specialized', action='store_true', help='use fixed offsets for N=8 in --live')
     parser.add_argument('--uefi', action='store_true', help='also boot A2 with EDK2, ACPI and 16 KiB pages')
     parser.add_argument('--rust', action='store_true', help='compare front ends and use Rust IR for machine tests')
     parser.add_argument('--cross', action='store_true', help='also run ELF tests with QEMU user-mode')
     parser.add_argument('--report', type=Path, help='save output and environment in a new Markdown file')
     options = parser.parse_args()
+    if options.specialized and not options.live:
+        parser.error('--specialized requires --live')
     if (options.qemu or options.uefi or options.live) and not options.aid_core:
         parser.error('guest tests (--live, --qemu, --uefi) require --aid-core PATH')
     if options.portable and (options.aid_core or options.cross):

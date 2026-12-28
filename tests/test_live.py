@@ -5,7 +5,7 @@ import unittest
 
 from verification.aid_core import example_module
 from verification.el0 import MARKER, install_probe
-from verification.live import check_client_code, check_log, prepare
+from verification.live import FIXED, FIXED_EVENT, check_client_code, check_log, prepare
 
 
 def trace(*, rollover=False):
@@ -28,6 +28,28 @@ def trace(*, rollover=False):
 
 
 class LiveReportTests(unittest.TestCase):
+    def test_require_exact_fixed_abi_marker_before_the_eight_entry_result(self):
+        for rollover in (False, True):
+            ordinary = trace(rollover=rollover)
+            fixed = ordinary[:4] + [FIXED_EVENT] + ordinary[4:]
+            result = check_log(fixed, MARKER, specialized=True, rollover=rollover)
+            self.assertEqual(result[:2], (5179, 3))
+            self.assertIn(FIXED_EVENT, result[2])
+            mirror = '[init] AID fixed n=8 sq_checks=4129 cq_checks=4130'
+            with_mirror = fixed[:4] + [mirror] + fixed[4:]
+            self.assertEqual(check_log(with_mirror, MARKER, specialized=True, rollover=rollover), result)
+            with self.assertRaisesRegex(ValueError, 'unexpected specialized'):
+                check_log(fixed, MARKER, rollover=rollover)
+            for bad in (ordinary, fixed + [FIXED_EVENT],
+                        ordinary[:4] + [mirror] + ordinary[4:],
+                        [s.replace('name=init text="AID fixed', 'name=other text="AID fixed') for s in fixed],
+                        ordinary[:3] + [FIXED_EVENT] + ordinary[3:],
+                        [s.replace('4129', '4128') for s in fixed],
+                        [s.replace('4130', '4129') for s in fixed],
+                        [s.replace('fixed n=8', 'fixed n=4') for s in fixed]):
+                with self.assertRaisesRegex(ValueError, 'specialization'):
+                    check_log(bad, MARKER, specialized=True, rollover=rollover)
+
     def test_summary(self):
         count, wakes, evidence = check_log(trace(), MARKER)
         self.assertEqual((count, wakes), (5179, 3))
@@ -83,6 +105,18 @@ class LiveReportTests(unittest.TestCase):
 
 
 class LiveBuildTests(unittest.TestCase):
+    def test_fixed_functions_are_separate_and_checked(self):
+        client = prepare(example_module, specialized=True)
+        self.assertEqual(len(client.code), 9)
+        self.assertTrue(client.specialized)
+        self.assertEqual(sum(len(client.code[s]) for s in FIXED), 72)
+        check_client_code(client.code, specialized=True)
+        with self.assertRaisesRegex(ValueError, 'unexpected'):
+            check_client_code(client.code)
+        with self.assertRaisesRegex(ValueError, 'unreviewed'):
+            check_client_code({**client.code, FIXED[0]: b'changed'}, specialized=True)
+        with self.assertRaisesRegex(ValueError, 'unexpected'):
+            check_client_code({k: v for k, v in client.code.items() if k != FIXED[1]}, specialized=True)
     def test_guest_has_only_client_functions(self):
         live = prepare(example_module)
         self.assertEqual(set(live.code), {'sq_space','sq_offset','cq_offset','need_wakeup',
