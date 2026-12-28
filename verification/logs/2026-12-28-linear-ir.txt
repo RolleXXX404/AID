@@ -1,0 +1,6 @@
+PASS post_notify event mismatch: UNSAT (status, ordered accesses, words and cursor)
+PASS accept_cqe event mismatch: UNSAT (status, ordered accesses, words and cursor)
+PASS mutant post_notify trace: SAT tag=0x0000000000000000 handle=0x0000000000000000 mask=0x0000000000000000 mode=0x0000000000000001 next_ticket=0x0000000000000000 actual=0x0000000000000001 expected=0x0000000000000000
+PASS post_notify witness: original and mutant reproduced on aarch64 O0 and O2
+PASS mutant accept_cqe trace: SAT expected_tag=0x0000000000000000 status_flags=0x0000000000000000 v0=0x0000000000000000 v1=0x0000000000000000 row0=0xffffffffffffffff row1=0xffffffffffffffff row2=0xffffffffffffffff row3=0xffffffffffffffff next_ticket=0x0000000000000000 actual=0x0000000000000001 expected=0x0000000000000000
+PASS accept_cqe witness: original and mutant reproduced on aarch64 O0 and O2

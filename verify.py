@@ -69,6 +69,7 @@ def main(args):
             return
         step('verification/proof.py', str(fresh))
         step('verification/contracts.py', *frontend)
+        step('verification/linear_ir.py', *frontend)
         step('verification/publication.py', *frontend)
         step('verification/native.py', *frontend)
         step('verification/wasm.py')
