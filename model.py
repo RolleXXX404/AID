@@ -125,8 +125,20 @@ def _invoke(module, name, args):
     def block(body):
         for st in body:
             op, a = st.op, st.args
-            if op == 'let':
+            if op in ('let','var','assign'):
                 env[a[0].s] = expr(a[1])
+            elif op=='scope':
+                _,statements,skip=a
+                if not skip:
+                    outer=set(env)
+                    result=block(statements)
+                    if result is not None:
+                        return result
+                    for local in env.keys()-outer:
+                        del env[local]
+            elif op=='limit':
+                if env[a[0].s]>a[1]:
+                    raise AssertionError('unproven loop bound')
             elif op == 'checked':
                 v = CHECK[st.t.s](expr(a[1]), expr(a[2]))
                 if not valid(v, module.widths[id(a[1])]):
@@ -136,13 +148,13 @@ def _invoke(module, name, args):
                 if not expr(a[0]):
                     return block(a[1])
             elif op == 'if':
-                outer = env.copy()
+                outer = set(env)
                 result = block(a[1] if expr(a[0]) else a[2])
                 if result is not None:
                     return result
                 # Scalars declared in an arm expire, but staged values survive.
-                env.clear()
-                env.update(outer)
+                for local in env.keys()-outer:
+                    del env[local]
             elif op == 'stage':
                 fields[a[0].s, a[1]] = expr(a[2])
             elif op == 'return':

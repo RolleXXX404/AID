@@ -1,0 +1,27 @@
+const WORDS: u32 = 4;
+
+proc sum_prefix(data: view<u64,WORDS>, count: u32) -> u64 uses [read(data)]
+    ensures [
+        count == 0 || count > WORDS => result == 0,
+        count == 1 => result == data[0],
+        count == 2 => result == data[0] +% data[1],
+        count == 3 => result == data[0] +% data[1] +% data[2],
+        count == 4 => result == data[0] +% data[1] +% data[2] +% data[3],
+    ] {
+    let mut total: u64 = 0;
+    for i in 0..count limit WORDS {
+        total +%= data[i];
+    } else return 0;
+    return total;
+}
+
+proc copy_words(src: receipt<u64,WORDS>, dst: slot<u64,WORDS>) -> u32
+    uses [read(src), publish(dst) on 0, consume(src) on 0] ordered [dst, src]
+    ensures [published(dst) && consumed(src),
+             dst[0] == src[0] && dst[1] == src[1],
+             dst[2] == src[2] && dst[3] == src[3]] {
+    for i in 0..WORDS {
+        stage dst[i] = src[i];
+    }
+    finish [publish dst, consume src] -> 0;
+}

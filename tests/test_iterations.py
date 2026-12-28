@@ -1,0 +1,163 @@
+"""Finite expansion, scalar joins and resource identity through loop exits."""
+
+from dataclasses import replace
+from pathlib import Path
+import unittest
+
+from abi import describe
+from check import compile_source
+from flow import Graph, ScalarPhi, Ref
+from flowcheck import InvalidGraph, verify_graph
+from model import run
+from syntax import AidError
+
+EXAMPLES = Path(__file__).resolve().parents[1] / 'examples/systems'
+LOOPS = (EXAMPLES / 'loops.aid').read_text(encoding='ascii')
+MAX = (1 << 64) - 1
+FIXED = 'proc f()->u32 uses[]{let mut x:u32=0; for i in 0..4 { x += i; } return x;}'
+DYNAMIC = (
+    'proc f(n:u32)->u32 uses[]{let mut x:u32=0; for i in 0..n limit 4 { x += 1; } else return 9; return x;}'
+)
+CAPTURE = 'proc f(s:signal<u32>)->u32 uses[acquire(s)]{let mut x:u32=0; for i in 0..acquire(s) limit 4 {x += 1;} else return 9; return x;}'
+
+
+def loop_cases():
+    yield FIXED, 'OK'
+    yield DYNAMIC, 'OK'
+    yield CAPTURE, 'OK'
+    yield DYNAMIC.replace(' limit 4', ''), 'E80'
+    yield DYNAMIC.replace(' else return 9;', ''), 'E83'
+    yield (
+        DYNAMIC.replace(' else return 9;', '').replace('let mut', 'guard n<=4 else return 9; let mut'),
+        'OK',
+    )
+    yield (
+        DYNAMIC.replace(' else return 9;', '').replace('let mut', 'guard n<=5 else return 9; let mut'),
+        'E83',
+    )
+    yield DYNAMIC.replace('x += 1;', 'if i==2 {return 8;} x+=1;'), 'OK'
+    yield DYNAMIC.replace('x += 1;', 'x=0xffffffff; x+=1;'), 'E16'
+    yield FIXED.replace('0..4', '0..0'), 'OK'
+    yield FIXED.replace('0..4', '4..1'), 'E80'
+    yield FIXED.replace('0..4', '0..257'), 'E80'
+    yield FIXED.replace('0..4', '0..256'), 'OK'
+    yield FIXED.replace('0..4', '0..0').replace('x += i;', 'x=missing;'), 'E13'
+    yield FIXED.replace('let mut', 'let'), 'E82'
+    yield FIXED.replace('let mut x:u32=0', 'let mut x=1==1'), 'E82'
+    yield FIXED.replace('x += i', 'i = 1'), 'E82'
+    yield FIXED.replace('x += i', 'let i=1'), 'E11'
+    yield FIXED.replace('x += i', 'let v:u32=i; x+=v'), 'OK'
+    yield FIXED.replace('x += i', 'let v:u32=i; x+=v').replace('return x', 'return v'), 'E13'
+    yield FIXED.replace('x += i', 'for j in 0..i { x+=j; } x+=i'), 'OK'
+    yield FIXED.replace('x += i', 'for j in 0..20 { for k in 0..64 { x += 1; } } x+=i'), 'E81'
+    yield FIXED.replace('x += i', 'for i in 0..2 { x+=1; } x+=i'), 'E11'
+    yield 'proc f(x:u32)->u32 uses[]{x=1;return x;}', 'E82'
+    yield 'proc f()->u64 uses[]{let mut x:u64=3; x<<=2; x^=4; x-=1;return x;}', 'E16'
+    yield 'proc f()->u64 uses[]{let mut x:u64=3; x<<=2; x^=4; x-%=1;return x;}', 'OK'
+    yield LOOPS.replace('total +%= data[i]', 'total +%= data[0]'), 'E72'
+    yield LOOPS.replace('0..WORDS {', '1..WORDS {'), 'E32'
+    yield LOOPS.replace('stage dst[i]', 'stage dst[0]'), 'E35'
+    yield LOOPS.replace('dst[i] = src[i]', 'dst[i] = src[0]'), 'E38'
+    yield LOOPS.replace('0..WORDS {', '0..5 {'), 'E24'
+    yield (
+        'proc f(q:slot<u32,2>, n:u32)->u32 uses[publish(q) on 0]{for i in 0..n limit 2 {stage q[i]=i;} else cancel q->1; publish q->0;}',
+        'E37',
+    )
+    yield (
+        'proc f(q:slot<u32,2>)->u32 uses[publish(q) on 0]{for i in 0..2 {stage q[i]=i;guard i<1 else cancel q->1;}publish q->0;}',
+        'OK',
+    )
+    yield (
+        'proc f(a:receipt<u32,1>,n:u32)->u32 uses[read(a),consume(a) on 0]{for i in 0..n limit 1 {let x=a[i];} else retain a->1; consume a->0;}',
+        'E38',
+    )
+    yield (
+        'proc f(x:u32)->u32 uses[]{let mut sum:u32=0; if x==0{sum=7;}else if x==1{sum=8;}else{sum=9;} return sum;}',
+        'OK',
+    )
+    yield 'proc f(x:u32)->u32 uses[]{let mut v=3; if x<4{v=6;} else return 1; return 2;}', 'E02'
+    yield 'proc f(x:u32)->u32 uses[]{let mut y:u32=0; if x==0{y=1;}else{return 9;}return y;}', 'OK'
+    yield (
+        'fn g(x:u32)->u32 requires [x<4] ensures [result==x] = x;proc f(n:u32)->u32 uses[]{let mut total:u32=0;for i in 0..n limit 4 {total+%=g(i);}else return 0;return total;}',
+        'OK',
+    )
+    yield (
+        'fn g(x:u32)->u32 requires [x<3] = x;proc f(n:u32)->u32 uses[]{let mut total:u32=0;for i in 0..n limit 4 {total+%=g(i);}else return 0;return total;}',
+        'E76',
+    )
+    yield (
+        'proc f(n:u32)->u32 uses[]{let mut x:u32=0;let mut y:u32=0; if n==0{x=1;y=2;}else{x=2;y=1;}return x+y;}',
+        'OK',
+    )
+
+
+class IterationTests(unittest.TestCase):
+    def test_controls(self):
+        for i, (src, status) in enumerate(loop_cases()):
+            with self.subTest(case=i):
+                try:
+                    m = compile_source(src)
+                    _ = m.ir
+                except AidError as ex:
+                    self.assertEqual(ex.code, status, ex)
+                else:
+                    self.assertEqual(status, 'OK', src)
+
+    def test_fixed_and_nested(self):
+        self.assertEqual(run(compile_source(FIXED), 'f', [])['result'], 6)
+        self.assertEqual(run(compile_source(FIXED.replace('0..4', '0..0')), 'f', [])['result'], 0)
+        nested = FIXED.replace('x += i;', 'for j in 0..i { x += j; }')
+        self.assertEqual(run(compile_source(nested), 'f', [])['result'], 4)
+
+    def test_prefix_and_model_trace(self):
+        m = compile_source(LOOPS)
+        self.assertEqual(m.ir.count('phi i64'), 4)
+        self.assertEqual(describe(m)['procedures'][0]['loops'][0]['maximum_iterations'], 4)
+        row = [MAX, 1, 7, 9]
+        for n in (0, 1, 2, 3, 4, 5, 0xFFFF_FFFF):
+            got = run(m, 'sum_prefix', [row, n])
+            k = n if n <= 4 else 0
+            self.assertEqual(got['result'], sum(row[:k]) & MAX)
+            self.assertEqual(got['events'], [['read', 'data', i] for i in range(k)])
+        src = dict(row=row, head=0xFFFF_FFFF, next=0)
+        dst = dict(row=[0] * 4, tail=17, next=18)
+        out = run(m, 'copy_words', [src, dst])
+        self.assertEqual(out['slots']['dst']['row'], row)
+        self.assertEqual(out['events'][-2:], [['release', 'dst', 18], ['release', 'src', 0]])
+
+    def test_bound_is_evaluated_once(self):
+        mod = compile_source(CAPTURE)
+        self.assertEqual(mod.ir.count('load atomic'), 1)
+        for n in (0, 1, 4, 5):
+            out = run(mod, 'f', [n])
+            self.assertEqual(out['events'], [['acquire', 's']])
+            self.assertEqual(out['result'], n if n <= 4 else 9)
+
+    def test_bad_phi_and_limit_in_graph(self):
+        m = compile_source(DYNAMIC)
+        g = m.graphs['f']
+        for k, b in enumerate(g.blocks):
+            if b.instructions and isinstance(b.instructions[0], ScalarPhi):
+                for invalid in [
+                    replace(b.instructions[0], incoming=()),
+                    replace(b.instructions[0], result=Ref('t300', 64)),
+                ]:
+                    bad = replace(b, instructions=(invalid, *b.instructions[1:]))
+                    with self.assertRaises(InvalidGraph):
+                        verify_graph(
+                            m.procs['f'], Graph((*g.blocks[:k], bad, *g.blocks[k + 1 :])), m.target
+                        )
+                break
+        else:
+            self.fail('no scalar phi')
+        src = DYNAMIC.replace(' else return 9;', '').replace('let mut', 'guard n<=4 else return 9; let mut')
+        m = compile_source(src)
+        blocks = []
+        for b in m.graphs['f'].blocks:
+            ins = tuple(
+                replace(x, args=(x.args[0], Ref(2, 32))) if getattr(x, 'op', '') == 'limit' else x
+                for x in b.instructions
+            )
+            blocks.append(replace(b, instructions=ins))
+        with self.assertRaisesRegex(InvalidGraph, 'limit'):
+            verify_graph(m.procs['f'], Graph(tuple(blocks)), m.target)

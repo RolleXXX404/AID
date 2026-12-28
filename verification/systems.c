@@ -45,6 +45,18 @@ static int check_span(uint64_t a, uint64_t b) {
 }
 
 int main(void) {
+    const uint64_t row[4]={UINT64_MAX,1,7,9};
+    uint64_t copied[4]={0};
+    _Atomic uint32_t head=UINT32_MAX,tail=17;
+    CHECK(copy_words(row,&head,0,copied,&tail,18)==0);
+    CHECK(head==0 && tail==18);
+    for (unsigned i=0;i<4;i++) CHECK(copied[i]==row[i]);
+    for (unsigned n=0;n<=8;n++) {
+        uint64_t sum=0;
+        if (n<=4) for (unsigned i=0;i<n;++i) sum+=row[i];
+        CHECK(sum_prefix(row,n)==sum);
+    }
+    CHECK(sum_prefix(row,UINT32_MAX)==0);
     const uint64_t values[] = {0, 1, 255, 256, UINT32_MAX, 1ull<<32, 1ull<<63, UINT64_MAX-1, UINT64_MAX};
     for (unsigned i=0; i<9; ++i) {
         uint32_t v = (uint32_t)values[i];

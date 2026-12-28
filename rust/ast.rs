@@ -107,10 +107,18 @@ pub struct Statement<'s> {
 
 pub enum Stmt<'s> {
     Let {
+        mutable: bool,
         name: Token<'s>,
         annotation: Option<Type>,
         value: Id,
     },
+    Assign(Token<'s>, Id),
+    Scope {
+        index: Option<Token<'s>>,
+        body: Block<'s>,
+        discard: bool,
+    },
+    Limit(Token<'s>, u64),
     Checked {
         name: Token<'s>,
         annotation: Option<Type>,

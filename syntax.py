@@ -1,6 +1,7 @@
 """Lexer and parser for AID Core 0.1 and declarative wire layouts."""
 from __future__ import annotations
 from dataclasses import dataclass
+from itertools import tee
 import re
 
 
@@ -178,6 +179,7 @@ class Procedure:
     ensures: tuple[Node, ...] = ()
     internal: bool = False
     requires: tuple[Node, ...] = ()
+    loops: tuple = ()
 
     @property
     def symbol(self):
@@ -235,9 +237,17 @@ class Parser:
         self.params = {}
         self.returns = None
         self.in_post = False
+        self.indices = {}
+        self.loop_budget = 4096
+        self.expanded_tokens = 0
+        self.loops = []
 
     def take(self, expected=None):
         t = self.cur
+        if self.indices:
+            self.expanded_tokens+=1
+            if self.expanded_tokens>131072:
+                t.fail('E81','loop expansion exceeds 131072 tokens')
         if t.s == '<eof>' or (expected is not None and t.s != expected):
             t.fail('E02', f"expected {expected or 'token'}, got {t.s}")
         self.cur = next(self.stream)
@@ -269,6 +279,8 @@ class Parser:
 
     def nat(self):
         token = self.take()
+        if token.s in self.indices:
+            return self.indices[token.s]
         const = self.constants.get(token.s)
         if const is None:
             return number(token)
@@ -397,6 +409,8 @@ class Parser:
 
     def variable(self):
         token = self.name()
+        if token.s in self.indices:
+            token.fail('E11','cannot shadow a loop index')
         if token.s in self.constants or token.s in self.domains or token.s in self.records:
             self.unique(token)
         return token
@@ -564,6 +578,7 @@ class Parser:
                     destination.append(self.expr())
                     self.take(';')
                 self.in_post = False
+            self.loops=[]
             if internal and self.cur.s == '=':
                 token = self.take()
                 body = [Node(token,'return',(self.expr(),))]
@@ -571,7 +586,7 @@ class Parser:
             else:
                 body = self.block()
             procs.append(Procedure(name,params,result,effects,body,order,
-                                   self.returns,tuple(posts),internal,tuple(pres)))
+                                   self.returns,tuple(posts),internal,tuple(pres),tuple(self.loops)))
         if not procs:
             self.cur.fail('E02', 'empty module')
         return procs
@@ -584,11 +599,71 @@ class Parser:
         self.take('}')
         return body
 
+    def failure(self):
+        if self.cur.s in ('return','cancel','publish','consume','retain','finish'):
+            return [self.statement()]
+        return self.block()
+
+    def loop(self, token):
+        index=self.variable()
+        self.take('in')
+        start=self.nat()
+        self.take('..')
+        end=self.expr()
+        dynamic=self.cur.s=='limit'
+        if dynamic:
+            self.take()
+            stop=self.nat()
+        elif end.op=='lit':
+            stop=end.args[0]
+        elif end.op=='const' and not end.args[0].domain:
+            stop=end.args[0].value
+        else:
+            token.fail('E80','dynamic upper bound requires limit N')
+        if stop<start or stop-start>256:
+            token.fail('E80','expected an ordered range of at most 256 iterations')
+        count=stop-start
+        self.loop_budget-=max(1,count)
+        if self.loop_budget<0 or len(self.indices)>=8:
+            token.fail('E81','loop expansion exceeds depth 8 or 4096 iterations')
+        self.loops.append((token.line,index.s,start,stop,dynamic))
+        # Replay the original token stream, preserving source locations.
+        # A zero-trip loop gets one discarded body for static checking.
+        marker, saved = self.cur,self.stream
+        limit=Token(f'$limit{len(self.indices)}',token.line,token.col)
+        iterations=[]
+        for i in range(start, start+max(count,1)):
+            self.cur=marker
+            self.stream,saved=tee(saved)
+            self.indices[index.s]=i
+            body=self.block()
+            del self.indices[index.s]
+            iteration=Node(token,'scope',(None,body,not count))
+            if dynamic and count:
+                test=Node(Token('>',token.line,token.col),'>',(Node(limit,'name'),Node(token,'lit',(i,))))
+                iteration=Node(token,'if',(test,[iteration],[]))
+            iterations.append(iteration)
+        prefix=[]
+        if dynamic:
+            prefix.append(Node(token,'let',(limit,end,None)))
+            if self.cur.s=='else':
+                self.take()
+                test=Node(Token('<=',token.line,token.col),'<=',(Node(limit,'name'),Node(token,'lit',(stop,))))
+                prefix.append(Node(token,'guard',(test,self.failure())))
+            else:
+                prefix.append(Node(token,'limit',(limit,stop)))
+        return Node(token,'scope',(index,prefix+iterations,False))
+
     def statement(self):
         t = self.take()
         op = t.s
+        if op=='for':
+            return self.loop(t)
         if op == 'let':
             name = self.variable()
+            if name.s=='mut' and IDENT.fullmatch(self.cur.s):
+                op='var'
+                name=self.variable()
             annotation = None
             if self.cur.s == ':':
                 self.take(':')
@@ -597,23 +672,28 @@ class Parser:
             self.take('=')
             if self.cur.s in CHECKED:
                 fn = self.take()
+                if op=='var':
+                    fn.fail('E82','bind a checked result before using it as a mutable local')
                 self.take('(')
                 a = self.expr()
                 self.take(',')
                 b = self.expr()
                 self.take(')')
                 self.take('else')
-                return Node(fn, 'checked', (name, a, b, self.block(), annotation))
+                return Node(fn, 'checked', (name, a, b, self.failure(), annotation))
             args = (name, self.expr(), annotation)
         elif op == 'guard':
             cond = self.expr()
             self.take('else')
-            return Node(t, op, (cond, self.block()))
+            return Node(t, op, (cond, self.failure()))
         elif op == 'if':
             cond = self.expr()
             yes = self.block()
-            self.take('else')
-            return Node(t, op, (cond, yes, self.block()))
+            no=[]
+            if self.cur.s=='else':
+                self.take()
+                no=[self.statement()] if self.cur.s=='if' else self.block()
+            return Node(t, op, (cond, yes, no))
         elif op == 'stage':
             slot = self.name()
             if self.cur.s == '.':
@@ -640,6 +720,14 @@ class Parser:
             args = (actions, self.expr())
         elif op == 'return':
             args = (self.expr(),)
+        elif IDENT.fullmatch(op) and self.cur.s in ('=','+','-','*','+%','-%','*%','&','|','^','<<','>>'):
+            update=self.take() if self.cur.s!='=' else None
+            self.take('=')
+            value=self.expr()
+            if update:
+                value=Node(update,update.s,(Node(t,'name'),value))
+            args=(t,value)
+            op='assign'
         else:
             t.fail('E02', f'unexpected statement {op!r}')
         self.take(';')
@@ -706,7 +794,9 @@ class Parser:
             self.take(')')
         else:
             name = self.name()
-            if self.in_post and name.s == 'result':
+            if name.s in self.indices:
+                n=Node(name,'lit',(self.indices[name.s],))
+            elif self.in_post and name.s == 'result':
                 if self.in_pre:
                     name.fail('E75','result is unavailable before the call')
                 n = Node(name, 'result')

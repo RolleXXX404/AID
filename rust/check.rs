@@ -27,6 +27,7 @@ impl Range {
 
 #[derive(Clone, Default)]
 struct State<'s> {
+    mutable: BTreeSet<&'s str>,
     scalars: BTreeMap<&'s str, Range>,
     pending: BTreeMap<&'s str, u64>,
     observed: BTreeMap<&'s str, u64>,
@@ -658,7 +659,42 @@ impl<'s> Checker<'_, 's> {
                 return Err(at.error("E34", "statement after terminal operation"));
             }
             match &stmt.kind {
+                Stmt::Scope {
+                    index,
+                    body,
+                    discard,
+                } => {
+                    if let Some(key) = index {
+                        self.fresh(&state, *key)?;
+                    }
+                    let old = (self.obligations, self.depth, self.work);
+                    let end = self.block(state.clone(), body, at, true)?;
+                    if *discard {
+                        (self.obligations, self.depth, self.work) = old;
+                    } else if let Some(live) = end {
+                        state.join(&[live], at, self)?;
+                    } else {
+                        done = true;
+                    }
+                }
+                Stmt::Limit(name, limit) => {
+                    let r = state.scalars[name.text];
+                    if r.w == 1 || r.domain.is_some() || r.hi > *limit {
+                        return Err(
+                            at.error("E83", format!("loop requires an integer bound <= {limit}"))
+                        );
+                    }
+                }
+                Stmt::Assign(name, id) => {
+                    if !state.mutable.contains(name.text) {
+                        return Err(at.error("E82", format!("{} is not mutable", name.text)));
+                    }
+                    let old = state.scalars[name.text];
+                    let r = self.typed(&mut state, *id, Some(old.w), old.domain, 0)?;
+                    state.scalars.insert(name.text, r);
+                }
                 Stmt::Let {
+                    mutable,
                     name,
                     annotation,
                     value,
@@ -671,6 +707,12 @@ impl<'s> Checker<'_, 's> {
                         annotation.and_then(|ty| ty.domain),
                         0,
                     )?;
+                    if *mutable {
+                        if range.w == 1 {
+                            return Err(name.error("E82", "mutable bindings need a word type"));
+                        }
+                        state.mutable.insert(name.text);
+                    }
                     state.scalars.insert(name.text, range);
                 }
                 Stmt::Checked {

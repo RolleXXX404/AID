@@ -28,11 +28,20 @@ fn invoke(tool: &str, args: &[&str], input: &str) -> io::Result<String> {
     String::from_utf8(output.stdout).map_err(io::Error::other)
 }
 
+fn check_command(program: &str) -> &'static str {
+    if program.contains("; aid: scalar joins\n") {
+        "(check-sat-using (then ctx-simplify solve-eqs qfbv))"
+    } else {
+        "(check-sat)"
+    }
+}
+
 pub fn queries(program: &str, count: usize) -> String {
     let mut input = program.to_owned();
+    let check = check_command(program);
     for index in 0..count {
         input.push_str(&format!(
-            "(push 1)\n(assert (not claim{index}))\n(check-sat)\n(pop 1)\n"
+            "(push 1)\n(assert (not claim{index}))\n{check}\n(pop 1)\n"
         ));
     }
     input
@@ -123,8 +132,9 @@ pub fn solve(program: &str, count: usize, names: &[String]) -> Answer {
             "sat" => {}
             _ => return Err(format!("inconclusive postcondition check: {status}")),
         }
+        let check = check_command(program);
         let query = format!(
-            "{program}(assert (not claim{index}))\n(check-sat)\n(get-value ({}))\n",
+            "{program}(assert (not claim{index}))\n{check}\n(get-value ({}))\n",
             names.join(" ")
         );
         let out = invoke("z3", &args, &query).map_err(|e| format!("model unavailable: {e}"))?;

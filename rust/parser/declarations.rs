@@ -15,6 +15,9 @@ impl<'s> Parser<'s> {
 
     pub(super) fn variable(&mut self) -> Result<Token<'s>> {
         let t = self.name()?;
+        if self.indices.contains_key(t.text) {
+            return Err(t.error("E11", "cannot shadow a loop index"));
+        }
         if !self.wires.contains_key(t.text) {
             self.unique(t)?;
         }
@@ -32,7 +35,9 @@ impl<'s> Parser<'s> {
 
     pub(super) fn nat(&mut self) -> Result<u64> {
         let t = self.take()?;
-        if let Some(&(value, ty)) = self.constants.get(t.text) {
+        if let Some(&i) = self.indices.get(t.text) {
+            Ok(i)
+        } else if let Some(&(value, ty)) = self.constants.get(t.text) {
             if ty.domain.is_some() {
                 return Err(t.error("E55", "integer constant required"));
             }

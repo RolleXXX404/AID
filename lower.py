@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from abi import arguments, extension
-from flow import Branch, Checked, Compute, Finish, Graph, Jump, Phi, Ref, Stage
+from flow import Branch, Checked, Compute, Finish, Graph, Jump, Phi, ScalarPhi, Ref, Stage
 from flowcheck import verify_graph, call_budget
 from syntax import Procedure
 
@@ -63,7 +63,7 @@ class Emitter:
                 return ('signext ' if ret and sign else '')+f'i{width}'+(' signext' if sign and not ret else '')
             actual=', '.join(f'{int_type(a.width)} {self.ref(a)}' for a in args)
             return self.fresh(f'call {int_type(w,True)} @aid.fn.{inst.resource}({actual})')
-        if op in ('bind', 'code', 'raw'):
+        if op in ('bind', 'code', 'raw','limit'):
             return self.ref(args[0])
         if op == 'bounded_pow2':
             # Unsigned wrap at zero is intentional. Both masks must vanish:
@@ -152,7 +152,9 @@ class Emitter:
                 key, value = extracts.pop(block.label)
                 self.values[key] = self.fresh(value)
             for inst in block.instructions:
-                if isinstance(inst, Phi):
+                if isinstance(inst, ScalarPhi):
+                    self.values[inst.result.key]=self.phi(inst)
+                elif isinstance(inst, Phi):
                     self.values[inst.result.key] = self.phi(inst)
                     pending[inst.slot, inst.index] = inst.result
                 elif isinstance(inst, Stage):

@@ -8,6 +8,7 @@ use std::fmt::Write as _;
 
 #[derive(Clone, Default)]
 struct State<'s> {
+    mutable: BTreeMap<&'s str, u8>,
     on: String,
     names: BTreeMap<&'s str, String>,
     staged: BTreeMap<(&'s str, u64), String>,
@@ -258,7 +259,30 @@ impl<'a, 's> Proof<'a, 's> {
     fn walk(&mut self, mut state: State<'s>, body: &Block<'s>) -> Option<State<'s>> {
         for stmt in body {
             match &stmt.kind {
-                Stmt::Let { name, value, .. } => {
+                Stmt::Limit(..) => {}
+                Stmt::Scope { body, discard, .. } => {
+                    if !discard {
+                        let end = self.walk(state.clone(), body)?;
+                        state.on = end.on;
+                        state.staged = end.staged;
+                        for key in state.mutable.keys() {
+                            state.names.insert(key, end.names[key].clone());
+                        }
+                    }
+                }
+                Stmt::Assign(name, value) => {
+                    let v = self.program_value(&state, *value);
+                    state.names.insert(name.text, v);
+                }
+                Stmt::Let {
+                    name,
+                    value,
+                    mutable,
+                    ..
+                } => {
+                    if *mutable {
+                        state.mutable.insert(name.text, self.widths[*value]);
+                    }
                     let v = self.program_value(&state, *value);
                     state.names.insert(name.text, v);
                 }
@@ -305,9 +329,24 @@ impl<'a, 's> Proof<'a, 's> {
                         (Some(arm), None) | (None, Some(arm)) => {
                             state.on = arm.on;
                             state.staged = arm.staged;
+                            for key in state.mutable.keys() {
+                                state.names.insert(key, arm.names[key].clone());
+                            }
                         }
                         (Some(a), Some(b)) => {
                             state.on = self.define(1, format!("(or {} {})", a.on, b.on));
+                            for (&key, &width) in &state.mutable {
+                                let (v, other) = (&a.names[key], &b.names[key]);
+                                let value = if v == other {
+                                    v.clone()
+                                } else {
+                                    if !self.smt.contains("; aid: scalar joins\n") {
+                                        self.smt.push_str("; aid: scalar joins\n");
+                                    }
+                                    self.define(width, format!("(ite {cond} {v} {other})"))
+                                };
+                                state.names.insert(key, value);
+                            }
                             for (key, v) in a.staged {
                                 let other = &b.staged[&key];
                                 let ty = self.params[key.0].1.element(&self.program.records, key.1);

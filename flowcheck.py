@@ -8,7 +8,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 import re
 
-from flow import Branch, Checked, Compute, Finish, Graph, Jump, Phi, Ref, Stage
+from flow import Branch, Checked, Compute, Finish, Graph, Jump, Phi, ScalarPhi, Ref, Stage
 from syntax import Procedure
 
 INTEGERS = (32, 64)
@@ -250,7 +250,22 @@ class Verifier:
             if all(f.fields[i] == value for f in frames):
                 merged.fields[i] = value
         count = 0
+        locals_seen=set()
         for phi in block.instructions:
+            if isinstance(phi,ScalarPhi):
+                require(phi.name not in locals_seen and phi.result.width in INTEGERS,
+                        'invalid scalar phi')
+                locals_seen.add(phi.name)
+                require(len(phi.incoming)==len(edges) and {k for k,_ in phi.incoming}==edges.keys(),
+                        'incorrect scalar phi predecessors')
+                ranges=[]
+                for label,ref in phi.incoming:
+                    require((ref.width,ref.domain)==(phi.result.width,phi.result.domain),
+                            'wrong scalar phi type')
+                    ranges.append(edges[label].bounds(ref))
+                self.define(merged,phi.result,(min(a for a,_ in ranges), max(b for _,b in ranges)))
+                count+=1
+                continue
             if not isinstance(phi, Phi):
                 break
             require(phi.slot in self.linear and self.resources[phi.slot].kind == 'slot', 'wrong phi slot')
@@ -319,6 +334,10 @@ class Verifier:
         if op in ('code','raw'):
             require(len(args) == 1 and args[0].width == w and args[0].domain
                     and args[0].domain.address == (op=='raw'), 'invalid code or address extraction')
+            return bounds[0]
+        if op=='limit':
+            require(len(args)==2 and w in INTEGERS and args[0].width==args[1].width==w
+                    and type(args[1].key) is int and bounds[0][1]<=args[1].key,'unproved loop limit')
             return bounds[0]
         if op == 'bounded_pow2':
             require(len(args) == 2 and w == 1 and args[0].width in INTEGERS
@@ -450,7 +469,7 @@ class Verifier:
                             'wrong field width or domain')
                     require((inst.slot, inst.index) not in frame.fields, 'duplicate staged field')
                     frame.fields[inst.slot, inst.index] = inst.value
-                elif isinstance(inst, Phi):
+                elif isinstance(inst, (Phi,ScalarPhi)):
                     raise InvalidGraph('phi outside start of join')
                 else:
                     raise InvalidGraph('unexpected instruction')

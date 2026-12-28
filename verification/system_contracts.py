@@ -15,6 +15,7 @@ from verification.frontend import OUT, RUST
 from verification.rust_frontend import Corpus
 from verification.proof import z3_api, require
 from test_functions import call_cases
+from test_iterations import loop_cases
 
 EXAMPLES = ROOT / 'examples/systems'
 
@@ -33,6 +34,7 @@ def replay(solver, query, count, entry):
 
 def cases():
     yield from call_cases()
+    yield from loop_cases()
     for path in sorted(EXAMPLES.glob('*.aid')):
         yield path.read_text(encoding='ascii'), 'OK'
     address = (EXAMPLES / 'address.aid').read_text(encoding='ascii')

@@ -150,6 +150,10 @@ def describe(module):
         if proc.internal:
             from postcheck import render_clause
             procedures[-1].update(internal=True,requires=[render_clause(x, proc) for x in proc.requires])
+        if proc.loops:
+            procedures[-1]['loops']=[dict(line=line,index=index,start=lo,limit=hi,dynamic=dynamic,
+                                         maximum_iterations=hi-lo)
+                                    for line,index,lo,hi,dynamic in proc.loops]
     wires = [dict(name=w.name.s, width=w.width,
                   fields=[dict(name=f.name.s, start=f.start, end=f.end, reserved=f.name.s == '_')
                           for f in w.fields])
@@ -174,6 +178,8 @@ def describe(module):
         data['version'] = 3
         data['functions'] = [item for item in procedures if item.get('internal')]
         data['procedures'] = [item for item in procedures if not item.get('internal')]
+    if any(p.loops for p in module.procs.values()):
+        data['version']=3
     if module.constants:
         data['constants'] = [dict(name=c.name.s, type=c.domain.name.s if c.domain else f'u{c.width}',
                                   value=str(c.value)) for c in module.constants.values()]

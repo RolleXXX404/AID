@@ -2,7 +2,7 @@
 from __future__ import annotations
 from dataclasses import dataclass, field, replace
 
-from flow import Block, Branch, Checked, Compute, Finish, Graph, Jump, Phi, Ref, Stage
+from flow import Block, Branch, Checked, Compute, Finish, Graph, Jump, Phi, ScalarPhi, Ref, Stage
 from aidopt import fuse_guards as optimize_prefix
 from flowcheck import verify_graph, verify_guard_fusion, call_budget
 from lower import emit_ir
@@ -35,9 +35,10 @@ class State:
     pending: dict[tuple[str, int], tuple[Token, Ref]]
     observed: set[tuple[str, int]]
     path: list[Note]
+    mutable: set[str] = field(default_factory=set)
 
     def fork(self):
-        return State(self.names.copy(), self.pending.copy(), self.observed.copy(), self.path.copy())
+        return State(self.names.copy(), self.pending.copy(), self.observed.copy(), self.path.copy(),self.mutable.copy())
 
     def fail(self, token, code, message, *values, notes=()):
         origins = [v.origin for v in values if v.origin is not None]
@@ -436,6 +437,7 @@ class Checker:
         left, *others = paths.values()
         if not others:
             left.names = {k: left.names[k] for k in base.names}
+            left.mutable=base.mutable.copy()
             return left
         right, = others
         if left.pending.keys() != right.pending.keys():
@@ -454,13 +456,20 @@ class Checker:
         result = base.fork()
         result.observed = left.observed & right.observed
         result.path.append(Note(token, 'both branches reach this continuation'))
-        for key, old in base.names.items():
+        for key, old in sorted(base.names.items()):
             a, b = left.names[key], right.names[key]
             lo, hi = min(a.lo, b.lo), max(a.hi, b.hi)
             origin = old.origin
             if (a.lo, a.hi) != (b.lo, b.hi):
                 origin = Note(token, f'{key} joins {a.interval} and {b.interval} as {lo}..{hi}')
-            result.names[key] = replace(old, lo=lo, hi=hi, origin=origin)
+            ref=a.ref
+            if a.ref!=b.ref:
+                if key not in base.mutable:
+                    raise ValueError('immutable binding changed at join')
+                ref=self.fresh(old.w,old.ref.domain)
+                incoming=tuple((label,path.names[key].ref) for label,path in paths.items())
+                self.instructions.append(ScalarPhi(token,key,ref,incoming))
+            result.names[key] = replace(old, ref=ref,lo=lo, hi=hi, origin=origin)
         for i in sorted(left.pending.keys() - base.pending.keys()):
             inputs = tuple((label, path.pending[i][1]) for label, path in paths.items())
             ref = inputs[0][1]
@@ -496,10 +505,47 @@ class Checker:
             if done:
                 st.t.fail('E34', 'statement after terminal operation')
             op, args = st.op, st.args
-            if op == 'let':
+            if op=='scope':
+                index,statements,discard=args
+                if index:
+                    self.check_name(env,index)
+                if discard:
+                    # Check all static rules even if no iteration can execute.
+                    dry=Checker(self.p,self.widths,self.target,self.functions)
+                    dry.resources,dry.effects,dry.linear,dry.order=self.resources,self.effects,self.linear,self.order
+                    dry.tmp=self.tmp
+                    dry.block(env.fork(),statements,st.t,fallthrough=True)
+                    continue
+                live=self.block(env.fork(),statements,st.t,fallthrough=True)
+                if live is None:
+                    done=True
+                else:
+                    live.names={key:live.names[key] for key in env.names}
+                    live.mutable=env.mutable.copy()
+                    env=live
+            elif op=='limit':
+                name,stop=args
+                value=env.names[name.s]
+                if value.w==1 or value.ref.domain or value.hi>stop:
+                    env.fail(st.t,'E83',f'loop needs an integer upper bound <= {stop}, got {value.interval}',value)
+                ref=self.operation(st.t,'limit',value.w,[value.ref,Ref(min(stop,(1<<value.w)-1),value.w)])
+                env.names[name.s]=replace(value,ref=ref)
+            elif op=='assign':
+                name,rhs=args
+                if name.s not in env.mutable:
+                    name.fail('E82',f'{name.s} is not mutable')
+                old=env.names[name.s]
+                val=self.value(env,rhs,old.ref.domain or old.w)
+                ref=self.operation(name,'bind',val.w,[val.ref],domain=val.ref.domain)
+                env.names[name.s]=replace(val,ref=ref,origin=Note(name,'assigned here'))
+            elif op in ('let','var'):
                 name, rhs, annotation = args
                 self.check_name(env, name)
                 val = self.value(env, rhs, annotation)
+                if op=='var':
+                    if val.w==1:
+                        name.fail('E82','mutable bindings need a word type')
+                    env.mutable.add(name.s)
                 ref = self.operation(name, 'bind', val.w, [val.ref], domain=val.ref.domain)
                 binding = Note(name, f'{name.s} bound to {rhs.op} with range {val.interval}')
                 env.names[name.s] = replace(val, ref=ref, origin=binding)

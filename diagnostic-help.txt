@@ -52,4 +52,8 @@ E76 Prove the callee requirement on every path to this call. Add a guard or stre
 E77 Check the internal function signature, arity and argument types. Protocol procedures are entry points.
 E78 Declare the called function before use. Recursion, forward calls and calls to proc are forbidden.
 E79 Reduce call depth or repeated fan-out. The acyclic call tree is bounded before code emission.
+E80 Use a constant half-open range or add a static limit for a dynamic upper bound.
+E81 Reduce the iteration count, nesting depth or expanded size of this loop.
+E82 Assign only to a scalar declared with let mut, keeping its original type.
+E83 Prove the loop bound with a guard or supply a terminating else branch for excess counts.
 E90 Reduce nesting or split a long expression into smaller bindings.

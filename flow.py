@@ -37,6 +37,14 @@ class Stage:
 
 
 @dataclass(frozen=True)
+class ScalarPhi:
+    token: Token
+    name: str
+    result: Ref
+    incoming: tuple[tuple[str,Ref],...]
+
+
+@dataclass(frozen=True)
 class Phi:
     """Choose one staged scalar on entry. The slot itself is never an SSA value."""
     token: Token
@@ -88,7 +96,7 @@ class Finish:
 @dataclass(frozen=True)
 class Block:
     label: str
-    instructions: tuple[Phi | Compute | Stage, ...]
+    instructions: tuple[Phi | ScalarPhi | Compute | Stage, ...]
     end: Branch | Checked | Jump | Finish
 
 
@@ -121,6 +129,9 @@ def render(proc, graph: Graph) -> str:
         return f'{name}.{ty.field(index)}' if ty.record else f'{name}[{index}]'
 
     def operation(inst):
+        if isinstance(inst,ScalarPhi):
+            inputs=', '.join(f'{label}: {value(v)}' for label,v in inst.incoming)
+            return f'{value(inst.result)} = phi {inst.name} ({inputs})'
         if isinstance(inst, Phi):
             inputs = ', '.join(f'{label}: {value(v)}' for label, v in inst.incoming)
             return f'{value(inst.result)} = phi {field(inst.slot, inst.index)} ({inputs})'
@@ -167,6 +178,9 @@ def render(proc, graph: Graph) -> str:
     if proc.ensures:
         from postcheck import render_clause
         lines.extend('  ensures ' + render_clause(x, proc) for x in proc.ensures)
+    for line,index,start,stop,dynamic in proc.loops:
+        form='dynamic limit' if dynamic else 'static end'
+        lines.append(f'  loop {line}: {index} from {start}, {form} {stop}, unrolled {stop-start}')
     for block in graph.blocks:
         lines.append(block.label + ':')
         for inst in (*block.instructions, block.end):

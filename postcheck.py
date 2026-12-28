@@ -9,7 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from hashlib import sha256
 
-from flow import Branch, Checked, Compute, Finish, Jump, Phi, Stage
+from flow import Branch, Checked, Compute, Finish, Jump, Phi, ScalarPhi, Stage
 import solver_bridge
 from syntax import AidError, Domain, Note, OUTCOMES
 
@@ -181,6 +181,8 @@ class Obligations:
         self.params = {name.s: (i, ty) for i, (name, ty) in enumerate(proc.params)}
         self.effects = {(op.s, n.s) for op, n, _ in proc.effects}
         self.lines = ['(set-logic QF_BV)', '(set-option :timeout 5000)']
+        if any(isinstance(i,ScalarPhi) for b in graph.blocks for i in b.instructions):
+            self.lines.append('; aid: scalar joins')
         self.inputs = {}
         self.exits = []
         self.reads = 0
@@ -291,7 +293,7 @@ class Obligations:
         op, name = inst.op, inst.resource
         values = [self.ref(a) for a in inst.args]
         w = inst.result.width
-        if op in ('bind', 'code', 'raw'):
+        if op in ('bind', 'code', 'raw','limit'):
             return values[0]
         if op == 'acquire':
             self.reads += 1
@@ -330,6 +332,9 @@ class Obligations:
                     self.define(inst.result.key, inst.result.width, term)
                 elif isinstance(inst, Stage):
                     fields[inst.slot, inst.index] = self.ref(inst.value)
+                elif isinstance(inst,ScalarPhi):
+                    options=[(guards[label],self.ref(r)) for label,r in inst.incoming]
+                    self.define(inst.result.key,inst.result.width,choose(options,word(0,inst.result.width)))
                 elif isinstance(inst, Phi):
                     options = [(guards[label], self.ref(r)) for label, r in inst.incoming]
                     fields[inst.slot, inst.index] = self.define(
@@ -485,7 +490,8 @@ class Obligations:
 
     @staticmethod
     def queries(program, count):
-        checks = [f'(push 1)\n(assert (not claim{i}))\n(check-sat)\n(pop 1)\n' for i in range(count)]
+        check = solver_bridge.check_command(program)
+        checks = [f'(push 1)\n(assert (not claim{i}))\n{check}\n(pop 1)\n' for i in range(count)]
         return program + ''.join(checks)
 
     def smt2(self):

@@ -1,4 +1,5 @@
 mod declarations;
+mod iterations;
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::ast::*;
@@ -70,6 +71,9 @@ struct Parser<'s> {
     in_post: bool,
     in_pre: bool,
     exprs: Vec<Expression<'s>>,
+    indices: BTreeMap<&'s str, u64>,
+    remaining: usize,
+    expanded: usize,
 }
 
 pub fn parse(source: &str) -> Result<Program<'_>> {
@@ -89,6 +93,9 @@ pub fn parse(source: &str) -> Result<Program<'_>> {
         in_post: false,
         in_pre: false,
         exprs: Vec::new(),
+        indices: BTreeMap::new(),
+        remaining: 4096,
+        expanded: 0,
     };
     loop {
         match parser.current.text {
@@ -117,6 +124,12 @@ pub fn parse(source: &str) -> Result<Program<'_>> {
 impl<'s> Parser<'s> {
     fn take(&mut self) -> Result<Token<'s>> {
         let previous = self.current;
+        if !self.indices.is_empty() {
+            self.expanded += 1;
+            if self.expanded > 131072 {
+                return Err(previous.error("E81", "loop expansion exceeds 131072 tokens"));
+            }
+        }
         if previous.text == "<eof>" {
             return Err(previous.error("E02", "unexpected end of file"));
         }
@@ -384,11 +397,30 @@ impl<'s> Parser<'s> {
         Ok(body)
     }
 
+    fn failure(&mut self, depth: usize) -> Result<Block<'s>> {
+        if matches!(
+            self.current.text,
+            "return" | "cancel" | "publish" | "consume" | "retain" | "finish"
+        ) {
+            return Ok(vec![self.statement(depth)?]);
+        }
+        self.block(depth)
+    }
+
     fn statement(&mut self, depth: usize) -> Result<Statement<'s>> {
+        if depth > MAX_DEPTH {
+            return Err(self.current.error("E90", "block nesting limit exceeded"));
+        }
         let mut at = self.take()?;
         let kind = match at.text {
+            "for" => self.iterations(at, depth)?,
             "let" => {
-                let name = self.variable()?;
+                let mut name = self.variable()?;
+                let first = self.current.text.as_bytes()[0];
+                let mutable = name.text == "mut" && (first.is_ascii_alphabetic() || first == b'_');
+                if mutable {
+                    name = self.variable()?;
+                }
                 let annotation = if self.accept(":")? {
                     Some(self.scalar()?)
                 } else {
@@ -404,6 +436,12 @@ impl<'s> Parser<'s> {
                         | "distance_checked"
                 ) {
                     at = self.take()?;
+                    if mutable {
+                        return Err(at.error(
+                            "E82",
+                            "bind a checked result before using it as a mutable local",
+                        ));
+                    }
                     self.expect("(")?;
                     let left = self.expr(1, 0)?;
                     self.expect(",")?;
@@ -415,12 +453,13 @@ impl<'s> Parser<'s> {
                         annotation,
                         left,
                         right,
-                        failure: self.block(depth)?,
+                        failure: self.failure(depth)?,
                     }
                 } else {
                     let value = self.expr(1, 0)?;
                     self.expect(";")?;
                     Stmt::Let {
+                        mutable,
                         name,
                         annotation,
                         value,
@@ -430,13 +469,21 @@ impl<'s> Parser<'s> {
             "guard" => {
                 let condition = self.expr(1, 0)?;
                 self.expect("else")?;
-                Stmt::Guard(condition, self.block(depth)?)
+                Stmt::Guard(condition, self.failure(depth)?)
             }
             "if" => {
                 let condition = self.expr(1, 0)?;
                 let yes = self.block(depth)?;
-                self.expect("else")?;
-                Stmt::If(condition, yes, self.block(depth)?)
+                let no = if self.accept("else")? {
+                    if self.current.text == "if" {
+                        vec![self.statement(depth + 1)?]
+                    } else {
+                        self.block(depth)?
+                    }
+                } else {
+                    vec![]
+                };
+                Stmt::If(condition, yes, no)
             }
             "stage" => {
                 let slot = self.name()?;
@@ -481,6 +528,26 @@ impl<'s> Parser<'s> {
                 let value = self.expr(1, 0)?;
                 self.expect(";")?;
                 Stmt::Return(value)
+            }
+            _ if (at.text.as_bytes()[0].is_ascii_alphabetic() || at.text.starts_with('_'))
+                && matches!(
+                    self.current.text,
+                    "=" | "+" | "-" | "*" | "+%" | "-%" | "*%" | "&" | "|" | "^" | "<<" | ">>"
+                ) =>
+            {
+                let op = if self.current.text == "=" {
+                    None
+                } else {
+                    Some(self.take()?)
+                };
+                self.expect("=")?;
+                let mut value = self.expr(1, 0)?;
+                if let Some(operator) = op {
+                    let old = self.push(at, Expr::Name);
+                    value = self.push(operator, Expr::Binary(old, value));
+                }
+                self.expect(";")?;
+                Stmt::Assign(at, value)
             }
             _ => return Err(at.error("E02", "unexpected statement")),
         };
@@ -590,7 +657,9 @@ impl<'s> Parser<'s> {
             }
             _ => {
                 let name = self.name()?;
-                if self.in_post && name.text == "result" {
+                if let Some(&v) = self.indices.get(name.text) {
+                    self.push(name, Expr::Literal(v))
+                } else if self.in_post && name.text == "result" {
                     if self.in_pre {
                         return Err(name.error("E75", "result is unavailable before the call"));
                     }

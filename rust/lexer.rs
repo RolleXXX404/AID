@@ -47,6 +47,7 @@ impl Token<'_> {
     }
 }
 
+#[derive(Clone)]
 pub struct Lexer<'s> {
     rest: &'s str,
     line: usize,

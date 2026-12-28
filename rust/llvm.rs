@@ -6,6 +6,7 @@ use crate::{Module, Target};
 
 #[derive(Clone, Default)]
 struct State<'s> {
+    mutable: BTreeMap<&'s str, u8>,
     scalars: BTreeMap<&'s str, String>,
     staged: BTreeMap<(&'s str, u64), String>,
 }
@@ -346,7 +347,29 @@ impl<'s> Writer<'_, 's> {
     fn block(&mut self, mut state: State<'s>, body: &[Statement<'s>]) -> Option<State<'s>> {
         for stmt in body {
             match &stmt.kind {
-                Stmt::Let { name, value, .. } => {
+                Stmt::Limit(..) => {}
+                Stmt::Scope { body, discard, .. } => {
+                    if !discard {
+                        let end = self.block(state.clone(), body)?;
+                        state.staged = end.staged;
+                        for key in state.mutable.keys() {
+                            state.scalars.insert(key, end.scalars[key].clone());
+                        }
+                    }
+                }
+                Stmt::Assign(name, value) => {
+                    let v = self.value(&state, *value);
+                    state.scalars.insert(name.text, v);
+                }
+                Stmt::Let {
+                    name,
+                    value,
+                    mutable,
+                    ..
+                } => {
+                    if *mutable {
+                        state.mutable.insert(name.text, self.module.widths[*value]);
+                    }
                     let v = self.value(&state, *value);
                     state.scalars.insert(name.text, v);
                 }
@@ -397,14 +420,27 @@ impl<'s> Writer<'_, 's> {
                                 self.labels += 1;
                                 self.labels
                             });
-                            incoming.push((self.current, path.staged));
+                            incoming.push((self.current, path));
                             self.lines.push(format!("  br label %b{dest}"));
                         }
                     }
                     self.mark(join?);
                     let (left, first) = incoming.remove(0);
-                    state.staged = first;
+                    for (&key, &width) in &state.mutable {
+                        let mut value = first.scalars[key].clone();
+                        if let Some((right, other)) = incoming.first()
+                            && value != other.scalars[key]
+                        {
+                            value = self.fresh(format!(
+                                "phi i{width} [ {value}, %b{left} ], [ {}, %b{right} ]",
+                                other.scalars[key]
+                            ));
+                        }
+                        state.scalars.insert(key, value);
+                    }
+                    state.staged = first.staged;
                     if let Some((right, other)) = incoming.pop() {
+                        let other = other.staged;
                         for (index, value) in &mut state.staged {
                             if *value != other[index] {
                                 let width = self.resources[index.0]

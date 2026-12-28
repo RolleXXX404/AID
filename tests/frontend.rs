@@ -531,3 +531,20 @@ fn private_functions_and_non_recursive_calls() {
     );
     error("fn f(n:u32)->u32 requires [result>=0] = n;", "E75");
 }
+
+#[test]
+fn bounded_range_and_mutable_joins() {
+    let source = "proc f(s:signal<u32>)->u32 uses[acquire(s)]{
+        let mut k:u32=0; for i in 0..acquire(s) limit 4 {k+=1;} else return 9; return k;}";
+    let ir = compile(source, Target::Aarch64).unwrap().llvm_ir();
+    assert_eq!(ir.matches("load atomic").count(), 1);
+    assert_eq!(ir.matches("phi i32").count(), 4);
+    error(&source.replace(" limit 4", ""), "E80");
+    error(&source.replace(" else return 9;", ""), "E83");
+    error(&source.replace("let mut k", "let k"), "E82");
+    error(&source.replace("limit 4", "limit 257"), "E80");
+    error(
+        "proc f()->u32 uses[]{for i in 0..0{let t=missing;} return 0;}",
+        "E13",
+    );
+}

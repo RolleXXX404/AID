@@ -15,6 +15,14 @@ class Infeasible(SolverError):
     pass
 
 
+def check_command(program):
+    # Contextual simplification propagates the selected branch into nested
+    # scalar phis before bit-blasting word-sized sums. Keep QF_BV and timeout.
+    if '; aid: scalar joins\n' in program:
+        return '(check-sat-using (then ctx-simplify solve-eqs qfbv))'
+    return '(check-sat)'
+
+
 def version():
     lib = C.CDLL('libz3.so.4')
     lib.Z3_get_full_version.argtypes = []
@@ -71,7 +79,7 @@ def solve(program, count, names):
         elif initial:
             raise SolverError('unexpected solver output before assertions')
         for index in range(count):
-            status = request(f'(push 1) (assert (not claim{index})) (check-sat)')
+            status = request(f'(push 1) (assert (not claim{index})) {check_command(program)}')
             if status == 'sat':
                 model = request(f'(get-value ({" ".join(names)}))')
                 entries = re.findall(r'\(([a-z][a-z0-9_]*)\s+#x([0-9a-fA-F]+)\)', model)
