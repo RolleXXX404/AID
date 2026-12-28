@@ -47,6 +47,9 @@ impl<'s> Parser<'s> {
         self.expect(".")?;
         let key = self.name()?;
         let definition = &self.definitions[id];
+        if definition.address {
+            return Err(key.error("E58", "an address has no variants"));
+        }
         let value = definition.variants.get(key.text).ok_or_else(|| {
             key.error(
                 "E52",
@@ -113,7 +116,7 @@ impl<'s> Parser<'s> {
         match expr.kind {
             Expr::Literal(v) if v <= max => Ok(v),
             Expr::Literal(_) => Err(t.error("E10", "constant too wide")),
-            Expr::Code(index) => {
+            Expr::Code(index) if t.text == "code" => {
                 if let Expr::Constant(k, other) = self.exprs[index].kind
                     && other.domain.is_some()
                 {
@@ -154,11 +157,23 @@ impl<'s> Parser<'s> {
     }
 
     pub(super) fn enumeration(&mut self) -> Result<()> {
-        self.take()?;
+        let address = self.take()?.text == "address";
         let name = self.name()?;
         self.unique(name)?;
         self.expect(":")?;
         let width = self.width()?;
+        if address {
+            self.expect(";")?;
+            self.domains.insert(name.text, self.definitions.len());
+            self.definitions.push(Domain {
+                address,
+                at: name,
+                name: name.text,
+                width,
+                variants: BTreeMap::new(),
+            });
+            return Ok(());
+        }
         self.expect("{")?;
         let mut variants = BTreeMap::new();
         let mut used = BTreeMap::new();
@@ -185,6 +200,7 @@ impl<'s> Parser<'s> {
         }
         self.domains.insert(name.text, self.definitions.len());
         self.definitions.push(Domain {
+            address,
             at: name,
             name: name.text,
             width,
@@ -197,6 +213,28 @@ impl<'s> Parser<'s> {
         self.take()?;
         let name = self.name()?;
         self.unique(name)?;
+        let layout = if self.current.text == "layout" {
+            let at = self.take()?;
+            self.expect("(")?;
+            self.expect("size")?;
+            self.expect("=")?;
+            let bytes = self.nat()?;
+            self.expect(",")?;
+            self.expect("align")?;
+            self.expect("=")?;
+            let alignment = self.nat()?;
+            self.accept(",")?;
+            self.expect(")")?;
+            if !(1..=4096).contains(&bytes)
+                || !matches!(alignment, 4 | 8 | 16 | 32 | 64)
+                || !bytes.is_multiple_of(alignment)
+            {
+                return Err(at.error("E56", "invalid fixed size or alignment"));
+            }
+            Some((at, bytes, alignment))
+        } else {
+            None
+        };
         self.expect("{")?;
         let mut fields = Vec::new();
         let mut names = BTreeMap::new();
@@ -217,10 +255,32 @@ impl<'s> Parser<'s> {
             let ty = self.scalar()?;
             alignment = alignment.max(ty.width / 8);
             let size = usize::from(ty.width / 8);
-            let next = offset.next_multiple_of(size);
-            if next != offset {
-                padding.push(offset);
-            }
+            let next = if let Some((at, total, align)) = layout {
+                if !self.accept("at")? {
+                    return Err(key.error("E56", "fixed fields require at OFFSET"));
+                }
+                let position = self.current;
+                let start = self.nat()?;
+                let bytes = size as u64;
+                if align < bytes
+                    || start < offset as u64
+                    || !start.is_multiple_of(bytes)
+                    || start.checked_add(bytes).is_none_or(|n| n > total)
+                {
+                    return Err(position
+                        .error("E57", "overlapping, unaligned or misplaced field")
+                        .note(at, "fixed layout declared here"));
+                }
+                start as usize
+            } else {
+                if self.current.text == "at" {
+                    return Err(self
+                        .current
+                        .error("E56", "offsets require an explicit layout"));
+                }
+                offset.next_multiple_of(size)
+            };
+            padding.extend((offset..next).step_by(4));
             fields.push(Member {
                 name: key.text,
                 ty,
@@ -232,7 +292,9 @@ impl<'s> Parser<'s> {
         if fields.is_empty() {
             return Err(name.error("E50", "empty record"));
         }
-        if !offset.is_multiple_of(usize::from(alignment)) {
+        if let Some((_, total, _)) = layout {
+            padding.extend((offset..total as usize).step_by(4));
+        } else if !offset.is_multiple_of(usize::from(alignment)) {
             padding.push(offset);
         }
         self.layouts.insert(name.text, self.records.len());

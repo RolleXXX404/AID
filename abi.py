@@ -159,6 +159,8 @@ def describe(module):
         data['constants'] = [dict(name=c.name.s, type=c.domain.name.s if c.domain else f'u{c.width}',
                                   value=str(c.value)) for c in module.constants.values()]
     if module.domains:
+        if any(d.address for d in module.domains.values()):
+            data['version'] = 3
         data['domains'] = [dict(name=d.name.s, kind=d.kind, representation=f'u{d.width}',
                                 variants=[dict(name=t.s, code=str(v)) for t,v in d.variants])
                            for d in module.domains.values()]
@@ -168,6 +170,10 @@ def describe(module):
                                 fields=[dict(name=m.name.s, offset=m.offset, bytes=m.width//8,
                                              type=m.domain.name.s if m.domain else f'u{m.width}')
                                         for m in rec.fields]) for rec in module.records.values()]
+        for description, rec in zip(data['records'],module.records.values(),strict=True):
+            if rec.fixed:
+                description['layout'] = 'fixed'
+                data['version'] = 3
     return data
 
 
@@ -195,9 +201,11 @@ def annotations(proc):
             yield f'{name.s}: {ty.kind} of {rec.name.s}, {rec.size} bytes, alignment {rec.alignment}'
             if ty.kind != 'slot':
                 for member in rec.fields:
-                    if member.domain:
+                    if member.domain and not member.domain.address:
                         yield f'{name.s}.{member.name.s} must be a declared {member.domain.name.s} code'
-        if ty.domain:
+        if ty.domain and ty.domain.address:
+            yield f'{name.s} is an address in {ty.domain.name.s} and grants no memory access'
+        elif ty.domain:
             yield f'{name.s} must be a declared {ty.domain.name.s} code'
         if ty.record and ty.kind == 'view':
             yield f'{name.s} requires one stable, initialized record'
@@ -236,6 +244,25 @@ def field_names(tokens, reserved):
         yield key
 
 
+def record_parts(record, names):
+    """Insert explicit byte arrays only for fixed layouts. Keep v2 ABI text stable."""
+    cursor = 0
+    used = set(names)
+    def gap_name():
+        name = f'aid_gap_{cursor}'
+        while name in used:
+            name += '_'
+        used.add(name)
+        return name
+    for member,key in zip(record.fields, names,strict=True):
+        if record.fixed and cursor < member.offset:
+            yield gap_name(),None,member.offset-cursor
+        yield key,member,member.width//8
+        cursor = member.offset + member.width//8
+    if record.fixed and cursor < record.size:
+        yield gap_name(),None,record.size-cursor
+
+
 def c_types(module):
     names = set(module.procs)
     def unique(key):
@@ -247,6 +274,8 @@ def c_types(module):
     for d in module.domains.values():
         ty = unique(f'Aid_{d.name.s}')
         yield f'typedef uint{d.width}_t {ty};'
+        if d.address:
+            continue
         for token, value in d.variants:
             key = unique(f'{ty}_{token.s}')
             yield f'#define {key} (({ty})UINT{d.width}_C({value}))'
@@ -260,9 +289,13 @@ def c_types(module):
         ty = unique(f'Aid_{rec.name.s}')
         names_c = list(field_names([m.name for m in rec.fields], C_RESERVED))
         yield f'typedef struct {ty} {{'
-        for field, key in zip(rec.fields, names_c, strict=True):
+        for i,(key,field,count) in enumerate(record_parts(rec,names_c)):
+            prefix = f'_Alignas({rec.alignment}) ' if not i and rec.fixed else ''
+            if field is None:
+                yield f'    {prefix}unsigned char {key}[{count}];'
+                continue
             member = 'Aid_' + field.domain.name.s if field.domain else f'uint{field.width}_t'
-            yield f'    {member} {key};'
+            yield f'    {prefix}{member} {key};'
         yield f'}} {ty};'
         yield f'_Static_assert(sizeof({ty}) == {rec.size} && _Alignof({ty}) == {rec.alignment}, "{ty} layout");'
         for field, key in zip(rec.fields, names_c, strict=True):
@@ -306,6 +339,10 @@ def rust_declarations(module):
     used = set(module.procs) | generated
     for d in module.domains.values():
         name = f'Aid_{d.name.s}'
+        if d.address:
+            lines += ['#[allow(non_camel_case_types)]', '#[repr(transparent)]',
+                      '#[derive(Clone, Copy, PartialEq, Eq, Debug)]',f'pub struct {name}(pub u{d.width});']
+            continue
         lines += ['#[allow(non_camel_case_types)]', '#[repr(transparent)]',
                   '#[derive(Clone, Copy, PartialEq, Eq, Debug)]',
                   f'pub struct {name}(pub u{d.width});',
@@ -328,8 +365,12 @@ def rust_declarations(module):
     for rec in module.records.values():
         name = f'Aid_{rec.name.s}'
         names_rs = list(field_names([m.name for m in rec.fields], RUST_RESERVED))
-        lines += ['#[allow(non_camel_case_types, non_snake_case)]', '#[repr(C)]', f'pub struct {name} {{']
-        for field, key in zip(rec.fields, names_rs, strict=True):
+        layout = f'#[repr(C, align({rec.alignment}))]' if rec.fixed else '#[repr(C)]'
+        lines += ['#[allow(non_camel_case_types, non_snake_case)]',layout,f'pub struct {name} {{']
+        for key,field,count in record_parts(rec,names_rs):
+            if field is None:
+                lines.append(f'    pub {key}: [u8; {count}],')
+                continue
             ty = f'Aid_{field.domain.name.s}' if field.domain else f'u{field.width}'
             lines.append(f'    pub {key}: {ty},')
         lines += ['}', 'const _: () = {',

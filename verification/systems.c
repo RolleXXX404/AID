@@ -1,0 +1,58 @@
+/* Each declaration is the generated interface, checked independently below. */
+#include <stdint.h>
+#include <stddef.h>
+#include <stdatomic.h>
+
+#define CHECK(test) do { if (!(test)) return 1 + (__LINE__ % 254); } while (0)
+_Static_assert(sizeof(Aid_Cell)==64 && _Alignof(Aid_Cell)==64, "cache line");
+_Static_assert(offsetof(Aid_Cell,kind)==4 && offsetof(Aid_Cell,tag)==16, "prefix");
+_Static_assert(offsetof(Aid_Cell,value)==32 && offsetof(Aid_Cell,flags)==48, "suffix");
+_Static_assert(sizeof(Aid_Span)==32 && _Alignof(Aid_Span)==16, "span");
+
+static int check_cell(uint32_t flags) {
+    Aid_Cell cell;
+    unsigned char *bytes=(unsigned char*)&cell;
+    for (unsigned i=0; i<64; ++i) bytes[i]=0x5a;
+    _Atomic uint32_t tail=UINT32_MAX;
+    uint32_t result=write_cell(&cell,&tail,0,UINT64_MAX,0xdeadbeef,flags);
+    CHECK(result==(flags>255));
+    CHECK(tail==(result ? UINT32_MAX : 0));
+    if (!result) CHECK(cell.kind==7 && cell.tag==UINT64_MAX && cell.value==0xdeadbeef && cell.flags==flags);
+    for (unsigned i=0; i<64; ++i) {
+        if (result) CHECK(bytes[i]==0x5a);
+        else if (i<4 || (i>=8 && i<16) || (i>=24 && i<32) || (i>=40 && i<48) || i>=52)
+            CHECK(bytes[i]==0);
+    }
+    return 0;
+}
+
+static int check_span(uint64_t a, uint64_t b) {
+    Aid_Span q;
+    unsigned char *bytes=(unsigned char*)&q;
+    for (unsigned i=0; i<32; ++i) bytes[i]=0xa5;
+    _Atomic uint32_t tail=41;
+    Aid_AddressResult result=make_span(&q,&tail,42,a,b);
+    CHECK(result==(b>UINT64_MAX-a ? Aid_AddressResult_Overflow : Aid_AddressResult_Ready));
+    CHECK(tail==(result ? 41u : 42u));
+    if (!result) {
+        CHECK(q.base==a && q.limit==a+b && q.bytes==b);
+        for (unsigned i=16; i<24; ++i) CHECK(bytes[i]==0);
+    } else {
+        for (unsigned i=0; i<32; ++i) CHECK(bytes[i]==0xa5);
+    }
+    CHECK(span_bytes(a,b)==(a>b ? 0 : b-a));
+    return 0;
+}
+
+int main(void) {
+    const uint64_t values[] = {0, 1, 255, 256, UINT32_MAX, 1ull<<32, 1ull<<63, UINT64_MAX-1, UINT64_MAX};
+    for (unsigned i=0; i<9; ++i) {
+        int failure = check_cell((uint32_t)values[i]);
+        if (failure) return failure;
+        for (unsigned j=0; j<9; ++j) {
+            failure=check_span(values[i],values[j]);
+            if (failure) return failure;
+        }
+    }
+    return 0;
+}

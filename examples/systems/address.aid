@@ -1,0 +1,31 @@
+address PhysAddr: u64;
+address BusAddr: u64;
+error AddressResult: u32 { Ready = 0; Overflow = 1; }
+struct Span layout(size=32, align=16) {
+    base: PhysAddr at 0;
+    limit: PhysAddr at 8;
+    bytes: u64 at 24;
+}
+
+proc make_span(q: slot<Span>, start: PhysAddr, bytes: u64) -> AddressResult
+    uses [publish(q) on AddressResult.Ready]
+    ensures [
+        published(q) => q.base == start && q.bytes == bytes && raw(q.limit) == raw(start) + bytes,
+        cancelled(q) => raw(start) > 0xffff_ffff_ffff_ffff - bytes,
+    ] {
+    let end: PhysAddr = offset_checked(start, bytes) else {
+        cancel q -> AddressResult.Overflow;
+    }
+    stage q.base = start;
+    stage q.limit = end;
+    stage q.bytes = bytes;
+    publish q -> AddressResult.Ready;
+}
+
+proc span_bytes(first: BusAddr, last: BusAddr) -> u64
+    uses []
+    ensures [raw(last) >= raw(first) => result == raw(last) - raw(first),
+             raw(last) < raw(first) => result == 0] {
+    let n = distance_checked(last, first) else { return 0; }
+    return n;
+}

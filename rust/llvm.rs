@@ -338,7 +338,11 @@ impl<'s> Writer<'_, 's> {
                     ..
                 } => {
                     let w = self.module.widths[*left];
-                    let op = stmt.at.text.trim_end_matches("_checked");
+                    let op = match stmt.at.text {
+                        "offset_checked" => "add",
+                        "distance_checked" => "sub",
+                        text => text.trim_end_matches("_checked"),
+                    };
                     let intrinsic = format!("@llvm.u{op}.with.overflow.i{w}");
                     let pair = format!("{{ i{w}, i1 }}");
                     self.declarations

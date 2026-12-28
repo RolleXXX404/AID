@@ -492,3 +492,20 @@ fn nested_block_and_expression_budgets_are_independent() {
     );
     compile(&src, Target::Aarch64).unwrap();
 }
+
+#[test]
+fn explicit_offsets_and_address_domains() {
+    let source = include_str!("../examples/systems/layout.aid");
+    let ir = compile(source, Target::Aarch64).unwrap().llvm_ir();
+    assert_eq!(ir.matches("store i32 0, ptr").count(), 10);
+    error(&source.replace("at 16", "at 0"), "E57");
+    error(&source.replace("at 32", "at 0xffff_ffff_ffff_ffff"), "E57");
+    error(&source.replace("align = 64", "align = 3"), "E56");
+    let off = "address Phys:u64; address Dma:u64; proc f(p:Phys,d:u64)->Phys uses[]{
+        let q=offset_checked(p,d) else {return p;} return q;}";
+    let ir = compile(off, Target::Aarch64).unwrap().llvm_ir();
+    assert!(ir.contains("@llvm.uadd.with.overflow.i64"));
+    error(&off.replace("return q;", "return raw(q);"), "E55");
+    error(&off.replace("return q;", "return code(q);"), "E58");
+    error(&off.replace("d:u64", "d:Dma"), "E55");
+}

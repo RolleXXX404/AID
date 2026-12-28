@@ -448,6 +448,12 @@ impl<'s> Checker<'_, 's> {
             },
             Expr::Code(inner) => {
                 let x = self.value(state, *inner, None, depth + 1)?;
+                if x.domain.is_some_and(|id| self.domains[id].address) != (at.text == "raw") {
+                    return Err(at.error(
+                        "E58",
+                        "raw() is for typed addresses, code() is for enums and errors",
+                    ));
+                }
                 if x.domain.is_none() {
                     return Err(at.error("E55", "code expects a nominal value"));
                 }
@@ -600,6 +606,37 @@ impl<'s> Checker<'_, 's> {
                     failure,
                 } => {
                     self.fresh(&state, *name)?;
+                    if matches!(at.text, "offset_checked" | "distance_checked") {
+                        let a = self.value(&mut state, *left, None, 0)?;
+                        if !a.domain.is_some_and(|id| self.domains[id].address) {
+                            return Err(self.nodes[*left]
+                                .at
+                                .error("E58", "expected a typed address"));
+                        }
+                        let offset = at.text == "offset_checked";
+                        let domain = if offset { a.domain } else { None };
+                        self.typed(
+                            &mut state,
+                            *right,
+                            Some(a.w),
+                            if offset { None } else { a.domain },
+                            0,
+                        )?;
+                        if annotation.is_some_and(|ty| ty.width != a.w || ty.domain != domain) {
+                            return Err(
+                                name.error("E58", "incorrect address operation result type")
+                            );
+                        }
+                        self.block(state.clone(), failure, at, false)?;
+                        state.scalars.insert(
+                            name.text,
+                            Range {
+                                domain,
+                                ..Range::full(a.w)
+                            },
+                        );
+                        continue;
+                    }
                     if annotation.and_then(|ty| ty.domain).is_some() {
                         return Err(at.error("E55", "integer required"));
                     }

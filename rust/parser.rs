@@ -46,6 +46,8 @@ fn reserved(s: &str) -> bool {
             | "add_checked"
             | "sub_checked"
             | "mul_checked"
+            | "offset_checked"
+            | "distance_checked"
     )
 }
 
@@ -90,7 +92,7 @@ pub fn parse(source: &str) -> Result<Program<'_>> {
         match parser.current.text {
             "wire" => parser.wire()?,
             "record" | "struct" => parser.record()?,
-            "enum" | "error" => parser.enumeration()?,
+            "enum" | "error" | "address" => parser.enumeration()?,
             "const" => parser.constant()?,
             _ => break,
         }
@@ -156,16 +158,21 @@ impl<'s> Parser<'s> {
         }
     }
 
-    fn list<T>(
+    fn list<T>(&mut self, end: &str, item: impl FnMut(&mut Self) -> Result<T>) -> Result<Vec<T>> {
+        self.delimited(end, true, item)
+    }
+
+    fn delimited<T>(
         &mut self,
         end: &str,
+        trailing: bool,
         mut item: impl FnMut(&mut Self) -> Result<T>,
     ) -> Result<Vec<T>> {
         let mut items = Vec::new();
         if self.current.text != end {
             loop {
                 items.push(item(self)?);
-                if !self.accept(",")? {
+                if !self.accept(",")? || (trailing && self.current.text == end) {
                     break;
                 }
             }
@@ -352,7 +359,11 @@ impl<'s> Parser<'s> {
                 self.expect("=")?;
                 if matches!(
                     self.current.text,
-                    "add_checked" | "sub_checked" | "mul_checked"
+                    "add_checked"
+                        | "sub_checked"
+                        | "mul_checked"
+                        | "offset_checked"
+                        | "distance_checked"
                 ) {
                     at = self.take()?;
                     self.expect("(")?;
@@ -470,7 +481,7 @@ impl<'s> Parser<'s> {
         } else {
             let total = wire.fields.len();
             let mut used = BTreeSet::new();
-            let values = self.list(")", |p| {
+            let values = self.delimited(")", false, |p| {
                 let field = p.name()?;
                 let spec = *p.wires[name]
                     .fields
@@ -553,7 +564,7 @@ impl<'s> Parser<'s> {
                     let operand = self.name()?;
                     self.expect(")")?;
                     self.push(name, Expr::Outcome(operand))
-                } else if name.text == "code" && self.accept("(")? {
+                } else if matches!(name.text, "code" | "raw") && self.accept("(")? {
                     let child = self.expr(1, depth + 1)?;
                     self.expect(")")?;
                     self.push(name, Expr::Code(child))

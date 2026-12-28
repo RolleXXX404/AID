@@ -29,7 +29,7 @@ OPERATORS = {
     '>': 'bvugt',
     '>=': 'bvuge',
 }
-ARITH = {'add': '+', 'sub': '-', 'mul': '*'}
+ARITH = {'add': '+', 'sub': '-', 'mul': '*', 'offset':'+','distance':'-'}
 LOGIC = {'&&': 'and', '||': 'or', '=>': '=>'}
 RELATIONS = {'==', '!=', '<', '>', '<=', '>='}
 
@@ -115,8 +115,8 @@ def render_clause(expr, proc, substitutions=None):
             return f'{n.t.s}[{show(args[0])}]'
         if op == 'outcome':
             return f'{n.t.s}({args[0].s})'
-        if op == 'code':
-            return f'code({show(args[0])})'
+        if op in ('code','raw'):
+            return f'{op}({show(args[0])})'
         if op == 'bits':
             return f'bits({show(args[0])}, {args[1]}, {args[2]})'
         if op == 'field':
@@ -216,7 +216,7 @@ class Obligations:
         if name not in self.inputs:
             self.inputs[name] = label
             self.lines.append(f'(declare-const {name} {sort(ty.width)})')
-            if ty.domain:
+            if ty.domain and not ty.domain.address:
                 values = any_of(f'(= {name} {word(k, ty.width)})' for _, k in ty.domain.variants)
                 self.lines.append(f'(assert {values})')
         return name
@@ -234,7 +234,7 @@ class Obligations:
         op, name = inst.op, inst.resource
         values = [self.ref(a) for a in inst.args]
         w = inst.result.width
-        if op in ('bind', 'code'):
+        if op in ('bind', 'code','raw'):
             return values[0]
         if op == 'acquire':
             self.reads += 1
@@ -360,8 +360,10 @@ class Obligations:
         if op == 'const':
             (c,) = args
             return Value(word(c.value, c.width), c.width, c.domain)
-        if op == 'code':
+        if op in ('code','raw'):
             x = self.expression(args[0])
+            if (op=='raw' and not x.domain) or (x.domain and x.domain.address != (op=='raw')):
+                t.fail('E58','raw() is for addresses, code() is for enums and errors')
             if not x.domain:
                 t.fail('E71', 'code() expects a nominal value')
             return Value(x.term, x.width, valid=x.valid)
@@ -459,7 +461,7 @@ class Obligations:
         clause = self.proc.ensures[index]
         example = {label: str(values[key]) for key, label in self.inputs.items()}
         result = values['ret']
-        name = self.proc.returns.label(result) if self.proc.returns else str(result)
+        name = (self.proc.returns.label(result) if self.proc.returns else None) or str(result)
         note = 'counterexample: ' + (', '.join(f'{k}={v}' for k, v in example.items()) or 'no inputs')
         cause = 'false' if values[f'd{index}'] else 'undefined'
         error = AidError(

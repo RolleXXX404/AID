@@ -119,7 +119,9 @@ impl<'a, 's> Proof<'a, 's> {
         if !self.input.contains_key(&key) {
             self.input.insert(key.clone(), display);
             writeln!(self.smt, "(declare-const {key} {})", sort(ty.width)).unwrap();
-            if let Some(domain) = ty.domain {
+            if let Some(domain) = ty.domain
+                && !self.program.domains[domain].address
+            {
                 let alternatives = self.program.domains[domain]
                     .variants
                     .values()
@@ -222,8 +224,8 @@ impl<'a, 's> Proof<'a, 's> {
                     ..
                 } => {
                     let op = match stmt.at.text {
-                        "add_checked" => "+",
-                        "sub_checked" => "-",
+                        "add_checked" | "offset_checked" => "+",
+                        "sub_checked" | "distance_checked" => "-",
                         _ => "*",
                     };
                     let a = self.program_value(&state, *left);
@@ -379,6 +381,16 @@ impl<'a, 's> Proof<'a, 's> {
             }
             Expr::Code(inner) => {
                 let mut x = self.contract(*inner, None, next)?;
+                if x.ty
+                    .domain
+                    .is_some_and(|id| self.program.domains[id].address)
+                    != (at.text == "raw")
+                {
+                    return Err(at.error(
+                        "E58",
+                        "raw() is for addresses, code() is for enums and errors",
+                    ));
+                }
                 if x.ty.domain.take().is_none() {
                     return Err(at.error("E71", "expected nominal value"));
                 }

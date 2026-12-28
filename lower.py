@@ -56,7 +56,7 @@ class Emitter:
 
     def compute(self, inst: Compute):
         op, args, w = inst.op, inst.args, inst.result.width
-        if op in ('bind', 'code'):
+        if op in ('bind', 'code', 'raw'):
             return self.ref(args[0])
         if op == 'bounded_pow2':
             # Unsigned wrap at zero is intentional. Both masks must vanish:
@@ -99,7 +99,8 @@ class Emitter:
     def checked(self, end: Checked):
         it = f'i{end.result.width}'
         pair = f'{{ {it}, i1 }}'
-        intrinsic = f'@llvm.u{end.op}.with.overflow.{it}'
+        op = {'offset':'add','distance':'sub'}.get(end.op,end.op)
+        intrinsic = f'@llvm.u{op}.with.overflow.{it}'
         self.decls.add(f'declare {pair} {intrinsic}({it}, {it})')
         args = f'{self.typed(end.left)}, {self.typed(end.right)}'
         ref = self.fresh(f'call {pair} {intrinsic}({args})')

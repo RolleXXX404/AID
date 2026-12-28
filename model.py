@@ -8,6 +8,7 @@ OPS = {'+': operator.add, '-': operator.sub, '*': operator.mul, '<<': operator.l
        '==': operator.eq, '!=': operator.ne, '>': operator.gt, '<': operator.lt,
        '>=': operator.ge, '<=': operator.le}
 CHECK = {'add_checked': operator.add, 'sub_checked': operator.sub, 'mul_checked': operator.mul}
+CHECK.update(offset_checked=operator.add, distance_checked=operator.sub)
 
 
 def valid(x, width):
@@ -18,7 +19,7 @@ def scalar(value, ty, *, output_row=False):
     if ty.domain and isinstance(value, str):
         labels = {ty.domain.label(n): n for _, n in ty.domain.variants}
         value = labels.get(value)
-    if not valid(value, ty.width) or (ty.domain and not output_row and not ty.domain.label(value)):
+    if not valid(value, ty.width) or (ty.domain and not ty.domain.address and not output_row and not ty.domain.label(value)):
         raise ValueError(f'expected {ty.domain.name.s if ty.domain else f"u{ty.width}"}')
     return value
 
@@ -76,7 +77,7 @@ def run(module, name, args):
             return a[0]
         if op == 'const':
             return a[0].value
-        if op == 'code':
+        if op in ('code','raw'):
             return expr(a[0])
         if op == 'name':
             return env[n.t.s]
@@ -167,7 +168,9 @@ def run(module, name, args):
     if result is None:
         raise AssertionError('unterminated procedure')
     out = dict(result=result, slots=slots, events=events)
-    if p.returns:
+    if p.returns and p.returns.address:
+        out['address_space'] = p.returns.name.s
+    elif p.returns:
         out['variant'] = p.returns.label(result)
         if out['variant'] is None:
             raise AssertionError('undeclared return variant')

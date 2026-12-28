@@ -62,7 +62,13 @@ class Domain:
     width: int
     variants: tuple[tuple[Token, int], ...]
 
+    @property
+    def address(self):
+        return self.kind == 'address'
+
     def resolve(self, token):
+        if self.address:
+            token.fail('E58','an address has no variants')
         for name, value in self.variants:
             if name.s == token.s:
                 return value
@@ -97,6 +103,12 @@ class Record:
     size: int
     alignment: int
     padding: tuple[int, ...]
+    fixed: bool = False
+
+    @property
+    def width(self):
+        # A row's field access width is independent of over-alignment.
+        return max(m.width for m in self.fields)
 
     def index(self, token):
         for i, member in enumerate(self.fields):
@@ -170,7 +182,7 @@ OPS = {'==': 1, '!=': 1, '<': 1, '>': 1, '<=': 1, '>=': 1, '|': 2, '^': 3,
        '&': 4, '<<': 5, '>>': 5, '+': 6, '-': 6, '+%': 6, '-%': 6, '*': 7, '*%': 7}
 POST_OPS = {**OPS, '=>': -2, '||': -1, '&&': 0}
 OUTCOMES = {'published': 'publish', 'cancelled': 'cancel', 'consumed': 'consume', 'retained': 'retain'}
-CHECKED = {'add_checked', 'sub_checked', 'mul_checked'}
+CHECKED = {'add_checked', 'sub_checked', 'mul_checked','offset_checked','distance_checked'}
 KEYS = set('proc uses on guard else if let return stage publish cancel view slot signal read acquire bits u32 u64'.split()) | CHECKED
 LEX = re.compile(r'[ \t\r\n]+|//[^\n]*|[A-Za-z_][A-Za-z_0-9]*|0x[0-9a-fA-F](?:_?[0-9a-fA-F])*|[0-9](?:_?[0-9])*|->|==|!=|<=|>=|<<|>>|\.\.|=>|&&|\|\||[+*-]%|[][{}(),;.:=<>+*&|^!-]')
 IDENT = re.compile('[a-zA-Z_][a-zA-Z_0-9]*')
@@ -290,6 +302,10 @@ class Parser:
         self.unique(name)
         self.take(':')
         width = self.width()
+        if kind.s == 'address':
+            self.take(';')
+            self.domains[name.s] = Domain(name,kind.s,width,())
+            return
         self.take('{')
         variants, names, values = [], {}, {}
         while self.cur.s != '}':
@@ -313,6 +329,23 @@ class Parser:
         self.take()
         name = self.name()
         self.unique(name)
+        layout = None
+        if self.cur.s == 'layout':
+            layout = self.take()
+            self.take('(')
+            self.take('size')
+            self.take('=')
+            total = self.nat()
+            self.take(',')
+            self.take('align')
+            self.take('=')
+            alignment = self.nat()
+            if self.cur.s == ',':
+                self.take()
+            self.take(')')
+            if (alignment not in (4,8,16,32,64) or not 1 <= total <= 4096
+                    or total % alignment):
+                layout.fail('E56','size must be 1..4096 and a multiple of alignment 4, 8, 16, 32 or 64')
         self.take('{')
         fields, names, padding = [], {}, []
         offset, align = 0, 4
@@ -326,7 +359,20 @@ class Parser:
             w, domain = self.scalar()
             size = w // 8
             align = max(align, size)
-            if offset % size:
+            if layout:
+                if self.cur.s != 'at':
+                    key.fail('E56','fixed layouts require an explicit byte offset for every field')
+                self.take()
+                position = self.cur
+                start = self.nat()
+                if alignment < size or start % size or start < offset or start + size > total:
+                    position.fail('E57', f'expected aligned field at or after {offset} ending within {total} bytes',
+                                  notes=[Note(layout,'fixed layout declared here')])
+                padding.extend(range(offset,start,4))
+                offset = start
+            elif self.cur.s == 'at':
+                self.cur.fail('E56','offsets require layout(size=..., align=...)')
+            elif offset % size:
                 padding.append(offset)
                 offset += 4
             fields.append(Member(key, w, offset, domain))
@@ -335,10 +381,13 @@ class Parser:
         self.take('}')
         if not fields:
             name.fail('E50', 'empty record')
-        if offset % align:
+        if layout:
+            padding.extend(range(offset,total,4))
+            offset, align = total, alignment
+        elif offset % align:
             padding.append(offset)
             offset += 4
-        self.records[name.s] = Record(name, tuple(fields), offset, align, tuple(padding))
+        self.records[name.s] = Record(name, tuple(fields), offset, align, tuple(padding), bool(layout))
 
     def variable(self):
         token = self.name()
@@ -352,7 +401,7 @@ class Parser:
         if self.cur.s not in ('view', 'slot', 'signal', 'receipt'):
             if self.cur.s in self.records:
                 rec = self.records[self.take().s]
-                return name, Type('view', rec.alignment * 8, len(rec.fields), record=rec)
+                return name, Type('view', rec.width, len(rec.fields), record=rec)
             w, domain = self.scalar()
             return name, Type('int', w, domain=domain)
         k = self.take().s
@@ -360,7 +409,7 @@ class Parser:
         if self.cur.s in self.records and k != 'signal':
             rec = self.records[self.take().s]
             self.take('>')
-            return name, Type(k, rec.alignment * 8, len(rec.fields), record=rec)
+            return name, Type(k, rec.width, len(rec.fields), record=rec)
         w = self.width()
         size = 1
         if k != 'signal':
@@ -413,12 +462,14 @@ class Parser:
                 code = const.value
         return t, name, code
 
-    def items(self, end, parser):
+    def items(self, end, parser, *, trailing=True):
         res = []
         if self.cur.s != end:
             res.append(parser())
             while self.cur.s == ',':
                 self.take()
+                if trailing and self.cur.s == end:
+                    break
                 res.append(parser())
         self.take(end)
         return res
@@ -459,7 +510,8 @@ class Parser:
         procs = []
         # "wire" is contextual, so existing variable and procedure names remain valid.
         declarations = {'wire': self.wire, 'record': self.record, 'struct': self.record,
-                        'const': self.const, 'enum': self.domain, 'error': self.domain}
+                        'const': self.const, 'enum': self.domain, 'error': self.domain,
+                        'address': self.domain}
         while self.cur.s in declarations:
             declarations[self.cur.s]()
         while self.cur.s != '<eof>':
@@ -596,7 +648,7 @@ class Parser:
             return field, self.expr()
 
         # Keep source order even when arguments arrive in a different order than the fields.
-        values = self.items(')', assignment)
+        values = self.items(')', assignment, trailing=False)
         if pending:
             op.fail('E45', f'missing values for {layout.s}: {", ".join(sorted(pending))}')
         return Node(op, 'pack', (wire, tuple(values)))
@@ -638,9 +690,9 @@ class Parser:
                 self.take()
                 n = Node(name, 'outcome', (self.name(),))
                 self.take(')')
-            elif name.s == 'code' and self.cur.s == '(':
+            elif name.s in ('code','raw') and self.cur.s == '(':
                 self.take()
-                n = Node(name, 'code', (self.expr(),))
+                n = Node(name, name.s, (self.expr(),))
                 self.take(')')
             elif name.s in self.constants:
                 n = Node(name, 'const', (self.constants[name.s],))

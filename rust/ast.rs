@@ -41,6 +41,7 @@ impl Type {
 }
 
 pub struct Domain<'s> {
+    pub address: bool,
     pub at: Token<'s>,
     pub name: &'s str,
     pub width: u8,

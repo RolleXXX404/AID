@@ -1,0 +1,18 @@
+// Fixed 64-byte cell with room for an expanded ABI.
+const CELL_BYTES: u32 = 64;
+struct Cell layout(size = CELL_BYTES, align = 64) {
+    kind: u32 at 4,
+    tag: u64 at 16,
+    value: u64 at 32,
+    flags: u32 at 48,
+}
+
+proc write_cell(q: slot<Cell>, tag: u64, value: u64, flags: u32,) -> u32
+    uses [publish(q) on 0,] {
+    guard flags <= 255 else { cancel q -> 1; }
+    stage q.kind = 7;
+    stage q.tag = tag;
+    stage q.value = value;
+    stage q.flags = flags;
+    publish q -> 0;
+}

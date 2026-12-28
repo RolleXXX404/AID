@@ -38,6 +38,9 @@ E51 Use dot notation with a field from the declared record.
 E52 Use a declared variant with a unique name and discriminant in its domain.
 E53 Use literals, earlier constants and pure integer operators in constant expressions.
 E55 Use a member of the expected domain. code(value) explicitly extracts its integer.
+E56 Declare layout(size=..., align=...) and give every field an explicit byte offset with at.
+E57 Check field order, natural alignment and the end of the field against the fixed size.
+E58 Keep address spaces distinct. Use raw() to extract a number and offset_checked or distance_checked for arithmetic.
 E60 List every linear parameter exactly once in ordered [...], omitting views and signals.
 E61 Match the declared order in finish [...] and choose one valid action per resource.
 E70 Use only result, parameters, constants, outcomes and pure expressions in ensures.

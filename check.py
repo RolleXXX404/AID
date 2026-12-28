@@ -203,11 +203,15 @@ class Checker:
             c, = args
             return Value(Ref(c.value, c.width, c.domain), c.value, c.value,
                          Note(c.name, 'constant declared here'))
-        if op == 'code':
+        if op in ('code','raw'):
             value = self.value(env, args[0])
+            if op == 'raw' and not (value.ref.domain and value.ref.domain.address):
+                t.fail('E58','raw() expects a typed address')
+            if op == 'code' and value.ref.domain and value.ref.domain.address:
+                t.fail('E58','use raw() to inspect an address')
             if not value.ref.domain:
                 t.fail('E55', 'code() expects an enum or error value')
-            return replace(value, ref=self.operation(t, 'code', value.w, [value.ref]))
+            return replace(value, ref=self.operation(t, op, value.w, [value.ref]))
         if op == 'lit':
             k, w = args[0], expected or 64
             if w == 1 or k >= 1 << w:
@@ -306,6 +310,30 @@ class Checker:
     def checked(self, env, st):
         name, left, right, failure, annotation = st.args
         self.check_name(env, name)
+        op = st.t.s.removesuffix('_checked')
+        domain = None
+        if op in ('offset','distance'):
+            x = self.value(env,left)
+            if not x.ref.domain or not x.ref.domain.address:
+                left.t.fail('E58',f'{st.t.s} expects a typed address')
+            y = self.value(env,right,x.w if op == 'offset' else x.ref.domain)
+            domain = x.ref.domain if op == 'offset' else None
+            if annotation is not None and annotation != (domain or x.w):
+                name.fail('E58','incorrect address operation result type')
+        else:
+            x,y = self.checked_integers(env,st,left,right,annotation)
+        result = self.fresh(x.w,domain)
+        bad, ok = self.labels()
+        self.terminate(Checked(st.t, op, x.ref, y.ref, result, bad, ok))
+        self.current = bad
+        failed = env.fork()
+        failed.path.append(Note(st.t, f'overflow branch of {st.t.s}'))
+        self.block(failed, failure, st.t)
+        self.current = ok
+        env.names[name.s] = top(result)
+        env.path.append(Note(st.t, f'{st.t.s} succeeded, {name.s} has range {env.names[name.s].interval}'))
+
+    def checked_integers(self, env, st, left, right, annotation):
         if isinstance(annotation, Domain):
             st.t.fail('E55', 'checked arithmetic requires integer operands')
         if left.op == 'lit' and annotation is None:
@@ -318,17 +346,7 @@ class Checker:
             st.t.fail('E55', 'checked arithmetic requires integer operands')
         if x.w == 1:
             st.t.fail('E12', 'integer operand required')
-        result = self.fresh(x.w)
-        bad, ok = self.labels()
-        op = st.t.s.removesuffix('_checked')
-        self.terminate(Checked(st.t, op, x.ref, y.ref, result, bad, ok))
-        self.current = bad
-        failed = env.fork()
-        failed.path.append(Note(st.t, f'overflow branch of {st.t.s}'))
-        self.block(failed, failure, st.t)
-        self.current = ok
-        env.names[name.s] = top(result)
-        env.path.append(Note(st.t, f'{st.t.s} succeeded, {name.s} has range {env.names[name.s].interval}'))
+        return x,y
 
     def finish(self, env, st):
         if st.op == 'return':
