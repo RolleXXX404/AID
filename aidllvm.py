@@ -1,0 +1,214 @@
+"""Small LLVM 19 C API bridge for compiler-generated textual IR.
+
+This module is a code generator, not a sandbox for third-party LLVM modules.
+Use emit(ir, target, kind, opt) -> bytes. The library loads on first use.
+"""
+from __future__ import annotations
+
+import ctypes as C
+from contextlib import ExitStack
+from dataclasses import dataclass
+from functools import cache
+import os
+from threading import Lock
+
+
+@dataclass(frozen=True)
+class _Profile:
+    backend: str
+    triple: bytes
+    cpu: bytes
+    features: bytes
+    reloc: int = 1  # LLVMRelocStatic
+
+
+TARGETS = {
+    "aarch64": _Profile("AArch64", b"aarch64-unknown-none-elf", b"generic",
+                        b"-neon,-fp-armv8,+strict-align"),
+    "riscv64": _Profile("RISCV", b"riscv64-unknown-elf", b"generic-rv64", b"+m,+a"),
+    "x86_64": _Profile("X86", b"x86_64-unknown-linux-gnu", b"generic", b"", 2),  # PIC
+    "wasm32": _Profile("WebAssembly", b"wasm32-unknown-unknown", b"generic", b""),
+}
+_LOCK = Lock()
+
+
+@cache
+def _library():
+    names = (os.environ["AID_LIBLLVM"],) if "AID_LIBLLVM" in os.environ else (
+        "libLLVM.so.19.1", "libLLVM-19.so.1", "libLLVM-19.so",
+    )
+    for name in names:
+        try:
+            lib = C.CDLL(name)
+            break
+        except OSError:
+            continue
+    else:
+        raise RuntimeError("LLVM 19.1 was not found. Set AID_LIBLLVM to its shared library.")
+
+    # Use void* even for returned char*: the caller must free those strings.
+    ptr, text, num, size = C.c_void_p, C.c_char_p, C.c_int, C.c_size_t
+    out = C.POINTER(ptr)
+
+    def bind(name, result, *args):
+        try:
+            fn = getattr(lib, "LLVM" + name)
+        except AttributeError as ex:
+            raise RuntimeError(f"LLVM C API is missing LLVM{name}") from ex
+        fn.restype = result
+        fn.argtypes = args
+        return fn
+
+    major, minor, patch = C.c_uint(), C.c_uint(), C.c_uint()
+    bind("GetVersion", None, *([C.POINTER(C.c_uint)] * 3))(
+        C.byref(major), C.byref(minor), C.byref(patch))
+    if (major.value, minor.value) != (19, 1):
+        raise RuntimeError(f"Expected LLVM 19.1, found {major.value}.{minor.value}")
+
+    bind("ContextCreate", ptr)
+    bind("ContextDispose", None, ptr)
+    bind("CreateMemoryBufferWithMemoryRangeCopy", ptr, text, size, text)
+    bind("ParseIRInContext", num, ptr, ptr, out, out)
+    bind("DisposeModule", None, ptr)
+    bind("DisposeMessage", None, ptr)
+    bind("GetTargetFromTriple", num, text, out, out)
+    bind("CreateTargetMachine", ptr, ptr, text, text, text, num, num, num)
+    bind("DisposeTargetMachine", None, ptr)
+    bind("SetTarget", None, ptr, text)
+    bind("CreateTargetDataLayout", ptr, ptr)
+    bind("SetModuleDataLayout", None, ptr, ptr)
+    bind("DisposeTargetData", None, ptr)
+    bind("VerifyModule", num, ptr, num, out)
+    bind("CreatePassBuilderOptions", ptr)
+    bind("DisposePassBuilderOptions", None, ptr)
+    bind("RunPasses", ptr, ptr, text, ptr, ptr)
+    bind("GetErrorMessage", ptr, ptr)
+    bind("DisposeErrorMessage", None, ptr)
+    bind("PrintModuleToString", ptr, ptr)
+    bind("TargetMachineEmitToMemoryBuffer", num, ptr, ptr, num, out, out)
+    bind("GetBufferStart", ptr, ptr)
+    bind("GetBufferSize", size, ptr)
+    bind("DisposeMemoryBuffer", None, ptr)
+    for node in ("Function", "BasicBlock", "Instruction"):
+        bind("GetFirst" + node, ptr, ptr)
+        bind("GetNext" + node, ptr, ptr)
+    for inst in ("Load", "Store", "AtomicCmpXchg", "AtomicRMW", "Fence"):
+        bind("IsA" + inst + "Inst", ptr, ptr)
+    bind("GetOrdering", num, ptr)
+    return lib
+
+
+@cache
+def _initialize(backend: str):
+    lib = _library()
+    for part in ("TargetInfo", "Target", "TargetMC", "AsmPrinter", "AsmParser"):
+        try:
+            init = getattr(lib, f"LLVMInitialize{backend}{part}")
+        except AttributeError as ex:
+            raise RuntimeError(f"LLVM build lacks {backend} support") from ex
+        init.restype, init.argtypes = None, []
+        init()
+
+
+def _reject_wasm_atomics(lib, module):
+    """Catch atomic instructions *before* LLVM may lower or discard them."""
+    def walk(first, following, parent):
+        item = first(parent)
+        while item:
+            yield item
+            item = following(item)
+
+    for fn in walk(lib.LLVMGetFirstFunction, lib.LLVMGetNextFunction, module):
+        for bb in walk(lib.LLVMGetFirstBasicBlock, lib.LLVMGetNextBasicBlock, fn):
+            for inst in walk(lib.LLVMGetFirstInstruction, lib.LLVMGetNextInstruction, bb):
+                mem = lib.LLVMIsALoadInst(inst) or lib.LLVMIsAStoreInst(inst)
+                if (lib.LLVMIsAAtomicCmpXchgInst(inst) or lib.LLVMIsAAtomicRMWInst(inst)
+                        or lib.LLVMIsAFenceInst(inst) or (mem and lib.LLVMGetOrdering(inst))):
+                    raise ValueError("wasm32 profile is single-threaded; atomic instructions are disabled")
+
+
+def emit(ir: str, target: str, kind: str = "asm", opt: int = 2) -> bytes:
+    """Parse IR, configure the target, verify and optionally optimize, then emit."""
+    if not isinstance(ir, str) or not ir.strip() or "\0" in ir:
+        raise ValueError("Expected non-empty textual IR without NUL characters")
+    if not isinstance(target, str) or target not in TARGETS:
+        raise ValueError(f"Unknown target {target!r}. Expected {', '.join(TARGETS)}")
+    if kind not in ("ir", "asm", "obj"):
+        raise ValueError("Output kind must be ir, asm or obj")
+    if type(opt) is not int or opt not in range(4):
+        raise ValueError("Optimization level must be an integer from 0 to 3")
+
+    profile = TARGETS[target]
+    with _LOCK:
+        lib = _library()
+        _initialize(profile.backend)
+
+    def check(failed, message, step):
+        # The verifier can return an allocated empty message on success.
+        details = ""
+        if message.value:
+            try:
+                details = C.string_at(message).decode("utf-8", "replace").strip()
+            finally:
+                lib.LLVMDisposeMessage(message)
+                message.value = None
+        if failed:
+            raise RuntimeError(f"LLVM {step} failed: {details or 'no diagnostic'}")
+
+    with ExitStack() as cleanup:
+        context = lib.LLVMContextCreate()
+        cleanup.callback(lib.LLVMContextDispose, context)
+        raw = ir.encode("utf-8")
+        buf = lib.LLVMCreateMemoryBufferWithMemoryRangeCopy(raw, len(raw), b"aid.ll")
+        mod, error = C.c_void_p(), C.c_void_p()
+        # LLVMParseIRInContext takes ownership of buf on both paths in LLVM 19.
+        check(lib.LLVMParseIRInContext(context, buf, C.byref(mod), C.byref(error)),
+              error, "parsing")
+        cleanup.callback(lib.LLVMDisposeModule, mod)
+
+        triple = profile.triple
+        ref = C.c_void_p()
+        check(lib.LLVMGetTargetFromTriple(triple, C.byref(ref), C.byref(error)),
+              error, "target lookup")
+        tm = lib.LLVMCreateTargetMachine(ref, triple, profile.cpu, profile.features,
+                                         opt, profile.reloc, 0)
+        if not tm:
+            raise RuntimeError(f"Could not create an LLVM target machine for {target}")
+        cleanup.callback(lib.LLVMDisposeTargetMachine, tm)
+        lib.LLVMSetTarget(mod, triple)
+        layout = lib.LLVMCreateTargetDataLayout(tm)
+        cleanup.callback(lib.LLVMDisposeTargetData, layout)
+        lib.LLVMSetModuleDataLayout(mod, layout)
+
+        def verify():
+            # LLVMReturnStatusAction = 2; never request abort-on-error.
+            check(lib.LLVMVerifyModule(mod, 2, C.byref(error)), error, "verification")
+
+        verify()
+        if target == "wasm32":
+            _reject_wasm_atomics(lib, mod)
+        if opt:
+            opts = lib.LLVMCreatePassBuilderOptions()
+            cleanup.callback(lib.LLVMDisposePassBuilderOptions, opts)
+            pipeline = f"default<O{opt}>".encode("ascii")
+            issue = lib.LLVMRunPasses(mod, pipeline, tm, opts)
+            if issue:
+                msg = lib.LLVMGetErrorMessage(issue)
+                cleanup.callback(lib.LLVMDisposeErrorMessage, msg)
+                raise RuntimeError("LLVM pass failure: " + C.string_at(msg).decode("utf-8", "replace"))
+            verify()
+
+        if kind == "ir":
+            content = lib.LLVMPrintModuleToString(mod)
+            cleanup.callback(lib.LLVMDisposeMessage, content)
+            return C.string_at(content)
+
+        output = C.c_void_p()
+        failed = lib.LLVMTargetMachineEmitToMemoryBuffer(
+            tm, mod, int(kind == "obj"), C.byref(error), C.byref(output))
+        if output.value:
+            cleanup.callback(lib.LLVMDisposeMemoryBuffer, output)
+        check(failed, error, "code generation")
+        if not output.value:
+            raise RuntimeError("LLVM failed to return an output buffer")
+        return C.string_at(lib.LLVMGetBufferStart(output), lib.LLVMGetBufferSize(output))

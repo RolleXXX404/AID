@@ -1,0 +1,16 @@
+// Bounded access to a stable, initialized array. Zero is also a valid data word.
+proc peek(src: view<u64, 8>, i: u64) -> u64 uses [read(src)] {
+    guard i < 8 else { return 0; }
+    return src[i];
+}
+
+// Modular distance only. The caller must enforce occupancy <= capacity.
+proc distance(tail: signal<u32>, head: u32) -> u32 uses [acquire(tail)] {
+    return acquire(tail) -% head;
+}
+
+// Local policy: zero on overflow. A valid zero has the same code.
+proc byte_count(count: u64, stride: u64) -> u64 uses [] {
+    let n = mul_checked(count, stride) else { return 0; }
+    return n;
+}

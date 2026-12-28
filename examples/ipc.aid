@@ -1,0 +1,15 @@
+// AID IPC v2. Result is the extra word count, or all ones for malformed input.
+proc ipc_extra(x8: u64) -> u64 uses [] {
+    let words = bits(x8, 16, 4);
+    let caps  = bits(x8, 20, 3);
+    guard caps <= 4 else { return 0xffff_ffff_ffff_ffff; }
+    guard words + caps <= 7 else { return 0xffff_ffff_ffff_ffff; }
+
+    let ext = bits(x8, 23, 8);
+    if bits(x8, 31, 1) == 1 {
+        return ext + 1;
+    } else {
+        guard ext == 0 else { return 0xffff_ffff_ffff_ffff; }
+        return 0;
+    }
+}

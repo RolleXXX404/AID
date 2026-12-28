@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<title>@@TITLE@@</title>
+<style>
+:root{
+  color-scheme:light;--bg:#fcfcfa;--surface:#f1f4f3;--glass:#fcfcfaf2;--ink:#1a2530;
+  --secondary:#52606b;--stroke:#d9e0e0;--accent:#006f66;--hint:#dfefeb;
+  --purple:#734690;--blue:#226095;--amber:#945107;--danger:#a92b36;
+  --mono:ui-monospace,"SFMono-Regular",Consolas,"Liberation Mono",monospace;
+  --top:3.85rem;--width:79rem
+}
+:root.dark{
+  color-scheme:dark;--bg:#101419;--surface:#191f26;--glass:#101419ef;--ink:#e7edf3;
+  --secondary:#a1b0bd;--stroke:#2c3742;--accent:#70dfc7;--hint:#163934;
+  --purple:#d0acf7;--blue:#8bc9fc;--amber:#f2bf7b;--danger:#ff949c
+}
+*{box-sizing:border-box}
+html{scroll-padding-top:calc(var(--top) + 1.5rem);text-size-adjust:100%;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:1rem/1.68 system-ui,-apple-system,"Segoe UI",sans-serif}
+button,input{font:inherit;color:inherit;accent-color:var(--accent)}
+button{cursor:pointer;border:1px solid var(--stroke);background:var(--bg);border-radius:.5rem;
+  font-size:.86rem;font-weight:600;line-height:1.35;padding:.65rem .82rem;min-height:2.65rem}
+button:disabled{opacity:.55;cursor:default}
+button:hover:not(:disabled),button:focus-visible,button[aria-expanded=true]{color:var(--accent);border-color:var(--accent)}
+a{color:var(--accent);text-decoration-thickness:1px;text-underline-offset:.18em}
+a:hover{text-decoration-thickness:2px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+svg{display:block;width:1.28rem;height:1.28rem;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.skip{position:fixed;top:.5rem;left:.5rem;padding:.5rem 1rem;background:var(--bg);z-index:5;transform:translateY(-160%)}
+.skip:focus{transform:none}
+header{position:sticky;z-index:3;top:0;background:var(--glass);backdrop-filter:blur(16px);border-bottom:1px solid var(--stroke)}
+.bar,.page{width:min(calc(100% - 5rem),var(--width));margin-inline:auto}
+.bar{display:flex;align-items:center;gap:.55rem;height:var(--top)}
+.brand{display:flex;align-items:center;gap:.68rem;text-decoration:none;color:var(--ink);letter-spacing:-.03em;font-size:1.07rem;font-weight:650;margin-right:auto}
+.brand svg{height:1.7rem;width:1.85rem;color:var(--accent);stroke:none;fill:currentColor}
+.bar button{display:inline-flex;align-items:center;justify-content:center;gap:.5rem;padding:.4rem;border:1px solid transparent;min-width:2.75rem;background:transparent}
+.bar #menu,.dark .moon,html:not(.dark) .sun{display:none}
+#progress{position:absolute;height:2px;inset:auto 0 -1px;background:var(--accent);transform-origin:left;transform:scaleX(0)}
+.page{display:grid;grid-template-columns:16.5rem minmax(0,1fr);gap:clamp(2rem,4.7vw,5.5rem);align-items:start}
+nav{position:sticky;top:var(--top);max-height:calc(100vh - var(--top));max-height:calc(100dvh - var(--top));overflow:auto;
+  padding:2.85rem .95rem 3rem 0;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--stroke) transparent}
+.eyebrow{font:600 .74rem/1.4 var(--mono);letter-spacing:.13em;color:var(--secondary);text-transform:uppercase}
+nav .eyebrow{margin:0 0 1.05rem .76rem}
+nav a{display:grid;grid-template-columns:1.66rem 1fr;gap:.3rem;align-items:baseline;color:var(--secondary);
+  border-left:2px solid var(--stroke);padding:.53rem .65rem .53rem .75rem;line-height:1.38;font-size:.885rem;text-decoration:none;overflow-wrap:anywhere}
+nav a span:first-child{font:500 .78rem var(--mono);letter-spacing:.02em}
+nav a:hover{color:var(--ink)}
+nav a[aria-current]{background:var(--hint);border-left-color:var(--accent);color:var(--accent)}
+main{min-width:0;padding:2.55rem 0 5rem;overflow-wrap:anywhere}
+article{font-size:1.055rem}
+h1,h2,h3,h4{line-height:1.22;letter-spacing:-.025em;font-weight:680;text-wrap:balance}
+h1{font-size:clamp(2.35rem,4.6vw,4.4rem);line-height:1.08;letter-spacing:-.053em;margin:0 0 1.75rem}
+h1+p{font-size:1.12em;color:var(--secondary);line-height:1.55}
+h2{font-size:clamp(1.65rem,2.4vw,2.2rem);margin:3.65rem 0 1.15rem;padding-top:1.85rem;border-top:1px solid var(--stroke)}
+h3{margin:2.25rem 0 .85rem;font-size:1.3rem}
+h4{margin:1.8rem 0 .75rem;font-size:1.08rem}
+p{margin:1em 0}
+ul,ol{padding-left:1.55rem}
+li+li{margin-top:.37em}
+li::marker{color:var(--accent)}
+hr{border:none;border-top:1px solid var(--stroke);margin:2rem 0}
+hr+h2{border:0;margin-top:1rem;padding-top:0}
+blockquote{border-left:3px solid var(--accent);padding:.7rem 1.2rem;margin:1.55rem 0;background:var(--hint)}
+blockquote>:first-child{margin-top:0}
+blockquote>:last-child{margin-bottom:0}
+code,pre,kbd{font-family:var(--mono)}
+:not(pre)>code,kbd{font-size:.89em;background:var(--surface);border:1px solid var(--stroke);padding:.1em .3em;border-radius:.28em}
+pre{margin:0;white-space:pre;overflow:auto;tab-size:4;line-height:1.59;font-size:.91rem;padding:1.05rem 1.15rem;scrollbar-width:thin}
+pre code{font-size:inherit}
+.sourceCode a{color:inherit;text-decoration:none}
+.code-box,.table-wrap{border:1px solid var(--stroke);border-radius:.65rem;font-size:.94rem;margin:1.45rem 0;min-width:0}
+.code-box{background:var(--surface);overflow:hidden}
+.code-bar{padding:.17rem .4rem .17rem 1.15rem;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--stroke)}
+.code-bar button{display:inline-flex;align-items:center;gap:.42rem;border-color:transparent;background:transparent;min-height:2.25rem;padding:.45rem;color:var(--secondary);font-size:.77rem}
+.code-bar svg{width:1rem;height:1rem}
+.kw,.cf,.op,.bu{color:var(--purple)}
+.st,.dv,.fl,.cn,.bn{color:var(--amber)}
+.dt,.at{color:var(--blue)}
+.fu,.im{color:var(--accent)}
+.co,.do,.an{color:var(--secondary)}
+.table-wrap{overflow:auto}
+table{width:100%;border-spacing:0;border-collapse:collapse;line-height:1.52;overflow-wrap:normal}
+th,td{text-align:left;padding:.75em 1em;vertical-align:top}
+th{font-size:.92em;background:var(--surface);font-weight:650}
+td{border-top:1px solid var(--stroke)}
+td a,td code{overflow-wrap:anywhere}
+tbody tr:hover{background:var(--surface)}
+footer{margin-top:3rem;padding-top:1.25rem;border-top:1px solid var(--stroke);display:flex;align-items:center;justify-content:space-between;font-size:.9rem;color:var(--secondary)}
+footer a{text-decoration:none}
+.lab{margin:2rem 0;padding:clamp(.8rem,2vw,1.55rem);border:1px solid var(--stroke);background:var(--surface);border-radius:1rem;font-size:.945rem}
+.lab h3{margin:0;font-size:1.38rem;line-height:1.3}
+.lab-head,.check-row,.presets{display:flex;align-items:center;gap:.48rem;flex-wrap:wrap}
+.lab-head{justify-content:space-between;gap:.9rem}
+.lab .note,.lab small{color:var(--secondary);font-size:.89rem;line-height:1.5}
+.lab .note{margin:.65rem 0 1.1rem}
+.lab .note code{background:var(--bg)}
+.lab-head .eyebrow{color:var(--accent)}
+.lab fieldset{margin:0;padding:0;border:0;min-width:0}
+.presets button{font-size:.82rem;padding:.6rem .72rem}
+.fields{margin:1.3rem 0 .9rem;display:grid;grid-template-columns:repeat(4,1fr);gap:.8rem}
+.fields label,.register{min-width:0;font-weight:600;font-size:.92rem}
+.fields small,.register small{display:block;font-weight:400;font-size:.785rem}
+.lab input[type=number],.lab input[type=text],.flag{display:flex;align-items:center;border:1px solid var(--stroke);font:500 1rem var(--mono);width:100%;
+  min-width:0;background:var(--bg);border-radius:.43rem;padding:.58rem .7rem;margin:.5rem 0 0;height:2.77rem}
+.flag{cursor:pointer;gap:.5rem}
+.flag input{width:1.1rem;height:1.1rem;margin:0;cursor:pointer}
+.lab input:invalid,.lab input[aria-invalid=true]{border-color:var(--danger)}
+.bit-view{display:grid;grid-template-columns:1fr 8fr 3fr 4fr;gap:.36rem;margin:.95rem 0 1.1rem}
+.bit-view span{display:flex;align-items:center;justify-content:space-around;min-width:0;position:relative;
+  border-bottom:2px solid currentColor;padding:.32rem 0;line-height:1.2;font-family:var(--mono)}
+.bit-view i{font-style:normal;font-size:clamp(.76rem,2vw,1rem);font-weight:600}
+.lab .c0{color:var(--purple)}.lab .c1{color:var(--blue)}.lab .c2{color:var(--amber)}.lab .c3{color:var(--accent)}
+.register{display:flex;align-items:center;justify-content:space-between;gap:.75rem;flex-wrap:wrap}
+.lab .register input{max-width:22rem;margin:0;flex:1 1 14rem}
+.feedback{border-radius:.5rem;background:var(--hint);padding:.85rem 1rem;margin:1.1rem 0;color:var(--accent);line-height:1.55}
+.feedback strong,.feedback small{display:block;color:inherit}
+.feedback small{margin-top:.16rem}
+.feedback[data-error]{border:1px solid var(--danger);background:var(--bg);color:var(--danger)}
+.check-row{padding-top:1rem;border-top:1px solid var(--stroke);gap:.9rem}
+.check-row button{background:var(--accent);color:var(--bg);border-color:var(--accent)}
+.check-row button:hover:not(:disabled),.check-row button:focus-visible{background:var(--bg);color:var(--accent)}
+#check-info{flex:1 1 12rem;font-size:.85rem;line-height:1.45;color:var(--secondary)}
+#check-info[data-error]{color:var(--danger)}
+@media(max-width:63rem){
+  .bar,.page{width:min(calc(100% - 3rem),50rem)}
+  .page{display:block}
+  .bar #menu{display:flex;padding-inline:.6rem}
+  nav{display:none;position:fixed;z-index:2;top:calc(var(--top) + 1px);left:0;right:0;
+    background:var(--bg);padding:1rem max(1.5rem,(100% - 50rem)/2) 1.75rem;
+    box-shadow:0 .7rem 1.4rem #0002;border-bottom:1px solid var(--stroke)}
+  nav.open{display:block}
+  nav .eyebrow{display:none}nav a{min-height:2.75rem;align-content:center;font-size:.98rem}
+  main{padding-top:2rem}
+}
+@media(max-width:40rem){
+  :root{--top:3.5rem}
+  .page,.bar{width:calc(100% - 2.15rem)}
+  .bar{gap:.15rem}.brand{font-size:1rem;gap:.38rem}
+  .bar #menu{padding-inline:.4rem}
+  article{font-size:1rem}
+  main{padding-top:1.6rem}
+  h1{font-size:clamp(2rem,9vw,2.8rem);margin-bottom:1.2rem}
+  h1+p{font-size:1.045em}h2{margin-top:2.6rem;padding-top:1.4rem}
+  .fields{grid-template-columns:repeat(2,1fr);gap:.6rem .85rem}
+  .register{display:block}.lab .register input{margin-top:.42rem;max-width:none}
+  .lab-head{gap:.38rem}
+  .check-row button{width:100%}
+  pre{font-size:.83rem;padding:.85rem}
+  .table-wrap{font-size:.885rem}th,td{padding:.66em .78em}
+  .code-bar{padding-left:.88rem}
+  .code-box,.table-wrap{margin:1.1rem 0}
+  .code-bar button{min-height:2.5rem}
+}
+@media(max-width:26rem){#menu span{display:none}}
+@media print{
+  :root,:root.dark{color-scheme:light;--bg:white;--surface:#f6f7f8;--ink:#000;--secondary:#333;--accent:#075b54;--hint:#f1f8f6;--stroke:#aaa;--blue:#246394;--purple:#664285;--amber:#784200}
+  header,nav,.skip,button,.code-bar,footer,.presets,.check-row,.bit-view{display:none!important}
+  .page{display:block;width:100%}main{padding:0}article{font-size:10pt}
+  h1{font-size:30pt}h2{font-size:19pt}h3{font-size:13pt}h1,h2,h3,h4{break-after:avoid}
+  pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:8pt}
+  .lab,tr,.code-box{break-inside:avoid}
+  .table-wrap,.code-box,pre{overflow:visible}
+  table{font-size:8pt;table-layout:fixed;overflow-wrap:anywhere}
+}
+</style>
+<script>
+try{document.documentElement.classList.toggle("dark",(localStorage.getItem("aid-reader-theme")||
+  (matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"))==="dark")}
+catch{document.documentElement.classList.toggle("dark",matchMedia("(prefers-color-scheme: dark)").matches)}
+</script>
+</head>
+<body id="top">
+<a class="skip" href="#text">Перейти к тексту</a>
+<header><div class="bar">
+<a class="brand" href="#top" aria-label="AID Language, к началу">
+<svg aria-hidden="true" viewBox="0 0 32 28"><path d="M.8 26 14.3 2h3.5l13.4 24h-5.8L16 8.7 6.6 26z"/>
+<path d="M11 26 16 17l5 9z" opacity=".66"/></svg>
+AID Language</a>
+<button id="menu" aria-label="Содержание" aria-expanded="false" aria-controls="toc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h11"/></svg><span>Содержание</span></button>
+<button id="theme" aria-label="Переключить тему">
+<svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.4A9.2 9.2 0 0 1 9.6 3.5a8.8 8.8 0 1 0 10.9 10.9Z"/></svg>
+<svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.3"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4 4l1.5 1.5m13 13L20 20M4 20l1.5-1.5m13-13L20 4"/></svg></button>
+</div><div id="progress"></div></header>
+<div class="page">
+<nav id="toc" aria-label="Содержание">
+<div class="eyebrow">Содержание</div>
+@@TOC@@
+</nav>
+<main id="text" tabindex="-1">
+<article>@@ARTICLE@@</article>
+<footer><span>AID Language</span><a href="#top">Наверх ↑</a></footer>
+</main></div>
+<!--DEMO_START-->
+<section class="lab" aria-labelledby="ipc-title" id="ipc">
+<div class="lab-head"><h3 id="ipc-title">Декодер IPC</h3><span class="eyebrow">Wasm32 · O2</span></div>
+<p class="note">Задай поля или введи регистр <code>x8</code> в шестнадцатеричном виде. Встроенный модуль исполняет <code>ipc_extra</code> из примера выше.</p>
+<fieldset id="ipc-fields" aria-label="Поля сообщения" disabled>
+<div class="presets" role="group" aria-label="Примеры сообщений">
+<button data-preset="2 1 0 0">Короткое</button>
+<button data-preset="3 2 7 1">Расширенное</button>
+<button data-preset="0 4 255 1">256 слов</button>
+<button data-preset="4 4 0 0">Ошибка</button>
+</div>
+<div class="fields">
+<label><span class="c3">Слова</span><small>16–19 · 0…15</small><input type="number" inputmode="numeric" id="words" min="0" max="15" value="3" required></label>
+<label><span class="c2">Права (caps)</span><small>20–22 · 0…7</small><input type="number" inputmode="numeric" id="caps" min="0" max="7" value="2" required></label>
+<label><span class="c1">Поле ext</span><small>23–30 · 0…255</small><input type="number" inputmode="numeric" id="extra" min="0" max="255" value="7" required></label>
+<label><span class="c0">Расширение</span><small>31 · флаг</small><span class="flag"><input type="checkbox" id="extended" checked><span id="flag-num">1</span></span></label>
+</div>
+<div class="bit-view" aria-hidden="true"><span class="c0"></span><span class="c1"></span><span class="c2"></span><span class="c3"></span></div>
+<label class="register"><span>Регистр x8<small>64 бита · hex</small></span><input type="text" id="x8" value="0x0000000083A30000" spellcheck="false" autocapitalize="off" autocomplete="off"></label>
+</fieldset>
+<div class="feedback" aria-live="polite" aria-atomic="true" id="ipc-response">
+<strong id="result">Для запуска нужен браузер с JavaScript и WebAssembly.</strong><small id="explain"></small></div>
+<div class="check-row">
+<button id="check-all" disabled>Сверить 65 536 вариантов</button>
+<span id="check-info" role="status">Перебор битов 16–31. Остальные биты обнулены. Эталон — таблица допустимых кодировок.</span>
+</div>
+</section>
+<!--DEMO_END-->
+<script>
+(() => {
+  const $ = id=>document.getElementById(id);
+  const theme = $("theme"), html = document.documentElement;
+  function setThemeText(){
+    theme.title=html.classList.contains("dark")?"Включить светлую тему":"Включить тёмную тему";
+    theme.setAttribute("aria-label",theme.title);
+  }
+  theme.onclick=()=>{
+    const dark=html.classList.toggle("dark");
+    try{localStorage.setItem("aid-reader-theme",dark?"dark":"light")}catch{}
+    setThemeText();
+  };
+  setThemeText();
+  const toc=$("toc"), menu=$("menu");
+  function toggle(open){
+    menu.setAttribute("aria-expanded",String(open));toc.classList.toggle("open",open);
+    if(open){
+      const item=toc.querySelector("[aria-current]")||toc.querySelector("a");
+      item?.focus({preventScroll:true});
+      item?.scrollIntoView({block:"nearest"});
+    }
+  }
+  menu.onclick=()=>toggle(!toc.classList.contains("open"));
+  document.addEventListener("keydown",ev=>{
+    if(ev.key==="Escape" && toc.classList.contains("open")){toggle(false);menu.focus({preventScroll:true})}
+  });
+  document.addEventListener("click",ev=>{
+    if(!menu.contains(ev.target) && (ev.target.closest("a") || !toc.contains(ev.target)))toggle(false);
+  });
+  document.addEventListener("focusin",ev=>{
+    if(!toc.contains(ev.target) && ev.target!==menu && toc.classList.contains("open"))toggle(false);
+  });
+  matchMedia("(max-width:63rem)").addEventListener("change",()=>toggle(false));
+  const links=[...toc.querySelectorAll("a")], headings=[...document.querySelectorAll("article h2")];
+  const progress=$("progress");
+  let previous=-1, pending=false;
+  function update(){
+    pending=false;
+    const max=Math.max(1,html.scrollHeight-innerHeight);
+    progress.style.transform="scaleX("+Math.max(0,Math.min(1,scrollY/max))+")";
+    let i=-1;
+    while(i+1<headings.length && headings[i+1].getBoundingClientRect().top<=innerHeight*.28+48)i++;
+    if(scrollY>=max-2)i=headings.length-1;
+    if(i===previous)return;
+    if(links[previous])links[previous].removeAttribute("aria-current");
+    previous=i;
+    if(!links[i])return;
+    links[i].setAttribute("aria-current","location");
+    if(toc.offsetWidth && !toc.classList.contains("open")){
+      const a=links[i].getBoundingClientRect(), b=toc.getBoundingClientRect();
+      if(a.bottom>b.bottom-10||a.top<b.top+10)toc.scrollTop+=a.top-b.top-b.height*.35;
+    }
+  }
+  function queue(){if(!pending){pending=true;requestAnimationFrame(update)}}
+  window.addEventListener("scroll",queue,{passive:true});
+  window.addEventListener("resize",queue);
+  document.querySelectorAll("article pre").forEach(pre=>{
+    const box=document.createElement("div"),bar=document.createElement("div"),lang=document.createElement("span");
+    box.className="code-box";bar.className="code-bar";lang.className="eyebrow";
+    pre.tabIndex=0;
+    lang.textContent=[...pre.classList].filter(x=>x!=="sourceCode").join(" ")||"Текст";
+    const copy=document.createElement("button");
+    copy.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M5 16H3V3h12v2"/></svg><span>Копировать</span>';
+    copy.lastChild.setAttribute("aria-live","polite");
+    let timer;
+    copy.onclick=async()=>{
+      try{await navigator.clipboard.writeText(pre.textContent);copy.lastChild.textContent="Скопировано"}
+      catch{
+        const selection=getSelection(), range=document.createRange();
+        range.selectNodeContents(pre);selection.removeAllRanges();selection.addRange(range);
+        copy.lastChild.textContent="Текст выделен";
+      }
+      clearTimeout(timer);
+      timer=setTimeout(()=>copy.lastChild.textContent="Копировать",2300);
+    };
+    pre.before(box);bar.append(lang,copy);box.append(bar,pre);
+  });
+  queue();
+})();
+</script>
+<script>
+(() => {
+  const $=id=>document.getElementById(id);
+  const controls=$("ipc-fields"), fields=[$("words"),$("caps"),$("extra")];
+  const flag=$("extended"), hex=$("x8"), run=$("check-all"), info=$("check-info");
+  const groups=[...document.querySelectorAll(".bit-view span")];
+  const feedback=(label, message, error=false)=>{
+    $("ipc-response").toggleAttribute("data-error",error);
+    $("result").textContent=label;$("explain").textContent=message;
+  };
+  const clearBits=()=>groups.forEach(el=>{el.textContent="—"});
+  let decode;
+  try{
+    const bytes=Uint8Array.from(atob("@@WASM@@"),x=>x.charCodeAt(0));
+    const module=new WebAssembly.Module(bytes);
+    for(const section of ["reloc.CODE","reloc.DATA"]){
+      if(WebAssembly.Module.customSections(module,section).length)throw new Error(section);
+    }
+    const memory=new WebAssembly.Memory({initial:1});
+    decode=new WebAssembly.Instance(module,{env:{__linear_memory:memory}}).exports.ipc_extra;
+    if(decode(0n)!==0n)throw new Error("i64");
+  }catch{
+    feedback("Модуль недоступен","Открой файл в браузере с поддержкой WebAssembly и BigInt. В архиве тот же пример запускается через verification/wasm.py.",true);
+    return;
+  }
+  let x=0n;
+  const asHex=n=>"0x"+n.toString(16).toUpperCase().padStart(16,"0");
+  const values=()=>fields.map(el=>el.valueAsNumber);
+  function show(){
+    const [words,caps,extra]=values();
+    $("flag-num").textContent=flag.checked?"1":"0";
+    const bins=[Number(flag.checked),extra,caps,words].map((n,i)=>n.toString(2).padStart([1,8,3,4][i],"0"));
+    groups.forEach((g,i)=>{
+      g.replaceChildren(...[...bins[i]].map(b=>{const el=document.createElement("i");el.textContent=b;return el}));
+    });
+    const answer=decode(x);
+    if(answer===-1n){
+      const why = caps>4?"Допустимо не более четырёх прав.":
+        words+caps>7?"Сумма слов и прав превышает семь.":"При снятом флаге поле ext должно быть нулевым.";
+      feedback("Ошибка · 0xFFFFFFFFFFFFFFFF",why,true);
+    }else if(answer===0n)feedback("Короткое сообщение · 0","Дополнительных слов нет.");
+    else feedback("Расширенное сообщение · "+answer,"Число дополнительных слов равно ext + 1. Сейчас это "+extra+" + 1 = "+answer+".");
+  }
+  function byFields(){
+    hex.removeAttribute("aria-invalid");
+    $("flag-num").textContent=flag.checked?"1":"0";
+    if(fields.some(el=>!el.validity.valid)){
+      clearBits();hex.value="";
+      feedback("Проверь поля","Введи целые числа в указанных диапазонах.",true);return;
+    }
+    const [words,caps,extra]=values();
+    const ctrl=words|(caps<<4)|(extra<<7)|(Number(flag.checked)<<15);
+    x=(x & ~0xffff0000n)|(BigInt(ctrl)<<16n);
+    hex.value=asHex(x);show();
+  }
+  function byHex(){
+    const text=hex.value.trim();
+    if(!/^(?:0x)?[0-9a-f]{1,16}$/i.test(text)){
+      hex.setAttribute("aria-invalid","true");clearBits();
+      feedback("Некорректный x8","Введи от 1 до 16 шестнадцатеричных цифр. Можно начать с 0x.",true);
+      return;
+    }
+    hex.removeAttribute("aria-invalid");
+    x=BigInt("0x"+text.replace(/^0x/i,""));
+    const v=Number((x>>16n)&65535n);
+    fields[0].value=v&15;fields[1].value=(v>>4)&7;fields[2].value=(v>>7)&255;
+    flag.checked=!!(v&32768);show();
+  }
+  fields.concat(flag).forEach(el=>el.addEventListener("input",byFields));
+  hex.addEventListener("input",byHex);
+  hex.addEventListener("blur",()=>{if(!hex.hasAttribute("aria-invalid"))hex.value=asHex(x)});
+  controls.querySelectorAll("[data-preset]").forEach(button=>{
+    button.onclick=()=>{
+      const preset=button.dataset.preset.split(" ");
+      fields.forEach((el,i)=>el.value=preset[i]);flag.checked=preset[3]==="1";x=0n;byFields();
+    };
+  });
+  const num=n=>n.toLocaleString("ru-RU");
+  run.onclick=()=>{
+    run.disabled=true;info.textContent="Идёт проверка…";
+    setTimeout(()=>{
+      try{
+        const expected=new Int16Array(65536).fill(-1);
+        for(const [caps,choices] of [8,7,6,5,4].entries()){
+          for(let words=0;words<choices;words++){
+            const base=caps*16+words;expected[base]=0;
+            for(let n=1;n<=256;n++)expected[32768+128*(n-1)+base]=n;
+          }
+        }
+        let short=0,extended=0,invalid=0;
+        for(let i=0;i<65536;i++){
+          const input=BigInt(i)<<16n,actual=decode(input);
+          if(actual!==BigInt(expected[i]))throw new Error("Расхождение при x8 = "+asHex(input));
+          if(actual===-1n)invalid++;else if(actual===0n)short++;else extended++;
+        }
+        info.removeAttribute("data-error");
+        info.textContent="Совпали все "+num(65536)+" вариантов. Коротких — "+num(short)+", расширенных — "+num(extended)+", ошибочных — "+num(invalid)+".";
+      }catch(err){
+        info.setAttribute("data-error","");info.textContent="Проверка прервана. "+err.message;
+      }finally{run.disabled=false}
+    },30);
+  };
+  controls.disabled=false;run.disabled=false;byFields();
+})();
+</script>
+</body></html>

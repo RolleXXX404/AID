@@ -1,0 +1,4 @@
+proc broken(q: slot<u64, 2>) -> u32 uses [publish(q) on 0] {
+    stage q[0] = 28;
+    publish q -> 0;
+}

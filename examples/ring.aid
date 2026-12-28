@@ -1,0 +1,23 @@
+// One *already reserved* SQE. No ring-space check, wakeup or kernel call.
+// q expands at the C boundary to (row pointer, tail pointer, next tail).
+proc post_signal(q: slot<u64, 8>, tag: u64, handle: u64, mask: u64)
+    -> u32 uses [publish(q) on 0] {
+    stage q[0] = 28;
+    stage q[1] = tag;
+    guard handle <= 0xffff_ffff else { cancel q -> 1; }
+    stage q[2] = handle;
+    stage q[3] = mask;
+    stage q[4] = 0;
+    stage q[5] = 0;
+    stage q[6] = 0;
+    stage q[7] = 0;
+    publish q -> 0;
+}
+
+// Returns 0 for an invalid capacity. This is the logical length, not page rounding.
+proc ring_bytes(n: u64) -> u64 uses [] {
+    guard n >= 1 else { return 0; }
+    guard n <= 256 else { return 0; }
+    guard (n & (n - 1)) == 0 else { return 0; }
+    return 64 + n * 128;
+}
