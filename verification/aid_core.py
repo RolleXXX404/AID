@@ -1,0 +1,116 @@
+#!/usr/bin/env python3
+"""Compare AID against a pinned Git snapshot of aid-core. No network access."""
+from __future__ import annotations
+
+import argparse
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent
+sys.path.insert(0, str(ROOT))
+
+from aidllvm import emit
+from audit import closed
+from check import compile_source
+from verification.native import native_target
+
+REVISION = '029271e23f08f4e0363bcae946bce5f2f9e3bf10'
+CONTRACTS = {
+    'ipc': {'ipc_extra': (64, [('int', 64, 1)])},
+    'ring': {
+        'ring_bytes': (64, [('int', 64, 1)]),
+        'post_signal': (32, [('slot', 64, 8)] + [('int', 64, 1)] * 3),
+    },
+}
+
+
+def snapshot(repository: Path, work: Path) -> Path:
+    """Only materialize the pinned Git object. Never edit or build in the caller's checkout."""
+    core = work / 'aid-core'
+    core.mkdir()
+    archive = work / 'source.tar'
+    git = ['git', '--no-replace-objects', '-C', repository.resolve()]
+    env = dict(os.environ, GIT_NO_LAZY_FETCH='1', GIT_TERMINAL_PROMPT='0')
+    try:
+        subprocess.run([*git, 'archive', '--format=tar', f'--output={archive.resolve()}', REVISION],
+                       env=env, check=True, timeout=90)
+    except subprocess.CalledProcessError:
+        raise SystemExit(f'Cannot export aid-core {REVISION} from {repository}. '
+                         'Check the repository path and fetch the pinned commit.') from None
+    subprocess.run(['tar', '-xf', archive, '-C', core], check=True, timeout=90)
+    archive.unlink()
+    print(f'aid-core {REVISION} (Git archive)', flush=True)
+    return core
+
+
+def example_ir(name: str, target: str, *, mutant: bool = False) -> str:
+    source = (ROOT / 'examples' / f'{name}.aid').read_text(encoding='utf-8')
+    if mutant:
+        if name != 'ipc' or source.count('guard caps <= 4') != 1:
+            raise ValueError('IPC control mutation no longer matches the source')
+        source = source.replace('guard caps <= 4', 'guard caps < 4')
+    module = compile_source(source, target)
+    signatures = {proc: (p.result, [(t.kind, t.width, t.size) for _, t in p.params])
+                  for proc, p in module.procs.items()}
+    if signatures != CONTRACTS[name]:
+        raise ValueError(f'{name}: AID signatures disagree with Rust FFI declarations')
+    return module.ir
+
+
+def build_object(work: Path, name: str, target: str, opt: int, *, mutant: bool = False) -> Path:
+    ir = example_ir(name, target, mutant=mutant)
+    data = emit(ir, target, 'obj', opt)
+    closed(data)
+    obj = work / f'{name}.o'
+    obj.write_bytes(data)
+    return obj
+
+
+def cargo_env():
+    env = dict(os.environ, CARGO_NET_OFFLINE='true')
+    for key in ('CARGO_TARGET_DIR', 'CARGO_BUILD_TARGET', 'RUSTFLAGS',
+                'CARGO_ENCODED_RUSTFLAGS', 'AID_STD_PROBE'):
+        env.pop(key, None)
+    return env
+
+
+def compare_host(core: Path, work: Path):
+    target = native_target()
+    env = cargo_env()
+    subprocess.run(['cargo', 'build', '--offline', '--locked', '--release', '-p', 'aid-abi'],
+                   cwd=core, env=env, check=True, timeout=120)
+    abi = core / 'target/release/libaid_abi.rlib'
+    binary = work / 'aid-compare'
+    for opt, mutant in [(0, False), (2, False), (2, True)]:
+        print(f'{target} Linux O{opt}' + (' (negative control)' if mutant else ''), flush=True)
+        ipc = build_object(work, 'ipc', target, opt, mutant=mutant)
+        ring = build_object(work, 'ring', target, opt)
+        subprocess.run(['rustc', '--edition=2024', HERE / 'core/host.rs', '--extern', f'aid_abi={abi}',
+                        '-Cpanic=abort', f'-Copt-level={opt}', f'-Clink-arg={ipc}',
+                        f'-Clink-arg={ring}', '-o', binary], cwd=work, env=env, check=True, timeout=90)
+        if not mutant:
+            subprocess.run([binary], check=True, cwd=work, timeout=60)
+            continue
+        control = subprocess.run([binary], cwd=work, capture_output=True, text=True, timeout=60)
+        expected = 'IPC mismatch x8=0x0000000000400000 Rust=0x0000000000000000 AID=0xffffffffffffffff'
+        if control.returncode != 42 or control.stderr.strip() != expected:
+            raise RuntimeError(f'unexpected negative control: {control.returncode} {control.stderr}')
+        print('PASS negative control:', expected, flush=True)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('repository', type=Path, help='local Git checkout containing ' + REVISION)
+    args = parser.parse_args()
+    with tempfile.TemporaryDirectory(prefix='aid-abi-') as tmp:
+        work = Path(tmp)
+        core = snapshot(args.repository, work)
+        compare_host(core, work)
+
+
+if __name__ == '__main__':
+    main()

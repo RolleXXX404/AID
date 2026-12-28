@@ -4,6 +4,7 @@ from pathlib import Path
 from subprocess import run
 from sys import executable
 from tempfile import TemporaryDirectory
+import argparse
 import hashlib
 import platform
 import sys
@@ -12,9 +13,9 @@ import unittest
 ROOT = Path(__file__).resolve().parent
 
 
-def step(*args):
+def step(*args, timeout=120):
     print('\n$', 'python3 -B', *args, flush=True)
-    run([executable, '-B', *args], cwd=ROOT, check=True, timeout=120)
+    run([executable, '-B', *args], cwd=ROOT, check=True, timeout=timeout)
 
 
 def unit_tests():
@@ -26,6 +27,9 @@ def unit_tests():
 
 
 if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--aid-core', type=Path, help='also compare against a local aid-core Git checkout')
+    args = parser.parse_args()
     print(platform.system(), platform.machine(), 'Python', platform.python_version(), flush=True)
     with TemporaryDirectory() as work:
         fresh = Path(work) / 'ipc.ll'
@@ -41,4 +45,6 @@ if __name__ == '__main__':
         step('verification/wasm.py')
         step('verification/objects.py')
         step('verification/doccheck.py')
+        if args.aid_core is not None:
+            step('verification/aid_core.py', str(args.aid_core.resolve()), timeout=600)
     print('\nPASS: complete experiment')
