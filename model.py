@@ -35,6 +35,8 @@ def _invoke(module, name, args):
     if name not in module.procs:
         raise ValueError(f'no procedure {name!r}')
     p = module.procs[name]
+    def root(name):
+        return p.aliases.get(name,name)
     if not isinstance(args, list) or len(args) != len(p.params):
         raise ValueError(f'expected JSON array of {len(p.params)} arguments')
     env, slots, receipts, fields, events = {}, {}, {}, {}, []
@@ -44,9 +46,9 @@ def _invoke(module, name, args):
             for obj in ((arg, arg.get('row')) if ty.kind != 'view' and isinstance(arg, dict) else (arg,)):
                 if obj is None:
                     continue
-                if id(obj) in owners and (ty.kind != 'view' or owners[id(obj)][1] != 'view'):
+                if id(obj) in owners and (ty.kind != 'view' or ty.writable or owners[id(obj)][1] != 'view'):
                     raise ValueError(f'{param.s} aliases {owners[id(obj)][0]}')
-                owners[id(obj)] = param.s, ty.kind
+                owners[id(obj)] = param.s, ty.mode if ty.writable else ty.kind
     types = {param.s: ty for param, ty in p.params}
     for (param, ty), arg in zip(p.params, deepcopy(args)):
         key = param.s
@@ -94,8 +96,20 @@ def _invoke(module, name, args):
             values=[expr(v) for v in a]
             return all(values) if op=='both' else any(values)
         if op == 'call':
-            actual = [expr(arg) for arg in a]
-            return _invoke(module,n.t.s,actual)['result']
+            actual=[]
+            references={}
+            for arg,(formal,_) in zip(a,module.procs[n.t.s].params,strict=True):
+                if arg.op=='reference':
+                    key=root(arg.args[0].s)
+                    references[formal.s]=key
+                    actual.append(env[key])
+                else:
+                    actual.append(expr(arg))
+            called=_invoke(module,n.t.s,actual)
+            for event in called['events']:
+                if event[0]=='read':
+                    events.append(['read',references[event[1]],*event[2:]])
+            return called['result']
         if op == 'lit':
             return a[0]
         if op == 'const':
@@ -120,11 +134,12 @@ def _invoke(module, name, args):
                 result |= part << field.start
             return result
         if op in ('index', 'member'):
-            i = expr(a[0]) if op == 'index' else types[n.t.s].field(a[0])
-            events.append(['read', n.t.s, i])
-            if n.t.s in receipts:
-                return receipts[n.t.s]['row'][i]
-            return env[n.t.s][i]
+            key=root(n.t.s)
+            i = expr(a[0]) if op == 'index' else types[key].field(a[0])
+            events.append(['read', key, i])
+            if key in receipts:
+                return receipts[key]['row'][i]
+            return env[key][i]
         if op == 'acquire':
             events.append(['acquire', a[0].s])
             return env[a[0].s]
@@ -143,6 +158,18 @@ def _invoke(module, name, args):
             op, a = st.op, st.args
             if op in ('let','var','assign'):
                 env[a[0].s] = expr(a[1])
+            elif op in ('move','drop'):
+                events.append([op,*[v.s for v in a]])
+            elif op=='borrow':
+                source,dest,nested=a
+                events.append([st.t.s,source.s,dest.s])
+                outer=set(env)
+                result=block(nested)
+                events.append(['end',dest.s])
+                if result is not None:
+                    return result
+                for local in env.keys()-outer:
+                    del env[local]
             elif op=='scope':
                 _,statements,skip=a
                 if not skip:
@@ -171,15 +198,20 @@ def _invoke(module, name, args):
                 # Scalars declared in an arm expire, but staged values survive.
                 for local in env.keys()-outer:
                     del env[local]
+            elif op=='store':
+                key=root(a[0].s)
+                index=types[key].field(a[1])
+                env[key][index]=expr(a[2])
+                events.append(['store',key,index])
             elif op == 'stage':
-                fields[a[0].s, a[1]] = expr(a[2])
+                fields[root(a[0].s), a[1]] = expr(a[2])
             elif op == 'return':
                 return expr(a[0])
             else:
                 actions = a[0] if op == 'finish' else ((st.t, a[0]),)
                 r = expr(a[1])
                 for cmd, endpoint in actions:
-                    op, key = cmd.s, endpoint.s
+                    op, key = cmd.s, root(endpoint.s)
                     if op == 'consume':
                         receipt = receipts[key]
                         receipt['head'] = receipt['next']
@@ -205,6 +237,9 @@ def _invoke(module, name, args):
     if result is None:
         raise AssertionError('unterminated procedure')
     out = dict(result=result, slots=slots, events=events)
+    objects={name:env[name] for name,ty in types.items() if ty.writable}
+    if objects:
+        out['objects']=objects
     if p.returns and p.returns.value_class:
         out['value_class']=p.returns.name.s
     elif p.returns and p.returns.address:

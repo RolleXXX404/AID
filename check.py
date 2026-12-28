@@ -1,6 +1,8 @@
 """Build typed control flow and check source-level resource and integer rules."""
 from __future__ import annotations
 from dataclasses import dataclass, field, replace
+from ownership import Rights
+from flow import Store, Change, LoanRef
 
 from flow import Block, Branch, Checked, Compute, Finish, Graph, Jump, Phi, ScalarPhi, Ref, Stage
 from aidopt import fuse_guards as optimize_prefix
@@ -36,9 +38,10 @@ class State:
     observed: set[tuple[str, int]]
     path: list[Note]
     mutable: set[str] = field(default_factory=set)
+    rights:Rights=field(default_factory=Rights)
 
     def fork(self):
-        return State(self.names.copy(), self.pending.copy(), self.observed.copy(), self.path.copy(),self.mutable.copy())
+        return State(self.names.copy(), self.pending.copy(), self.observed.copy(), self.path.copy(),self.mutable.copy(),self.rights.fork())
 
     def fail(self, token, code, message, *values, notes=()):
         origins = [v.origin for v in values if v.origin is not None]
@@ -77,7 +80,7 @@ class Module:
 
 CMP = {'==', '!=', '<', '>', '<=', '>='}
 EFFECTS = {'read': ('view', 'receipt'), 'acquire': ('signal',),
-           'publish': ('slot',), 'consume': ('receipt',)}
+           'publish': ('slot',), 'consume': ('receipt',), 'write':('view',)}
 
 
 def narrow(env, cond, truth):
@@ -159,7 +162,7 @@ class Checker:
         self.instructions = []
 
     def check_name(self, env, t):
-        if t.s in env.names or t.s in self.resources:
+        if t.s in env.names or t.s in self.resources or t.s in self.p.aliases:
             t.fail('E11', 'duplicate name or shadowing')
 
     def resource(self, t, kinds, effect=None):
@@ -176,8 +179,8 @@ class Checker:
 
         for i, (name, ty) in enumerate(self.p.params):
             self.check_name(env, name)
-            if self.p.internal and ty.kind != 'int':
-                name.fail('E77','internal functions require scalar parameters')
+            if self.p.internal and ty.kind != 'int' and ty.mode!='loan':
+                name.fail('E77','internal functions accept words and shared loans')
             if self.target == 'wasm32' and ty.kind in ('slot', 'receipt', 'signal'):
                 name.fail('E07', 'no linear or atomic resources in the single-threaded wasm32 profile')
             if ty.kind == 'int':
@@ -197,7 +200,9 @@ class Checker:
                 self.p.name.fail('E60', 'ordered must list each linear endpoint exactly once',
                                  notes=[Note(t, f'expected {t.s}') for t in self.linear.values()])
         for t, name, code in self.p.effects:
-            self.resource(name, EFFECTS[t.s])
+            ty=self.resource(name, EFFECTS[t.s])
+            if t.s=='write' and not ty.writable:
+                name.fail('E98','write requires own or edit memory')
             key = t.s, name.s
             if key in self.effects:
                 t.fail('E23', 'duplicate effect')
@@ -297,6 +302,8 @@ class Checker:
             if not domain or not domain.value_class or domain.member!=t.s:
                 env.fail(t,'E91',f'no value class field {t.s} on this path',x)
             return Value(self.operation(t,op,x.w,[x.ref]),domain.low,domain.high)
+        if op=='reference':
+            t.fail('E77','&object is only valid for a loan parameter')
         if op == 'call':
             fn=self.functions.get(t.s)
             if fn is None:
@@ -304,8 +311,21 @@ class Checker:
             if len(args)!=len(fn.params):
                 t.fail('E77',f'{t.s} expects {len(fn.params)} arguments, got {len(args)}',
                        notes=[Note(fn.name,'declared here')])
-            actual=[self.value(env,arg,ty.domain or ty.width).ref
-                    for arg,(_,ty) in zip(args,fn.params,strict=True)]
+            actual=[]
+            for arg,(_,ty) in zip(args,fn.params,strict=True):
+                if ty.mode!='loan':
+                    actual.append(self.value(env,arg,ty.domain or ty.width).ref)
+                    continue
+                if arg.op!='reference':
+                    arg.t.fail('E77','pass &object for a loan parameter')
+                source,=arg.args
+                root=env.rights.check(self.p,source,source.s,'loan')
+                obj=self.resources.get(root)
+                if not obj or obj.kind!='view' or replace(obj,mode='loan')!=ty:
+                    source.fail('E77','loan requires the declared object type and extent')
+                if ('read',root) not in self.effects:
+                    source.fail('E21',f'passing a loan requires read({root})')
+                actual.append(LoanRef(source,root))
             ref=self.operation(t,op,fn.result,actual,resource=t.s,domain=fn.returns)
             return Value(ref,*function_bounds(fn),Note(fn.name,'result range follows from the verified signature'))
         if op == 'const':
@@ -367,15 +387,17 @@ class Checker:
             ty = self.resource(args[0], EFFECTS['acquire'], 'acquire')
             return top(self.operation(t, op, ty.width, [], resource=args[0].s))
         if op == 'member':
-            ty = self.resource(t, EFFECTS['read'], 'read')
+            root=env.rights.check(self.p,t,t.s,'read')
+            ty = self.resource(replace(t,s=root), EFFECTS['read'], 'read')
             index, = args
             member = ty.element(index)
             if ty.kind == 'receipt':
-                env.observed.add((t.s, index))
+                env.observed.add((root, index))
             return top(self.operation(t, op, member.width, [Ref(index, 32)],
-                                      resource=t.s, domain=member.domain))
+                                      resource=root, domain=member.domain))
         if op == 'index':
-            ty = self.resource(t, EFFECTS['read'], 'read')
+            root=env.rights.check(self.p,t,t.s,'read')
+            ty = self.resource(replace(t,s=root), EFFECTS['read'], 'read')
             i = self.value(env, args[0])
             if i.ref.domain:
                 t.fail('E55', 'use code() for an integer index')
@@ -383,8 +405,8 @@ class Checker:
                 got = 'bool' if i.w == 1 else i.interval
                 env.fail(t, 'E24', f'index not proven within 0..{ty.size-1}, got {got}', i)
             if ty.kind == 'receipt' and i.lo == i.hi:
-                env.observed.add((t.s, i.lo))
-            return top(self.operation(t, op, ty.width, [i.ref], resource=t.s))
+                env.observed.add((root, i.lo))
+            return top(self.operation(t, op, ty.width, [i.ref], resource=root))
         context = None if op in CMP else expected
         if args[0].op == 'lit' and context is None:
             b = self.value(env, args[1])
@@ -460,6 +482,7 @@ class Checker:
         return x,y
 
     def finish(self, env, st):
+        env.rights.complete(self.p,st.t)
         if st.op == 'return':
             if self.linear:
                 env.fail(st.t, 'E30', 'live linear resource on return: ' + ', '.join(self.order),
@@ -469,7 +492,7 @@ class Checker:
             return
         if st.op == 'finish':
             actions, code = st.args
-            actual = tuple(name.s for _, name in actions)
+            actual = tuple(self.p.aliases.get(name.s,name.s) for _, name in actions)
             if not self.order or actual != self.order:
                 env.fail(st.t, 'E61', f'expected finish order {list(self.order)}, got {list(actual)}',
                          notes=[Note(self.linear[n], f'position {i}: {n}')
@@ -480,6 +503,8 @@ class Checker:
                 env.fail(st.t, 'E61', 'use finish [...] to resolve every linear resource')
             actions = ((st.t, endpoint),)
 
+        via=tuple(arg.s for _,arg in actions) if self.p.aliases else ()
+        actions=tuple((cmd,replace(arg,s=env.rights.check(self.p,arg,arg.s,'finish'))) for cmd,arg in actions)
         for command, endpoint in actions:
             effect = 'publish' if command.s in ('publish', 'cancel') else 'consume'
             self.resource(endpoint, EFFECTS[effect], effect)
@@ -511,9 +536,9 @@ class Checker:
                          notes=[Note(self.linear[name], f'{name} declared here')])
         if st.op == 'finish':
             self.terminate(Finish(st.t, 'finish', result.ref, None,
-                                  tuple((op.s, endpoint.s) for op, endpoint in actions)))
+                                  tuple((op.s, endpoint.s) for op, endpoint in actions),via))
         else:
-            self.terminate(Finish(st.t, st.op, result.ref, endpoint.s))
+            self.terminate(Finish(st.t, st.op, result.ref, endpoint.s,via=via))
 
     def merge(self, base, paths, token):
         """Join only live arms. Names introduced by either arm stay local."""
@@ -523,6 +548,8 @@ class Checker:
             left.mutable=base.mutable.copy()
             return left
         right, = others
+        if left.rights!=right.rights:
+            base.fail(token,'E97','ownership differs between continuing branches')
         if left.pending.keys() != right.pending.keys():
             yes = sorted(left.pending.keys() - right.pending.keys())
             no = sorted(right.pending.keys() - left.pending.keys())
@@ -537,6 +564,7 @@ class Checker:
             base.fail(token, 'E37', f'incompatible staged fields for {slot} at join, '
                       f'only in true branch {indices(yes)}, only in false branch {indices(no)}', notes=notes)
         result = base.fork()
+        result.rights=left.rights.fork()
         result.observed = left.observed & right.observed
         result.path.append(Note(token, 'both branches reach this continuation'))
         for key, old in sorted(base.names.items()):
@@ -591,7 +619,23 @@ class Checker:
             if done:
                 st.t.fail('E34', 'statement after terminal operation')
             op, args = st.op, st.args
-            if op=='scope':
+            if op in ('move','drop','borrow'):
+                source=args[0]
+                dest=args[1].s if op!='drop' else None
+                mode=st.t.s
+                root=env.rights.change(self.p,self.resources,source,mode,source.s,dest)
+                self.instructions.append(Change(st.t,mode,source.s,dest,root))
+                if op=='borrow':
+                    live=self.block(env.fork(),args[2],st.t,fallthrough=True)
+                    if live is None:
+                        done=True
+                    else:
+                        live.rights.change(self.p,self.resources,st.t,'end',dest,None)
+                        self.instructions.append(Change(st.t,'end',dest,None,root))
+                        live.names={key:live.names[key] for key in env.names}
+                        live.mutable=env.mutable.copy()
+                        env=live
+            elif op=='scope':
                 index,statements,discard=args
                 if index:
                     self.check_name(env,index)
@@ -637,18 +681,30 @@ class Checker:
                 env.names[name.s] = replace(val, ref=ref, origin=binding)
             elif op == 'checked':
                 self.checked(env, st)
+            elif op=='store':
+                name,i,rhs=args
+                root=env.rights.check(self.p,name,name.s,'write')
+                ty=self.resources.get(root)
+                if not ty or not ty.writable or ('write',root) not in self.effects:
+                    name.fail('E98','store needs own or edit memory and write permission')
+                if i>=ty.size:
+                    st.t.fail('E24','store outside object')
+                field=ty.element(i)
+                val=self.value(env,rhs,field.domain or field.width)
+                self.instructions.append(Store(st.t,root,i,val.ref,name.s))
             elif op == 'stage':
                 slot, i, rhs = args
-                ty = self.resource(slot, EFFECTS['publish'])
+                root=env.rights.check(self.p,slot,slot.s,'stage')
+                ty = self.resource(replace(slot,s=root), EFFECTS['publish'])
                 if i >= ty.size:
                     env.fail(st.t, 'E24', f'field {i} outside slot range 0..{ty.size-1}')
-                key = slot.s, i
+                key = root, i
                 if key in env.pending:
                     env.fail(st.t, 'E35', f'field {ty.field(i)} already staged',
                              notes=[Note(env.pending[key][0], 'first staged here')])
                 element = ty.element(i)
                 val = self.value(env, rhs, element.domain or element.width)
-                self.instructions.append(Stage(st.t, slot.s, i, val.ref))
+                self.instructions.append(Stage(st.t, root, i, val.ref,slot.s if self.p.aliases else None))
                 env.pending[key] = st.t, val.ref
             elif op in ('guard', 'if'):
                 cond = self.value(env, args[0], 1)

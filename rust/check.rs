@@ -27,6 +27,7 @@ impl Range {
 
 #[derive(Clone, Default)]
 struct State<'s> {
+    rights: crate::ownership::Rights<'s>,
     mutable: BTreeSet<&'s str>,
     scalars: BTreeMap<&'s str, Range>,
     pending: BTreeMap<&'s str, u64>,
@@ -36,6 +37,10 @@ struct State<'s> {
 impl<'s> State<'s> {
     fn join(&mut self, incoming: &[Self], at: Token<'s>, check: &Checker<'_, 's>) -> Result<()> {
         let first = &incoming[0];
+        if incoming.iter().any(|s| !s.rights.compatible(&first.rights)) {
+            return Err(at.error("E97", "ownership differs between continuing branches"));
+        }
+        self.rights = first.rights.clone();
         if let Some(other) = incoming.iter().find(|arm| arm.pending != first.pending) {
             let mut err = at.error("E37", "incompatible staged fields at join");
             for (&slot, &a) in &first.pending {
@@ -76,6 +81,7 @@ impl<'s> State<'s> {
 }
 
 struct Checker<'a, 's> {
+    proc: &'a Procedure<'s>,
     functions: &'a BTreeMap<&'s str, &'a Procedure<'s>>,
     obligations: bool,
     budgets: &'a BTreeMap<&'s str, (usize, usize)>,
@@ -125,6 +131,7 @@ pub fn verify<'s>(
         }
         names.insert(proc.name.text, proc.name);
         let mut checker = Checker {
+            proc,
             functions: &functions,
             budgets: &budgets,
             depth: 0,
@@ -314,7 +321,10 @@ impl<'s> Checker<'_, 's> {
         code.to_string()
     }
     fn fresh(&self, state: &State<'s>, name: Token<'s>) -> Result<()> {
-        if state.scalars.contains_key(name.text) || self.resources.contains_key(name.text) {
+        if state.scalars.contains_key(name.text)
+            || self.resources.contains_key(name.text)
+            || self.proc.aliases.contains_key(name.text)
+        {
             return Err(name.error("E11", "duplicate name or shadowing"));
         }
         Ok(())
@@ -351,8 +361,8 @@ impl<'s> Checker<'_, 's> {
         }
         for &(name, ty) in &proc.params {
             self.fresh(&state, name)?;
-            if proc.internal && ty.kind != Kind::Int {
-                return Err(name.error("E77", "internal functions require scalar parameters"));
+            if proc.internal && ty.kind != Kind::Int && ty.mode != Mode::Loan {
+                return Err(name.error("E77", "internal functions accept words and shared loans"));
             }
             if target == Target::Wasm32
                 && matches!(ty.kind, Kind::Signal | Kind::Slot | Kind::Receipt)
@@ -403,13 +413,18 @@ impl<'s> Checker<'_, 's> {
         }
         for effect in &proc.effects {
             let kind = match effect.at.text {
-                "read" => Kind::View,
+                "read" | "write" => Kind::View,
                 "acquire" => Kind::Signal,
                 "publish" => Kind::Slot,
                 "consume" => Kind::Receipt,
                 _ => unreachable!(),
             };
-            self.resource(effect.name, kind, false)?;
+            let ty = self.resource(effect.name, kind, false)?;
+            if effect.at.text == "write" && !ty.writable() {
+                return Err(effect
+                    .name
+                    .error("E98", "write requires own or edit memory"));
+            }
             if !self.effects.insert((effect.at.text, effect.name.text)) {
                 return Err(effect.at.error("E23", "duplicate effect"));
             }
@@ -594,6 +609,9 @@ impl<'s> Checker<'_, 's> {
                     hi: d.high,
                 }
             }
+            Expr::Reference(_) => {
+                return Err(at.error("E77", "&object is only valid for a loan parameter"));
+            }
             Expr::Call(args) => {
                 let f = *self.functions.get(at.text).ok_or_else(|| {
                     at.error(
@@ -610,6 +628,25 @@ impl<'s> Checker<'_, 's> {
                         .note(f.name, "declared here"));
                 }
                 for (id, (_, ty)) in args.iter().zip(&f.params) {
+                    if ty.mode == Mode::Loan {
+                        let arg = &self.nodes[*id];
+                        let Expr::Reference(name) = arg.kind else {
+                            return Err(arg.at.error("E77", "pass &object for a loan parameter"));
+                        };
+                        let key = state.rights.access(self.proc, name, "loan")?;
+                        if !self.resources.get(key.text).is_some_and(|s| {
+                            s.kind == Kind::View
+                                && (s.record, s.width, s.count) == (ty.record, ty.width, ty.count)
+                        }) {
+                            return Err(name.error("E77", "loan type or extent mismatch"));
+                        }
+                        if !self.effects.contains(&("read", key.text)) {
+                            return Err(
+                                name.error("E21", "passing a loan requires read permission")
+                            );
+                        }
+                        continue;
+                    }
                     self.typed(state, *id, Some(ty.width), ty.domain, depth + 1)?;
                 }
                 self.obligations |= !f.requires.is_empty();
@@ -621,7 +658,7 @@ impl<'s> Checker<'_, 's> {
                 }
                 self.function_range(f)
             }
-            Expr::Outcome(_) | Expr::Not(_) => {
+            Expr::Outcome(_) | Expr::Not(_) | Expr::Old(_) => {
                 return Err(at.error("E70", "postcondition operator in executable code"));
             }
             Expr::Literal(k) => {
@@ -659,6 +696,7 @@ impl<'s> Checker<'_, 's> {
                 Range { domain: None, ..x }
             }
             Expr::Member(index) => {
+                let at = state.rights.access(self.proc, at, "read")?;
                 let ty = self.resource(at, Kind::View, true)?;
                 if ty.kind == Kind::Receipt {
                     *state.observed.get_mut(at.text).expect("receipt") |= 1u64 << index;
@@ -675,6 +713,7 @@ impl<'s> Checker<'_, 's> {
                 .ok_or_else(|| at.error("E13", "unknown scalar or attempted resource copy"))?,
             Expr::Acquire(name) => Range::full(self.resource(*name, Kind::Signal, true)?.width),
             Expr::Index(index) => {
+                let at = state.rights.access(self.proc, at, "read")?;
                 let ty = self.resource(at, Kind::View, true)?;
                 let i = self.value(state, *index, None, depth + 1)?;
                 if i.domain.is_some() {
@@ -782,7 +821,36 @@ impl<'s> Checker<'_, 's> {
                 return Err(at.error("E34", "statement after terminal operation"));
             }
             match &stmt.kind {
+                Stmt::Move(source, dest) => {
+                    state
+                        .rights
+                        .change(self.proc, &self.resources, *source, Some(*dest), "move")?
+                }
+                Stmt::Drop(name) => {
+                    state
+                        .rights
+                        .change(self.proc, &self.resources, *name, None, "drop")?
+                }
+                Stmt::Store(name, index, value) => {
+                    let name = state.rights.access(self.proc, *name, "write")?;
+                    let ty = *self
+                        .resources
+                        .get(name.text)
+                        .filter(|ty| ty.writable() && self.effects.contains(&("write", name.text)))
+                        .ok_or_else(|| {
+                            name.error(
+                                "E98",
+                                "store requires exclusive memory and write permission",
+                            )
+                        })?;
+                    if *index >= u64::from(ty.count) {
+                        return Err(at.error("E24", "store outside object"));
+                    }
+                    let field = ty.element(self.records, *index);
+                    self.typed(&mut state, *value, Some(field.width), field.domain, 0)?;
+                }
                 Stmt::Scope {
+                    borrow,
                     index,
                     body,
                     discard,
@@ -791,10 +859,23 @@ impl<'s> Checker<'_, 's> {
                         self.fresh(&state, *key)?;
                     }
                     let old = (self.obligations, self.depth, self.work);
-                    let end = self.block(state.clone(), body, at, true)?;
+                    let mut child = state.clone();
+                    if let Some(binding) = borrow {
+                        child.rights.change(
+                            self.proc,
+                            &self.resources,
+                            binding.0,
+                            Some(binding.1),
+                            at.text,
+                        )?;
+                    }
+                    let end = self.block(child, body, at, true)?;
                     if *discard {
                         (self.obligations, self.depth, self.work) = old;
-                    } else if let Some(live) = end {
+                    } else if let Some(mut live) = end {
+                        if borrow.is_some() {
+                            live.rights.end();
+                        }
                         state.join(&[live], at, self)?;
                     } else {
                         done = true;
@@ -916,7 +997,8 @@ impl<'s> Checker<'_, 's> {
                     }
                 }
                 Stmt::Stage { slot, index, value } => {
-                    let ty = self.resource(*slot, Kind::Slot, false)?;
+                    let slot = state.rights.access(self.proc, *slot, "stage")?;
+                    let ty = self.resource(slot, Kind::Slot, false)?;
                     if *index >= u64::from(ty.count) {
                         return Err(at.error("E24", "field outside slot"));
                     }
@@ -932,6 +1014,7 @@ impl<'s> Checker<'_, 's> {
                     *state.pending.get_mut(slot.text).expect("slot") |= bit;
                 }
                 Stmt::Return(id) => {
+                    state.rights.complete(self.proc, at)?;
                     if !self.linear.is_empty() {
                         let mut err = at.error("E30", "live linear resource on return");
                         for &name in &self.linear {
@@ -944,11 +1027,12 @@ impl<'s> Checker<'_, 's> {
                     done = true;
                 }
                 Stmt::Finish { actions, result } => {
+                    state.rights.complete(self.proc, at)?;
                     if at.text == "finish" {
                         if self.linear.is_empty()
                             || actions
                                 .iter()
-                                .map(|(_, n)| n.text)
+                                .map(|(_, n)| self.proc.root(n.text))
                                 .ne(self.linear.iter().copied())
                         {
                             let mut err =
@@ -965,6 +1049,7 @@ impl<'s> Checker<'_, 's> {
                         return Err(at.error("E61", "finish [...] must resolve every resource"));
                     }
                     for &(op, slot) in actions {
+                        let slot = state.rights.access(self.proc, slot, "finish")?;
                         let kind = if matches!(op.text, "consume" | "retain") {
                             Kind::Receipt
                         } else {
@@ -974,6 +1059,10 @@ impl<'s> Checker<'_, 's> {
                     }
                     let r = self.typed(&mut state, *result, Some(self.result), self.returns, 0)?;
                     for &(op, slot) in actions {
+                        let slot = Token {
+                            text: self.proc.root(slot.text),
+                            ..slot
+                        };
                         let ty = self.resources[slot.text];
                         let code = self.success[slot.text];
                         if matches!(op.text, "publish" | "consume") {

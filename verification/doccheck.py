@@ -104,6 +104,13 @@ def check_guides():
     linked=compile_source(lib+'\n'+app)
     require([run(linked,'next_or_zero',[n])['result'] for n in (4095,4096)]==[4096,0],
             'call contract guide drift')
+    increment,=snippets('ownership.md','aid')
+    owner=compile_source(increment)
+    for n in (0,41,2**64-1):
+        trial=run(owner,'increment',[dict(key=9,count=n)])
+        require(trial['result']==int(n==2**64-1) and trial['objects']['c']==dict(key=9,count=min(n+1,2**64-1)),
+                'ownership example drift')
+    print('PASS module and ownership guides: two files, borrow, drop, snapshots and overflow')
     wire, pair = snippets('wire.md', 'aid')
     require(wire in (ROOT / 'examples/wire/msg_info.aid').read_text(encoding='utf-8'),
             'wire schema drift')

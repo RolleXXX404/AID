@@ -5,6 +5,7 @@ mod diagnostic;
 mod lexer;
 mod llvm;
 mod namespaces;
+mod ownership;
 mod parser;
 mod post;
 mod solver;

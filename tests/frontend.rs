@@ -594,3 +594,24 @@ fn distinct_module_names_and_private_implementation() {
     error(&source.replace("as plus", "as test"), "E87");
     error(&source.replace("b::inc(x)", "aidm_1_b_3_inc(x)"), "E89");
 }
+
+#[test]
+fn move_and_borrows_preserve_identity() {
+    let own = "record R{x:u32;}proc f(c:own R)->u32 uses[read(c),write(c)]{
+        let current=move c;edit current as w{w.x=w.x+%1;} drop current;return 0;}";
+    let text = compile(own, Target::Aarch64).unwrap().llvm_ir();
+    assert_eq!(text.matches("store i32").count(), 1);
+    error(&own.replace("drop current;", ""), "E96");
+    error(&own.replace("edit current", "edit c"), "E94");
+    error(&own.replace("w.x=w.x", "current.x=w.x"), "E95");
+    error(&own.replace("edit current", "loan current"), "E95");
+    error(
+        &own.replace("drop current;", "drop current;drop current;"),
+        "E94",
+    );
+    error(&own.replace("write(c)", ""), "E98");
+    error(
+        &own.replace("drop current;", "if current.x==0{drop current;}"),
+        "E97",
+    );
+}

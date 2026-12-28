@@ -8,6 +8,7 @@ use std::fmt::Write as _;
 
 #[derive(Clone, Default)]
 struct State<'s> {
+    memory: BTreeMap<(&'s str, u64), String>,
     mutable: BTreeMap<&'s str, u8>,
     on: String,
     names: BTreeMap<&'s str, String>,
@@ -44,10 +45,15 @@ pub struct Snapshot<'s> {
     pub query: String,
 }
 
+enum Argument {
+    Word(String),
+    Loan(Vec<String>),
+}
+
 struct Call<'s> {
     at: Token<'s>,
     path: String,
-    actual: Vec<String>,
+    actual: Vec<Argument>,
     result: String,
 }
 
@@ -60,7 +66,8 @@ struct Requirement<'s> {
 
 struct Proof<'a, 's> {
     pending: Vec<Call<'s>>,
-    arguments: BTreeMap<String, (usize, &'s str)>,
+    arguments: BTreeMap<String, (usize, String)>,
+    loans: BTreeMap<&'s str, (Type, Vec<String>)>,
     obligations: Vec<Requirement<'s>>,
     bindings: BTreeMap<&'s str, Symbol>,
     program: &'a Program<'s>,
@@ -189,10 +196,20 @@ impl<'a, 's> Proof<'a, 's> {
         self.variable(format!("m{p}_{idx}"), field, label)
     }
 
+    fn read_cell(&mut self, state: &State<'s>, name: &'s str, index: u64) -> String {
+        let root = self.proc.root(name);
+        state
+            .memory
+            .get(&(root, index))
+            .cloned()
+            .unwrap_or_else(|| self.cell(root, index))
+    }
+
     fn program_value(&mut self, state: &State<'s>, id: Id) -> String {
         let x = &self.program.exprs[id];
         let w = self.widths[id];
         let term = match &x.kind {
+            Expr::Reference(_) => unreachable!("reference outside call"),
             Expr::Choice(binding, tree) => {
                 let mut local = state.clone();
                 if let Some(b) = binding {
@@ -235,10 +252,19 @@ impl<'a, 's> Proof<'a, 's> {
                     .iter()
                     .find(|p| p.name.text == x.at.text)
                     .expect("checked function");
-                let actual = args
-                    .iter()
-                    .map(|&id| self.program_value(state, id))
-                    .collect();
+                let mut actual = Vec::new();
+                for (&id, (_, ty)) in args.iter().zip(&f.params) {
+                    actual.push(
+                        if let Expr::Reference(token) = self.program.exprs[id].kind {
+                            let cells = (0..ty.count)
+                                .map(|i| self.read_cell(state, token.text, u64::from(i)))
+                                .collect();
+                            Argument::Loan(cells)
+                        } else {
+                            Argument::Word(self.program_value(state, id))
+                        },
+                    );
+                }
                 let n = self.pending.len() + 1;
                 let result = self.variable(
                     format!("c{n}"),
@@ -256,7 +282,8 @@ impl<'a, 's> Proof<'a, 's> {
             Expr::Name => return state.names[x.at.text].clone(),
             Expr::Literal(v) | Expr::Constant(v, _) => return bv(*v, w),
             Expr::Code(inner) => return self.program_value(state, *inner),
-            Expr::Member(k) => return self.cell(x.at.text, *k),
+            Expr::Old(_) => unreachable!("old outside contract"),
+            Expr::Member(k) => return self.read_cell(state, x.at.text, *k),
             Expr::Acquire(name) => {
                 self.reads += 1;
                 return self.variable(
@@ -268,8 +295,8 @@ impl<'a, 's> Proof<'a, 's> {
             Expr::Index(index) => {
                 let sub = self.program_value(state, *index);
                 let mut value = bv(0, w);
-                for i in 0..self.params[x.at.text].1.count {
-                    let item = self.cell(x.at.text, i.into());
+                for i in 0..self.params[self.proc.root(x.at.text)].1.count {
+                    let item = self.read_cell(state, x.at.text, i.into());
                     value = format!(
                         "(ite (= {sub} {}) {item} {value})",
                         bv(i.into(), self.widths[*index])
@@ -310,12 +337,18 @@ impl<'a, 's> Proof<'a, 's> {
     fn walk(&mut self, mut state: State<'s>, body: &Block<'s>) -> Option<State<'s>> {
         for stmt in body {
             match &stmt.kind {
+                Stmt::Move(..) | Stmt::Drop(..) => {}
+                Stmt::Store(name, index, value) => {
+                    let v = self.program_value(&state, *value);
+                    state.memory.insert((self.proc.root(name.text), *index), v);
+                }
                 Stmt::Limit(..) => {}
                 Stmt::Scope { body, discard, .. } => {
                     if !discard {
                         let end = self.walk(state.clone(), body)?;
                         state.on = end.on;
                         state.staged = end.staged;
+                        state.memory = end.memory;
                         for key in state.mutable.keys() {
                             state.names.insert(key, end.names[key].clone());
                         }
@@ -339,7 +372,7 @@ impl<'a, 's> Proof<'a, 's> {
                 }
                 Stmt::Stage { slot, index, value } => {
                     let v = self.program_value(&state, *value);
-                    state.staged.insert((slot.text, *index), v);
+                    state.staged.insert((self.proc.root(slot.text), *index), v);
                 }
                 Stmt::Checked {
                     name,
@@ -380,12 +413,26 @@ impl<'a, 's> Proof<'a, 's> {
                         (Some(arm), None) | (None, Some(arm)) => {
                             state.on = arm.on;
                             state.staged = arm.staged;
+                            state.memory = arm.memory;
                             for key in state.mutable.keys() {
                                 state.names.insert(key, arm.names[key].clone());
                             }
                         }
                         (Some(a), Some(b)) => {
                             state.on = self.define(1, format!("(or {} {})", a.on, b.on));
+                            let cells: std::collections::BTreeSet<_> =
+                                a.memory.keys().chain(b.memory.keys()).copied().collect();
+                            for key in cells {
+                                let x = self.read_cell(&a, key.0, key.1);
+                                let y = self.read_cell(&b, key.0, key.1);
+                                let ty = self.params[key.0].1.element(&self.program.records, key.1);
+                                let v = if x == y {
+                                    x
+                                } else {
+                                    self.define(ty.width, format!("(ite {cond} {x} {y})"))
+                                };
+                                state.memory.insert(key, v);
+                            }
                             for (&key, &width) in &state.mutable {
                                 let (v, other) = (&a.names[key], &b.names[key]);
                                 let value = if v == other {
@@ -414,9 +461,10 @@ impl<'a, 's> Proof<'a, 's> {
                 Stmt::Return(id) | Stmt::Finish { result: id, .. } => {
                     let result = self.program_value(&state, *id);
                     let actions = match &stmt.kind {
-                        Stmt::Finish { actions, .. } => {
-                            actions.iter().map(|(op, r)| (op.text, r.text)).collect()
-                        }
+                        Stmt::Finish { actions, .. } => actions
+                            .iter()
+                            .map(|(op, r)| (op.text, self.proc.root(r.text)))
+                            .collect(),
                         _ => vec![],
                     };
                     self.exits.push(Exit {
@@ -447,12 +495,24 @@ impl<'a, 's> Proof<'a, 's> {
         self.define(1, expr)
     }
 
-    fn access(&mut self, at: Token<'s>, idx: u64) -> Result<Symbol> {
+    fn access(&mut self, at: Token<'s>, idx: u64, old: bool) -> Result<Symbol> {
         let name = at.text;
+        if let Some((ty, fields)) = self.loans.get(name) {
+            let raw = fields
+                .get(idx as usize)
+                .ok_or_else(|| at.error("E24", "invalid loan index"))?;
+            return Ok(Symbol::new(
+                raw.clone(),
+                ty.element(&self.program.records, idx),
+            ));
+        }
         let &(_, ty) = self
             .params
             .get(name)
             .ok_or_else(|| at.error("E70", "unknown row"))?;
+        if old && ty.kind != Kind::View {
+            return Err(at.error("E70", "old requires an object"));
+        }
         if !matches!(ty.kind, Kind::View | Kind::Receipt | Kind::Slot) {
             return Err(at.error("E70", "expected an input or output row"));
         }
@@ -485,6 +545,19 @@ impl<'a, 's> Proof<'a, 's> {
         {
             return Err(at.error("E21", "missing read effect in postcondition"));
         }
+        if ty.writable() && !old {
+            let mut raw = bv(0, field.width);
+            for i in (0..self.exits.len()).rev() {
+                let v = self.exits[i]
+                    .path
+                    .memory
+                    .get(&(name, idx))
+                    .cloned()
+                    .unwrap_or_else(|| self.cell(name, idx));
+                raw = format!("(ite {} {v} {raw})", self.exits[i].path.on);
+            }
+            return Ok(Symbol::new(self.define(field.width, raw), field));
+        }
         Ok(Symbol::new(self.cell(name, idx), field))
     }
 
@@ -496,6 +569,7 @@ impl<'a, 's> Proof<'a, 's> {
         }
         let next = depth + 1;
         let value = match &expr.kind {
+            Expr::Reference(_) => return Err(at.error("E70", "cannot borrow from a contract")),
             Expr::Is(inner, domain, negative) => {
                 let d = &self.program.domains[*domain];
                 let x = self.contract(*inner, Some(plain(d.width)), next)?;
@@ -603,7 +677,27 @@ impl<'a, 's> Proof<'a, 's> {
                 }
                 Symbol::new(self.outcome(op, operand.text), bool_ty())
             }
-            Expr::Member(idx) => self.access(at, *idx)?,
+            Expr::Old(id) => {
+                let inner = &self.program.exprs[*id];
+                let idx = match inner.kind {
+                    Expr::Member(idx) => idx,
+                    Expr::Index(i) => {
+                        let sub = &self.program.exprs[i];
+                        match sub.kind {
+                            Expr::Literal(k) => k,
+                            Expr::Constant(k, ty) if ty.domain.is_none() => k,
+                            _ => {
+                                return Err(sub
+                                    .at
+                                    .error("E70", "expected a constant record index"));
+                            }
+                        }
+                    }
+                    _ => return Err(at.error("E70", "old requires a memory cell")),
+                };
+                self.access(inner.at, idx, true)?
+            }
+            Expr::Member(idx) => self.access(at, *idx, false)?,
             Expr::Index(index) => {
                 let sub = &self.program.exprs[*index];
                 let idx = match sub.kind {
@@ -611,7 +705,7 @@ impl<'a, 's> Proof<'a, 's> {
                     Expr::Constant(k, ty) if ty.domain.is_none() => k,
                     _ => return Err(sub.at.error("E70", "expected a constant record index")),
                 };
-                self.access(at, idx)?
+                self.access(at, idx, false)?
             }
             Expr::Not(id) => {
                 let a = self.contract(*id, Some(bool_ty()), next)?;
@@ -734,11 +828,40 @@ impl<'a, 's> Proof<'a, 's> {
                 .iter()
                 .find(|p| p.name.text == call.at.text)
                 .expect("checked function");
-            for (i, ((token, ty), term)) in function.params.iter().zip(call.actual).enumerate() {
+            for (i, ((token, ty), argument)) in function.params.iter().zip(call.actual).enumerate()
+            {
+                let term = match argument {
+                    Argument::Word(term) => term,
+                    Argument::Loan(fields) => {
+                        if !function.requires.is_empty() {
+                            for (j, term) in fields.iter().enumerate() {
+                                let key = format!("arg{}_{i}_{j}", call_id + 1);
+                                let label = if let Some(r) = ty.record {
+                                    format!(
+                                        "{}.{}",
+                                        token.text, self.program.records[r].fields[j].name
+                                    )
+                                } else {
+                                    format!("{}[{j}]", token.text)
+                                };
+                                let field = ty.element(&self.program.records, j as u64);
+                                writeln!(
+                                    self.smt,
+                                    "(define-fun {key} () {} {term})",
+                                    sort(field.width)
+                                )
+                                .unwrap();
+                                self.arguments.insert(key, (call_id, label));
+                            }
+                        }
+                        self.loans.insert(token.text, (*ty, fields));
+                        continue;
+                    }
+                };
                 if !function.requires.is_empty() {
                     let key = format!("arg{}_{i}", call_id + 1);
                     writeln!(self.smt, "(define-fun {key} () {} {term})", sort(ty.width)).unwrap();
-                    self.arguments.insert(key, (call_id, token.text));
+                    self.arguments.insert(key, (call_id, token.text.to_owned()));
                 }
                 self.bindings.insert(token.text, Symbol::new(term, *ty));
             }
@@ -774,6 +897,7 @@ impl<'a, 's> Proof<'a, 's> {
                 .unwrap();
             }
             self.bindings.clear();
+            self.loans.clear();
         }
         Ok(())
     }
@@ -781,6 +905,7 @@ impl<'a, 's> Proof<'a, 's> {
     fn build(program: &'a Program<'s>, proc: &'a Procedure<'s>, widths: &'a [u8]) -> Result<Self> {
         let mut proof = Self {
             pending: Vec::new(),
+            loans: BTreeMap::new(),
             arguments: BTreeMap::new(),
             obligations: Vec::new(),
             bindings: BTreeMap::new(),

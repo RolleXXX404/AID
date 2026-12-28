@@ -21,7 +21,7 @@ def binding(text):
 
 
 def _declaration(name, ty):
-    if ty.record or ty.domain:
+    if ty.record or ty.domain or ty.mode:
         return f'{name.s}: {ty.text()}'
     scalar = f'u{ty.width}'
     if ty.kind == 'int':

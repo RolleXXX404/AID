@@ -65,3 +65,8 @@ E90 Reduce nesting or split a long expression into smaller bindings.
 E91 Check the representation, member name and allowed interval of this value class.
 E92 Cover every enum or error variant once, or add a final else arm. Keep result types consistent.
 E93 Test a raw unsigned word with is. Only immutable names can be smart cast, and addresses cannot be forged.
+E94 Use the current owner. A moved or dropped name and an expired borrow are unavailable.
+E95 End conflicting borrows first. A loan is shared for reading and an edit is exclusive.
+E96 Drop every owned memory object on each exit. Slots and receipts require their own terminal actions.
+E97 Continuing branches must agree on owners and borrows of every object.
+E98 A memory write requires exclusive access and a declared write effect.

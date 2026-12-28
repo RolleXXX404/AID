@@ -37,7 +37,7 @@ class Argument:
 
     @property
     def writable(self):
-        return self.role in ('row', 'tail', 'head')
+        return self.role in ('row', 'tail', 'head','own','edit')
 
     @property
     def atomic(self):
@@ -92,7 +92,7 @@ def arguments(proc: Procedure):
             yield Argument(key + cursor, name.s, cursor, 32)
             yield Argument(key + 'next', name.s, 'next', 32)
         else:
-            role = 'value' if ty.kind == 'int' else ty.kind
+            role = 'value' if ty.kind == 'int' else ty.mode or ty.kind
             yield Argument(key, name.s, role, ty.width, ty.size, ty.record, ty.domain)
 
 
@@ -114,6 +114,8 @@ def describe(module):
         params = []
         for token, ty in proc.params:
             item = dict(name=token.s, kind=ty.kind, width=ty.width)
+            if ty.mode:
+                item['access']=ty.mode
             if ty.record:
                 del item['width']
                 item['record'] = ty.record.name.s
@@ -210,6 +212,8 @@ def describe(module):
                        for s in module.package.symbols.values()]
         for item in [*data['procedures'], *data.get('functions',[])]:
             item['qualified']=module.source_name(item['symbol'])
+    if any(p.aliases or any(ty.mode for _,ty in p.params) for p in module.procs.values()):
+        data['version']=3
     return data
 
 
@@ -247,7 +251,11 @@ def annotations(proc):
             yield f'{name.s} is an address in {ty.domain.name.s} and grants no memory access'
         elif ty.domain:
             yield f'{name.s} must be a declared {ty.domain.name.s} code'
-        if ty.record and ty.kind == 'view':
+        if ty.writable:
+            yield f'{name.s} requires an initialized exclusive object disjoint from all other arguments'
+            if ty.mode=='own':
+                yield f'drop ends the right to {name.s} without freeing its backing storage'
+        elif ty.record and ty.kind == 'view':
             yield f'{name.s} requires one stable, initialized record'
         elif ty.record and ty.kind == 'slot':
             yield f'{name.s} requires one exclusive record and a separate atomic u32 tail'

@@ -18,11 +18,17 @@ class Ref:
 
 
 @dataclass(frozen=True)
+class LoanRef:
+    token:Token
+    resource:str
+
+
+@dataclass(frozen=True)
 class Compute:
     token: Token
     op: str
     result: Ref
-    args: tuple[Ref, ...]
+    args: tuple[Ref | LoanRef, ...]
     resource: str | None = None
     # (offset, length) of the field for bits, or one per pack argument.
     spans: tuple[tuple[int, int], ...] = ()
@@ -35,6 +41,25 @@ class Stage:
     slot: str
     index: int
     value: Ref
+    via: str | None = None
+
+
+@dataclass(frozen=True)
+class Store:
+    token:Token
+    resource:str
+    index:int
+    value:Ref
+    via:str
+
+
+@dataclass(frozen=True)
+class Change:
+    token:Token
+    op:str
+    source:str
+    name:str|None
+    resource:str
 
 
 @dataclass(frozen=True)
@@ -87,6 +112,7 @@ class Finish:
     result: Ref
     slot: str | None  # single-endpoint shorthand
     actions: tuple[tuple[str, str], ...] = ()
+    via: tuple[str,...] = ()
 
     def decisions(self):
         if self.op == 'finish':
@@ -97,7 +123,7 @@ class Finish:
 @dataclass(frozen=True)
 class Block:
     label: str
-    instructions: tuple[Phi | ScalarPhi | Compute | Stage, ...]
+    instructions: tuple[Phi | ScalarPhi | Compute | Stage | Store | Change, ...]
     end: Branch | Checked | Jump | Finish
 
 
@@ -112,6 +138,8 @@ def render(proc, graph: Graph) -> str:
         return 'bool' if width == 1 else f'u{width}'
 
     def value(ref):
+        if isinstance(ref,LoanRef):
+            return '&'+ref.token.s
         key = ref.key
         if type(key) is str:
             key = proc.params[int(key[1:])][0].s if key.startswith('p') else '%' + key
@@ -130,6 +158,11 @@ def render(proc, graph: Graph) -> str:
         return f'{name}.{ty.field(index)}' if ty.record else f'{name}[{index}]'
 
     def operation(inst):
+        if isinstance(inst,Change):
+            dest=f' as {inst.name}' if inst.name else ''
+            return f'{inst.op} {inst.source}{dest} (root {inst.resource})'
+        if isinstance(inst,Store):
+            return f'store {field(inst.resource,inst.index)} = {value(inst.value)}'
         if isinstance(inst,ScalarPhi):
             inputs=', '.join(f'{label}: {value(v)}' for label,v in inst.incoming)
             return f'{value(inst.result)} = phi {inst.name} ({inputs})'

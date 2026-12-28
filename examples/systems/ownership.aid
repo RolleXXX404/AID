@@ -1,0 +1,44 @@
+record Counter { key: u64; count: u64; }
+
+proc advance(counter: own Counter, tag: u64) -> u32
+    uses [read(counter), write(counter)]
+    ensures [
+        counter.key == old(counter.key),
+        result == 0 => counter.count == old(counter.count) + 1,
+        result != 0 => counter.count == old(counter.count),
+        old(counter.key) != tag => result == 1,
+        old(counter.key) == tag && old(counter.count) == 0xffff_ffff_ffff_ffff => result == 2,
+        old(counter.key) == tag && old(counter.count) < 0xffff_ffff_ffff_ffff => result == 0,
+    ] {
+    let owned = move counter;
+    guard owned.key == tag else { drop owned; return 1; }
+    let next = add_checked(owned.count, 1) else { drop owned; return 2; }
+    edit owned as target {
+        target.count = next;
+    }
+    drop owned;
+    return 0;
+}
+
+proc relay_counter(src: own receipt<Counter>, dst: own slot<Counter>) -> u32
+    uses [read(src), consume(src) on 0, publish(dst) on 0] ordered [dst, src]
+    ensures [published(dst) && consumed(src), dst.key == src.key, dst.count == src.count] {
+    let ticket = move src;
+    loan ticket as input {
+        edit dst as output {
+            stage output.key = input.key;
+            stage output.count = input.count;
+        }
+    }
+    finish [publish dst, consume ticket] -> 0;
+}
+
+proc update_row(row: edit view<u32,4>, enable: u32) -> u32 uses [read(row), write(row)]
+    ensures [enable == 0 => row[0] == old(row[0]),
+             enable != 0 => row[0] == old(row[0]) +% 1,
+             result == row[0]] {
+    if enable != 0 {
+        store row[0] = row[0] +% 1;
+    }
+    return row[0];
+}

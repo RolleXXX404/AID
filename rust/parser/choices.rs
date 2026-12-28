@@ -251,6 +251,7 @@ impl<'s> Parser<'s> {
             unreachable!()
         };
         Ok(Stmt::Scope {
+            borrow: None,
             index: None,
             body,
             discard: false,

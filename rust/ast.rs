@@ -16,6 +16,7 @@ pub enum Kind {
 
 #[derive(Clone, Copy, Debug)]
 pub struct Type {
+    pub mode: Mode,
     pub kind: Kind,
     pub width: u8,
     pub count: u8,
@@ -23,10 +24,23 @@ pub struct Type {
     pub record: Option<usize>,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Mode {
+    Plain,
+    Own,
+    Loan,
+    Edit,
+}
+
 impl Type {
+    pub fn writable(self) -> bool {
+        self.kind == Kind::View && matches!(self.mode, Mode::Own | Mode::Edit)
+    }
+
     pub fn scalar(width: u8, domain: Option<usize>) -> Self {
         Self {
             kind: Kind::Int,
+            mode: Mode::Plain,
             width,
             count: 1,
             domain,
@@ -91,6 +105,8 @@ pub struct Binding<'s> {
 }
 
 pub enum Expr<'s> {
+    Reference(Token<'s>),
+    Old(Id),
     Choice(Option<Box<Binding<'s>>>, Id),
     Select(Id, Id, Id),
     Join(bool, Id, Id),
@@ -126,6 +142,9 @@ pub struct Statement<'s> {
 }
 
 pub enum Stmt<'s> {
+    Move(Token<'s>, Token<'s>),
+    Drop(Token<'s>),
+    Store(Token<'s>, u64, Id),
     Let {
         mutable: bool,
         name: Token<'s>,
@@ -134,6 +153,7 @@ pub enum Stmt<'s> {
     },
     Assign(Token<'s>, Id),
     Scope {
+        borrow: Option<Box<(Token<'s>, Token<'s>)>>,
         index: Option<Token<'s>>,
         body: Block<'s>,
         discard: bool,
@@ -167,6 +187,7 @@ pub struct Effect<'s> {
 }
 
 pub struct Procedure<'s> {
+    pub aliases: BTreeMap<&'s str, &'s str>,
     pub internal: bool,
     pub requires: Vec<Id>,
     pub name: Token<'s>,
@@ -177,6 +198,12 @@ pub struct Procedure<'s> {
     pub effects: Vec<Effect<'s>>,
     pub order: Option<Vec<Token<'s>>>,
     pub body: Block<'s>,
+}
+
+impl<'s> Procedure<'s> {
+    pub fn root(&self, name: &'s str) -> &'s str {
+        self.aliases.get(name).copied().unwrap_or(name)
+    }
 }
 
 pub struct Program<'s> {

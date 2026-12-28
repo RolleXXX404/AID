@@ -11,6 +11,7 @@ from hashlib import sha256
 
 from flow import Branch, Checked, Compute, Finish, Jump, Phi, ScalarPhi, Stage
 import solver_bridge
+from flow import Store,LoanRef
 from syntax import AidError, Domain, Note, OUTCOMES
 
 OPERATORS = {
@@ -121,6 +122,8 @@ def render_clause(expr, proc, substitutions=None):
             return f'{n.t.s}[{show(args[0])}]'
         if op == 'outcome':
             return f'{n.t.s}({args[0].s})'
+        if op=='old':
+            return f'old({show(args[0])})'
         if op in ('is','!is'):
             return f'({show(args[0])} {op} {args[1].name.s})'
         if op=='wrap':
@@ -190,6 +193,7 @@ class Obligations:
         self.call_count = 0
         self.argument_keys = {}
         self.bindings = None
+        self.loan_args={}
         self.params = {name.s: (i, ty) for i, (name, ty) in enumerate(proc.params)}
         self.effects = {(op.s, n.s) for op, n, _ in proc.effects}
         self.lines = ['(set-logic QF_BV)', '(set-option :timeout 5000)']
@@ -242,7 +246,7 @@ class Obligations:
         self.flag(f'd{i}', value.valid)
         self.define(f'claim{i}', 1, both('(= coverage #x00000001)', f'(= d{i} #x00000001)', value.term))
 
-    def call(self, inst, on):
+    def call(self, inst, on,fields):
         # A previous function has been proved in isolation. Its public contract
         # is the only knowledge available at this call, even if LLVM inlines it.
         fn = self.functions[inst.resource]
@@ -251,11 +255,23 @@ class Obligations:
         self.bindings = {
             n.s: Value(self.ref(x), ty.width, ty.domain)
             for (n, ty), x in zip(fn.params, inst.args, strict=True)
+            if not isinstance(x,LoanRef)
         }
+        for (n,ty),x in zip(fn.params,inst.args,strict=True):
+            if isinstance(x,LoanRef):
+                cells=[fields[x.resource,i] if (x.resource,i) in fields else self.memory(x.resource,i)
+                       for i in range(ty.size)]
+                self.loan_args[n.s]=(ty,cells)
         self.bindings['result'] = Value(result, fn.result, fn.returns)
         if fn.requires:
             for i, (name, ty) in enumerate(fn.params):
                 key = f'arg{self.call_count}_{i}'
+                if name.s in self.loan_args:
+                    for j,term in enumerate(self.loan_args[name.s][1]):
+                        label=f'{name.s}.{ty.field(j)}' if ty.record else f'{name.s}[{j}]'
+                        self.argument_keys[f'{key}_{j}']=(self.call_count,label)
+                        self.define(f'{key}_{j}',ty.element(j).width,term)
+                    continue
                 self.argument_keys[key] = (self.call_count, name.s)
                 self.define(key, ty.width, self.bindings[name.s].term)
         conditions = [on]
@@ -269,6 +285,7 @@ class Obligations:
             v = self.expression(clause, (1, None))
             self.lines.append(f'(assert (=> {allowed} {both(v.valid, v.term)}))')
         self.bindings = None
+        self.loan_args.clear()
         return result
 
     def flag(self, name, test):
@@ -301,7 +318,7 @@ class Obligations:
     def ref(r):
         return r.key if type(r.key) is str else word(r.key, r.width)
 
-    def compute(self, inst):
+    def compute(self, inst,fields):
         op, name = inst.op, inst.resource
         values = [self.ref(a) for a in inst.args]
         w = inst.result.width
@@ -318,10 +335,12 @@ class Obligations:
             return self.input(f'a{self.reads}', self.params[name][1], f'acquire({name})#{self.reads}')
         if op in ('index', 'member'):
             (index,) = inst.args
+            def read(i):
+                return fields[name,i] if (name,i) in fields else self.memory(name,i)
             if type(index.key) is int:
-                return self.memory(name, index.key)
+                return read(index.key)
             choices = [
-                (f'(= {values[0]} {word(i, index.width)})', self.memory(name, i))
+                (f'(= {values[0]} {word(i, index.width)})', read(i))
                 for i in range(self.params[name][1].size)
             ]
             return choose(choices, word(0, w))
@@ -344,10 +363,21 @@ class Obligations:
             on = self.define('reach_' + block.label, 1, any_of(p for _, p, _ in incoming))
             guards = {pred: edge for pred, edge, _ in incoming}
             fields = incoming[0][2].copy()
+            if len(incoming)>1:
+                keys=set().union(*(row.keys() for _,_,row in incoming))
+                for name,i in sorted(keys):
+                    ty=self.params[name][1]
+                    if ty.writable:
+                        choices=[(path,row[name,i] if (name,i) in row else self.memory(name,i))
+                                 for _,path,row in incoming]
+                        w=ty.element(i).width
+                        fields[name,i]=self.share(choose(choices,word(0,w)),w)
             for inst in block.instructions:
                 if isinstance(inst, Compute):
-                    term = self.call(inst, on) if inst.op == 'call' else self.compute(inst)
+                    term = self.call(inst, on,fields) if inst.op == 'call' else self.compute(inst,fields)
                     self.define(inst.result.key, inst.result.width, term)
+                elif isinstance(inst,Store):
+                    fields[inst.resource,inst.index]=self.ref(inst.value)
                 elif isinstance(inst, Stage):
                     fields[inst.slot, inst.index] = self.ref(inst.value)
                 elif isinstance(inst,ScalarPhi):
@@ -386,11 +416,13 @@ class Obligations:
             self.cache[key] = self.share(guard, 1)
         return self.cache[key]
 
-    def access(self, expr):
+    def access(self, expr, *, old=False):
         name = expr.t.s
-        if name not in self.params:
+        if name not in self.params and name not in self.loan_args:
             expr.t.fail('E70', f'unknown resource {name}')
-        _, ty = self.params[name]
+        ty=self.loan_args[name][0] if name in self.loan_args else self.params[name][1]
+        if old and ty.kind!='view':
+            expr.t.fail('E70','old() requires a memory object')
         if ty.kind not in ('view', 'slot', 'receipt'):
             expr.t.fail('E70', 'expected a row or record')
         if expr.op == 'member':
@@ -406,6 +438,8 @@ class Obligations:
         if not 0 <= index < ty.size:
             expr.t.fail('E24', 'postcondition index outside row')
         element = ty.element(index)
+        if name in self.loan_args:
+            return Value(self.loan_args[name][1][index],element.width,element.domain)
         if ty.kind == 'slot':
             cases = [
                 (at, fields[name, index])
@@ -416,6 +450,11 @@ class Obligations:
             return Value(term, element.width, element.domain, self.outcome('publish', name))
         if ('read', name) not in self.effects:
             expr.t.fail('E21', f'missing effect read({name})')
+        if ty.writable and not old:
+            cases=[(path,row[name,index] if (name,index) in row else self.memory(name,index))
+                   for path,_,row in self.exits]
+            term=self.share(choose(cases,word(0,element.width)),element.width)
+            return Value(term,element.width,element.domain)
         return Value(self.memory(name, index), element.width, element.domain)
 
     def expression(self, expr, expected=None):
@@ -475,6 +514,8 @@ class Obligations:
             return Value(self.outcome(action, name), 1)
         if op in ('member', 'index'):
             return self.access(expr)
+        if op=='old':
+            return self.access(args[0],old=True)
         if op == '!':
             cond = self.expression(args[0], (1, None))
             return Value(f'(not {cond.term})', 1, valid=cond.valid)

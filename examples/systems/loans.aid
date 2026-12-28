@@ -1,0 +1,18 @@
+const CAPACITY: u32 = 4096;
+record Buffer { used: u32; flags: u32; }
+
+fn length(p: loan Buffer) -> u32 uses [read(p)]
+    requires [p.used <= CAPACITY]
+    ensures [result == p.used, result <= CAPACITY]
+    = p.used;
+
+proc append_one(buffer: edit Buffer) -> u32
+    uses [read(buffer), write(buffer)]
+    ensures [old(buffer.used) >= CAPACITY => result == 0 && buffer.used == old(buffer.used),
+             old(buffer.used) < CAPACITY => result == old(buffer.used) + 1 && buffer.used == result,
+             buffer.flags == old(buffer.flags)] {
+    guard buffer.used < CAPACITY else return 0;
+    let before = length(&buffer);
+    buffer.used = before + 1;
+    return length(&buffer);
+}

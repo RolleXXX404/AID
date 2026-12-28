@@ -393,6 +393,7 @@ impl<'s> Parser<'s> {
         let index = self.layouts[layout.text];
         let rec = &self.records[index];
         Ok(Type {
+            mode: Mode::Plain,
             kind,
             width: rec.alignment * 8,
             count: rec.fields.len() as u8,

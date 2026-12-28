@@ -1,6 +1,6 @@
 """Lexer and parser for AID Core 0.1 and declarative wire layouts."""
 from __future__ import annotations
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from itertools import tee
 import re
 
@@ -144,6 +144,11 @@ class Type:
     size: int = 1
     domain: Domain | None = None
     record: Record | None = None
+    mode: str | None = None
+
+    @property
+    def writable(self):
+        return self.kind=='view' and self.mode in ('own','edit')
 
     def element(self, index):
         return self.record.fields[index] if self.record else self
@@ -152,6 +157,8 @@ class Type:
         return self.record.fields[index].name.s if self.record else index
 
     def text(self):
+        if self.mode:
+            return self.mode+' '+replace(self,mode=None).text()
         if self.kind == 'int':
             return self.domain.name.s if self.domain else f'u{self.width}'
         if self.record:
@@ -197,6 +204,7 @@ class Procedure:
     internal: bool = False
     requires: tuple[Node, ...] = ()
     loops: tuple = ()
+    aliases: dict[str,str] = field(default_factory=dict)
 
     @property
     def symbol(self):
@@ -473,6 +481,15 @@ class Parser:
     def param(self):
         name = self.variable()
         self.take(':')
+        qualifier = self.take() if self.cur.s in ('own','loan','edit') else None
+        _,ty=self.param_type(name)
+        if qualifier:
+            if ty.kind!='view' and not (qualifier.s=='own' and ty.kind in ('slot','receipt')):
+                qualifier.fail('E94','expected a memory object or an owned linear endpoint')
+            ty=replace(ty,mode=qualifier.s)
+        return name,ty
+
+    def param_type(self,name):
         if self.cur.s not in ('view', 'slot', 'signal', 'receipt'):
             if self.cur.s in self.records:
                 rec = self.records[self.take().s]
@@ -511,7 +528,7 @@ class Parser:
 
     def effect(self):
         t = self.take()
-        if t.s not in ('read', 'publish', 'consume', 'acquire'):
+        if t.s not in ('read', 'write','publish', 'consume', 'acquire'):
             t.fail('E05', 'unknown effect')
         self.take('(')
         name = self.name()
@@ -600,6 +617,7 @@ class Parser:
             params = self.items(')', self.param)
             self.take('->')
             self.params = {param.s: ty for param, ty in params}
+            self.aliases={}
             result, self.returns = self.scalar()
             self.result = result
             effects = []
@@ -641,7 +659,7 @@ class Parser:
             else:
                 body = self.block()
             procs.append(Procedure(name,params,result,effects,body,order,
-                                   self.returns,tuple(posts),internal,tuple(pres),tuple(self.loops)))
+                                   self.returns,tuple(posts),internal,tuple(pres),tuple(self.loops),self.aliases))
         if not procs:
             self.cur.fail('E02', 'empty module')
         return procs
@@ -709,9 +727,29 @@ class Parser:
                 prefix.append(Node(token,'limit',(limit,stop)))
         return Node(token,'scope',(index,prefix+iterations,False))
 
+    def alias(self,source,dest):
+        root=self.aliases.get(source.s,source.s)
+        ty=self.params.get(root)
+        if not ty or ty.kind not in ('view','slot','receipt'):
+            source.fail('E94','expected an object, slot or receipt')
+        if dest.s in self.params and self.aliases.get(dest.s)!=root:
+            dest.fail('E11','resource binding shadows a different name')
+        self.aliases[dest.s]=root
+        self.params[dest.s]=ty
+
     def statement(self):
         t = self.take()
         op = t.s
+        if op in ('loan','edit') and IDENT.fullmatch(self.cur.s):
+            source=self.name()
+            self.take('as')
+            dest=self.variable()
+            self.alias(source,dest)
+            return Node(t,'borrow',(source,dest,self.block()))
+        if op=='drop' and IDENT.fullmatch(self.cur.s):
+            name=self.name()
+            self.take(';')
+            return Node(t,'drop',(name,))
         if op=='when' and self.cur.s in ('(','{'):
             from choices import choice
             return choice(self,t,False)
@@ -728,6 +766,14 @@ class Parser:
                 width, domain = self.scalar()
                 annotation = domain or width
             self.take('=')
+            if self.cur.s=='move':
+                move=self.take()
+                if op=='var' or annotation:
+                    name.fail('E94','a move takes a fresh unannotated binding')
+                source=self.name()
+                self.alias(source,name)
+                self.take(';')
+                return Node(move,'move',(source,name))
             if self.cur.s in CHECKED:
                 fn = self.take()
                 if op=='var':
@@ -752,8 +798,11 @@ class Parser:
                 self.take()
                 no=[self.statement()] if self.cur.s=='if' else self.block()
             return Node(t, op, (cond, yes, no))
-        elif op == 'stage':
-            slot = self.name()
+        elif op in ('stage','store') or (op in self.params and op!='finish' and self.cur.s in ('.','[')):
+            if op in ('stage','store'):
+                slot=self.name()
+            else:
+                slot,op=t,'store'
             if self.cur.s == '.':
                 i = self.member(slot)
             else:
@@ -826,7 +875,12 @@ class Parser:
         if prec is None:
             prec = -2 if self.in_post else 1
         t = self.cur
-        if t.s == '!' and self.in_post:
+        if t.s=='&':
+            if self.in_post:
+                t.fail('E70','contracts cannot create borrows')
+            self.take()
+            n=Node(t,'reference',(self.name(),))
+        elif t.s == '!' and self.in_post:
             self.take()
             n = Node(t, '!', (self.expr(8),))
         elif t.s == '(':
@@ -867,6 +921,13 @@ class Parser:
                 self.take()
                 n = Node(name, 'outcome', (self.name(),))
                 self.take(')')
+            elif self.in_post and name.s=='old' and self.cur.s=='(':
+                self.take()
+                arg=self.expr()
+                self.take(')')
+                if arg.op not in ('member','index'):
+                    name.fail('E70','old() expects a memory field or cell')
+                n=Node(name,'old',(arg,))
             elif name.s in ('code','raw') and self.cur.s == '(':
                 self.take()
                 n = Node(name, name.s, (self.expr(),))

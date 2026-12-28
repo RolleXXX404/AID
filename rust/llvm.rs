@@ -12,6 +12,7 @@ struct State<'s> {
 }
 
 struct Writer<'a, 's> {
+    proc: &'a Procedure<'s>,
     module: &'a Module<'s>,
     declarations: &'a mut BTreeSet<String>,
     resources: BTreeMap<&'s str, (usize, Type)>,
@@ -26,6 +27,7 @@ pub fn render(module: &Module<'_>, fuse_guards: bool) -> String {
     let mut bodies = Vec::new();
     for proc in &module.program.procs {
         let writer = Writer {
+            proc,
             module,
             declarations: &mut declarations,
             resources: BTreeMap::new(),
@@ -230,6 +232,8 @@ impl<'s> Writer<'_, 's> {
         let node = &self.module.program.exprs[id];
         let w = self.module.widths[id];
         match &node.kind {
+            Expr::Reference(_) => unreachable!("reference outside call"),
+            Expr::Old(_) => unreachable!("old in executable code"),
             Expr::Choice(binding, tree) => {
                 let mut local = state.clone();
                 if let Some(b) = binding {
@@ -270,6 +274,11 @@ impl<'s> Writer<'_, 's> {
                 let result = if rv && w == 32 { "signext " } else { "" };
                 let mut values = Vec::new();
                 for &arg in args {
+                    if let Expr::Reference(name) = self.module.program.exprs[arg].kind {
+                        let (p, _) = self.resources[self.proc.root(name.text)];
+                        values.push(format!("ptr %p{p}"));
+                        continue;
+                    }
                     let ty = self.module.widths[arg];
                     let ext = if rv && ty == 32 { " signext" } else { "" };
                     values.push(format!("i{ty}{ext} {}", self.value(state, arg)));
@@ -319,7 +328,7 @@ impl<'s> Writer<'_, 's> {
                 }
             }
             Expr::Member(index) => {
-                let (p, ty) = self.resources[node.at.text];
+                let (p, ty) = self.resources[self.proc.root(node.at.text)];
                 let layout = &self.module.program.records[ty.record.expect("checked record")];
                 let offset = layout.fields[*index as usize].offset;
                 let access = if ty.kind == Kind::Receipt {
@@ -338,7 +347,7 @@ impl<'s> Writer<'_, 's> {
                 ))
             }
             Expr::Index(index) => {
-                let (p, ty) = self.resources[node.at.text];
+                let (p, ty) = self.resources[self.proc.root(node.at.text)];
                 let access = if ty.kind == Kind::Receipt {
                     "volatile "
                 } else {
@@ -416,6 +425,22 @@ impl<'s> Writer<'_, 's> {
     fn block(&mut self, mut state: State<'s>, body: &[Statement<'s>]) -> Option<State<'s>> {
         for stmt in body {
             match &stmt.kind {
+                Stmt::Move(..) | Stmt::Drop(..) => {}
+                Stmt::Store(name, index, value) => {
+                    let (p, ty) = self.resources[self.proc.root(name.text)];
+                    let w = ty.element(&self.module.program.records, *index).width;
+                    let (unit, offset) = ty.record.map_or((w, *index as usize), |id| {
+                        (
+                            8,
+                            self.module.program.records[id].fields[*index as usize].offset,
+                        )
+                    });
+                    let v = self.value(&state, *value);
+                    let cell =
+                        self.fresh(format!("getelementptr i{unit}, ptr %p{p}, i32 {offset}"));
+                    self.lines
+                        .push(format!("  store i{w} {v}, ptr {cell}, align {}", w / 8));
+                }
                 Stmt::Limit(..) => {}
                 Stmt::Scope { body, discard, .. } => {
                     if !discard {
@@ -526,16 +551,16 @@ impl<'s> Writer<'_, 's> {
                 }
                 Stmt::Stage { slot, index, value } => {
                     let v = self.value(&state, *value);
-                    state.staged.insert((slot.text, *index), v);
+                    state.staged.insert((self.proc.root(slot.text), *index), v);
                 }
                 Stmt::Return(id) | Stmt::Finish { result: id, .. } => {
                     let v = self.value(&state, *id);
                     if let Stmt::Finish { actions, .. } = &stmt.kind {
                         for (op, slot) in actions {
                             if op.text == "publish" {
-                                self.publish(&state, slot.text);
+                                self.publish(&state, self.proc.root(slot.text));
                             } else if op.text == "consume" {
-                                let (p, _) = self.resources[slot.text];
+                                let (p, _) = self.resources[self.proc.root(slot.text)];
                                 self.lines.push(format!(
                                     "  store atomic i32 %p{p}next, ptr %p{p}head release, align 4"
                                 ));

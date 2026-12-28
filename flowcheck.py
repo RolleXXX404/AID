@@ -5,7 +5,10 @@ and must account for the exact value staged on each live edge.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass,field
+from ownership import Rights
+from flow import Change,Store,LoanRef
+from syntax import AidError
 import re
 
 from flow import Branch, Checked, Compute, Finish, Graph, Jump, Phi, ScalarPhi, Ref, Stage
@@ -47,6 +50,8 @@ def check_domain(domain, width):
 
 
 def check_layout(ty):
+    require(ty.mode is None or (ty.kind=='view' and ty.mode in ('own','loan','edit'))
+            or (ty.kind in ('slot','receipt') and ty.mode=='own'),'invalid access mode')
     check_domain(ty.domain, ty.width)
     if ty.domain:
         require(ty.kind == 'int' and ty.width == ty.domain.width, 'wrong parameter domain')
@@ -85,9 +90,10 @@ class Frame:
     scalars: dict[Ref, tuple[int, int]]
     fields: dict[tuple[str, int], Ref]
     observed: set[tuple[str, int]]
+    rights:Rights=field(default_factory=Rights)
 
     def fork(self):
-        return Frame(self.scalars.copy(), self.fields.copy(), self.observed.copy())
+        return Frame(self.scalars.copy(), self.fields.copy(), self.observed.copy(),self.rights.fork())
 
     def bounds(self, ref):
         require(isinstance(ref, Ref), 'scalar reference required')
@@ -187,7 +193,7 @@ class Verifier:
         for i, (name, ty) in enumerate(proc.params):
             require(name.s not in names and ty.width in INTEGERS, 'invalid parameter')
             check_layout(ty)
-            require(not proc.internal or ty.kind == 'int','invalid internal resource')
+            require(not proc.internal or ty.kind == 'int' or ty.mode=='loan','invalid internal resource')
             names.add(name.s)
             if ty.kind == 'int':
                 key = f'p{i}'
@@ -230,12 +236,15 @@ class Verifier:
             order = [t.s for t in proc.order]
             require(order and sorted(order) == sorted(self.linear), 'invalid resolution order')
             self.linear = order
-        kinds = {'read': {'view', 'receipt'}, 'acquire': {'signal'},
+        require(all(alias not in names and root in self.resources and self.resources[root].kind!='signal'
+                    for alias,root in proc.aliases.items()),'invalid resource alias')
+        kinds = {'read': {'view', 'receipt'}, 'acquire': {'signal'},'write':{'view'},
                  'publish': {'slot'}, 'consume': {'receipt'}}
         for effect, name, code in proc.effects:
             require(name.s in self.resources and self.resources[name.s].kind in kinds.get(effect.s, ()),
                     'effect does not match resource')
             key = effect.s, name.s
+            require(effect.s!='write' or self.resources[name.s].writable,'invalid write effect')
             require(key not in self.effects, 'duplicate effect')
             if effect.s in ('publish', 'consume'):
                 require(type(code) is int and 0 <= code < 1 << proc.result, 'invalid success code')
@@ -279,6 +288,8 @@ class Verifier:
                 'incompatible staged fields at join')
         common = set(first.scalars).intersection(*(f.scalars for f in frames[1:]))
         merged = Frame({}, {}, set.intersection(*(f.observed for f in frames)))
+        require(all(f.rights==first.rights for f in frames),'ownership mismatch at join')
+        merged.rights=first.rights.fork()
         for ref in common:
             merged.scalars[ref] = (min(f.bounds(ref)[0] for f in frames),
                                    max(f.bounds(ref)[1] for f in frames))
@@ -326,7 +337,7 @@ class Verifier:
     def operation(self, frame, inst: Compute):
         op, args, w = inst.op, inst.args, inst.result.width
         require(w in (1, 32, 64), 'invalid output type')
-        bounds = [frame.bounds(a) for a in args]
+        bounds = [frame.bounds(a) for a in args if op!='call' or not isinstance(a,LoanRef)]
         require(not inst.spans or op in ('bits', 'pack'), 'unexpected field information')
         if op in ('is','!is'):
             require(len(args)==1 and inst.tested and not inst.tested.address and args[0].domain is None
@@ -352,8 +363,18 @@ class Verifier:
             fn=self.functions.get(inst.resource)
             require(fn and fn.internal and fn.name.s==inst.resource and fn.name.s!=self.proc.name.s,
                     'invalid call target')
-            require(len(args)==len(fn.params) and all(ty.kind=='int' and (r.width,r.domain)==(ty.width,ty.domain)
-                    for r,(_,ty) in zip(args,fn.params,strict=True)), 'invalid call signature')
+            require(len(args)==len(fn.params),'invalid call signature')
+            for r,(_,ty) in zip(args,fn.params,strict=True):
+                if ty.kind=='int':
+                    require(isinstance(r,Ref) and (r.width,r.domain)==(ty.width,ty.domain),'invalid call signature')
+                else:
+                    require(ty.mode=='loan' and isinstance(r,LoanRef) and ('read',r.resource) in self.effects,
+                            'undeclared loan at call')
+                    require(frame.rights.check(self.proc,r.token,r.token.s,'loan')==r.resource,
+                            'invalid call borrow')
+                    actual=self.resources[r.resource]
+                    require(actual.kind=='view' and (actual.width,actual.size,actual.record)==(ty.width,ty.size,ty.record),
+                            'borrowed object type mismatch')
             require((w,inst.result.domain)==(fn.result,fn.returns), 'invalid call result')
             self.call_checks |= bool(fn.requires)
             return function_bounds(fn)
@@ -365,6 +386,8 @@ class Verifier:
             require(all(arg.domain is None for arg in args), 'nominal operand in integer operation')
         if op in ('acquire', 'index', 'member'):
             name = inst.resource
+            if op!='acquire':
+                require(frame.rights.check(self.proc,inst.token,inst.token.s,'read')==name,'invalid read alias')
             effect = 'acquire' if op == 'acquire' else 'read'
             require((effect, name) in self.effects, 'access without declared effect')
             ty = self.resources[name]
@@ -472,12 +495,13 @@ class Verifier:
             self.edge(end.success, frame)
         else:
             require(isinstance(end, Finish), 'missing terminator')
+            frame.rights.complete(self.proc,end.token)
             bounds = frame.bounds(end.result)
             require(end.result.width == self.proc.result, 'result width mismatch')
             require(end.result.domain == self.proc.returns, 'result domain mismatch')
             require(not end.actions or end.op == 'finish', 'unexpected attached decisions')
             if not self.linear:
-                require(end.op == 'return' and end.slot is None, 'resource exit without a linear endpoint')
+                require(end.op == 'return' and end.slot is None and not end.via, 'resource exit without a linear endpoint')
                 return
             if end.op == 'finish':
                 require(end.slot is None, 'ambiguous finish')
@@ -486,7 +510,10 @@ class Verifier:
                 raise InvalidGraph(f'wrong or missing {kind} on exit')
             actions = end.decisions()
             require([name for _, name in actions] == self.linear, 'missing, repeated or reordered endpoint')
-            for op, name in actions:
+            require(not end.via or len(end.via)==len(actions),'wrong endpoint provenance')
+            for i,(op, name) in enumerate(actions):
+                via=end.via[i] if end.via else name
+                require(frame.rights.check(self.proc,end.token,via,'finish')==name,'invalid endpoint alias')
                 ty = self.resources[name]
                 expected = {(name, i) for i in range(ty.size)}
                 if ty.kind == 'receipt':
@@ -515,7 +542,21 @@ class Verifier:
                 if isinstance(inst, Compute):
                     self.define(frame, inst.result, self.operation(frame, inst))
                     self.producers[inst.result] = inst
+                elif isinstance(inst,Change):
+                    root=frame.rights.change(self.proc,self.resources,inst.token,inst.op,inst.source,inst.name)
+                    require(root==inst.resource,'invalid ownership transition')
+                elif isinstance(inst,Store):
+                    require(frame.rights.check(self.proc,inst.token,inst.via,'write')==inst.resource,
+                            'invalid store alias')
+                    require(('write',inst.resource) in self.effects,'undeclared write')
+                    ty=self.resources[inst.resource]
+                    require(ty.writable and type(inst.index) is int and 0<=inst.index<ty.size,'invalid store')
+                    frame.bounds(inst.value)
+                    member=ty.element(inst.index)
+                    require((inst.value.width,inst.value.domain)==(member.width,member.domain),'store type mismatch')
                 elif isinstance(inst, Stage):
+                    require(frame.rights.check(self.proc,inst.token,inst.via or inst.slot,'stage')==inst.slot,
+                            'invalid stage alias')
                     require(inst.slot in self.linear and self.resources[inst.slot].kind == 'slot',
                             'wrong staged slot')
                     ty = self.resources[inst.slot]
@@ -555,6 +596,10 @@ def verify_graph(proc: Procedure, graph: Graph, target: str, functions=None):
         if proc.ensures or proc.requires or verifier.call_checks:
             from postcheck import Obligations
             return Obligations(proc, graph, functions).check()
+    except AidError as exc:
+        if exc.code in ('E94','E95','E96','E97'):
+            raise InvalidGraph(f'{proc.name.s}: {exc}') from exc
+        raise
     except InvalidGraph as exc:
         raise InvalidGraph(f'{proc.name.s}: {exc}') from exc
 

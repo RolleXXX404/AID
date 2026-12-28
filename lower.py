@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from abi import arguments, extension
+from flow import Store,Change,LoanRef
 from flow import Branch, Checked, Compute, Finish, Graph, Jump, Phi, ScalarPhi, Ref, Stage
 from flowcheck import verify_graph, call_budget
 from syntax import Procedure
@@ -64,7 +65,8 @@ class Emitter:
             def int_type(width,ret=False):
                 sign=bool(extension(width,self.target))
                 return ('signext ' if ret and sign else '')+f'i{width}'+(' signext' if sign and not ret else '')
-            actual=', '.join(f'{int_type(a.width)} {self.ref(a)}' for a in args)
+            actual=', '.join(f'ptr {self.resources[a.resource][1]}' if isinstance(a,LoanRef)
+                             else f'{int_type(a.width)} {self.ref(a)}' for a in args)
             return self.fresh(f'call {int_type(w,True)} @aid.fn.{inst.resource}({actual})')
         if op in ('bind', 'code', 'raw','limit','wrap','unbox'):
             return self.ref(args[0])
@@ -169,7 +171,15 @@ class Emitter:
                 key, value = extracts.pop(block.label)
                 self.values[key] = self.fresh(value)
             for inst in block.instructions:
-                if isinstance(inst, ScalarPhi):
+                if isinstance(inst,Change):
+                    continue
+                if isinstance(inst,Store):
+                    ty,ptr=self.resources[inst.resource]
+                    member=ty.element(inst.index)
+                    base,offset=(8,member.offset) if ty.record else (ty.width,inst.index)
+                    cell=self.fresh(f'getelementptr i{base}, ptr {ptr}, i32 {offset}')
+                    self.ins(f'store {self.typed(inst.value)}, ptr {cell}, align {member.width//8}')
+                elif isinstance(inst, ScalarPhi):
                     self.values[inst.result.key]=self.phi(inst)
                 elif isinstance(inst, Phi):
                     self.values[inst.result.key] = self.phi(inst)

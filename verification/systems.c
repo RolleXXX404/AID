@@ -45,6 +45,28 @@ static int check_span(uint64_t a, uint64_t b) {
 }
 
 int main(void) {
+    uint32_t sizes[]={0,1,4095,4096,4097,UINT32_MAX};
+    for(unsigned i=0;i<6;++i) {
+        uint32_t used=sizes[i];
+        Aid_Buffer buffer={used, 37};
+        CHECK(append_one(&buffer)==(used<4096 ? used+1u : 0u));
+        CHECK(buffer.used==used+(used<4096) && buffer.flags==37);
+    }
+    for (unsigned attempt=0;attempt<4;attempt++) {
+        uint64_t baseline=attempt>=2 ? UINT64_MAX : 41;
+        Aid_Counter object={7,baseline};
+        uint32_t status=advance(&object,attempt%2 ? 8 : 7);
+        CHECK(status==(attempt%2 ? 1u : baseline==UINT64_MAX ? 2u : 0u));
+        CHECK(object.key==7 && object.count==baseline+(status==0));
+        Aid_Counter out={90,91};
+        _Atomic uint32_t h=UINT32_MAX,t=21;
+        CHECK(relay_counter(&object,&h,0,&out,&t,22)==0);
+        CHECK(h==0 && t==22 && out.key==object.key && out.count==object.count);
+        uint32_t fields[4]={UINT32_MAX,22,33,44};
+        CHECK(update_row(fields,attempt)==(attempt ? 0u : UINT32_MAX));
+        CHECK(fields[0]==(attempt ? 0u : UINT32_MAX));
+        CHECK(fields[1]==22 && fields[2]==33 && fields[3]==44);
+    }
     for (uint32_t x=0;x<32;++x) {
         CHECK(ring_position(x,0)==(x<4 ? 8u+4*x : 0u));
         CHECK(ring_position(x,1)==(x<4 ? 64u+8*x : 0u));

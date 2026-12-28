@@ -55,6 +55,7 @@ impl<'s> Parser<'s> {
             let scope = Statement {
                 at,
                 kind: Stmt::Scope {
+                    borrow: None,
                     index: None,
                     body: block,
                     discard: count == 0,
@@ -91,6 +92,7 @@ impl<'s> Parser<'s> {
         }
         body.extend(iterations);
         Ok(Stmt::Scope {
+            borrow: None,
             index: Some(index),
             body,
             discard: false,

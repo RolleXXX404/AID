@@ -68,6 +68,7 @@ struct Parser<'s> {
     layouts: BTreeMap<&'s str, usize>,
     records: Vec<Record<'s>>,
     params: BTreeMap<&'s str, Type>,
+    aliases: BTreeMap<&'s str, &'s str>,
     result: Type,
     in_post: bool,
     in_pre: bool,
@@ -90,6 +91,7 @@ pub fn parse(mut lexer: Lexer<'_>) -> Result<Program<'_>> {
         layouts: BTreeMap::new(),
         records: Vec::new(),
         params: BTreeMap::new(),
+        aliases: BTreeMap::new(),
         result: Type::scalar(64, None),
         in_post: false,
         in_pre: false,
@@ -314,6 +316,7 @@ impl<'s> Parser<'s> {
             self.block(0)?
         };
         Ok(Procedure {
+            aliases: std::mem::take(&mut self.aliases),
             internal,
             requires,
             name,
@@ -330,6 +333,28 @@ impl<'s> Parser<'s> {
     fn parameter(&mut self) -> Result<(Token<'s>, Type)> {
         let name = self.variable()?;
         self.expect(":")?;
+        let at = self.current;
+        let mode = match at.text {
+            "own" => Mode::Own,
+            "loan" => Mode::Loan,
+            "edit" => Mode::Edit,
+            _ => Mode::Plain,
+        };
+        if mode != Mode::Plain {
+            self.take()?;
+        }
+        let (_, mut ty) = self.param_type(name)?;
+        if mode != Mode::Plain
+            && ty.kind != Kind::View
+            && !(mode == Mode::Own && matches!(ty.kind, Kind::Slot | Kind::Receipt))
+        {
+            return Err(at.error("E94", "expected an object or an owned linear endpoint"));
+        }
+        ty.mode = mode;
+        Ok((name, ty))
+    }
+
+    fn param_type(&mut self, name: Token<'s>) -> Result<(Token<'s>, Type)> {
         let kind = match self.current.text {
             "view" => Kind::View,
             "slot" => Kind::Slot,
@@ -362,6 +387,7 @@ impl<'s> Parser<'s> {
         Ok((
             name,
             Type {
+                mode: Mode::Plain,
                 kind,
                 width,
                 count,
@@ -373,7 +399,10 @@ impl<'s> Parser<'s> {
 
     fn effect(&mut self) -> Result<Effect<'s>> {
         let at = self.take()?;
-        if !matches!(at.text, "read" | "publish" | "acquire" | "consume") {
+        if !matches!(
+            at.text,
+            "read" | "write" | "publish" | "acquire" | "consume"
+        ) {
             return Err(at.error("E05", "unknown effect"));
         }
         self.expect("(")?;
@@ -410,12 +439,50 @@ impl<'s> Parser<'s> {
         self.block(depth)
     }
 
+    fn alias(&mut self, source: Token<'s>, dest: Token<'s>) -> Result<()> {
+        let root = self
+            .aliases
+            .get(source.text)
+            .copied()
+            .unwrap_or(source.text);
+        let ty = *self
+            .params
+            .get(root)
+            .filter(|ty| matches!(ty.kind, Kind::View | Kind::Slot | Kind::Receipt))
+            .ok_or_else(|| source.error("E94", "expected an object, slot or receipt"))?;
+        if self.params.contains_key(dest.text) && self.aliases.get(dest.text) != Some(&root) {
+            return Err(dest.error("E11", "resource binding shadows another name"));
+        }
+        self.aliases.insert(dest.text, root);
+        self.params.insert(dest.text, ty);
+        Ok(())
+    }
+
     fn statement(&mut self, depth: usize) -> Result<Statement<'s>> {
         if depth > MAX_DEPTH {
             return Err(self.current.error("E90", "block nesting limit exceeded"));
         }
         let mut at = self.take()?;
+        let next_identifier = self.current.text.as_bytes()[0].is_ascii_alphabetic()
+            || self.current.text.starts_with('_');
         let kind = match at.text {
+            "loan" | "edit" if next_identifier => {
+                let source = self.name()?;
+                self.expect("as")?;
+                let dest = self.variable()?;
+                self.alias(source, dest)?;
+                Stmt::Scope {
+                    borrow: Some(Box::new((source, dest))),
+                    index: None,
+                    body: self.block(depth)?,
+                    discard: false,
+                }
+            }
+            "drop" if next_identifier => {
+                let name = self.name()?;
+                self.expect(";")?;
+                Stmt::Drop(name)
+            }
             "when" if matches!(self.current.text, "(" | "{") => self.when_statement(at, depth)?,
             "for" => self.iterations(at, depth)?,
             "let" => {
@@ -431,7 +498,16 @@ impl<'s> Parser<'s> {
                     None
                 };
                 self.expect("=")?;
-                if matches!(
+                if self.current.text == "move" {
+                    at = self.take()?;
+                    if mutable || annotation.is_some() {
+                        return Err(name.error("E94", "a move needs a fresh unannotated binding"));
+                    }
+                    let source = self.name()?;
+                    self.alias(source, name)?;
+                    self.expect(";")?;
+                    Stmt::Move(source, name)
+                } else if matches!(
                     self.current.text,
                     "add_checked"
                         | "sub_checked"
@@ -489,8 +565,16 @@ impl<'s> Parser<'s> {
                 };
                 Stmt::If(condition, yes, no)
             }
-            "stage" => {
-                let slot = self.name()?;
+            _ if matches!(at.text, "stage" | "store")
+                || (at.text != "finish"
+                    && self.params.contains_key(at.text)
+                    && matches!(self.current.text, "." | "[")) =>
+            {
+                let slot = if matches!(at.text, "stage" | "store") {
+                    self.name()?
+                } else {
+                    at
+                };
                 let index = if self.current.text == "." {
                     self.member(slot)?
                 } else {
@@ -502,7 +586,11 @@ impl<'s> Parser<'s> {
                 self.expect("=")?;
                 let value = self.expr(1, 0)?;
                 self.expect(";")?;
-                Stmt::Stage { slot, index, value }
+                if at.text == "stage" {
+                    Stmt::Stage { slot, index, value }
+                } else {
+                    Stmt::Store(slot, index, value)
+                }
             }
             "publish" | "cancel" | "consume" | "retain" => {
                 let slot = self.name()?;
@@ -618,6 +706,14 @@ impl<'s> Parser<'s> {
         }
         let at = self.current;
         let mut left = match at.text {
+            "&" => {
+                if self.in_post {
+                    return Err(at.error("E70", "contracts cannot create borrows"));
+                }
+                self.take()?;
+                let name = self.name()?;
+                self.push(at, Expr::Reference(name))
+            }
             "!" if self.in_post => {
                 self.take()?;
                 let inner = self.expr(11, depth + 1)?;
@@ -683,6 +779,13 @@ impl<'s> Parser<'s> {
                     let operand = self.name()?;
                     self.expect(")")?;
                     self.push(name, Expr::Outcome(operand))
+                } else if self.in_post && name.text == "old" && self.accept("(")? {
+                    let id = self.expr(1, depth + 1)?;
+                    self.expect(")")?;
+                    if !matches!(self.exprs[id].kind, Expr::Member(_) | Expr::Index(_)) {
+                        return Err(name.error("E70", "old() expects a memory field or cell"));
+                    }
+                    self.push(name, Expr::Old(id))
                 } else if matches!(name.text, "code" | "raw") && self.accept("(")? {
                     let child = self.expr(1, depth + 1)?;
                     self.expect(")")?;
