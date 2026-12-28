@@ -47,6 +47,17 @@ def run(module, name, args):
             return env[n.t.s]
         if op == 'bits':
             return (expr(a[0]) >> a[1]) & ((1 << a[2]) - 1)
+        if op == 'field':
+            base, _, field = a
+            return (expr(base) >> field.start) & field.mask
+        if op == 'pack':
+            result = 0
+            for field, rhs in a[1]:
+                part = expr(rhs)
+                if not 0 <= part <= field.mask:
+                    raise AssertionError('unchecked wire field overflow')
+                result |= part << field.start
+            return result
         if op == 'index':
             i = expr(a[0])
             events.append(['read', n.t.s, i])

@@ -1,0 +1,41 @@
+// AID Core ABI v2, ipc::MsgInfo. Bit ranges are half-open.
+wire MsgInfo : u64 {
+    nr       :  0..16;
+    words    : 16..20;
+    caps     : 20..23;
+    extra_m1 : 23..31;
+    extended : 31..32;
+    label    : 32..64;
+}
+
+// Equivalent to examples/ipc.aid. Keep the reference module separate at link time.
+proc ipc_extra(x8: u64) -> u64 uses [] {
+    let words = MsgInfo.words(x8);
+    let caps  = MsgInfo.caps(x8);
+    guard caps <= 4 else { return 0xffff_ffff_ffff_ffff; }
+    guard words + caps <= 7 else { return 0xffff_ffff_ffff_ffff; }
+
+    let ext = MsgInfo.extra_m1(x8);
+    if MsgInfo.extended(x8) == 1 {
+        return ext + 1;
+    } else {
+        guard ext == 0 else { return 0xffff_ffff_ffff_ffff; }
+        return 0;
+    }
+}
+
+// Return a register value, or all ones for a malformed request.
+proc ipc_encode(nr: u64, label: u64, words: u64, caps: u64, extra: u64) -> u64 uses [] {
+    let invalid = 0xffff_ffff_ffff_ffff;
+    guard nr <= 0xffff else { return invalid; }
+    guard label <= 0xffff_ffff else { return invalid; }
+    guard words <= 7 else { return invalid; }
+    guard caps <= 4 else { return invalid; }
+    guard words + caps <= 7 else { return invalid; }
+    guard extra <= 256 else { return invalid; }
+    if extra == 0 {
+        return MsgInfo.pack(nr=nr, words=words, caps=caps, extra_m1=0, extended=0, label=label);
+    } else {
+        return MsgInfo.pack(nr=nr, words=words, caps=caps, extra_m1=extra-1, extended=1, label=label);
+    }
+}

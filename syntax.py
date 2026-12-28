@@ -1,4 +1,4 @@
-"""Lexer and parser for AID Language 0.1. No source text is evaluated as Python."""
+"""Lexer and parser for AID Core 0.1 and declarative wire layouts."""
 from __future__ import annotations
 from dataclasses import dataclass
 import re
@@ -34,6 +34,30 @@ class Type:
     size: int = 1
 
 
+@dataclass(frozen=True)
+class Field:
+    name: Token
+    start: int
+    end: int
+
+    @property
+    def mask(self):
+        return (1 << (self.end - self.start)) - 1
+
+
+@dataclass(frozen=True)
+class Wire:
+    name: Token
+    width: int
+    fields: tuple[Field, ...]
+
+    def field(self, token):
+        for field in self.fields:
+            if field.name.s == token.s and token.s != '_':
+                return field
+        token.fail('E44', f'unknown or reserved field {self.name.s}.{token.s}')
+
+
 @dataclass
 class Procedure:
     name: Token
@@ -47,7 +71,7 @@ OPS = {'==': 1, '!=': 1, '<': 1, '>': 1, '<=': 1, '>=': 1, '|': 2, '^': 3,
        '&': 4, '<<': 5, '>>': 5, '+': 6, '-': 6, '+%': 6, '-%': 6, '*': 7, '*%': 7}
 CHECKED = {'add_checked', 'sub_checked', 'mul_checked'}
 KEYS = set('proc uses on guard else if let return stage publish cancel view slot signal read acquire bits u32 u64'.split()) | CHECKED
-LEX = re.compile(r'[ \t\r\n]+|//[^\n]*|[A-Za-z_][A-Za-z_0-9]*|0x[0-9a-fA-F](?:_?[0-9a-fA-F])*|[0-9](?:_?[0-9])*|->|==|!=|<=|>=|<<|>>|[+*-]%|[][{}(),;:=<>+*&|^-]')
+LEX = re.compile(r'[ \t\r\n]+|//[^\n]*|[A-Za-z_][A-Za-z_0-9]*|0x[0-9a-fA-F](?:_?[0-9a-fA-F])*|[0-9](?:_?[0-9])*|->|==|!=|<=|>=|<<|>>|\.\.|[+*-]%|[][{}(),;.:=<>+*&|^-]')
 IDENT = re.compile('[a-zA-Z_][a-zA-Z_0-9]*')
 
 
@@ -85,6 +109,7 @@ class Parser:
     def __init__(self, src):
         self.stream = iter(lex(src))
         self.cur = next(self.stream)
+        self.wires = {}
 
     def take(self, expected=None):
         t = self.cur
@@ -145,11 +170,49 @@ class Parser:
         self.take(end)
         return res
 
+    def wire(self):
+        self.take('wire')
+        name = self.name()
+        if name.s in self.wires:
+            name.fail('E11', 'duplicate wire layout')
+        self.take(':')
+        width = self.width()
+        self.take('{')
+        fields, names, used = [], set(), 0
+        while self.cur.s != '}':
+            key = self.name()
+            if key.s == 'pack' or (key.s != '_' and key.s in names):
+                key.fail('E43', 'duplicate or reserved wire field name')
+            self.take(':')
+            start = number(self.take())
+            self.take('..')
+            end = number(self.take())
+            self.take(';')
+            if not 0 <= start < end <= width:
+                key.fail('E40', f'expected 0 <= start < end <= {width}, got {start}..{end}')
+            field = Field(key, start, end)
+            mask = field.mask << start
+            if mask & used:
+                key.fail('E41', f'overlapping bits in {name.s}: {mask & used:#x}')
+            used |= mask
+            fields.append(field)
+            names.add(key.s)
+        self.take('}')
+        missing = ((1 << width) - 1) ^ used
+        if missing:
+            name.fail('E42', f'unassigned bits in {name.s}: {missing:#x}, use _ for reserved bits')
+        self.wires[name.s] = Wire(name, width, tuple(fields))
+
     def module(self):
         procs = []
+        # "wire" is contextual, so existing variable and procedure names remain valid.
+        while self.cur.s == 'wire':
+            self.wire()
         while self.cur.s != '<eof>':
             self.take('proc')
             name = self.name()
+            if name.s in self.wires:
+                name.fail('E11', 'procedure conflicts with wire layout')
             self.take('(')
             params = self.items(')', self.param)
             self.take('->')
@@ -217,6 +280,36 @@ class Parser:
         self.take(';')
         return Node(t, op, args)
 
+    def wire_expr(self, layout):
+        wire = self.wires.get(layout.s)
+        if wire is None:
+            layout.fail('E44', f'unknown wire layout {layout.s}')
+        self.take('.')
+        op = self.name()
+        self.take('(')
+        if op.s != 'pack':
+            field = wire.field(op)
+            base = self.expr()
+            self.take(')')
+            return Node(op, 'field', (base, wire, field))
+
+        pending = {f.name.s for f in wire.fields if f.name.s != '_'}
+
+        def assignment():
+            key = self.name()
+            field = wire.field(key)
+            if key.s not in pending:
+                key.fail('E45', f'duplicate value for {layout.s}.{key.s}')
+            pending.remove(key.s)
+            self.take('=')
+            return field, self.expr()
+
+        # Keep source order even when arguments arrive in a different order than the fields.
+        values = self.items(')', assignment)
+        if pending:
+            op.fail('E45', f'missing values for {layout.s}: {", ".join(sorted(pending))}')
+        return Node(op, 'pack', (wire, tuple(values)))
+
     def expr(self, prec=1):
         t = self.cur
         if t.s == '(':
@@ -242,7 +335,9 @@ class Parser:
             self.take(')')
         else:
             name = self.name()
-            if self.cur.s == '[':
+            if self.cur.s == '.':
+                n = self.wire_expr(name)
+            elif self.cur.s == '[':
                 self.take()
                 n = Node(name, 'index', (self.expr(),))
                 self.take(']')

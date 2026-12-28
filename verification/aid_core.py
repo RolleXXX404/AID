@@ -22,6 +22,10 @@ from verification.native import native_target
 REVISION = '029271e23f08f4e0363bcae946bce5f2f9e3bf10'
 CONTRACTS = {
     'ipc': {'ipc_extra': (64, [('int', 64, 1)])},
+    'wire/msg_info': {
+        'ipc_extra': (64, [('int', 64, 1)]),
+        'ipc_encode': (64, [('int', 64, 1)] * 5),
+    },
     'ring': {
         'ring_bytes': (64, [('int', 64, 1)]),
         'post_signal': (32, [('slot', 64, 8)] + [('int', 64, 1)] * 3),
@@ -66,7 +70,7 @@ def build_object(work: Path, name: str, target: str, opt: int, *, mutant: bool =
     ir = example_ir(name, target, mutant=mutant)
     data = emit(ir, target, 'obj', opt)
     closed(data)
-    obj = work / f'{name}.o'
+    obj = work / (Path(name).name + '.o')
     obj.write_bytes(data)
     return obj
 
@@ -85,16 +89,24 @@ def compare_host(core: Path, work: Path):
     subprocess.run(['cargo', 'build', '--offline', '--locked', '--release', '-p', 'aid-abi'],
                    cwd=core, env=env, check=True, timeout=120)
     abi = core / 'target/release/libaid_abi.rlib'
-    binary = work / 'aid-compare'
+
+    def link(program, opt, *objects):
+        binary = work / program
+        subprocess.run(['rustc', '--edition=2024', HERE / 'core' / (program + '.rs'),
+                        '--extern', f'aid_abi={abi}', '-Cpanic=abort', f'-Copt-level={opt}',
+                        *(f'-Clink-arg={obj}' for obj in objects), '-o', binary],
+                       cwd=work, env=env, check=True, timeout=90)
+        return binary
+
     for opt, mutant in [(0, False), (2, False), (2, True)]:
         print(f'{target} Linux O{opt}' + (' (negative control)' if mutant else ''), flush=True)
         ipc = build_object(work, 'ipc', target, opt, mutant=mutant)
         ring = build_object(work, 'ring', target, opt)
-        subprocess.run(['rustc', '--edition=2024', HERE / 'core/host.rs', '--extern', f'aid_abi={abi}',
-                        '-Cpanic=abort', f'-Copt-level={opt}', f'-Clink-arg={ipc}',
-                        f'-Clink-arg={ring}', '-o', binary], cwd=work, env=env, check=True, timeout=90)
+        binary = link('host', opt, ipc, ring)
         if not mutant:
             subprocess.run([binary], check=True, cwd=work, timeout=60)
+            wire = build_object(work, 'wire/msg_info', target, opt)
+            subprocess.run([link('wire', opt, wire)], check=True, cwd=work, timeout=60)
             continue
         control = subprocess.run([binary], cwd=work, capture_output=True, text=True, timeout=60)
         expected = 'IPC mismatch x8=0x0000000000400000 Rust=0x0000000000000000 AID=0xffffffffffffffff'

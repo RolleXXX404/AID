@@ -1,7 +1,7 @@
 """Static checking and SSA lowering for the closed, acyclic Core 0.1 subset."""
 from __future__ import annotations
 from dataclasses import dataclass, replace
-from syntax import Parser, Procedure
+from syntax import Parser, Procedure, Wire
 
 
 @dataclass(frozen=True)
@@ -34,6 +34,7 @@ class Module:
     procs: dict[str, Procedure]
     widths: dict[int, int]
     ir: str
+    wires: dict[str, Wire]
 
 
 CMP = {'==': 'eq', '!=': 'ne', '<': 'ult', '>': 'ugt', '<=': 'ule', '>=': 'uge'}
@@ -171,15 +172,35 @@ class Lower:
             if t.s not in env.names:
                 t.fail('E13', 'unknown scalar or attempted resource copy')
             return env.names[t.s]
-        if op == 'bits':
-            base, start, length = args
-            x = self.value(env, base, expected)
+        if op in ('bits', 'field'):
+            if op == 'field':
+                base, wire, field = args
+                start, length = field.start, field.end - field.start
+                x = self.value(env, base, wire.width)
+            else:
+                base, start, length = args
+                x = self.value(env, base, expected)
             if x.w == 1 or not length or start + length > x.w:
                 t.fail('E14', 'field outside integer')
             shifted = self.fresh(f'lshr {x.typed}, {start}')
             mask = (1 << length) - 1
             r = self.fresh(f'and i{x.w} {shifted}, {mask}')
             return Value(r, x.w, 0, min(mask, x.hi >> start))
+        if op == 'pack':
+            wire, values = args
+            ref, lo, hi = None, 0, 0
+            for field, rhs in values:
+                v = self.value(env, rhs, wire.width)
+                if v.hi > field.mask:
+                    rhs.t.fail('E46', f'{wire.name.s}.{field.name.s} requires 0..{field.mask}, '
+                               f'got {v.lo}..{v.hi}')
+                start = field.start
+                part = self.fresh(f'shl {v.typed}, {start}') if start else v.ref
+                ref = part if ref is None else self.fresh(f'or i{wire.width} {ref}, {part}')
+                # Disjoint fields and a proven fit make the OR a sum without carries.
+                lo |= v.lo << start
+                hi |= v.hi << start
+            return Value(ref or '0', wire.width, lo, hi)
         if op == 'acquire':
             ty, ptr = self.resource(args[0], 'signal', 'acquire')
             return top(self.fresh(f'load atomic i{ty.width}, ptr {ptr} acquire, align {ty.width // 8}'), ty.width)
@@ -315,9 +336,10 @@ def compile_source(source: str, target: str = 'aarch64') -> Module:
     if target not in ('aarch64', 'riscv64', 'x86_64', 'wasm32'):
         raise ValueError(f'unknown target {target!r}')
     procs, decls, widths, body = {}, set(), {}, []
-    for p in Parser(source).module():
+    parser = Parser(source)
+    for p in parser.module():
         if p.name.s in procs:
             p.name.fail('E11', 'duplicate procedure')
         procs[p.name.s] = p
         body.append(Lower(p, widths, decls, target).function())
-    return Module(procs, widths, '\n\n'.join(sorted(decls) + body) + '\n')
+    return Module(procs, widths, '\n\n'.join(sorted(decls) + body) + '\n', parser.wires)

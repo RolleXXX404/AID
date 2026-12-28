@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Evaluate the frozen IPC module in Node against an enumerated legal set.
+"""Evaluate the frozen IPC decoder and the wire example in Node.
 
 This checks the IR → Wasm → runtime path; regenerate ipc.ll separately when
-changing the source. It only works for this relocation-free leaf function.
+changing the source. Only relocation-free examples can run without a linker.
 """
 from pathlib import Path
 import re
@@ -13,6 +13,7 @@ import sys
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 from aidllvm import emit
+from check import compile_source
 
 SCRIPT = r"""
 const bytes = require("node:fs").readFileSync(0);
@@ -23,7 +24,7 @@ for (const name of ["reloc.CODE", "reloc.DATA"]) {
     }
 }
 const memory = new WebAssembly.Memory({initial: 1});
-const {ipc_extra} = new WebAssembly.Instance(mod, {env: {__linear_memory: memory}}).exports;
+const {ipc_extra, ipc_encode} = new WebAssembly.Instance(mod, {env: {__linear_memory: memory}}).exports;
 
 // Build a set of legal encodings, independent of the decoder's bit extraction.
 // Each permitted cap count (0..4) permits respectively 8, 7, 6, 5 or 4 word counts.
@@ -54,19 +55,50 @@ console.log("PASS wasm32 O2 ipc_extra, bits 16..31: " + expected.length +
             " cases; invalid=" + invalid + ", short=" + short + ", extended=" + extended);
 """
 
+WIRE_SCRIPT = SCRIPT + r"""
+let encoded = 0;
+for (let ctl = 0; ctl < expected.length; ++ctl) {
+    if (expected[ctl] < 0) continue;
+    for (const [nr, label] of [[0n, 0n], [65535n, 0xffffffffn]]) {
+        const x8 = ipc_encode(nr, label, BigInt(ctl & 15), BigInt((ctl >> 4) & 7), BigInt(expected[ctl]));
+        const word = (label << 32n) | (BigInt(ctl) << 16n) | nr;
+        if (BigInt.asUintN(64, x8) !== word || ipc_extra(x8) !== BigInt(expected[ctl])) {
+            throw new Error("wire roundtrip failed, control=" + ctl);
+        }
+        ++encoded;
+    }
+}
+const invalidInputs = [
+    [65536n,0n,0n,0n,0n], [0n,1n<<32n,0n,0n,0n], [0n,0n,8n,0n,0n],
+    [0n,0n,0n,5n,0n], [0n,0n,4n,4n,0n], [0n,0n,0n,0n,257n],
+];
+for (const args of invalidInputs) {
+    if (ipc_encode(...args) !== -1n) throw new Error("accepted invalid wire inputs: " + args);
+}
+if (encoded !== 15420) throw new Error("incomplete wire corpus");
+console.log("PASS wasm32 O2 wire: " + encoded + " roundtrips, " + invalidInputs.length + " rejections");
+"""
+
+
+def exported(ir, *names):
+    for name in names:
+        pattern = rf"(?m)^(define i64 @{name}\([^)]*\)) \{{"
+        ir, count = re.subn(pattern, rf'\1 "wasm-export-name"="{name}" {{', ir)
+        if count != 1:
+            raise ValueError(f"Expected one definition of i64 @{name}")
+    return emit(ir, "wasm32", "obj", 2)
+
 
 def main():
     node = shutil.which("node")
     if not node:
         raise SystemExit("Install Node.js with WebAssembly i64/BigInt support.")
     ir = (HERE / "ipc.ll").read_text(encoding="utf-8")
-    pattern = r"(?m)^(define\s+i64\s+@ipc_extra\(i64\s+%[.\w]+\))\s*\{"
-    # Add an export attribute only. The instructions are unchanged.
-    ir, count = re.subn(pattern, r'\1 "wasm-export-name"="ipc_extra" {', ir)
-    if count != 1:
-        raise SystemExit("Expected one definition of i64 @ipc_extra(i64) in ipc.ll")
-    obj = emit(ir, "wasm32", "obj", 2)
+    obj = exported(ir, "ipc_extra")
     subprocess.run([node, "-e", SCRIPT], input=obj, check=True)
+    source = (HERE.parent / "examples/wire/msg_info.aid").read_text(encoding="utf-8")
+    wire = exported(compile_source(source, "wasm32").ir, "ipc_extra", "ipc_encode")
+    subprocess.run([node, "-e", WIRE_SCRIPT], input=wire, check=True)
 
 
 if __name__ == "__main__":
