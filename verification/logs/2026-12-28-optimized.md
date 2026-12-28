@@ -1,0 +1,779 @@
+# Прогон AID Language
+
+**Результат — успех, код 0.**
+
+- Начало 2026-12-28 16:48:51 UTC. Длительность 734.2 с.
+- Исходники `35818b48c754ec0869ed0385d577c76603cccf00`.
+- Хост Linux aarch64.
+- AID Core `029271e23f08f4e0363bcae946bce5f2f9e3bf10`.
+
+## Как повторить
+
+```bash
+python3 -B verify.py --rust --cross --qemu --uefi --live --specialized --aid-core ../aid-core
+```
+
+## Окружение
+
+| Инструмент | Версия |
+|---|---|
+| Python | 3.13.5 |
+| LLVM | 19.1.7 |
+| cc | cc (Debian 14.2.0-19) 14.2.0 |
+| nm | GNU nm (GNU Binutils for Debian) 2.44 |
+| node | v22.24.0 |
+| rustc | rustc 1.100.1 (20ddd0171 2026-11-25) |
+| cargo | cargo 1.100.1 (3acc79c0c 2026-11-05) |
+| clang-19 | Debian clang version 19.1.7 (3+b1) |
+| ld.lld | Debian LLD 19.1.7 (compatible with GNU linkers) |
+| wasm-ld | Debian LLD 19.1.7 |
+| qemu-riscv64 | qemu-riscv64 version 10.0.13 (Debian 1:10.0.13+ds-0+deb13u1) |
+| qemu-x86_64 | qemu-x86_64 version 10.0.13 (Debian 1:10.0.13+ds-0+deb13u1) |
+| qemu-aarch64 | qemu-aarch64 version 10.0.13 (Debian 1:10.0.13+ds-0+deb13u1) |
+| qemu-system-aarch64 | QEMU emulator version 10.0.13 (Debian 1:10.0.13+ds-0+deb13u1) |
+
+## Проверки
+
+- Запущено модульных тестов Python — 261.
+- Пройдено тестов Cargo — 19.
+- Сравнение Rust debug с Python на 82260 случаях. Совпало 6412 результатов IR и 75848 отказов с координатами.
+- Сравнение Rust release с Python на 82260 случаях. Совпало 6412 результатов IR и 75848 отказов с координатами.
+- Сравнение Rust release с Python на 96 случаях. Совпало 96 результатов IR и 0 отказов с координатами.
+- Сравнение Rust release с Python на 39447 случаях. Совпало 3280 результатов IR и 36167 отказов с координатами.
+- Запросов о расхождении с результатом UNSAT — 313. Обнаружено контрольных ошибок SAT — 12.
+
+## Подтверждённые загрузки EL0
+
+| Загрузка | Уровень | Гранула | vCPU | Сравнений IPC | Проверок init |
+|---|---|---|---:|---:|---:|
+| direct | A0 | 4K | 1 | 262144 | 604 |
+| direct | A0 | 4K | 2 | 262144 | 615 |
+| direct | A0 | 4K | 4 | 262144 | 620 |
+| direct | A0 | 4K | 8 | 262144 | 620 |
+| direct | A0 | 4K | 12 | 262144 | 620 |
+| UEFI/ACPI | A2 | 16K | 12 | 262144 | 593 |
+
+## Живые кольца AID Core
+
+| Загрузка | Уровень | vCPU | Заявки SQ | Ответы CQ | Пробуждения |
+|---|---|---:|---:|---:|---:|
+| direct | A0 | 1 | 5179 | 5179 | 2 |
+| direct | A0 | 2 | 5179 | 5179 | 15 |
+| direct | A0 | 4 | 5179 | 5179 | 20 |
+| direct | A0 | 8 | 5179 | 5179 | 6 |
+| direct | A0 | 12 | 5179 | 5179 | 22 |
+| UEFI/ACPI | A2 | 12 | 5179 | 5179 | 35 |
+
+После каждого запуска ядро подтвердило `rings=0`, `polls=0` и `user_leaked=0`.
+
+Для N = 8 зафиксировано 24774 вызовов выбора строки SQ и 24780 вызовов выбора строки CQ в специализированном режиме.
+
+## Вывод
+
+Пути проекта, клона ядра и временных каталогов сокращены.
+
+```text
+Linux aarch64 Python 3.13.5
+Checking LLVM library
+LLVM 19.1.7
+
+$ python3 -B aidc.py raw examples/ipc.aid -o <temp>/ipc.ll
+Fresh IR == verification/ipc.ll, sha256: ade7c4cbb6707486960f4abbda80af23f684c684bff134ca395fddc491718f74
+
+Running tests/ (no skips allowed)
+test_cli_json_does_not_load_llvm (test_abi.AbiTests.test_cli_json_does_not_load_llvm) ... ok
+test_contract_retains_full_u64 (test_abi.AbiTests.test_contract_retains_full_u64) ... ok
+test_expanded_slot_in_middle (test_abi.AbiTests.test_expanded_slot_in_middle) ... ok
+test_other_native_profiles (test_abi.AbiTests.test_other_native_profiles) ... ok
+test_pointer_qualifiers (test_abi.AbiTests.test_pointer_qualifiers) ... ok
+test_reject_c_conflict (test_abi.AbiTests.test_reject_c_conflict) ... ok
+test_rust_alias_keeps_link_name (test_abi.AbiTests.test_rust_alias_keeps_link_name) ... ok
+test_wire_ranges_and_wasm_pointer (test_abi.AbiTests.test_wire_ranges_and_wasm_pointer) ... ok
+test_zero_arguments (test_abi.AbiTests.test_zero_arguments) ... ok
+test_every_event_is_required (test_aid_core.GuestReports.test_every_event_is_required) ... ok
+test_inconsistent_granule_or_cpu (test_aid_core.GuestReports.test_inconsistent_granule_or_cpu) ... ok
+test_success (test_aid_core.GuestReports.test_success) ... ok
+test_uefi_requires_firmware_handoff_and_acpi (test_aid_core.GuestReports.test_uefi_requires_firmware_handoff_and_acpi) ... ok
+test_wrong_machine_or_timeout (test_aid_core.GuestReports.test_wrong_machine_or_timeout) ... ok
+test_wrong_order_or_duplicate (test_aid_core.GuestReports.test_wrong_order_or_duplicate) ... ok
+test_wrong_origin (test_aid_core.GuestReports.test_wrong_origin) ... ok
+test_boot_package (test_aid_core.IntegrationInputs.test_boot_package) ... ok
+test_incompatible_ffi_rejected (test_aid_core.IntegrationInputs.test_incompatible_ffi_rejected) ... ok
+test_known_instructions_and_negative_control (test_aid_core.IntegrationInputs.test_known_instructions_and_negative_control) ... ok
+test_overlay_requires_expected_source (test_aid_core.IntegrationInputs.test_overlay_requires_expected_source) ... ok
+test_wrong_target (test_aid_core.IntegrationInputs.test_wrong_target) ... ok
+test_nested_phi_is_valid_for_all_native_profiles (test_backend.JoinBackendTests.test_nested_phi_is_valid_for_all_native_profiles) ... ok
+test_no_spurious_phi_for_identical_values (test_backend.JoinBackendTests.test_no_spurious_phi_for_identical_values) ... ok
+test_scalar_join_for_wasm (test_backend.JoinBackendTests.test_scalar_join_for_wasm) ... ok
+test_atomic_lowering (test_backend.TestLLVMBackend.test_atomic_lowering) ... ok
+test_bad_arguments (test_backend.TestLLVMBackend.test_bad_arguments) ... ok
+test_invalid_ir (test_backend.TestLLVMBackend.test_invalid_ir) ... ok
+test_ir_and_objects (test_backend.TestLLVMBackend.test_ir_and_objects) ... ok
+test_native_pic (test_backend.TestLLVMBackend.test_native_pic) ... ok
+test_o2_constant_folding (test_backend.TestLLVMBackend.test_o2_constant_folding) ... ok
+test_pic_is_elf_only (test_backend.TestLLVMBackend.test_pic_is_elf_only) ... ok
+test_relocation_free_wasm_fixture (test_backend.TestLLVMBackend.test_relocation_free_wasm_fixture) ... ok
+test_wasm_atomic_rejected (test_backend.TestLLVMBackend.test_wasm_atomic_rejected) ... ok
+test_bad_sections_and_bad_instructions (test_build.BuildTests.test_bad_sections_and_bad_instructions) ... ok
+test_c_name_conflict_does_not_discard_elf (test_build.BuildTests.test_c_name_conflict_does_not_discard_elf) ... ok
+test_cli_preserves_input_bytes (test_build.BuildTests.test_cli_preserves_input_bytes) ... ok
+test_failed_checks_leave_no_partial_output (test_build.BuildTests.test_failed_checks_leave_no_partial_output) ... ok
+test_native_reports_match_checked_ir_and_actual_object (test_build.BuildTests.test_native_reports_match_checked_ir_and_actual_object) ... ok
+test_output_is_reproducible_in_other_directories (test_build.BuildTests.test_output_is_reproducible_in_other_directories) ... ok
+test_unknown_is_not_zero_stack (test_build.BuildTests.test_unknown_is_not_zero_stack) ... ok
+test_wasm_is_relocatable_and_not_a_native_audit (test_build.BuildTests.test_wasm_is_relocatable_and_not_a_native_audit) ... ok
+test_flow_filter (test_cli.CliTests.test_flow_filter) ... ok
+test_json_is_for_errors (test_cli.CliTests.test_json_is_for_errors) ... ok
+test_no_output_clobber_on_error (test_cli.CliTests.test_no_output_clobber_on_error) ... ok
+test_reject_source_alias (test_cli.CliTests.test_reject_source_alias) ... ok
+test_already_staged (test_cli.DiagnosticTests.test_already_staged) ... ok
+test_false_branch_and_reversed_comparison (test_cli.DiagnosticTests.test_false_branch_and_reversed_comparison) ... ok
+test_incomplete_block_after_let_points_to_opening_statement (test_cli.DiagnosticTests.test_incomplete_block_after_let_points_to_opening_statement) ... ok
+test_missing_token_at_eof (test_cli.DiagnosticTests.test_missing_token_at_eof) ... ok
+test_overflow_path (test_cli.DiagnosticTests.test_overflow_path) ... ok
+test_path_does_not_include_sibling (test_cli.DiagnosticTests.test_path_does_not_include_sibling) ... ok
+test_text_source_and_caret (test_cli.DiagnosticTests.test_text_source_and_caret) ... ok
+test_wrapping_loses_bound (test_cli.DiagnosticTests.test_wrapping_loses_bound) ... ok
+test_acquire_requires_effect (test_core.Negative.test_acquire_requires_effect) ... ok
+test_ambiguous_status (test_core.Negative.test_ambiguous_status) ... ok
+test_bad_index (test_core.Negative.test_bad_index) ... ok
+test_bad_status (test_core.Negative.test_bad_status) ... ok
+test_bool_guard (test_core.Negative.test_bool_guard) ... ok
+test_bool_return (test_core.Negative.test_bool_return) ... ok
+test_branch_leak (test_core.Negative.test_branch_leak) ... ok
+test_call (test_core.Negative.test_call) ... ok
+test_double_terminal (test_core.Negative.test_double_terminal) ... ok
+test_duplicate_fn (test_core.Negative.test_duplicate_fn) ... ok
+test_effect_on_scalar (test_core.Negative.test_effect_on_scalar) ... ok
+test_empty (test_core.Negative.test_empty) ... ok
+test_fake_success (test_core.Negative.test_fake_success) ... ok
+test_false_refinement (test_core.Negative.test_false_refinement) ... ok
+test_hidden_failure (test_core.Negative.test_hidden_failure) ... ok
+test_implicit_destruction (test_core.Negative.test_implicit_destruction) ... ok
+test_integer_as_bool (test_core.Negative.test_integer_as_bool) ... ok
+test_junk_character (test_core.Negative.test_junk_character) ... ok
+test_lost_branch (test_core.Negative.test_lost_branch) ... ok
+test_missing_contract (test_core.Negative.test_missing_contract) ... ok
+test_missing_end (test_core.Negative.test_missing_end) ... ok
+test_missing_field (test_core.Negative.test_missing_field) ... ok
+test_mix_widths (test_core.Negative.test_mix_widths) ... ok
+test_no_read_effect (test_core.Negative.test_no_read_effect) ... ok
+test_off_by_one (test_core.Negative.test_off_by_one) ... ok
+test_out_of_range (test_core.Negative.test_out_of_range) ... ok
+test_overflow (test_core.Negative.test_overflow) ... ok
+test_overflow_constant (test_core.Negative.test_overflow_constant) ... ok
+test_same_effects (test_core.Negative.test_same_effects) ... ok
+test_shadowing (test_core.Negative.test_shadowing) ... ok
+test_shift_const (test_core.Negative.test_shift_const) ... ok
+test_shift_input (test_core.Negative.test_shift_input) ... ok
+test_slot_as_view (test_core.Negative.test_slot_as_view) ... ok
+test_slot_copy (test_core.Negative.test_slot_copy) ... ok
+test_too_wide (test_core.Negative.test_too_wide) ... ok
+test_twice (test_core.Negative.test_twice) ... ok
+test_two_slots (test_core.Negative.test_two_slots) ... ok
+test_underflow (test_core.Negative.test_underflow) ... ok
+test_unknown_effect (test_core.Negative.test_unknown_effect) ... ok
+test_unknown_identifier (test_core.Negative.test_unknown_identifier) ... ok
+test_zero_width (test_core.Negative.test_zero_width) ... ok
+test_acquire (test_core.Positive.test_acquire) ... ok
+test_checked_ops (test_core.Positive.test_checked_ops) ... ok
+test_ipc_edges (test_core.Positive.test_ipc_edges) ... ok
+test_ipc_frozen_ir (test_core.Positive.test_ipc_frozen_ir) ... ok
+test_other_edge (test_core.Positive.test_other_edge) ... ok
+test_precedence_and_wrap (test_core.Positive.test_precedence_and_wrap) ... ok
+test_read (test_core.Positive.test_read) ... ok
+test_reject_bad_model_inputs (test_core.Positive.test_reject_bad_model_inputs) ... ok
+test_ring_bytes (test_core.Positive.test_ring_bytes) ... ok
+test_shift_range (test_core.Positive.test_shift_range) ... ok
+test_stage_and_cancel (test_core.Positive.test_stage_and_cancel) ... ok
+test_status_not_zero (test_core.Positive.test_status_not_zero) ... ok
+test_cancel_after_acquire (test_core.Profiles.test_cancel_after_acquire) ... ok
+test_context (test_core.Profiles.test_context) ... ok
+test_reserved_symbol (test_core.Profiles.test_reserved_symbol) ... ok
+test_wasm_check (test_core.Profiles.test_wasm_check) ... ok
+test_artifacts_match_every_standalone_emitter (test_emit_bundle.SharedBackendTests.test_artifacts_match_every_standalone_emitter) ... ok
+test_clone_failure_does_not_publish_partial_artifacts (test_emit_bundle.SharedBackendTests.test_clone_failure_does_not_publish_partial_artifacts) ... ok
+test_llvm_rejects_bad_inputs_before_clone (test_emit_bundle.SharedBackendTests.test_llvm_rejects_bad_inputs_before_clone) ... ok
+test_optimize_once_and_verify_before_emission (test_emit_bundle.SharedBackendTests.test_optimize_once_and_verify_before_emission) ... ok
+test_parallel_consumers_and_pic (test_emit_bundle.SharedBackendTests.test_parallel_consumers_and_pic) ... ok
+test_wasm_does_not_change_native_dispatch_or_add_relocations (test_emit_bundle.SharedBackendTests.test_wasm_does_not_change_native_dispatch_or_add_relocations) ... ok
+test_cancel_code (test_flow.FlowTests.test_cancel_code) ... ok
+test_check_does_not_render_ir (test_flow.FlowTests.test_check_does_not_render_ir) ... ok
+test_checked_value_not_on_failure_edge (test_flow.FlowTests.test_checked_value_not_on_failure_edge) ... ok
+test_cycle_or_join (test_flow.FlowTests.test_cycle_or_join) ... ok
+test_index_guard_recomputed (test_flow.FlowTests.test_index_guard_recomputed) ... ok
+test_live_slot_return (test_flow.FlowTests.test_live_slot_return) ... ok
+test_lost_field (test_flow.FlowTests.test_lost_field) ... ok
+test_missing_effect_and_wasm (test_flow.FlowTests.test_missing_effect_and_wasm) ... ok
+test_no_definition_twice (test_flow.FlowTests.test_no_definition_twice) ... ok
+test_orphan_or_duplicate_block (test_flow.FlowTests.test_orphan_or_duplicate_block) ... ok
+test_pack_width_and_overlap (test_flow.FlowTests.test_pack_width_and_overlap) ... ok
+test_publish_code (test_flow.FlowTests.test_publish_code) ... ok
+test_repeated_field (test_flow.FlowTests.test_repeated_field) ... ok
+test_reverify_before_lowering (test_flow.FlowTests.test_reverify_before_lowering) ... ok
+test_shift_range_recomputed (test_flow.FlowTests.test_shift_range_recomputed) ... ok
+test_unproven_arithmetic_after_swapped_edges (test_flow.FlowTests.test_unproven_arithmetic_after_swapped_edges) ... ok
+test_all_supported_limits (test_fusion.GuardTests.test_all_supported_limits) ... ok
+test_cannot_optimize_an_invalid_source (test_fusion.GuardTests.test_cannot_optimize_an_invalid_source) ... ok
+test_graph_contraction_and_reference (test_fusion.GuardTests.test_graph_contraction_and_reference) ... ok
+test_linear_exits_cannot_be_folded (test_fusion.GuardTests.test_linear_exits_cannot_be_folded) ... ok
+test_trailing_acquire_is_still_conditional (test_fusion.GuardTests.test_trailing_acquire_is_still_conditional) ... ok
+test_unmatched_and_effectful_guards_are_preserved (test_fusion.GuardTests.test_unmatched_and_effectful_guards_are_preserved) ... ok
+test_invalid_fused_type_or_bound (test_fusion.GuardValidationTests.test_invalid_fused_type_or_bound) ... ok
+test_typed_but_changed_failure_or_continuation_is_rejected (test_fusion.GuardValidationTests.test_typed_but_changed_failure_or_continuation_is_rejected) ... ok
+test_typed_but_changed_limit_is_rejected (test_fusion.GuardValidationTests.test_typed_but_changed_limit_is_rejected) ... ok
+test_fixed_offset_and_single_acquire_are_both_checked (test_guard_machine.MachineTests.test_fixed_offset_and_single_acquire_are_both_checked) ... ok
+test_malformed_machine_access (test_guard_machine.MachineTests.test_malformed_machine_access) ... ok
+test_semantic_mask_and_carry_mutations (test_guard_machine.MachineTests.test_semantic_mask_and_carry_mutations) ... ok
+test_session_and_report_use_selected_guard_mode (test_guard_machine.MachineTests.test_session_and_report_use_selected_guard_mode) ... ok
+test_signature_and_load_predicate (test_guard_machine.MachineTests.test_signature_and_load_predicate) ... ok
+test_batch_jsonl (test_incremental.ReuseTests.test_batch_jsonl) ... ok
+test_cli_batch_matches_individual_object (test_incremental.ReuseTests.test_cli_batch_matches_individual_object) ... ok
+test_edit_regenerate_and_revert (test_incremental.ReuseTests.test_edit_regenerate_and_revert) ... ok
+test_invalid_flags_do_not_alias_hits (test_incremental.ReuseTests.test_invalid_flags_do_not_alias_hits) ... ok
+test_lru_pressure_and_clear (test_incremental.ReuseTests.test_lru_pressure_and_clear) ... ok
+test_no_cache_commit_on_error_and_closed_audit_every_time (test_incremental.ReuseTests.test_no_cache_commit_on_error_and_closed_audit_every_time) ... ok
+test_no_reuse_across_target_opt_or_relocation (test_incremental.ReuseTests.test_no_reuse_across_target_opt_or_relocation) ... ok
+test_no_skipped_source_checks_or_stale_objects (test_incremental.ReuseTests.test_no_skipped_source_checks_or_stale_objects) ... ok
+test_parallel_requests (test_incremental.ReuseTests.test_parallel_requests) ... ok
+test_branch_local_scalar_cannot_escape_through_rewritten_graph (test_joins.GraphJoinTests.test_branch_local_scalar_cannot_escape_through_rewritten_graph) ... ok
+test_field_masks_and_jumps_recomputed (test_joins.GraphJoinTests.test_field_masks_and_jumps_recomputed) ... ok
+test_malformed_phi (test_joins.GraphJoinTests.test_malformed_phi) ... ok
+test_missing_repeated_or_misplaced_phi (test_joins.GraphJoinTests.test_missing_repeated_or_misplaced_phi) ... ok
+test_shift_range_not_taken_from_one_arm (test_joins.GraphJoinTests.test_shift_range_not_taken_from_one_arm) ... ok
+test_both_terminal_reject_following_code (test_joins.JoinTests.test_both_terminal_reject_following_code) ... ok
+test_branch_local_names_expire (test_joins.JoinTests.test_branch_local_names_expire) ... ok
+test_checked_success_has_its_own_predecessor (test_joins.JoinTests.test_checked_success_has_its_own_predecessor) ... ok
+test_diamond_and_release (test_joins.JoinTests.test_diamond_and_release) ... ok
+test_duplicate_after_join_and_incomplete_publish (test_joins.JoinTests.test_duplicate_after_join_and_incomplete_publish) ... ok
+test_early_publish_and_cancel_do_not_rejoin (test_joins.JoinTests.test_early_publish_and_cancel_do_not_rejoin) ... ok
+test_nested_diamonds_keep_lexical_state (test_joins.JoinTests.test_nested_diamonds_keep_lexical_state) ... ok
+test_no_guard_or_checked_failure_fallthrough (test_joins.JoinTests.test_no_guard_or_checked_failure_fallthrough) ... ok
+test_notify_example (test_joins.JoinTests.test_notify_example) ... ok
+test_ranges_join_by_hull_and_keep_the_only_live_edge (test_joins.JoinTests.test_ranges_join_by_hull_and_keep_the_only_live_edge) ... ok
+test_sequential_joins_do_not_duplicate_reads_or_lose_fields (test_joins.JoinTests.test_sequential_joins_do_not_duplicate_reads_or_lose_fields) ... ok
+test_slot_identity_and_mask_must_agree_even_before_cancel (test_joins.JoinTests.test_slot_identity_and_mask_must_agree_even_before_cancel) ... ok
+test_exact_trace_shapes (test_linear_ir.LinearIRTests.test_exact_trace_shapes) ... ok
+test_original_pair (test_linear_ir.LinearIRTests.test_original_pair) ... ok
+test_phi_uses_predecessor_labels_not_textual_order (test_linear_ir.LinearIRTests.test_phi_uses_predecessor_labels_not_textual_order) ... ok
+test_reject_wrong_edges_or_instructions (test_linear_ir.LinearIRTests.test_reject_wrong_edges_or_instructions) ... ok
+test_reject_wrong_receipt_access (test_linear_ir.LinearIRTests.test_reject_wrong_receipt_access) ... ok
+test_well_typed_semantic_errors_have_witnesses (test_linear_ir.LinearIRTests.test_well_typed_semantic_errors_have_witnesses) ... ok
+test_adapter_refuses_to_edit_a_git_checkout (test_live.LiveBuildTests.test_adapter_refuses_to_edit_a_git_checkout) ... ok
+test_fixed_functions_are_separate_and_checked (test_live.LiveBuildTests.test_fixed_functions_are_separate_and_checked) ... ok
+test_guest_has_only_client_functions (test_live.LiveBuildTests.test_guest_has_only_client_functions) ... ok
+test_cleanup_required (test_live.LiveReportTests.test_cleanup_required) ... ok
+test_each_event_is_required (test_live.LiveReportTests.test_each_event_is_required) ... ok
+test_require_exact_fixed_abi_marker_before_the_eight_entry_result (test_live.LiveReportTests.test_require_exact_fixed_abi_marker_before_the_eight_entry_result) ... ok
+test_seeded_and_zero_origin_runs_are_distinct (test_live.LiveReportTests.test_seeded_and_zero_origin_runs_are_distinct) ... ok
+test_short_stream_or_bad_accounting (test_live.LiveReportTests.test_short_stream_or_bad_accounting) ... ok
+test_summary (test_live.LiveReportTests.test_summary) ... ok
+test_wrong_origin_reordered_duplicate_or_guest_failure (test_live.LiveReportTests.test_wrong_origin_reordered_duplicate_or_guest_failure) ... ok
+test_only_exact_guest_failure_counts_as_control (test_live.NegativeLiveTests.test_only_exact_guest_failure_counts_as_control) ... ok
+test_difference_and_borrow_are_separate_sorts (test_proof.ProofTranslation.test_difference_and_borrow_are_separate_sorts) ... ok
+test_no_access_to_sibling_definitions (test_proof.ProofTranslation.test_no_access_to_sibling_definitions) ... ok
+test_no_silent_assumption_about_other_widths (test_proof.ProofTranslation.test_no_silent_assumption_about_other_widths) ... ok
+test_packing_requires_constant_in_range_shifts (test_proof.ProofTranslation.test_packing_requires_constant_in_range_shifts) ... ok
+test_pointer_is_only_a_load_source (test_proof.ProofTranslation.test_pointer_is_only_a_load_source) ... ok
+test_strict_decoder (test_proof.ProofTranslation.test_strict_decoder) ... ok
+test_bad_mode_must_cancel (test_publication.NotifyPublicationTests.test_bad_mode_must_cancel) ... ok
+test_joined_notify_machine_paths (test_publication.NotifyPublicationTests.test_joined_notify_machine_paths) ... ok
+test_wait_must_clear_mask (test_publication.NotifyPublicationTests.test_wait_must_clear_mask) ... ok
+test_cq_source_must_be_disjoint_and_complete (test_publication.PublicationTests.test_cq_source_must_be_disjoint_and_complete) ... ok
+test_early_release_or_non_atomic_store (test_publication.PublicationTests.test_early_release_or_non_atomic_store) ... ok
+test_reject_unknown_branch_and_extra_code (test_publication.PublicationTests.test_reject_unknown_branch_and_extra_code) ... ok
+test_stack_and_all_paths (test_publication.PublicationTests.test_stack_and_all_paths) ... ok
+test_stack_spill_and_return (test_publication.PublicationTests.test_stack_spill_and_return) ... ok
+test_store_before_guard_would_touch_cancelled_row (test_publication.PublicationTests.test_store_before_guard_would_touch_cancelled_row) ... ok
+test_transient_store_on_cancel (test_publication.PublicationTests.test_transient_store_on_cancel) ... ok
+test_wrong_ticket_and_wrong_value (test_publication.PublicationTests.test_wrong_ticket_and_wrong_value) ... ok
+test_no_head_release_on_mismatch (test_publication.ReceiptPublicationTests.test_no_head_release_on_mismatch) ... ok
+test_sixteen_equality_patterns (test_publication.ReceiptPublicationTests.test_sixteen_equality_patterns) ... ok
+test_wrong_expected_word_and_wrong_head (test_publication.ReceiptPublicationTests.test_wrong_expected_word_and_wrong_head) ... ok
+test_all_capacities_and_wrap (test_queue.QueueTests.test_all_capacities_and_wrap) ... ok
+test_completion_publication_order (test_queue.QueueTests.test_completion_publication_order) ... ok
+test_distance_is_not_an_unbounded_reservation (test_queue.QueueTests.test_distance_is_not_an_unbounded_reservation) ... ok
+test_invalid_capacity_never_reads_head (test_queue.QueueTests.test_invalid_capacity_never_reads_head) ... ok
+test_removed_completion_field (test_queue.QueueTests.test_removed_completion_field) ... ok
+test_wakeup_only_observes_low_bit (test_queue.QueueTests.test_wakeup_only_observes_low_bit) ... ok
+test_negative_controls (test_queue.WakeupOrderTests.test_negative_controls) ... ok
+test_ordered (test_queue.WakeupOrderTests.test_ordered) ... ok
+test_abi (test_receipt.ReceiptTests.test_abi) ... ok
+test_contextual_identifiers (test_receipt.ReceiptTests.test_contextual_identifiers) ... ok
+test_exact_cqe_or_retain_without_advancing (test_receipt.ReceiptTests.test_exact_cqe_or_retain_without_advancing) ... ok
+test_graph_rechecks_receipt_independently (test_receipt.ReceiptTests.test_graph_rechecks_receipt_independently) ... ok
+test_index_must_name_one_word_to_count (test_receipt.ReceiptTests.test_index_must_name_one_word_to_count) ... ok
+test_intersection_on_live_edges (test_receipt.ReceiptTests.test_intersection_on_live_edges) ... ok
+test_linear_exits_and_permissions (test_receipt.ReceiptTests.test_linear_exits_and_permissions) ... ok
+test_model_rejects_bad_snapshots (test_receipt.ReceiptTests.test_model_rejects_bad_snapshots) ... ok
+test_retained_arm_excluded_from_required_reads (test_receipt.ReceiptTests.test_retained_arm_excluded_from_required_reads) ... ok
+test_capture_handles_failure_and_preserves_old_file (test_report.ReportTests.test_capture_handles_failure_and_preserves_old_file) ... ok
+test_failure_after_ir (test_report.ReportTests.test_failure_after_ir) ... ok
+test_includes_both_fusion_limit_series (test_report.ReportTests.test_includes_both_fusion_limit_series) ... ok
+test_known_paths_are_shortened (test_report.ReportTests.test_known_paths_are_shortened) ... ok
+test_live_totals_come_from_clean_guest_checks (test_report.ReportTests.test_live_totals_come_from_clean_guest_checks) ... ok
+test_missing_git_does_not_assume_an_unversioned_directory (test_report.ReportTests.test_missing_git_does_not_assume_an_unversioned_directory) ... ok
+test_summary_is_based_on_recorded_events (test_report.ReportTests.test_summary_is_based_on_recorded_events) ... ok
+test_untrusted_output_stays_in_code_block (test_report.ReportTests.test_untrusted_output_stays_in_code_block) ... ok
+test_all_reviews_are_accounted_for (test_reviewed.ReviewTests.test_all_reviews_are_accounted_for) ... ok
+test_drift_in_each_artifact_and_in_audit_is_rejected (test_reviewed.ReviewTests.test_drift_in_each_artifact_and_in_audit_is_rejected) ... ok
+test_even_a_comment_changes_the_review_without_changing_machine_code (test_reviewed.ReviewTests.test_even_a_comment_changes_the_review_without_changing_machine_code) ... ok
+test_flags_and_mutation_do_not_leave_a_bundle (test_reviewed.ReviewTests.test_flags_and_mutation_do_not_leave_a_bundle) ... ok
+test_rejected_object_cannot_replace_previous_file (test_reviewed.ReviewTests.test_rejected_object_cannot_replace_previous_file) ... ok
+test_checkout_is_refused_before_any_source_change (test_rollover.RolloverTests.test_checkout_is_refused_before_any_source_change) ... ok
+test_drift_during_run_is_detected_and_restored (test_rollover.RolloverTests.test_drift_during_run_is_detected_and_restored) ... ok
+test_failed_boot_restores_both_files (test_rollover.RolloverTests.test_failed_boot_restores_both_files) ... ok
+test_only_initialization_and_client_opt_in_are_inserted (test_rollover.RolloverTests.test_only_initialization_and_client_opt_in_are_inserted) ... ok
+test_wrong_version_and_duplicate_markers_fail_closed (test_rollover.RolloverTests.test_wrong_version_and_duplicate_markers_fail_closed) ... ok
+test_bindings_and_limits (test_specialize.SpecializationTests.test_bindings_and_limits) ... ok
+test_cannot_mask_an_invalid_source_or_collide (test_specialize.SpecializationTests.test_cannot_mask_an_invalid_source_or_collide) ... ok
+test_cli_writes_new_source_only (test_specialize.SpecializationTests.test_cli_writes_new_source_only) ... ok
+test_every_capacity_and_arithmetic_edge (test_specialize.SpecializationTests.test_every_capacity_and_arithmetic_edge) ... ok
+test_linear_arguments_stay_live (test_specialize.SpecializationTests.test_linear_arguments_stay_live) ... ok
+test_name_and_effects_are_preserved (test_specialize.SpecializationTests.test_name_and_effects_are_preserved) ... ok
+test_reject_edited_body_or_binding (test_specialize.SpecializationTests.test_reject_edited_body_or_binding) ... ok
+test_checked_field_bounds (test_wire.WireTests.test_checked_field_bounds) ... ok
+test_contextual_wire (test_wire.WireTests.test_contextual_wire) ... ok
+test_exact_concept_example (test_wire.WireTests.test_exact_concept_example) ... ok
+test_full_width_and_repeated_reserved (test_wire.WireTests.test_full_width_and_repeated_reserved) ... ok
+test_invalid_access_and_pack (test_wire.WireTests.test_invalid_access_and_pack) ... ok
+test_invalid_layouts (test_wire.WireTests.test_invalid_layouts) ... ok
+test_out_of_range_parameters (test_wire.WireTests.test_out_of_range_parameters) ... ok
+test_reference_roundtrip (test_wire.WireTests.test_reference_roundtrip) ... ok
+test_reserved_zeroes_refine_bound (test_wire.WireTests.test_reserved_zeroes_refine_bound) ... ok
+test_source_order_and_reserved_bits (test_wire.WireTests.test_source_order_and_reserved_bits) ... ok
+
+----------------------------------------------------------------------
+Ran 261 tests in 48.352s
+
+OK
+
+$ python3 -B verification/protocol.py
+PASS bounded slot language: 8190 traces, 22 accepted (6 publish, 16 cancel), 8168 rejected
+PASS branching slots: 25725 programs, 225 accepted, 25500 rejected, 450 paths executed
+PASS CFG joins: 27783 programs, 329 accepted, 27454 rejected, 658 paths executed, 26 phi values
+PASS receipt joins: 11664 programs, 2951 accepted, 8713 rejected, 5902 paths executed
+
+$ python3 -B verification/rust_frontend.py
+   Compiling aidc v0.1.0 (<project>)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 13.12s
+     Running unittests rust/lib.rs (target/debug/build/aidc/e2f885d531fa03b6/out/aidc-e2f885d531fa03b6)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running unittests rust/main.rs (target/debug/build/aidc/b71ba3c77a3de4e6/out/aidc_rs-b71ba3c77a3de4e6)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/frontend.rs (target/debug/build/aidc/41408acfa8960ac6/out/frontend-41408acfa8960ac6)
+
+running 19 tests
+test all_64_fields_are_required ... ok
+test evaluation_order_survives_wire_packing ... ok
+test fuse_only_three_matching_guards ... ok
+test every_limit_in_both_word_sizes ... ok
+test join_intersects_read_sets_and_excludes_retained_arm ... ok
+test nested_and_checked_joins_have_real_predecessors ... ok
+test joins_keep_only_dominating_names_and_live_ranges ... ok
+test joins_merge_values_without_merging_slot_identity ... ok
+test ipc_and_wire_use_the_frozen_decoder ... ok
+test lexical_positions_and_literal_limits ... ok
+test nested_input_limits_are_diagnostics ... ok
+test no_write_before_cancel_and_release_last ... ok
+test ordinary_bounds_handle_min_and_max ... ok
+test rv64_uses_signed_extension_for_calls_only ... ok
+test only_fully_observed_receipts_can_be_consumed ... ok
+test slots_and_signals_are_not_wasm_values ... ok
+test wire_rejects_bad_layout_and_truncation ... ok
+test wrong_resource_paths ... ok
+test cli_preserves_existing_files_on_failure ... ok
+
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+
+   Doc-tests aidc
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.23s
+   Compiling aidc v0.1.0 (<project>)
+    Finished `release` profile [optimized] target(s) in 8.68s
+PASS bounded slot language: 8190 traces, 22 accepted (6 publish, 16 cancel), 8168 rejected
+PASS branching slots: 25725 programs, 225 accepted, 25500 rejected, 450 paths executed
+PASS CFG joins: 27783 programs, 329 accepted, 27454 rejected, 658 paths executed, 26 phi values
+PASS receipt joins: 11664 programs, 2951 accepted, 8713 rejected, 5902 paths executed
+PASS debug: 82260 cases, 6412 identical IR, 75848 identical codes and positions (34 error codes)
+PASS release: 82260 cases, 6412 identical IR, 75848 identical codes and positions (34 error codes)
+PASS Rust CLI: frozen IPC IR
+
+$ python3 -B verification/proof.py <temp>/ipc.ll
+Z3 4.13.3.0
+ipc_extra mismatch: UNSAT (all 2^64 defined inputs)
+mutant caps < 4: SAT x8=0x00000000ffc00000 actual=0xffffffffffffffff expected=0x0000000000000100
+
+$ python3 -B verification/contracts.py --rust
+Z3 4.13.3.0
+PASS wire decoder mismatch: UNSAT (1 x u64)
+PASS wire encoder mismatch: UNSAT (5 x u64)
+PASS decode(encode(fields)) mismatch: UNSAT (5 x u64)
+PASS encode(valid header fields) mismatch: UNSAT (1 x u64)
+PASS mutant ipc_encode (extra < 256): SAT nr=0x000000000000006d label=0x00000000624452d3 data_words=0x0000000000000001 cap_count=0x0000000000000004 extra_words=0x0000000000000100 actual=0xffffffffffffffff expected=0x624452d3ffc1006d
+PASS ipc_encode: counterexample replayed on both source programs
+PASS sq_offset mismatch: UNSAT (2 x u32)
+PASS sq_space mismatch: UNSAT (3 x u32)
+PASS cq_offset mismatch: UNSAT (2 x u32)
+PASS cq_space mismatch: UNSAT (3 x u32)
+PASS mutant cq_space (sub_checked(n, used)): SAT head=0xfc75e6c5 tail=0xfc75e808 entries=0x00000100 actual=0x00000000 expected=0x000000bd
+PASS cq_space: counterexample replayed on both source programs
+PASS need_wakeup mismatch: UNSAT (1 x u32)
+PASS distance mismatch: UNSAT (2 x u32)
+PASS mutant distance (let t = acquire(tail); if t < head { return 0; } else { return t -% head; }): SAT tail=0x00000001 head=0xfffffff7 actual=0x00000000 expected=0x0000000a
+PASS distance: counterexample replayed on both source programs
+
+$ python3 -B verification/fusion.py --rust
+PASS all 32 limits in u32: 64 UNSAT results, both IR variants
+PASS all 64 limits in u64: 128 UNSAT results, both IR variants
+PASS release: 96 cases, 96 identical IR, 0 identical codes and positions (0 error codes)
+PASS ring_bytes result before/after mismatch: UNSAT (aarch64)
+PASS ring_bytes result contract mismatch: UNSAT (aarch64)
+PASS cq_offset result before/after mismatch: UNSAT (aarch64)
+PASS cq_space result before/after mismatch: UNSAT (aarch64)
+PASS cq_space acquire presence before/after mismatch: UNSAT (aarch64)
+PASS cq_space acquire presence contract mismatch: UNSAT (aarch64)
+PASS sq_offset result before/after mismatch: UNSAT (aarch64)
+PASS sq_space result before/after mismatch: UNSAT (aarch64)
+PASS sq_space acquire presence before/after mismatch: UNSAT (aarch64)
+PASS sq_space acquire presence contract mismatch: UNSAT (aarch64)
+PASS mutant capacity mask: SAT head=0x13cee900 tail=0x13cee900 entries=0x00000200 actual=0x00000200 expected=0x00000000
+PASS speculative acquire result mismatch: UNSAT (negative control, result only)
+PASS mutant speculative acquire: SAT head=0x00000000 tail=0x00000000 entries=0x4554c000 actual=0x00000001 expected=0x00000000
+
+$ python3 -B verification/linear_ir.py --rust
+PASS post_notify event mismatch: UNSAT (status, ordered accesses, words and cursor)
+PASS accept_cqe event mismatch: UNSAT (status, ordered accesses, words and cursor)
+PASS mutant post_notify trace: SAT tag=0x0000000000000000 handle=0x0000000000000000 mask=0x0000000000000000 mode=0x0000000000000001 next_ticket=0x0000000000000000 actual=0x0000000000000001 expected=0x0000000000000000
+PASS post_notify witness: original and mutant reproduced on aarch64 O0 and O2
+PASS mutant accept_cqe trace: SAT expected_tag=0x0000000000000000 status_flags=0x0000000000000000 v0=0x0000000000000000 v1=0x0000000000000000 row0=0xffffffffffffffff row1=0xffffffffffffffff row2=0xffffffffffffffff row3=0xffffffffffffffff next_ticket=0x0000000000000000 actual=0x0000000000000001 expected=0x0000000000000000
+PASS accept_cqe witness: original and mutant reproduced on aarch64 O0 and O2
+
+$ python3 -B verification/publication.py --rust
+PASS AArch64 O0 post_signal: 33 instructions, frame=48, all paths checked
+PASS AArch64 O1 post_signal: 13 instructions, frame=0, all paths checked
+PASS AArch64 O2 post_signal: 13 instructions, frame=0, all paths checked
+PASS AArch64 O3 post_signal: 13 instructions, frame=0, all paths checked
+PASS AArch64 O0 post_completion: 11 instructions, frame=0, all paths checked
+PASS AArch64 O1 post_completion: 7 instructions, frame=0, all paths checked
+PASS AArch64 O2 post_completion: 7 instructions, frame=0, all paths checked
+PASS AArch64 O3 post_completion: 7 instructions, frame=0, all paths checked
+PASS AArch64 O0 post_notify: 54 instructions, frame=80, all paths checked
+PASS AArch64 O1 post_notify: 20 instructions, frame=0, all paths checked
+PASS AArch64 O2 post_notify: 20 instructions, frame=0, all paths checked
+PASS AArch64 O3 post_notify: 20 instructions, frame=0, all paths checked
+PASS AArch64 O0 accept_cqe: 47 instructions, frame=48, all paths checked
+PASS AArch64 O1 accept_cqe: 23 instructions, frame=0, all paths checked
+PASS AArch64 O2 accept_cqe: 23 instructions, frame=0, all paths checked
+PASS AArch64 O3 accept_cqe: 23 instructions, frame=0, all paths checked
+
+$ python3 -B verification/guards_a64.py --rust
+PASS A64 O1 ring_bytes result mismatch: UNSAT (7 instructions)
+PASS A64 O2 ring_bytes result mismatch: UNSAT (7 instructions)
+PASS A64 O3 ring_bytes result mismatch: UNSAT (7 instructions)
+PASS A64 O1 distance result mismatch: UNSAT (3 instructions)
+PASS A64 O1 distance acquire mismatch: UNSAT (3 instructions)
+PASS A64 O2 distance result mismatch: UNSAT (3 instructions)
+PASS A64 O2 distance acquire mismatch: UNSAT (3 instructions)
+PASS A64 O3 distance result mismatch: UNSAT (3 instructions)
+PASS A64 O3 distance acquire mismatch: UNSAT (3 instructions)
+PASS A64 O1 sq_space result mismatch: UNSAT (11 instructions)
+PASS A64 O1 sq_space acquire mismatch: UNSAT (11 instructions)
+PASS A64 O1 cq_space result mismatch: UNSAT (12 instructions)
+PASS A64 O1 cq_space acquire mismatch: UNSAT (12 instructions)
+PASS A64 O1 sq_offset result mismatch: UNSAT (8 instructions)
+PASS A64 O1 cq_offset result mismatch: UNSAT (13 instructions)
+PASS A64 O1 need_wakeup result mismatch: UNSAT (3 instructions)
+PASS A64 O1 need_wakeup acquire mismatch: UNSAT (3 instructions)
+PASS A64 O2 sq_space result mismatch: UNSAT (11 instructions)
+PASS A64 O2 sq_space acquire mismatch: UNSAT (11 instructions)
+PASS mutant A64 upper mask: SAT head=0x518fffa2 tail=0x51900000 entries=0x00000200 actual=0x000001a2 expected=0x00000000
+PASS mutant A64 acquire predicate: SAT head=0x00000000 tail=0x00000000 entries=0x00000200 actual=0x00000001 expected=0x00000000
+PASS A64 O2 cq_space result mismatch: UNSAT (12 instructions)
+PASS A64 O2 cq_space acquire mismatch: UNSAT (12 instructions)
+PASS A64 O2 sq_offset result mismatch: UNSAT (8 instructions)
+PASS A64 O2 cq_offset result mismatch: UNSAT (13 instructions)
+PASS A64 O2 need_wakeup result mismatch: UNSAT (3 instructions)
+PASS A64 O2 need_wakeup acquire mismatch: UNSAT (3 instructions)
+PASS A64 O3 sq_space result mismatch: UNSAT (11 instructions)
+PASS A64 O3 sq_space acquire mismatch: UNSAT (11 instructions)
+PASS A64 O3 cq_space result mismatch: UNSAT (12 instructions)
+PASS A64 O3 cq_space acquire mismatch: UNSAT (12 instructions)
+PASS A64 O3 sq_offset result mismatch: UNSAT (8 instructions)
+PASS A64 O3 cq_offset result mismatch: UNSAT (13 instructions)
+PASS A64 O3 need_wakeup result mismatch: UNSAT (3 instructions)
+PASS A64 O3 need_wakeup acquire mismatch: UNSAT (3 instructions)
+
+$ python3 -B verification/access.py --rust
+PASS access sq_write_offset result mismatch: UNSAT (all cursor pairs)
+PASS access sq_write_offset acquire mismatch: UNSAT (all cursor pairs)
+PASS access cq_read_offset result mismatch: UNSAT (all cursor pairs)
+PASS access cq_read_offset acquire mismatch: UNSAT (all cursor pairs)
+PASS A64 O1 sq_write_offset result mismatch: UNSAT (14 instructions)
+PASS A64 O1 sq_write_offset acquire mismatch: UNSAT (14 instructions)
+PASS A64 O1 cq_read_offset result mismatch: UNSAT (20 instructions)
+PASS A64 O1 cq_read_offset acquire mismatch: UNSAT (20 instructions)
+PASS A64 O2 sq_write_offset result mismatch: UNSAT (14 instructions)
+PASS A64 O2 sq_write_offset acquire mismatch: UNSAT (14 instructions)
+PASS A64 O2 cq_read_offset result mismatch: UNSAT (20 instructions)
+PASS A64 O2 cq_read_offset acquire mismatch: UNSAT (20 instructions)
+PASS A64 O3 sq_write_offset result mismatch: UNSAT (14 instructions)
+PASS A64 O3 sq_write_offset acquire mismatch: UNSAT (14 instructions)
+PASS A64 O3 cq_read_offset result mismatch: UNSAT (20 instructions)
+PASS A64 O3 cq_read_offset acquire mismatch: UNSAT (20 instructions)
+PASS access sq_write_offset__n_1 result mismatch: UNSAT (all cursor pairs)
+PASS access sq_write_offset__n_1 acquire mismatch: UNSAT (all cursor pairs)
+PASS access cq_read_offset__n_1 result mismatch: UNSAT (all cursor pairs)
+PASS access cq_read_offset__n_1 acquire mismatch: UNSAT (all cursor pairs)
+PASS access sq_write_offset__n_2 result mismatch: UNSAT (all cursor pairs)
+PASS access sq_write_offset__n_2 acquire mismatch: UNSAT (all cursor pairs)
+PASS access cq_read_offset__n_2 result mismatch: UNSAT (all cursor pairs)
+PASS access cq_read_offset__n_2 acquire mismatch: UNSAT (all cursor pairs)
+PASS access sq_write_offset__n_4 result mismatch: UNSAT (all cursor pairs)
+PASS access sq_write_offset__n_4 acquire mismatch: UNSAT (all cursor pairs)
+PASS access cq_read_offset__n_4 result mismatch: UNSAT (all cursor pairs)
+PASS access cq_read_offset__n_4 acquire mismatch: UNSAT (all cursor pairs)
+PASS access sq_write_offset__n_8 result mismatch: UNSAT (all cursor pairs)
+PASS access sq_write_offset__n_8 acquire mismatch: UNSAT (all cursor pairs)
+PASS access cq_read_offset__n_8 result mismatch: UNSAT (all cursor pairs)
+PASS access cq_read_offset__n_8 acquire mismatch: UNSAT (all cursor pairs)
+PASS A64 O1 sq_write_offset__n_8 result mismatch: UNSAT (7 instructions)
+PASS A64 O1 sq_write_offset__n_8 acquire mismatch: UNSAT (7 instructions)
+PASS A64 O1 cq_read_offset__n_8 result mismatch: UNSAT (11 instructions)
+PASS A64 O1 cq_read_offset__n_8 acquire mismatch: UNSAT (11 instructions)
+PASS A64 O2 sq_write_offset__n_8 result mismatch: UNSAT (7 instructions)
+PASS A64 O2 sq_write_offset__n_8 acquire mismatch: UNSAT (7 instructions)
+PASS A64 O2 cq_read_offset__n_8 result mismatch: UNSAT (11 instructions)
+PASS A64 O2 cq_read_offset__n_8 acquire mismatch: UNSAT (11 instructions)
+PASS A64 O3 sq_write_offset__n_8 result mismatch: UNSAT (7 instructions)
+PASS A64 O3 sq_write_offset__n_8 acquire mismatch: UNSAT (7 instructions)
+PASS A64 O3 cq_read_offset__n_8 result mismatch: UNSAT (11 instructions)
+PASS A64 O3 cq_read_offset__n_8 acquire mismatch: UNSAT (11 instructions)
+PASS mutant sq_write_offset__n_8 wrong capacity: SAT observed=0xf7fffff8 ticket=0xf8000004 actual=0x00000000 expected=0x00000140
+PASS mutant cq_read_offset__n_8 wrong capacity: SAT observed=0x59400020 ticket=0x59400000 actual=0x00000001 expected=0x00000440
+PASS access sq_write_offset__n_16 result mismatch: UNSAT (all cursor pairs)
+PASS access sq_write_offset__n_16 acquire mismatch: UNSAT (all cursor pairs)
+PASS access cq_read_offset__n_16 result mismatch: UNSAT (all cursor pairs)
+PASS access cq_read_offset__n_16 acquire mismatch: UNSAT (all cursor pairs)
+PASS access sq_write_offset__n_32 result mismatch: UNSAT (all cursor pairs)
+PASS access sq_write_offset__n_32 acquire mismatch: UNSAT (all cursor pairs)
+PASS access cq_read_offset__n_32 result mismatch: UNSAT (all cursor pairs)
+PASS access cq_read_offset__n_32 acquire mismatch: UNSAT (all cursor pairs)
+PASS access sq_write_offset__n_64 result mismatch: UNSAT (all cursor pairs)
+PASS access sq_write_offset__n_64 acquire mismatch: UNSAT (all cursor pairs)
+PASS access cq_read_offset__n_64 result mismatch: UNSAT (all cursor pairs)
+PASS access cq_read_offset__n_64 acquire mismatch: UNSAT (all cursor pairs)
+PASS access sq_write_offset__n_128 result mismatch: UNSAT (all cursor pairs)
+PASS access sq_write_offset__n_128 acquire mismatch: UNSAT (all cursor pairs)
+PASS access cq_read_offset__n_128 result mismatch: UNSAT (all cursor pairs)
+PASS access cq_read_offset__n_128 acquire mismatch: UNSAT (all cursor pairs)
+PASS access sq_write_offset__n_256 result mismatch: UNSAT (all cursor pairs)
+PASS access sq_write_offset__n_256 acquire mismatch: UNSAT (all cursor pairs)
+PASS access cq_read_offset__n_256 result mismatch: UNSAT (all cursor pairs)
+PASS access cq_read_offset__n_256 acquire mismatch: UNSAT (all cursor pairs)
+
+$ python3 -B verification/native.py --rust
+aarch64 Linux O0 (6 modules)
+  PASS ipc_extra: 65536 x 4 = 262144 calls (per set 30 short, 7680 extended, 57826 invalid)
+  PASS ring_bytes=531 peek=26 distance=324 byte_count=324
+  PASS post_signal: published=216 cancelled=108, neighboring rows unchanged
+  PASS post_notify: 216 SIGNAL, 216 WAIT, 864 local cancellations
+  PASS accept_cqe: 18 consumed, 4608 retained, head wrap
+  PASS queue: 9 capacities, 1040 ticket positions, 18 completions
+  PASS two threads: 50000 handoffs, one u32 wrap
+aarch64 Linux O2 (6 modules)
+  PASS ipc_extra: 65536 x 4 = 262144 calls (per set 30 short, 7680 extended, 57826 invalid)
+  PASS ring_bytes=531 peek=26 distance=324 byte_count=324
+  PASS post_signal: published=216 cancelled=108, neighboring rows unchanged
+  PASS post_notify: 216 SIGNAL, 216 WAIT, 864 local cancellations
+  PASS accept_cqe: 18 consumed, 4608 retained, head wrap
+  PASS queue: 9 capacities, 1040 ticket positions, 18 completions
+  PASS two threads: 50000 handoffs, one u32 wrap
+
+$ python3 -B verification/wasm.py
+PASS wasm32 O2 ipc_extra, bits 16..31: 65536 cases; invalid=57826, short=30, extended=7680
+PASS wasm32 O2 ipc_extra, bits 16..31: 65536 cases; invalid=57826, short=30, extended=7680
+PASS wasm32 O2 wire: 15420 roundtrips, 6 rejections
+
+$ python3 -B verification/objects.py
+PASS aarch64: 12 example objects, no undefined symbols; 16-zero control O2 without attribute: U memset; with: none
+PASS riscv64: 12 example objects, no undefined symbols; 16-zero control O2 without attribute: U memset; with: none
+PASS x86_64: 12 example objects, no undefined symbols; 16-zero control O2 without attribute: none; with: none
+
+$ python3 -B verification/doccheck.py
+PASS wasm32 O2 ipc_extra, bits 16..31: 65536 cases; invalid=57826, short=30, extended=7680
+PASS README example: consume, retain, E38 and SVG assets
+PASS 376 local documentation links, wire, CFG, flow and JSON examples
+PASS 6 procedures, E32, assembly excerpt, 15 chapters, HTML anchors, JS syntax
+Embedded Wasm SHA-256: d1200e7f5423425f7dc22c366408aa4d702afb20790f6e946d72448abe8cfc2c
+
+$ python3 -B verification/listings.py
+PASS aarch64: 18 reviewed functions, listings == fresh O2
+PASS riscv64: 18 reviewed functions, listings == fresh O2
+PASS x86_64: 18 reviewed functions, listings == fresh O2
+
+$ python3 -B verification/joins_native.py --rust
+PASS CFG joins: 27783 programs, 329 accepted, 27454 rejected, 658 paths executed, 26 phi values
+PASS receipt joins: 11664 programs, 2951 accepted, 8713 rejected, 5902 paths executed
+PASS release: 39447 cases, 3280 identical IR, 36167 identical codes and positions (8 error codes)
+aarch64 O0:
+PASS 3280 programs, 6560 native paths
+aarch64 O2:
+PASS 3280 programs, 6560 native paths
+
+$ python3 -B verification/cross.py --rust
+PASS qemu-aarch64 O0: C11 IPC, scalars and SQE
+PASS qemu-aarch64 O2: C11 IPC, scalars and SQE
+PASS qemu-aarch64 O2: rejected IPC negative control
+PASS qemu-aarch64 O0: wire roundtrips and rejections
+PASS qemu-aarch64 O2: wire roundtrips and rejections
+PASS qemu-aarch64 O0: 9 specialized sizes, 18432 cursor cases
+PASS qemu-aarch64 O2: 9 specialized sizes, 18432 cursor cases
+PASS qemu-riscv64 O0: C11 IPC, scalars and SQE
+PASS qemu-riscv64 O2: C11 IPC, scalars and SQE
+PASS qemu-riscv64 O2: rejected IPC negative control
+PASS qemu-riscv64 O0: wire roundtrips and rejections
+PASS qemu-riscv64 O2: wire roundtrips and rejections
+PASS qemu-riscv64 O0: 9 specialized sizes, 18432 cursor cases
+PASS qemu-riscv64 O2: 9 specialized sizes, 18432 cursor cases
+PASS qemu-x86_64 O0: C11 IPC, scalars and SQE
+PASS qemu-x86_64 O2: C11 IPC, scalars and SQE
+PASS qemu-x86_64 O2: rejected IPC negative control
+PASS qemu-x86_64 O0: wire roundtrips and rejections
+PASS qemu-x86_64 O2: wire roundtrips and rejections
+PASS qemu-x86_64 O0: 9 specialized sizes, 18432 cursor cases
+PASS qemu-x86_64 O2: 9 specialized sizes, 18432 cursor cases
+PASS wasm32 O0 ipc_extra, bits 16..31: 65536 cases; invalid=57826, short=30, extended=7680
+PASS wasm32 O0 wire: 15420 roundtrips, 6 rejections
+PASS wasm32 O2 ipc_extra, bits 16..31: 65536 cases; invalid=57826, short=30, extended=7680
+PASS wasm32 O2 wire: 15420 roundtrips, 6 rejections
+
+$ python3 -B verification/aid_core.py ../aid-core --qemu --live --specialized --uefi --rust
+aid-core 029271e23f08f4e0363bcae946bce5f2f9e3bf10 (Git archive)
+   Compiling aid-abi v0.1.0 (<temp>/aid-core/abi)
+    Finished `release` profile [optimized + debuginfo] target(s) in 4.01s
+aarch64 Linux O0
+PASS MsgInfo::decode_extended: 262144 calls [120, 30720, 231304]
+PASS ring::bytes=531 Sqe::to_words=216 cancelled=108
+PASS Rust caller from docs/abi.md
+PASS SQ/CQ: 9 capacities, cancellation, wrap, backpressure, wakeup recheck
+PASS SQ/CQ: 30000 ordered round trips, capacities 1/8/256, two threads
+PASS wire MsgInfo: 262144 decode, 132106 encode (30840 valid)
+aarch64 Linux O2
+PASS MsgInfo::decode_extended: 262144 calls [120, 30720, 231304]
+PASS ring::bytes=531 Sqe::to_words=216 cancelled=108
+PASS Rust caller from docs/abi.md
+PASS SQ/CQ: 9 capacities, cancellation, wrap, backpressure, wakeup recheck
+PASS SQ/CQ: 30000 ordered round trips, capacities 1/8/256, two threads
+PASS wire MsgInfo: 262144 decode, 132106 encode (30840 valid)
+aarch64 Linux O2 (negative control)
+PASS negative control: IPC mismatch x8=0x0000000000400000 Rust=0x0000000000000000 AID=0xffffffffffffffff
+$ cargo aidctl build --release --level a0
+PASS ipc_extra: 64 reviewed bytes in ipc.o and packaged init
+PASS live client: 9 functions, 396 bytes match the packaged init
+$ cargo aidctl run --release --cpu cortex-a53 --level a0 --smp 1 --timeout 300
+@aid:user name=init text="AID live SQ/CQ n=1 sq=8 cq=8 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=0 end=8"
+@aid:user name=init text="AID live SQ/CQ n=2 sq=10 cq=10 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=0 end=10"
+@aid:user name=init text="AID live SQ/CQ n=4 sq=14 cq=14 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=0 end=14"
+@aid:user name=init text="AID fixed n=8 sq_checks=4129 cq_checks=4130"
+@aid:user name=init text="AID live SQ/CQ n=8 sq=4125 cq=4125 cancel=2 retain=5 full=2 wake=2 reverse=2 stream=4096 start=0 end=4125"
+@aid:user name=init text="AID live SQ/CQ n=16 sq=38 cq=38 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=0 end=38"
+@aid:user name=init text="AID live SQ/CQ n=32 sq=70 cq=70 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=0 end=70"
+@aid:user name=init text="AID live SQ/CQ n=64 sq=134 cq=134 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=0 end=134"
+@aid:user name=init text="AID live SQ/CQ n=128 sq=262 cq=262 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=0 end=262"
+@aid:user name=init text="AID live SQ/CQ n=256 sq=518 cq=518 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=0 end=518"
+@aid:objs channels=0 timers=0 rings=0 sleeps=0 polls=0 dma_domains=0 dma_held=0 ports=0 its_held=0
+@aid:pools live=1 root_used=0 objs=0 user_leaked=0 user_frames=112447 kernel_free=15788 kernel_frames=16063
+PASS LIVE direct A0 1 vCPU: sq=5179 cq=5179 wake=2 rings=0 polls=0 user_leaked=0
+PASS EL0 direct A0 4K 1 vCPU: AID Language IPC OK 262144, init passed=604, exit=0, done=ok
+$ cargo aidctl run --release --cpu cortex-a53 --level a0 --smp 2 --timeout 300
+@aid:user name=init text="AID live SQ/CQ n=1 sq=8 cq=8 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=0 end=8"
+@aid:user name=init text="AID live SQ/CQ n=2 sq=10 cq=10 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=0 end=10"
+@aid:user name=init text="AID live SQ/CQ n=4 sq=14 cq=14 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=0 end=14"
+@aid:user name=init text="AID fixed n=8 sq_checks=4129 cq_checks=4130"
+@aid:user name=init text="AID live SQ/CQ n=8 sq=4125 cq=4125 cancel=2 retain=5 full=2 wake=15 reverse=2 stream=4096 start=0 end=4125"
+@aid:user name=init text="AID live SQ/CQ n=16 sq=38 cq=38 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=0 end=38"
+@aid:user name=init text="AID live SQ/CQ n=32 sq=70 cq=70 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=0 end=70"
+@aid:user name=init text="AID live SQ/CQ n=64 sq=134 cq=134 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=0 end=134"
+@aid:user name=init text="AID live SQ/CQ n=128 sq=262 cq=262 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=0 end=262"
+@aid:user name=init text="AID live SQ/CQ n=256 sq=518 cq=518 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=0 end=518"
+@aid:objs channels=0 timers=0 rings=0 sleeps=0 polls=0 dma_domains=0 dma_held=0 ports=0 its_held=0
+@aid:pools live=1 root_used=0 objs=0 user_leaked=0 user_frames=112447 kernel_free=15731 kernel_frames=16063
+PASS LIVE direct A0 2 vCPU: sq=5179 cq=5179 wake=15 rings=0 polls=0 user_leaked=0
+PASS EL0 direct A0 4K 2 vCPU: AID Language IPC OK 262144, init passed=615, exit=0, done=ok
+$ cargo aidctl run --release --cpu cortex-a53 --level a0 --smp 4 --timeout 300
+@aid:user name=init text="AID live SQ/CQ n=1 sq=8 cq=8 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=0 end=8"
+@aid:user name=init text="AID live SQ/CQ n=2 sq=10 cq=10 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=0 end=10"
+@aid:user name=init text="AID live SQ/CQ n=4 sq=14 cq=14 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=0 end=14"
+@aid:user name=init text="AID fixed n=8 sq_checks=4129 cq_checks=4130"
+@aid:user name=init text="AID live SQ/CQ n=8 sq=4125 cq=4125 cancel=2 retain=5 full=2 wake=20 reverse=2 stream=4096 start=0 end=4125"
+@aid:user name=init text="AID live SQ/CQ n=16 sq=38 cq=38 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=0 end=38"
+@aid:user name=init text="AID live SQ/CQ n=32 sq=70 cq=70 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=0 end=70"
+@aid:user name=init text="AID live SQ/CQ n=64 sq=134 cq=134 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=0 end=134"
+@aid:user name=init text="AID live SQ/CQ n=128 sq=262 cq=262 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=0 end=262"
+@aid:user name=init text="AID live SQ/CQ n=256 sq=518 cq=518 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=0 end=518"
+@aid:objs channels=0 timers=0 rings=0 sleeps=0 polls=0 dma_domains=0 dma_held=0 ports=0 its_held=0
+@aid:pools live=1 root_used=0 objs=0 user_leaked=0 user_frames=112447 kernel_free=15623 kernel_frames=16063
+PASS LIVE direct A0 4 vCPU: sq=5179 cq=5179 wake=20 rings=0 polls=0 user_leaked=0
+PASS EL0 direct A0 4K 4 vCPU: AID Language IPC OK 262144, init passed=620, exit=0, done=ok
+$ cargo aidctl run --release --cpu cortex-a53 --level a0 --smp 8 --timeout 300
+@aid:user name=init text="AID live SQ/CQ n=1 sq=8 cq=8 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=0 end=8"
+@aid:user name=init text="AID live SQ/CQ n=2 sq=10 cq=10 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=0 end=10"
+@aid:user name=init text="AID live SQ/CQ n=4 sq=14 cq=14 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=0 end=14"
+@aid:user name=init text="AID fixed n=8 sq_checks=4129 cq_checks=4130"
+@aid:user name=init text="AID live SQ/CQ n=8 sq=4125 cq=4125 cancel=2 retain=5 full=2 wake=6 reverse=2 stream=4096 start=0 end=4125"
+@aid:user name=init text="AID live SQ/CQ n=16 sq=38 cq=38 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=0 end=38"
+@aid:user name=init text="AID live SQ/CQ n=32 sq=70 cq=70 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=0 end=70"
+@aid:user name=init text="AID live SQ/CQ n=64 sq=134 cq=134 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=0 end=134"
+@aid:user name=init text="AID live SQ/CQ n=128 sq=262 cq=262 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=0 end=262"
+@aid:user name=init text="AID live SQ/CQ n=256 sq=518 cq=518 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=0 end=518"
+@aid:objs channels=0 timers=0 rings=0 sleeps=0 polls=0 dma_domains=0 dma_held=0 ports=0 its_held=0
+@aid:pools live=1 root_used=0 objs=0 user_leaked=0 user_frames=112447 kernel_free=15407 kernel_frames=16063
+PASS LIVE direct A0 8 vCPU: sq=5179 cq=5179 wake=6 rings=0 polls=0 user_leaked=0
+PASS EL0 direct A0 4K 8 vCPU: AID Language IPC OK 262144, init passed=620, exit=0, done=ok
+$ cargo aidctl run --release --cpu cortex-a53 --level a0 --smp 12 --timeout 300
+@aid:user name=init text="AID live SQ/CQ n=1 sq=8 cq=8 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=0 end=8"
+@aid:user name=init text="AID live SQ/CQ n=2 sq=10 cq=10 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=0 end=10"
+@aid:user name=init text="AID live SQ/CQ n=4 sq=14 cq=14 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=0 end=14"
+@aid:user name=init text="AID fixed n=8 sq_checks=4129 cq_checks=4130"
+@aid:user name=init text="AID live SQ/CQ n=8 sq=4125 cq=4125 cancel=2 retain=5 full=2 wake=22 reverse=2 stream=4096 start=0 end=4125"
+@aid:user name=init text="AID live SQ/CQ n=16 sq=38 cq=38 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=0 end=38"
+@aid:user name=init text="AID live SQ/CQ n=32 sq=70 cq=70 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=0 end=70"
+@aid:user name=init text="AID live SQ/CQ n=64 sq=134 cq=134 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=0 end=134"
+@aid:user name=init text="AID live SQ/CQ n=128 sq=262 cq=262 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=0 end=262"
+@aid:user name=init text="AID live SQ/CQ n=256 sq=518 cq=518 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=0 end=518"
+@aid:objs channels=0 timers=0 rings=0 sleeps=0 polls=0 dma_domains=0 dma_held=0 ports=0 its_held=0
+@aid:pools live=1 root_used=0 objs=0 user_leaked=0 user_frames=112447 kernel_free=15190 kernel_frames=16063
+PASS LIVE direct A0 12 vCPU: sq=5179 cq=5179 wake=22 rings=0 polls=0 user_leaked=0
+PASS EL0 direct A0 4K 12 vCPU: AID Language IPC OK 262144, init passed=620, exit=0, done=ok
+$ cargo aidctl run --release --cpu neoverse-n2 --level a2 --smp 12 --timeout 420 --acpi --append aid.granule=16k
+@aid:user name=init text="AID live SQ/CQ n=1 sq=8 cq=8 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=0 end=8"
+@aid:user name=init text="AID live SQ/CQ n=2 sq=10 cq=10 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=0 end=10"
+@aid:user name=init text="AID live SQ/CQ n=4 sq=14 cq=14 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=0 end=14"
+@aid:user name=init text="AID fixed n=8 sq_checks=4129 cq_checks=4130"
+@aid:user name=init text="AID live SQ/CQ n=8 sq=4125 cq=4125 cancel=2 retain=5 full=2 wake=35 reverse=2 stream=4096 start=0 end=4125"
+@aid:user name=init text="AID live SQ/CQ n=16 sq=38 cq=38 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=0 end=38"
+@aid:user name=init text="AID live SQ/CQ n=32 sq=70 cq=70 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=0 end=70"
+@aid:user name=init text="AID live SQ/CQ n=64 sq=134 cq=134 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=0 end=134"
+@aid:user name=init text="AID live SQ/CQ n=128 sq=262 cq=262 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=0 end=262"
+@aid:user name=init text="AID live SQ/CQ n=256 sq=518 cq=518 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=0 end=518"
+@aid:objs channels=0 timers=0 rings=0 sleeps=0 polls=0 dma_domains=0 dma_held=0 ports=0 its_held=0
+@aid:pools live=1 root_used=0 objs=0 user_leaked=0 user_frames=27772 kernel_free=3732 kernel_frames=3967
+PASS LIVE UEFI/ACPI A2 12 vCPU: sq=5179 cq=5179 wake=35 rings=0 polls=0 user_leaked=0
+PASS EL0 UEFI/ACPI A2 16K 12 vCPU: AID Language IPC OK 262144, init passed=593, exit=0, done=ok
+PASS unchanged abi, boot, kernel, tools/aidctl and user/sys: 34cfbafaedfe08fff92a339a190be5bc4529cf214112fde8d90ffe3205fe241e
+
+PASS: complete experiment
+```

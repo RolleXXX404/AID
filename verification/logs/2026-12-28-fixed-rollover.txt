@@ -1,0 +1,101 @@
+UTC 2026-12-28T16:56:43Z
+AID Language 35818b48c754ec0869ed0385d577c76603cccf00, clean local clone
+$ python3 -B verification/rollover.py ../aid-core --rust --specialized --smp 1 2 4 8 12 --uefi
+aid-core 029271e23f08f4e0363bcae946bce5f2f9e3bf10 (Git archive)
+TEST ONLY: nonzero initial SQ/CQ cursors in a temporary AID Core archive
+ring.rs original=aeeb1ee04de5b461c303cb2949f33fb86297545bd171c11b06486d30d56b7a82 seeded=0ca2436c886578d2a11088eb138f58e156a1635159a962a69adbe9b079967276
+$ cargo aidctl build --release --level a0
+PASS ipc_extra: 64 reviewed bytes in ipc.o and packaged init
+PASS live client: 9 functions, 396 bytes match the packaged init
+$ cargo aidctl run --release --cpu cortex-a53 --level a0 --smp 1 --timeout 300
+@aid:user name=init text="AID live SQ/CQ n=1 sq=8 cq=8 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=4294967295 end=7"
+@aid:user name=init text="AID live SQ/CQ n=2 sq=10 cq=10 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=4294967294 end=8"
+@aid:user name=init text="AID live SQ/CQ n=4 sq=14 cq=14 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=4294967292 end=10"
+@aid:user name=init text="AID fixed n=8 sq_checks=4129 cq_checks=4130"
+@aid:user name=init text="AID live SQ/CQ n=8 sq=4125 cq=4125 cancel=2 retain=5 full=2 wake=23 reverse=2 stream=4096 start=4294967266 end=4095"
+@aid:user name=init text="AID live SQ/CQ n=16 sq=38 cq=38 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=4294967280 end=22"
+@aid:user name=init text="AID live SQ/CQ n=32 sq=70 cq=70 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=4294967264 end=38"
+@aid:user name=init text="AID live SQ/CQ n=64 sq=134 cq=134 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=4294967232 end=70"
+@aid:user name=init text="AID live SQ/CQ n=128 sq=262 cq=262 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=4294967168 end=134"
+@aid:user name=init text="AID live SQ/CQ n=256 sq=518 cq=518 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=4294967040 end=262"
+@aid:objs channels=0 timers=0 rings=0 sleeps=0 polls=0 dma_domains=0 dma_held=0 ports=0 its_held=0
+@aid:pools live=1 root_used=0 objs=0 user_leaked=0 user_frames=112447 kernel_free=15788 kernel_frames=16063
+PASS ROLLOVER direct A0 1 vCPU: sq=5179 cq=5179 wake=23 rings=0 polls=0 user_leaked=0
+PASS SEEDED EL0 direct A0 4K 1 vCPU: AID Language IPC OK 262144, init passed=604, exit=0, done=ok
+$ cargo aidctl run --release --cpu cortex-a53 --level a0 --smp 2 --timeout 300
+@aid:user name=init text="AID live SQ/CQ n=1 sq=8 cq=8 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=4294967295 end=7"
+@aid:user name=init text="AID live SQ/CQ n=2 sq=10 cq=10 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=4294967294 end=8"
+@aid:user name=init text="AID live SQ/CQ n=4 sq=14 cq=14 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=4294967292 end=10"
+@aid:user name=init text="AID fixed n=8 sq_checks=4129 cq_checks=4130"
+@aid:user name=init text="AID live SQ/CQ n=8 sq=4125 cq=4125 cancel=2 retain=5 full=2 wake=12 reverse=2 stream=4096 start=4294967266 end=4095"
+@aid:user name=init text="AID live SQ/CQ n=16 sq=38 cq=38 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=4294967280 end=22"
+@aid:user name=init text="AID live SQ/CQ n=32 sq=70 cq=70 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=4294967264 end=38"
+@aid:user name=init text="AID live SQ/CQ n=64 sq=134 cq=134 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=4294967232 end=70"
+@aid:user name=init text="AID live SQ/CQ n=128 sq=262 cq=262 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=4294967168 end=134"
+@aid:user name=init text="AID live SQ/CQ n=256 sq=518 cq=518 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=4294967040 end=262"
+@aid:objs channels=0 timers=0 rings=0 sleeps=0 polls=0 dma_domains=0 dma_held=0 ports=0 its_held=0
+@aid:pools live=1 root_used=0 objs=0 user_leaked=0 user_frames=112447 kernel_free=15731 kernel_frames=16063
+PASS ROLLOVER direct A0 2 vCPU: sq=5179 cq=5179 wake=12 rings=0 polls=0 user_leaked=0
+PASS SEEDED EL0 direct A0 4K 2 vCPU: AID Language IPC OK 262144, init passed=615, exit=0, done=ok
+$ cargo aidctl run --release --cpu cortex-a53 --level a0 --smp 4 --timeout 300
+@aid:user name=init text="AID live SQ/CQ n=1 sq=8 cq=8 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=4294967295 end=7"
+@aid:user name=init text="AID live SQ/CQ n=2 sq=10 cq=10 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=4294967294 end=8"
+@aid:user name=init text="AID live SQ/CQ n=4 sq=14 cq=14 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=4294967292 end=10"
+@aid:user name=init text="AID fixed n=8 sq_checks=4129 cq_checks=4130"
+@aid:user name=init text="AID live SQ/CQ n=8 sq=4125 cq=4125 cancel=2 retain=5 full=2 wake=61 reverse=2 stream=4096 start=4294967266 end=4095"
+@aid:user name=init text="AID live SQ/CQ n=16 sq=38 cq=38 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=4294967280 end=22"
+@aid:user name=init text="AID live SQ/CQ n=32 sq=70 cq=70 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=4294967264 end=38"
+@aid:user name=init text="AID live SQ/CQ n=64 sq=134 cq=134 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=4294967232 end=70"
+@aid:user name=init text="AID live SQ/CQ n=128 sq=262 cq=262 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=4294967168 end=134"
+@aid:user name=init text="AID live SQ/CQ n=256 sq=518 cq=518 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=4294967040 end=262"
+@aid:objs channels=0 timers=0 rings=0 sleeps=0 polls=0 dma_domains=0 dma_held=0 ports=0 its_held=0
+@aid:pools live=1 root_used=0 objs=0 user_leaked=0 user_frames=112447 kernel_free=15623 kernel_frames=16063
+PASS ROLLOVER direct A0 4 vCPU: sq=5179 cq=5179 wake=61 rings=0 polls=0 user_leaked=0
+PASS SEEDED EL0 direct A0 4K 4 vCPU: AID Language IPC OK 262144, init passed=620, exit=0, done=ok
+$ cargo aidctl run --release --cpu cortex-a53 --level a0 --smp 8 --timeout 300
+@aid:user name=init text="AID live SQ/CQ n=1 sq=8 cq=8 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=4294967295 end=7"
+@aid:user name=init text="AID live SQ/CQ n=2 sq=10 cq=10 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=4294967294 end=8"
+@aid:user name=init text="AID live SQ/CQ n=4 sq=14 cq=14 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=4294967292 end=10"
+@aid:user name=init text="AID fixed n=8 sq_checks=4129 cq_checks=4130"
+@aid:user name=init text="AID live SQ/CQ n=8 sq=4125 cq=4125 cancel=2 retain=5 full=2 wake=51 reverse=2 stream=4096 start=4294967266 end=4095"
+@aid:user name=init text="AID live SQ/CQ n=16 sq=38 cq=38 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=4294967280 end=22"
+@aid:user name=init text="AID live SQ/CQ n=32 sq=70 cq=70 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=4294967264 end=38"
+@aid:user name=init text="AID live SQ/CQ n=64 sq=134 cq=134 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=4294967232 end=70"
+@aid:user name=init text="AID live SQ/CQ n=128 sq=262 cq=262 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=4294967168 end=134"
+@aid:user name=init text="AID live SQ/CQ n=256 sq=518 cq=518 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=4294967040 end=262"
+@aid:objs channels=0 timers=0 rings=0 sleeps=0 polls=0 dma_domains=0 dma_held=0 ports=0 its_held=0
+@aid:pools live=1 root_used=0 objs=0 user_leaked=0 user_frames=112447 kernel_free=15407 kernel_frames=16063
+PASS ROLLOVER direct A0 8 vCPU: sq=5179 cq=5179 wake=51 rings=0 polls=0 user_leaked=0
+PASS SEEDED EL0 direct A0 4K 8 vCPU: AID Language IPC OK 262144, init passed=620, exit=0, done=ok
+$ cargo aidctl run --release --cpu cortex-a53 --level a0 --smp 12 --timeout 300
+@aid:user name=init text="AID live SQ/CQ n=1 sq=8 cq=8 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=4294967295 end=7"
+@aid:user name=init text="AID live SQ/CQ n=2 sq=10 cq=10 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=4294967294 end=8"
+@aid:user name=init text="AID live SQ/CQ n=4 sq=14 cq=14 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=4294967292 end=10"
+@aid:user name=init text="AID fixed n=8 sq_checks=4129 cq_checks=4130"
+@aid:user name=init text="AID live SQ/CQ n=8 sq=4125 cq=4125 cancel=2 retain=5 full=2 wake=37 reverse=2 stream=4096 start=4294967266 end=4095"
+@aid:user name=init text="AID live SQ/CQ n=16 sq=38 cq=38 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=4294967280 end=22"
+@aid:user name=init text="AID live SQ/CQ n=32 sq=70 cq=70 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=4294967264 end=38"
+@aid:user name=init text="AID live SQ/CQ n=64 sq=134 cq=134 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=4294967232 end=70"
+@aid:user name=init text="AID live SQ/CQ n=128 sq=262 cq=262 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=4294967168 end=134"
+@aid:user name=init text="AID live SQ/CQ n=256 sq=518 cq=518 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=4294967040 end=262"
+@aid:objs channels=0 timers=0 rings=0 sleeps=0 polls=0 dma_domains=0 dma_held=0 ports=0 its_held=0
+@aid:pools live=1 root_used=0 objs=0 user_leaked=0 user_frames=112447 kernel_free=15190 kernel_frames=16063
+PASS ROLLOVER direct A0 12 vCPU: sq=5179 cq=5179 wake=37 rings=0 polls=0 user_leaked=0
+PASS SEEDED EL0 direct A0 4K 12 vCPU: AID Language IPC OK 262144, init passed=620, exit=0, done=ok
+$ cargo aidctl run --release --cpu neoverse-n2 --level a2 --smp 12 --timeout 420 --acpi --append aid.granule=16k
+@aid:user name=init text="AID live SQ/CQ n=1 sq=8 cq=8 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=4294967295 end=7"
+@aid:user name=init text="AID live SQ/CQ n=2 sq=10 cq=10 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=4294967294 end=8"
+@aid:user name=init text="AID live SQ/CQ n=4 sq=14 cq=14 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=4294967292 end=10"
+@aid:user name=init text="AID fixed n=8 sq_checks=4129 cq_checks=4130"
+@aid:user name=init text="AID live SQ/CQ n=8 sq=4125 cq=4125 cancel=2 retain=5 full=2 wake=12 reverse=2 stream=4096 start=4294967266 end=4095"
+@aid:user name=init text="AID live SQ/CQ n=16 sq=38 cq=38 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=4294967280 end=22"
+@aid:user name=init text="AID live SQ/CQ n=32 sq=70 cq=70 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=4294967264 end=38"
+@aid:user name=init text="AID live SQ/CQ n=64 sq=134 cq=134 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=4294967232 end=70"
+@aid:user name=init text="AID live SQ/CQ n=128 sq=262 cq=262 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=4294967168 end=134"
+@aid:user name=init text="AID live SQ/CQ n=256 sq=518 cq=518 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=4294967040 end=262"
+@aid:objs channels=0 timers=0 rings=0 sleeps=0 polls=0 dma_domains=0 dma_held=0 ports=0 its_held=0
+@aid:pools live=1 root_used=0 objs=0 user_leaked=0 user_frames=27772 kernel_free=3732 kernel_frames=3967
+PASS ROLLOVER UEFI/ACPI A2 12 vCPU: sq=5179 cq=5179 wake=12 rings=0 polls=0 user_leaked=0
+PASS SEEDED EL0 UEFI/ACPI A2 16K 12 vCPU: AID Language IPC OK 262144, init passed=593, exit=0, done=ok
+PASS restored disposable archive, source stamp: 34cfbafaedfe08fff92a339a190be5bc4529cf214112fde8d90ffe3205fe241e
+UTC 2026-12-28T17:03:15Z, exit 0

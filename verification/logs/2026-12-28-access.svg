@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="488" viewBox="0 0 1040 488" role="img" aria-labelledby="name description">
+<title id="name">Выбор строк SQ и CQ при N = 8</title>
+<desc id="description">Медианы парных отношений времени раздельных вызовов к совмещённому пути с фиксированным N для двух компоновок на двух ядрах.</desc>
+<rect width="1040" height="488" rx="22" fill="#0b1620"/>
+<g font-family="Liberation Sans,Arial,sans-serif">
+<text x="35" y="44" text-anchor="start" font-size="28" font-weight="700" fill="#edf5f4">Выбор строк SQ и CQ</text>
+<text x="35" y="76" text-anchor="start" font-size="18" font-weight="400" fill="#acc2ca">Раздельные вызовы / специализированная пара при N = 8</text>
+<text x="1003" y="43" text-anchor="end" font-size="17" font-weight="700" fill="#59e3c0">AID   /   AArch64   ·   O2</text>
+<text x="1003" y="76" text-anchor="end" font-size="17" font-weight="400" fill="#acc2ca">36 блоков на вариант</text>
+<path d="M35 100L1005 100" stroke="#2b414c" stroke-width="1"/>
+<text x="35" y="132" text-anchor="start" font-size="16" font-weight="700" fill="#acc2ca">Сценарий</text>
+<text x="222" y="132" text-anchor="start" font-size="16" font-weight="700" fill="#acc2ca">Ядро</text>
+<path d="M35 233L1005 233" stroke="#2b414c" stroke-width="1"/>
+<path d="M35 327L1005 327" stroke="#2b414c" stroke-width="1"/>
+<path d="M35 421L1005 421" stroke="#2b414c" stroke-width="1"/>
+<text x="355" y="132" text-anchor="middle" font-size="16" font-weight="700" fill="#acc2ca">1,0×</text>
+<path d="M355 145L355 409" stroke="#68848e" stroke-width="1"/>
+<text x="475.0" y="132" text-anchor="middle" font-size="16" font-weight="400" fill="#acc2ca">1,4×</text>
+<path d="M475 145L475 409" stroke="#2b414c" stroke-width="1"/>
+<text x="595.0" y="132" text-anchor="middle" font-size="16" font-weight="400" fill="#acc2ca">1,8×</text>
+<path d="M595 145L595 409" stroke="#2b414c" stroke-width="1"/>
+<text x="715.0" y="132" text-anchor="middle" font-size="16" font-weight="400" fill="#acc2ca">2,2×</text>
+<path d="M715 145L715 409" stroke="#2b414c" stroke-width="1"/>
+<text x="873" y="132" text-anchor="middle" font-size="16" font-weight="700" fill="#acc2ca">Прямая</text>
+<text x="970" y="132" text-anchor="middle" font-size="16" font-weight="700" fill="#acc2ca">Обратная</text>
+<text x="35" y="192" text-anchor="start" font-size="18" font-weight="700" fill="#edf5f4">Строки доступны</text>
+<text x="222" y="175" text-anchor="start" font-size="16" font-weight="700" fill="#59e3c0">CPU 2</text>
+<path d="M355 169L608.035 169" stroke="#3f5860" stroke-width="2"/>
+<path d="M608.035 166L609.771 172" stroke="#59e3c0" stroke-width="3"/>
+<circle cx="608.03" cy="166" r="5.6" stroke="#59e3c0" stroke-width="2" fill="#59e3c0"/>
+<circle cx="609.77" cy="172" r="5.6" stroke="#59e3c0" stroke-width="2" fill="#0b1620"/>
+<text x="873" y="175" text-anchor="middle" font-size="17" font-weight="700" fill="#59e3c0">1,843×</text>
+<text x="970" y="175" text-anchor="middle" font-size="17" font-weight="700" fill="#59e3c0">1,849×</text>
+<text x="222" y="209" text-anchor="start" font-size="16" font-weight="700" fill="#86beff">CPU 6</text>
+<path d="M355 203L551.44 203" stroke="#3f5860" stroke-width="2"/>
+<path d="M554.171 200L551.44 206" stroke="#86beff" stroke-width="3"/>
+<circle cx="554.17" cy="200" r="5.6" stroke="#86beff" stroke-width="2" fill="#86beff"/>
+<circle cx="551.44" cy="206" r="5.6" stroke="#86beff" stroke-width="2" fill="#0b1620"/>
+<text x="873" y="209" text-anchor="middle" font-size="17" font-weight="700" fill="#86beff">1,664×</text>
+<text x="970" y="209" text-anchor="middle" font-size="17" font-weight="700" fill="#86beff">1,655×</text>
+<text x="35" y="286" text-anchor="start" font-size="18" font-weight="700" fill="#edf5f4">Граничные случаи</text>
+<text x="222" y="269" text-anchor="start" font-size="16" font-weight="700" fill="#59e3c0">CPU 2</text>
+<path d="M355 263L580.691 263" stroke="#3f5860" stroke-width="2"/>
+<path d="M580.691 260L580.695 266" stroke="#59e3c0" stroke-width="3"/>
+<circle cx="580.69" cy="260" r="5.6" stroke="#59e3c0" stroke-width="2" fill="#59e3c0"/>
+<circle cx="580.69" cy="266" r="5.6" stroke="#59e3c0" stroke-width="2" fill="#0b1620"/>
+<text x="873" y="269" text-anchor="middle" font-size="17" font-weight="700" fill="#59e3c0">1,752×</text>
+<text x="970" y="269" text-anchor="middle" font-size="17" font-weight="700" fill="#59e3c0">1,752×</text>
+<text x="222" y="303" text-anchor="start" font-size="16" font-weight="700" fill="#86beff">CPU 6</text>
+<path d="M355 297L680.588 297" stroke="#3f5860" stroke-width="2"/>
+<path d="M680.588 294L749.76 300" stroke="#86beff" stroke-width="3"/>
+<circle cx="680.59" cy="294" r="5.6" stroke="#86beff" stroke-width="2" fill="#86beff"/>
+<circle cx="749.76" cy="300" r="5.6" stroke="#86beff" stroke-width="2" fill="#0b1620"/>
+<text x="873" y="303" text-anchor="middle" font-size="17" font-weight="700" fill="#86beff">2,085×</text>
+<text x="970" y="303" text-anchor="middle" font-size="17" font-weight="700" fill="#86beff">2,316×</text>
+<text x="35" y="380" text-anchor="start" font-size="18" font-weight="700" fill="#edf5f4">Цикл клиента</text>
+<text x="222" y="363" text-anchor="start" font-size="16" font-weight="700" fill="#59e3c0">CPU 2</text>
+<path d="M355 357L389.47 357" stroke="#3f5860" stroke-width="2"/>
+<path d="M389.47 354L394.887 360" stroke="#59e3c0" stroke-width="3"/>
+<circle cx="389.47" cy="354" r="5.6" stroke="#59e3c0" stroke-width="2" fill="#59e3c0"/>
+<circle cx="394.89" cy="360" r="5.6" stroke="#59e3c0" stroke-width="2" fill="#0b1620"/>
+<text x="873" y="363" text-anchor="middle" font-size="17" font-weight="700" fill="#59e3c0">1,115×</text>
+<text x="970" y="363" text-anchor="middle" font-size="17" font-weight="700" fill="#59e3c0">1,133×</text>
+<text x="222" y="397" text-anchor="start" font-size="16" font-weight="700" fill="#86beff">CPU 6</text>
+<path d="M355 391L350.833 391" stroke="#3f5860" stroke-width="2"/>
+<path d="M365.483 388L350.833 394" stroke="#86beff" stroke-width="3"/>
+<circle cx="365.48" cy="388" r="5.6" stroke="#86beff" stroke-width="2" fill="#86beff"/>
+<circle cx="350.83" cy="394" r="5.6" stroke="#86beff" stroke-width="2" fill="#0b1620"/>
+<text x="873" y="397" text-anchor="middle" font-size="17" font-weight="700" fill="#86beff">1,035×</text>
+<text x="970" y="397" text-anchor="middle" font-size="17" font-weight="700" fill="#86beff">0,986×</text>
+<circle cx="42.00" cy="454" r="5.6" stroke="#edf5f4" stroke-width="2" fill="#edf5f4"/>
+<text x="57" y="460" text-anchor="start" font-size="16" font-weight="400" fill="#acc2ca">Прямая</text>
+<circle cx="158.00" cy="454" r="5.6" stroke="#edf5f4" stroke-width="2" fill="#0b1620"/>
+<text x="173" y="460" text-anchor="start" font-size="16" font-weight="400" fill="#acc2ca">Обратная компоновка</text>
+<text x="1004" y="460" text-anchor="end" font-size="17" font-weight="400" fill="#acc2ca">Выше 1× — быстрее. Ниже 1× — медленнее.</text>
+</g>
+</svg>
