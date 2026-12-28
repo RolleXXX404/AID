@@ -65,6 +65,10 @@ def specialize(source, parameter, value, *, proc=None, target='aarch64'):
     """Emit one copy for every selected procedure declaring this parameter."""
     source = source.replace('\r\n', '\n').replace('\r', '\n')
     module = compile_source(source, target)
+    if module.package:
+        # A standalone specialization uses the already resolved, collision-free
+        # identifiers. Resolve before selecting any procedure to enforce privacy.
+        return specialize(module.package.flatten(),parameter,value,proc=module.resolve(proc),target=target)
     if proc is not None and proc not in module.exports:
         raise ValueError(f'no procedure {proc!r}')
     if not isinstance(parameter, str) or not IDENT.fullmatch(parameter) or type(value) is not int:

@@ -4,7 +4,7 @@ from dataclasses import dataclass, field, replace
 
 from flow import Block, Branch, Checked, Compute, Finish, Graph, Jump, Phi, ScalarPhi, Ref, Stage
 from aidopt import fuse_guards as optimize_prefix
-from flowcheck import verify_graph, verify_guard_fusion, call_budget
+from flowcheck import verify_graph, verify_guard_fusion, call_budget, function_bounds
 from lower import emit_ir
 from syntax import AidError, Constant, Domain, Note, Parser, Procedure, Record, Token, Wire
 
@@ -55,6 +55,16 @@ class Module:
     constants: dict[str, Constant] = field(default_factory=dict)
     domains: dict[str, Domain] = field(default_factory=dict)
     records: dict[str, Record] = field(default_factory=dict)
+    package: object | None = None
+
+    def resolve(self,name):
+        return self.package.resolve(name) if self.package else name
+
+    def source_name(self,name):
+        return self.package.external(name) if self.package else name
+
+    def visible(self,name):
+        return not self.package or self.package.visible(name)
 
     @property
     def ir(self):
@@ -296,7 +306,8 @@ class Checker:
                        notes=[Note(fn.name,'declared here')])
             actual=[self.value(env,arg,ty.domain or ty.width).ref
                     for arg,(_,ty) in zip(args,fn.params,strict=True)]
-            return top(self.operation(t,op,fn.result,actual,resource=t.s,domain=fn.returns))
+            ref=self.operation(t,op,fn.result,actual,resource=t.s,domain=fn.returns)
+            return Value(ref,*function_bounds(fn),Note(fn.name,'result range follows from the verified signature'))
         if op == 'const':
             c, = args
             return Value(Ref(c.value, c.width, c.domain), c.value, c.value,
@@ -723,6 +734,8 @@ def compile_with_proofs(source: str, target: str = 'aarch64', *, fuse_guards: bo
             if proof is not None:
                 proofs.append(proof)
         except AidError as error:
+            if parser.package:
+                parser.package.explain(error)
             if not keep_going:
                 raise
             errors.append(error)
@@ -734,5 +747,5 @@ def compile_with_proofs(source: str, target: str = 'aarch64', *, fuse_guards: bo
     if errors:
         raise ModuleErrors(errors)
     module = Module(procs, widths, parser.wires, graphs, target,
-                    parser.constants, parser.domains, parser.records)
+                    parser.constants, parser.domains, parser.records,parser.package)
     return module, tuple(proofs)

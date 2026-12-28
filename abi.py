@@ -203,6 +203,13 @@ def describe(module):
             if rec.fixed:
                 description['layout'] = 'fixed'
                 data['version'] = 3
+    if module.package:
+        data['version']=3
+        data['modules']=list(module.package.scopes)
+        data['names']=[dict(qualified=s.qualified,symbol=s.key,public=s.public,kind=s.kind)
+                       for s in module.package.symbols.values()]
+        for item in [*data['procedures'], *data.get('functions',[])]:
+            item['qualified']=module.source_name(item['symbol'])
     return data
 
 
@@ -305,6 +312,7 @@ def c_types(module):
         return key
 
     for d in module.domains.values():
+        if not module.visible(d.name.s):continue
         ty = unique(f'Aid_{d.name.s}')
         yield f'typedef uint{d.width}_t {ty};'
         if d.address:
@@ -326,9 +334,11 @@ def c_types(module):
         allowed = ' || '.join(f'value == {ty}_{t.s}' for t,_ in d.variants)
         yield f'static inline int {fn}({ty} value) {{ return {allowed}; }}'
     for c in module.constants.values():
+        if not module.visible(c.name.s):continue
         key = unique(f'Aid_const_{c.name.s}')
         yield f'#define {key} UINT{c.width}_C({c.value})'
     for rec in module.records.values():
+        if not module.visible(rec.name.s):continue
         ty = unique(f'Aid_{rec.name.s}')
         names_c = list(field_names([m.name for m in rec.fields], C_RESERVED))
         yield f'typedef struct {ty} {{'
@@ -381,6 +391,7 @@ def rust_declarations(module):
         raise ValueError('colliding names in Rust domain and constant declarations')
     used = set(module.procs) | generated
     for d in module.domains.values():
+        if not module.visible(d.name.s):continue
         name = f'Aid_{d.name.s}'
         if d.value_class:
             lines += ['#[allow(non_camel_case_types)]', '#[repr(transparent)]',
@@ -411,10 +422,12 @@ def rust_declarations(module):
                   '    }']
         lines.append('}')
     for c in module.constants.values():
+        if not module.visible(c.name.s):continue
         ty = 'Aid_' + c.domain.name.s if c.domain else f'u{c.width}'
         value = f'{ty}({c.value})' if c.domain else str(c.value)
         lines += ['#[allow(non_upper_case_globals)]', f'pub const Aid_const_{c.name.s}: {ty} = {value};']
     for rec in module.records.values():
+        if not module.visible(rec.name.s):continue
         name = f'Aid_{rec.name.s}'
         names_rs = list(field_names([m.name for m in rec.fields], RUST_RESERVED))
         layout = f'#[repr(C, align({rec.alignment}))]' if rec.fixed else '#[repr(C)]'

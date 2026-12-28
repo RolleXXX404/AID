@@ -96,8 +96,18 @@ fn location(line: usize, column: usize, end: usize, text: &str) -> String {
     )
 }
 
+fn position<'a>(default: &'a str, sources: &'a [(usize, String)], line: usize) -> (&'a str, usize) {
+    sources
+        .iter()
+        .rev()
+        .find(|(start, _)| *start <= line)
+        .map_or((default, line), |(start, name)| {
+            (name.as_str(), line - start + 1)
+        })
+}
+
 impl Counterexample {
-    fn json(&self) -> String {
+    fn json(&self, path: &str, sources: &[(usize, String)]) -> String {
         let inputs = self
             .inputs
             .iter()
@@ -105,6 +115,12 @@ impl Counterexample {
             .collect::<Vec<_>>()
             .join(",");
         if let Some(call) = &self.call {
+            let (file, line) = position(path, sources, call.requirement_line);
+            let site = if sources.is_empty() {
+                String::new()
+            } else {
+                format!(r#","requirement_file":{}"#, quoted(file))
+            };
             let args = call
                 .arguments
                 .iter()
@@ -112,17 +128,22 @@ impl Counterexample {
                 .collect::<Vec<_>>()
                 .join(",");
             return format!(
-                r#"{{"condition":{},"cause":{},"inputs":{{{inputs}}},"callee":{},"requirement_line":{},"arguments":{{{args}}}}}"#,
+                r#"{{"condition":{},"cause":{},"inputs":{{{inputs}}},"callee":{},"requirement_line":{line}{site},"arguments":{{{args}}}}}"#,
                 self.condition,
                 quoted(self.cause),
-                quoted(&call.callee),
-                call.requirement_line
+                quoted(&call.callee)
             );
         }
         let extra = if self.modular {
             r#","modular":true"#
         } else {
             ""
+        };
+        let (file, line) = position(path, sources, self.exit_line);
+        let site = if sources.is_empty() {
+            String::new()
+        } else {
+            format!(r#","exit_file":{}"#, quoted(file))
         };
         let actions = self
             .actions
@@ -137,11 +158,10 @@ impl Counterexample {
             .collect::<Vec<_>>()
             .join(",");
         format!(
-            r#"{{"condition":{},"cause":{},"result":{},"exit_line":{},"inputs":{{{inputs}}},"actions":[{actions}]{extra}}}"#,
+            r#"{{"condition":{},"cause":{},"result":{},"exit_line":{line}{site},"inputs":{{{inputs}}},"actions":[{actions}]{extra}}}"#,
             self.condition,
             quoted(self.cause),
-            quoted(&self.result),
-            self.exit_line
+            quoted(&self.result)
         )
     }
 }
@@ -193,21 +213,32 @@ impl Diagnostic {
 
     /// JSON for CLI and editor integrations. No arithmetic uses JSON floats.
     pub fn json(&self, path: &str) -> String {
-        let main = location(self.line, self.column, self.end_column, &self.message);
+        self.json_sources(path, &[])
+    }
+
+    pub fn json_sources(&self, path: &str, sources: &[(usize, String)]) -> String {
+        let (file, line) = position(path, sources, self.line);
+        let main = location(line, self.column, self.end_column, &self.message);
         let notes = self
             .notes
             .iter()
             .map(|n| {
+                let (name, line) = position(path, sources, n.line);
+                let site = if sources.is_empty() {
+                    String::new()
+                } else {
+                    format!(r#","file":{}"#, quoted(name))
+                };
                 format!(
-                    "{{{}}}",
-                    location(n.line, n.column, n.end_column, &n.message)
+                    "{{{}{site}}}",
+                    location(line, n.column, n.end_column, &n.message)
                 )
             })
             .collect::<Vec<_>>()
             .join(",");
         let mut out = format!(
             r#"{{"file":{},"code":{},{main},"notes":[{notes}]"#,
-            quoted(path),
+            quoted(file),
             quoted(self.code)
         );
         if let Some(text) = explain(self.code) {
@@ -217,16 +248,20 @@ impl Diagnostic {
             write!(out, r#","replacement":{}"#, quoted(text)).unwrap();
         }
         if let Some(m) = &self.counterexample {
-            write!(out, r#","counterexample":{}"#, m.json()).unwrap();
+            write!(out, r#","counterexample":{}"#, m.json(path, sources)).unwrap();
         }
         out.push('}');
         out
     }
 
     pub fn text(&self, path: &str, source: &str) -> String {
+        self.text_sources(path, source, &[])
+    }
+    pub fn text_sources(&self, path: &str, source: &str, sources: &[(usize, String)]) -> String {
         let lines: Vec<_> = source.split('\n').collect();
         let show = |line: usize, col: usize, end: usize, message: &str| {
             let raw = lines.get(line - 1).copied().unwrap_or_default();
+            let (path, line) = position(path, sources, line);
             let prefix: String = raw.chars().take(col - 1).collect();
             let pad = " ".repeat(expand_tabs(&prefix).chars().count());
             let caret = "^".repeat((end - col).max(1));

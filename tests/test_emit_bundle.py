@@ -37,7 +37,10 @@ class SharedBackendTests(unittest.TestCase):
             for path in sorted((ROOT / 'examples').rglob('*.aid')):
                 if target == 'wasm32' and path.stem not in ('ipc', 'msg_info'):
                     continue
-                ir = compile_source(path.read_text(encoding='utf-8'), target).ir
+                source=path.read_text(encoding='utf-8')
+                if path.parent.name=='modules' and path.stem=='main':
+                    source=(path.parent/'math.aid').read_text(encoding='utf-8')+'\n'+source
+                ir = compile_source(source,target).ir
                 for level in range(4):
                     with self.subTest(target=target, file=path.name, opt=level):
                         actual = aidllvm.emit_bundle(ir, target, level)

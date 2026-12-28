@@ -49,6 +49,7 @@ impl Token<'_> {
 
 #[derive(Clone)]
 pub struct Lexer<'s> {
+    prepared: Option<&'s [crate::namespaces::Word]>,
     rest: &'s str,
     line: usize,
     column: usize,
@@ -79,13 +80,29 @@ fn number_len(bytes: &[u8]) -> usize {
 impl<'s> Lexer<'s> {
     pub fn new(source: &'s str) -> Self {
         Self {
+            prepared: None,
             rest: source,
             line: 1,
             column: 1,
         }
     }
 
+    pub fn prepared(words: &'s [crate::namespaces::Word]) -> Self {
+        Self {
+            prepared: Some(words),
+            ..Self::new("")
+        }
+    }
+
     pub fn next_token(&mut self) -> Result<Token<'s>> {
+        if let Some((word, rest)) = self.prepared.and_then(|words| words.split_first()) {
+            self.prepared = Some(rest);
+            return Ok(Token {
+                text: &word.text,
+                line: word.line,
+                column: word.column,
+            });
+        }
         loop {
             let at = Token {
                 text: "<eof>",
@@ -121,7 +138,8 @@ impl<'s> Lexer<'s> {
             } else if matches!(
                 b.get(..2),
                 Some(
-                    b"->"
+                    b"::"
+                        | b"->"
                         | b"=>"
                         | b"&&"
                         | b"||"

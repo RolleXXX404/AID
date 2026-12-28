@@ -39,7 +39,7 @@ def extra_cases():
     for path in sorted((ROOT / 'examples').rglob('*.aid')):
         # This corpus also runs in --portable, without a solver. The full
         # profile compares proof obligations in verification/postconditions.py.
-        if path.parent.name in ('contracts','systems'):
+        if path.parent.name in ('contracts','systems','modules'):
             continue
         source = path.read_text(encoding='utf-8')
         yield from token_changes(source, ('', '0', '@'), keep_identity=True)

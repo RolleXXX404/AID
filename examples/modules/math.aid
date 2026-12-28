@@ -1,0 +1,7 @@
+module math {
+    pub const LIMIT: u32 = 4096;
+    pub fn next(x: u32) -> u32
+        requires [x < LIMIT]
+        ensures [result <= LIMIT, result == x + 1]
+        = x + 1;
+}

@@ -18,6 +18,7 @@ from test_functions import call_cases
 from test_iterations import loop_cases
 from test_values import value_cases
 from test_when import when_cases
+from test_namespaces import module_cases, check_files
 
 EXAMPLES = ROOT / 'examples/systems'
 
@@ -39,6 +40,7 @@ def cases():
     yield from loop_cases()
     yield from value_cases()
     yield from when_cases()
+    yield from module_cases()
     for path in sorted(EXAMPLES.glob('*.aid')):
         yield path.read_text(encoding='ascii'), 'OK'
     address = (EXAMPLES / 'address.aid').read_text(encoding='ascii')
@@ -72,6 +74,9 @@ def main():
     if args.rust:
         for mode in ('debug', 'release'):
             corpus.compare(OUT / mode / 'examples/check_corpus')
+    if args.rust:
+        check_files([RUST])
+        print('PASS Rust multi-file source locations and protected dependencies',flush=True)
     solver = z3_api()
     for path in sorted(EXAMPLES.glob('*.aid')):
         module, proofs = compile_with_proofs(path.read_text(encoding='ascii'))
@@ -80,13 +85,13 @@ def main():
                 [RUST, 'prove', path], text=True, capture_output=True, check=True, timeout=40
             )
             refs = [(item['procedure'], item['conditions']) for item in json.loads(result.stdout)]
-            require(refs == [(p.procedure, p.conditions) for p in proofs], 'mismatched proof counts')
+            require(refs == [(module.source_name(p.procedure), p.conditions) for p in proofs], 'mismatched proof counts')
         for proof in proofs:
             entry = bool(module.procs[proof.procedure].requires)
             replay(solver, proof.query, proof.conditions, entry)
             if args.rust:
                 query = subprocess.check_output(
-                    [RUST, 'prove', path, '--proc', proof.procedure, '--format', 'smt2'],
+                    [RUST, 'prove', path, '--proc', module.source_name(proof.procedure), '--format', 'smt2'],
                     text=True,
                     timeout=40,
                 )

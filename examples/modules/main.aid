@@ -1,0 +1,8 @@
+use math::LIMIT;
+use math::next as increment;
+
+proc next_or_zero(n: u32) -> u32 uses []
+    ensures [n >= LIMIT => result == 0, n < LIMIT => result == n + 1] {
+    guard n < LIMIT else return 0;
+    return increment(n);
+}

@@ -23,7 +23,7 @@ fn precedence(op: &str) -> u8 {
     }
 }
 
-fn reserved(s: &str) -> bool {
+pub(crate) fn reserved(s: &str) -> bool {
     matches!(
         s,
         "proc"
@@ -78,8 +78,7 @@ struct Parser<'s> {
     when_depth: usize,
 }
 
-pub fn parse(source: &str) -> Result<Program<'_>> {
-    let mut lexer = Lexer::new(source);
+pub fn parse(mut lexer: Lexer<'_>) -> Result<Program<'_>> {
     let current = lexer.next_token()?;
     let mut parser = Parser {
         lexer,

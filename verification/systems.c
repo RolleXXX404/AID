@@ -46,6 +46,8 @@ static int check_span(uint64_t a, uint64_t b) {
 
 int main(void) {
     for (uint32_t x=0;x<32;++x) {
+        CHECK(ring_position(x,0)==(x<4 ? 8u+4*x : 0u));
+        CHECK(ring_position(x,1)==(x<4 ? 64u+8*x : 0u));
         CHECK(classify_word(x)==(x<2 ? 100u : x<10 ? 200u : x<13 ? x : 300u));
         CHECK(known_channel(x)==(x==7 || x==9 ? x : 0));
         CHECK(lane_index(x)==(x<4 ? x : 4));

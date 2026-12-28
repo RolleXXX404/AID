@@ -11,11 +11,11 @@ HELP = dict(line.split(' ', 1) for line in
 
 
 def location(token: Token):
-    length = 0 if token.s == '<eof>' else len(token.s)
+    length = 0 if token.s == '<eof>' else len(token.spelling or token.s)
     return dict(line=token.line, column=token.col, end_column=token.col + length)
 
 
-def diagnostic(path, source: str, error: AidError, style='text') -> str:
+def diagnostic(path, source: str, error: AidError, style='text', sources=None) -> str:
     if style == 'json':
         notes = [dict(**location(note.token), message=note.message) for note in error.notes]
         data = dict(file=str(path), **location(error.token), code=error.code,
@@ -25,7 +25,15 @@ def diagnostic(path, source: str, error: AidError, style='text') -> str:
         if error.replacement:
             data['replacement'] = error.replacement
         if hasattr(error, 'counterexample'):
-            data['counterexample'] = error.counterexample
+            data['counterexample'] = error.counterexample.copy()
+        if sources:
+            for entry in [data,*notes]:
+                entry['file'],entry['line']=sources[entry['line']-1]
+            model=data.get('counterexample',{})
+            for name in ('exit','requirement'):
+                key=name+'_line'
+                if key in model:
+                    model[name+'_file'],model[key]=sources[model[key]-1]
         return json.dumps(data, ensure_ascii=False)
 
     lines = source.split('\n')
@@ -34,7 +42,8 @@ def diagnostic(path, source: str, error: AidError, style='text') -> str:
         line = lines[token.line - 1]
         prefix = line[:token.col - 1].expandtabs(4)
         width = max(1, location(token)['end_column'] - token.col)
-        return (f'{path}:{token.line}:{token.col}: {message}\n'
+        name,number=sources[token.line-1] if sources else (path,token.line)
+        return (f'{name}:{number}:{token.col}: {message}\n'
                 f'  {line.expandtabs(4)}\n  {" " * len(prefix)}{"^" * width}')
 
     parts = [at(error.token, f'{error.code}: {error.message}')]

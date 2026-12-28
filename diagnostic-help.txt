@@ -56,6 +56,11 @@ E80 Use a constant half-open range or add a static limit for a dynamic upper bou
 E81 Reduce the iteration count, nesting depth or expanded size of this loop.
 E82 Assign only to a scalar declared with let mut, keeping its original type.
 E83 Prove the loop bound with a guard or supply a terminating else branch for excess counts.
+E84 Declare module blocks first. Use :: to separate the components of a module path.
+E85 Refer to a declared module item by its full path or import it explicitly with use.
+E86 Publish the item with pub only if it belongs to the public interface of its module.
+E87 Choose a fresh local name or disambiguate imports with use path::item as alias.
+E89 Use a source identifier outside the reserved aidm_ module prefix.
 E90 Reduce nesting or split a long expression into smaller bindings.
 E91 Check the representation, member name and allowed interval of this value class.
 E92 Cover every enum or error variant once, or add a final else arm. Keep result types consistent.

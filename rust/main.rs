@@ -10,7 +10,7 @@ use aidc::{Target, check_all, compile, explain};
 
 const HELP: &str = "aidc-rs (experimental AID Language front end)
 Usage: aidc-rs <check|raw|prove> FILE [--target aarch64|riscv64|x86_64|wasm32] [-o FILE]
-              [--diagnostic-format text|json] [--no-guard-fusion]
+              [--module FILE ...] [--diagnostic-format text|json] [--no-guard-fusion]
        aidc-rs explain ERROR_CODE
   check   Validate the source and print its procedure names [--keep-going]
   raw     Emit textual IR before the LLVM optimization pipeline
@@ -32,6 +32,7 @@ struct Options {
     proc: Option<String>,
     fuse_guards: bool,
     input: PathBuf,
+    modules: Vec<PathBuf>,
     target: Target,
     output: Option<PathBuf>,
 }
@@ -65,6 +66,7 @@ fn options() -> Result<Option<Options>, String> {
         _ => return Err(HELP.into()),
     };
     let mut input = None;
+    let mut modules = Vec::new();
     let mut output = None;
     let mut fuse_guards = true;
     let mut json_diagnostics = false;
@@ -74,6 +76,10 @@ fn options() -> Result<Option<Options>, String> {
     let mut target = Target::Aarch64;
     while let Some(arg) = args.next() {
         match arg.to_str() {
+            Some("--module") => {
+                modules.push(PathBuf::from(args.next().ok_or("missing module file")?))
+            }
+            Some(s) if s.starts_with("--module=") => modules.push(PathBuf::from(&s[9..])),
             Some("--keep-going") if action == Action::Check => keep_going = true,
             Some(s) if s == "--diagnostic-format" || s.starts_with("--diagnostic-format=") => {
                 let value = s
@@ -131,6 +137,7 @@ fn options() -> Result<Option<Options>, String> {
         proc,
         fuse_guards,
         input: input.ok_or("missing source path")?,
+        modules,
         target,
         output,
     }))
@@ -150,25 +157,42 @@ fn same_file(input: &Path, output: &Path) -> bool {
 fn execute(options: Options) -> Result<(), String> {
     let path = options.input.display();
     let stdin = options.input == Path::new("-");
-    if !stdin
-        && let Some(out) = &options.output
-        && same_file(&options.input, out)
+    if let Some(out) = &options.output
+        && ((!stdin && same_file(&options.input, out))
+            || options.modules.iter().any(|p| same_file(p, out)))
     {
         return Err("refusing to overwrite the input source".into());
     }
-    let text = if stdin {
+    let main_source = if stdin {
         io::read_to_string(io::stdin())
     } else {
         fs::read_to_string(&options.input)
     }
     .map_err(|e| format!("{path}: {e}"))?;
-    let text = text.replace("\r\n", "\n").replace('\r', "\n");
+    let mut sources = Vec::new();
+    let mut text = String::new();
+    let mut line = 1;
+    for file in &options.modules {
+        let name = file.display().to_string();
+        let content = fs::read_to_string(file)
+            .map_err(|e| format!("{name}: {e}"))?
+            .replace("\r\n", "\n")
+            .replace('\r', "\n");
+        sources.push((line, name));
+        line += content.split('\n').count();
+        text.push_str(&content);
+        text.push('\n');
+    }
+    if !sources.is_empty() {
+        sources.push((line, path.to_string()));
+    }
+    text.push_str(&main_source.replace("\r\n", "\n").replace('\r', "\n"));
     let diagnostics = |e: &aidc::Diagnostic| {
         let name = path.to_string();
         if options.json_diagnostics {
-            e.json(&name)
+            e.json_sources(&name, &sources)
         } else {
-            e.text(&name, &text)
+            e.text_sources(&name, &text, &sources)
         }
     };
     let module = if options.keep_going {

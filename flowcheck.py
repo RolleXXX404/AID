@@ -143,6 +143,28 @@ def refine(frame, comparison, truth):
         frame.scalars[var] = clipped
 
 
+def function_bounds(fn):
+    """Only direct conjuncts of a previously proved result contract give intervals."""
+    ref=Ref('return',fn.result,fn.returns)
+    frame=Frame({ref:full(fn.result)}, {},set())
+    clauses=list(reversed(fn.ensures))
+    while clauses:
+        clause=clauses.pop()
+        if clause.op=='&&':
+            clauses.extend(reversed(clause.args))
+            continue
+        if clause.op not in COMPARISONS:
+            continue
+        args=[]
+        for node in clause.args:
+            if node.op=='result':args.append(ref)
+            elif node.op=='lit':args.append(Ref(node.args[0],fn.result))
+            elif node.op=='const':args.append(Ref(node.args[0].value,fn.result,fn.returns))
+        if len(args)==2 and ref in args:
+            refine(frame,Compute(clause.t,clause.op,Ref('comparison',1),tuple(args)),True)
+    return frame.bounds(ref)
+
+
 class Verifier:
     def __init__(self, proc: Procedure, target: str, functions=None):
         require(target in ('aarch64', 'riscv64', 'x86_64', 'wasm32'), 'unknown target')
@@ -334,7 +356,7 @@ class Verifier:
                     for r,(_,ty) in zip(args,fn.params,strict=True)), 'invalid call signature')
             require((w,inst.result.domain)==(fn.result,fn.returns), 'invalid call result')
             self.call_checks |= bool(fn.requires)
-            return full(w)
+            return function_bounds(fn)
         if op not in ('member', 'bind'):
             require(inst.result.domain is None, 'forged nominal result')
         if op in ('==', '!='):

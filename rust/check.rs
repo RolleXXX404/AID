@@ -450,6 +450,32 @@ impl<'s> Checker<'_, 's> {
         Ok(())
     }
 
+    fn function_range(&self, proc: &Procedure<'s>) -> Range {
+        let mut state = State::default();
+        state.scalars.insert(
+            "result",
+            Range {
+                domain: proc.returns,
+                ..Range::full(proc.result)
+            },
+        );
+        let mut pending = proc.ensures.clone();
+        pending.reverse();
+        while let Some(id) = pending.pop() {
+            let node = &self.nodes[id];
+            if let Expr::Binary(a, b) = node.kind {
+                if node.at.text == "&&" {
+                    pending.extend([b, a]);
+                } else if [a, b].iter().any(|&i| {
+                    matches!(self.nodes[i].kind, Expr::Name) && self.nodes[i].at.text == "result"
+                }) {
+                    refine(self.nodes, &mut state, id, true);
+                }
+            }
+        }
+        state.scalars["result"]
+    }
+
     fn pair(
         &mut self,
         state: &mut State<'s>,
@@ -593,10 +619,7 @@ impl<'s> Checker<'_, 's> {
                 if self.depth > 32 || self.work > 65536 {
                     return Err(at.error("E79", "call tree exceeds depth 32 or 65536 calls"));
                 }
-                Range {
-                    domain: f.returns,
-                    ..Range::full(f.result)
-                }
+                self.function_range(f)
             }
             Expr::Outcome(_) | Expr::Not(_) => {
                 return Err(at.error("E70", "postcondition operator in executable code"));

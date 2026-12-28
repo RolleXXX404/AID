@@ -2,7 +2,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::ast::*;
-use crate::{Module, Target};
+use crate::{Core as Module, Target};
 
 #[derive(Clone, Default)]
 struct State<'s> {

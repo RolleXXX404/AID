@@ -4,6 +4,7 @@ mod check;
 mod diagnostic;
 mod lexer;
 mod llvm;
+mod namespaces;
 mod parser;
 mod post;
 mod solver;
@@ -37,12 +38,23 @@ impl FromStr for Target {
     }
 }
 
-/// A complete checked source file. The syntax tree borrows names from the input.
+/// A complete, independently checked program. When names were linked from
+/// multiple scopes we keep owned output, without leaking an identifier arena.
 pub struct Module<'s> {
+    body: Body<'s>,
+    symbols: Vec<String>,
+    proofs: Vec<(String, usize, String)>,
+}
+
+struct Core<'s> {
     program: ast::Program<'s>,
-    proofs: Vec<post::Snapshot<'s>>,
     widths: Vec<u8>,
     target: Target,
+}
+
+enum Body<'s> {
+    Core(Core<'s>),
+    Linked { normal: String, unfused: String },
 }
 
 pub fn compile(source: &str, target: Target) -> Result<Module<'_>> {
@@ -61,44 +73,97 @@ fn compile_inner(
     target: Target,
     keep_going: bool,
 ) -> std::result::Result<Module<'_>, Vec<Diagnostic>> {
-    let program = parser::parse(source).map_err(|error| vec![*error])?;
+    let first = lexer::Lexer::new(source)
+        .next_token()
+        .map_err(|e| vec![*e])?;
+    if matches!(first.text, "module" | "use") {
+        let package = namespaces::link(source).map_err(|e| vec![*e])?;
+        let mut compiled = compile_unit(lexer::Lexer::prepared(&package.words), target, keep_going)
+            .map_err(|mut errors| {
+                for e in &mut errors {
+                    package.locate(e);
+                }
+                errors
+            })?;
+        let normal = compiled.llvm_ir();
+        let unfused = compiled.llvm_ir_unfused();
+        for name in &mut compiled.symbols {
+            if let Some(full) = package.names.get(name) {
+                *name = full.clone();
+            }
+        }
+        for (name, _, _) in &mut compiled.proofs {
+            if let Some(full) = package.names.get(name) {
+                *name = full.clone();
+            }
+        }
+        Ok(Module {
+            body: Body::Linked { normal, unfused },
+            symbols: compiled.symbols,
+            proofs: compiled.proofs,
+        })
+    } else {
+        compile_unit(lexer::Lexer::new(source), target, keep_going)
+    }
+}
+
+fn compile_unit(
+    lex: lexer::Lexer<'_>,
+    target: Target,
+    keep_going: bool,
+) -> std::result::Result<Module<'_>, Vec<Diagnostic>> {
+    let program = parser::parse(lex).map_err(|e| vec![*e])?;
     let check::Verified { widths, proofs } = check::verify(&program, target, keep_going)?;
+    let symbols = program
+        .procs
+        .iter()
+        .filter(|p| !p.internal)
+        .map(|p| p.name.text.to_string())
+        .collect();
+    let proofs = proofs
+        .into_iter()
+        .map(|p| (p.name.to_owned(), p.count, p.query))
+        .collect();
     Ok(Module {
-        program,
+        body: Body::Core(Core {
+            program,
+            widths,
+            target,
+        }),
+        symbols,
         proofs,
-        widths,
-        target,
     })
 }
 
-impl<'s> Module<'s> {
-    /// Only available after every declared postcondition has been proved.
-    pub fn postconditions(&self) -> impl Iterator<Item = (&'s str, usize)> + '_ {
-        self.proofs.iter().map(|p| (p.name, p.count))
+impl Module<'_> {
+    /// Only available after every declared contract has been proved.
+    pub fn postconditions(&self) -> impl Iterator<Item = (&str, usize)> + '_ {
+        self.proofs.iter().map(|(name, n, _)| (name.as_str(), *n))
     }
 
     pub fn postconditions_smt2(&self) -> Result<Vec<(&str, String)>> {
         Ok(self
             .proofs
             .iter()
-            .map(|p| (p.name, p.query.clone()))
+            .map(|(name, _, query)| (name.as_str(), query.clone()))
             .collect())
     }
 
-    pub fn symbols(&self) -> impl Iterator<Item = &'s str> + '_ {
-        self.program
-            .procs
-            .iter()
-            .filter(|p| !p.internal)
-            .map(|p| p.name.text)
+    pub fn symbols(&self) -> impl Iterator<Item = &str> + '_ {
+        self.symbols.iter().map(String::as_str)
     }
 
     pub fn llvm_ir(&self) -> String {
-        llvm::render(self, true)
+        match &self.body {
+            Body::Core(core) => llvm::render(core, true),
+            Body::Linked { normal, .. } => normal.clone(),
+        }
     }
 
-    /// Reference path for differential validation of the capacity predicate.
     pub fn llvm_ir_unfused(&self) -> String {
-        llvm::render(self, false)
+        match &self.body {
+            Body::Core(core) => llvm::render(core, false),
+            Body::Linked { unfused, .. } => unfused.clone(),
+        }
     }
 }

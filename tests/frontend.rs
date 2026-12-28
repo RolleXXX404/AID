@@ -574,3 +574,23 @@ fn exhaustive_and_lazy_when() {
     error(&src.replace("Op.A,", ""), "E92");
     error(&src.replace("Op.B ->", "Op.A ->"), "E92");
 }
+
+#[test]
+fn distinct_module_names_and_private_implementation() {
+    let source = "module a {pub fn inc(x:u32)->u32=x+%1;}
+        module b {pub fn inc(x:u32)->u32=x+%2;}
+        use a::inc as plus;
+        proc test(x:u32)->u32 uses[]{return plus(b::inc(x));}";
+    let module = compile(source, Target::Aarch64).unwrap();
+    let ir = module.llvm_ir();
+    assert_eq!(module.symbols().collect::<Vec<_>>(), ["test"]);
+    assert!(ir.contains("call i32 @aid.fn.aidm_1_a_3_inc"));
+    assert!(ir.contains("call i32 @aid.fn.aidm_1_b_3_inc"));
+    error(&source.replacen("pub fn", "fn", 1), "E86");
+    error(
+        &source.replace("a::inc as plus", "missing::inc as plus"),
+        "E85",
+    );
+    error(&source.replace("as plus", "as test"), "E87");
+    error(&source.replace("b::inc(x)", "aidm_1_b_3_inc(x)"), "E89");
+}

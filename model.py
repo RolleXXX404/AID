@@ -25,6 +25,7 @@ def scalar(value, ty, *, output_row=False):
 
 
 def run(module, name, args):
+    name=module.resolve(name)
     if name not in module.exports:
         raise ValueError(f'no procedure {name!r}')
     return _invoke(module,name,args)

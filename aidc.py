@@ -18,6 +18,8 @@ def main():
     parser.add_argument('action', choices=('check', 'run', 'flow', 'abi', 'raw', 'ir', 'asm', 'obj',
                                           'build', 'batch', 'specialize', 'prove', 'explain'))
     parser.add_argument('source', type=Path, help='AID source, JSONL / - for batch, or error code for explain')
+    parser.add_argument('--module',type=Path,action='append',default=[],metavar='FILE',
+                        help='prepend this explicit module source in command-line order, repeatable')
     parser.add_argument('--target', choices=TARGETS, default='aarch64')
     parser.add_argument('-O', type=int, choices=range(4), default=2)
     parser.add_argument('--no-guard-fusion', action='store_false', dest='fuse_guards',
@@ -34,6 +36,8 @@ def main():
     parser.add_argument('--keep-going', action='store_true',
                         help='check independent procedures after an error, one diagnostic per procedure')
     args = parser.parse_args()
+    if args.module and args.action in ('batch','explain'):
+        parser.error('--module requires a source action')
     if args.keep_going and args.action != 'check':
         parser.error('--keep-going requires check')
     if args.action == 'explain':
@@ -71,11 +75,18 @@ def main():
     if args.action == 'run' and not args.proc:
         parser.error('run requires --proc NAME')
     try:
-        if args.out and (args.source.resolve() == args.out.resolve()
-                         or (args.out.exists() and args.source.samefile(args.out))):
+        paths=[*args.module,args.source]
+        if args.out and any(path.resolve() == args.out.resolve()
+                         or (args.out.exists() and path.samefile(args.out)) for path in paths):
             parser.error('refusing to overwrite the input source')
-        original = args.source.read_bytes()
-        source = original.decode('utf-8').replace('\r\n', '\n').replace('\r', '\n')
+        inputs=[path.read_bytes() for path in paths]
+        parts=[data.decode('utf-8').replace('\r\n','\n').replace('\r','\n') for data in inputs]
+        source='\n'.join(parts)
+        original=source.encode('utf-8') if args.module else inputs[0]
+        sources=None
+        if args.module:
+            sources=[(str(path),i+1) for path,part in zip(paths,parts,strict=True)
+                     for i in range(part.count('\n')+1)]
         if args.action == 'specialize':
             from specialize import binding, specialize
             data = specialize(source, *binding(args.bind), proc=args.proc, target=args.target)
@@ -88,6 +99,8 @@ def main():
             return
         m, verified = compile_with_proofs(source, args.target, fuse_guards=args.fuse_guards,
                                           keep_going=args.keep_going)
+        if args.proc:
+            args.proc=m.resolve(args.proc)
         if args.action == 'build':
             from bundle import build
             report = build(m, original, args.out, args.O, args.closed, reviewed=args.reviewed)
@@ -96,7 +109,7 @@ def main():
             print(f'OK: {args.out / "report.json"}')
             return
         if args.action == 'check':
-            data = ('OK: ' + ', '.join(m.exports) + '\n').encode()
+            data = ('OK: ' + ', '.join(m.source_name(name) for name in m.exports) + '\n').encode()
         elif args.action == 'prove':
             proofs = [p for p in verified if not args.proc or p.procedure == args.proc]
             if not proofs:
@@ -106,7 +119,7 @@ def main():
                     raise ValueError('select one procedure with --proc for SMT-LIB export')
                 data = proofs[0].query.encode('ascii')
             else:
-                data = (json.dumps([o.summary() for o in proofs], indent=2) + '\n').encode()
+                data = (json.dumps([dict(o.summary(),procedure=m.source_name(o.procedure)) for o in proofs], indent=2) + '\n').encode()
         elif args.action == 'run':
             data = (json.dumps(run(m, args.proc, json.loads(args.args)), indent=2) + '\n').encode()
         elif args.action == 'abi':
@@ -116,6 +129,8 @@ def main():
                 raise ValueError(f'no procedure {args.proc!r}')
             names = [args.proc] if args.proc else list(m.procs)
             graphs = [render(m.procs[name], m.graphs[name]) for name in names]
+            if m.package:
+                graphs=[m.package.display(text) for text in graphs]
             data = ('\n\n'.join(graphs) + '\n').encode()
         elif args.action == 'raw':
             data = m.ir.encode()
@@ -133,10 +148,10 @@ def main():
         else:
             sys.stdout.buffer.write(data)
     except ModuleErrors as exc:
-        items = [diagnostic(args.source,source,e,args.diagnostic_format) for e in exc.errors]
+        items = [diagnostic(args.source,source,e,args.diagnostic_format,sources) for e in exc.errors]
         sys.exit('['+', '.join(items)+']' if args.diagnostic_format=='json' else '\n\n'.join(items))
     except AidError as exc:
-        sys.exit(diagnostic(args.source, source, exc, args.diagnostic_format))
+        sys.exit(diagnostic(args.source, source, exc, args.diagnostic_format,sources))
     except RecursionError:
         sys.exit(f'{args.source}: source nesting too deep for this prototype')
     except (ValueError, RuntimeError, OSError) as exc:

@@ -97,6 +97,13 @@ def check_guides():
     require(run(compile_source(opcode),'opcode',['Mode.Wait'])['result']==29,'when guide drift')
     require(run(compile_source(read),'read_lane',[2,19])['events']==[['acquire','s']],'speculative when read')
     print('PASS systems guides: layout, function, loop, casts and lazy when')
+    lib,app=snippets('modules.md','aid')
+    for name,fragment in [('math',lib),('main',app)]:
+        require(fragment==(ROOT/'examples/modules'/f'{name}.aid').read_text(encoding='ascii'),
+                f'{name} module guide drift')
+    linked=compile_source(lib+'\n'+app)
+    require([run(linked,'next_or_zero',[n])['result'] for n in (4095,4096)]==[4096,0],
+            'call contract guide drift')
     wire, pair = snippets('wire.md', 'aid')
     require(wire in (ROOT / 'examples/wire/msg_info.aid').read_text(encoding='utf-8'),
             'wire schema drift')

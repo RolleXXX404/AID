@@ -20,6 +20,7 @@ class Token:
     s: str
     line: int
     col: int
+    spelling: str | None = None
 
     def fail(self, code, message, *, notes=(), replacement=None):
         raise AidError(self, code, message, notes, replacement=replacement)
@@ -208,7 +209,7 @@ POST_OPS = {**OPS, '=>': -2, '||': -1, '&&': 0}
 OUTCOMES = {'published': 'publish', 'cancelled': 'cancel', 'consumed': 'consume', 'retained': 'retain'}
 CHECKED = {'add_checked', 'sub_checked', 'mul_checked','offset_checked','distance_checked'}
 KEYS = set('proc uses on guard else if let return stage publish cancel view slot signal read acquire bits u32 u64'.split()) | CHECKED
-LEX = re.compile(r'[ \t\r\n]+|//[^\n]*|[A-Za-z_][A-Za-z_0-9]*|0x[0-9a-fA-F](?:_?[0-9a-fA-F])*|[0-9](?:_?[0-9])*|->|==|!=|<=|>=|<<|>>|\.\.|=>|&&|\|\||[+*-]%|[][{}(),;.:=<>+*&|^!-]')
+LEX = re.compile(r'[ \t\r\n]+|//[^\n]*|[A-Za-z_][A-Za-z_0-9]*|0x[0-9a-fA-F](?:_?[0-9a-fA-F])*|[0-9](?:_?[0-9])*|::|->|==|!=|<=|>=|<<|>>|\.\.|=>|&&|\|\||[+*-]%|[][{}(),;.:=<>+*&|^!-]')
 IDENT = re.compile('[a-zA-Z_][a-zA-Z_0-9]*')
 
 
@@ -246,6 +247,12 @@ class Parser:
     def __init__(self, src):
         self.stream = iter(lex(src))
         self.cur = next(self.stream)
+        self.package=None
+        if self.cur.s in ('module','use'):
+            from namespaces import link
+            self.package=link([self.cur,*self.stream])
+            self.stream=iter(self.package.tokens)
+            self.cur=next(self.stream)
         self.wires = {}
         self.constants = {}
         self.records = {}
