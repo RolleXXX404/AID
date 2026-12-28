@@ -10,6 +10,11 @@
       "sha256": "93e3ac30b8f3e307e616e476afdbbcdfd4579a12fd883a65b32f7644b4727aaa",
       "stack_frame_bytes": 0
     },
+    "clamp": {
+      "listing": "verification/asm/bounds.aarch64.s",
+      "sha256": "97c078e2052678cceb8a6267fe87b3dd997a8aaf556035fa19138d8e5a1b7c9f",
+      "stack_frame_bytes": 0
+    },
     "cq_offset": {
       "listing": "verification/asm/queue.aarch64.s",
       "sha256": "bd6ff1d070c57c14d508eff5fe1f945c0ab0fd2e23d0ccdda6a9a5a454a9b6c3",
@@ -30,9 +35,24 @@
       "sha256": "4010c03459d3fa854bc916c93333a3f8f6fc78ab25eb0c93b26831db45757401",
       "stack_frame_bytes": 0
     },
+    "dispatch": {
+      "listing": "verification/asm/dispatch.aarch64.s",
+      "sha256": "68a0887fab28e84f3ab73b9cdf4cf4c5599d97e63636d53bb451e8ea3cc85891",
+      "stack_frame_bytes": 0
+    },
     "distance": {
       "listing": "verification/asm/memory.aarch64.s",
       "sha256": "06673975e621625916af0d84b3e0cf9c332de105b858e9acca6666da25e6d49b",
+      "stack_frame_bytes": 0
+    },
+    "fanout": {
+      "listing": "verification/asm/fanout.aarch64.s",
+      "sha256": "0cfaee060de434b3f05b525e8fc0fee9a9f77dd530b8476a10bb0a480e8f54de",
+      "stack_frame_bytes": 0
+    },
+    "forward": {
+      "listing": "verification/asm/forward.aarch64.s",
+      "sha256": "e64d178a77af733e9c2dc7df21611079e74e4041c17dcb19201395e57b07fa85",
       "stack_frame_bytes": 0
     },
     "ipc_extra": {
@@ -63,6 +83,11 @@
     "post_signal": {
       "listing": "verification/asm/ring.aarch64.s",
       "sha256": "db3ad320b1bdb8f8afee9f9dbefdd4c128fe4d914d27b2beeacb808feb3df3b9",
+      "stack_frame_bytes": 0
+    },
+    "relay": {
+      "listing": "verification/asm/relay.aarch64.s",
+      "sha256": "6f666df9f793e24eaf46d5d592c81bafe3dea7005ab66dfe35348fbf99027ce0",
       "stack_frame_bytes": 0
     },
     "ring_bytes": {
@@ -102,6 +127,11 @@
       "sha256": "b87bbcec54cdef3b34d6cf36c334cb4a70c04c3033bbb53249ed4f0c9c7709b5",
       "stack_frame_bytes": 0
     },
+    "clamp": {
+      "listing": "verification/asm/bounds.riscv64.s",
+      "sha256": "ba81a70000e1490c814d96bab64ff8496390bcf89131309905d5a32849ee217e",
+      "stack_frame_bytes": 0
+    },
     "cq_offset": {
       "listing": "verification/asm/queue.riscv64.s",
       "sha256": "83ea2f3385a1a6973d820ca8715da628b2735bbbc935c01dae9ec67cc62b13f1",
@@ -122,9 +152,24 @@
       "sha256": "f6d8e85614d0896334908beb82ba3ea6daec15c6994f8c27aafc340c45d9136f",
       "stack_frame_bytes": 0
     },
+    "dispatch": {
+      "listing": "verification/asm/dispatch.riscv64.s",
+      "sha256": "2d603095a91267da1431e1db60ab5f486a2e9cd88798f7de73755f079d8d090a",
+      "stack_frame_bytes": 0
+    },
     "distance": {
       "listing": "verification/asm/memory.riscv64.s",
       "sha256": "a5dc25fa40634cbceac6cc1c10925d2161663e08a4367e96219d915f02749cff",
+      "stack_frame_bytes": 0
+    },
+    "fanout": {
+      "listing": "verification/asm/fanout.riscv64.s",
+      "sha256": "9707cafb35ee307177557bbc9aa0ad6de613e7b61bf7a237ef03643bc28ab2ab",
+      "stack_frame_bytes": 0
+    },
+    "forward": {
+      "listing": "verification/asm/forward.riscv64.s",
+      "sha256": "82fcb708c44fea2e9ee3b70ac1b71e0d429835f75065a9dd74709255dd82dfd5",
       "stack_frame_bytes": 0
     },
     "ipc_extra": {
@@ -155,6 +200,11 @@
     "post_signal": {
       "listing": "verification/asm/ring.riscv64.s",
       "sha256": "6c264ba9027968314d8c16061adfcb686472efdaf53a873012dbeea28551cb25",
+      "stack_frame_bytes": 0
+    },
+    "relay": {
+      "listing": "verification/asm/relay.riscv64.s",
+      "sha256": "ad62a67149bf2d637661ba6bdeae069118ada2574a34e3e189ffc85a5f11c578",
       "stack_frame_bytes": 0
     },
     "ring_bytes": {
@@ -194,6 +244,11 @@
       "sha256": "f2bb2a5eba8d2ee524557dadd48f2c5dddc2c9f236f286447cd434110d28c65d",
       "stack_frame_bytes": 0
     },
+    "clamp": {
+      "listing": "verification/asm/bounds.x86_64.s",
+      "sha256": "7acb19031eebbc6093542cd9e41a1ea9cde2c5c46804cfd32f82bc3eb020d496",
+      "stack_frame_bytes": 0
+    },
     "cq_offset": {
       "listing": "verification/asm/queue.x86_64.s",
       "sha256": "1b80efd1594ea43847ba13b8bcb3d683fd7b395e96aa992368d4aae8cbf181cc",
@@ -214,9 +269,24 @@
       "sha256": "131165a22b10735e41e8492d66947669da59ad6d92c3fbf838674de5fbcf265f",
       "stack_frame_bytes": 0
     },
+    "dispatch": {
+      "listing": "verification/asm/dispatch.x86_64.s",
+      "sha256": "5b7233bc56f0a25951b14f2fcc3c7c4f54457c8ac66606ed29b8f7051da0ccaf",
+      "stack_frame_bytes": 8
+    },
     "distance": {
       "listing": "verification/asm/memory.x86_64.s",
       "sha256": "1d389007ad6a1fa92ad045e6acde942f09ad22267d3d0ff78da8dd6991b807f7",
+      "stack_frame_bytes": 0
+    },
+    "fanout": {
+      "listing": "verification/asm/fanout.x86_64.s",
+      "sha256": "def1040354696aad699d8724846bba9e521ca341d85cbd52cd381d1c3c637160",
+      "stack_frame_bytes": 32
+    },
+    "forward": {
+      "listing": "verification/asm/forward.x86_64.s",
+      "sha256": "96ddd09751aa412074b8e16fb05ca38dff7cbc850c43bbab8294ba5d34c9be98",
       "stack_frame_bytes": 0
     },
     "ipc_extra": {
@@ -247,6 +317,11 @@
     "post_signal": {
       "listing": "verification/asm/ring.x86_64.s",
       "sha256": "0b79494c8f2a36c027ef8094e9a0939e4c7a944915dd119f3b2b579a750e431f",
+      "stack_frame_bytes": 0
+    },
+    "relay": {
+      "listing": "verification/asm/relay.x86_64.s",
+      "sha256": "6044ba8c0d7d6f26808b999c75498c16f13a325aa6a3abafb1c1b93afd5724f3",
       "stack_frame_bytes": 0
     },
     "ring_bytes": {

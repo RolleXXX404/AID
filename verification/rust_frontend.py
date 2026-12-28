@@ -22,6 +22,17 @@ def cargo(command, *args):
                    cwd=ROOT, timeout=300, check=True)
 
 
+def token_changes(source, replacements, *, keep_identity=False):
+    starts = [0] + [i+1 for i,c in enumerate(source) if c=='\n']
+    for tok in lex(source):
+        if tok.s == '<eof>':
+            break
+        pos = starts[tok.line-1] + tok.col-1
+        for replacement in replacements:
+            if keep_identity or tok.s != replacement:
+                yield source[:pos] + replacement + source[pos+len(tok.s):]
+
+
 def extra_cases():
     from verification.fusion import specimen
     # Keep the grammar comparison separate from the procedure/slot oracles.
@@ -31,13 +42,7 @@ def extra_cases():
         if path.parent.name == 'contracts':
             continue
         source = path.read_text(encoding='utf-8')
-        lines = source.splitlines(keepends=True)
-        for tok in lex(source):
-            if tok.s == '<eof>':
-                break
-            pos = sum(map(len, lines[:tok.line - 1])) + tok.col - 1
-            for replacement in ('', '0', '@'):
-                yield source[:pos] + replacement + source[pos + len(tok.s):]
+        yield from token_changes(source, ('', '0', '@'), keep_identity=True)
     for fields in ('', 'a:0..32;', 'a:0..0;', 'a:0..33;', 'a:0..31;',
                    '_:0..31; a:30..32;', 'a:0..1; a:1..32;', 'pack:0..32;',
                    'a:0..8; _:8..16; b:16..32;', '_:0..32;'):

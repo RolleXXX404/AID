@@ -18,6 +18,38 @@ QUEUE = (ROOT / 'examples/queue.aid').read_text(encoding='utf-8')
 
 
 class ReviewTests(unittest.TestCase):
+    def test_contract_weakening_is_not_a_reviewed_build(self):
+        source = (ROOT / 'examples/contracts/sq.aid').read_text(encoding='ascii')
+        changed = source.replace('q.user_data == tag','q.user_data == q.user_data')
+        self.assertNotEqual(changed,source)
+        original, weaker = [compile_source(src) for src in (source,changed)]
+        self.assertEqual(original.ir,weaker.ir)
+        files, approved = generate(original,source.encode(),2,True,reviewed=True)
+        self.assertEqual(approved['review']['module'],'sq')
+        self.assertEqual(files['module.s'], (ROOT/'verification/asm/notify.aarch64.s').read_bytes())
+        self.assertEqual(approved['proofs'][0]['conditions'],7)
+        with self.assertRaisesRegex(ValueError,'no unique reviewed'):
+            generate(weaker,changed.encode(),2,True,reviewed=True)
+        with self.assertRaisesRegex(ValueError,'proof-post_notify.smt2'):
+            match_review(approved, {**files,'proof-post_notify.smt2':b'(check-sat)'})
+        modified = deepcopy(approved)
+        modified['proofs'][0]['conditions']=6
+        with self.assertRaisesRegex(ValueError,'no unique reviewed'):
+            match_review(modified,files)
+
+    def test_record_stack_measurements_distinguish_incoming_arguments(self):
+        for folder,name,stack in [('protocol','dispatch',8),('contracts','fanout',32)]:
+            src = (ROOT/'examples'/folder/f'{name}.aid').read_bytes()
+            for target in ('aarch64','riscv64','x86_64'):
+                files, info = generate(compile_source(src.decode(),target),src,2,True,reviewed=True)
+                fn, = info['object']['functions']
+                self.assertEqual(fn['stack_frame_bytes'],stack if target=='x86_64' else 0)
+                if target=='x86_64':
+                    operations = [line.split() for line in files['module.s'].decode().splitlines() if line.strip()]
+                    saves = [x[1] for x in operations if x[0]=='pushq']
+                    restored = [x[1] for x in operations if x[0]=='popq']
+                    self.assertEqual((len(saves)*8,saves[::-1]),(stack,restored))
+
     def test_all_reviews_are_accounted_for(self):
         registry = json.loads((ROOT / 'reviewed-builds.json').read_text())
         self.assertEqual(set(registry['targets']), {'aarch64', 'riscv64', 'x86_64'})

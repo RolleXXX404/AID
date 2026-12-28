@@ -43,6 +43,13 @@ def review_fingerprint(report):
     return digest(json.dumps(spec, sort_keys=True, separators=(',', ':')).encode('utf-8'))
 
 
+def listing_path(stem, profile):
+    # Typed SQ/CQ have distinct build identities, and intentionally share the
+    # separately assembled listings of their word-based counterparts.
+    code = {'sq':'notify', 'cq':'completion'}.get(stem, stem)
+    return f'verification/asm/{code}.{profile}.s'
+
+
 def match_review(report, files):
     funcs = report['object']['functions']
     if (not funcs or report['undefined_symbols'] or not report['require_closed']
@@ -63,10 +70,14 @@ def match_review(report, files):
     if len(matches) != 1:
         raise ValueError('no unique reviewed build for these inputs and artifacts')
     stem, = matches
-    expected_listing = f'verification/asm/{stem}.{profile}.s'
+    expected_listing = listing_path(stem, profile)
     if (any(f['reference'] != expected_listing for f in funcs)
             or (ROOT / expected_listing).read_bytes() != files['module.s']):
         raise ValueError('reviewed assembly listing differs from this build')
+    for name, metadata in report['files'].items():
+        if (name not in files or len(files[name]) != metadata['bytes']
+                or digest(files[name]) != metadata['sha256']):
+            raise ValueError(f'reviewed artifact differs from its manifest: {name}')
     return dict(module=stem, sha256=fingerprint, registry_sha256=digest(raw))
 
 

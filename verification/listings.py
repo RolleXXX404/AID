@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from aidllvm import emit
+from bundle import listing_path
 from check import compile_source
 from objectinfo import inspect_elf, MACHINES
 from specialize import specialize
@@ -23,6 +24,10 @@ def sources():
     source = ACCESS.read_text(encoding='utf-8')
     yield 'access', source
     yield 'access8', specialize(source, 'n', 8)
+    for group, stems in [('protocol', ('dispatch', 'forward')),
+                         ('contracts', ('bounds', 'relay', 'fanout', 'sq', 'cq'))]:
+        for stem in stems:
+            yield stem, (ROOT / 'examples' / group / f'{stem}.aid').read_text(encoding='ascii')
 
 
 def main():
@@ -38,7 +43,7 @@ def main():
             flags = ['-march=rv64ima', '-mabi=lp64', '-mno-relax'] if target == 'riscv64' else []
             seen = set()
             for stem, source in sources():
-                path = f'verification/asm/{stem}.{target}.s'
+                path = listing_path(stem, target)
                 subprocess.run([cc, '-target', f'{target}-unknown-elf', *flags, '-c',
                                 ROOT / path, '-o', obj], check=True, timeout=30)
                 module = compile_source(source, target)

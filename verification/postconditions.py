@@ -25,7 +25,7 @@ from specialize import specialize
 from syntax import AidError
 from verification.frontend import OUT, RUST
 from verification.proof import require, z3_api
-from verification.rust_frontend import Corpus
+from verification.rust_frontend import Corpus, token_changes
 
 CONTRACTS = ROOT / 'examples/contracts'
 
@@ -293,6 +293,14 @@ def main():
         for profile in ('debug', 'release'):
             corpus.compare(OUT / profile / 'examples/check_corpus')
         check_rust_cli()
+        mutations = Corpus()
+        for path in sorted(CONTRACTS.glob('*.aid')):
+            for source in token_changes(path.read_text(encoding='ascii'), ('', '0', '@', 'x')):
+                mutations.add(source)
+        require(mutations.codes['OK'] and mutations.codes['E72'], 'missing mutation coverage')
+        print(f'Contract token mutations: {len(mutations.cases)}, including {mutations.codes["E72"]} E72',flush=True)
+        for profile in ('debug','release'):
+            mutations.compare(OUT / profile / 'examples/check_corpus')
     solver = z3_api()
     for path in sorted(CONTRACTS.glob('*.aid')):
         module = compile_source(path.read_text(encoding='ascii'))

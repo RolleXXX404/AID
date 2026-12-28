@@ -10,6 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from aidllvm import emit_bundle
+from bundle import listing_path
 from check import compile_source
 from objectinfo import inspect_elf, require
 from verification.listings import sources
@@ -29,7 +30,7 @@ def main():
     for (target, name), ir in cases.items():
         result = emit_bundle(ir, target)
         if target != 'wasm32':
-            path = f'verification/asm/{name}.{target}.s'
+            path = listing_path(name, target)
             require(result['asm'] == (ROOT / path).read_bytes(), f'{path}: wrong assembly')
             meta, _ = inspect_elf(result['obj'], target, references)
             require(all(f['reference'] == path for f in meta['functions']), f'{path}: wrong code')

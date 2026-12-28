@@ -97,6 +97,14 @@ def prepare(example_module, *, rust=False, specialized=False):
                     any(f'@{n}(' in s.splitlines()[0] for n in names)]
         obj = emit('\n\n'.join(selected) + '\n', 'aarch64', 'obj', 2)
         closed(obj)
+        if name in TYPED:
+            # A weaker but true postcondition could leave all instructions
+            # untouched. Require the exact reviewed source, ABI and SMT-LIB.
+            from bundle import generate
+            verified, report = generate(module,source.encode('ascii'),2,True,reviewed=True)
+            if (report['review']['module'] != Path(TYPED[name]).name
+                    or obj != verified['module.o']):
+                raise ValueError(f'{name}: typed client differs from reviewed build')
         sections = elf_sections(obj, 'aarch64')
         exports = {}
         for symbol, binding, index, _, data in functions(obj, sections):
