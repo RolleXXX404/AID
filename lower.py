@@ -104,15 +104,16 @@ class Emitter:
         return end.result.key, f'extractvalue {pair} {ref}, 0'
 
     def finish(self, end: Finish, pending):
-        if end.op == 'publish':
-            ty, ptr = self.resources[end.slot]
-            for i in range(ty.size):
-                cell = self.fresh(f'getelementptr i{ty.width}, ptr {ptr}, i32 {i}')
-                self.ins(f'store {self.typed(pending[i])}, ptr {cell}, align {ty.width // 8}')
-            self.ins(f'store atomic i32 {ptr}next, ptr {ptr}tail release, align 4')
-        elif end.op == 'consume':
-            _, ptr = self.resources[end.slot]
-            self.ins(f'store atomic i32 {ptr}next, ptr {ptr}head release, align 4')
+        for op, name in end.decisions():
+            if op == 'publish':
+                ty, ptr = self.resources[name]
+                for i in range(ty.size):
+                    cell = self.fresh(f'getelementptr i{ty.width}, ptr {ptr}, i32 {i}')
+                    self.ins(f'store {self.typed(pending[name, i])}, ptr {cell}, align {ty.width // 8}')
+                self.ins(f'store atomic i32 {ptr}next, ptr {ptr}tail release, align 4')
+            elif op == 'consume':
+                _, ptr = self.resources[name]
+                self.ins(f'store atomic i32 {ptr}next, ptr {ptr}head release, align 4')
         self.ins(f'ret {self.typed(end.result)}')
 
     def phi(self, inst: Phi):
@@ -135,9 +136,9 @@ class Emitter:
             for inst in block.instructions:
                 if isinstance(inst, Phi):
                     self.values[inst.result.key] = self.phi(inst)
-                    pending[inst.index] = inst.result
+                    pending[inst.slot, inst.index] = inst.result
                 elif isinstance(inst, Stage):
-                    pending[inst.index] = inst.value
+                    pending[inst.slot, inst.index] = inst.value
                 else:
                     self.values[inst.result.key] = self.compute(inst)
             end = block.end

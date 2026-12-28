@@ -32,8 +32,8 @@ def top(ref):
 @dataclass
 class State:
     names: dict[str, Value]
-    pending: dict[int, tuple[Token, Ref]]
-    observed: set[int]
+    pending: dict[tuple[str, int], tuple[Token, Ref]]
+    observed: set[tuple[str, int]]
     path: list[Note]
 
     def fork(self):
@@ -103,7 +103,8 @@ class Checker:
     def __init__(self, p, widths, target):
         self.p, self.widths, self.target = p, widths, target
         self.resources = {}
-        self.linear = None
+        self.linear = {}
+        self.order = ()
         self.effects = {}
         self.blocks = []
         self.current = 'entry'
@@ -152,9 +153,17 @@ class Checker:
             else:
                 self.resources[name.s] = ty
                 if ty.kind in ('slot', 'receipt'):
-                    if self.linear is not None:
-                        name.fail('E22', 'only one linear endpoint per procedure')
-                    self.linear = name.s
+                    if self.linear and self.p.order is None:
+                        name.fail('E22', 'multiple linear endpoints require ordered [...] after uses',
+                                  notes=[Note(next(iter(self.linear.values())), 'first linear endpoint')])
+                    self.linear[name.s] = name
+        self.order = tuple(self.linear)
+        if self.p.order is not None:
+            self.order = tuple(t.s for t in self.p.order)
+            if (not self.linear or len(self.order) != len(self.linear)
+                    or set(self.order) != self.linear.keys()):
+                self.p.name.fail('E60', 'ordered must list each linear endpoint exactly once',
+                                 notes=[Note(t, f'expected {t.s}') for t in self.linear.values()])
         for t, name, code in self.p.effects:
             self.resource(name, EFFECTS[t.s])
             key = t.s, name.s
@@ -163,10 +172,11 @@ class Checker:
             if code is not None and code >= 1 << self.p.result:
                 t.fail('E10', 'success code exceeds result type')
             self.effects[key] = code
-        if self.linear:
-            effect = 'publish' if self.resources[self.linear].kind == 'slot' else 'consume'
-            if (effect, self.linear) not in self.effects:
-                self.p.name.fail('E21', f'missing {effect}({self.linear}) on CODE contract')
+        for name in self.order:
+            effect = 'publish' if self.resources[name].kind == 'slot' else 'consume'
+            if (effect, name) not in self.effects:
+                self.p.name.fail('E21', f'missing {effect}({name}) on CODE contract',
+                                 notes=[Note(self.linear[name], 'linear endpoint declared here')])
         self.block(env, self.p.body, self.p.name)
         return Graph(tuple(self.blocks))
 
@@ -227,7 +237,7 @@ class Checker:
                 got = 'bool' if i.w == 1 else i.interval
                 env.fail(t, 'E24', f'index not proven within 0..{ty.size-1}, got {got}', i)
             if ty.kind == 'receipt' and i.lo == i.hi:
-                env.observed.add(i.lo)
+                env.observed.add((t.s, i.lo))
             return top(self.operation(t, op, ty.width, [i.ref], resource=t.s))
         context = None if op in CMP else expected
         if args[0].op == 'lit' and context is None:
@@ -286,29 +296,52 @@ class Checker:
     def finish(self, env, st):
         if st.op == 'return':
             if self.linear:
-                env.fail(st.t, 'E30', f'live linear resource {self.linear} on return')
+                env.fail(st.t, 'E30', 'live linear resource on return: ' + ', '.join(self.order),
+                         notes=[Note(self.linear[n], f'{n} has no disposition') for n in self.order])
             result = self.value(env, st.args[0], self.p.result)
+            self.terminate(Finish(st.t, st.op, result.ref, None))
+            return
+        if st.op == 'finish':
+            actions, code = st.args
+            actual = tuple(name.s for _, name in actions)
+            if not self.order or actual != self.order:
+                env.fail(st.t, 'E61', f'expected finish order {list(self.order)}, got {list(actual)}',
+                         notes=[Note(self.linear[n], f'position {i}: {n}')
+                                for i, n in enumerate(self.order, 1)])
         else:
             endpoint, code = st.args
-            action = 'publish' if st.op in ('publish', 'cancel') else 'consume'
-            ty = self.resource(endpoint, EFFECTS[action], action)
-            result = self.value(env, code, self.p.result)
-            success = self.effects[action, endpoint.s]
-            if st.op == action:
+            if len(self.order) > 1:
+                env.fail(st.t, 'E61', 'use finish [...] to resolve every linear resource')
+            actions = ((st.t, endpoint),)
+
+        for command, endpoint in actions:
+            effect = 'publish' if command.s in ('publish', 'cancel') else 'consume'
+            self.resource(endpoint, EFFECTS[effect], effect)
+        # One evaluation before any visible write. A final receipt read may be
+        # part of the result expression.
+        result = self.value(env, code, self.p.result)
+        for command, endpoint in actions:
+            name, op = endpoint.s, command.s
+            ty = self.resources[name]
+            effect = 'publish' if ty.kind == 'slot' else 'consume'
+            success = self.effects[effect, name]
+            if op == effect:
                 if result.lo != success or result.hi != success:
-                    env.fail(st.t, 'E31', f'{action} requires {success}, got {result.interval}', result)
-                if action == 'publish':
-                    missing = sorted(set(range(ty.size)) - env.pending.keys())
-                    if missing:
-                        env.fail(st.t, 'E32', f'uninitialized fields {missing}')
-                else:
-                    missing = sorted(set(range(ty.size)) - env.observed)
-                    if missing:
-                        env.fail(st.t, 'E38', f'receipt fields not read on every live path {missing}')
+                    env.fail(command, 'E31', f'{effect} requires {success}, got {result.interval}', result)
+                present = env.pending if op == 'publish' else env.observed
+                missing = [i for i in range(ty.size) if (name, i) not in present]
+                if missing:
+                    if op == 'publish':
+                        env.fail(command, 'E32', f'uninitialized fields {missing}')
+                    env.fail(command, 'E38', f'receipt fields not read on every live path {missing}')
             elif result.lo <= success <= result.hi:
-                env.fail(st.t, 'E33', f'{st.op} range {result.interval} includes '
-                         f'{action} code {success}', result)
-        self.terminate(Finish(st.t, st.op, result.ref, self.linear))
+                env.fail(command, 'E33', f'{op} range {result.interval} includes '
+                         f'{effect} code {success}', result)
+        if st.op == 'finish':
+            self.terminate(Finish(st.t, 'finish', result.ref, None,
+                                  tuple((op.s, endpoint.s) for op, endpoint in actions)))
+        else:
+            self.terminate(Finish(st.t, st.op, result.ref, endpoint.s))
 
     def merge(self, base, paths, token):
         """Join only live arms. Names introduced by either arm stay local."""
@@ -320,10 +353,13 @@ class Checker:
         if left.pending.keys() != right.pending.keys():
             yes = sorted(left.pending.keys() - right.pending.keys())
             no = sorted(right.pending.keys() - left.pending.keys())
-            notes = [Note(path.pending[i][0], f'{self.linear}[{i}] staged on only one path')
-                     for path, indices in ((left, yes), (right, no)) for i in indices]
-            base.fail(token, 'E37', f'incompatible staged fields for {self.linear} at join, '
-                      f'only in true branch {yes}, only in false branch {no}', notes=notes)
+            notes = [Note(path.pending[key][0], f'{key[0]}[{key[1]}] staged on only one path')
+                     for path, keys in ((left, yes), (right, no)) for key in keys]
+            slot = (yes or no)[0][0]
+            def indices(keys):
+                return [i for name, i in keys if name == slot]
+            base.fail(token, 'E37', f'incompatible staged fields for {slot} at join, '
+                      f'only in true branch {indices(yes)}, only in false branch {indices(no)}', notes=notes)
         result = base.fork()
         result.observed = left.observed & right.observed
         result.path.append(Note(token, 'both branches reach this continuation'))
@@ -339,7 +375,7 @@ class Checker:
             ref = inputs[0][1]
             if ref != inputs[1][1]:
                 ref = self.fresh(ref.width)
-                self.instructions.append(Phi(token, self.linear, i, ref, inputs))
+                self.instructions.append(Phi(token, i[0], i[1], ref, inputs))
             result.pending[i] = token, ref
         return result
 
@@ -383,12 +419,13 @@ class Checker:
                 ty = self.resource(slot, EFFECTS['publish'])
                 if i >= ty.size:
                     env.fail(st.t, 'E24', f'field {i} outside slot range 0..{ty.size-1}')
-                if i in env.pending:
+                key = slot.s, i
+                if key in env.pending:
                     env.fail(st.t, 'E35', f'field {i} already staged',
-                             notes=[Note(env.pending[i][0], 'first staged here')])
+                             notes=[Note(env.pending[key][0], 'first staged here')])
                 val = self.value(env, rhs, ty.width)
                 self.instructions.append(Stage(st.t, slot.s, i, val.ref))
-                env.pending[i] = st.t, val.ref
+                env.pending[key] = st.t, val.ref
             elif op in ('guard', 'if'):
                 cond = self.value(env, args[0], 1)
                 yes, no = self.labels()

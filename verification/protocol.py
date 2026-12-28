@@ -202,8 +202,73 @@ def check_receipts(compile_program=compile_source):
           f'{count - accepted} rejected, {executions} paths executed')
 
 
+def check_multiple(compile_program=compile_source):
+    """Two independent obligations with equal or distinct success codes and both orders."""
+    count = accepted = writes = 0
+    for kinds in product(('slot', 'receipt'), repeat=2):
+        names = ('a', 'b')
+        params = ','.join(f'{name}:{kind}<u32,2>' for name, kind in zip(names, kinds))
+        commit = ['publish' if k == 'slot' else 'consume' for k in kinds]
+        refuse = ['cancel' if k == 'slot' else 'retain' for k in kinds]
+        snapshots = [dict(row=[9,8], next=0, **{'tail' if kind == 'slot' else 'head': 0xffff_ffff})
+                     for kind in kinds]
+        for codes in product((0,1), repeat=2):
+            effects = ','.join(('' if kinds[i]=='slot' else f'read({name}),') +
+                               f'{commit[i]}({name}) on {codes[i]}' for i,name in enumerate(names))
+            for masks in product(range(4), repeat=2):
+                ops = []
+                reads = []
+                for i,name in enumerate(names):
+                    for j in (0,1):
+                        if masks[i] & (1 << j):
+                            if kinds[i] == 'slot':
+                                ops.append(f'stage {name}[{j}]={10*i+j};')
+                            else:
+                                ops.append(f'let {name}{j}={name}[{j}];')
+                                reads.append(['read',name,j])
+                for active in product((False,True),repeat=2):
+                    for status, order in product((0,1,2), ((0,1),(1,0))):
+                        actions = ','.join(f'{commit[i] if active[i] else refuse[i]} {names[i]}' for i in order)
+                        header = f'proc pair({params})->u32 uses[{effects}] ordered [{names[order[0]]},{names[order[1]]}]'
+                        src = header + '{' + ''.join(ops) + f'finish [{actions}]->{status};}}'
+                        count += 1
+                        valid = all((status==codes[i]) == active[i] and
+                                    (not active[i] or masks[i]==3) for i in (0,1))
+                        try:
+                            module = compile_program(src)
+                        except AidError:
+                            if valid:
+                                raise
+                            continue
+                        if not valid:
+                            raise RuntimeError(f'unexpected multiple-resource acceptance: {src}')
+                        accepted += 1
+                        result = run(module,'pair',snapshots)
+                        events = reads.copy()
+                        for i in order:
+                            slot, name = kinds[i]=='slot', names[i]
+                            expected = snapshots[i]
+                            if active[i]:
+                                if slot:
+                                    events.extend([['write',name,0],['write',name,1]])
+                                    expected = dict(expected,row=[10*i,10*i+1],tail=0)
+                                else:
+                                    expected = dict(expected,head=0)
+                                events.append(['release',name,0])
+                                writes += 1
+                            else:
+                                events.append([refuse[i],name])
+                            if result['slots' if slot else 'receipts'][name] != expected:
+                                raise RuntimeError(f'wrong final state: {src}')
+                        if result['events'] != events or result['result'] != status:
+                            raise RuntimeError(f'wrong ordered decisions: {src}')
+    print(f'PASS ordered resources: {count} programs, {accepted} accepted, '
+          f'{count-accepted} rejected, {writes} releases')
+
+
 if __name__ == '__main__':
     check()
     check_branches()
     check_joins()
     check_receipts()
+    check_multiple()

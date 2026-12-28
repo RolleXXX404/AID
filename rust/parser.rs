@@ -203,11 +203,18 @@ impl<'s> Parser<'s> {
         self.expect("uses")?;
         self.expect("[")?;
         let effects = self.list("]", Self::effect)?;
+        let order = if self.accept("ordered")? {
+            self.expect("[")?;
+            Some(self.list("]", Self::name)?)
+        } else {
+            None
+        };
         Ok(Procedure {
             name,
             params,
             result,
             effects,
+            order,
             body: self.block(0)?,
         })
     }
@@ -338,7 +345,24 @@ impl<'s> Parser<'s> {
                 self.expect("->")?;
                 let result = self.expr(1, 0)?;
                 self.expect(";")?;
-                Stmt::Finish { slot, result }
+                Stmt::Finish {
+                    actions: vec![(at, slot)],
+                    result,
+                }
+            }
+            "finish" => {
+                self.expect("[")?;
+                let actions = self.list("]", |parser| {
+                    let op = parser.take()?;
+                    if !matches!(op.text, "publish" | "cancel" | "consume" | "retain") {
+                        return Err(op.error("E61", "expected a resource disposition"));
+                    }
+                    Ok((op, parser.name()?))
+                })?;
+                self.expect("->")?;
+                let result = self.expr(1, 0)?;
+                self.expect(";")?;
+                Stmt::Finish { actions, result }
             }
             "return" => {
                 let value = self.expr(1, 0)?;

@@ -45,6 +45,7 @@ def _verify(original, clone, parameter, value):
     first, *body = clone.body
     if (ty.kind != 'int' or _shape(clone.params) != _shape(remaining)
             or clone.result != original.result or _shape(clone.effects) != _shape(original.effects)
+            or _shape(clone.order) != _shape(original.order)
             or _shape(body) != _shape(original.body) or first.op != 'let'):
         raise ValueError('specialization changed the ABI, effects or body')
     name, rhs, width = first.args

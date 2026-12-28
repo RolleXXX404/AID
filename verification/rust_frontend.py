@@ -122,6 +122,7 @@ def main():
     protocol.check_branches(corpus.record)
     protocol.check_joins(corpus.record)
     protocol.check_receipts(corpus.record)
+    protocol.check_multiple(corpus.record)
     for source in extra_cases():
         corpus.add(source)
     for profile in ('debug', 'release'):

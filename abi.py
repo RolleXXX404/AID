@@ -121,6 +121,9 @@ def describe(module):
             symbol=proc.name.s, parameters=params, effects=effects,
             arguments=[a.descriptor(target) for a in arguments(proc)],
             result=dict(type=f'u{proc.result}', extension=extension(proc.result, target))))
+        if proc.order:
+            procedures[-1]['completion_order'] = [name.s for name in proc.order]
+            procedures[-1]['group_atomic'] = False
     wires = [dict(name=w.name.s, width=w.width,
                   fields=[dict(name=f.name.s, start=f.start, end=f.end, reserved=f.name.s == '_')
                           for f in w.fields])
@@ -141,6 +144,8 @@ try gen _'''.split())
 
 
 def annotations(proc):
+    if proc.order:
+        yield 'disjoint endpoints, ordered releases (not group-atomic): ' + ', '.join(n.s for n in proc.order)
     for name, ty in proc.params:
         if ty.kind == 'view':
             yield f'{name.s} requires {ty.size} stable initialized u{ty.width} words'

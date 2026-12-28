@@ -1,0 +1,9 @@
+// One exclusive output row and one stable input row, disjoint until return.
+proc forward(src: receipt<u64,2>, dst: slot<u64,2>, tag: u64) -> u32
+    uses [read(src), consume(src) on 0, publish(dst) on 0]
+    ordered [dst, src] {
+    guard src[0] == tag else { finish [cancel dst, retain src] -> 1; }
+    stage dst[0] = tag;
+    stage dst[1] = src[1];
+    finish [publish dst, consume src] -> 0;
+}

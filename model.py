@@ -21,6 +21,15 @@ def run(module, name, args):
     if not isinstance(args, list) or len(args) != len(p.params):
         raise ValueError(f'expected JSON array of {len(p.params)} arguments')
     env, slots, receipts, fields, events = {}, {}, {}, {}, []
+    owners = {}
+    for (param, ty), arg in zip(p.params, args):
+        if ty.kind in ('slot', 'receipt') and isinstance(arg, dict):
+            for obj in (arg, arg.get('row')):
+                if obj is None:
+                    continue
+                if id(obj) in owners:
+                    raise ValueError(f'{param.s} aliases {owners[id(obj)]}')
+                owners[id(obj)] = param.s
     for (param, ty), arg in zip(p.params, deepcopy(args)):
         key = param.s
         if ty.kind in ('int', 'signal'):
@@ -101,29 +110,31 @@ def run(module, name, args):
                 env.clear()
                 env.update(outer)
             elif op == 'stage':
-                fields[a[1]] = expr(a[2])
+                fields[a[0].s, a[1]] = expr(a[2])
             elif op == 'return':
                 return expr(a[0])
             else:
-                key = a[0].s
+                actions = a[0] if op == 'finish' else ((st.t, a[0]),)
                 r = expr(a[1])
-                if op == 'consume':
-                    receipt = receipts[key]
-                    receipt['head'] = receipt['next']
-                    events.append(['release', key, receipt['next']])
-                elif op == 'retain':
-                    events.append(['retain', key])
-                elif op == 'publish':
-                    slot = slots[key]
-                    for i in range(len(slot['row'])):
-                        slot['row'][i] = fields[i]
-                        events.append(['write', key, i])
-                    slot['tail'] = slot['next']
-                    events.append(['release', key, slot['next']])
-                elif op == 'cancel':
-                    events.append(['cancel', key])
-                else:
-                    raise AssertionError(op)
+                for cmd, endpoint in actions:
+                    op, key = cmd.s, endpoint.s
+                    if op == 'consume':
+                        receipt = receipts[key]
+                        receipt['head'] = receipt['next']
+                        events.append(['release', key, receipt['next']])
+                    elif op == 'retain':
+                        events.append(['retain', key])
+                    elif op == 'publish':
+                        slot = slots[key]
+                        for i in range(len(slot['row'])):
+                            slot['row'][i] = fields[key, i]
+                            events.append(['write', key, i])
+                        slot['tail'] = slot['next']
+                        events.append(['release', key, slot['next']])
+                    elif op == 'cancel':
+                        events.append(['cancel', key])
+                    else:
+                        raise AssertionError(op)
                 return r
         return None
 

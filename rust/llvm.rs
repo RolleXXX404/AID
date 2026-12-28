@@ -7,7 +7,7 @@ use crate::{Module, Target};
 #[derive(Clone, Default)]
 struct State<'s> {
     scalars: BTreeMap<&'s str, String>,
-    staged: BTreeMap<u64, String>,
+    staged: BTreeMap<(&'s str, u64), String>,
 }
 
 struct Writer<'a, 's> {
@@ -285,12 +285,12 @@ impl<'s> Writer<'_, 's> {
         }
     }
 
-    fn publish(&mut self, state: &State<'s>, slot: &str) {
+    fn publish(&mut self, state: &State<'s>, slot: &'s str) {
         let (p, ty) = self.resources[slot];
         let w = ty.width;
         for i in 0..ty.count {
             let ptr = self.fresh(format!("getelementptr i{w}, ptr %p{p}, i32 {i}"));
-            let v = &state.staged[&u64::from(i)];
+            let v = &state.staged[&(slot, u64::from(i))];
             self.lines
                 .push(format!("  store i{w} {v}, ptr {ptr}, align {}", w / 8));
         }
@@ -359,13 +359,7 @@ impl<'s> Writer<'_, 's> {
                     if let Some((right, other)) = incoming.pop() {
                         for (index, value) in &mut state.staged {
                             if *value != other[index] {
-                                let width = self
-                                    .resources
-                                    .values()
-                                    .find(|(_, ty)| ty.kind == Kind::Slot)
-                                    .expect("checked slot")
-                                    .1
-                                    .width;
+                                let width = self.resources[index.0].1.width;
                                 *value = self.fresh(format!(
                                     "phi i{width} [ {value}, %b{left} ], [ {}, %b{right} ]",
                                     other[index]
@@ -374,20 +368,22 @@ impl<'s> Writer<'_, 's> {
                         }
                     }
                 }
-                Stmt::Stage { index, value, .. } => {
+                Stmt::Stage { slot, index, value } => {
                     let v = self.value(&state, *value);
-                    state.staged.insert(*index, v);
+                    state.staged.insert((slot.text, *index), v);
                 }
                 Stmt::Return(id) | Stmt::Finish { result: id, .. } => {
                     let v = self.value(&state, *id);
-                    if let Stmt::Finish { slot, .. } = stmt.kind {
-                        if stmt.at.text == "publish" {
-                            self.publish(&state, slot.text);
-                        } else if stmt.at.text == "consume" {
-                            let (p, _) = self.resources[slot.text];
-                            self.lines.push(format!(
-                                "  store atomic i32 %p{p}next, ptr %p{p}head release, align 4"
-                            ));
+                    if let Stmt::Finish { actions, .. } = &stmt.kind {
+                        for (op, slot) in actions {
+                            if op.text == "publish" {
+                                self.publish(&state, slot.text);
+                            } else if op.text == "consume" {
+                                let (p, _) = self.resources[slot.text];
+                                self.lines.push(format!(
+                                    "  store atomic i32 %p{p}next, ptr %p{p}head release, align 4"
+                                ));
+                            }
                         }
                     }
                     self.lines

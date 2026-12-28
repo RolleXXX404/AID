@@ -80,7 +80,7 @@ pub enum Stmt<'s> {
     },
     Return(Id),
     Finish {
-        slot: Token<'s>,
+        actions: Vec<(Token<'s>, Token<'s>)>,
         result: Id,
     },
 }
@@ -96,6 +96,7 @@ pub struct Procedure<'s> {
     pub params: Vec<(Token<'s>, Type)>,
     pub result: u8,
     pub effects: Vec<Effect<'s>>,
+    pub order: Option<Vec<Token<'s>>>,
     pub body: Block<'s>,
 }
 

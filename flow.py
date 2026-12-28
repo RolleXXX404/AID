@@ -75,7 +75,13 @@ class Finish:
     token: Token
     op: str
     result: Ref
-    slot: str | None  # name of the single linear endpoint, slot or receipt
+    slot: str | None  # single-endpoint shorthand
+    actions: tuple[tuple[str, str], ...] = ()
+
+    def decisions(self):
+        if self.op == 'finish':
+            return self.actions
+        return ((self.op, self.slot),) if self.slot else ()
 
 
 @dataclass(frozen=True)
@@ -129,6 +135,9 @@ def render(proc, graph: Graph) -> str:
             return (f'{value(inst.result)} = {inst.op}_checked({value(inst.left)}, '
                     f'{value(inst.right)}) success={inst.success} overflow={inst.failure}')
         if isinstance(inst, Finish):
+            if inst.op == 'finish':
+                actions = ', '.join(f'{op} {name}' for op, name in inst.actions)
+                return f'finish [{actions}] -> {value(inst.result)}'
             slot = f' {inst.slot} ->' if inst.slot else ''
             return f'{inst.op}{slot} {value(inst.result)}'
         raise TypeError('unknown instruction')
@@ -137,6 +146,8 @@ def render(proc, graph: Graph) -> str:
     effects = ', '.join(f'{op.s}({name.s})' + (f' on {code}' if code is not None else '')
                         for op, name, code in proc.effects)
     lines = [f'proc {proc.name.s}({params}) -> u{proc.result} uses [{effects}]']
+    if proc.order:
+        lines[0] += ' ordered [' + ', '.join(t.s for t in proc.order) + ']'
     for block in graph.blocks:
         lines.append(block.label + ':')
         for inst in (*block.instructions, block.end):

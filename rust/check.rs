@@ -26,8 +26,8 @@ impl Range {
 #[derive(Clone, Default)]
 struct State<'s> {
     scalars: BTreeMap<&'s str, Range>,
-    pending: u64,
-    observed: u64,
+    pending: BTreeMap<&'s str, u64>,
+    observed: BTreeMap<&'s str, u64>,
 }
 
 impl<'s> State<'s> {
@@ -36,10 +36,10 @@ impl<'s> State<'s> {
         if incoming.iter().any(|arm| arm.pending != first.pending) {
             return Err(at.error("E37", "incompatible staged fields at join"));
         }
-        self.pending = first.pending;
-        self.observed = incoming
-            .iter()
-            .fold(u64::MAX, |bits, arm| bits & arm.observed);
+        self.pending.clone_from(&first.pending);
+        for (name, bits) in &mut self.observed {
+            *bits = incoming.iter().fold(u64::MAX, |a, b| a & b.observed[name]);
+        }
         // Only names already visible before the branch survive the join.
         for (name, range) in &mut self.scalars {
             *range = first.scalars[name];
@@ -58,8 +58,8 @@ struct Checker<'a, 's> {
     widths: &'a mut [u8],
     resources: BTreeMap<&'s str, Type>,
     effects: BTreeSet<(&'s str, &'s str)>,
-    linear: Option<&'s str>,
-    success: Option<u64>,
+    linear: Vec<&'s str>,
+    success: BTreeMap<&'s str, u64>,
     result: u8,
 }
 
@@ -75,8 +75,8 @@ pub fn verify(program: &Program<'_>, target: Target) -> Result<Vec<u8>> {
             widths: &mut widths,
             resources: BTreeMap::new(),
             effects: BTreeSet::new(),
-            linear: None,
-            success: None,
+            linear: Vec::new(),
+            success: BTreeMap::new(),
             result: proc.result,
         };
         checker.procedure(proc, target)?;
@@ -228,13 +228,33 @@ impl<'s> Checker<'_, 's> {
             if ty.kind == Kind::Int {
                 state.scalars.insert(name.text, Range::full(ty.width));
             } else {
-                if matches!(ty.kind, Kind::Slot | Kind::Receipt)
-                    && self.linear.replace(name.text).is_some()
-                {
-                    return Err(name.error("E22", "only one linear endpoint per procedure"));
+                if matches!(ty.kind, Kind::Slot | Kind::Receipt) {
+                    if !self.linear.is_empty() && proc.order.is_none() {
+                        return Err(name
+                            .error("E22", "multiple endpoints require ordered [...] after uses"));
+                    }
+                    self.linear.push(name.text);
+                    if ty.kind == Kind::Slot {
+                        state.pending.insert(name.text, 0);
+                    } else {
+                        state.observed.insert(name.text, 0);
+                    }
                 }
                 self.resources.insert(name.text, ty);
             }
+        }
+        if let Some(order) = &proc.order {
+            let ordered: Vec<_> = order.iter().map(|t| t.text).collect();
+            let set: BTreeSet<_> = ordered.iter().copied().collect();
+            if set.is_empty()
+                || set.len() != ordered.len()
+                || set != self.linear.iter().copied().collect()
+            {
+                return Err(proc
+                    .name
+                    .error("E60", "ordered must list all linear resources exactly once"));
+            }
+            self.linear = ordered;
         }
         for effect in &proc.effects {
             let kind = match effect.at.text {
@@ -252,10 +272,14 @@ impl<'s> Checker<'_, 's> {
                 if code > mask(self.result) {
                     return Err(effect.at.error("E10", "success code exceeds result type"));
                 }
-                self.success = Some(code);
+                self.success.insert(effect.name.text, code);
             }
         }
-        if self.linear.is_some() && self.success.is_none() {
+        if self
+            .linear
+            .iter()
+            .any(|name| !self.success.contains_key(name))
+        {
             return Err(proc
                 .name
                 .error("E21", "linear resource requires a terminal contract"));
@@ -313,7 +337,7 @@ impl<'s> Checker<'_, 's> {
                     return Err(at.error("E24", format!("index not proven below {}", ty.count)));
                 }
                 if ty.kind == Kind::Receipt && i.lo == i.hi {
-                    state.observed |= 1u64 << i.lo;
+                    *state.observed.get_mut(at.text).expect("receipt") |= 1u64 << i.lo;
                 }
                 Range::full(ty.width)
             }
@@ -430,45 +454,72 @@ impl<'s> Checker<'_, 's> {
                         return Err(at.error("E24", "field outside slot"));
                     }
                     let bit = 1u64 << index;
-                    if state.pending & bit != 0 {
+                    if state.pending[slot.text] & bit != 0 {
                         return Err(at.error("E35", format!("field {index} already staged")));
                     }
                     self.value(&mut state, *value, Some(ty.width), 0)?;
-                    state.pending |= bit;
+                    *state.pending.get_mut(slot.text).expect("slot") |= bit;
                 }
                 Stmt::Return(id) => {
-                    if self.linear.is_some() {
+                    if !self.linear.is_empty() {
                         return Err(at.error("E30", "live linear resource on return"));
                     }
                     self.value(&mut state, *id, Some(self.result), 0)?;
                     done = true;
                 }
-                Stmt::Finish { slot, result } => {
-                    let kind = if matches!(at.text, "consume" | "retain") {
-                        Kind::Receipt
-                    } else {
-                        Kind::Slot
-                    };
-                    let ty = self.resource(*slot, kind, true)?;
-                    let code = self.success.expect("checked linear contract");
-                    let r = self.value(&mut state, *result, Some(self.result), 0)?;
-                    if matches!(at.text, "publish" | "consume") {
-                        if r.lo != code || r.hi != code {
-                            return Err(at.error("E31", "wrong success status"));
-                        }
-                        if kind == Kind::Receipt && state.observed != mask(ty.count) {
-                            return Err(at.error("E38", "not all receipt fields were read"));
-                        }
-                        if kind == Kind::Slot && state.pending != mask(ty.count) {
-                            let missing: Vec<_> = (0..ty.count)
-                                .filter(|&i| state.pending & (1u64 << i) == 0)
-                                .collect();
+                Stmt::Finish { actions, result } => {
+                    if at.text == "finish" {
+                        if self.linear.is_empty()
+                            || actions
+                                .iter()
+                                .map(|(_, n)| n.text)
+                                .ne(self.linear.iter().copied())
+                        {
                             return Err(
-                                at.error("E32", format!("uninitialized fields {missing:?}"))
+                                at.error("E61", format!("expected finish order {:?}", self.linear))
                             );
                         }
-                    } else if (r.lo..=r.hi).contains(&code) {
-                        return Err(at.error("E33", "refusal may report success"));
+                    } else if self.linear.len() > 1 {
+                        return Err(at.error("E61", "finish [...] must resolve every resource"));
+                    }
+                    for &(op, slot) in actions {
+                        let kind = if matches!(op.text, "consume" | "retain") {
+                            Kind::Receipt
+                        } else {
+                            Kind::Slot
+                        };
+                        self.resource(slot, kind, true)?;
+                    }
+                    let r = self.value(&mut state, *result, Some(self.result), 0)?;
+                    for &(op, slot) in actions {
+                        let ty = self.resources[slot.text];
+                        let code = self.success[slot.text];
+                        if matches!(op.text, "publish" | "consume") {
+                            if r.lo != code || r.hi != code {
+                                return Err(op.error(
+                                    "E31",
+                                    format!("{} requires success code {code}", slot.text),
+                                ));
+                            }
+                            if ty.kind == Kind::Receipt
+                                && state.observed[slot.text] != mask(ty.count)
+                            {
+                                return Err(
+                                    op.error("E38", format!("incomplete receipt {}", slot.text))
+                                );
+                            }
+                            if ty.kind == Kind::Slot && state.pending[slot.text] != mask(ty.count) {
+                                let missing: Vec<_> = (0..ty.count)
+                                    .filter(|&i| state.pending[slot.text] & (1u64 << i) == 0)
+                                    .collect();
+                                return Err(op.error(
+                                    "E32",
+                                    format!("uninitialized fields {missing:?} in {}", slot.text),
+                                ));
+                            }
+                        } else if (r.lo..=r.hi).contains(&code) {
+                            return Err(op.error("E33", "refusal may report success"));
+                        }
                     }
                     done = true;
                 }

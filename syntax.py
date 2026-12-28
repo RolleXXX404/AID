@@ -74,6 +74,7 @@ class Procedure:
     result: int
     effects: list
     body: list
+    order: tuple[Token, ...] | None = None
 
 
 OPS = {'==': 1, '!=': 1, '<': 1, '>': 1, '<=': 1, '>=': 1, '|': 2, '^': 3,
@@ -229,7 +230,12 @@ class Parser:
             self.take('uses')
             self.take('[')
             effects = self.items(']', self.effect)
-            procs.append(Procedure(name, params, result, effects, self.block()))
+            order = None
+            if self.cur.s == 'ordered':
+                self.take()
+                self.take('[')
+                order = tuple(self.items(']', self.name))
+            procs.append(Procedure(name, params, result, effects, self.block(), order))
         if not procs:
             self.cur.fail('E02', 'empty module')
         return procs
@@ -282,6 +288,16 @@ class Parser:
             slot = self.name()
             self.take('->')
             args = (slot, self.expr())
+        elif op == 'finish':
+            def action():
+                command = self.take()
+                if command.s not in ('publish', 'cancel', 'consume', 'retain'):
+                    command.fail('E61', 'expected publish, cancel, consume or retain')
+                return command, self.name()
+            self.take('[')
+            actions = tuple(self.items(']', action))
+            self.take('->')
+            args = (actions, self.expr())
         elif op == 'return':
             args = (self.expr(),)
         else:
