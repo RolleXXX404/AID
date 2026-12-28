@@ -6,6 +6,73 @@ include!("dispatch.rs");
 include!("forward.rs");
 include!("relay.rs");
 include!("bounds.rs");
+include!("fanout.rs");
+
+fn check_fanout() -> usize {
+    let mut cases = 0;
+    for flags in [0, 255, 256, u32::MAX] {
+        for kind in [Aid_Priority::Normal, Aid_Priority::Urgent] {
+            for expected in [77, 78] {
+                let src = Aid_Inbound {
+                    tag: 77,
+                    flags,
+                    kind,
+                };
+                let mut dst = Aid_Delivery {
+                    tag: 1,
+                    lane: 2,
+                    flags: 3,
+                };
+                let mut log = Aid_Audit {
+                    tag: 4,
+                    lane: 5,
+                    kind: Aid_Priority::Urgent,
+                };
+                let head = AtomicU32::new(u32::MAX);
+                let sent = AtomicU32::new(8);
+                let logged = AtomicU32::new(16);
+                // SAFETY: all three rows and counters are live, distinct and
+                // aligned. The inputs have valid representations throughout.
+                let code = unsafe {
+                    fanout(
+                        &src,
+                        head.as_ptr(),
+                        0,
+                        &mut dst,
+                        sent.as_ptr(),
+                        9,
+                        &mut log,
+                        logged.as_ptr(),
+                        17,
+                        expected,
+                    )
+                };
+                let cursors = [sent, logged, head].map(|x| x.load(Ordering::Acquire));
+                if expected != src.tag || flags > 255 {
+                    assert_eq!(
+                        code,
+                        if expected != src.tag {
+                            Aid_FanoutResult::WrongTag
+                        } else {
+                            Aid_FanoutResult::UnsupportedFlags
+                        }
+                    );
+                    assert_eq!(cursors, [8, 16, u32::MAX]);
+                    assert_eq!((dst.tag, dst.lane, dst.flags), (1, 2, 3));
+                    assert_eq!((log.tag, log.lane, log.kind), (4, 5, Aid_Priority::Urgent));
+                } else {
+                    assert_eq!(code, Aid_FanoutResult::Ok);
+                    assert_eq!(cursors, [9, 17, 0]);
+                    let lane = if kind == Aid_Priority::Urgent { 4 } else { 2 };
+                    assert_eq!((dst.tag, dst.lane, dst.flags), (77, lane, flags));
+                    assert_eq!((log.tag, log.lane, log.kind), (77, lane, kind));
+                }
+                cases += 1;
+            }
+        }
+    }
+    cases
+}
 
 fn main() {
     assert_eq!(Aid_Kind::from_code(17), Some(Aid_Kind::Notice));
@@ -119,5 +186,6 @@ fn main() {
             }
         }
     }
-    println!("PASS Rust FFI: {count} dispatch, {relays} relay, 6 clamp");
+    let triples = check_fanout();
+    println!("PASS Rust FFI: {count} dispatch, {relays} relay, 6 clamp, {triples} fanout");
 }

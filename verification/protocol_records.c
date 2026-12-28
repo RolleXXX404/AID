@@ -57,12 +57,46 @@ static int relay_case(uint64_t tag, uint64_t count, uint64_t expected) {
     return 0;
 }
 
+static int fanout_case(uint64_t tag, uint32_t flags, uint32_t kind, uint64_t expected) {
+    REQUIRE(Aid_valid_Priority(kind));
+    Aid_Inbound src = {tag, kind, flags};
+    Aid_Delivery dst = {0x1234, 17, 18};
+    Aid_Audit log = {0x5678, 19, Aid_Priority_Normal};
+    _Atomic uint32_t head = UINT32_MAX, delivered = 1, recorded = 23;
+    Aid_FanoutResult result = fanout(&src, &head, 0, &dst, &delivered, 2,
+                                     &log, &recorded, 24, expected);
+    REQUIRE(Aid_valid_FanoutResult(result));
+    REQUIRE(src.tag == tag && src.kind == kind && src.flags == flags);
+    if (tag != expected || flags > 255) {
+        REQUIRE(result == (tag != expected ? Aid_FanoutResult_WrongTag
+                                           : Aid_FanoutResult_UnsupportedFlags));
+        REQUIRE(head == UINT32_MAX && delivered == 1 && recorded == 23);
+        REQUIRE(dst.tag == 0x1234 && dst.lane == 17 && dst.flags == 18);
+        REQUIRE(log.tag == 0x5678 && log.lane == 19 && log.kind == 0);
+    } else {
+        REQUIRE(result == 20 && head == 0 && delivered == 2 && recorded == 24);
+        REQUIRE(dst.tag == tag && dst.lane == (kind ? 4u : 2u) && dst.flags == flags);
+        REQUIRE(log.tag == tag && log.lane == dst.lane && log.kind == kind);
+    }
+    return 0;
+}
+
 int main(void) {
     const uint64_t edge[] = {0, 1, 0xffffffffu, 1ull<<32, 1ull<<63, UINT64_MAX-1, UINT64_MAX};
     const uint32_t bounds[] = {0, 1, 4095, 4096, 4097, UINT32_MAX};
     REQUIRE(Aid_valid_Kind(16) && Aid_valid_Kind(17) && !Aid_valid_Kind(0));
     REQUIRE(!Aid_valid_Status(UINT32_MAX) && !Aid_valid_Relay(3));
     REQUIRE(Aid_const_LIMIT == 4096u);
+    const uint32_t flags[] = {0, 1, 254, 255, 256, UINT32_MAX};
+    REQUIRE(!Aid_valid_Priority(2) && Aid_FanoutResult_Ok == 20);
+    for (unsigned i = 0; i < 6; ++i)
+        for (unsigned kind = 0; kind < 2; ++kind)
+            for (unsigned high = 0; high < 2; ++high)
+                for (unsigned wrong = 0; wrong < 2; ++wrong) {
+                    uint64_t tag = high ? UINT64_MAX : 0;
+                    int result = fanout_case(tag, flags[i], kind, tag ^ wrong);
+                    if (result) return result;
+                }
     for (unsigned i = 0; i < 6; ++i)
         REQUIRE(clamp(bounds[i]) == (bounds[i] > 4096 ? 4096 : bounds[i]));
     unsigned count = 0;

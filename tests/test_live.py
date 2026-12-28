@@ -5,7 +5,7 @@ import unittest
 
 from verification.aid_core import example_module
 from verification.el0 import MARKER, install_probe
-from verification.live import FIXED, FIXED_EVENT, check_client_code, check_log, prepare
+from verification.live import FIXED, FIXED_EVENT, check_client_code, check_log, check_protocol, prepare
 
 
 def trace(*, rollover=False):
@@ -105,6 +105,20 @@ class LiveReportTests(unittest.TestCase):
 
 
 class LiveBuildTests(unittest.TestCase):
+    def test_require_the_typed_layout_and_all_clauses(self):
+        from check import compile_source
+        for name, contract in (('notify','sq'), ('completion','cq')):
+            with self.assertRaisesRegex(ValueError, 'record'):
+                check_protocol(name, example_module(name,'aarch64')[1])
+            source, module = example_module(f'contracts/{contract}', 'aarch64')
+            check_protocol(name,module)
+            partial = source[:source.index('ensures')] + source[source.index('] {')+2:]
+            with self.assertRaisesRegex(ValueError, 'obligations'):
+                check_protocol(name,compile_source(partial))
+            changed = source.replace('user_data','other')
+            with self.assertRaisesRegex(ValueError, 'record'):
+                check_protocol(name,compile_source(changed))
+
     def test_fixed_functions_are_separate_and_checked(self):
         client = prepare(example_module, specialized=True)
         self.assertEqual(len(client.code), 9)
@@ -123,6 +137,9 @@ class LiveBuildTests(unittest.TestCase):
                                          'distance','post_notify','accept_cqe'})
         self.assertNotIn('post_completion', live.bindings['queue'])
         self.assertNotIn('cq_space', live.bindings['queue'])
+        self.assertIn('pub struct Aid_NotifySqe',live.bindings['notify'])
+        self.assertIn('-> Aid_CqeResult',live.bindings['completion'])
+        self.assertEqual(sum(text.count('// ensures ') for text in live.bindings.values()),14)
         self.assertNotIn('post_completion'.encode(), live.objects['queue'])
         with self.assertRaisesRegex(ValueError, 'unreviewed'):
             check_client_code(dict(live.code, distance=b'changed'))

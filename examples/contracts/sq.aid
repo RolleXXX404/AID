@@ -1,0 +1,46 @@
+// AID SQE in its eight-word representation. These two commands carry
+// neither flags nor deadline. Preserve rejection of arbitrary external modes.
+const MAX_HANDLE: u64 = 0xffff_ffff;
+enum NotifyCommand: u64 { Signal = 28; Wait = 29; }
+error NotifyResult: u32 { Ok = 0; WideHandle = 1; BadMode = 2; }
+record NotifySqe {
+    command: NotifyCommand;
+    user_data: u64;
+    handle: u64;
+    mask: u64;
+    arg2: u64;
+    arg3: u64;
+    arg4: u64;
+    arg5: u64;
+}
+
+proc post_notify(q: slot<NotifySqe>, tag: u64, handle: u64, mask: u64, mode: u32)
+    -> NotifyResult uses [publish(q) on NotifyResult.Ok]
+    ensures [
+        handle > MAX_HANDLE => result == NotifyResult.WideHandle && cancelled(q),
+        handle <= MAX_HANDLE && mode > 1 => result == NotifyResult.BadMode && cancelled(q),
+        handle <= MAX_HANDLE && mode <= 1 => result == NotifyResult.Ok && published(q),
+        published(q) => q.user_data == tag && q.handle == handle,
+        published(q) && mode == 0 => q.command == NotifyCommand.Signal && q.mask == mask,
+        published(q) && mode == 1 => q.command == NotifyCommand.Wait && q.mask == 0,
+        published(q) => q.arg2 == 0 && q.arg3 == 0 && q.arg4 == 0 && q.arg5 == 0
+    ] {
+    stage q.user_data = tag;
+    guard handle <= MAX_HANDLE else { cancel q -> NotifyResult.WideHandle; }
+
+    if mode == 0 {
+        stage q.command = NotifyCommand.Signal;
+        stage q.mask = mask;
+    } else {
+        guard mode == 1 else { cancel q -> NotifyResult.BadMode; }
+        stage q.mask = 0;
+        stage q.command = NotifyCommand.Wait;
+    }
+
+    stage q.handle = handle;
+    stage q.arg2 = 0;
+    stage q.arg3 = 0;
+    stage q.arg4 = 0;
+    stage q.arg5 = 0;
+    publish q -> NotifyResult.Ok;
+}

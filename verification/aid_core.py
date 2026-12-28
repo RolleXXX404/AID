@@ -58,6 +58,8 @@ CONTRACTS = {
         'post_signal': (32, [('slot', 64, 8)] + [('int', 64, 1)] * 3),
     },
 }
+CONTRACTS['contracts/sq'] = CONTRACTS['notify']
+CONTRACTS['contracts/cq'] = CONTRACTS['completion']
 
 
 def snapshot(repository: Path, work: Path) -> Path:

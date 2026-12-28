@@ -4,7 +4,8 @@
 
 <p align="center">
   <a href="docs/start.md"><strong>Начать</strong></a> ·
-  <a href="AID-Language-0.1.md">Спецификация</a> ·
+  <a href="docs/protocol.md">Протоколы</a> ·
+  <a href="AID-Language-0.1.md">Ядро 0.1</a> ·
   <a href="examples/">Примеры</a> ·
   <a href="TESTS.md">Испытания</a> ·
   <a href="ROADMAP.md">План развития</a>
@@ -54,7 +55,7 @@ python3 -B aidc.py prove examples/contracts/relay.aid
 python3 -B aidc.py explain E72
 ```
 
-Для `ensures` нужна локальная `libz3.so.4`. Компилятор проверяет пять условий на трёх выходах и показывает контрпример при нарушении. В [руководстве](docs/postconditions.md) описаны точные предпосылки, включая раздельную память и независимую видимость двух release-записей.
+Для `ensures` нужна локальная `libz3.so.4`. Компилятор проверяет пять условий на трёх выходах и показывает контрпример при нарушении. В [руководстве](docs/postconditions.md) описаны точные предпосылки, включая раздельную память и независимую видимость двух release-записей. [Пример fanout](docs/protocol.md) показывает проверку трёх ресурсов и двух ветвей с общим продолжением.
 
 ## Как устроен язык
 

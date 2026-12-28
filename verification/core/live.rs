@@ -16,6 +16,11 @@ mod aid {
 const _: () = {
     assert!(aid_abi::ABI_VERSION == 2);
     assert!(sys::NOTIFY_SIGNAL == 28 && sys::NOTIFY_WAIT == 29);
+    assert!(aid::Aid_NotifyCommand::Signal.0 == sys::NOTIFY_SIGNAL as u64);
+    assert!(aid::Aid_NotifyCommand::Wait.0 == sys::NOTIFY_WAIT as u64);
+    assert!(aid::Aid_const_MAX_HANDLE == u32::MAX as u64);
+    assert!(core::mem::size_of::<aid::Aid_NotifySqe>() == ring::SQE_BYTES);
+    assert!(core::mem::size_of::<aid::Aid_Completion>() == ring::CQE_BYTES);
     assert!(ring::SQE_WORDS == 8 && ring::CQE_WORDS == 4);
     assert!(ring::HEADER == 64 && ring::ENTRIES_MAX == 256 && ring::NEED_WAKEUP == 1);
 };
@@ -111,7 +116,7 @@ impl Client {
         // SAFETY: the current ticket reserves one aligned 64-byte row until publication.
         let row: *mut [u64; 8] = unsafe { self.base.add(at).cast() };
         let next = self.tail.wrapping_add(1);
-        let local_error = handle > u64::from(u32::MAX) || mode > 1;
+        let local_error = handle > aid::Aid_const_MAX_HANDLE || mode > 1;
         // SAFETY: read only our unsubmitted, initialized row. Used to check local cancellation.
         let before = local_error.then(|| unsafe { row.read_volatile() });
         // SAFETY: exactly one free SQE, disjoint atomic tail and the next ticket.
@@ -129,7 +134,12 @@ impl Client {
         };
         if let Some(snapshot) = before {
             ensure(
-                status == if handle > u64::from(u32::MAX) { 1 } else { 2 },
+                status
+                    == if handle > aid::Aid_const_MAX_HANDLE {
+                        aid::Aid_NotifyResult::WideHandle
+                    } else {
+                        aid::Aid_NotifyResult::BadMode
+                    },
                 "cancel status",
             )?;
             ensure(self.load(ring::SQ_TAIL) == self.tail, "cancel moved tail")?;
@@ -141,12 +151,12 @@ impl Client {
             self.cancelled += 1;
         } else {
             ensure(
-                status == 0 && self.load(ring::SQ_TAIL) == next,
+                status == aid::Aid_NotifyResult::Ok && self.load(ring::SQ_TAIL) == next,
                 "publication",
             )?;
             self.tail = next;
         }
-        Ok(status)
+        Ok(status.0)
     }
 
     fn post(&mut self, handle: u64, mask: u64, mode: u32) -> Check {
@@ -208,16 +218,17 @@ impl Client {
             )
         };
         ensure(
-            result == mismatch,
+            Some(result) == aid::Aid_CqeResult::from_code(mismatch),
             match result {
-                0 => "unexpected consume",
-                1 => "CQ tag",
-                2 => "CQ status/flags",
-                3 => "CQ value 0",
-                _ => "CQ value 1",
+                aid::Aid_CqeResult::Ok => "unexpected consume",
+                aid::Aid_CqeResult::Tag => "CQ tag",
+                aid::Aid_CqeResult::Status => "CQ status/flags",
+                aid::Aid_CqeResult::Value0 => "CQ value 0",
+                aid::Aid_CqeResult::Value1 => "CQ value 1",
+                _ => "invalid CQ result",
             },
         )?;
-        if result == 0 {
+        if result == aid::Aid_CqeResult::Ok {
             self.head = next;
         } else {
             self.retained += 1;

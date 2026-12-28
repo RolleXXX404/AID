@@ -1,0 +1,47 @@
+// One delivery and one audit entry for the same stable input.
+// The subscriber can observe the delivery before the audit entry.
+const FAST_LANE: u32 = 1 << 2;
+const FLAG_MASK: u32 = (1 << 8) - 1;
+enum Priority: u32 { Normal = 0; Urgent = 1; }
+error FanoutResult: u32 { Ok = 20; WrongTag = 21; UnsupportedFlags = 22; }
+record Inbound { tag: u64; kind: Priority; flags: u32; }
+record Delivery { tag: u64; lane: u32; flags: u32; }
+record Audit { tag: u64; lane: u32; kind: Priority; }
+
+proc fanout(src: receipt<Inbound>, dst: slot<Delivery>, log: slot<Audit>, expected: u64)
+    -> FanoutResult
+    uses [read(src), consume(src) on FanoutResult.Ok,
+          publish(dst) on FanoutResult.Ok, publish(log) on FanoutResult.Ok]
+    ordered [dst, log, src]
+    ensures [
+        src.tag != expected => result == FanoutResult.WrongTag,
+        src.tag == expected && src.flags > FLAG_MASK => result == FanoutResult.UnsupportedFlags,
+        src.tag == expected && src.flags <= FLAG_MASK => result == FanoutResult.Ok,
+        result == FanoutResult.Ok => published(dst) && published(log) && consumed(src),
+        result != FanoutResult.Ok => cancelled(dst) && cancelled(log) && retained(src),
+        published(dst) => dst.tag == expected && dst.flags == src.flags,
+        published(log) => log.tag == dst.tag && log.kind == src.kind && log.lane == dst.lane,
+        published(dst) && src.kind == Priority.Urgent => dst.lane == FAST_LANE,
+        published(dst) && src.kind == Priority.Normal => dst.lane == 2
+    ] {
+    guard src.tag == expected else {
+        finish [cancel dst, cancel log, retain src] -> FanoutResult.WrongTag;
+    }
+    let flags = src.flags;
+    guard flags <= FLAG_MASK else {
+        finish [cancel dst, cancel log, retain src] -> FanoutResult.UnsupportedFlags;
+    }
+    let kind = src.kind;
+    if kind == Priority.Urgent {
+        stage dst.lane = FAST_LANE;
+        stage log.lane = FAST_LANE;
+    } else {
+        stage log.lane = 2;
+        stage dst.lane = 2;
+    }
+    stage dst.tag = expected;
+    stage dst.flags = flags;
+    stage log.tag = expected;
+    stage log.kind = kind;
+    finish [publish dst, publish log, consume src] -> FanoutResult.Ok;
+}

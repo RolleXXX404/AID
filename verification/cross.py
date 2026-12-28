@@ -71,7 +71,7 @@ def main():
                     print(f'PASS qemu-{target} O{opt}: rejected IPC negative control', flush=True)
                 elif case == 'records':
                     proc.check_returncode()
-                    print(f'PASS qemu-{target} O{opt}: 196 dispatch, 2 forward, 98 relay, 6 clamp', flush=True)
+                    print(f'PASS qemu-{target} O{opt}: 196 dispatch, 2 forward, 98 relay, 6 clamp, 48 fanout', flush=True)
                 elif case == 'access':
                     proc.check_returncode()
                     print(f'PASS qemu-{target} O{opt}: 9 specialized sizes, 18432 cursor cases', flush=True)

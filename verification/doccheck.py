@@ -75,7 +75,17 @@ def check_guides():
     record, = snippets('records.md','aid')
     require(record in (ROOT / 'examples/protocol/dispatch.aid').read_text(encoding='ascii'),
             'record declarations drift')
-    print('PASS protocol guide: clamp proof, forward order and dispatch declarations')
+    for guide, name, releases in (('start.md', 'relay', [('output',9),('input',6)]),
+                                  ('protocol.md', 'fanout', [('dst',10),('log',0),('src',41)])):
+        file = f'examples/contracts/{name}.aid'
+        module = compile_source((ROOT / file).read_text(encoding='ascii'))
+        script, = [s for s in snippets(guide,'bash') if f'run {file} --proc {name}' in s]
+        args, = re.findall(r"--args '([^']+)'",script)
+        out = run(module,name,json.loads(args))
+        require([(row[1],row[2]) for row in out['events'] if row[0]=='release']==releases,
+                f'{name} guide release mismatch')
+        require(out['variant'].endswith('.Ok'), f'{name} status mismatch')
+    print('PASS protocol guides: clamp proof, forward, dispatch declarations, relay and fanout releases')
     wire, pair = snippets('wire.md', 'aid')
     require(wire in (ROOT / 'examples/wire/msg_info.aid').read_text(encoding='utf-8'),
             'wire schema drift')

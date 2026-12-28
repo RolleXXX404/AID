@@ -23,6 +23,36 @@ CLIENT = {
 }
 FIXED = ('sq_write_offset__n_8', 'cq_read_offset__n_8')
 FIXED_EVENT = '@aid:user name=init text="AID fixed n=8 sq_checks=4129 cq_checks=4130"'
+TYPED = {'notify': 'contracts/sq', 'completion': 'contracts/cq'}
+
+
+def check_protocol(name, module):
+    """Reject drift even if the pointer-level ABI and symbol names still match."""
+    spec = {
+        'notify': ('NotifySqe', ('command','user_data','handle','mask','arg2','arg3','arg4','arg5'),
+                   'NotifyResult', ('Ok','WideHandle','BadMode')),
+        'completion': ('Completion', ('user_data','status_flags','value0','value1'),
+                       'CqeResult', ('Ok','Tag','Status','Value0','Value1')),
+    }
+    record, fields, status, variants = spec[name]
+    proc = module.procs[CLIENT[name][0]]
+    ty = proc.params[0][1]
+    row = ty.record
+    expected = [(field,64,i*8) for i,field in enumerate(fields)]
+    if (row is None or row.name.s != record or (row.size,row.alignment,row.padding) != (len(fields)*8,8,())
+            or [(f.name.s,f.width,f.offset) for f in row.fields] != expected):
+        raise ValueError(f'{name}: unexpected ring record')
+    if (not proc.returns or proc.returns.kind != 'error' or proc.returns.name.s != status
+            or [(t.s,code) for t,code in proc.returns.variants] != list(zip(variants,range(len(variants))))
+            or len(proc.ensures) != 7):
+        raise ValueError(f'{name}: unexpected status or missing obligations')
+    if name == 'notify':
+        commands = row.fields[0].domain
+        if (not commands or commands.kind != 'enum' or commands.name.s != 'NotifyCommand'
+                or [(t.s,k) for t,k in commands.variants] != [('Signal',28),('Wait',29)]):
+            raise ValueError('notify: unexpected command encoding')
+    if any(f.domain for f in row.fields[int(name == 'notify'):]):
+        raise ValueError(f'{name}: arbitrary ring words must remain plain integers')
 
 
 @dataclass
@@ -57,7 +87,9 @@ def prepare(example_module, *, rust=False, specialized=False):
     if specialized:
         selected_modules['access8'] = FIXED
     for name, names in selected_modules.items():
-        source, module = example_module(name, 'aarch64')
+        source, module = example_module(TYPED.get(name,name), 'aarch64')
+        if name in TYPED:
+            check_protocol(name, module)
         # Select complete checked functions, excluding host-side simulation of CQ production.
         checked = checked_ir(source, module, rust)
         units = checked.strip().split('\n\n')
@@ -98,6 +130,7 @@ def prepare(example_module, *, rust=False, specialized=False):
     check_client_code(result.code, specialized=specialized)
     check_paths('post_notify', instructions(result.objects['notify'], 'post_notify'))
     check_paths('accept_cqe', instructions(result.objects['completion'], 'accept_cqe'))
+    print('PASS typed live SQ/CQ: 14 postconditions, 64/32-byte records, reviewed AArch64 code',flush=True)
     return result
 
 

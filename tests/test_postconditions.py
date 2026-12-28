@@ -1,6 +1,7 @@
 """Public proof boundary. These tests are in the full profile with libz3."""
 from dataclasses import replace
 from hashlib import sha256
+from itertools import permutations
 import io
 import json
 from pathlib import Path
@@ -163,6 +164,33 @@ class ContractTests(unittest.TestCase):
         for kind in ('c','rust'):
             self.assertIn('ensures ',interface(mod,kind))
         self.assertIn('ensures ',render(mod.procs['relay'],mod.graphs['relay']))
+
+    def test_three_resources_follow_each_declared_order(self):
+        source = (CONTRACTS/'fanout.aid').read_text(encoding='ascii')
+        cursors = {'dst':'%p1tail', 'log':'%p2tail', 'src':'%p0head'}
+        success = {'dst':'publish dst','log':'publish log','src':'consume src'}
+        failure = {'dst':'cancel dst','log':'cancel log','src':'retain src'}
+        for order in permutations(cursors):
+            text = source.replace('ordered [dst, log, src]', 'ordered ['+', '.join(order)+']')
+            for actions in (success, failure):
+                text = text.replace(', '.join(actions.values()),', '.join(actions[x] for x in order))
+            module = compile_source(text)
+            releases = [line.split('ptr ')[1].split()[0] for line in module.ir.splitlines()
+                        if 'store atomic' in line]
+            self.assertEqual(releases,[cursors[n] for n in order])
+            src = dict(row=dict(tag=7,kind='Priority.Urgent',flags=255),head=40,next=41)
+            dst = dict(row=dict(tag=0,lane=0,flags=0),tail=9,next=10)
+            log = dict(row=dict(tag=1,lane=1,kind=1),tail=0xffff_ffff,next=0)
+            good = run(module,'fanout',[src,dst,log,7])
+            self.assertEqual(good['result'],20)
+            self.assertEqual(good['slots']['log']['row']['lane'],4)
+            self.assertEqual(tuple(n for op,n,*_ in good['events'] if op=='release'),order)
+            bad = run(module,'fanout',[src,dst,log,8])
+            self.assertEqual(bad['result'],21)
+            self.assertEqual([x[:2] for x in bad['events'][1:]], [failure[k].split() for k in order])
+            self.assertEqual(bad['slots'],{'dst':dst,'log':log})
+            with self.assertRaises(ValueError):
+                run(module,'fanout',[dict(src,row=dict(src['row'],kind=2)),dst,log,7])
 
     def test_revalidate_graph_before_lowering(self):
         mod = compile_source(RELAY)

@@ -69,11 +69,13 @@ def main(args):
             print('\nPASS: portable checks')
             return
         step('verification/postconditions.py', *frontend, timeout=600)
+        step('verification/typed_rings.py', *frontend, timeout=180)
         step('verification/proof.py', str(fresh))
         step('verification/contracts.py', *frontend)
         step('verification/fusion.py', *frontend)
         step('verification/linear_ir.py', *frontend)
         step('verification/publication.py', *frontend)
+        step('verification/ordered_a64.py', *frontend)
         step('verification/guards_a64.py', *frontend)
         step('verification/access.py', *frontend)
         step('verification/native.py', *frontend)

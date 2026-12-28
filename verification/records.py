@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Call typed record procedures from C and Rust through their checked ABIs."""
+
 from __future__ import annotations
 
 import argparse
@@ -23,8 +24,13 @@ HERE = ROOT / 'verification'
 
 def compile_records(work, target, level, *, rust):
     inputs = []
-    for folder, stem in (('protocol','dispatch'), ('protocol','forward'),
-                         ('contracts','relay'), ('contracts','bounds')):
+    for folder, stem in (
+        ('protocol', 'dispatch'),
+        ('protocol', 'forward'),
+        ('contracts', 'relay'),
+        ('contracts', 'bounds'),
+        ('contracts', 'fanout'),
+    ):
         src = (ROOT / 'examples' / folder / f'{stem}.aid').read_text(encoding='utf-8')
         module = compile_source(src, target)
         obj = work / f'{stem}.o'
@@ -46,16 +52,38 @@ def main():
         for level in (0, 2):
             objects = compile_records(work, target, level, rust=args.rust)
             exe = work / 'records'
-            subprocess.run(['cc', '-std=c11', '-Wall', '-Wextra', '-Werror', f'-O{level}',
-                            *include_headers(objects), HERE/'protocol_records.c', *objects,
-                            '-o',exe], cwd=work, check=True, timeout=30)
+            subprocess.run(
+                [
+                    'cc',
+                    '-std=c11',
+                    '-Wall',
+                    '-Wextra',
+                    '-Werror',
+                    f'-O{level}',
+                    *include_headers(objects),
+                    HERE / 'protocol_records.c',
+                    *objects,
+                    '-o',
+                    exe,
+                ],
+                cwd=work,
+                check=True,
+                timeout=30,
+            )
             subprocess.run([exe], check=True, timeout=15)
-            print(f'PASS C11 {target} O{level}: 196 dispatch, 2 forward, 98 relay, 6 clamp', flush=True)
+            print(
+                f'PASS C11 {target} O{level}: 196 dispatch, 2 forward, 98 relay, 6 clamp, 48 fanout',
+                flush=True,
+            )
             if args.rust:
-                shutil.copyfile(HERE / 'core/records.rs', work/'client.rs')
+                shutil.copyfile(HERE / 'core/records.rs', work / 'client.rs')
                 link = [f'-Clink-arg={obj}' for obj in objects]
-                subprocess.run(['rustc','--edition=2024','-Dwarnings','client.rs',*link,'-o',exe],
-                               cwd=work, check=True, timeout=60)
+                subprocess.run(
+                    ['rustc', '--edition=2024', '-Dwarnings', 'client.rs', *link, '-o', exe],
+                    cwd=work,
+                    check=True,
+                    timeout=60,
+                )
                 subprocess.run([exe], check=True, timeout=15)
 
 
