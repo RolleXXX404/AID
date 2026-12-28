@@ -17,8 +17,9 @@ python3 -B verify.py --portable --report build/portable.md
 | `--portable` | Быстрый прогон без генерации машинного кода | Ничего |
 | Без флагов | Весь набор Python, LLVM, Z3, C11, Wasm32, ELF, проверка книги и руководств | Linux AArch64 или x86‑64, LLVM 19.1 с дизассемблерами, cc с заголовками C11 и pthread, GNU nm, libz3.so.4, Node.js |
 | `--rust` | Сборка и тестирование [фронтенда Rust](rust.md), сравнение с Python. При запуске машинных стендов используется совпавший IR Rust | Cargo и rustc 1.88+ |
-| `--cross` | Повторная сборка эталонных листингов, три гостевых архитектуры и связанные модули Wasm32 | Clang, LLD с `ld.lld` и `wasm-ld`, команды `qemu-aarch64`, `qemu-riscv64`, `qemu-x86_64` |
+| `--cross` | Повторная сборка эталонных листингов, нативный перебор слияний, три гостевых архитектуры и связанные модули Wasm32 | Clang, LLD с `ld.lld` и `wasm-ld`, команды `qemu-aarch64`, `qemu-riscv64`, `qemu-x86_64` |
 | `--aid-core ПУТЬ` | Сверка с [крейтами закреплённой ревизии](aid-core.md), запуск кода из документации и стенда очереди | Git, tar, Cargo, rustc и Git-клон ядра с коммитом `029271e` |
+| `--live` | [Реальные очереди SQ/CQ](live.md) в гостевом AID Core. Если профиль не задан, запускаются пять прямых загрузок | Локальный `--aid-core` и зависимости выбранной загрузки |
 | `--qemu` | Пять прямых загрузок A0 | `--aid-core`, `qemu-system-aarch64`, цель Rust `aarch64-unknown-none-softfloat` и binutils для AArch64 |
 | `--uefi` | Загрузка A2 с 12 vCPU, EDK2, ACPI и страницами 16 КиБ | Зависимости прямой загрузки, EDK2 и цель Rust `aarch64-unknown-uefi`. Сам флаг `--qemu` необязателен |
 
@@ -35,7 +36,7 @@ rustup target add aarch64-unknown-none-softfloat aarch64-unknown-uefi
 Для ориентира на Debian 13 используются пакеты `python3`, `libllvm19`, `libz3-4`, `build-essential`, `binutils`, `nodejs`, `clang-19`, `lld`, `qemu-user`, `qemu-system-arm`, `qemu-efi-aarch64`, `git` и `tar`. На хосте x86‑64 для обработки чужих ELF пригодится `binutils-multiarch`.
 
 ```bash
-python3 -B verify.py --rust --cross --aid-core ../aid-core --qemu --uefi \
+python3 -B verify.py --rust --cross --aid-core ../aid-core --qemu --uefi --live \
     --report build/full.md
 ```
 
@@ -50,6 +51,8 @@ python3 -B verification/aid_core.py ../aid-core --rust --queue-repeat 10
 Первая команда требует историю Git до `37dcc98`, вторая — `sha256sum`, третья — уже собранный `target/release/aidc-rs`. Методики описаны в [проверке графа](compiler.md), [проверке сборки](build.md) и [испытаниях очереди](queue.md).
 
 Для [сравнения размеров машинного кода](../verification/size.md) отдельно выполните `python3 -B verification/size.py ../aid-core`. Сценарий проверяет обе реализации одним C11-корпусом в QEMU user-mode.
+
+Для проверки реакции на неверную метку в госте запустите [отрицательный опыт](live.md#дополнительные-меры-проверки) отдельной командой `python3 -B verification/live_control.py ../aid-core`.
 
 ## Как вести журнал
 

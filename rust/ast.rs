@@ -10,6 +10,7 @@ pub enum Kind {
     View,
     Signal,
     Slot,
+    Receipt,
 }
 
 #[derive(Clone, Copy, Debug)]

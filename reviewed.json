@@ -1,8 +1,23 @@
 {
   "aarch64": {
+    "accept_cqe": {
+      "listing": "verification/asm/completion.aarch64.s",
+      "sha256": "c7b836b492c63e897dec6734775ca6854ac6f254f38dbf8697b34f50f8766f95",
+      "stack_frame_bytes": 0
+    },
     "byte_count": {
       "listing": "verification/asm/memory.aarch64.s",
       "sha256": "93e3ac30b8f3e307e616e476afdbbcdfd4579a12fd883a65b32f7644b4727aaa",
+      "stack_frame_bytes": 0
+    },
+    "cq_offset": {
+      "listing": "verification/asm/queue.aarch64.s",
+      "sha256": "5715ca78e6a150a34134ee03ea7c5627df25622e335b447a28d4502d82c3b573",
+      "stack_frame_bytes": 0
+    },
+    "cq_space": {
+      "listing": "verification/asm/queue.aarch64.s",
+      "sha256": "da1fc83807bedb60e884d9b3a04e687ea9ff9536360b95e8a5f4be2c49f8b58f",
       "stack_frame_bytes": 0
     },
     "distance": {
@@ -15,9 +30,24 @@
       "sha256": "b8b3a4ffe592328a0432498ab2ddbf049272bf4960cb0963942e82cc410acf16",
       "stack_frame_bytes": 0
     },
+    "need_wakeup": {
+      "listing": "verification/asm/queue.aarch64.s",
+      "sha256": "c41c3e85f83b04faf0482f8e7b9b04710ce11a26cf3580f90f7efbbf2b1f2f37",
+      "stack_frame_bytes": 0
+    },
     "peek": {
       "listing": "verification/asm/memory.aarch64.s",
       "sha256": "ca749ef4b2e943ee1265e89933c4fe088eb9d603eb448993763df325ac111091",
+      "stack_frame_bytes": 0
+    },
+    "post_completion": {
+      "listing": "verification/asm/queue.aarch64.s",
+      "sha256": "70b4eb21745d7bdf8669f9850ff94e5e77193e0c076b23256732dc8b5c13f11c",
+      "stack_frame_bytes": 0
+    },
+    "post_notify": {
+      "listing": "verification/asm/notify.aarch64.s",
+      "sha256": "39ed3b2e61c077d462f69ec0a26a0f1190037731546e2e7b45b5af1f2efd7067",
       "stack_frame_bytes": 0
     },
     "post_signal": {
@@ -29,12 +59,37 @@
       "listing": "verification/asm/ring.aarch64.s",
       "sha256": "aa70ff7a649901b85a0ef0ee2e089a7d50fca07c036c4e228b470a4f233b3675",
       "stack_frame_bytes": 0
+    },
+    "sq_offset": {
+      "listing": "verification/asm/queue.aarch64.s",
+      "sha256": "e614c4bd2f91ebaa61deb4f8c8c795f83a50bf3660879b61357dd8b66e229496",
+      "stack_frame_bytes": 0
+    },
+    "sq_space": {
+      "listing": "verification/asm/queue.aarch64.s",
+      "sha256": "380c6df5ad77aed756c99682af53e0fd725f7e166aad2d129cd9ac890dbd3e8c",
+      "stack_frame_bytes": 0
     }
   },
   "riscv64": {
+    "accept_cqe": {
+      "listing": "verification/asm/completion.riscv64.s",
+      "sha256": "53ee116fcff2bcd965a202e4a2dff696076476cb71e26e43f05d61305992bae9",
+      "stack_frame_bytes": 0
+    },
     "byte_count": {
       "listing": "verification/asm/memory.riscv64.s",
       "sha256": "b87bbcec54cdef3b34d6cf36c334cb4a70c04c3033bbb53249ed4f0c9c7709b5",
+      "stack_frame_bytes": 0
+    },
+    "cq_offset": {
+      "listing": "verification/asm/queue.riscv64.s",
+      "sha256": "252434fc4eb79719ad6e1fe3bf169e9cff719a5788150f8a9e6ebbcc8bc45a6b",
+      "stack_frame_bytes": 0
+    },
+    "cq_space": {
+      "listing": "verification/asm/queue.riscv64.s",
+      "sha256": "529372936f62be45b49a4d2b11455386b4904c7b5e87651ddb14bf40262c4769",
       "stack_frame_bytes": 0
     },
     "distance": {
@@ -47,9 +102,24 @@
       "sha256": "88af6175d9e00c886837dd63cf79976a2cc05fff71d9ff4431e5381b414901db",
       "stack_frame_bytes": 0
     },
+    "need_wakeup": {
+      "listing": "verification/asm/queue.riscv64.s",
+      "sha256": "01c22b24db695a1cfc7023831dc0f2128c37db88834985b28737943d07f89a4c",
+      "stack_frame_bytes": 0
+    },
     "peek": {
       "listing": "verification/asm/memory.riscv64.s",
       "sha256": "84d9db0e925aee00b9c9cec85f0306a69f2c19aed969deba073bc631f13a26d9",
+      "stack_frame_bytes": 0
+    },
+    "post_completion": {
+      "listing": "verification/asm/queue.riscv64.s",
+      "sha256": "4d8f456bcef0325be804f310aee0cae18e3b3d62a2ba28e7a1a29783fb3c5420",
+      "stack_frame_bytes": 0
+    },
+    "post_notify": {
+      "listing": "verification/asm/notify.riscv64.s",
+      "sha256": "af46bfaa0610449a51ba46d509338a0f065946b0b11a3d4b26972bfcf38593d9",
       "stack_frame_bytes": 0
     },
     "post_signal": {
@@ -61,12 +131,37 @@
       "listing": "verification/asm/ring.riscv64.s",
       "sha256": "1577b821d1e25e4099f97037217a9f1be25bd8027c736eab5ff47fd93901cf92",
       "stack_frame_bytes": 0
+    },
+    "sq_offset": {
+      "listing": "verification/asm/queue.riscv64.s",
+      "sha256": "d74ee6e701b9582513646ee62b0096f2c1a68fb0fe9f2866e9b8d6bdc914d174",
+      "stack_frame_bytes": 0
+    },
+    "sq_space": {
+      "listing": "verification/asm/queue.riscv64.s",
+      "sha256": "c162b70cfb6d1991a53f43f10922bcc138feb6631551a86aeaa44d699bd99cdb",
+      "stack_frame_bytes": 0
     }
   },
   "x86_64": {
+    "accept_cqe": {
+      "listing": "verification/asm/completion.x86_64.s",
+      "sha256": "1b742aa4553494e7edd80c11049f9ef38fac7735de7c5e4d137530b03bb3be73",
+      "stack_frame_bytes": 0
+    },
     "byte_count": {
       "listing": "verification/asm/memory.x86_64.s",
       "sha256": "f2bb2a5eba8d2ee524557dadd48f2c5dddc2c9f236f286447cd434110d28c65d",
+      "stack_frame_bytes": 0
+    },
+    "cq_offset": {
+      "listing": "verification/asm/queue.x86_64.s",
+      "sha256": "626fe0a19916f6a2f79f984161d708657ac0c6e4f54c5ab7af97d53efc508965",
+      "stack_frame_bytes": 0
+    },
+    "cq_space": {
+      "listing": "verification/asm/queue.x86_64.s",
+      "sha256": "6f2f49ae36d7fe9fb9fb4917b02d3abd346ad39d9df2bd96884ccf64b253b2e1",
       "stack_frame_bytes": 0
     },
     "distance": {
@@ -79,9 +174,24 @@
       "sha256": "5bea9885a0afcb6b97db9dcde6e07dcf792b9873514215c850189dae75c5be80",
       "stack_frame_bytes": 0
     },
+    "need_wakeup": {
+      "listing": "verification/asm/queue.x86_64.s",
+      "sha256": "d9678be4ad44a05b93261ee381e5f56a64f924f4c8aa45ce90022721be5e4aa0",
+      "stack_frame_bytes": 0
+    },
     "peek": {
       "listing": "verification/asm/memory.x86_64.s",
       "sha256": "aa1670c10e79dba9de30ae9986444ae4b2eef06a04b27fcb0f7db924f4ef90d5",
+      "stack_frame_bytes": 0
+    },
+    "post_completion": {
+      "listing": "verification/asm/queue.x86_64.s",
+      "sha256": "44adff996bca9e6c7ce8f52b0ead3bcab2d823448d569a44d44072aa700fa6be",
+      "stack_frame_bytes": 0
+    },
+    "post_notify": {
+      "listing": "verification/asm/notify.x86_64.s",
+      "sha256": "7dd4e9255908b85a7245f2bb57f140e2a8eb46d24108dce3318b6a3e5e75c56f",
       "stack_frame_bytes": 0
     },
     "post_signal": {
@@ -92,6 +202,16 @@
     "ring_bytes": {
       "listing": "verification/asm/ring.x86_64.s",
       "sha256": "411569a4dfa0200eb48d64a3f8e8c46bed32848dad99a6bd605e9a7f9bf9b20b",
+      "stack_frame_bytes": 0
+    },
+    "sq_offset": {
+      "listing": "verification/asm/queue.x86_64.s",
+      "sha256": "87f630506fffb3ac39f45ae3df94d31f2517993be8f1b4cc0191130d1fd25cce",
+      "stack_frame_bytes": 0
+    },
+    "sq_space": {
+      "listing": "verification/asm/queue.x86_64.s",
+      "sha256": "e48ef00ccea8d35b8b6f1d680bfd7c4018f8f991c3f8a04bdf5c61700edd4820",
       "stack_frame_bytes": 0
     }
   }

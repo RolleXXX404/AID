@@ -1,0 +1,7 @@
+PASS CFG joins: 27783 programs, 329 accepted, 27454 rejected, 658 paths executed, 26 phi values
+PASS receipt joins: 11664 programs, 2951 accepted, 8713 rejected, 5902 paths executed
+PASS release: 39447 cases, 3280 identical IR, 36167 identical codes and positions (8 error codes)
+aarch64 O0:
+PASS 3280 programs, 6560 native paths
+aarch64 O2:
+PASS 3280 programs, 6560 native paths

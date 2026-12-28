@@ -79,10 +79,11 @@ class Corpus:
         except AidError:
             pass
 
-    def compare(self, binary):
+    def compare(self, binary, *, keep_ir=False):
         proc = subprocess.run([binary], input=self.payload, stdout=subprocess.PIPE,
                               cwd=ROOT, check=True, timeout=180)
         stream = io.BytesIO(proc.stdout)
+        accepted = []
         for i, (target, source, status, expected) in enumerate(self.cases, 1):
             header = stream.readline().decode().strip()
             actual = b''
@@ -92,11 +93,14 @@ class Corpus:
             if (header, actual) != (status, expected):
                 raise ValueError(f'case {i} {target}: Python {status}, Rust {header}\n{source}\n'
                                  f'first 400 IR bytes: {expected[:400]!r} vs {actual[:400]!r}')
+            if keep_ir and header == 'OK':
+                accepted.append(actual.decode('utf-8'))
         if stream.read():
             raise ValueError('extra Rust corpus output')
         print(f'PASS {binary.parent.parent.name}: {len(self.cases)} cases, '
               f'{self.codes["OK"]} identical IR, {len(self.cases) - self.codes["OK"]} '
               f'identical codes and positions ({len(self.codes) - 1} error codes)', flush=True)
+        return accepted
 
 
 def main():
@@ -109,6 +113,7 @@ def main():
     protocol.check(corpus.record)
     protocol.check_branches(corpus.record)
     protocol.check_joins(corpus.record)
+    protocol.check_receipts(corpus.record)
     for source in extra_cases():
         corpus.add(source)
     for profile in ('debug', 'release'):

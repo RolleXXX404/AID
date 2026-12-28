@@ -27,6 +27,7 @@ impl Range {
 struct State<'s> {
     scalars: BTreeMap<&'s str, Range>,
     pending: u64,
+    observed: u64,
 }
 
 impl<'s> State<'s> {
@@ -36,6 +37,9 @@ impl<'s> State<'s> {
             return Err(at.error("E37", "incompatible staged fields at join"));
         }
         self.pending = first.pending;
+        self.observed = incoming
+            .iter()
+            .fold(u64::MAX, |bits, arm| bits & arm.observed);
         // Only names already visible before the branch survive the join.
         for (name, range) in &mut self.scalars {
             *range = first.scalars[name];
@@ -53,8 +57,8 @@ struct Checker<'a, 's> {
     nodes: &'a [Expression<'s>],
     widths: &'a mut [u8],
     resources: BTreeMap<&'s str, Type>,
-    effects: BTreeSet<&'s str>,
-    slot: Option<&'s str>,
+    effects: BTreeSet<(&'s str, &'s str)>,
+    linear: Option<&'s str>,
     success: Option<u64>,
     result: u8,
 }
@@ -71,7 +75,7 @@ pub fn verify(program: &Program<'_>, target: Target) -> Result<Vec<u8>> {
             widths: &mut widths,
             resources: BTreeMap::new(),
             effects: BTreeSet::new(),
-            slot: None,
+            linear: None,
             success: None,
             result: proc.result,
         };
@@ -189,9 +193,16 @@ impl<'s> Checker<'_, 's> {
         let ty = self
             .resources
             .get(name.text)
-            .filter(|ty| ty.kind == kind)
+            .filter(|ty| ty.kind == kind || (kind == Kind::View && ty.kind == Kind::Receipt))
             .ok_or_else(|| name.error("E20", format!("expected {kind:?} resource")))?;
-        if access && !self.effects.contains(name.text) {
+        let required = match kind {
+            Kind::View => "read",
+            Kind::Signal => "acquire",
+            Kind::Slot => "publish",
+            Kind::Receipt => "consume",
+            Kind::Int => unreachable!(),
+        };
+        if access && !self.effects.contains(&(required, name.text)) {
             return Err(name.error("E21", format!("missing effect for {}", name.text)));
         }
         Ok(*ty)
@@ -209,14 +220,18 @@ impl<'s> Checker<'_, 's> {
         }
         for &(name, ty) in &proc.params {
             self.fresh(&state, name)?;
-            if target == Target::Wasm32 && matches!(ty.kind, Kind::Signal | Kind::Slot) {
+            if target == Target::Wasm32
+                && matches!(ty.kind, Kind::Signal | Kind::Slot | Kind::Receipt)
+            {
                 return Err(name.error("E07", "atomic resources unavailable on wasm32"));
             }
             if ty.kind == Kind::Int {
                 state.scalars.insert(name.text, Range::full(ty.width));
             } else {
-                if ty.kind == Kind::Slot && self.slot.replace(name.text).is_some() {
-                    return Err(name.error("E22", "only one slot per procedure"));
+                if matches!(ty.kind, Kind::Slot | Kind::Receipt)
+                    && self.linear.replace(name.text).is_some()
+                {
+                    return Err(name.error("E22", "only one linear endpoint per procedure"));
                 }
                 self.resources.insert(name.text, ty);
             }
@@ -226,25 +241,24 @@ impl<'s> Checker<'_, 's> {
                 "read" => Kind::View,
                 "acquire" => Kind::Signal,
                 "publish" => Kind::Slot,
+                "consume" => Kind::Receipt,
                 _ => unreachable!(),
             };
             self.resource(effect.name, kind, false)?;
-            if !self.effects.insert(effect.name.text) {
+            if !self.effects.insert((effect.at.text, effect.name.text)) {
                 return Err(effect.at.error("E23", "duplicate effect"));
             }
             if let Some(code) = effect.success {
                 if code > mask(self.result) {
-                    return Err(effect
-                        .at
-                        .error("E10", "publication code exceeds result type"));
+                    return Err(effect.at.error("E10", "success code exceeds result type"));
                 }
                 self.success = Some(code);
             }
         }
-        if self.slot.is_some() && self.success.is_none() {
+        if self.linear.is_some() && self.success.is_none() {
             return Err(proc
                 .name
-                .error("E21", "slot requires a publication contract"));
+                .error("E21", "linear resource requires a terminal contract"));
         }
         self.block(state, &proc.body, proc.name, false)?;
         Ok(())
@@ -252,7 +266,7 @@ impl<'s> Checker<'_, 's> {
 
     fn pair(
         &mut self,
-        state: &State<'s>,
+        state: &mut State<'s>,
         left: Id,
         right: Id,
         expected: Option<u8>,
@@ -269,7 +283,7 @@ impl<'s> Checker<'_, 's> {
 
     fn value(
         &mut self,
-        state: &State<'s>,
+        state: &mut State<'s>,
         id: Id,
         expected: Option<u8>,
         depth: usize,
@@ -297,6 +311,9 @@ impl<'s> Checker<'_, 's> {
                 let i = self.value(state, *index, None, depth + 1)?;
                 if i.w == 1 || i.hi >= u64::from(ty.count) {
                     return Err(at.error("E24", format!("index not proven below {}", ty.count)));
+                }
+                if ty.kind == Kind::Receipt && i.lo == i.hi {
+                    state.observed |= 1u64 << i.lo;
                 }
                 Range::full(ty.width)
             }
@@ -365,7 +382,7 @@ impl<'s> Checker<'_, 's> {
             match &stmt.kind {
                 Stmt::Let { name, width, value } => {
                     self.fresh(&state, *name)?;
-                    let range = self.value(&state, *value, *width, 0)?;
+                    let range = self.value(&mut state, *value, *width, 0)?;
                     state.scalars.insert(name.text, range);
                 }
                 Stmt::Checked {
@@ -376,7 +393,7 @@ impl<'s> Checker<'_, 's> {
                     failure,
                 } => {
                     self.fresh(&state, *name)?;
-                    let (a, _) = self.pair(&state, *left, *right, *width, 0)?;
+                    let (a, _) = self.pair(&mut state, *left, *right, *width, 0)?;
                     if a.w == 1 {
                         return Err(at.error("E12", "integer operand required"));
                     }
@@ -384,14 +401,14 @@ impl<'s> Checker<'_, 's> {
                     state.scalars.insert(name.text, Range::full(a.w));
                 }
                 Stmt::Guard(cond, failure) => {
-                    self.value(&state, *cond, Some(1), 0)?;
+                    self.value(&mut state, *cond, Some(1), 0)?;
                     let mut other = state.clone();
                     refine(self.nodes, &mut other, *cond, false);
                     self.block(other, failure, at, false)?;
                     refine(self.nodes, &mut state, *cond, true);
                 }
                 Stmt::If(cond, yes, no) => {
-                    self.value(&state, *cond, Some(1), 0)?;
+                    self.value(&mut state, *cond, Some(1), 0)?;
                     let mut live = Vec::new();
                     let can_continue = fallthrough || position + 1 < body.len();
                     for (truth, branch) in [(true, yes), (false, no)] {
@@ -416,25 +433,33 @@ impl<'s> Checker<'_, 's> {
                     if state.pending & bit != 0 {
                         return Err(at.error("E35", format!("field {index} already staged")));
                     }
-                    self.value(&state, *value, Some(ty.width), 0)?;
+                    self.value(&mut state, *value, Some(ty.width), 0)?;
                     state.pending |= bit;
                 }
                 Stmt::Return(id) => {
-                    if self.slot.is_some() {
-                        return Err(at.error("E30", "live slot on return"));
+                    if self.linear.is_some() {
+                        return Err(at.error("E30", "live linear resource on return"));
                     }
-                    self.value(&state, *id, Some(self.result), 0)?;
+                    self.value(&mut state, *id, Some(self.result), 0)?;
                     done = true;
                 }
                 Stmt::Finish { slot, result } => {
-                    let ty = self.resource(*slot, Kind::Slot, true)?;
-                    let code = self.success.expect("checked publication contract");
-                    let r = self.value(&state, *result, Some(self.result), 0)?;
-                    if at.text == "publish" {
+                    let kind = if matches!(at.text, "consume" | "retain") {
+                        Kind::Receipt
+                    } else {
+                        Kind::Slot
+                    };
+                    let ty = self.resource(*slot, kind, true)?;
+                    let code = self.success.expect("checked linear contract");
+                    let r = self.value(&mut state, *result, Some(self.result), 0)?;
+                    if matches!(at.text, "publish" | "consume") {
                         if r.lo != code || r.hi != code {
-                            return Err(at.error("E31", "wrong publication status"));
+                            return Err(at.error("E31", "wrong success status"));
                         }
-                        if state.pending != mask(ty.count) {
+                        if kind == Kind::Receipt && state.observed != mask(ty.count) {
+                            return Err(at.error("E38", "not all receipt fields were read"));
+                        }
+                        if kind == Kind::Slot && state.pending != mask(ty.count) {
                             let missing: Vec<_> = (0..ty.count)
                                 .filter(|&i| state.pending & (1u64 << i) == 0)
                                 .collect();
@@ -443,7 +468,7 @@ impl<'s> Checker<'_, 's> {
                             );
                         }
                     } else if (r.lo..=r.hi).contains(&code) {
-                        return Err(at.error("E33", "cancellation may report success"));
+                        return Err(at.error("E33", "refusal may report success"));
                     }
                     done = true;
                 }
@@ -454,7 +479,10 @@ impl<'s> Checker<'_, 's> {
         } else if fallthrough {
             Ok(Some(state))
         } else {
-            Err(origin.error("E36", "all paths must end in return, publish or cancel"))
+            Err(origin.error(
+                "E36",
+                "all paths must return or resolve their linear resource",
+            ))
         }
     }
 }

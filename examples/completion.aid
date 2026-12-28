@@ -1,0 +1,11 @@
+// The caller has observed CQ_TAIL with acquire and borrowed one stable CQE.
+// The full status word includes the high 32 bits of flags.
+// Consume exactly the expected completion. A mismatch leaves CQ_HEAD untouched.
+proc accept_cqe(c: receipt<u64, 4>, tag: u64, status_flags: u64, v0: u64, v1: u64)
+    -> u32 uses [read(c), consume(c) on 0] {
+    guard c[0] == tag else { retain c -> 1; }
+    guard c[1] == status_flags else { retain c -> 2; }
+    guard c[2] == v0 else { retain c -> 3; }
+    guard c[3] == v1 else { retain c -> 4; }
+    consume c -> 0;
+}

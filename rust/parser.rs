@@ -218,6 +218,7 @@ impl<'s> Parser<'s> {
         let kind = match self.current.text {
             "view" => Kind::View,
             "slot" => Kind::Slot,
+            "receipt" => Kind::Receipt,
             "signal" => Kind::Signal,
             _ => {
                 return Ok((
@@ -249,13 +250,13 @@ impl<'s> Parser<'s> {
 
     fn effect(&mut self) -> Result<Effect<'s>> {
         let at = self.take()?;
-        if !matches!(at.text, "read" | "publish" | "acquire") {
+        if !matches!(at.text, "read" | "publish" | "acquire" | "consume") {
             return Err(at.error("E05", "unknown effect"));
         }
         self.expect("(")?;
         let name = self.name()?;
         self.expect(")")?;
-        let success = if at.text == "publish" {
+        let success = if matches!(at.text, "publish" | "consume") {
             self.expect("on")?;
             Some(self.take()?.number()?)
         } else {
@@ -332,7 +333,7 @@ impl<'s> Parser<'s> {
                 self.expect(";")?;
                 Stmt::Stage { slot, index, value }
             }
-            "publish" | "cancel" => {
+            "publish" | "cancel" | "consume" | "retain" => {
                 let slot = self.name()?;
                 self.expect("->")?;
                 let result = self.expr(1, 0)?;

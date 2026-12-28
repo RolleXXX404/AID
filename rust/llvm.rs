@@ -81,11 +81,18 @@ impl<'s> Writer<'_, 's> {
             } else {
                 self.resources.insert(name.text, (i, *ty));
                 params.push(format!("ptr %p{i}"));
-                if ty.kind == Kind::Slot {
+                if matches!(ty.kind, Kind::Slot | Kind::Receipt) {
+                    let cursor = if ty.kind == Kind::Slot {
+                        "tail"
+                    } else {
+                        "head"
+                    };
                     let ext = if signext { " signext" } else { "" };
-                    params.push(format!("ptr %p{i}tail"));
+                    params.push(format!("ptr %p{i}{cursor}"));
                     params.push(format!("i32{ext} %p{i}next"));
-                    attribute = " \"no-builtins\"";
+                    if ty.kind == Kind::Slot {
+                        attribute = " \"no-builtins\"";
+                    }
                 }
             }
         }
@@ -140,11 +147,16 @@ impl<'s> Writer<'_, 's> {
                 ))
             }
             Expr::Index(index) => {
-                let (p, _) = self.resources[node.at.text];
+                let (p, ty) = self.resources[node.at.text];
+                let access = if ty.kind == Kind::Receipt {
+                    "volatile "
+                } else {
+                    ""
+                };
                 let idx = self.value(state, *index);
                 let iw = self.module.widths[*index];
                 let ptr = self.fresh(format!("getelementptr i{w}, ptr %p{p}, i{iw} {idx}"));
-                self.fresh(format!("load i{w}, ptr {ptr}, align {}", w / 8))
+                self.fresh(format!("load {access}i{w}, ptr {ptr}, align {}", w / 8))
             }
             Expr::Bits {
                 base,
@@ -281,10 +293,15 @@ impl<'s> Writer<'_, 's> {
                 }
                 Stmt::Return(id) | Stmt::Finish { result: id, .. } => {
                     let v = self.value(&state, *id);
-                    if let Stmt::Finish { slot, .. } = stmt.kind
-                        && stmt.at.text == "publish"
-                    {
-                        self.publish(&state, slot.text);
+                    if let Stmt::Finish { slot, .. } = stmt.kind {
+                        if stmt.at.text == "publish" {
+                            self.publish(&state, slot.text);
+                        } else if stmt.at.text == "consume" {
+                            let (p, _) = self.resources[slot.text];
+                            self.lines.push(format!(
+                                "  store atomic i32 %p{p}next, ptr %p{p}head release, align 4"
+                            ));
+                        }
                     }
                     self.lines
                         .push(format!("  ret i{} {v}", self.module.widths[*id]));

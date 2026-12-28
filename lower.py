@@ -67,9 +67,10 @@ class Emitter:
             _, ptr = self.resources[inst.resource]
             return self.fresh(f'load atomic i{w}, ptr {ptr} acquire, align {w // 8}')
         if op == 'index':
-            _, ptr = self.resources[inst.resource]
+            ty, ptr = self.resources[inst.resource]
             addr = self.fresh(f'getelementptr i{w}, ptr {ptr}, {self.typed(args[0])}')
-            return self.fresh(f'load i{w}, ptr {addr}, align {w // 8}')
+            access = 'volatile ' if ty.kind == 'receipt' else ''
+            return self.fresh(f'load {access}i{w}, ptr {addr}, align {w // 8}')
         code = 'icmp ' + CMP[op] if op in CMP else BIN[op.rstrip('%')]
         return self.fresh(f'{code} {self.typed(args[0])}, {self.ref(args[1])}')
 
@@ -94,6 +95,9 @@ class Emitter:
                 cell = self.fresh(f'getelementptr i{ty.width}, ptr {ptr}, i32 {i}')
                 self.ins(f'store {self.typed(pending[i])}, ptr {cell}, align {ty.width // 8}')
             self.ins(f'store atomic i32 {ptr}next, ptr {ptr}tail release, align 4')
+        elif end.op == 'consume':
+            _, ptr = self.resources[end.slot]
+            self.ins(f'store atomic i32 {ptr}next, ptr {ptr}head release, align 4')
         self.ins(f'ret {self.typed(end.result)}')
 
     def phi(self, inst: Phi):

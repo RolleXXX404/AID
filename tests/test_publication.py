@@ -106,3 +106,27 @@ class NotifyPublicationTests(unittest.TestCase):
         program[program.index('mov w0, #2')] = 'mov w0, #0'
         with self.assertRaisesRegex(ValueError, 'incorrect return status'):
             check_paths('post_notify',program)
+
+
+class ReceiptPublicationTests(unittest.TestCase):
+    def test_sixteen_equality_patterns(self):
+        for opt in range(4):
+            with self.subTest(opt=opt):
+                self.assertEqual(check_paths('accept_cqe', code('completion','accept_cqe',opt)),
+                                 48 if opt == 0 else 0)
+
+    def test_no_head_release_on_mismatch(self):
+        program = code('completion','accept_cqe',2)
+        program[program.index('mov w0, #1')] = 'stlr w2, [x1]'
+        with self.assertRaisesRegex(ValueError, 'invalid consumption'):
+            check_paths('accept_cqe', program)
+
+    def test_wrong_expected_word_and_wrong_head(self):
+        original = code('completion','accept_cqe',2)
+        for before, after in [('cmp x8, x4','cmp x8, x5'),
+                              ('stlr w2, [x1]','str w2, [x1]'),
+                              ('ldr x8, [x0]','str x8, [x0]')]:
+            modified = original.copy()
+            modified[modified.index(before)] = after
+            with self.subTest(after=after), self.assertRaises(ValueError):
+                check_paths('accept_cqe', modified)

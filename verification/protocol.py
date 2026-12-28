@@ -155,7 +155,55 @@ def check_joins(compile_program=compile_source):
           f'{executions} paths executed, {phis} phi values')
 
 
+def check_receipts(compile_program=compile_source):
+    """Check definite reads independently on each possible path through a join."""
+    header = 'proc receive(c:receipt<u32,2>, x:u32)->u32 uses[read(c),consume(c) on 7]{'
+    snapshot = dict(row=[90, 91], head=(1 << 32) - 1, next=0)
+    traces = ((), (0,), (1,), (0, 1), (1, 0), (0, 0))
+    exits = ('', 'retain c->1;', 'consume c->7;')
+    count = accepted = executions = 0
+
+    def reads(trace, name):
+        return ''.join(f'let {name}{pos}=c[{index}];' for pos, index in enumerate(trace))
+
+    def valid(trace, end):
+        return end.startswith('retain') or (end == 'consume c->7;' and set(trace) == {0, 1})
+
+    for prefix, left, right in product(traces[:3], traces, traces):
+        for yes, no in product(exits, repeat=2):
+            branch = (header + reads(prefix, 'before') + 'if x==0 {' + reads(left, 'yes')
+                      + yes + '}else{' + reads(right, 'no') + no + '}')
+            for tail, last in product(traces[:4], ('consume c->7;', 'retain c->2;', 'consume c->0;')):
+                cases = [(prefix + arm + (() if end else tail), end or last)
+                         for arm, end in ((left, yes), (right, no))]
+                expected = not (yes and no) and all(valid(trace, end) for trace, end in cases)
+                source = branch + reads(tail, 'after') + last + '}'
+                count += 1
+                try:
+                    module = compile_program(source)
+                except AidError:
+                    if expected:
+                        raise
+                    continue
+                if not expected:
+                    raise RuntimeError(f'unexpected receipt acceptance: {source}')
+                accepted += 1
+                for x, (trace, end) in enumerate(cases):
+                    result = run(module, 'receive', [snapshot, x])
+                    consume = end == 'consume c->7;'
+                    code = 7 if consume else (1 if end == 'retain c->1;' else 2)
+                    after = dict(snapshot, head=0) if consume else snapshot
+                    events = [['read','c',i] for i in trace]
+                    events.append(['release','c',0] if consume else ['retain','c'])
+                    if result != dict(result=code, slots={}, receipts={'c':after}, events=events):
+                        raise RuntimeError(f'wrong receipt path for x={x}: {source}')
+                    executions += 1
+    print(f'PASS receipt joins: {count} programs, {accepted} accepted, '
+          f'{count - accepted} rejected, {executions} paths executed')
+
+
 if __name__ == '__main__':
     check()
     check_branches()
     check_joins()
+    check_receipts()

@@ -10,7 +10,7 @@ from tempfile import TemporaryDirectory
 import unittest
 
 ROOT = Path(__file__).resolve().parent
-PORTABLE = ('core', 'wire', 'queue', 'flow', 'joins', 'proof', 'abi', 'cli', 'report')
+PORTABLE = ('core', 'wire', 'queue', 'flow', 'joins', 'receipt', 'proof', 'abi', 'cli', 'report')
 
 
 def step(*args, timeout=120):
@@ -76,9 +76,12 @@ def main(args):
         step('verification/doccheck.py')
         if args.cross:
             step('verification/listings.py')
+            step('verification/joins_native.py', *frontend, timeout=360)
             step('verification/cross.py', *frontend, timeout=600)
         if args.aid_core is not None:
             options = ['--qemu'] if args.qemu else []
+            if args.live:
+                options.append('--live')
             if args.uefi:
                 options.append('--uefi')
             step('verification/aid_core.py', str(args.aid_core.resolve()), *options, *frontend,
@@ -91,13 +94,14 @@ if __name__ == '__main__':
     parser.add_argument('--portable', action='store_true', help='frontend checks without LLVM or Z3')
     parser.add_argument('--aid-core', type=Path, help='also compare against a local aid-core Git checkout')
     parser.add_argument('--qemu', action='store_true', help='also boot the AArch64 EL0 probe in AID Core')
+    parser.add_argument('--live', action='store_true', help='test mapped AID SQ/CQ in local QEMU EL0')
     parser.add_argument('--uefi', action='store_true', help='also boot A2 with EDK2, ACPI and 16 KiB pages')
     parser.add_argument('--rust', action='store_true', help='compare front ends and use Rust IR for machine tests')
     parser.add_argument('--cross', action='store_true', help='also run ELF tests with QEMU user-mode')
     parser.add_argument('--report', type=Path, help='save output and environment in a new Markdown file')
     options = parser.parse_args()
-    if (options.qemu or options.uefi) and not options.aid_core:
-        parser.error('--qemu and --uefi require --aid-core PATH')
+    if (options.qemu or options.uefi or options.live) and not options.aid_core:
+        parser.error('guest tests (--live, --qemu, --uefi) require --aid-core PATH')
     if options.portable and (options.aid_core or options.cross):
         parser.error('--portable cannot be combined with machine tests')
     if options.report is not None:

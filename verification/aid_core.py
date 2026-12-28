@@ -20,11 +20,20 @@ from check import compile_source
 from verification.doccheck import snippets
 from verification.frontend import checked_ir
 from verification.el0 import MATRIX, run_matrix
+from verification.live import prepare
 from verification.native import native_target
 
 REVISION = '029271e23f08f4e0363bcae946bce5f2f9e3bf10'
 CONTRACTS = {
     'ipc': {'ipc_extra': (64, [('int', 64, 1)])},
+    'memory': {
+        'peek': (64, [('view',64,8), ('int',64,1)]),
+        'distance': (32, [('signal',32,1), ('int',32,1)]),
+        'byte_count': (64, [('int',64,1)] * 2),
+    },
+    'completion': {
+        'accept_cqe': (32, [('receipt', 64, 4)] + [('int', 64, 1)] * 4),
+    },
     'notify': {
         'post_notify': (32, [('slot', 64, 8)] + [('int', 64, 1)] * 3 + [('int', 32, 1)]),
     },
@@ -158,10 +167,13 @@ def main():
     parser.add_argument('--rust', action='store_true', help='use the checked Rust front end')
     parser.add_argument('--queue-repeat', type=int, default=1,
                         help='repeat the SQ/CQ test per optimization level')
+    parser.add_argument('--live', action='store_true', help='exercise real SQ/CQ in local QEMU EL0')
     parser.add_argument('--qemu', action='store_true', help='also run the AArch64 EL0 matrix')
     parser.add_argument('--uefi', action='store_true', help='also boot the 12-vCPU A2 UEFI/ACPI profile')
     parser.add_argument('--smp', type=int, nargs='+', choices=MATRIX, help='select QEMU vCPU counts')
     args = parser.parse_args()
+    if args.live and not args.uefi:
+        args.qemu = True
     if args.smp and not args.qemu:
         parser.error('--smp requires --qemu')
     if args.queue_repeat < 1:
@@ -173,7 +185,8 @@ def main():
         if args.qemu or args.uefi:
             obj = build_object(work, 'ipc', 'aarch64', 2, rust=args.rust)
             cpus = (args.smp or MATRIX) if args.qemu else ()
-            run_matrix(core, obj, cargo_env(), cpus, uefi=args.uefi)
+            live = prepare(example_module, rust=args.rust) if args.live else None
+            run_matrix(core, obj, cargo_env(), cpus, uefi=args.uefi, live=live)
 
 
 if __name__ == '__main__':

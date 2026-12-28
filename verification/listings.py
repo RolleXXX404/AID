@@ -27,7 +27,7 @@ def main():
         for target in MACHINES:
             flags = ['-march=rv64ima', '-mabi=lp64', '-mno-relax'] if target == 'riscv64' else []
             seen = set()
-            for stem in ('ipc', 'memory', 'ring'):
+            for stem in ('ipc', 'memory', 'ring', 'queue', 'notify', 'completion'):
                 path = f'verification/asm/{stem}.{target}.s'
                 subprocess.run([cc, '-target', f'{target}-unknown-elf', *flags, '-c',
                                 ROOT / path, '-o', obj], check=True, timeout=30)

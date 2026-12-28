@@ -142,7 +142,7 @@ class Parser:
     def param(self):
         name = self.name()
         self.take(':')
-        if self.cur.s not in ('view', 'slot', 'signal'):
+        if self.cur.s not in ('view', 'slot', 'signal', 'receipt'):
             return name, Type('int', self.width())
         k = self.take().s
         self.take('<')
@@ -158,13 +158,13 @@ class Parser:
 
     def effect(self):
         t = self.take()
-        if t.s not in ('read', 'publish', 'acquire'):
+        if t.s not in ('read', 'publish', 'consume', 'acquire'):
             t.fail('E05', 'unknown effect')
         self.take('(')
         name = self.name()
         self.take(')')
         code = None
-        if t.s == 'publish':
+        if t.s in ('publish', 'consume'):
             self.take('on')
             code = number(self.take())
         return t, name, code
@@ -278,7 +278,7 @@ class Parser:
             self.take(']')
             self.take('=')
             args = (slot, i, self.expr())
-        elif op in ('publish', 'cancel'):
+        elif op in ('publish', 'cancel', 'consume', 'retain'):
             slot = self.name()
             self.take('->')
             args = (slot, self.expr())

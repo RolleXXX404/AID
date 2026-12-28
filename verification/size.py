@@ -81,7 +81,7 @@ def main():
         rust = [rust_baseline(core, work)]
         # Link exactly the same compiled C tests and queue helpers in both runs.
         # Only the six named functions switch implementation.
-        harness = [work / 'queue.o', work / 'notify.o']
+        harness = [work / 'queue.o', work / 'notify.o', work / 'completion.o']
         for name in ('native', 'cross'):
             obj = work / f'{name}.o'
             subprocess.run([cc, '--target=aarch64-linux-gnu', '-mgeneral-regs-only',

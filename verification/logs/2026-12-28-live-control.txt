@@ -1,0 +1,9 @@
+aid-core 029271e23f08f4e0363bcae946bce5f2f9e3bf10 (Git archive)
+$ cargo aidctl build --release --level a0
+$ cargo aidctl run --release --level a0 --cpu cortex-a53 --smp 1 --timeout 300
+@aid:user name=init text="AID Language IPC OK 262144"
+@aid:user name=init text="AID live FAIL n=1 CQ tag"
+@aid:user name=init text="ПРОВАЛ: AID live SQ/CQ"
+@aid:init exit=1
+@aid:done status=init-failed code=1
+PASS negative live control: only the expected tag failed, cleanup confirmed

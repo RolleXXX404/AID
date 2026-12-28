@@ -20,19 +20,21 @@ def run(module, name, args):
     p = module.procs[name]
     if not isinstance(args, list) or len(args) != len(p.params):
         raise ValueError(f'expected JSON array of {len(p.params)} arguments')
-    env, slots, fields, events = {}, {}, {}, []
+    env, slots, receipts, fields, events = {}, {}, {}, {}, []
     for (param, ty), arg in zip(p.params, deepcopy(args)):
         key = param.s
         if ty.kind in ('int', 'signal'):
             ok = valid(arg, ty.width)
         else:
             row = arg
-            if ty.kind == 'slot':
-                if (type(arg) is not dict or set(arg) != {'row', 'tail', 'next'}
-                        or not valid(arg['tail'], 32) or not valid(arg['next'], 32)):
-                    raise ValueError(f'{key}: expected slot with row, tail and next')
+            if ty.kind in ('slot', 'receipt'):
+                cursor = 'tail' if ty.kind == 'slot' else 'head'
+                if (type(arg) is not dict or set(arg) != {'row', cursor, 'next'}
+                        or not valid(arg[cursor], 32) or not valid(arg['next'], 32)):
+                    raise ValueError(f'{key}: expected {ty.kind} with row, {cursor} and next')
                 row = arg['row']
-                slots[key] = arg
+                records = slots if ty.kind == 'slot' else receipts
+                records[key] = arg
             ok = (isinstance(row, list) and len(row) == ty.size
                   and all(valid(x, ty.width) for x in row))
         if not ok:
@@ -61,6 +63,8 @@ def run(module, name, args):
         if op == 'index':
             i = expr(a[0])
             events.append(['read', n.t.s, i])
+            if n.t.s in receipts:
+                return receipts[n.t.s]['row'][i]
             return env[n.t.s][i]
         if op == 'acquire':
             events.append(['acquire', a[0].s])
@@ -103,8 +107,14 @@ def run(module, name, args):
             else:
                 key = a[0].s
                 r = expr(a[1])
-                slot = slots[key]
-                if op == 'publish':
+                if op == 'consume':
+                    receipt = receipts[key]
+                    receipt['head'] = receipt['next']
+                    events.append(['release', key, receipt['next']])
+                elif op == 'retain':
+                    events.append(['retain', key])
+                elif op == 'publish':
+                    slot = slots[key]
                     for i in range(len(slot['row'])):
                         slot['row'][i] = fields[i]
                         events.append(['write', key, i])
@@ -120,4 +130,7 @@ def run(module, name, args):
     result = block(p.body)
     if result is None:
         raise AssertionError('unterminated procedure')
-    return dict(result=result, slots=slots, events=events)
+    out = dict(result=result, slots=slots, events=events)
+    if receipts:
+        out['receipts'] = receipts
+    return out

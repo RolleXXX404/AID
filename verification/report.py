@@ -39,7 +39,7 @@ def metadata(args):
     if args.cross:
         commands += ['clang-19' if shutil.which('clang-19') else 'clang',
                      'ld.lld', 'wasm-ld', 'qemu-riscv64', 'qemu-x86_64', 'qemu-aarch64']
-    if args.qemu or args.uefi:
+    if args.qemu or args.uefi or args.live:
         commands.append('qemu-system-aarch64')
     for command in commands:
         text = output(command, '--version')
@@ -102,6 +102,14 @@ def render(log, args, start, duration, status, environment):
                       '| Загрузка | Уровень | Гранула | vCPU | Сравнений IPC | Проверок init |',
                       '|---|---|---|---:|---:|---:|'])
         lines.extend('| ' + ' | '.join(row) + ' |' for row in boots)
+    live = re.findall(r'^PASS LIVE (direct|UEFI/ACPI) (A\d) (\d+) vCPU: sq=(\d+) cq=(\d+) '
+                      r'wake=(\d+) rings=0 polls=0 user_leaked=0$', log, re.M)
+    if live:
+        lines.extend(['', '## Живые кольца AID Core', '',
+                      '| Загрузка | Уровень | vCPU | Заявки SQ | Ответы CQ | Пробуждения |',
+                      '|---|---|---:|---:|---:|---:|'])
+        lines.extend('| ' + ' | '.join(row) + ' |' for row in live)
+        lines.extend(['', 'После каждого запуска ядро подтвердило `rings=0`, `polls=0` и `user_leaked=0`.'])
     if status:
         steps = re.findall(r'^(?:\$ (.+)|Running tests/ .*?)$', log, re.M)
         if not steps and 'Checking LLVM library' in log:
@@ -117,7 +125,7 @@ def render(log, args, start, duration, status, environment):
 
 def capture(args):
     """Run the same suite without --report, keeping the console output live."""
-    flags = [f'--{key}' for key in ('portable', 'rust', 'cross', 'qemu', 'uefi') if getattr(args, key)]
+    flags = [f'--{key}' for key in ('portable', 'rust', 'cross', 'qemu', 'uefi', 'live') if getattr(args, key)]
     portable = flags.copy()
     if args.aid_core:
         flags += ['--aid-core', str(args.aid_core.resolve())]

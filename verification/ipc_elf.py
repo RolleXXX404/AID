@@ -43,7 +43,7 @@ def extract_init(package: bytes) -> bytes:
     return matches[0]
 
 
-def function_address(data: bytes, linked: bool) -> int:
+def function_addresses(data: bytes, linked: bool, sizes: dict[str, int]) -> dict[str, int]:
     closed(data)
     with TemporaryDirectory() as work:
         path = Path(work) / 'image'
@@ -52,14 +52,20 @@ def function_address(data: bytes, linked: bool) -> int:
                                 capture_output=True, text=True, timeout=30)
     symbols = [line.split() for line in result.stdout.splitlines() if line.strip()]
     require(linked or len(symbols) == 1, 'unexpected additional export')
-    matches = [s for s in symbols if s[-1] == 'ipc_extra']
-    require(len(matches) == 1 and len(matches[0]) == 4, 'expected one ipc_extra definition')
-    addr, size, kind, _ = matches[0]
-    require(kind == 'T' and int(size, 16) == TEXT_SIZE, 'unexpected ipc_extra type or size')
-    return int(addr, 16)
+    require(not any(s[-1] == 'post_completion' for s in symbols), 'host CQ producer in EL0')
+    addresses = {}
+    for symbol, length in sizes.items():
+        matches = [s for s in symbols if s[-1] == symbol]
+        require(len(matches) == 1 and len(matches[0]) == 4, f'expected one {symbol} definition')
+        addr, size, kind, _ = matches[0]
+        require(kind == 'T' and int(size, 16) == length, f'unexpected {symbol} type or size')
+        addresses[symbol] = int(addr, 16)
+    return addresses
 
 
-def check_elf(data: bytes, *, linked: bool) -> bytes:
+def check_elf(data: bytes, *, linked: bool, client: dict[str, bytes] | None = None) -> bytes:
+    client = client or {}
+    require((linked or not client) and 'ipc_extra' not in client, 'unexpected client symbols')
     ident, kind, arch, _, _, ph, sh, _, _, psz, pn, ssz, sn, names = HEADER.unpack_from(data)
     require(ident[:6] == b'\x7fELF\x02\x01' and arch == 183 and kind == (3 if linked else 1),
             'expected AArch64 ELF64 LE, ET_DYN for init or ET_REL for ipc.o')
@@ -73,12 +79,19 @@ def check_elf(data: bytes, *, linked: bool) -> bytes:
     _, section_type, flags, start, offset, length, _, _, align, _ = text[0]
     require(section_type == 1 and flags == 6 and align >= 4 and offset + length <= len(data),
             'expected aligned executable read-only .text')
-    addr = function_address(data, linked)
-    require(start <= addr and addr % 4 == 0 and addr + TEXT_SIZE <= start + length,
-            'ipc_extra outside .text')
-    file_pos = offset + addr - start
-    code = data[file_pos:file_pos + TEXT_SIZE]
-    require(sha256(code).hexdigest() == TEXT_SHA256, 'unreviewed ipc_extra instructions')
+    sizes = {name: len(blob) for name, blob in client.items()}
+    sizes['ipc_extra'] = TEXT_SIZE
+    addresses = function_addresses(data, linked, sizes)
+    for name, addr in addresses.items():
+        require(start <= addr and addr % 4 == 0 and addr + sizes[name] <= start + length,
+                f'{name} outside .text')
+        pos = offset + addr - start
+        buf = data[pos:pos + sizes[name]]
+        if name == 'ipc_extra':
+            require(sha256(buf).hexdigest() == TEXT_SHA256, 'unreviewed ipc_extra instructions')
+            code = buf
+        else:
+            require(buf == client[name], f'linked {name} differs from checked client object')
     if not linked:
         require(pn == 0 and length == TEXT_SIZE and all(
             (s == text[0] or not (s[2] & 7)) and s[1] not in (4, 9) for s in sections),
@@ -86,18 +99,20 @@ def check_elf(data: bytes, *, linked: bool) -> bytes:
         return code
 
     require(psz == SEGMENT.size and ph + pn * psz <= len(data), 'unexpected segment table')
-    mappings = 0
+    mappings = dict.fromkeys(addresses, 0)
     for i in range(pn):
         typ, flags, pos, va, _, size, _, _ = SEGMENT.unpack_from(data, ph + i * psz)
         require(typ != 3, 'unexpected ELF interpreter')
         if typ == 1:  # PT_LOAD
             require(flags & 3 != 3, 'writable executable segment')
-            if va <= addr and addr + TEXT_SIZE <= va + size:
-                require(flags == 5 and file_pos == pos + addr - va, 'incorrect IPC load mapping')
-                mappings += 1
+            for name, addr in addresses.items():
+                if va <= addr and addr + sizes[name] <= va + size:
+                    require(flags == 5 and offset + addr - start == pos + addr - va,
+                            f'incorrect load mapping for {name}')
+                    mappings[name] += 1
         if typ == 0x6474e551:  # PT_GNU_STACK
             require(not (flags & 1), 'executable stack')
-    require(mappings == 1, 'expected one read-execute mapping for ipc_extra')
+    require(all(count == 1 for count in mappings.values()), 'expected one RX mapping per function')
     for section in sections:
         if section[1] not in (4, 9):  # SHT_RELA and SHT_REL
             continue

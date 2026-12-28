@@ -2,7 +2,8 @@
 """Check external writes on all paths of freshly compiled AArch64 functions.
 
 The recognizer knows just the instructions used by these leaf functions. Values
-retain their input identity. Decisions cover handle[63:32] and modes 0, 1 or other.
+retain their input identity. Decisions cover handle[63:32], modes 0, 1 or other,
+and every equality pattern of the four observed and expected CQ words.
 """
 from __future__ import annotations
 
@@ -47,15 +48,21 @@ MEMORY = re.compile(
 
 
 class PathState:
-    def __init__(self, completion, fits, mode=None):
+    def __init__(self, completion, fits, mode=None, mismatch=None):
         self.completion = completion
+        self.mismatch = mismatch
         self.fits = fits
         self.mode = mode
         self.status = 1 if not fits else (2 if mode == 2 else 0)
         self.equal = None
         # The upper half of the 32-bit next argument is intentionally unknown.
         self.regs = {'x0': 'row', 'x1': 'tail', 'w2': 'next', 'xzr': 0, 'wzr': 0}
-        if completion:
+        if mismatch is not None:
+            self.status = (mismatch & -mismatch).bit_length()
+            self.regs.update(x0='receipt', x1='head')
+            self.regs.update({f'x{3+i}': f'expected{i}' for i in range(4)})
+            self.expected = []
+        elif completion:
             self.regs['x3'] = 'source'
             self.expected = [f'word{i}' for i in range(4)]
         else:
@@ -103,7 +110,17 @@ class PathState:
             return
         pointer = self.read(base)
         require(not self.released, 'external memory access after release')
-        if pointer == 'source':
+        if pointer == 'receipt':
+            require(op == 'ldr' and size == 8 and offset < 32 and offset == 8 * len(self.reads),
+                    'unexpected receipt access')
+            self.reads.append(offset // 8)
+            self.assign(reg, f'word{offset // 8}')
+        elif pointer == 'head':
+            require(op == 'stlr' and size == 4 and offset == 0 and self.read(reg) == 'next',
+                    'incorrect head acknowledgement')
+            require(self.status == 0 and len(self.reads) == 4, 'early or invalid consumption')
+            self.released = True
+        elif pointer == 'source':
             require(op in ('ldr', 'ldp') and size == 8 and offset < 32, 'invalid completion read')
             require(not self.writes, 'source read after first write')
             self.reads.append(offset // 8)
@@ -133,7 +150,8 @@ class PathState:
                 require(self.depth == 0, 'unbalanced stack on return')
                 require(self.read('w0') == self.status, 'incorrect return status')
                 require(self.released == (self.status == 0), 'missing or unexpected release')
-                require(sorted(self.reads) == ([0, 1, 2, 3] if self.completion else []),
+                n = (self.status or 4) if self.mismatch is not None else (4 if self.completion else 0)
+                require(sorted(self.reads) == list(range(n)),
                         'unexpected source reads')
                 return
             if m := re.fullmatch(r'(sub|add) sp, sp, #([0-9]+)', inst):
@@ -149,7 +167,7 @@ class PathState:
                 src = m[2]
                 if src.startswith('#'):
                     value = int(src[1:])
-                    require(value in (0, 1, 2, 28, 29), 'unexpected immediate')
+                    require(value in (0, 1, 2, 3, 4, 28, 29), 'unexpected immediate')
                 else:
                     require(src[0] == m[1][0], 'mixed move widths')
                     value = self.read(src)
@@ -168,6 +186,14 @@ class PathState:
                 self.equal = self.mode == 1
                 if m[1]:
                     self.assign(m[1], 'mode_minus_one')
+            elif m := re.fullmatch(r'(?:cmp|subs (x(?:[0-9]|1[0-7])),) (x[0-9]+), (x[0-9]+)', inst):
+                require(self.mismatch is not None and self.reads, 'unexpected comparison')
+                index = self.reads[-1]
+                operands = {self.read(m[2]), self.read(m[3])}
+                require(operands == {f'word{index}', f'expected{index}'}, 'wrong receipt comparison')
+                self.equal = not (self.mismatch & (1 << index))
+                if m[1]:
+                    self.assign(m[1], 'word_difference')
             elif m := re.fullmatch(r'b\.(eq|ne) #(-?[0-9]+)', inst):
                 require(self.equal is not None, 'branch without a known comparison')
                 if (m[1] == 'eq') == self.equal:
@@ -189,8 +215,10 @@ class PathState:
 
 
 def check_paths(name, code):
-    require(name in ('post_signal', 'post_completion', 'post_notify'), 'unsupported ABI')
-    if name == 'post_completion':
+    require(name in ('post_signal', 'post_completion', 'post_notify', 'accept_cqe'), 'unsupported ABI')
+    if name == 'accept_cqe':
+        paths = [PathState(False, True, mismatch=mask) for mask in range(16)]
+    elif name == 'post_completion':
         paths = [PathState(True, True)]
     else:
         # 2 denotes the entire class of u32 values distinct from both 0 and 1.
@@ -207,7 +235,7 @@ def main():
     parser.add_argument('--rust', action='store_true', help='use the checked Rust front end')
     args = parser.parse_args()
     for module, name in [('ring', 'post_signal'), ('queue', 'post_completion'),
-                         ('notify', 'post_notify')]:
+                         ('notify', 'post_notify'), ('completion', 'accept_cqe')]:
         ir = example_ir(module, 'aarch64', rust=args.rust)
         for opt in range(4):
             obj = emit(ir, 'aarch64', 'obj', opt)

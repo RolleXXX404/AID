@@ -35,11 +35,11 @@ class Argument:
 
     @property
     def writable(self):
-        return self.role in ('row', 'tail')
+        return self.role in ('row', 'tail', 'head')
 
     @property
     def atomic(self):
-        return self.role in ('signal', 'tail')
+        return self.role in ('signal', 'tail', 'head')
 
     def llvm(self, target):
         ty = 'ptr' if self.indirect else f'i{self.width}'
@@ -74,9 +74,11 @@ class Argument:
 def arguments(proc: Procedure):
     for i, (name, ty) in enumerate(proc.params):
         key = f'p{i}'
-        if ty.kind == 'slot':
-            yield Argument(key, name.s, 'row', ty.width, ty.size)
-            yield Argument(key + 'tail', name.s, 'tail', 32)
+        if ty.kind in ('slot', 'receipt'):
+            cursor = 'tail' if ty.kind == 'slot' else 'head'
+            role = 'row' if ty.kind == 'slot' else 'receipt'
+            yield Argument(key, name.s, role, ty.width, ty.size)
+            yield Argument(key + cursor, name.s, cursor, 32)
             yield Argument(key + 'next', name.s, 'next', 32)
         else:
             role = 'value' if ty.kind == 'int' else ty.kind
@@ -101,9 +103,9 @@ def describe(module):
         params = []
         for token, ty in proc.params:
             item = dict(name=token.s, kind=ty.kind, width=ty.width)
-            if ty.kind in ('view', 'slot'):
+            if ty.kind in ('view', 'slot', 'receipt'):
                 item['count'] = ty.size
-            if ty.kind in ('slot', 'signal') and 'wasm32' in supported:
+            if ty.kind in ('slot', 'receipt', 'signal') and 'wasm32' in supported:
                 supported.remove('wasm32')
             params.append(item)
         effects = []
@@ -144,11 +146,15 @@ def annotations(proc):
             yield f'{name.s} requires {ty.size} stable initialized u{ty.width} words'
         elif ty.kind == 'slot':
             yield f'{name.s} requires {ty.size} exclusive u{ty.width} words and a separate atomic u32 tail'
+        elif ty.kind == 'receipt':
+            yield f'{name.s} requires {ty.size} stable readable u{ty.width} words and a separate atomic u32 head'
         elif ty.kind == 'signal':
             yield f'{name.s} requires an aligned atomic u{ty.width} for acquire loads'
     for effect, name, code in proc.effects:
         if effect.s == 'publish':
             yield f'return {code} publishes {name.s} with release ordering, other codes cancel'
+        elif effect.s == 'consume':
+            yield f'return {code} advances {name.s} with release ordering, other codes retain the entry'
 
 
 class CNameError(ValueError):

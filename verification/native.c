@@ -32,6 +32,7 @@ extern uint64_t peek(const uint64_t *, uint64_t);
 extern uint32_t distance(const signal32 *, uint32_t);
 extern uint64_t byte_count(uint64_t, uint64_t);
 extern uint32_t post_signal(uint64_t *, signal32 *, uint32_t, uint64_t, uint64_t, uint64_t);
+extern uint32_t accept_cqe(const uint64_t *, signal32 *, uint32_t, uint64_t, uint64_t, uint64_t, uint64_t);
 extern uint32_t post_notify(uint64_t *, signal32 *, uint32_t, uint64_t, uint64_t, uint64_t, uint32_t);
 extern uint64_t ring_bytes(uint64_t);
 extern uint32_t sq_space(const signal32 *, uint32_t, uint32_t);
@@ -177,6 +178,31 @@ static void test_join(void) {
            signals, waits, cancelled);
 }
 
+static void test_receipt(void) {
+    unsigned consumed = 0, retained = 0;
+    for (size_t i = 0; i < LEN(edges); ++i) {
+        const uint64_t original[] = {edges[i], ~edges[i], edges[(i + 1) % LEN(edges)], i};
+        uint64_t row[4];
+        memcpy(row, original, sizeof row);
+        signal32 head = UINT32_MAX;
+        for (size_t bit = 0; bit < 256; ++bit) {
+            uint64_t expected[4];
+            memcpy(expected, original, sizeof expected);
+            expected[bit / 64] ^= UINT64_C(1) << (bit % 64);
+            uint32_t st = accept_cqe(row, &head, 0, expected[0], expected[1], expected[2], expected[3]);
+            CHECK(st == 1 + bit / 64 && atomic_load(&head) == UINT32_MAX);
+            CHECK(memcmp(row, original, sizeof row) == 0);
+            ++retained;
+        }
+        CHECK(accept_cqe(row, &head, 0, original[0], original[1], original[2], original[3]) == 0);
+        CHECK(atomic_load_explicit(&head, memory_order_acquire) == 0);
+        CHECK(memcmp(row, original, sizeof row) == 0);
+        ++consumed;
+    }
+    CHECK(consumed == 18 && retained == 4608);
+    REPORT("  PASS accept_cqe: %u consumed, %u retained, head wrap\n", consumed, retained);
+}
+
 static void test_queue(void) {
     unsigned valid = 0, positions = 0;
     for (uint32_t n = 0; n <= 512; ++n) {
@@ -261,6 +287,7 @@ int main(void) {
     test_scalars();
     test_row();
     test_join();
+    test_receipt();
     test_queue();
 #ifndef AID_FREESTANDING
     test_handoff();

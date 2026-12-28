@@ -1,0 +1,131 @@
+"""Client-only AID objects and result checks for a locally booted AID Core."""
+from __future__ import annotations
+
+from dataclasses import dataclass, replace
+from hashlib import sha256
+import json
+from pathlib import Path
+import re
+import shutil
+
+from abi import interface
+from aidllvm import emit
+from audit import closed
+from objectinfo import elf_sections, functions
+from verification.frontend import checked_ir
+
+HERE = Path(__file__).resolve().parent
+CLIENT = {
+    'notify': ('post_notify',),
+    'completion': ('accept_cqe',),
+    'queue': ('sq_space', 'sq_offset', 'cq_offset', 'need_wakeup'),
+    'memory': ('distance',),
+}
+
+
+@dataclass
+class LiveObjects:
+    objects: dict[str, bytes]
+    bindings: dict[str, str]
+    code: dict[str, bytes]
+
+
+def check_client_code(code):
+    refs = json.loads((HERE.parent / 'reviewed.json').read_text(encoding='utf-8'))['aarch64']
+    if set(code) != {name for functions in CLIENT.values() for name in functions}:
+        raise ValueError('incomplete or unexpected live client function set')
+    for symbol, body in code.items():
+        if refs[symbol]['sha256'] != sha256(body).hexdigest():
+            raise ValueError(f'{symbol}: unreviewed live client instructions')
+
+
+def prepare(example_module, *, rust=False):
+    from verification.publication import check_paths, instructions
+    result = LiveObjects({}, {}, {})
+    for name, names in CLIENT.items():
+        source, module = example_module(name, 'aarch64')
+        # Select complete checked functions, excluding host-side simulation of CQ production.
+        checked = checked_ir(source, module, rust)
+        units = checked.strip().split('\n\n')
+        selected = [s for s in units if s.startswith('declare ') or
+                    any(f'@{n}(' in s.splitlines()[0] for n in names)]
+        obj = emit('\n\n'.join(selected) + '\n', 'aarch64', 'obj', 2)
+        closed(obj)
+        sections = elf_sections(obj, 'aarch64')
+        exports = {}
+        for symbol, binding, index, _, data in functions(obj, sections):
+            if (binding != 1 or symbol not in names or symbol in exports
+                    or sections[index].flags != 6
+                    or any(s.kind in (4, 9) and s.info == index and s.size for s in sections)):
+                raise ValueError(f'{name}: unexpected function or text relocation: {symbol}')
+            exports[symbol] = data
+        if set(exports) != set(names):
+            raise ValueError(f'{name}: missing guest functions')
+        view = replace(module, procs={key: module.procs[key] for key in names},
+                       graphs={key: module.graphs[key] for key in names})
+        result.code.update(exports)
+        result.objects[name] = obj
+        result.bindings[name] = interface(view, 'rust')
+    check_client_code(result.code)
+    check_paths('post_notify', instructions(result.objects['notify'], 'post_notify'))
+    check_paths('accept_cqe', instructions(result.objects['completion'], 'accept_cqe'))
+    return result
+
+
+def install(init: Path, live: LiveObjects):
+    src = init / 'src/aid_live'
+    src.mkdir()
+    shutil.copyfile(HERE / 'core/live.rs', init / 'src/aid_live.rs')
+    for name, data in live.objects.items():
+        (init / f'{name}.o').write_bytes(data)
+        (src / f'{name}.rs').write_text(live.bindings[name], encoding='utf-8')
+
+
+STREAM = 4096
+EVENT = re.compile(
+    r'@aid:user name=init text="AID live SQ/CQ n=(\d+) sq=(\d+) cq=(\d+) '
+    r'cancel=(\d+) retain=(\d+) full=(\d+) wake=(\d+) reverse=(\d+) stream=(\d+)"')
+
+
+def check_log(log, marker):
+    """Require a complete transaction trace from init and clean kernel counters."""
+    if any('AID live FAIL' in line for line in log):
+        raise ValueError('EL0 reported a live ring failure')
+    events = [(i, line) for i, line in enumerate(log)
+              if line.startswith('@aid:user name=init text="AID live SQ/CQ')]
+    if len(events) != 3:
+        raise ValueError('expected three live SQ/CQ events from init')
+    first = log.index(f'@aid:user name=init text="{marker}"')
+    end = log.index('@aid:init exit=0')
+    total = num_wake = 0
+    trace = []
+    for (pos, line), n in zip(events, (1, 8, 256), strict=True):
+        match = EVENT.fullmatch(line)
+        if not match or not first < pos < end:
+            raise ValueError('invalid live event or order')
+        size, sq, cq, cancel, retain, full, wake, reverse, stream = map(int, match.groups())
+        # Two batches, one blocked signal, one WAIT, two failing operations,
+        # one deferred WAIT and one kernel cancellation. At N=8 add two waits,
+        # two signal/wait pairs and a stream followed by its aggregate WAIT.
+        count = 2 * n + 6 + (STREAM + 7 if n == 8 else 0)
+        if (size, sq, cq, cancel, retain, full) != (n, count, count, 2, 4 + int(n == 8), 2):
+            raise ValueError(f'wrong live SQ/CQ accounting: {line}')
+        if (reverse, stream) != ((2, STREAM) if n == 8 else (0, 0)):
+            raise ValueError('incomplete async or streaming test')
+        # A kick is conditional. Its exact count depends on when the poller sleeps.
+        if not (1 <= wake <= 2 * STREAM + 3 if n == 8 else wake == 0):
+            raise ValueError('wrong poll wakeup count')
+        total += sq
+        num_wake += wake
+        trace.append(line)
+    for prefix, required in (('@aid:objs ', ('rings=0', 'polls=0')),
+                             ('@aid:pools ', ('root_used=0', 'user_leaked=0'))):
+        finals = [(i, line) for i, line in enumerate(log) if line.startswith(prefix)]
+        if len(finals) != 1 or not events[-1][0] < finals[0][0] < log.index('@aid:done status=ok'):
+            raise ValueError(f'missing or misplaced kernel counters: {prefix}')
+        for field in required:
+            key = field.split('=')[0] + '='
+            if [x for x in finals[0][1].split() if x.startswith(key)] != [field]:
+                raise ValueError(f'kernel cleanup failed: {field}')
+        trace.append(finals[0][1])
+    return total, num_wake, trace

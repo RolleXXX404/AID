@@ -265,3 +265,29 @@ fn nested_and_checked_joins_have_real_predecessors() {
     assert_eq!(ir.matches("phi i32").count(), 2);
     assert!(ir.contains("phi i32 [ %v3, %b5 ], [ %v6, %b8 ]"));
 }
+
+#[test]
+fn only_fully_observed_receipts_can_be_consumed() {
+    let source = include_str!("../examples/completion.aid");
+    let module = compile(source, Target::Aarch64).unwrap();
+    let ir = module.llvm_ir();
+    assert_eq!(ir.matches("load volatile i64").count(), 4);
+    assert_eq!(ir.matches("store atomic").count(), 1);
+    assert!(ir.contains("store atomic i32 %p0next, ptr %p0head release"));
+    assert_eq!(compile(source, Target::Wasm32).err().unwrap().code, "E07");
+    error(&source.replace("read(c), ", ""), "E21");
+    error(&source.replace("c[2]", "c[1]"), "E38");
+    error(&source.replace("retain c -> 2", "retain c -> 0"), "E33");
+    error(&source.replace("consume c -> 0", "publish c -> 0"), "E20");
+    error(&source.replace("consume c -> 0", "return 0"), "E30");
+}
+
+#[test]
+fn join_intersects_read_sets_and_excludes_retained_arm() {
+    let source = "proc f(c:receipt<u32,2>, x:u32)->u32 uses[read(c),consume(c) on 0]{
+        if x==0 {let a=c[0];}else{let b=c[1];}
+        let n=c[0]; consume c->0;}";
+    error(source, "E38");
+    let ok = source.replace("let a=c[0];", "retain c->1;");
+    compile(&ok, Target::Aarch64).unwrap();
+}

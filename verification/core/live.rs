@@ -1,0 +1,543 @@
+//! EL0-only probe, compiled into a temporary aid-init. The AID kernel owns
+//! SQ_HEAD, CQ_TAIL and the completion rows. The client never writes those.
+use aid_abi::{ANY_CORE, Error, ring, sys, vm};
+use aid_sys::{call1, decimal, new_handle, ok, syscall, write_parts};
+use core::sync::atomic::{AtomicU32, Ordering, fence};
+
+mod aid {
+    include!("aid_live/notify.rs");
+    include!("aid_live/completion.rs");
+    include!("aid_live/queue.rs");
+    include!("aid_live/memory.rs");
+}
+
+const _: () = {
+    assert!(aid_abi::ABI_VERSION == 2);
+    assert!(sys::NOTIFY_SIGNAL == 28 && sys::NOTIFY_WAIT == 29);
+    assert!(ring::SQE_WORDS == 8 && ring::CQE_WORDS == 4);
+    assert!(ring::HEADER == 64 && ring::ENTRIES_MAX == 256 && ring::NEED_WAKEUP == 1);
+};
+const MS: u64 = 1_000_000;
+const WAIT: u64 = 2_000 * MS;
+const FULL: u32 = 3;
+const STREAM: u32 = 4096;
+type Check<T = ()> = Result<T, &'static str>;
+
+fn ensure(ok: bool, why: &'static str) -> Check {
+    if ok { Ok(()) } else { Err(why) }
+}
+
+fn tag(ticket: u32) -> u64 {
+    0xa1d0_0000_0000_0000 | u64::from(ticket)
+}
+
+struct Client {
+    base: *mut u8,
+    handle: u64,
+    n: u32,
+    tail: u32,
+    head: u32,
+    cancelled: u32,
+    retained: u32,
+    full: u32,
+    polled: bool,
+    wakeups: u32,
+    reversed: u32,
+    streamed: u32,
+}
+
+impl Client {
+    fn word(&self, offset: usize) -> &AtomicU32 {
+        assert!(offset.is_multiple_of(4) && offset + 4 <= ring::HEADER);
+        // SAFETY: the ring is mapped and pinned until the client is dropped.
+        // Header cursors and flags are only accessed atomically.
+        unsafe { AtomicU32::from_ptr(self.base.add(offset).cast()) }
+    }
+
+    fn load(&self, offset: usize) -> u32 {
+        self.word(offset).load(Ordering::Acquire)
+    }
+
+    fn pending(&self) -> Check<u32> {
+        // SAFETY: one acquire of the kernel-owned aligned CQ tail.
+        let used = unsafe { aid::distance(self.word(ring::CQ_TAIL).as_ptr(), self.head) };
+        ensure(used <= 2 * self.n, "CQ distance")?;
+        Ok(used)
+    }
+
+    fn needs_wakeup(&self) -> bool {
+        // Pair with the poller's barrier after it sets NEED_WAKEUP.
+        fence(Ordering::SeqCst);
+        // SAFETY: SQ_FLAGS is an aligned, live atomic in the shared header.
+        unsafe { aid::need_wakeup(self.word(ring::SQ_FLAGS).as_ptr()) != 0 }
+    }
+
+    fn space(&self) -> Check<u32> {
+        // SAFETY: SQ_HEAD is a live atomic. This is the only producer.
+        let room = unsafe { aid::sq_space(self.word(ring::SQ_HEAD).as_ptr(), self.tail, self.n) };
+        ensure(room <= self.n, "SQ space")?;
+        Ok(room)
+    }
+
+    fn offer(&mut self, handle: u64, mask: u64, mode: u32) -> Check<u32> {
+        if self.space()? == 0 {
+            self.full += 1;
+            return Ok(FULL);
+        }
+        // SAFETY: integer ABI only. Cross-check against the pinned ABI before deriving a pointer.
+        let at = unsafe { aid::sq_offset(self.tail, self.n) } as usize;
+        ensure(at == ring::sq_offset(self.tail % self.n), "SQ offset")?;
+        // SAFETY: the current ticket reserves one aligned 64-byte row until publication.
+        let row: *mut [u64; 8] = unsafe { self.base.add(at).cast() };
+        let next = self.tail.wrapping_add(1);
+        let local_error = handle > u64::from(u32::MAX) || mode > 1;
+        // SAFETY: read only our unsubmitted, initialized row. Used to check local cancellation.
+        let before = local_error.then(|| unsafe { row.read_volatile() });
+        // SAFETY: exactly one free SQE, disjoint atomic tail and the next ticket.
+        // No access to a successfully published row occurs after this call.
+        let status = unsafe {
+            aid::post_notify(
+                row.cast(),
+                self.word(ring::SQ_TAIL).as_ptr(),
+                next,
+                tag(self.tail),
+                handle,
+                mask,
+                mode,
+            )
+        };
+        if let Some(snapshot) = before {
+            ensure(
+                status == if handle > u64::from(u32::MAX) { 1 } else { 2 },
+                "cancel status",
+            )?;
+            ensure(self.load(ring::SQ_TAIL) == self.tail, "cancel moved tail")?;
+            // SAFETY: tail did not advance, so no reader owns this row.
+            ensure(
+                unsafe { row.read_volatile() } == snapshot,
+                "cancel changed row",
+            )?;
+            self.cancelled += 1;
+        } else {
+            ensure(
+                status == 0 && self.load(ring::SQ_TAIL) == next,
+                "publication",
+            )?;
+            self.tail = next;
+        }
+        Ok(status)
+    }
+
+    fn post(&mut self, handle: u64, mask: u64, mode: u32) -> Check {
+        ensure(self.offer(handle, mask, mode)? == 0, "SQ unexpectedly full")
+    }
+
+    fn enter(&self, request: u32, minimum: u32, took: u32, available: u32) -> Check {
+        let [status, accepted, count, _] = syscall(
+            sys::RING_ENTER,
+            [
+                self.handle,
+                u64::from(request),
+                u64::from(minimum),
+                if minimum == 0 { 0 } else { WAIT },
+            ],
+        );
+        ensure(status == 0, "RING_ENTER status")?;
+        ensure(accepted == u64::from(took), "RING_ENTER submitted")?;
+        ensure(
+            count == u64::from(available) && self.pending()? == available,
+            "CQ count",
+        )
+    }
+
+    fn inspect(&mut self, expected: [u64; 4], mismatch: u32) -> Check {
+        ensure(self.pending()? != 0, "empty CQ")?;
+        // SAFETY: only scalar arguments. Layout is checked against aid_abi before each access.
+        let at = unsafe { aid::cq_offset(self.head, self.n) } as usize;
+        ensure(
+            at == ring::cq_offset(self.n, self.head % (2 * self.n)),
+            "CQ offset",
+        )?;
+        let next = self.head.wrapping_add(1);
+        // SAFETY: the acquire in pending observed a published CQE. The kernel cannot
+        // reuse this row until the sole reader releases CQ_HEAD. We never write the row.
+        let result = unsafe {
+            aid::accept_cqe(
+                self.base.add(at).cast(),
+                self.word(ring::CQ_HEAD).as_ptr(),
+                next,
+                expected[0],
+                expected[1],
+                expected[2],
+                expected[3],
+            )
+        };
+        ensure(
+            result == mismatch,
+            match result {
+                0 => "unexpected consume",
+                1 => "CQ tag",
+                2 => "CQ status/flags",
+                3 => "CQ value 0",
+                _ => "CQ value 1",
+            },
+        )?;
+        if result == 0 {
+            self.head = next;
+        } else {
+            self.retained += 1;
+        }
+        ensure(self.load(ring::CQ_HEAD) == self.head, "CQ acknowledgement")
+    }
+
+    fn expect(&mut self, status: i64, v0: u64) -> Check {
+        let cqe = ring::Cqe {
+            user_data: tag(self.head),
+            status: status as i32,
+            flags: 0,
+            values: [v0, 0],
+        };
+        self.inspect(cqe.to_words(), 0)
+    }
+
+    fn empty(&self) -> Check {
+        ensure(
+            self.head == self.tail
+                && self.load(ring::SQ_HEAD) == self.tail
+                && self.load(ring::SQ_TAIL) == self.tail
+                && self.load(ring::CQ_HEAD) == self.head
+                && self.pending()? == 0
+                && self.load(ring::OVERFLOW) == 0,
+            "ring not drained",
+        )
+    }
+}
+
+impl Client {
+    fn direct(&mut self, notify: u64, clock: u64) -> Check {
+        ensure(self.load(ring::ENTRIES) == self.n, "RING_CREATE entries")?;
+        self.empty()?;
+        ensure(self.offer(1 << 32, 1, 0)? == 1, "wide handle")?;
+        ensure(self.offer(notify, 1, 2)? == 2, "unknown mode")?;
+        self.enter(1, 0, 0, 0)?;
+        self.empty()?;
+
+        // Two full SQ batches fill CQ. A third published SQE must remain pending.
+        let mut bits = 0u64;
+        for batch in 1..=2 {
+            for _ in 0..self.n {
+                let bit = 1u64 << ((self.tail + 63) % 64);
+                self.post(notify, bit, 0)?;
+                bits |= bit;
+            }
+            ensure(self.offer(notify, 1, 0)? == FULL, "SQ overcommit")?;
+            self.enter(self.n, 0, self.n, batch * self.n)?;
+        }
+        self.post(notify, 1, 0)?;
+        bits |= 1;
+        self.enter(1, 0, 0, 2 * self.n)?;
+        ensure(self.load(ring::SQ_HEAD) == self.tail - 1, "backpressure")?;
+
+        // Challenge each word of the first real CQE. None may recycle the row.
+        let words = [tag(self.head), 0, 0, 0];
+        for i in 0..4 {
+            let mut wrong = words;
+            wrong[i] ^= 1 << 63;
+            self.inspect(wrong, i as u32 + 1)?;
+            ensure(self.pending()? == 2 * self.n, "retain lost CQE")?;
+        }
+        self.expect(0, 0)?;
+        self.enter(1, 0, 1, 2 * self.n)?;
+        for _ in 0..2 * self.n {
+            self.expect(0, 0)?;
+        }
+        self.empty()?;
+
+        // Verify the actual notification state, not just success statuses.
+        self.post(notify, u64::MAX, 1)?;
+        self.enter(1, 1, 1, 1)?;
+        self.expect(0, bits)?;
+
+        // Valid-width handles reach the kernel and fail via a real error CQE.
+        for (h, why) in [(0, Error::InvalidHandle), (clock, Error::WrongType)] {
+            self.post(h, 1, 0)?;
+            self.enter(1, 1, 1, 1)?;
+            self.expect(why.status(), 0)?;
+        }
+
+        // Wait is pending until explicitly signalled outside the ring.
+        self.post(notify, 0, 1)?;
+        self.enter(1, 0, 1, 0)?;
+        ensure(
+            ok(syscall(sys::NOTIFY_SIGNAL, [notify, 0x104, 0, 0])),
+            "signal pending",
+        )?;
+        self.enter(0, 1, 0, 1)?;
+        self.expect(0, 0x104)?;
+
+        // Kernel cancellation of an accepted request has a final CQE.
+        let waiting = tag(self.tail);
+        self.post(notify, 0, 1)?;
+        self.enter(1, 0, 1, 0)?;
+        let [status, count, _, _] = syscall(sys::RING_CANCEL, [self.handle, waiting, 0, 0]);
+        ensure(status == 0 && count == 1, "RING_CANCEL")?;
+        self.expect(Error::Cancelled.status(), 0)?;
+        ensure(
+            syscall(sys::RING_CANCEL, [self.handle, waiting, 0, 0]) == [0; 4],
+            "cancel twice",
+        )?;
+        self.empty()
+    }
+
+    fn set_poll(&mut self, ctl: u64, cpu: u64) -> Check {
+        let idle = if cpu == ANY_CORE { 0 } else { 2 * MS };
+        ensure(
+            ok(syscall(sys::RING_POLL, [self.handle, ctl, cpu, idle])),
+            "RING_POLL",
+        )?;
+        self.polled = cpu != ANY_CORE;
+        Ok(())
+    }
+
+    fn reversed_pair(&mut self, first: u64, second: u64) -> Check {
+        let ticket = self.tail;
+        self.post(first, 0, 1)?;
+        self.post(second, 0, 1)?;
+        self.enter(2, 0, 2, 0)?;
+        ensure(
+            ok(syscall(sys::NOTIFY_SIGNAL, [second, 0x200, 0, 0])),
+            "reverse signal 2",
+        )?;
+        self.enter(0, 1, 0, 1)?;
+        // Deliberately ask for the oldest submission. Its CQE has not arrived yet.
+        self.inspect([tag(ticket), 0, 0x200, 0], 1)?;
+        self.inspect([tag(ticket.wrapping_add(1)), 0, 0x200, 0], 0)?;
+        self.reversed += 1;
+        ensure(
+            ok(syscall(sys::NOTIFY_SIGNAL, [first, 0x100, 0, 0])),
+            "reverse signal 1",
+        )?;
+        self.enter(0, 1, 0, 1)?;
+        self.inspect([tag(ticket), 0, 0x100, 0], 0)?;
+        self.reversed += 1;
+        self.empty()
+    }
+
+    fn kick(&mut self, must_sleep: bool) -> Check {
+        let asleep = self.needs_wakeup();
+        ensure(!must_sleep || asleep, "missing wakeup flag after post")?;
+        if asleep {
+            let [status, accepted, _, _] = syscall(sys::RING_ENTER, [self.handle, 0, 0, 0]);
+            ensure(status == 0 && accepted == 0, "RING_ENTER wake")?;
+            self.wakeups += 1;
+        }
+        Ok(())
+    }
+
+    fn kick_and_observe(&mut self, clock: u64, must_sleep: bool) -> Check {
+        self.kick(must_sleep)?;
+        // Do not wait via RING_ENTER here: that would mask a missing kick.
+        for _ in 0..200 {
+            if self.pending()? != 0 {
+                return Ok(());
+            }
+            super::sleep_ns(clock, 5 * MS);
+        }
+        Err("poll completion timeout")
+    }
+
+    fn stream(&mut self, notify: u64, clock: u64) -> Check {
+        let mut sent = 0;
+        let mut stalls = 0;
+        while self.streamed < STREAM {
+            // The producer and the kernel can run on different CPUs. Snapshot
+            // capacity once per burst, and recheck before each reservation.
+            let batch = self.space()?.min(STREAM - sent);
+            for _ in 0..batch {
+                self.post(notify, 1u64 << (sent % 64), 0)?;
+                sent += 1;
+            }
+            let ready = self.pending()?;
+            ensure(
+                ready <= sent - self.streamed,
+                "unexpected stream completion",
+            )?;
+            for _ in 0..ready {
+                self.expect(0, 0)?;
+                self.streamed += 1;
+            }
+            if batch != 0 || ready != 0 {
+                // Both SQ submission and CQ recycling can unblock a sleeping poller.
+                self.kick(false)?;
+                stalls = 0;
+            } else {
+                stalls += 1;
+                ensure(stalls <= 2000, "stream stalled")?;
+                super::sleep_ns(clock, MS / 4);
+            }
+        }
+        ensure(sent == STREAM, "short stream")?;
+        self.empty()?;
+        self.post(notify, 0, 1)?;
+        self.kick_and_observe(clock, false)?;
+        self.expect(0, u64::MAX)?;
+        self.empty()
+    }
+
+    fn poll_test(&mut self, notify: u64, clock: u64, ctl: u64, online: u64) -> Check {
+        self.set_poll(ctl, online.saturating_sub(1))?;
+        for _ in 0..100 {
+            super::sleep_ns(clock, 10 * MS);
+            if self.needs_wakeup() {
+                break;
+            }
+        }
+        ensure(self.needs_wakeup(), "poller never slept")?;
+        self.post(notify, 0x410, 0)?;
+        self.kick_and_observe(clock, true)?;
+        self.enter(1, 1, 0, 1)?;
+        self.expect(0, 0)?;
+        self.post(notify, 0, 1)?;
+        self.kick_and_observe(clock, false)?;
+        self.enter(1, 1, 0, 1)?;
+        self.expect(0, 0x410)?;
+        self.stream(notify, clock)?;
+        self.set_poll(ctl, ANY_CORE)?;
+        // Once polling is off, the syscall must report a submission again.
+        self.post(notify, 0x8000, 0)?;
+        self.enter(1, 1, 1, 1)?;
+        self.expect(0, 0)?;
+        self.post(notify, 0, 1)?;
+        self.enter(1, 1, 1, 1)?;
+        self.expect(0, 0x8000)?;
+        self.empty()
+    }
+}
+
+fn run_one(n: u32, log: u64, clock: u64, proc_h: u64, ctl: u64, online: u64) -> Check {
+    // Reuse the temporary VA of init's completed ring_poll_test. Never replace a mapping.
+    let base = vm::MAP_BASE + (9 << 30);
+    let bytes = (ring::bytes(n) as u64).next_multiple_of(vm::ALIGN);
+    let mo = new_handle(super::memobj(bytes));
+    ensure(mo != 0, "MEMOBJ_CREATE")?;
+    if !ok(super::aspace_map(
+        proc_h,
+        mo,
+        base,
+        0,
+        bytes,
+        vm::PROT_READ | vm::PROT_WRITE,
+    )) {
+        super::close(mo);
+        return Err("ASPACE_MAP");
+    }
+    let handle = new_handle(syscall(sys::RING_CREATE, [mo, u64::from(n), 0, 0]));
+    let notify = new_handle(call1(sys::NOTIFY_CREATE, 0));
+    let mut client = Client {
+        base: base as *mut u8,
+        handle,
+        n,
+        tail: 0,
+        head: 0,
+        cancelled: 0,
+        retained: 0,
+        full: 0,
+        polled: false,
+        wakeups: 0,
+        reversed: 0,
+        streamed: 0,
+    };
+    let result = (|| {
+        ensure(handle != 0 && notify != 0, "RING_CREATE/NOTIFY_CREATE")?;
+        client.direct(notify, clock)?;
+        if n == 8 {
+            let other = new_handle(call1(sys::NOTIFY_CREATE, 0));
+            ensure(other != 0, "second NOTIFY_CREATE")?;
+            let pair = client.reversed_pair(notify, other);
+            let closed = ok(super::close(other));
+            pair?;
+            ensure(closed, "second NOTIFY close")?;
+            client.poll_test(notify, clock, ctl, online)?;
+        }
+        ensure(
+            client.tail == 2 * n + 6 + if n == 8 { STREAM + 7 } else { 0 },
+            "ticket count",
+        )?;
+        ensure(
+            client.cancelled == 2 && client.retained == 4 + u32::from(n == 8) && client.full == 2,
+            "path counts",
+        )?;
+        client.empty()
+    })();
+
+    // Try all cleanup operations even after a failed assertion or poll setup.
+    let mut clean = !client.polled || client.set_poll(ctl, ANY_CORE).is_ok();
+    if handle != 0 {
+        clean &= ok(super::close(handle));
+    }
+    if notify != 0 {
+        clean &= ok(super::close(notify));
+    }
+    clean &= ok(super::aspace_unmap(proc_h, base, bytes));
+    clean &= ok(super::close(mo));
+    result?;
+    ensure(clean, "ring cleanup")?;
+
+    let mut a = [0; 20];
+    let mut b = [0; 20];
+    let mut c = [0; 20];
+    let mut d = [0; 20];
+    let mut e = [0; 20];
+    let mut f = [0; 20];
+    let mut g = [0; 20];
+    let mut h = [0; 20];
+    let mut i = [0; 20];
+    write_parts(
+        log,
+        &[
+            "AID live SQ/CQ n=",
+            decimal(n.into(), &mut a),
+            " sq=",
+            decimal(client.tail.into(), &mut b),
+            " cq=",
+            decimal(client.head.into(), &mut c),
+            " cancel=",
+            decimal(client.cancelled.into(), &mut d),
+            " retain=",
+            decimal(client.retained.into(), &mut e),
+            " full=",
+            decimal(client.full.into(), &mut f),
+            " wake=",
+            decimal(client.wakeups.into(), &mut g),
+            " reverse=",
+            decimal(client.reversed.into(), &mut h),
+            " stream=",
+            decimal(client.streamed.into(), &mut i),
+        ],
+    );
+    Ok(())
+}
+
+pub(super) fn test(
+    checks: &mut super::Checks,
+    log: u64,
+    clock: u64,
+    proc_h: u64,
+    ctl: u64,
+    online: u64,
+) {
+    for n in [1, 8, 256] {
+        let result = run_one(n, log, clock, proc_h, ctl, online);
+        if let Err(why) = result {
+            let mut size = [0; 20];
+            write_parts(
+                log,
+                &["AID live FAIL n=", decimal(n.into(), &mut size), " ", why],
+            );
+        }
+        checks.check("AID live SQ/CQ", result.is_ok());
+        if result.is_err() {
+            break;
+        }
+    }
+}

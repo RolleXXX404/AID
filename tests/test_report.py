@@ -48,6 +48,15 @@ PASS: complete experiment
         self.assertIn('неизвестной ревизией Git', text)
         self.assertNotIn('вне Git', text)
 
+    def test_live_totals_come_from_clean_guest_checks(self):
+        log = ('PASS LIVE direct A0 4 vCPU: sq=4651 cq=4651 wake=3 rings=0 polls=0 user_leaked=0\n'
+               'PASS LIVE UEFI/ACPI A2 12 vCPU: sq=4651 cq=4651 wake=9 rings=0 polls=0 user_leaked=0\n')
+        text = render(log, ['--live'], TIME, 0, 0, TOOLS)
+        self.assertIn('| direct | A0 | 4 | 4651 | 4651 | 3 |', text)
+        self.assertIn('| UEFI/ACPI | A2 | 12 | 4651 | 4651 | 9 |', text)
+        bad = render(log.replace('rings=0', 'rings=1'), ['--live'], TIME, 0, 1, TOOLS)
+        self.assertNotIn('## Живые кольца', bad)
+
     def test_untrusted_output_stays_in_code_block(self):
         text = render('```\n# example\n```', [], TIME, 0, 1, TOOLS)
         self.assertIn('````text\n```\n# example\n```\n````', text)
@@ -64,7 +73,7 @@ PASS: complete experiment
             script = root / 'verify.py'
             script.write_text('import sys\nprint("reason", file=sys.stderr)\nsys.exit(17)\n')
             args = SimpleNamespace(report=root / 'reports/out.md', aid_core=None, rust=False, portable=False,
-                                   cross=False, qemu=False, uefi=False)
+                                   cross=False, qemu=False, uefi=False, live=False)
             with patch('verification.report.ROOT', root), patch('verification.report.metadata', return_value=TOOLS):
                 with redirect_stdout(StringIO()):
                     self.assertEqual(capture(args), 17)

@@ -75,7 +75,7 @@ class Finish:
     token: Token
     op: str
     result: Ref
-    slot: str | None
+    slot: str | None  # name of the single linear endpoint, slot or receipt
 
 
 @dataclass(frozen=True)

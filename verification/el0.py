@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from hashlib import sha256
 import json
 from pathlib import Path
 import re
@@ -9,6 +10,7 @@ import shutil
 import subprocess
 
 from verification.ipc_elf import check_elf, extract_init
+from verification import live as rings
 
 HERE = Path(__file__).resolve().parent
 MATRIX = (1, 2, 4, 8, 12)
@@ -35,7 +37,9 @@ HOOK = '''    t.check(
 '''
 
 
-def install_probe(core: Path, obj: Path):
+def install_probe(core: Path, obj: Path, live: rings.LiveObjects | None = None):
+    if (core / '.git').exists():
+        raise ValueError('install the test client only in a disposable git archive')
     init = core / 'user/init'
     main = init / 'src/main.rs'
     code = main.read_text(encoding='utf-8')
@@ -43,10 +47,26 @@ def install_probe(core: Path, obj: Path):
     if code.count(point) != 1 or code.count('mod extended;') != 1 or (init/'build.rs').exists():
         raise ValueError('unexpected aid-init layout')
     code = code.replace('mod extended;', 'mod aid_language;\nmod extended;')
-    main.write_text(code.replace(point, HOOK + point), encoding='utf-8')
+    hook = HOOK
+    if live is not None:
+        rings.install(init, live)
+        code = code.replace('mod aid_language;', 'mod aid_language;\nmod aid_live;')
+        hook += '    aid_live::test(&mut t, log, clock, proc_h, ctl_h, online);\n'
+    main.write_text(code.replace(point, hook + point), encoding='utf-8')
     shutil.copyfile(HERE / 'core/ipc.rs', init / 'src/aid_language.rs')
     shutil.copyfile(HERE / 'core/build.rs', init / 'build.rs')
     shutil.copyfile(obj, init / 'ipc.o')
+
+
+def source_stamp(core: Path) -> str:
+    """Track code shared by the test and the pinned kernel, excluding the EL0 overlay."""
+    digest = sha256()
+    for folder in ('abi', 'boot', 'kernel', 'tools/aidctl', 'user/sys'):
+        for path in sorted((core / folder).rglob('*')):
+            if path.is_file():
+                digest.update(path.relative_to(core).as_posix().encode() + b'\0')
+                digest.update(sha256(path.read_bytes()).digest())
+    return digest.hexdigest()
 
 
 def check_report(report: dict, smp: int, profile: BootProfile = DIRECT) -> int:
@@ -99,33 +119,39 @@ def check_report(report: dict, smp: int, profile: BootProfile = DIRECT) -> int:
     return int(counts[0])
 
 
-def aidctl(core: Path, env: dict, *args: str) -> dict:
+def aidctl(core: Path, env: dict, *args: str, expected_exit=0) -> dict:
     report = core / 'target/aidctl/last-report.json'
     report.unlink(missing_ok=True)
     print('$ cargo aidctl', *args, flush=True)
     process = subprocess.run(['cargo', 'aidctl', *args], cwd=core, env=env, text=True,
                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=900)
-    if process.returncode:
-        raise RuntimeError(f'aidctl exited with {process.returncode}\n' +
-                           '\n'.join(process.stdout.splitlines()[-36:]))
+    if process.returncode != expected_exit:
+        lines = process.stdout.splitlines()
+        evidence = [s for s in lines[:-36] if 'AID live FAIL' in s or 'ПРОВАЛ:' in s]
+        raise RuntimeError(f'aidctl exited with {process.returncode}, expected {expected_exit}\n' +
+                           '\n'.join(evidence[-10:] + lines[-36:]))
     return json.loads(report.read_text(encoding='utf-8'))
 
 
-def run_matrix(core: Path, obj: Path, env: dict, cpus=MATRIX, *, uefi=False):
+def run_matrix(core: Path, obj: Path, env: dict, cpus=MATRIX, *, uefi=False, live=None):
     runs = [(DIRECT, n) for n in cpus]
     if uefi:
         runs.append((UEFI, 12))
     if not runs:
         raise ValueError('no QEMU configuration selected')
+    original = source_stamp(core)
     instructions = check_elf(obj.read_bytes(), linked=False)
-    install_probe(core, obj)
+    install_probe(core, obj, live)
     aidctl(core, env, 'build', '--release', '--level', runs[0][0].level.lower())
     package = core / 'target/aid/boot-release.pkg'
     init = extract_init(package.read_bytes())
-    if check_elf(init, linked=True) != instructions:
+    if check_elf(init, linked=True, client=live.code if live else None) != instructions:
         raise ValueError('linked IPC code differs from the checked object')
     print(f'PASS ipc_extra: {len(instructions)} reviewed bytes in ipc.o and packaged init',
           flush=True)
+    if live:
+        print(f'PASS live client: {len(live.code)} functions, {sum(map(len, live.code.values()))} '
+              'bytes match the packaged init', flush=True)
     for profile, smp in runs:
         options = ['--acpi', '--append', 'aid.granule=16k'] if profile.acpi else []
         report = aidctl(core, env, 'run', '--release', '--cpu', profile.cpu,
@@ -143,5 +169,14 @@ def run_matrix(core: Path, obj: Path, env: dict, cpus=MATRIX, *, uefi=False):
                 raise ValueError('UEFI kernel differs from the expected A2 image')
         passed = check_report(report, smp, profile)
         boot = 'UEFI/ACPI' if profile.acpi else 'direct'
+        if live:
+            count, wakes, trace = rings.check_log(report['data']['log'], MARKER)
+            for line in trace:
+                print(line, flush=True)
+            print(f'PASS LIVE {boot} {profile.level} {smp} vCPU: sq={count} cq={count} '
+                  f'wake={wakes} rings=0 polls=0 user_leaked=0', flush=True)
         print(f'PASS EL0 {boot} {profile.level} {profile.granule} {smp} vCPU: '
               f'{MARKER}, init passed={passed}, exit=0, done=ok', flush=True)
+    if source_stamp(core) != original:
+        raise ValueError('unexpected changes outside the test client')
+    print(f'PASS unchanged abi, boot, kernel, tools/aidctl and user/sys: {original}', flush=True)

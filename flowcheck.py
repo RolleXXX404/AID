@@ -32,9 +32,10 @@ def full(width):
 class Frame:
     scalars: dict[Ref, tuple[int, int]]
     fields: dict[int, Ref]
+    observed: set[int]
 
     def fork(self):
-        return Frame(self.scalars.copy(), self.fields.copy())
+        return Frame(self.scalars.copy(), self.fields.copy(), self.observed.copy())
 
     def bounds(self, ref):
         require(isinstance(ref, Ref), 'scalar reference required')
@@ -79,11 +80,11 @@ class Verifier:
         require(target in ('aarch64', 'riscv64', 'x86_64', 'wasm32'), 'unknown target')
         self.proc = proc
         self.resources = {}
-        self.slot = None
+        self.linear = None
         self.effects = {}
         self.keys = set()
         self.producers = {}
-        entry = Frame({}, {})
+        entry = Frame({}, {}, set())
         self.incoming = {'entry': {'': entry}}
         self.joins = set()
         self.labels = {'entry'}
@@ -97,25 +98,28 @@ class Verifier:
                 entry.scalars[Ref(key, ty.width)] = full(ty.width)
                 self.keys.add(key)
             else:
-                require(ty.kind in ('slot', 'view', 'signal') and 1 <= ty.size <= 64,
+                require(ty.kind in ('slot', 'receipt', 'view', 'signal') and 1 <= ty.size <= 64,
                         'invalid resource parameter')
                 require(target != 'wasm32' or ty.kind == 'view', 'atomic resource on wasm32')
                 self.resources[name.s] = ty
-                if ty.kind == 'slot':
-                    require(self.slot is None, 'more than one slot')
-                    self.slot = name.s
-        kinds = {'read': 'view', 'acquire': 'signal', 'publish': 'slot'}
+                if ty.kind in ('slot', 'receipt'):
+                    require(self.linear is None, 'more than one linear endpoint')
+                    self.linear = name.s
+        kinds = {'read': {'view', 'receipt'}, 'acquire': {'signal'},
+                 'publish': {'slot'}, 'consume': {'receipt'}}
         for effect, name, code in proc.effects:
-            require(name.s in self.resources and kinds.get(effect.s) == self.resources[name.s].kind,
+            require(name.s in self.resources and self.resources[name.s].kind in kinds.get(effect.s, ()),
                     'effect does not match resource')
-            require(name.s not in self.effects, 'duplicate effect')
-            if effect.s == 'publish':
-                require(type(code) is int and 0 <= code < 1 << proc.result, 'invalid publication code')
+            key = effect.s, name.s
+            require(key not in self.effects, 'duplicate effect')
+            if effect.s in ('publish', 'consume'):
+                require(type(code) is int and 0 <= code < 1 << proc.result, 'invalid success code')
             else:
                 require(code is None, 'unexpected status for read effect')
-            self.effects[name.s] = code
-        if self.slot is not None:
-            require(self.slot in self.effects, 'slot without publication contract')
+            self.effects[key] = code
+        if self.linear is not None:
+            op = 'publish' if self.resources[self.linear].kind == 'slot' else 'consume'
+            require((op, self.linear) in self.effects, 'linear resource without terminal contract')
 
     def define(self, frame, ref, bounds):
         require(type(ref.key) is str and re.fullmatch('t[1-9][0-9]*', ref.key)
@@ -147,7 +151,7 @@ class Verifier:
         require(all(f.fields.keys() == first.fields.keys() for f in frames),
                 'incompatible staged fields at join')
         common = set(first.scalars).intersection(*(f.scalars for f in frames[1:]))
-        merged = Frame({}, {})
+        merged = Frame({}, {}, set.intersection(*(f.observed for f in frames)))
         for ref in common:
             merged.scalars[ref] = (min(f.bounds(ref)[0] for f in frames),
                                    max(f.bounds(ref)[1] for f in frames))
@@ -158,12 +162,13 @@ class Verifier:
         for phi in block.instructions:
             if not isinstance(phi, Phi):
                 break
-            require(self.slot is not None and phi.slot == self.slot, 'wrong phi slot')
+            require(self.linear is not None and phi.slot == self.linear
+                    and self.resources[self.linear].kind == 'slot', 'wrong phi slot')
             require(type(phi.index) is int and phi.index in first.fields
                     and phi.index not in merged.fields, 'unexpected or duplicate phi field')
             require(len(phi.incoming) == len(edges) and {k for k, _ in phi.incoming} == edges.keys(),
                     'incorrect phi predecessors')
-            require(phi.result.width == self.resources[self.slot].width, 'wrong phi width')
+            require(phi.result.width == self.resources[self.linear].width, 'wrong phi width')
             bounds = []
             for label, ref in phi.incoming:
                 edge = edges[label]
@@ -182,14 +187,17 @@ class Verifier:
         require(not inst.spans or op in ('bits', 'pack'), 'unexpected field information')
         if op in ('acquire', 'index'):
             name = inst.resource
-            require(name in self.effects, 'access without declared effect')
+            effect = 'acquire' if op == 'acquire' else 'read'
+            require((effect, name) in self.effects, 'access without declared effect')
             ty = self.resources[name]
             require(ty.width == w, 'resource width mismatch')
             if op == 'acquire':
                 require(ty.kind == 'signal' and not args, 'invalid atomic read')
             else:
-                require(ty.kind == 'view' and len(args) == 1 and args[0].width in INTEGERS
+                require(ty.kind in ('view', 'receipt') and len(args) == 1 and args[0].width in INTEGERS
                         and bounds[0][1] < ty.size, 'unproven index')
+                if ty.kind == 'receipt' and bounds[0][0] == bounds[0][1]:
+                    frame.observed.add(bounds[0][0])
             return full(w)
         require(inst.resource is None, 'unexpected resource')
         if op == 'bind':
@@ -257,13 +265,24 @@ class Verifier:
             require(isinstance(end, Finish), 'missing terminator')
             bounds = frame.bounds(end.result)
             require(end.result.width == self.proc.result, 'result width mismatch')
-            require(end.slot == self.slot, 'wrong or missing slot on exit')
-            if self.slot is None:
-                require(end.op == 'return', 'resource exit without slot')
+            if end.slot != self.linear:
+                kind = self.resources[self.linear].kind if self.linear else 'linear endpoint'
+                raise InvalidGraph(f'wrong or missing {kind} on exit')
+            if self.linear is None:
+                require(end.op == 'return', 'resource exit without a linear endpoint')
+            elif self.resources[self.linear].kind == 'receipt':
+                code = self.effects['consume', self.linear]
+                if end.op == 'consume':
+                    require(frame.observed == set(range(self.resources[self.linear].size)),
+                            'incomplete receipt observation')
+                    require(bounds == (code, code), 'incorrect consumption code')
+                else:
+                    require(end.op == 'retain', 'live receipt on exit')
+                    require(not bounds[0] <= code <= bounds[1], 'ambiguous retention')
             else:
-                code = self.effects[self.slot]
+                code = self.effects['publish', self.linear]
                 if end.op == 'publish':
-                    require(frame.fields.keys() == set(range(self.resources[self.slot].size)),
+                    require(frame.fields.keys() == set(range(self.resources[self.linear].size)),
                             'incomplete publication')
                     require(bounds == (code, code), 'incorrect publication code')
                 else:
@@ -280,8 +299,9 @@ class Verifier:
                     self.define(frame, inst.result, self.operation(frame, inst))
                     self.producers[inst.result] = inst
                 elif isinstance(inst, Stage):
-                    require(self.slot is not None and inst.slot == self.slot, 'wrong staged slot')
-                    ty = self.resources[self.slot]
+                    require(self.linear is not None and inst.slot == self.linear
+                            and self.resources[self.linear].kind == 'slot', 'wrong staged slot')
+                    ty = self.resources[self.linear]
                     frame.bounds(inst.value)
                     require(type(inst.index) is int and 0 <= inst.index < ty.size
                             and inst.value.width == ty.width, 'invalid staged field')

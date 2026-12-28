@@ -85,4 +85,4 @@ proc endpoints(x: u32) -> u32 uses [] {
 - `python3 -B verification/wasm.py` проверяет упаковку и распаковку в Node.js.
 - `python3 -B verification/aid_core.py ../aid-core` сравнивает [обе процедуры](../verification/core/wire.rs) с оригинальными `MsgInfo::decode_extended` и [MsgInfo::encode_extended](https://github.com/RolleXXX404/aid-core/blob/029271e23f08f4e0363bcae946bce5f2f9e3bf10/abi/src/lib.rs#L991-L1008). Декодер Core 0.1 и вариант с `wire` экспортируют одно имя, поэтому компонуются в разные программы.
 
-Результаты записаны в [журнале](../TESTS.md). В загрузочный пакет AID Core по-прежнему включается только проверенный скалярный декодер из [исходного примера](../examples/ipc.aid).
+Результаты записаны в [журнале](../TESTS.md). Декодер в EL0 берётся из [исходного примера](../examples/ipc.aid). Дополнительно к нему можно выбрать [живое кольцо](live.md).
