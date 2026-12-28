@@ -5,7 +5,7 @@ from dataclasses import dataclass, replace
 from flow import Block, Branch, Checked, Compute, Finish, Graph, Ref, Stage
 from flowcheck import verify_graph
 from lower import emit_ir
-from syntax import Parser, Procedure, Wire
+from syntax import Note, Parser, Procedure, Token, Wire
 
 
 @dataclass(frozen=True)
@@ -13,10 +13,15 @@ class Value:
     ref: Ref
     lo: int
     hi: int
+    origin: Note | None = None
 
     @property
     def w(self):
         return self.ref.width
+
+    @property
+    def interval(self):
+        return f'{self.lo}..{self.hi}'
 
 
 def top(ref):
@@ -26,10 +31,15 @@ def top(ref):
 @dataclass
 class State:
     names: dict[str, Value]
-    pending: set[int]
+    pending: dict[int, Token]
+    path: list[Note]
 
     def fork(self):
-        return State(self.names.copy(), self.pending.copy())
+        return State(self.names.copy(), self.pending.copy(), self.path.copy())
+
+    def fail(self, token, code, message, *values, notes=()):
+        origins = [v.origin for v in values if v.origin is not None]
+        token.fail(code, message, notes=dict.fromkeys([*self.path, *origins, *notes]))
 
 
 @dataclass
@@ -52,6 +62,8 @@ EFFECTS = {'read': 'view', 'acquire': 'signal', 'publish': 'slot'}
 def narrow(env, cond, truth):
     # Only refine immutable 'identifier CMP literal' on the relevant edge.
     # Contradictory guards yield no extra precision. Dead paths still type-check.
+    edge = 'true' if truth else 'false'
+    env.path.append(Note(cond.t, f'{edge} branch of this condition'))
     if cond.op not in CMP:
         return
     a, b = cond.args
@@ -78,6 +90,10 @@ def narrow(env, cond, truth):
             hi -= 1
     if lo <= hi:
         env.names[a.t.s] = replace(old, lo=lo, hi=hi)
+        env.path[-1] = Note(cond.t, f'{edge} branch gives {a.t.s} {op} {k}, range {lo}..{hi}')
+    else:
+        env.path[-1] = Note(cond.t, f'{edge} branch contradicts {a.t.s} in {old.interval}, '
+                                    'the branch is still checked')
 
 
 class Checker:
@@ -120,7 +136,7 @@ class Checker:
         return self.resources[t.s]
 
     def function(self):
-        env = State({}, set())
+        env = State({}, {}, [])
         if self.p.name.s in {'memset','memcpy','memmove','memcmp','bzero','bcopy','bcmp'} or self.p.name.s.startswith('__'):
             self.p.name.fail('E06', 'reserved runtime symbol')
 
@@ -186,8 +202,8 @@ class Checker:
             for field, rhs in values:
                 v = self.value(env, rhs, wire.width)
                 if v.hi > field.mask:
-                    rhs.t.fail('E46', f'{wire.name.s}.{field.name.s} requires 0..{field.mask}, '
-                               f'got {v.lo}..{v.hi}')
+                    env.fail(rhs.t, 'E46', f'{wire.name.s}.{field.name.s} requires 0..{field.mask}, '
+                             f'got {v.interval}', v, notes=[Note(field.name, 'field declared here')])
                 start = field.start
                 parts.append(v.ref)
                 spans.append((start, field.end - start))
@@ -203,7 +219,8 @@ class Checker:
             ty = self.resource(t, 'view', 'read')
             i = self.value(env, args[0])
             if i.w == 1 or i.hi >= ty.size:
-                t.fail('E24', f'index not proven within 0..{ty.size-1}')
+                got = 'bool' if i.w == 1 else i.interval
+                env.fail(t, 'E24', f'index not proven within 0..{ty.size-1}, got {got}', i)
             return top(self.operation(t, op, ty.width, [i.ref], resource=t.s))
         context = None if op in CMP else expected
         if args[0].op == 'lit' and context is None:
@@ -226,13 +243,14 @@ class Checker:
             lo, hi = a.lo * b.lo, a.hi * b.hi
         elif op in ('>>', '<<'):
             if b.hi >= w:
-                t.fail('E15', f'shift count not proven below {w}')
+                env.fail(t, 'E15', f'shift count requires 0..{w - 1}, got {b.interval}', b)
             if op == '>>':
                 lo, hi = a.lo >> b.hi, a.hi >> b.lo
         elif op == '&':
             hi = min(a.hi, b.hi)
         if lo < 0 or hi > full:
-            t.fail('E16', f'possible overflow in {op}; use a guard, checked operation or {op}%')
+            env.fail(t, 'E16', f'possible overflow in {op}, computed {lo}..{hi} outside u{w} '
+                     f'(0..{full}). Use a guard, checked operation or {op}%', a, b)
         return Value(self.operation(t, op, w, [a.ref, b.ref]), lo, hi)
 
     def checked(self, env, st):
@@ -251,14 +269,17 @@ class Checker:
         op = st.t.s.removesuffix('_checked')
         self.terminate(Checked(st.t, op, x.ref, y.ref, result, bad, ok))
         self.current = bad
-        self.block(env.fork(), failure, st.t)
+        failed = env.fork()
+        failed.path.append(Note(st.t, f'overflow branch of {st.t.s}'))
+        self.block(failed, failure, st.t)
         self.current = ok
         env.names[name.s] = top(result)
+        env.path.append(Note(st.t, f'{st.t.s} succeeded, {name.s} has range {env.names[name.s].interval}'))
 
     def finish(self, env, st):
         if st.op == 'return':
             if self.slot:
-                st.t.fail('E30', 'live slot on return; publish or cancel it')
+                env.fail(st.t, 'E30', f'live slot {self.slot} on return. Publish or cancel it')
             result = self.value(env, st.args[0], self.p.result)
         else:
             slot, code = st.args
@@ -267,12 +288,13 @@ class Checker:
             success = self.effects['publish', slot.s]
             if st.op == 'publish':
                 if result.lo != success or result.hi != success:
-                    st.t.fail('E31', 'publication result must equal the declared success code')
-                missing = sorted(set(range(ty.size)) - env.pending)
+                    env.fail(st.t, 'E31', f'publication requires {success}, got {result.interval}', result)
+                missing = sorted(set(range(ty.size)) - env.pending.keys())
                 if missing:
-                    st.t.fail('E32', f'uninitialized fields {missing}')
+                    env.fail(st.t, 'E32', f'uninitialized fields {missing}')
             elif result.lo <= success <= result.hi:
-                st.t.fail('E33', 'cancellation result may equal the publication code')
+                env.fail(st.t, 'E33', f'cancellation range {result.interval} includes '
+                         f'publication code {success}', result)
         self.terminate(Finish(st.t, st.op, result.ref, self.slot))
 
     def block(self, env, body, origin):
@@ -286,19 +308,21 @@ class Checker:
                 self.check_name(env, name)
                 val = self.value(env, rhs, annotation)
                 ref = self.operation(name, 'bind', val.w, [val.ref])
-                env.names[name.s] = replace(val, ref=ref)
+                binding = Note(name, f'{name.s} bound to {rhs.op} with range {val.interval}')
+                env.names[name.s] = replace(val, ref=ref, origin=binding)
             elif op == 'checked':
                 self.checked(env, st)
             elif op == 'stage':
                 slot, i, rhs = args
                 ty = self.resource(slot, 'slot')
                 if i >= ty.size:
-                    st.t.fail('E24', 'field outside slot')
+                    env.fail(st.t, 'E24', f'field {i} outside slot range 0..{ty.size-1}')
                 if i in env.pending:
-                    st.t.fail('E35', f'field {i} already staged')
+                    env.fail(st.t, 'E35', f'field {i} already staged',
+                             notes=[Note(env.pending[i], 'first staged here')])
                 val = self.value(env, rhs, ty.width)
                 self.instructions.append(Stage(st.t, slot.s, i, val.ref))
-                env.pending.add(i)
+                env.pending[i] = st.t
             elif op in ('guard', 'if'):
                 cond = self.value(env, args[0], 1)
                 yes, no = self.labels()
@@ -320,7 +344,7 @@ class Checker:
                 self.finish(env, st)
                 done = True
         if not done:
-            origin.fail('E36', 'all paths must end in return, publish or cancel')
+            env.fail(origin, 'E36', 'all paths must end in return, publish or cancel')
 
 
 def compile_source(source: str, target: str = 'aarch64') -> Module:

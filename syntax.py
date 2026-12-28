@@ -5,8 +5,11 @@ import re
 
 
 class AidError(ValueError):
-    def __init__(self, token, code, message):
+    def __init__(self, token, code, message, notes=()):
+        self.token = token
         self.code = code
+        self.message = message
+        self.notes = tuple(notes)
         super().__init__(f"{token.line}:{token.col}: {code}: {message}")
 
 
@@ -16,8 +19,14 @@ class Token:
     line: int
     col: int
 
-    def fail(self, code, message):
-        raise AidError(self, code, message)
+    def fail(self, code, message, *, notes=()):
+        raise AidError(self, code, message, notes)
+
+
+@dataclass(frozen=True)
+class Note:
+    token: Token
+    message: str
 
 
 @dataclass(frozen=True)

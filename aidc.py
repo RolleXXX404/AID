@@ -8,6 +8,8 @@ from check import compile_source
 from aidllvm import TARGETS, emit
 from model import run
 from flow import render
+from diagnostics import diagnostic
+from syntax import AidError
 
 
 def main():
@@ -20,6 +22,8 @@ def main():
     parser.add_argument('--proc', help='procedure name for run, optional filter for flow')
     parser.add_argument('--args', default='[]', help='JSON array of inputs for run')
     parser.add_argument('--closed', action='store_true', help='reject undefined ELF symbols in obj (requires nm)')
+    parser.add_argument('--diagnostic-format', choices=('text', 'json'), default='text',
+                        help='format for source diagnostics on stderr')
     args = parser.parse_args()
     if args.closed and (args.action != 'obj' or args.target == 'wasm32'):
         parser.error('--closed requires obj and a native target')
@@ -27,10 +31,12 @@ def main():
         parser.error('obj requires -o FILE')
     if args.action == 'run' and not args.proc:
         parser.error('run requires --proc NAME')
-    if args.out and args.source.resolve() == args.out.resolve():
-        parser.error('refusing to overwrite the input source')
     try:
-        m = compile_source(args.source.read_text(encoding='utf-8'), args.target)
+        if args.out and (args.source.resolve() == args.out.resolve()
+                         or (args.out.exists() and args.source.samefile(args.out))):
+            parser.error('refusing to overwrite the input source')
+        source = args.source.read_text(encoding='utf-8')
+        m = compile_source(source, args.target)
         if args.action == 'check':
             data = ('OK: ' + ', '.join(m.procs) + '\n').encode()
         elif args.action == 'run':
@@ -52,6 +58,8 @@ def main():
             args.out.write_bytes(data)
         else:
             sys.stdout.buffer.write(data)
+    except AidError as exc:
+        sys.exit(diagnostic(args.source, source, exc, args.diagnostic_format))
     except RecursionError:
         sys.exit(f'{args.source}: source nesting too deep for this prototype')
     except (ValueError, RuntimeError, OSError) as exc:
