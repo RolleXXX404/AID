@@ -6,16 +6,29 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use aidc::{Target, compile};
+use aidc::{Target, compile, explain};
 
 const HELP: &str = "aidc-rs (experimental AID Language front end)
-Usage: aidc-rs <check|raw> FILE [--target aarch64|riscv64|x86_64|wasm32] [--no-guard-fusion] [-o FILE]
+Usage: aidc-rs <check|raw|prove> FILE [--target aarch64|riscv64|x86_64|wasm32] [-o FILE]
+              [--diagnostic-format text|json] [--no-guard-fusion]
+       aidc-rs explain ERROR_CODE
   check   Validate the source and print its procedure names
   raw     Emit textual IR before the LLVM optimization pipeline
+  prove   Check contracts and print a summary [--proc NAME] [--format json|smt2]
 Use - as FILE to read standard input. The default target is aarch64.";
 
+#[derive(PartialEq)]
+enum Action {
+    Check,
+    Raw,
+    Prove,
+}
+
 struct Options {
-    raw: bool,
+    action: Action,
+    json_diagnostics: bool,
+    smt2: bool,
+    proc: Option<String>,
     fuse_guards: bool,
     input: PathBuf,
     target: Target,
@@ -24,7 +37,7 @@ struct Options {
 
 fn options() -> Result<Option<Options>, String> {
     let mut args = env::args_os().skip(1);
-    let raw = match args.next().as_deref().and_then(OsStr::to_str) {
+    let action = match args.next().as_deref().and_then(OsStr::to_str) {
         Some("-h" | "--help") => {
             println!("{HELP}");
             return Ok(None);
@@ -33,16 +46,66 @@ fn options() -> Result<Option<Options>, String> {
             println!("aidc-rs {}", env!("CARGO_PKG_VERSION"));
             return Ok(None);
         }
-        Some("raw") => true,
-        Some("check") => false,
+        Some("explain") => {
+            let code = args
+                .next()
+                .and_then(|s| s.into_string().ok())
+                .ok_or("missing error code")?;
+            if args.next().is_some() {
+                return Err("expected one error code".into());
+            }
+            let text = explain(&code).ok_or("unknown error code")?;
+            println!("{code} {text}");
+            return Ok(None);
+        }
+        Some("raw") => Action::Raw,
+        Some("check") => Action::Check,
+        Some("prove") => Action::Prove,
         _ => return Err(HELP.into()),
     };
     let mut input = None;
     let mut output = None;
     let mut fuse_guards = true;
+    let mut json_diagnostics = false;
+    let mut smt2 = false;
+    let mut proc = None;
     let mut target = Target::Aarch64;
     while let Some(arg) = args.next() {
         match arg.to_str() {
+            Some(s) if s == "--diagnostic-format" || s.starts_with("--diagnostic-format=") => {
+                let value = s
+                    .strip_prefix("--diagnostic-format=")
+                    .map(String::from)
+                    .or_else(|| args.next()?.into_string().ok());
+                json_diagnostics = match value.as_deref() {
+                    Some("json") => true,
+                    Some("text") => false,
+                    _ => return Err("expected --diagnostic-format text or json".into()),
+                };
+            }
+            Some(s)
+                if action == Action::Prove && (s == "--format" || s.starts_with("--format=")) =>
+            {
+                let value = s
+                    .strip_prefix("--format=")
+                    .map(String::from)
+                    .or_else(|| args.next()?.into_string().ok());
+                smt2 = match value.as_deref() {
+                    Some("smt2") => true,
+                    Some("json") => false,
+                    _ => return Err("expected --format json or smt2".into()),
+                };
+            }
+            Some("--proc") if action == Action::Prove => {
+                proc = Some(
+                    args.next()
+                        .and_then(|s| s.into_string().ok())
+                        .ok_or("missing procedure name")?,
+                );
+            }
+            Some(s) if action == Action::Prove && s.starts_with("--proc=") => {
+                proc = Some(s[7..].to_string())
+            }
             Some("--no-guard-fusion") => fuse_guards = false,
             Some("-o" | "--out") => {
                 output = Some(PathBuf::from(args.next().ok_or("missing output path")?));
@@ -58,7 +121,10 @@ fn options() -> Result<Option<Options>, String> {
         }
     }
     Ok(Some(Options {
-        raw,
+        action,
+        json_diagnostics,
+        smt2,
+        proc,
         fuse_guards,
         input: input.ok_or("missing source path")?,
         target,
@@ -93,12 +159,46 @@ fn execute(options: Options) -> Result<(), String> {
     }
     .map_err(|e| format!("{path}: {e}"))?;
     let text = text.replace("\r\n", "\n").replace('\r', "\n");
-    let module = compile(&text, options.target).map_err(|e| format!("{path}:{e}"))?;
-    let result = if options.raw {
+    let diagnostics = |e: Box<aidc::Diagnostic>| {
+        let name = path.to_string();
+        if options.json_diagnostics {
+            e.json(&name)
+        } else {
+            e.text(&name, &text)
+        }
+    };
+    let module = compile(&text, options.target).map_err(diagnostics)?;
+    let result = if options.action == Action::Raw {
         if options.fuse_guards {
             module.llvm_ir()
         } else {
             module.llvm_ir_unfused()
+        }
+    } else if options.action == Action::Prove {
+        let selected = |name: &str| options.proc.as_deref().is_none_or(|n| n == name);
+        let proofs: Vec<_> = module
+            .postconditions()
+            .filter(|(name, _)| selected(name))
+            .collect();
+        if proofs.is_empty() {
+            return Err("no matching procedure with postconditions".into());
+        }
+        if options.smt2 {
+            if proofs.len() != 1 {
+                return Err("select one procedure with --proc for SMT-LIB export".into());
+            }
+            module
+                .postconditions_smt2()
+                .map_err(diagnostics)?
+                .into_iter()
+                .find_map(|(name, query)| selected(name).then_some(query))
+                .ok_or("no matching postcondition query")?
+        } else {
+            // Procedure identifiers are restricted to ASCII letters, '_' and digits.
+            let summaries = proofs.into_iter().map(|(name,count)| format!(
+                r#"{{"procedure":"{name}","status":"proved","logic":"QF_BV","conditions":{count}}}"#
+            )).collect::<Vec<_>>().join(",\n");
+            format!("[{summaries}]\n")
         }
     } else {
         format!("OK: {}\n", module.symbols().collect::<Vec<_>>().join(", "))

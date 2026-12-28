@@ -1,0 +1,23 @@
+error Relay: u32 { Ok = 0; Stale = 1; Overflow = 2; }
+record Event { tag: u64; count: u64; }
+
+proc relay(input: receipt<Event>, output: slot<Event>, expected: u64) -> Relay
+    uses [read(input), publish(output) on Relay.Ok, consume(input) on Relay.Ok]
+    ordered [output, input]
+    ensures [
+        result == Relay.Ok => published(output) && consumed(input),
+        result != Relay.Ok => cancelled(output) && retained(input),
+        result == Relay.Stale => input.tag != expected,
+        result == Relay.Overflow => input.tag == expected && input.count == 0xffff_ffff_ffff_ffff,
+        published(output) => output.tag == expected && output.count == input.count + 1
+    ] {
+    guard input.tag == expected else {
+        finish [cancel output, retain input] -> Relay.Stale;
+    }
+    let next = add_checked(input.count, 1) else {
+        finish [cancel output, retain input] -> Relay.Overflow;
+    }
+    stage output.tag = expected;
+    stage output.count = next;
+    finish [publish output, consume input] -> Relay.Ok;
+}

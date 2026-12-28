@@ -1,0 +1,47 @@
+E01 Use ASCII identifiers and operators. UTF-8 is allowed in // comments.
+E02 Check the expected token, delimiters and statement terminator.
+E03 Choose an identifier starting with a letter or underscore outside the reserved words.
+E04 Use u32, u64 or a declared scalar type. Fixed rows have 1..64 elements.
+E05 Declare read, acquire, publish or consume in the procedure's uses list.
+E06 Choose a procedure name outside the runtime namespace.
+E07 Use a native target for slots, receipts or atomic signals.
+E10 Use an unsigned literal that fits the declared width.
+E11 Give each declaration a distinct name in its scope.
+E12 Match the integer widths of both operands and the declared destination.
+E13 Use a visible scalar. Read a field or cell to obtain a value from a resource.
+E14 Use a nonempty bit range contained in the input word.
+E15 Bound the shift count below the word width on every path.
+E16 Prove a safe range with a guard or use checked arithmetic with a failure branch.
+E20 Choose an operation compatible with the resource's declared kind.
+E21 Declare the required effect in uses, including its success code when applicable.
+E22 List every slot and receipt exactly once in ordered [...] after uses.
+E23 Declare each effect on a parameter only once.
+E24 Prove the index is smaller than the row length on every live path.
+E30 Resolve all live resources before exiting, including on failure paths.
+E31 Return the success code declared for this publish or consume effect.
+E32 Stage every field exactly once on each path to publish.
+E33 Select a failure code that excludes the success code for this resource.
+E34 Remove the unreachable statement or move it before the terminating operation.
+E35 Stage a given field only once per live path.
+E36 Resolve each path with return or with a disposition for every linear resource.
+E37 Stage the same set of fields on both continuing branches or finish one arm.
+E38 Read every receipt field in executable code on every path to consume.
+E40 Keep each half-open bit range inside the wire and give it positive width.
+E41 Assign each wire bit to a single field.
+E42 Cover every remaining bit with a named field or an explicit reserved range.
+E43 Use distinct wire names and reserve pack for the constructor.
+E44 Select an existing named wire field. Reserved bits cannot be accessed.
+E45 Supply each named wire field exactly once when packing.
+E46 Bound each packed value by its field mask.
+E50 Declare 1..64 distinct, named scalar fields in a record.
+E51 Use dot notation with a field from the declared record.
+E52 Use a declared variant with a unique name and discriminant in its domain.
+E53 Use literals, earlier constants and pure integer operators in constant expressions.
+E55 Use a member of the expected domain. code(value) explicitly extracts its integer.
+E60 List every linear parameter exactly once in ordered [...], omitting views and signals.
+E61 Match the declared order in finish [...] and choose one valid action per resource.
+E70 Use only result, parameters, constants, outcomes and pure expressions in ensures.
+E71 Use a boolean postcondition and match operand widths and nominal domains.
+E72 Inspect the failing exit and input values. Guard output reads with published and check arithmetic bounds.
+E74 Obtain a conclusive Z3 result for every clause. Check solver availability and the exported query.
+E90 Reduce nesting or split a long expression into smaller bindings.

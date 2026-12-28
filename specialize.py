@@ -41,7 +41,7 @@ def _shape(item):
     return item
 
 
-def _verify(original, clone, parameter, value):
+def _verify(original, clone, parameter, value, alias=None):
     remaining = [(n, ty) for n, ty in original.params if n.s != parameter]
     _, ty = next(pair for pair in original.params if pair[0].s == parameter)
     first, *body = clone.body
@@ -54,6 +54,11 @@ def _verify(original, clone, parameter, value):
     name, rhs, width = first.args
     if name.s != parameter or width != ty.width or rhs.op != 'lit' or rhs.args != (value,):
         raise ValueError('specialization changed the scalar binding')
+    if original.ensures or clone.ensures:
+        from postcheck import render_clause
+        expected = [render_clause(c, original, {parameter: alias}) for c in original.ensures]
+        if [render_clause(c, clone) for c in clone.ensures] != expected:
+            raise ValueError('specialization changed the postconditions')
 
 
 def specialize(source, parameter, value, *, proc=None, target='aarch64'):
@@ -77,7 +82,9 @@ def specialize(source, parameter, value, *, proc=None, target='aarch64'):
     pieces = []
     if module.wires or module.constants or module.domains or module.records:
         pieces.append(source[:position(tokens[starts[0]-1])+1] + '\n')
-    selected = {}
+    prefix_len = len(pieces)
+    selected, aliases = {}, {}
+    used = {tok.s for tok in tokens}
     for original, start, end in zip(module.procs.values(), starts[:-1], starts[1:], strict=True):
         if proc is not None and original.name.s != proc:
             continue
@@ -95,16 +102,35 @@ def specialize(source, parameter, value, *, proc=None, target='aarch64'):
         if any(symbol in table for table in (module.procs, module.wires, module.constants,
                                              module.records, module.domains)):
             raise ValueError(f'specialized name already exists: {symbol}')
-        selected[symbol] = original
         params = ', '.join(_declaration(n, t) for n, t in original.params if n.s != parameter)
         close = next(t for t in tokens[start:end] if t.s == ')')
         brace = next(t for t in tokens[start:end] if t.s == '{')
         output = source[position(close):position(brace)+1]
+        alias = None
+        if original.ensures:
+            # Body locals have no scope in a contract. Preserve the width of
+            # the removed argument, including in otherwise untyped expressions.
+            from postcheck import render_clause
+            if ty.width not in aliases:
+                alias = f'AID_BOUND_{parameter}_{ty.width}'
+                while alias in used:
+                    alias += '_'
+                aliases[ty.width] = alias
+                used.add(alias)
+            alias = aliases[ty.width]
+            start_post = next(tokens[i] for i in range(start+1, end)
+                              if tokens[i].s == 'ensures' and tokens[i-1].s == ']')
+            clauses = [render_clause(c, original, {parameter: alias}) for c in original.ensures]
+            output = (source[position(close):position(start_post)]
+                      + 'ensures [' + ', '.join(clauses) + '] {')
+        selected[symbol] = original, alias
         body = source[position(brace)+1:position(tokens[end-1])+1]
         pieces.append(f'proc {symbol}({params}{output}\n    let {parameter}: u{ty.width} = {value};{body}\n')
     if not selected:
         raise ValueError(f'no matching parameter {parameter!r}')
 
+    pieces[prefix_len:prefix_len] = [f'const {alias}: u{width} = {value};'
+                                      for width, alias in aliases.items()]
     result = '\n'.join(pieces)
     try:
         checked = compile_source(result, target)
@@ -113,8 +139,13 @@ def specialize(source, parameter, value, *, proc=None, target='aarch64'):
         raise ValueError(f'specialization rejected during recheck: {ex}') from ex
     if (checked.procs.keys() != selected.keys() or checked.wires != module.wires
             or checked.domains != module.domains or checked.records != module.records
-            or checked.constants != module.constants):
+            or checked.constants.keys() != module.constants.keys() | set(aliases.values())
+            or any(checked.constants[k] != c for k,c in module.constants.items())):
         raise ValueError('specialization changed the wire layout or procedure set')
-    for symbol, original in selected.items():
-        _verify(original, checked.procs[symbol], parameter, value)
+    for width, alias in aliases.items():
+        c = checked.constants[alias]
+        if (c.width, c.value, c.domain) != (width, value, None):
+            raise ValueError('specialization changed the postcondition binding')
+    for symbol, (original, alias) in selected.items():
+        _verify(original, checked.procs[symbol], parameter, value, alias)
     return result

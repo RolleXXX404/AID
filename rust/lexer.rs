@@ -9,13 +9,26 @@ pub struct Token<'s> {
 }
 
 impl Token<'_> {
-    pub fn error(self, code: &'static str, message: impl Into<String>) -> Diagnostic {
-        Diagnostic {
+    pub fn end_column(self) -> usize {
+        self.column
+            + if self.text == "<eof>" {
+                0
+            } else {
+                self.text.chars().count()
+            }
+    }
+
+    pub fn error(self, code: &'static str, message: impl Into<String>) -> Box<Diagnostic> {
+        Box::new(Diagnostic {
             line: self.line,
             column: self.column,
+            end_column: self.end_column(),
             code,
             message: message.into(),
-        }
+            notes: Vec::new(),
+            counterexample: None,
+            replacement: None,
+        })
     }
 
     pub fn number(self) -> Result<u64> {
@@ -108,6 +121,9 @@ impl<'s> Lexer<'s> {
                 b.get(..2),
                 Some(
                     b"->"
+                        | b"=>"
+                        | b"&&"
+                        | b"||"
                         | b"=="
                         | b"!="
                         | b"<="
@@ -121,11 +137,15 @@ impl<'s> Lexer<'s> {
                 )
             ) {
                 2
-            } else if b"[]{}(),;.:=<>+*&|^-".contains(&first) {
+            } else if b"[]{}(),;.:=<>+*&|^!-".contains(&first) {
                 1
             } else {
                 let c = self.rest.chars().next().unwrap();
-                return Err(at.error("E01", format!("unexpected character {c:?}")));
+                let invalid = Token {
+                    text: &self.rest[..c.len_utf8()],
+                    ..at
+                };
+                return Err(invalid.error("E01", format!("unexpected character {c:?}")));
             };
             let (text, rest) = self.rest.split_at(len);
             self.column += len;

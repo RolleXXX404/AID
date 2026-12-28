@@ -1,0 +1,417 @@
+"""Translation validation of an acyclic, independently checked AID graph.
+
+Each SSA definition and each reachability condition is shared by name. This
+keeps sequential diamonds linear in the graph even when their paths multiply.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from hashlib import sha256
+
+from flow import Branch, Checked, Compute, Finish, Jump, Phi, Stage
+import solver_bridge
+from syntax import AidError, Domain, Note, OUTCOMES
+
+OPERATORS = {'+':'bvadd', '-':'bvsub', '*':'bvmul', '<<':'bvshl', '>>':'bvlshr',
+             '&':'bvand', '|':'bvor', '^':'bvxor', '==':'=', '!=':'distinct',
+             '<':'bvult', '<=':'bvule', '>':'bvugt', '>=':'bvuge'}
+ARITH = {'add':'+', 'sub':'-', 'mul':'*'}
+LOGIC = {'&&':'and', '||':'or', '=>':'=>'}
+RELATIONS = {'==','!=','<','>','<=','>='}
+
+
+def word(k, width):
+    if not 0 <= k < 1 << width:
+        raise ValueError('out-of-range SMT literal')
+    return f'(_ bv{k} {width})'
+
+
+def sort(width):
+    return 'Bool' if width == 1 else f'(_ BitVec {width})'
+
+
+def both(*terms):
+    needed = [t for t in terms if t != 'true']
+    if not needed:
+        return 'true'
+    return needed[0] if len(needed) == 1 else '(and ' + ' '.join(needed) + ')'
+
+
+def any_of(terms):
+    terms = list(terms)
+    if not terms:
+        return 'false'
+    return terms[0] if len(terms) == 1 else '(or ' + ' '.join(terms) + ')'
+
+
+def choose(items, fallback):
+    result = fallback
+    for test, value in reversed(items):
+        result = f'(ite {test} {value} {result})'
+    return result
+
+
+def binary(op, a, b):
+    return f'({OPERATORS[op.rstrip("%")]} {a} {b})'
+
+
+def defined(op, a, b, w):
+    if op == '+':
+        return f'(bvuge (bvadd {a} {b}) {a})'
+    if op == '-':
+        return f'(bvuge {a} {b})'
+    if op == '*':
+        return (f'(bvule (bvmul ((_ zero_extend {w}) {a}) ((_ zero_extend {w}) {b})) '
+                f'{word((1 << w)-1, 2*w)})')
+    if op in ('<<','>>'):
+        return f'(bvult {b} {word(w,w)})'
+    return 'true'
+
+
+def bits(value, w, start, length):
+    return f'(bvand (bvlshr {value} {word(start,w)}) {word((1 << length)-1,w)})'
+
+
+def pack(values, spans, width):
+    result = word(0,width)
+    for value, (offset, _) in zip(values, spans, strict=True):
+        result = f'(bvor {result} (bvshl {value} {word(offset,width)}))'
+    return result
+
+
+def render_clause(expr, proc, substitutions=None):
+    """Render a pure expression, retaining nominal labels and field identities."""
+    subs = substitutions or {}
+    params = {name.s:ty for name,ty in proc.params}
+
+    def show(n):
+        op, args = n.op, n.args
+        if op == 'name':
+            return subs.get(n.t.s, n.t.s)
+        if op == 'const':
+            c, = args
+            return c.domain.label(c.value) if c.domain else n.t.s
+        if op in ('lit','result'):
+            return n.t.s
+        if op == 'member':
+            return f'{n.t.s}.{params[n.t.s].field(args[0])}'
+        if op == 'index':
+            return f'{n.t.s}[{show(args[0])}]'
+        if op == 'outcome':
+            return f'{n.t.s}({args[0].s})'
+        if op == 'code':
+            return f'code({show(args[0])})'
+        if op == 'bits':
+            return f'bits({show(args[0])}, {args[1]}, {args[2]})'
+        if op == 'field':
+            return f'{args[1].name.s}.{args[2].name.s}({show(args[0])})'
+        if op == 'pack':
+            fields = ', '.join(f'{f.name.s}={show(value)}' for f,value in args[1])
+            return f'{args[0].name.s}.pack({fields})'
+        if op == '!':
+            return f'!({show(args[0])})'
+        if op in LOGIC or op.rstrip('%') in OPERATORS:
+            return f'({show(args[0])} {op} {show(args[1])})'
+        n.t.fail('E70', 'postconditions cannot perform operations on memory')
+
+    return show(expr)
+
+
+@dataclass(frozen=True)
+class Value:
+    term: str
+    width: int
+    domain: Domain | None = None
+    valid: str = 'true'
+
+
+class Obligations:
+    def __init__(self, proc, graph):
+        if not proc.ensures:
+            raise ValueError('no postconditions to prove')
+        self.proc = proc
+        self.params = {name.s: (i, ty) for i,(name,ty) in enumerate(proc.params)}
+        self.effects = {(op.s,n.s) for op,n,_ in proc.effects}
+        self.lines = ['(set-logic QF_BV)', '(set-option :timeout 5000)']
+        self.inputs = {}
+        self.exits = []
+        self.reads = 0
+        self.counter = 0
+        self.cache = {}
+        for name,(i,ty) in self.params.items():
+            if ty.kind == 'int':
+                self.input(f'p{i}', ty, name)
+        self.lower(graph)
+        # A default in the ite chain must never stand in for an actual exit.
+        # Check totality and disjointness along with the user's claims.
+        seen, unique = 'false', 'true'
+        for at, _, _ in self.exits:
+            unique = self.share(both(unique, f'(not (and {seen} {at}))'), 1)
+            seen = self.share(any_of((seen, at)), 1)
+        self.flag('coverage', both(seen, unique))
+        self.define('ret', proc.result, choose([(at, self.ref(e.result)) for at,e,_ in self.exits],
+                                              word(0,proc.result)))
+        self.define('site',32,choose([(at,word(i,32)) for i,(at,_,_) in enumerate(self.exits)], word(0,32)))
+        for i,clause in enumerate(proc.ensures):
+            value = self.expression(clause)
+            if value.width != 1:
+                clause.t.fail('E71', 'postcondition must have type bool')
+            self.flag(f'd{i}', value.valid)
+            self.define(f'claim{i}', 1, both('(= coverage #x00000001)',
+                                            f'(= d{i} #x00000001)', value.term))
+
+    def flag(self, name, test):
+        # The model interface intentionally exports unsigned words only.
+        self.define(name, 32, f'(ite {test} #x00000001 #x00000000)')
+
+    def define(self, name, width, expr):
+        self.lines.append(f'(define-fun {name} () {sort(width)} {expr})')
+        return name
+
+    def share(self, term, width):
+        self.counter += 1
+        return self.define(f'e{self.counter}',width,term)
+
+    def input(self, name, ty, label):
+        if name not in self.inputs:
+            self.inputs[name] = label
+            self.lines.append(f'(declare-const {name} {sort(ty.width)})')
+            if ty.domain:
+                values = any_of(f'(= {name} {word(k,ty.width)})' for _,k in ty.domain.variants)
+                self.lines.append(f'(assert {values})')
+        return name
+
+    def memory(self, name, index):
+        i, ty = self.params[name]
+        key = f'{name}.{ty.field(index)}' if ty.record else f'{name}[{index}]'
+        return self.input(f'm{i}_{index}',ty.element(index),key)
+
+    @staticmethod
+    def ref(r):
+        return r.key if type(r.key) is str else word(r.key, r.width)
+
+    def compute(self, inst):
+        op, name = inst.op, inst.resource
+        values = [self.ref(a) for a in inst.args]
+        w = inst.result.width
+        if op in ('bind','code'):
+            return values[0]
+        if op == 'acquire':
+            self.reads += 1
+            return self.input(f'a{self.reads}', self.params[name][1], f'acquire({name})#{self.reads}')
+        if op in ('index','member'):
+            index, = inst.args
+            if type(index.key) is int:
+                return self.memory(name, index.key)
+            choices = [(f'(= {values[0]} {word(i,index.width)})', self.memory(name, i))
+                       for i in range(self.params[name][1].size)]
+            return choose(choices, word(0,w))
+        if op == 'bits':
+            return bits(values[0],w,*inst.spans[0])
+        if op == 'pack':
+            return pack(values,inst.spans,w)
+        if op == 'bounded_pow2':
+            x, limit = values
+            zero, one = word(0,inst.args[0].width), word(1,inst.args[0].width)
+            return both(f'(bvuge {x} {one})',f'(bvule {x} {limit})',
+                        f'(= (bvand {x} (bvsub {x} {one})) {zero})')
+        return binary(op,*values)
+
+    def lower(self, graph):
+        pending = {'entry': [(None,'true',{})]}
+        for block in graph.blocks:
+            incoming = pending.pop(block.label)
+            on = self.define('reach_'+block.label, 1, any_of(p for _,p,_ in incoming))
+            guards = {pred:edge for pred,edge,_ in incoming}
+            fields = incoming[0][2].copy()
+            for inst in block.instructions:
+                if isinstance(inst, Compute):
+                    self.define(inst.result.key,inst.result.width,self.compute(inst))
+                elif isinstance(inst, Stage):
+                    fields[inst.slot,inst.index] = self.ref(inst.value)
+                elif isinstance(inst, Phi):
+                    options = [(guards[label],self.ref(r)) for label,r in inst.incoming]
+                    fields[inst.slot,inst.index] = self.define(inst.result.key, inst.result.width,
+                                                              choose(options, word(0,inst.result.width)))
+            end = block.end
+            if isinstance(end, Finish):
+                self.exits.append((on, end, fields))
+                continue
+            if isinstance(end, Jump):
+                edges = [(end.target,on)]
+            else:
+                if isinstance(end, Checked):
+                    a, b = self.ref(end.left), self.ref(end.right)
+                    op = ARITH[end.op]
+                    self.define(end.result.key,end.result.width,binary(op,a,b))
+                    condition = defined(op,a,b,end.result.width)
+                    yes, no = end.success, end.failure
+                elif isinstance(end, Branch):
+                    condition,yes,no = self.ref(end.condition),end.yes,end.no
+                else:
+                    raise ValueError('unknown postcondition edge')
+                edges = [(yes,both(on,condition)),(no,both(on,f'(not {condition})'))]
+            for label, guard in edges:
+                pending.setdefault(label,[]).append((block.label,guard,fields))
+
+    def outcome(self, op, name):
+        key = (op, name)
+        if key not in self.cache:
+            guard = any_of(at for at,end,_ in self.exits if key in end.decisions())
+            self.cache[key] = self.share(guard,1)
+        return self.cache[key]
+
+    def access(self, expr):
+        name = expr.t.s
+        if name not in self.params:
+            expr.t.fail('E70', f'unknown resource {name}')
+        _, ty = self.params[name]
+        if ty.kind not in ('view','slot','receipt'):
+            expr.t.fail('E70', 'expected a row or record')
+        if expr.op == 'member':
+            index = expr.args[0]
+        else:
+            sub, = expr.args
+            if sub.op == 'lit':
+                index = sub.args[0]
+            elif sub.op == 'const' and not sub.args[0].domain:
+                index = sub.args[0].value
+            else:
+                sub.t.fail('E70', 'postcondition index must be an integer constant')
+        if not 0 <= index < ty.size:
+            expr.t.fail('E24', 'postcondition index outside row')
+        element = ty.element(index)
+        if ty.kind == 'slot':
+            cases = [(at, fields[name,index]) for at,end,fields in self.exits
+                     if ('publish', name) in end.decisions()]
+            term = self.share(choose(cases,word(0,element.width)), element.width)
+            return Value(term,element.width,element.domain,self.outcome('publish',name))
+        if ('read', name) not in self.effects:
+            expr.t.fail('E21', f'missing effect read({name})')
+        return Value(self.memory(name,index),element.width,element.domain)
+
+    def expression(self, expr, expected=None):
+        value = self._eval(expr,expected)
+        if expected and (value.width,value.domain) != expected:
+            expr.t.fail('E71', 'postcondition operands must have the same type')
+        return value
+
+    def _eval(self, expr, expected):
+        t, op, args = expr.t, expr.op, expr.args
+        if op == 'result':
+            return Value('ret', self.proc.result, self.proc.returns)
+        if op == 'lit':
+            width = expected[0] if expected else 64
+            if width == 1 or args[0] >= 1 << width:
+                t.fail('E71','postcondition literal is out of range')
+            return Value(word(args[0],width),width)
+        if op == 'name':
+            if t.s not in self.params or self.params[t.s][1].kind != 'int':
+                t.fail('E70','expected a scalar parameter or result')
+            index, ty = self.params[t.s]
+            return Value(f'p{index}',ty.width,ty.domain)
+        if op == 'const':
+            c, = args
+            return Value(word(c.value,c.width),c.width,c.domain)
+        if op == 'code':
+            x = self.expression(args[0])
+            if not x.domain:
+                t.fail('E71', 'code() expects a nominal value')
+            return Value(x.term,x.width,valid=x.valid)
+        if op == 'acquire':
+            t.fail('E70','postconditions cannot perform acquire')
+        if op == 'outcome':
+            name = args[0].s
+            action = OUTCOMES[t.s]
+            kind = 'slot' if action in ('publish','cancel') else 'receipt'
+            if name not in self.params or self.params[name][1].kind != kind:
+                args[0].fail('E70', f'{t.s} requires a {kind}')
+            return Value(self.outcome(action,name),1)
+        if op in ('member','index'):
+            return self.access(expr)
+        if op == '!':
+            cond = self.expression(args[0], (1,None))
+            return Value(f'(not {cond.term})',1,valid=cond.valid)
+        if op in LOGIC:
+            a,b = (self.expression(arg,(1,None)) for arg in args)
+            when = f'(not {a.term})' if op == '||' else a.term
+            valid = both(a.valid, f'(=> {when} {b.valid})')
+            term = self.share(f'({LOGIC[op]} {a.term} {b.term})',1)
+            return Value(term,1,valid=valid)
+        if op in ('bits','field'):
+            if op == 'field':
+                base, layout, member = args
+                x = self.expression(base,(layout.width,None))
+                shift, length = member.start, member.end - member.start
+            else:
+                x = self.expression(args[0],expected)
+                shift, length = args[1:]
+            if x.domain or x.width == 1 or not length or shift+length > x.width:
+                t.fail('E71','invalid bit range in postcondition')
+            return Value(bits(x.term,x.width,shift,length),x.width,valid=x.valid)
+        if op == 'pack':
+            layout, items = args
+            values, spans, tests = [], [], []
+            for field, argument in items:
+                x = self.expression(argument,(layout.width,None))
+                values.append(x.term)
+                spans.append((field.start,field.end-field.start))
+                tests.extend([x.valid, f'(bvule {x.term} {word(field.mask,x.width)})'])
+            return Value(pack(values,spans,layout.width),layout.width,valid=both(*tests))
+        context = None if op in RELATIONS else expected
+        if args[0].op == 'lit' and context is None:
+            b = self.expression(args[1])
+            a = self.expression(args[0],(b.width,b.domain))
+        else:
+            a = self.expression(args[0],context)
+            b = self.expression(args[1],(a.width,a.domain))
+        if a.width == 1 or (a.domain and op not in ('==','!=')):
+            t.fail('E71','expected integer operands or nominal equality')
+        w = 1 if op in RELATIONS else a.width
+        valid = both(a.valid,b.valid,defined(op,a.term,b.term,a.width))
+        return Value(self.share(binary(op,a.term,b.term),w),w,valid=valid)
+
+    def program(self):
+        return '\n'.join(self.lines) + '\n'
+
+    def smt2(self):
+        checks = [f'(push 1)\n(assert (not claim{i}))\n(check-sat)\n(pop 1)\n'
+                  for i in range(len(self.proc.ensures))]
+        return self.program() + ''.join(checks)
+
+    def summary(self):
+        # A newly assembled query is not itself evidence of a proof.
+        self.check()
+        return dict(procedure=self.proc.name.s, status='proved', logic='QF_BV',
+                    exits=len(self.exits), conditions=len(self.proc.ensures),
+                    query_sha256=sha256(self.smt2().encode('ascii')).hexdigest())
+
+    def check(self):
+        count = len(self.proc.ensures)
+        names = [*self.inputs, 'ret', 'site', 'coverage', *(f'd{i}' for i in range(count))]
+        try:
+            failure = solver_bridge.solve(self.program(), count, names)
+        except solver_bridge.SolverError as exc:
+            self.proc.ensures[0].t.fail('E74', str(exc))
+        if failure is None:
+            return
+        index, values = failure
+        if (not 0 <= index < count
+                or not 0 <= values.get('site', -1) < len(self.exits)
+                or values.keys() != set(names) or values[f'd{index}'] not in (0,1)):
+            self.proc.ensures[0].t.fail('E74', 'invalid counterexample')
+        if values['coverage'] != 1:
+            self.proc.ensures[0].t.fail('E74', 'expected exactly one reachable exit per input')
+        _, end, _ = self.exits[values['site']]
+        clause = self.proc.ensures[index]
+        example = {label: str(values[key]) for key,label in self.inputs.items()}
+        result = values['ret']
+        name = self.proc.returns.label(result) if self.proc.returns else str(result)
+        note = 'counterexample: ' + (', '.join(f'{k}={v}' for k,v in example.items()) or 'no inputs')
+        cause = 'false' if values[f'd{index}'] else 'undefined'
+        error = AidError(clause.t,'E72',f'postcondition {index+1} is {cause} for a reachable input',
+                         [Note(end.token,f'exit with result {name}'), Note(self.proc.name,note)])
+        error.counterexample = dict(condition=index+1, cause=cause,
+                                    inputs=example, result=str(result), exit_line=end.token.line,
+                                    actions=[dict(action=op, resource=r) for op,r in end.decisions()])
+        raise error

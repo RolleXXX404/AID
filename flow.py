@@ -157,6 +157,9 @@ def render(proc, graph: Graph) -> str:
     lines = [f'proc {proc.name.s}({params}) -> {result} uses [{effects}]']
     if proc.order:
         lines[0] += ' ordered [' + ', '.join(t.s for t in proc.order) + ']'
+    if proc.ensures:
+        from postcheck import render_clause
+        lines.extend('  ensures ' + render_clause(x, proc) for x in proc.ensures)
     for block in graph.blocks:
         lines.append(block.label + ':')
         for inst in (*block.instructions, block.end):

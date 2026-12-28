@@ -9,22 +9,22 @@ from check import compile_source
 from aidllvm import TARGETS, emit
 from model import run
 from flow import render
-from diagnostics import diagnostic
+from diagnostics import diagnostic, HELP
 from syntax import AidError
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('action', choices=('check', 'run', 'flow', 'abi', 'raw', 'ir', 'asm', 'obj',
-                                          'build', 'batch', 'specialize'))
-    parser.add_argument('source', type=Path, help='AID source, or a JSONL file / - for batch')
+                                          'build', 'batch', 'specialize', 'prove', 'explain'))
+    parser.add_argument('source', type=Path, help='AID source, JSONL / - for batch, or error code for explain')
     parser.add_argument('--target', choices=TARGETS, default='aarch64')
     parser.add_argument('-O', type=int, choices=range(4), default=2)
     parser.add_argument('--no-guard-fusion', action='store_false', dest='fuse_guards',
                         help='retain the original three capacity guards in the checked graph')
     parser.add_argument('-o', '--out', type=Path, help='output file or a new directory for build')
-    parser.add_argument('--format', choices=('json', 'c', 'rust'), help='interface format for abi (default json)')
-    parser.add_argument('--proc', help='procedure name for run, optional filter for flow or specialize')
+    parser.add_argument('--format', choices=('json', 'c', 'rust', 'smt2'), help='interface or proof output')
+    parser.add_argument('--proc', help='procedure name for run, optional filter for flow, prove or specialize')
     parser.add_argument('--bind', help='specialize a scalar parameter, e.g. --bind n=8')
     parser.add_argument('--args', default='[]', help='JSON array of inputs for run')
     parser.add_argument('--closed', action='store_true', help='reject undefined ELF symbols in obj, build or batch')
@@ -32,10 +32,17 @@ def main():
     parser.add_argument('--diagnostic-format', choices=('text', 'json'), default='text',
                         help='format for source diagnostics on stderr')
     args = parser.parse_args()
+    if args.action == 'explain':
+        code = str(args.source)
+        if code not in HELP or args.out or args.format or args.proc or args.bind or args.closed or args.reviewed:
+            parser.error('expected explain ERROR_CODE (for example E72)')
+        print(code, HELP[code])
+        return
     if (args.action == 'specialize') != (args.bind is not None):
         parser.error('specialize requires --bind NAME=VALUE and only specialize takes --bind')
-    if args.format and args.action != 'abi':
-        parser.error('--format requires abi')
+    if args.format and not ((args.action == 'abi' and args.format != 'smt2')
+                            or (args.action == 'prove' and args.format in ('json','smt2'))):
+        parser.error('--format requires a compatible abi or prove action')
     if args.closed and (args.action not in ('obj', 'build', 'batch') or args.target == 'wasm32'):
         parser.error('--closed requires obj, build or batch and a native target')
     if args.reviewed and (args.action not in ('obj', 'build') or args.target == 'wasm32' or args.O != 2):
@@ -85,6 +92,18 @@ def main():
             return
         if args.action == 'check':
             data = ('OK: ' + ', '.join(m.procs) + '\n').encode()
+        elif args.action == 'prove':
+            from postcheck import Obligations
+            proofs = [Obligations(p, m.graphs[name]) for name, p in m.procs.items()
+                      if p.ensures and (not args.proc or name == args.proc)]
+            if not proofs:
+                raise ValueError('no matching procedure with postconditions')
+            if args.format == 'smt2':
+                if len(proofs) != 1:
+                    raise ValueError('select one procedure with --proc for SMT-LIB export')
+                data = proofs[0].smt2().encode('ascii')
+            else:
+                data = (json.dumps([o.summary() for o in proofs], indent=2) + '\n').encode()
         elif args.action == 'run':
             data = (json.dumps(run(m, args.proc, json.loads(args.args)), indent=2) + '\n').encode()
         elif args.action == 'abi':

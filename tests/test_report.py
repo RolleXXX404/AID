@@ -15,6 +15,15 @@ TOOLS = ('abc', '', {'Python': '3.13', 'cc': 'name|version'})
 
 
 class ReportTests(unittest.TestCase):
+    def test_postconditions_are_counted_separately(self):
+        log = ('PASS contract corpus: 8 programs, 3 accepted, 11 clauses proved, '
+               '2 false, 1 undefined, 2 static errors\n')
+        text = render(log, [], TIME, 0, 0, TOOLS)
+        self.assertIn('принято 3 из 8 программ', text)
+        self.assertIn('Доказано условий — 11', text)
+        self.assertIn('ложных условий — 2, неопределённых выражений — 1', text)
+        self.assertNotIn('UNSAT —', text)
+
     def test_summary_is_based_on_recorded_events(self):
         log = '''Ran 3 tests in 0.1s
 test result: ok. 0 passed; 0 failed

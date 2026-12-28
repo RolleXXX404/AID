@@ -5,11 +5,12 @@ import re
 
 
 class AidError(ValueError):
-    def __init__(self, token, code, message, notes=()):
+    def __init__(self, token, code, message, notes=(), *, replacement=None):
         self.token = token
         self.code = code
         self.message = message
         self.notes = tuple(notes)
+        self.replacement = replacement
         super().__init__(f"{token.line}:{token.col}: {code}: {message}")
 
 
@@ -19,8 +20,26 @@ class Token:
     line: int
     col: int
 
-    def fail(self, code, message, *, notes=()):
-        raise AidError(self, code, message, notes)
+    def fail(self, code, message, *, notes=(), replacement=None):
+        raise AidError(self, code, message, notes, replacement=replacement)
+
+
+def spelling(text, names):
+    """Only suggest an unambiguous single edit, transposition or case change."""
+    def nearby(name):
+        a, b = sorted((name, text), key=len)
+        if len(b) - len(a) > 1:
+            return False
+        if a.lower() == b.lower():
+            return True
+        first = next((i for i in range(len(a)) if a[i] != b[i]), len(a))
+        if len(a) != len(b):
+            return a[first:] == b[first+1:]
+        return (a[first+1:] == b[first+1:] or
+                a[first:first+2] == b[first:first+2][::-1] and a[first+2:] == b[first+2:])
+
+    choices = [name for name in names if nearby(name)]
+    return choices[0] if len(choices) == 1 else None
 
 
 @dataclass(frozen=True)
@@ -48,6 +67,7 @@ class Domain:
             if name.s == token.s:
                 return value
         token.fail('E52', f'unknown {self.name.s} variant {token.s}',
+                   replacement=spelling(token.s, (n.s for n,_ in self.variants)),
                    notes=[Note(self.name, 'variants: ' + ', '.join(n.s for n, _ in self.variants))])
 
     def label(self, value):
@@ -83,6 +103,7 @@ class Record:
             if member.name.s == token.s:
                 return i
         token.fail('E51', f'unknown field {self.name.s}.{token.s}',
+                   replacement=spelling(token.s, (m.name.s for m in self.fields)),
                    notes=[Note(self.name, 'fields: ' + ', '.join(m.name.s for m in self.fields))])
 
 
@@ -142,13 +163,16 @@ class Procedure:
     body: list
     order: tuple[Token, ...] | None = None
     returns: Domain | None = None
+    ensures: tuple[Node, ...] = ()
 
 
 OPS = {'==': 1, '!=': 1, '<': 1, '>': 1, '<=': 1, '>=': 1, '|': 2, '^': 3,
        '&': 4, '<<': 5, '>>': 5, '+': 6, '-': 6, '+%': 6, '-%': 6, '*': 7, '*%': 7}
+POST_OPS = {**OPS, '=>': -2, '||': -1, '&&': 0}
+OUTCOMES = {'published': 'publish', 'cancelled': 'cancel', 'consumed': 'consume', 'retained': 'retain'}
 CHECKED = {'add_checked', 'sub_checked', 'mul_checked'}
 KEYS = set('proc uses on guard else if let return stage publish cancel view slot signal read acquire bits u32 u64'.split()) | CHECKED
-LEX = re.compile(r'[ \t\r\n]+|//[^\n]*|[A-Za-z_][A-Za-z_0-9]*|0x[0-9a-fA-F](?:_?[0-9a-fA-F])*|[0-9](?:_?[0-9])*|->|==|!=|<=|>=|<<|>>|\.\.|[+*-]%|[][{}(),;.:=<>+*&|^-]')
+LEX = re.compile(r'[ \t\r\n]+|//[^\n]*|[A-Za-z_][A-Za-z_0-9]*|0x[0-9a-fA-F](?:_?[0-9a-fA-F])*|[0-9](?:_?[0-9])*|->|==|!=|<=|>=|<<|>>|\.\.|=>|&&|\|\||[+*-]%|[][{}(),;.:=<>+*&|^!-]')
 IDENT = re.compile('[a-zA-Z_][a-zA-Z_0-9]*')
 
 
@@ -192,6 +216,7 @@ class Parser:
         self.domains = {}
         self.params = {}
         self.returns = None
+        self.in_post = False
 
     def take(self, expected=None):
         t = self.cur
@@ -455,7 +480,24 @@ class Parser:
                 self.take()
                 self.take('[')
                 order = tuple(self.items(']', self.name))
-            procs.append(Procedure(name, params, result, effects, self.block(), order, self.returns))
+            posts = []
+            while self.cur.s == 'ensures':
+                clause = self.take()
+                if 'result' in self.params or 'result' in self.constants:
+                    clause.fail('E70', 'result is reserved in postconditions')
+                self.in_post = True
+                if self.cur.s == '[':
+                    self.take()
+                    conditions = self.items(']', self.expr)
+                    if not conditions:
+                        clause.fail('E70', 'empty postcondition list')
+                    posts.extend(conditions)
+                else:
+                    posts.append(self.expr())
+                    self.take(';')
+                self.in_post = False
+            procs.append(Procedure(name, params, result, effects, self.block(), order,
+                                   self.returns, tuple(posts)))
         if not procs:
             self.cur.fail('E02', 'empty module')
         return procs
@@ -559,9 +601,15 @@ class Parser:
             op.fail('E45', f'missing values for {layout.s}: {", ".join(sorted(pending))}')
         return Node(op, 'pack', (wire, tuple(values)))
 
-    def expr(self, prec=1):
+    def expr(self, prec=None):
+        ops = POST_OPS if self.in_post else OPS
+        if prec is None:
+            prec = -2 if self.in_post else 1
         t = self.cur
-        if t.s == '(':
+        if t.s == '!' and self.in_post:
+            self.take()
+            n = Node(t, '!', (self.expr(8),))
+        elif t.s == '(':
             self.take()
             n = self.expr()
             self.take(')')
@@ -584,7 +632,13 @@ class Parser:
             self.take(')')
         else:
             name = self.name()
-            if name.s == 'code' and self.cur.s == '(':
+            if self.in_post and name.s == 'result':
+                n = Node(name, 'result')
+            elif self.in_post and name.s in OUTCOMES and self.cur.s == '(':
+                self.take()
+                n = Node(name, 'outcome', (self.name(),))
+                self.take(')')
+            elif name.s == 'code' and self.cur.s == '(':
                 self.take()
                 n = Node(name, 'code', (self.expr(),))
                 self.take(')')
@@ -602,9 +656,9 @@ class Parser:
                 self.take(']')
             else:
                 n = Node(name, 'name')
-        while OPS.get(self.cur.s, 0) >= prec:
+        while ops.get(self.cur.s, -3) >= prec:
             op = self.take()
-            n = Node(op, op.s, (n, self.expr(OPS[op.s] + 1)))
+            n = Node(op, op.s, (n, self.expr(ops[op.s] + int(op.s != '=>'))))
         return n
 
 

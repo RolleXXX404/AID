@@ -50,13 +50,21 @@ impl<'s> Parser<'s> {
         let value = definition.variants.get(key.text).ok_or_else(|| {
             key.error(
                 "E52",
+                format!("unknown {} variant {}", definition.name, key.text),
+            )
+            .note(
+                definition.at,
                 format!(
-                    "unknown {} variant {}, available: {:?}",
-                    definition.name,
-                    key.text,
-                    definition.variants.keys()
+                    "variants: {}",
+                    definition
+                        .variants
+                        .keys()
+                        .copied()
+                        .collect::<Vec<_>>()
+                        .join(", ")
                 ),
             )
+            .suggest(key.text, definition.variants.keys().copied())
         })?;
         Ok((*value, Type::scalar(definition.width, Some(id))))
     }
@@ -117,7 +125,7 @@ impl<'s> Parser<'s> {
                     Err(invalid())
                 }
             }
-            Expr::Binary(x, y) if precedence(t.text) > 1 => {
+            Expr::Binary(x, y) if precedence(t.text) > 4 => {
                 let a = self.eval(x, ty, depth + 1)?;
                 let b = self.eval(y, ty, depth + 1)?;
                 let value = match t.text {
@@ -153,17 +161,21 @@ impl<'s> Parser<'s> {
         let width = self.width()?;
         self.expect("{")?;
         let mut variants = BTreeMap::new();
-        let mut used = BTreeSet::new();
+        let mut used = BTreeMap::new();
         while !self.accept("}")? {
             let key = self.name()?;
-            if variants.contains_key(key.text) {
-                return Err(key.error("E52", "duplicate variant"));
+            if let Some(v) = variants.get(key.text) {
+                return Err(key
+                    .error("E52", "duplicate variant")
+                    .note(used[v], "first declaration"));
             }
             self.expect("=")?;
             let id = self.expr(1, 0)?;
             let value = self.eval(id, Type::scalar(width, None), 0)?;
-            if !used.insert(value) {
-                return Err(key.error("E52", "duplicate discriminant"));
+            if let Some(first) = used.insert(value, key) {
+                return Err(key
+                    .error("E52", format!("duplicate discriminant {value}"))
+                    .note(first, "value already assigned"));
             }
             variants.insert(key.text, value);
             self.separator()?;
@@ -173,6 +185,7 @@ impl<'s> Parser<'s> {
         }
         self.domains.insert(name.text, self.definitions.len());
         self.definitions.push(Domain {
+            at: name,
             name: name.text,
             width,
             variants,
@@ -186,13 +199,18 @@ impl<'s> Parser<'s> {
         self.unique(name)?;
         self.expect("{")?;
         let mut fields = Vec::new();
-        let mut names = BTreeSet::new();
+        let mut names = BTreeMap::new();
         let mut padding = Vec::new();
         let mut offset: usize = 0;
         let mut alignment = 4;
         while !self.accept("}")? {
             let key = self.name()?;
-            if key.text == "_" || !names.insert(key.text) || fields.len() >= 64 {
+            if let Some(first) = names.insert(key.text, key) {
+                return Err(key
+                    .error("E50", "duplicate record field")
+                    .note(first, "first declaration"));
+            }
+            if key.text == "_" || fields.len() >= 64 {
                 return Err(key.error("E50", "expected 1..64 distinct named fields"));
             }
             self.expect(":")?;
@@ -219,6 +237,7 @@ impl<'s> Parser<'s> {
         }
         self.layouts.insert(name.text, self.records.len());
         self.records.push(Record {
+            at: name,
             fields,
             alignment,
             padding,
@@ -253,15 +272,17 @@ impl<'s> Parser<'s> {
             .position(|f| f.name == field.text)
             .map(|i| i as u64)
             .ok_or_else(|| {
-                field.error(
-                    "E51",
-                    format!(
-                        "unknown field {}.{}, available: {:?}",
-                        base.text,
-                        field.text,
-                        fields.iter().map(|f| f.name).collect::<Vec<_>>()
-                    ),
-                )
+                let at = self.records[layout].at;
+                field
+                    .error("E51", format!("unknown field {}.{}", at.text, field.text))
+                    .note(
+                        at,
+                        format!(
+                            "fields: {}",
+                            fields.iter().map(|f| f.name).collect::<Vec<_>>().join(", ")
+                        ),
+                    )
+                    .suggest(field.text, fields.iter().map(|f| f.name))
             })
     }
 

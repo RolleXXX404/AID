@@ -1,35 +1,19 @@
 //! Safe, dependency-free experimental front end for AID Language.
 mod ast;
 mod check;
+mod diagnostic;
 mod lexer;
 mod llvm;
 mod parser;
+mod post;
+mod solver;
 
-use std::fmt;
+pub use diagnostic::{Counterexample, Diagnostic, Note, explain};
 use std::str::FromStr;
 
 const MAX_DEPTH: usize = 128;
-pub type Result<T> = std::result::Result<T, Diagnostic>;
-
-#[derive(Debug)]
-pub struct Diagnostic {
-    pub line: usize,
-    pub column: usize,
-    pub code: &'static str,
-    pub message: String,
-}
-
-impl fmt::Display for Diagnostic {
-    fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            out,
-            "{}:{}: {}: {}",
-            self.line, self.column, self.code, self.message
-        )
-    }
-}
-
-impl std::error::Error for Diagnostic {}
+// Keep recursive parser and checker frames small even with rich diagnostics.
+pub type Result<T> = std::result::Result<T, Box<Diagnostic>>;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Target {
@@ -71,6 +55,24 @@ pub fn compile(source: &str, target: Target) -> Result<Module<'_>> {
 }
 
 impl<'s> Module<'s> {
+    /// Only available after every declared postcondition has been proved.
+    pub fn postconditions(&self) -> impl Iterator<Item = (&'s str, usize)> + '_ {
+        self.program
+            .procs
+            .iter()
+            .filter(|p| !p.ensures.is_empty())
+            .map(|p| (p.name.text, p.ensures.len()))
+    }
+
+    pub fn postconditions_smt2(&self) -> Result<Vec<(&str, String)>> {
+        self.program
+            .procs
+            .iter()
+            .filter(|p| !p.ensures.is_empty())
+            .map(|p| Ok((p.name.text, post::smt2(&self.program, p, &self.widths)?)))
+            .collect()
+    }
+
     pub fn symbols(&self) -> impl Iterator<Item = &'s str> + '_ {
         self.program.procs.iter().map(|p| p.name.text)
     }

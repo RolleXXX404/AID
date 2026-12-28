@@ -7,13 +7,16 @@ use crate::{MAX_DEPTH, Result};
 
 fn precedence(op: &str) -> u8 {
     match op {
-        "==" | "!=" | "<" | ">" | "<=" | ">=" => 1,
-        "|" => 2,
-        "^" => 3,
-        "&" => 4,
-        "<<" | ">>" => 5,
-        "+" | "-" | "+%" | "-%" => 6,
-        "*" | "*%" => 7,
+        "=>" => 1,
+        "||" => 2,
+        "&&" => 3,
+        "==" | "!=" | "<" | ">" | "<=" | ">=" => 4,
+        "|" => 5,
+        "^" => 6,
+        "&" => 7,
+        "<<" | ">>" => 8,
+        "+" | "-" | "+%" | "-%" => 9,
+        "*" | "*%" => 10,
         _ => 0,
     }
 }
@@ -62,6 +65,7 @@ struct Parser<'s> {
     records: Vec<Record<'s>>,
     params: BTreeMap<&'s str, Type>,
     result: Type,
+    in_post: bool,
     exprs: Vec<Expression<'s>>,
 }
 
@@ -79,6 +83,7 @@ pub fn parse(source: &str) -> Result<Program<'_>> {
         records: Vec::new(),
         params: BTreeMap::new(),
         result: Type::scalar(64, None),
+        in_post: false,
         exprs: Vec::new(),
     };
     loop {
@@ -230,11 +235,31 @@ impl<'s> Parser<'s> {
         } else {
             None
         };
+        let mut ensures = Vec::new();
+        while self.current.text == "ensures" {
+            let at = self.take()?;
+            if self.params.contains_key("result") || self.constants.contains_key("result") {
+                return Err(at.error("E70", "result is reserved in postconditions"));
+            }
+            self.in_post = true;
+            if self.accept("[")? {
+                let conditions = self.list("]", |p| p.expr(1, 0))?;
+                if conditions.is_empty() {
+                    return Err(at.error("E70", "empty postcondition list"));
+                }
+                ensures.extend(conditions);
+            } else {
+                ensures.push(self.expr(1, 0)?);
+                self.expect(";")?;
+            }
+            self.in_post = false;
+        }
         Ok(Procedure {
             name,
             params,
             result,
             returns: self.result.domain,
+            ensures,
             effects,
             order,
             body: self.block(0)?,
@@ -473,6 +498,11 @@ impl<'s> Parser<'s> {
         }
         let at = self.current;
         let mut left = match at.text {
+            "!" if self.in_post => {
+                self.take()?;
+                let inner = self.expr(11, depth + 1)?;
+                self.push(at, Expr::Not(inner))
+            }
             "(" => {
                 self.take()?;
                 let inner = self.expr(1, depth + 1)?;
@@ -511,7 +541,19 @@ impl<'s> Parser<'s> {
             }
             _ => {
                 let name = self.name()?;
-                if name.text == "code" && self.accept("(")? {
+                if self.in_post && name.text == "result" {
+                    self.push(name, Expr::Name)
+                } else if self.in_post
+                    && matches!(
+                        name.text,
+                        "published" | "cancelled" | "consumed" | "retained"
+                    )
+                    && self.accept("(")?
+                {
+                    let operand = self.name()?;
+                    self.expect(")")?;
+                    self.push(name, Expr::Outcome(operand))
+                } else if name.text == "code" && self.accept("(")? {
                     let child = self.expr(1, depth + 1)?;
                     self.expect(")")?;
                     self.push(name, Expr::Code(child))
@@ -538,9 +580,9 @@ impl<'s> Parser<'s> {
                 }
             }
         };
-        while precedence(self.current.text) >= min {
+        while precedence(self.current.text) >= min.max(if self.in_post { 1 } else { 4 }) {
             let op = self.take()?;
-            let right = self.expr(precedence(op.text) + 1, depth + 1)?;
+            let right = self.expr(precedence(op.text) + u8::from(op.text != "=>"), depth + 1)?;
             left = self.push(op, Expr::Binary(left, right));
         }
         Ok(left)

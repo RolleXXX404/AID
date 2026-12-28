@@ -18,8 +18,8 @@ from objectinfo import inspect_elf, inspect_wasm
 ROOT = Path(__file__).resolve().parent
 COMPILER_FILES = (
     'abi.py', 'aidc.py', 'aidllvm.py', 'aidopt.py', 'audit.py', 'bundle.py', 'check.py',
-    'diagnostics.py', 'flow.py', 'flowcheck.py', 'lower.py', 'model.py',
-    'objectinfo.py', 'reviewed.json', 'syntax.py',
+    'diagnostics.py', 'diagnostic-help.txt', 'flow.py', 'flowcheck.py', 'lower.py', 'model.py',
+    'objectinfo.py', 'postcheck.py', 'solver_bridge.py', 'reviewed.json', 'syntax.py',
 )
 
 
@@ -38,6 +38,8 @@ def nm_version():
 def review_fingerprint(report):
     """Content identity for an exact release bundle, excluding env and the report itself."""
     spec = {name: report[name] for name in ('target', 'optimization', 'files', 'object', 'guard_fusions')}
+    if 'proofs' in report:
+        spec['proofs'] = report['proofs']
     return digest(json.dumps(spec, sort_keys=True, separators=(',', ':')).encode('utf-8'))
 
 
@@ -100,6 +102,14 @@ def generate(module, source: bytes, opt: int, require_closed: bool, *, reviewed=
         for test in module.graphs[name].blocks[0].instructions
         if isinstance(test, Compute) and test.op == 'bounded_pow2'
     ]
+    if any(p.ensures for p in module.procs.values()):
+        from postcheck import Obligations
+        report['proofs'] = []
+        for name, proc in module.procs.items():
+            if proc.ensures:
+                obligations = Obligations(proc, module.graphs[name])
+                files[f'proof-{name}.smt2'] = obligations.smt2().encode('ascii')
+                report['proofs'].append(obligations.summary())
     if target == 'wasm32':
         report['undefined_symbols'] = None
         report['object'] = inspect_wasm(obj)

@@ -28,7 +28,20 @@ def full(width):
     return 0, (1 << width) - 1
 
 
+def check_domain(domain, width):
+    if domain is None:
+        return
+    require(domain.kind in ('enum','error') and domain.width == width and width in INTEGERS,
+            'invalid domain base type')
+    rows = domain.variants
+    require(rows and len({name.s for name,_ in rows}) == len(rows)
+            and len({value for _,value in rows}) == len(rows)
+            and all(type(value) is int and 0 <= value < 1 << width for _,value in rows),
+            'invalid or empty domain')
+
+
 def check_layout(ty):
+    check_domain(ty.domain, ty.width)
     if ty.domain:
         require(ty.kind == 'int' and ty.width == ty.domain.width, 'wrong parameter domain')
     if ty.record:
@@ -38,6 +51,7 @@ def check_layout(ty):
         offset, align, gaps = 0, 4, []
         require(len({f.name.s for f in rec.fields}) == ty.size, 'repeated field')
         for f in rec.fields:
+            check_domain(f.domain,f.width)
             require(f.width in INTEGERS and (not f.domain or f.domain.width == f.width),
                     'invalid record field type')
             size = f.width // 8
@@ -122,7 +136,7 @@ class Verifier:
         self.joins = set()
         self.labels = {'entry'}
         require(proc.result in INTEGERS, 'invalid procedure result')
-        require(not proc.returns or proc.returns.width == proc.result, 'invalid return domain')
+        check_domain(proc.returns,proc.result)
         names = set()
         for i, (name, ty) in enumerate(proc.params):
             require(name.s not in names and ty.width in INTEGERS, 'invalid parameter')
@@ -396,6 +410,9 @@ class Verifier:
 def verify_graph(proc: Procedure, graph: Graph, target: str):
     try:
         Verifier(proc, target).verify(graph)
+        if proc.ensures:
+            from postcheck import Obligations
+            Obligations(proc, graph).check()
     except InvalidGraph as exc:
         raise InvalidGraph(f'{proc.name.s}: {exc}') from exc
 

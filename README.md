@@ -33,7 +33,7 @@ proc accept_cqe(c: receipt<u64, 4>,
 
 ## Быстрый старт
 
-Для проверки и интерпретации нужен Python 3.11+. Запустите из корня репозитория.
+Для этого примера достаточно Python 3.11+. Запустите из корня репозитория.
 
 ```bash
 python3 -B aidc.py check examples/completion.aid
@@ -45,10 +45,23 @@ python3 -B aidc.py run examples/completion.aid --proc accept_cqe \
 
 [Практикум](docs/start.md) · [Интерактивная книга для локального запуска](AID-Language-0.1.html) · [Команды сборки](docs/build.md)
 
+## Протокол с проверяемым результатом
+
+В [relay](examples/contracts/relay.aid) клиент принимает запись с меткой и счётчиком. Он проверяет метку, увеличивает счётчик и публикует новую запись до подтверждения входа. При ошибке метки или переполнении сохраняются обе строки и оба курсора.
+
+```bash
+python3 -B aidc.py prove examples/contracts/relay.aid
+python3 -B aidc.py explain E72
+```
+
+Для `ensures` нужна локальная `libz3.so.4`. Компилятор проверяет пять условий на трёх выходах и показывает контрпример при нарушении. В [руководстве](docs/postconditions.md) описаны точные предпосылки, включая раздельную память и независимую видимость двух release-записей.
+
 ## Как устроен язык
 
 | Область | Что изучить |
 | --- | --- |
+| Данные | [Поля структур, const, enum и error](docs/records.md) · [Пример dispatch](examples/protocol/dispatch.aid) |
+| Обязательства | [Несколько ресурсов](docs/multiple.md) · [Постусловия](docs/postconditions.md) · [Диагностика](docs/compiler.md#диагностика) |
 | Протоколы | [Поля wire](docs/wire.md) · [Слоты и публикация](docs/queue.md) · [Подтверждение receipt](docs/receipts.md) |
 | Компилятор | [Граф и диагностика](docs/compiler.md) · [Слияние ветвей](docs/joins.md) · [Фронтенд Rust](docs/rust.md) · [Измерения](verification/performance.md) |
 | Оптимизация | [Проверки ёмкости](docs/guards.md) · [Специализация](docs/specialize.md) · [Проверенные сборки](docs/build.md#проверенный-набор-сборок) |

@@ -402,3 +402,63 @@ fn two_independent_field_masks_and_phis() {
     error(&src.replace("stage a[0]=1;", ""), "E37");
     error(&src.replace("stage b[0]=3;", "stage a[0]=3;"), "E35");
 }
+
+#[test]
+fn deeply_nested_contracts_and_constants_are_diagnostics() {
+    let source = |expr: &str| format!("proc f(x:u32)->u32 uses[] ensures [{expr}] {{return x;}}");
+    error(&source(&format!("{}(result==x)", "!".repeat(256))), "E90");
+    let chain = format!("{}result==x", "result==x && ".repeat(512));
+    error(&source(&chain), "E90");
+    let constant = format!(
+        "const N:u32={}1;proc f()->u32 uses[]{{return N;}}",
+        "1 | ".repeat(512)
+    );
+    error(&constant, "E90");
+}
+
+#[test]
+fn contracts_reject_invalid_types_before_solving() {
+    for (claim, code) in [
+        ("result", "E71"),
+        ("result == 0x1_0000_0000", "E71"),
+        ("result == y", "E70"),
+        ("code(result) == 1", "E71"),
+        ("published(x)", "E70"),
+        ("acquire(x) == 0", "E70"),
+        ("x==0 && 1", "E71"),
+    ] {
+        error(
+            &format!("proc f(x:u32)->u32 uses[] ensures [{claim}] {{let y=x;return y;}}"),
+            code,
+        );
+    }
+    error(
+        "proc f(c:receipt<u32,1>)->u32 uses[read(c),consume(c) on 0] ensures [c[0]==0] {consume c->0;}",
+        "E38",
+    );
+}
+
+#[test]
+fn diagnostic_span_notes_and_spelling_are_public() {
+    let source =
+        "record Event{count:u32;}\nproc f(v:Event)->u32 uses[read(v)]{\n\treturn v.coutn;\n}";
+    let err = compile(source, Target::Aarch64).err().unwrap();
+    assert_eq!(
+        (err.code, err.line, err.column, err.end_column),
+        ("E51", 3, 11, 16)
+    );
+    assert_eq!(err.replacement.as_deref(), Some("count"));
+    assert_eq!(err.notes[0].line, 1);
+    assert!(err.json("a\"b").contains(r#""file":"a\"b""#));
+    assert!(err.text("f", source).contains("^^^^^"));
+    let ambiguous = source
+        .replace("count:u32;", "count:u32;counts:u32;")
+        .replace("coutn", "countx");
+    assert!(
+        compile(&ambiguous, Target::Aarch64)
+            .err()
+            .unwrap()
+            .replacement
+            .is_none()
+    );
+}

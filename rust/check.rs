@@ -33,10 +33,24 @@ struct State<'s> {
 }
 
 impl<'s> State<'s> {
-    fn join(&mut self, incoming: &[Self], at: Token<'s>) -> Result<()> {
+    fn join(&mut self, incoming: &[Self], at: Token<'s>, check: &Checker<'_, 's>) -> Result<()> {
         let first = &incoming[0];
-        if incoming.iter().any(|arm| arm.pending != first.pending) {
-            return Err(at.error("E37", "incompatible staged fields at join"));
+        if let Some(other) = incoming.iter().find(|arm| arm.pending != first.pending) {
+            let mut err = at.error("E37", "incompatible staged fields at join");
+            for (&slot, &a) in &first.pending {
+                let b = other.pending[slot];
+                if a != b {
+                    err = err.note(
+                        check.parameter(slot),
+                        format!(
+                            "{slot} only in true branch [{}], only in false branch [{}]",
+                            check.fields(slot, a & !b),
+                            check.fields(slot, b & !a)
+                        ),
+                    );
+                }
+            }
+            return Err(err);
         }
         self.pending.clone_from(&first.pending);
         for (name, bits) in &mut self.observed {
@@ -56,6 +70,7 @@ impl<'s> State<'s> {
 }
 
 struct Checker<'a, 's> {
+    params: &'a [(Token<'s>, Type)],
     nodes: &'a [Expression<'s>],
     widths: &'a mut [u8],
     resources: BTreeMap<&'s str, Type>,
@@ -76,6 +91,7 @@ pub fn verify(program: &Program<'_>, target: Target) -> Result<Vec<u8>> {
             return Err(proc.name.error("E11", "duplicate procedure"));
         }
         let mut checker = Checker {
+            params: &proc.params,
             nodes: &program.exprs,
             widths: &mut widths,
             resources: BTreeMap::new(),
@@ -88,6 +104,7 @@ pub fn verify(program: &Program<'_>, target: Target) -> Result<Vec<u8>> {
             records: &program.records,
         };
         checker.procedure(proc, target)?;
+        crate::post::verify(program, proc, &widths)?;
     }
     Ok(widths)
 }
@@ -195,6 +212,36 @@ fn binary(at: Token<'_>, a: Range, b: Range) -> Result<Range> {
 }
 
 impl<'s> Checker<'_, 's> {
+    fn parameter(&self, name: &str) -> Token<'s> {
+        self.params
+            .iter()
+            .find(|(t, _)| t.text == name)
+            .expect("checked parameter")
+            .0
+    }
+
+    fn fields(&self, name: &str, bits: u64) -> String {
+        let ty = self.resources[name];
+        (0..ty.count)
+            .filter(|i| bits & (1u64 << i) != 0)
+            .map(|i| {
+                ty.record
+                    .map(|r| self.records[r].fields[usize::from(i)].name.to_string())
+                    .unwrap_or_else(|| i.to_string())
+            })
+            .collect::<Vec<_>>()
+            .join(", ")
+    }
+
+    fn status(&self, code: u64) -> String {
+        if let Some(id) = self.returns {
+            let domain = &self.domains[id];
+            if let Some((name, _)) = domain.variants.iter().find(|(_, v)| **v == code) {
+                return format!("{}.{name}", domain.name);
+            }
+        }
+        code.to_string()
+    }
     fn fresh(&self, state: &State<'s>, name: Token<'s>) -> Result<()> {
         if state.scalars.contains_key(name.text) || self.resources.contains_key(name.text) {
             return Err(name.error("E11", "duplicate name or shadowing"));
@@ -250,7 +297,8 @@ impl<'s> Checker<'_, 's> {
                 if matches!(ty.kind, Kind::Slot | Kind::Receipt) {
                     if !self.linear.is_empty() && proc.order.is_none() {
                         return Err(name
-                            .error("E22", "multiple endpoints require ordered [...] after uses"));
+                            .error("E22", "multiple endpoints require ordered [...] after uses")
+                            .note(self.parameter(self.linear[0]), "first linear endpoint"));
                     }
                     self.linear.push(name.text);
                     if ty.kind == Kind::Slot {
@@ -269,9 +317,13 @@ impl<'s> Checker<'_, 's> {
                 || set.len() != ordered.len()
                 || set != self.linear.iter().copied().collect()
             {
-                return Err(proc
+                let mut err = proc
                     .name
-                    .error("E60", "ordered must list all linear resources exactly once"));
+                    .error("E60", "ordered must list all linear resources exactly once");
+                for &name in &self.linear {
+                    err = err.note(self.parameter(name), format!("expected {name}"));
+                }
+                return Err(err);
             }
             self.linear = ordered;
         }
@@ -347,6 +399,9 @@ impl<'s> Checker<'_, 's> {
             return Err(at.error("E90", "expression nesting limit exceeded"));
         }
         let range = match &expr.kind {
+            Expr::Outcome(_) | Expr::Not(_) => {
+                return Err(at.error("E70", "postcondition operator in executable code"));
+            }
             Expr::Literal(k) => {
                 let w = expected.unwrap_or(64);
                 if w == 1 || *k > mask(w) {
@@ -459,14 +514,19 @@ impl<'s> Checker<'_, 's> {
                 d.map(|i| self.domains[i].name.to_string())
                     .unwrap_or_else(|| format!("u{w}"))
             };
-            return Err(at.error(
+            let mut err = at.error(
                 "E55",
                 format!(
                     "expected {}, got {}",
                     label(domain, expected.unwrap_or(0)),
                     label(range.domain, range.w)
                 ),
-            ));
+            );
+            for id in [domain, range.domain].into_iter().flatten() {
+                let def = &self.domains[id];
+                err = err.note(def.at, format!("domain {} declared here", def.name));
+            }
+            return Err(err);
         }
         if let Some(w) = expected
             && range.w != w
@@ -549,7 +609,7 @@ impl<'s> Checker<'_, 's> {
                     if live.is_empty() {
                         done = true;
                     } else {
-                        state.join(&live, at)?;
+                        state.join(&live, at, self)?;
                     }
                 }
                 Stmt::Stage { slot, index, value } => {
@@ -559,7 +619,10 @@ impl<'s> Checker<'_, 's> {
                     }
                     let bit = 1u64 << index;
                     if state.pending[slot.text] & bit != 0 {
-                        return Err(at.error("E35", format!("field {index} already staged")));
+                        return Err(at.error(
+                            "E35",
+                            format!("field {} already staged", self.fields(slot.text, bit)),
+                        ));
                     }
                     let field = ty.element(self.records, *index);
                     self.typed(&mut state, *value, Some(field.width), field.domain, 0)?;
@@ -567,7 +630,12 @@ impl<'s> Checker<'_, 's> {
                 }
                 Stmt::Return(id) => {
                     if !self.linear.is_empty() {
-                        return Err(at.error("E30", "live linear resource on return"));
+                        let mut err = at.error("E30", "live linear resource on return");
+                        for &name in &self.linear {
+                            err = err
+                                .note(self.parameter(name), format!("{name} has no disposition"));
+                        }
+                        return Err(err);
                     }
                     self.typed(&mut state, *id, Some(self.result), self.returns, 0)?;
                     done = true;
@@ -580,9 +648,15 @@ impl<'s> Checker<'_, 's> {
                                 .map(|(_, n)| n.text)
                                 .ne(self.linear.iter().copied())
                         {
-                            return Err(
-                                at.error("E61", format!("expected finish order {:?}", self.linear))
-                            );
+                            let mut err =
+                                at.error("E61", format!("expected finish order {:?}", self.linear));
+                            for (i, &name) in self.linear.iter().enumerate() {
+                                err = err.note(
+                                    self.parameter(name),
+                                    format!("position {}: {name}", i + 1),
+                                );
+                            }
+                            return Err(err);
                         }
                     } else if self.linear.len() > 1 {
                         return Err(at.error("E61", "finish [...] must resolve every resource"));
@@ -601,29 +675,43 @@ impl<'s> Checker<'_, 's> {
                         let code = self.success[slot.text];
                         if matches!(op.text, "publish" | "consume") {
                             if r.lo != code || r.hi != code {
-                                return Err(op.error(
-                                    "E31",
-                                    format!("{} requires success code {code}", slot.text),
-                                ));
+                                return Err(op
+                                    .error(
+                                        "E31",
+                                        format!(
+                                            "{} requires success code {}",
+                                            slot.text,
+                                            self.status(code)
+                                        ),
+                                    )
+                                    .note(self.parameter(slot.text), "resource declared here"));
                             }
                             if ty.kind == Kind::Receipt
                                 && state.observed[slot.text] != mask(ty.count)
                             {
-                                return Err(
-                                    op.error("E38", format!("incomplete receipt {}", slot.text))
-                                );
+                                let missing = self.fields(slot.text, !state.observed[slot.text]);
+                                return Err(op.error("E38", format!("receipt fields not read on every live path [{missing}] in {}",slot.text))
+                                    .note(self.parameter(slot.text),"receipt declared here"));
                             }
                             if ty.kind == Kind::Slot && state.pending[slot.text] != mask(ty.count) {
-                                let missing: Vec<_> = (0..ty.count)
-                                    .filter(|&i| state.pending[slot.text] & (1u64 << i) == 0)
-                                    .collect();
-                                return Err(op.error(
-                                    "E32",
-                                    format!("uninitialized fields {missing:?} in {}", slot.text),
-                                ));
+                                let missing = self.fields(slot.text, !state.pending[slot.text]);
+                                return Err(op
+                                    .error(
+                                        "E32",
+                                        format!(
+                                            "uninitialized fields [{missing}] in {}",
+                                            slot.text
+                                        ),
+                                    )
+                                    .note(self.parameter(slot.text), "slot declared here"));
                             }
                         } else if (r.lo..=r.hi).contains(&code) {
-                            return Err(op.error("E33", "refusal may report success"));
+                            return Err(op
+                                .error(
+                                    "E33",
+                                    format!("refusal may report success {}", self.status(code)),
+                                )
+                                .note(self.parameter(slot.text), "resource declared here"));
                         }
                     }
                     done = true;

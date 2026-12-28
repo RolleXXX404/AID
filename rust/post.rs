@@ -1,0 +1,650 @@
+//! Independent weakest-exit checks over the typed source tree. No enumeration
+//! of execution paths and no re-parsing of the Python CFG or LLVM IR.
+use crate::ast::*;
+use crate::lexer::Token;
+use crate::{MAX_DEPTH, Result, solver};
+use std::collections::BTreeMap;
+use std::fmt::Write as _;
+
+#[derive(Clone, Default)]
+struct State<'s> {
+    on: String,
+    names: BTreeMap<&'s str, String>,
+    staged: BTreeMap<(&'s str, u64), String>,
+}
+
+struct Exit<'s> {
+    at: Token<'s>,
+    path: State<'s>,
+    result: String,
+    actions: Vec<(&'s str, &'s str)>,
+}
+
+struct Symbol {
+    raw: String,
+    ty: Type,
+    defined: String,
+}
+
+impl Symbol {
+    fn new(raw: String, ty: Type) -> Self {
+        Self {
+            raw,
+            ty,
+            defined: "true".into(),
+        }
+    }
+}
+
+struct Proof<'a, 's> {
+    program: &'a Program<'s>,
+    proc: &'a Procedure<'s>,
+    widths: &'a [u8],
+    params: BTreeMap<&'s str, (usize, Type)>,
+    input: BTreeMap<String, String>,
+    exits: Vec<Exit<'s>>,
+    serial: usize,
+    reads: usize,
+    smt: String,
+}
+
+fn sort(width: u8) -> String {
+    if width == 1 {
+        "Bool".into()
+    } else {
+        format!("(_ BitVec {width})")
+    }
+}
+fn bv(value: u64, width: u8) -> String {
+    format!("(_ bv{value} {width})")
+}
+fn plain(width: u8) -> Type {
+    Type::scalar(width, None)
+}
+fn bool_ty() -> Type {
+    plain(1)
+}
+fn apply(op: &str, a: &str, b: &str) -> String {
+    let func = match op {
+        "+" | "+%" => "bvadd",
+        "-" | "-%" => "bvsub",
+        "*" | "*%" => "bvmul",
+        "&" => "bvand",
+        "|" => "bvor",
+        "^" => "bvxor",
+        "<<" => "bvshl",
+        ">>" => "bvlshr",
+        "==" => "=",
+        "!=" => "distinct",
+        "<" => "bvult",
+        ">" => "bvugt",
+        "<=" => "bvule",
+        ">=" => "bvuge",
+        _ => unreachable!("checked AID operator"),
+    };
+    format!("({func} {a} {b})")
+}
+fn valid(op: &str, x: &str, y: &str, w: u8) -> String {
+    match op {
+        "+" => format!("(bvuge (bvadd {x} {y}) {x})"),
+        "-" => format!("(bvuge {x} {y})"),
+        "*" => format!(
+            "(= ((_ extract {} {w}) (bvmul ((_ zero_extend {w}) {x}) ((_ zero_extend {w}) {y}))) {})",
+            2 * w - 1,
+            bv(0, w)
+        ),
+        "<<" | ">>" => format!("(bvult {y} {})", bv(w.into(), w)),
+        _ => "true".into(),
+    }
+}
+fn extract(x: &str, w: u8, offset: u64, length: u64) -> String {
+    format!(
+        "(bvand (bvlshr {x} {}) {})",
+        bv(offset, w),
+        bv(mask(length as u8), w)
+    )
+}
+fn insert(x: &str, v: &str, offset: u8, w: u8) -> String {
+    format!("(bvor {x} (bvshl {v} {}))", bv(offset.into(), w))
+}
+
+impl<'a, 's> Proof<'a, 's> {
+    fn define(&mut self, w: u8, text: String) -> String {
+        self.serial += 1;
+        let key = format!("v{}", self.serial);
+        writeln!(self.smt, "(define-fun {key} () {} {text})", sort(w)).unwrap();
+        key
+    }
+    fn variable(&mut self, key: String, ty: Type, display: String) -> String {
+        if !self.input.contains_key(&key) {
+            self.input.insert(key.clone(), display);
+            writeln!(self.smt, "(declare-const {key} {})", sort(ty.width)).unwrap();
+            if let Some(domain) = ty.domain {
+                let alternatives = self.program.domains[domain]
+                    .variants
+                    .values()
+                    .map(|&v| format!("(= {key} {})", bv(v, ty.width)))
+                    .collect::<Vec<_>>()
+                    .join(" ");
+                writeln!(self.smt, "(assert (or {alternatives}))").unwrap();
+            }
+        }
+        key
+    }
+    fn cell(&mut self, name: &'s str, idx: u64) -> String {
+        let (p, ty) = self.params[name];
+        let field = ty.element(&self.program.records, idx);
+        let label = if let Some(layout) = ty.record {
+            format!(
+                "{name}.{}",
+                self.program.records[layout].fields[idx as usize].name
+            )
+        } else {
+            format!("{name}[{idx}]")
+        };
+        self.variable(format!("m{p}_{idx}"), field, label)
+    }
+
+    fn program_value(&mut self, state: &State<'s>, id: Id) -> String {
+        let x = &self.program.exprs[id];
+        let w = self.widths[id];
+        let term = match &x.kind {
+            Expr::Name => return state.names[x.at.text].clone(),
+            Expr::Literal(v) | Expr::Constant(v, _) => return bv(*v, w),
+            Expr::Code(inner) => return self.program_value(state, *inner),
+            Expr::Member(k) => return self.cell(x.at.text, *k),
+            Expr::Acquire(name) => {
+                self.reads += 1;
+                return self.variable(
+                    format!("a{}", self.reads),
+                    plain(w),
+                    format!("acquire({})#{}", name.text, self.reads),
+                );
+            }
+            Expr::Index(index) => {
+                let sub = self.program_value(state, *index);
+                let mut value = bv(0, w);
+                for i in 0..self.params[x.at.text].1.count {
+                    let item = self.cell(x.at.text, i.into());
+                    value = format!(
+                        "(ite (= {sub} {}) {item} {value})",
+                        bv(i.into(), self.widths[*index])
+                    );
+                }
+                value
+            }
+            Expr::Bits {
+                base,
+                offset,
+                length,
+                ..
+            } => extract(&self.program_value(state, *base), w, *offset, *length),
+            Expr::Pack { values, .. } => {
+                let mut raw = bv(0, w);
+                for (field, v) in values {
+                    raw = insert(&raw, &self.program_value(state, *v), field.offset, w);
+                }
+                raw
+            }
+            Expr::Binary(l, r) => {
+                let a = self.program_value(state, *l);
+                let b = self.program_value(state, *r);
+                apply(x.at.text, &a, &b)
+            }
+            Expr::Not(_) | Expr::Outcome(_) => unreachable!("ghost instruction in executable code"),
+        };
+        self.define(w, term)
+    }
+
+    fn split(&mut self, mut state: State<'s>, cond: &str) -> (State<'s>, State<'s>) {
+        let mut other = state.clone();
+        other.on = self.define(1, format!("(and {} (not {cond}))", state.on));
+        state.on = self.define(1, format!("(and {} {cond})", state.on));
+        (state, other)
+    }
+
+    fn walk(&mut self, mut state: State<'s>, body: &Block<'s>) -> Option<State<'s>> {
+        for stmt in body {
+            match &stmt.kind {
+                Stmt::Let { name, value, .. } => {
+                    let v = self.program_value(&state, *value);
+                    state.names.insert(name.text, v);
+                }
+                Stmt::Stage { slot, index, value } => {
+                    let v = self.program_value(&state, *value);
+                    state.staged.insert((slot.text, *index), v);
+                }
+                Stmt::Checked {
+                    name,
+                    left,
+                    right,
+                    failure,
+                    ..
+                } => {
+                    let op = match stmt.at.text {
+                        "add_checked" => "+",
+                        "sub_checked" => "-",
+                        _ => "*",
+                    };
+                    let a = self.program_value(&state, *left);
+                    let b = self.program_value(&state, *right);
+                    let w = self.widths[*left];
+                    let good = self.define(1, valid(op, &a, &b, w));
+                    let (yes, no) = self.split(state, &good);
+                    self.walk(no, failure);
+                    state = yes;
+                    state
+                        .names
+                        .insert(name.text, self.define(w, apply(op, &a, &b)));
+                }
+                Stmt::Guard(test, failure) => {
+                    let cond = self.program_value(&state, *test);
+                    let (yes, no) = self.split(state, &cond);
+                    self.walk(no, failure);
+                    state = yes;
+                }
+                Stmt::If(test, yes, no) => {
+                    let cond = self.program_value(&state, *test);
+                    let (left, right) = self.split(state.clone(), &cond);
+                    let a = self.walk(left, yes);
+                    let b = self.walk(right, no);
+                    match (a, b) {
+                        (None, None) => return None,
+                        (Some(arm), None) | (None, Some(arm)) => {
+                            state.on = arm.on;
+                            state.staged = arm.staged;
+                        }
+                        (Some(a), Some(b)) => {
+                            state.on = self.define(1, format!("(or {} {})", a.on, b.on));
+                            for (key, v) in a.staged {
+                                let other = &b.staged[&key];
+                                let ty = self.params[key.0].1.element(&self.program.records, key.1);
+                                let merged = if v == *other {
+                                    v
+                                } else {
+                                    self.define(ty.width, format!("(ite {cond} {v} {other})"))
+                                };
+                                state.staged.insert(key, merged);
+                            }
+                        }
+                    }
+                }
+                Stmt::Return(id) | Stmt::Finish { result: id, .. } => {
+                    let result = self.program_value(&state, *id);
+                    let actions = match &stmt.kind {
+                        Stmt::Finish { actions, .. } => {
+                            actions.iter().map(|(op, r)| (op.text, r.text)).collect()
+                        }
+                        _ => vec![],
+                    };
+                    self.exits.push(Exit {
+                        at: stmt.at,
+                        path: state,
+                        result,
+                        actions,
+                    });
+                    return None;
+                }
+            }
+        }
+        Some(state)
+    }
+
+    fn outcome(&mut self, op: &str, name: &str) -> String {
+        let mut paths = Vec::new();
+        for exit in &self.exits {
+            if exit.actions.contains(&(op, name)) {
+                paths.push(exit.path.on.as_str());
+            }
+        }
+        let expr = if paths.is_empty() {
+            "false".to_string()
+        } else {
+            format!("(or {})", paths.join(" "))
+        };
+        self.define(1, expr)
+    }
+
+    fn access(&mut self, at: Token<'s>, idx: u64) -> Result<Symbol> {
+        let name = at.text;
+        let &(_, ty) = self
+            .params
+            .get(name)
+            .ok_or_else(|| at.error("E70", "unknown row"))?;
+        if !matches!(ty.kind, Kind::View | Kind::Receipt | Kind::Slot) {
+            return Err(at.error("E70", "expected an input or output row"));
+        }
+        if idx >= u64::from(ty.count) {
+            return Err(at.error("E24", "postcondition index outside row"));
+        }
+        let field = ty.element(&self.program.records, idx);
+        if ty.kind == Kind::Slot {
+            let mut raw = bv(0, field.width);
+            for exit in self.exits.iter().rev() {
+                if exit.actions.contains(&("publish", name)) {
+                    raw = format!(
+                        "(ite {} {} {raw})",
+                        exit.path.on,
+                        exit.path.staged[&(name, idx)]
+                    );
+                }
+            }
+            return Ok(Symbol {
+                raw: self.define(field.width, raw),
+                ty: field,
+                defined: self.outcome("publish", name),
+            });
+        }
+        if !self
+            .proc
+            .effects
+            .iter()
+            .any(|e| e.at.text == "read" && e.name.text == name)
+        {
+            return Err(at.error("E21", "missing read effect in postcondition"));
+        }
+        Ok(Symbol::new(self.cell(name, idx), field))
+    }
+
+    fn contract(&mut self, id: Id, expected: Option<Type>, depth: usize) -> Result<Symbol> {
+        let expr = &self.program.exprs[id];
+        let at = expr.at;
+        if depth >= MAX_DEPTH {
+            return Err(at.error("E90", "contract nesting limit exceeded"));
+        }
+        let next = depth + 1;
+        let value = match &expr.kind {
+            Expr::Name if at.text == "result" => Symbol::new(
+                "ret".into(),
+                Type::scalar(self.proc.result, self.proc.returns),
+            ),
+            Expr::Name => {
+                let &(p, ty) = self
+                    .params
+                    .get(at.text)
+                    .filter(|(_, ty)| ty.kind == Kind::Int)
+                    .ok_or_else(|| at.error("E70", "expected a scalar parameter or result"))?;
+                Symbol::new(format!("p{p}"), ty)
+            }
+            Expr::Literal(k) => {
+                let w = expected.map_or(64, |t| t.width);
+                if w == 1 || *k > mask(w) {
+                    return Err(at.error("E71", "postcondition literal out of range"));
+                }
+                Symbol::new(bv(*k, w), plain(w))
+            }
+            Expr::Constant(v, ty) => Symbol::new(bv(*v, ty.width), *ty),
+            Expr::Acquire(_) => {
+                return Err(at.error("E70", "acquire is unavailable in postconditions"));
+            }
+            Expr::Code(inner) => {
+                let mut x = self.contract(*inner, None, next)?;
+                if x.ty.domain.take().is_none() {
+                    return Err(at.error("E71", "expected nominal value"));
+                }
+                x
+            }
+            Expr::Outcome(operand) => {
+                let (op, kind) = match at.text {
+                    "published" => ("publish", Kind::Slot),
+                    "cancelled" => ("cancel", Kind::Slot),
+                    "consumed" => ("consume", Kind::Receipt),
+                    "retained" => ("retain", Kind::Receipt),
+                    _ => unreachable!(),
+                };
+                if !self
+                    .params
+                    .get(operand.text)
+                    .is_some_and(|(_, ty)| ty.kind == kind)
+                {
+                    return Err(operand.error("E70", "outcome applied to the wrong resource"));
+                }
+                Symbol::new(self.outcome(op, operand.text), bool_ty())
+            }
+            Expr::Member(idx) => self.access(at, *idx)?,
+            Expr::Index(index) => {
+                let sub = &self.program.exprs[*index];
+                let idx = match sub.kind {
+                    Expr::Literal(k) => k,
+                    Expr::Constant(k, ty) if ty.domain.is_none() => k,
+                    _ => return Err(sub.at.error("E70", "expected a constant record index")),
+                };
+                self.access(at, idx)?
+            }
+            Expr::Not(id) => {
+                let a = self.contract(*id, Some(bool_ty()), next)?;
+                Symbol {
+                    raw: format!("(not {})", a.raw),
+                    ..a
+                }
+            }
+            Expr::Bits {
+                base,
+                offset,
+                length,
+                width,
+            } => {
+                let a = self.contract(*base, width.map(plain).or(expected), next)?;
+                let w = a.ty.width;
+                if w == 1
+                    || a.ty.domain.is_some()
+                    || *length == 0
+                    || *offset >= u64::from(w)
+                    || *length > u64::from(w) - offset
+                {
+                    return Err(at.error("E71", "invalid postcondition bit range"));
+                }
+                Symbol {
+                    raw: extract(&a.raw, w, *offset, *length),
+                    ..a
+                }
+            }
+            Expr::Pack { width, values } => {
+                let mut ret = Symbol::new(bv(0, *width), plain(*width));
+                for (field, arg) in values {
+                    let a = self.contract(*arg, Some(plain(*width)), next)?;
+                    ret.raw = insert(&ret.raw, &a.raw, field.offset, *width);
+                    ret.defined = format!(
+                        "(and {} {} (bvule {} {}))",
+                        ret.defined,
+                        a.defined,
+                        a.raw,
+                        bv(mask(field.length), *width)
+                    );
+                }
+                ret
+            }
+            Expr::Binary(x, y) if matches!(at.text, "&&" | "||" | "=>") => {
+                let a = self.contract(*x, Some(bool_ty()), next)?;
+                let b = self.contract(*y, Some(bool_ty()), next)?;
+                let (op, when) = match at.text {
+                    "&&" => ("and", a.raw.clone()),
+                    "||" => ("or", format!("(not {})", a.raw)),
+                    _ => ("=>", a.raw.clone()),
+                };
+                let formula = format!("({op} {} {})", a.raw, b.raw);
+                Symbol {
+                    raw: self.define(1, formula),
+                    ty: bool_ty(),
+                    defined: format!("(and {} (=> {when} {}))", a.defined, b.defined),
+                }
+            }
+            Expr::Binary(x, y) => {
+                let comparison = matches!(at.text, "==" | "!=" | "<" | ">" | "<=" | ">=");
+                let context = if comparison { None } else { expected };
+                let (a, b) = if context.is_none()
+                    && matches!(self.program.exprs[*x].kind, Expr::Literal(_))
+                {
+                    let b = self.contract(*y, None, next)?;
+                    (self.contract(*x, Some(b.ty), next)?, b)
+                } else {
+                    let a = self.contract(*x, context, next)?;
+                    let b = self.contract(*y, Some(a.ty), next)?;
+                    (a, b)
+                };
+                if a.ty.width == 1 || (a.ty.domain.is_some() && !matches!(at.text, "==" | "!=")) {
+                    return Err(at.error("E71", "expected integer operands or nominal equality"));
+                }
+                let width = if comparison { 1 } else { a.ty.width };
+                let formula = apply(at.text, &a.raw, &b.raw);
+                let safe = valid(at.text, &a.raw, &b.raw, a.ty.width);
+                Symbol {
+                    raw: self.define(width, formula),
+                    ty: plain(width),
+                    defined: format!("(and {} {} {safe})", a.defined, b.defined),
+                }
+            }
+        };
+        if let Some(ty) = expected
+            && (value.ty.width != ty.width || value.ty.domain != ty.domain)
+        {
+            return Err(at.error("E71", "postcondition operand type mismatch"));
+        }
+        Ok(value)
+    }
+
+    fn build(program: &'a Program<'s>, proc: &'a Procedure<'s>, widths: &'a [u8]) -> Result<Self> {
+        let mut proof = Self {
+            program,
+            proc,
+            widths,
+            params: BTreeMap::new(),
+            input: BTreeMap::new(),
+            exits: Vec::new(),
+            serial: 0,
+            reads: 0,
+            smt: "(set-logic QF_BV)\n(set-option :timeout 5000)\n".into(),
+        };
+        let mut state = State {
+            on: "true".into(),
+            ..State::default()
+        };
+        for (i, (token, ty)) in proc.params.iter().enumerate() {
+            proof.params.insert(token.text, (i, *ty));
+            if ty.kind == Kind::Int {
+                let term = proof.variable(format!("p{i}"), *ty, token.text.to_owned());
+                state.names.insert(token.text, term);
+            }
+        }
+        if proof.walk(state, &proc.body).is_some() || proof.exits.is_empty() {
+            return Err(proc.name.error("E74", "incomplete symbolic execution"));
+        }
+        // The sum of exit indicators must be one on every input. Accumulate
+        // with Boolean definitions so that no fixed-width counter can wrap.
+        let mut some = "false".to_string();
+        let mut overlap = "false".to_string();
+        for i in 0..proof.exits.len() {
+            let path = proof.exits[i].path.on.clone();
+            overlap = proof.define(1, format!("(or {overlap} (and {path} {some}))"));
+            some = proof.define(1, format!("(or {path} {some})"));
+        }
+        writeln!(proof.smt,"(define-fun coverage () (_ BitVec 32) (ite (and {some} (not {overlap})) #x00000001 #x00000000))").unwrap();
+        let mut ret = bv(0, proc.result);
+        let mut site = bv(0, 32);
+        for (i, exit) in proof.exits.iter().enumerate().rev() {
+            ret = format!("(ite {} {} {ret})", exit.path.on, exit.result);
+            site = format!("(ite {} {} {site})", exit.path.on, bv(i as u64, 32));
+        }
+        writeln!(proof.smt, "(define-fun ret () {} {ret})", sort(proc.result)).unwrap();
+        writeln!(proof.smt, "(define-fun site () (_ BitVec 32) {site})").unwrap();
+        for (i, id) in proc.ensures.iter().enumerate() {
+            let cond = proof.contract(*id, None, 0)?;
+            if cond.ty.width != 1 {
+                return Err(program.exprs[*id]
+                    .at
+                    .error("E71", "postcondition must have type bool"));
+            }
+            writeln!(
+                proof.smt,
+                "(define-fun d{i} () (_ BitVec 32) (ite {} #x00000001 #x00000000))",
+                cond.defined
+            )
+            .unwrap();
+            writeln!(proof.smt, "(define-fun claim{i} () Bool (and (= coverage #x00000001) (= d{i} #x00000001) {}))",cond.raw).unwrap();
+        }
+        Ok(proof)
+    }
+}
+
+pub fn verify(program: &Program<'_>, proc: &Procedure<'_>, widths: &[u8]) -> Result<()> {
+    if proc.ensures.is_empty() {
+        return Ok(());
+    }
+    let proof = Proof::build(program, proc, widths)?;
+    let names: Vec<_> = proof
+        .input
+        .keys()
+        .cloned()
+        .chain(["ret".into(), "site".into(), "coverage".into()])
+        .chain((0..proc.ensures.len()).map(|i| format!("d{i}")))
+        .collect();
+    let result = solver::solve(&proof.smt, proc.ensures.len(), &names)
+        .map_err(|why| program.exprs[proc.ensures[0]].at.error("E74", why))?;
+    if let Some((index, model)) = result {
+        let at = program.exprs[proc.ensures[index]].at;
+        if model["coverage"] != 1 {
+            return Err(at.error("E74", "expected exactly one reachable exit per input"));
+        }
+        let Some(exit) = proof.exits.get(model["site"] as usize) else {
+            return Err(at.error("E74", "invalid exit in counterexample"));
+        };
+        let cause = match model[&format!("d{index}")] {
+            0 => "undefined",
+            1 => "false",
+            _ => return Err(at.error("E74", "invalid definedness flag")),
+        };
+        let inputs: BTreeMap<_, _> = proof
+            .input
+            .iter()
+            .map(|(key, name)| (name.clone(), model[key].to_string()))
+            .collect();
+        let detail = if inputs.is_empty() {
+            "no inputs".to_string()
+        } else {
+            inputs
+                .iter()
+                .map(|(k, v)| format!("{k}={v}"))
+                .collect::<Vec<_>>()
+                .join(", ")
+        };
+        let ret = model["ret"];
+        let label = proc
+            .returns
+            .and_then(|id| {
+                let domain = &program.domains[id];
+                domain.variants.iter().find_map(|(name, &value)| {
+                    (value == ret).then(|| format!("{}.{name}", domain.name))
+                })
+            })
+            .unwrap_or_else(|| ret.to_string());
+        let mut error = at
+            .error(
+                "E72",
+                format!(
+                    "postcondition {} is {cause} for a reachable input",
+                    index + 1
+                ),
+            )
+            .note(exit.at, format!("exit with result {label}"))
+            .note(proc.name, format!("counterexample: {detail}"));
+        error.counterexample = Some(crate::Counterexample {
+            condition: index + 1,
+            cause,
+            inputs,
+            result: ret.to_string(),
+            exit_line: exit.at.line,
+            actions: exit
+                .actions
+                .iter()
+                .map(|(op, n)| (op.to_string(), n.to_string()))
+                .collect(),
+        });
+        return Err(error);
+    }
+    Ok(())
+}
+
+pub fn smt2(program: &Program<'_>, proc: &Procedure<'_>, widths: &[u8]) -> Result<String> {
+    let proof = Proof::build(program, proc, widths)?;
+    Ok(solver::queries(&proof.smt, proc.ensures.len()))
+}

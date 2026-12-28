@@ -26,6 +26,10 @@ def extra_cases():
     from verification.fusion import specimen
     # Keep the grammar comparison separate from the procedure/slot oracles.
     for path in sorted((ROOT / 'examples').rglob('*.aid')):
+        # This corpus also runs in --portable, without a solver. The full
+        # profile compares proof obligations in verification/postconditions.py.
+        if path.parent.name == 'contracts':
+            continue
         source = path.read_text(encoding='utf-8')
         lines = source.splitlines(keepends=True)
         for tok in lex(source):

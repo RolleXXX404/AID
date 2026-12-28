@@ -34,6 +34,13 @@ def metadata(args):
         except (RuntimeError, OSError):
             tools['LLVM'] = 'недоступна'
         commands += ['cc', 'nm', 'node']
+        try:
+            from verification.proof import z3_api
+            tools['libz3'] = z3_api().Z3_get_full_version().decode('ascii')
+        except (AttributeError, OSError):
+            tools['libz3'] = 'недоступна'
+        if args.rust and shutil.which('z3'):
+            commands.append('z3')
     if args.rust or args.aid_core:
         commands += ['rustc', 'cargo']
     if args.cross:
@@ -93,6 +100,14 @@ def render(log, args, start, duration, status, environment):
         lines.append(f'- Запущено модульных тестов Python — {cases[0]}.')
     if cargo:
         lines.append(f'- Пройдено тестов Cargo — {cargo}.')
+    contracts = re.search(r'^PASS contract corpus: (\d+) programs, (\d+) accepted, '
+                          r'(\d+) clauses proved, (\d+) false, (\d+) undefined, (\d+) static errors$',
+                          log, re.M)
+    if contracts:
+        total, accepted, proved, false, undefined, static = contracts.groups()
+        lines.append(f'- В корпусе постусловий принято {accepted} из {total} программ. '
+                     f'Доказано условий — {proved}. Найдено ложных условий — {false}, '
+                     f'неопределённых выражений — {undefined}, статических ошибок — {static}.')
     for mode, total, accepted, rejected in frontends:
         lines.append(f'- Сравнение Rust {mode} с Python на {total} случаях. '
                      f'Совпало {accepted} результатов IR и {rejected} отказов с координатами.')

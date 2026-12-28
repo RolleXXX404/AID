@@ -64,6 +64,18 @@ def check_guides():
     else:
         raise ValueError('incomplete README confirmation accepted')
     print('PASS README example: consume, retain, E38 and SVG assets')
+    clamp, = snippets('postconditions.md', 'aid')
+    require(clamp == (ROOT / 'examples/contracts/bounds.aid').read_text(encoding='ascii'),
+            'postcondition example drift')
+    require(run(compile_source(clamp), 'clamp', [4097])['result']==4096,
+            'wrong clamp example result')
+    forward, = snippets('multiple.md','aid')
+    require(forward in (ROOT / 'examples/protocol/forward.aid').read_text(encoding='ascii'),
+            'ordered resource example drift')
+    record, = snippets('records.md','aid')
+    require(record in (ROOT / 'examples/protocol/dispatch.aid').read_text(encoding='ascii'),
+            'record declarations drift')
+    print('PASS protocol guide: clamp proof, forward order and dispatch declarations')
     wire, pair = snippets('wire.md', 'aid')
     require(wire in (ROOT / 'examples/wire/msg_info.aid').read_text(encoding='utf-8'),
             'wire schema drift')

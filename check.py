@@ -364,7 +364,9 @@ class Checker:
             success = self.effects[effect, name]
             if op == effect:
                 if result.lo != success or result.hi != success:
-                    env.fail(command, 'E31', f'{effect} requires {success}, got {result.interval}', result)
+                    required = self.p.returns.label(success) if self.p.returns else str(success)
+                    env.fail(command, 'E31', f'{effect} requires {required}, got {result.interval}', result,
+                             notes=[Note(self.linear[name], f'{name} declared here')])
                 present = env.pending if op == 'publish' else env.observed
                 missing = [ty.field(i) for i in range(ty.size) if (name, i) not in present]
                 if missing:
@@ -374,8 +376,10 @@ class Checker:
                         env.fail(command, 'E32', f'uninitialized fields {missing}', notes=notes)
                     env.fail(command, 'E38', f'receipt fields not read on every live path {missing}', notes=notes)
             elif result.lo <= success <= result.hi:
+                required = self.p.returns.label(success) if self.p.returns else str(success)
                 env.fail(command, 'E33', f'{op} range {result.interval} includes '
-                         f'{effect} code {success}', result)
+                         f'{effect} code {required}', result,
+                         notes=[Note(self.linear[name], f'{name} declared here')])
         if st.op == 'finish':
             self.terminate(Finish(st.t, 'finish', result.ref, None,
                                   tuple((op.s, endpoint.s) for op, endpoint in actions)))
@@ -392,11 +396,14 @@ class Checker:
         if left.pending.keys() != right.pending.keys():
             yes = sorted(left.pending.keys() - right.pending.keys())
             no = sorted(right.pending.keys() - left.pending.keys())
-            notes = [Note(path.pending[key][0], f'{key[0]}[{key[1]}] staged on only one path')
+            def label(name, i):
+                ty = self.resources[name]
+                return f'{name}.{ty.field(i)}' if ty.record else f'{name}[{i}]'
+            notes = [Note(path.pending[key][0], f'{label(*key)} staged on only one path')
                      for path, keys in ((left, yes), (right, no)) for key in keys]
             slot = (yes or no)[0][0]
             def indices(keys):
-                return [i for name, i in keys if name == slot]
+                return [self.resources[name].field(i) for name, i in keys if name == slot]
             base.fail(token, 'E37', f'incompatible staged fields for {slot} at join, '
                       f'only in true branch {indices(yes)}, only in false branch {indices(no)}', notes=notes)
         result = base.fork()

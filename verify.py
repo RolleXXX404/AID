@@ -68,6 +68,7 @@ def main(args):
         if args.portable:
             print('\nPASS: portable checks')
             return
+        step('verification/postconditions.py', *frontend, timeout=600)
         step('verification/proof.py', str(fresh))
         step('verification/contracts.py', *frontend)
         step('verification/fusion.py', *frontend)

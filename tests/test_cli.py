@@ -147,3 +147,52 @@ class CliTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0)
         self.assertEqual(result.stderr, '')
         self.assertEqual(json.loads(result.stdout)['result'], 256)
+
+
+class ProtocolDiagnosticTests(unittest.TestCase):
+    def diagnose(self, source, code):
+        with self.assertRaises(AidError) as err:
+            compile_source(source)
+        item = json.loads(diagnostic('файл"1.aid', source, err.exception, 'json'))
+        self.assertEqual(item['code'],code)
+        self.assertTrue(item['help'])
+        return item
+
+    def test_exact_spelling_span_and_unique_edit(self):
+        template = 'record X{count:u32;}\nproc f(v:X)->u32 uses[read(v)]{\n\treturn v.NAME;\n}'
+        for name in ('Count','coutn','countt','coun','cout'):
+            with self.subTest(name=name):
+                err = self.diagnose(template.replace('NAME',name),'E51')
+                self.assertEqual((err['line'],err['column'],err['end_column']),(3,11,11+len(name)))
+                self.assertEqual(err['replacement'],'count')
+                self.assertEqual(err['notes'][0]['line'],1)
+        for src in (template.replace('NAME','missing'), template.replace('count:u32;', 'count:u32;counts:u32;').replace('NAME','countx')):
+            self.assertNotIn('replacement',self.diagnose(src,'E51'))
+
+    def test_variants_and_nominal_type_notes(self):
+        header = 'error S:u32{Good=0;Bad=1;}\nenum X:u32{A=0;}\nproc f()->S uses[]{return '
+        self.assertEqual(self.diagnose(header+'S.Godo;}','E52')['replacement'],'Good')
+        wrong = self.diagnose(header+'X.A;}','E55')
+        self.assertTrue({1,2} <= {x['line'] for x in wrong['notes']})
+        self.assertIn('expected S, got X',wrong['message'])
+
+    def test_named_fields_and_order_positions(self):
+        code = (ROOT / 'examples/protocol/dispatch.aid').read_text(encoding='ascii')
+        err = self.diagnose(code.replace('stage dst.flags = FLAG;',''),'E37')
+        self.assertIn('flags',err['message'])
+        self.assertTrue(any('dst.flags' in n['message'] for n in err['notes']))
+        err = self.diagnose(code.replace('src.value','src.tag'),'E38')
+        self.assertIn('value',err['message'])
+        err = self.diagnose(code.replace('publish dst, consume src','consume src, publish dst'),'E61')
+        self.assertEqual([x['message'] for x in err['notes'][-2:]],['position 1: dst','position 2: src'])
+        err = self.diagnose(code.replace('-> Status.Ok;', '-> Status.Overflow;'),'E31')
+        self.assertIn('Status.Ok',err['message'])
+
+    def test_help_catalog_and_public_command(self):
+        import re
+        from diagnostics import HELP
+        files = [*ROOT.glob('*.py'), *(ROOT/'rust').rglob('*.rs')]
+        used = {c for path in files for c in re.findall(r"""['"](E\d\d)['"]""",path.read_text(encoding='utf-8'))}
+        self.assertEqual(set(HELP),used)
+        self.assertEqual(invoke('explain','E72').stdout,'E72 '+HELP['E72']+'\n')
+        self.assertEqual(invoke('explain','E99').returncode,2)

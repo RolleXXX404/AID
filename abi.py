@@ -144,13 +144,16 @@ def describe(module):
             procedures[-1]['group_atomic'] = False
         if proc.returns:
             procedures[-1]['result']['domain'] = proc.returns.name.s
+        if proc.ensures:
+            from postcheck import render_clause
+            procedures[-1]['ensures'] = [render_clause(x, proc) for x in proc.ensures]
     wires = [dict(name=w.name.s, width=w.width,
                   fields=[dict(name=f.name.s, start=f.start, end=f.end, reserved=f.name.s == '_')
                           for f in w.fields])
              for w in module.wires.values()]
     data = dict(format='aid.module', version=FORMAT_VERSION, target=target_info(target),
                 supported_targets=supported, procedures=procedures, wires=wires)
-    if module.constants or module.domains or module.records or any(p.order for p in module.procs.values()):
+    if module.constants or module.domains or module.records or any(p.order or p.ensures for p in module.procs.values()):
         data['version'] = 2
     if module.constants:
         data['constants'] = [dict(name=c.name.s, type=c.domain.name.s if c.domain else f'u{c.width}',
@@ -180,12 +183,20 @@ try gen _'''.split())
 
 
 def annotations(proc):
+    if proc.ensures:
+        from postcheck import render_clause
+        for clause in proc.ensures:
+            yield 'ensures ' + render_clause(clause, proc)
     if proc.order:
         yield 'disjoint endpoints, ordered releases (not group-atomic): ' + ', '.join(n.s for n in proc.order)
     for name, ty in proc.params:
         if ty.record:
             rec = ty.record
             yield f'{name.s}: {ty.kind} of {rec.name.s}, {rec.size} bytes, alignment {rec.alignment}'
+            if ty.kind != 'slot':
+                for member in rec.fields:
+                    if member.domain:
+                        yield f'{name.s}.{member.name.s} must be a declared {member.domain.name.s} code'
         if ty.domain:
             yield f'{name.s} must be a declared {ty.domain.name.s} code'
         if ty.record and ty.kind == 'view':
@@ -239,6 +250,9 @@ def c_types(module):
         for token, value in d.variants:
             key = unique(f'{ty}_{token.s}')
             yield f'#define {key} (({ty})UINT{d.width}_C({value}))'
+        fn = unique(f'Aid_valid_{d.name.s}')
+        allowed = ' || '.join(f'value == {ty}_{t.s}' for t,_ in d.variants)
+        yield f'static inline int {fn}({ty} value) {{ return {allowed}; }}'
     for c in module.constants.values():
         key = unique(f'Aid_const_{c.name.s}')
         yield f'#define {key} UINT{c.width}_C({c.value})'
@@ -295,10 +309,17 @@ def rust_declarations(module):
         lines += ['#[allow(non_camel_case_types)]', '#[repr(transparent)]',
                   '#[derive(Clone, Copy, PartialEq, Eq, Debug)]',
                   f'pub struct {name}(pub u{d.width});',
-                  '#[allow(non_upper_case_globals)]', f'impl {name} {{']
-        for key, (_, value) in zip(field_names([t for t, _ in d.variants], RUST_RESERVED),
+                  '#[allow(non_upper_case_globals, dead_code)]', f'impl {name} {{']
+        reserved = RUST_RESERVED | {'is_valid', 'from_code'}
+        for key, (_, value) in zip(field_names([t for t, _ in d.variants], reserved),
                                    d.variants, strict=True):
             lines.append(f'    pub const {key}: Self = Self({value});')
+        patterns = ' | '.join(str(v) for _,v in d.variants)
+        lines += [f'    pub const fn is_valid(self) -> bool {{ matches!(self.0, {patterns}) }}',
+                  f'    pub const fn from_code(value: u{d.width}) -> ::core::option::Option<Self> {{',
+                  '        if Self(value).is_valid() { ::core::option::Option::Some(Self(value)) }',
+                  '        else { ::core::option::Option::None }',
+                  '    }']
         lines.append('}')
     for c in module.constants.values():
         ty = 'Aid_' + c.domain.name.s if c.domain else f'u{c.width}'

@@ -1,0 +1,5 @@
+const LIMIT: u32 = 4096;
+proc clamp(x: u32) -> u32 uses []
+    ensures [result <= LIMIT, x <= LIMIT => result == x, x > LIMIT => result == LIMIT] {
+    if x > LIMIT { return LIMIT; } else { return x; }
+}

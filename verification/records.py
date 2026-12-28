@@ -23,8 +23,9 @@ HERE = ROOT / 'verification'
 
 def compile_records(work, target, level, *, rust):
     inputs = []
-    for stem in ('dispatch', 'forward'):
-        src = (ROOT / 'examples/protocol' / f'{stem}.aid').read_text(encoding='utf-8')
+    for folder, stem in (('protocol','dispatch'), ('protocol','forward'),
+                         ('contracts','relay'), ('contracts','bounds')):
+        src = (ROOT / 'examples' / folder / f'{stem}.aid').read_text(encoding='utf-8')
         module = compile_source(src, target)
         obj = work / f'{stem}.o'
         obj.write_bytes(emit(checked_ir(src, module, rust), target, 'obj', level))
@@ -49,7 +50,7 @@ def main():
                             *include_headers(objects), HERE/'protocol_records.c', *objects,
                             '-o',exe], cwd=work, check=True, timeout=30)
             subprocess.run([exe], check=True, timeout=15)
-            print(f'PASS C11 {target} O{level}: 196 typed dispatch and two forward paths', flush=True)
+            print(f'PASS C11 {target} O{level}: 196 dispatch, 2 forward, 98 relay, 6 clamp', flush=True)
             if args.rust:
                 shutil.copyfile(HERE / 'core/records.rs', work/'client.rs')
                 link = [f'-Clink-arg={obj}' for obj in objects]

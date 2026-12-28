@@ -125,6 +125,17 @@ class TypeTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             run(m,'dispatch',[dict(SOURCE,row=dict(tag=7)),DEST,7,16])
 
+    def test_empty_or_malformed_domains_do_not_enter_graph_proofs(self):
+        m = compile_source(DISPATCH)
+        proc = m.procs['dispatch']
+        tag, ty = proc.params[-1]
+        member = ty.domain.variants[0]
+        for rows in ((), (member,member), ((member[0],1 << ty.width),)):
+            domain = replace(ty.domain, variants=rows)
+            params = [*proc.params[:-1], (tag, replace(ty, domain=domain))]
+            with self.assertRaisesRegex(InvalidGraph, 'domain'):
+                verify_graph(replace(proc,params=params),m.graphs['dispatch'],m.target)
+
     def test_named_view_and_bad_field(self):
         code='record Pair{a:u64;b:u32;}proc f(v:view<Pair>)->u32 uses[read(v)]{return v.b;}'
         for data in (code, code.replace('view<Pair>', 'Pair')):

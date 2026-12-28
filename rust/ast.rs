@@ -41,6 +41,7 @@ impl Type {
 }
 
 pub struct Domain<'s> {
+    pub at: Token<'s>,
     pub name: &'s str,
     pub width: u8,
     pub variants: BTreeMap<&'s str, u64>,
@@ -53,6 +54,7 @@ pub struct Member<'s> {
 }
 
 pub struct Record<'s> {
+    pub at: Token<'s>,
     pub fields: Vec<Member<'s>>,
     pub alignment: u8,
     pub padding: Vec<usize>,
@@ -78,6 +80,8 @@ pub enum Expr<'s> {
     Constant(u64, Type),
     Code(Id),
     Member(u64),
+    Outcome(Token<'s>),
+    Not(Id),
     Name,
     Acquire(Token<'s>),
     Index(Id),
@@ -137,6 +141,7 @@ pub struct Procedure<'s> {
     pub params: Vec<(Token<'s>, Type)>,
     pub result: u8,
     pub returns: Option<usize>,
+    pub ensures: Vec<Id>,
     pub effects: Vec<Effect<'s>>,
     pub order: Option<Vec<Token<'s>>>,
     pub body: Block<'s>,
