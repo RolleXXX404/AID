@@ -69,6 +69,7 @@ def _library():
     bind("ContextDispose", None, ptr)
     bind("CreateMemoryBufferWithMemoryRangeCopy", ptr, text, size, text)
     bind("ParseIRInContext", num, ptr, ptr, out, out)
+    bind("CloneModule", ptr, ptr)
     bind("DisposeModule", None, ptr)
     bind("DisposeMessage", None, ptr)
     bind("GetTargetFromTriple", num, text, out, out)
@@ -129,11 +130,20 @@ def _reject_wasm_atomics(lib, module):
 
 def emit(ir: str, target: str, kind: str = "asm", opt: int = 2, *, pic: bool = False) -> bytes:
     """Parse IR, configure the target, verify and optionally optimize, then emit."""
+    return _outputs(ir, target, (kind,), opt, pic)[kind]
+
+
+def emit_bundle(ir: str, target: str, opt: int = 2, *, pic: bool = False) -> dict[str, bytes]:
+    """Produce all three views of one verified, optimized module."""
+    return _outputs(ir, target, ("ir", "asm", "obj"), opt, pic)
+
+
+def _outputs(ir, target, kinds, opt, pic):
     if not isinstance(ir, str) or not ir.strip() or "\0" in ir:
         raise ValueError("Expected non-empty textual IR without NUL characters")
     if not isinstance(target, str) or target not in TARGETS:
         raise ValueError(f"Unknown target {target!r}. Expected {', '.join(TARGETS)}")
-    if kind not in ("ir", "asm", "obj"):
+    if any(kind not in ("ir", "asm", "obj") for kind in kinds):
         raise ValueError("Output kind must be ir, asm or obj")
     if type(opt) is not int or opt not in range(4):
         raise ValueError("Optimization level must be an integer from 0 to 3")
@@ -183,11 +193,11 @@ def emit(ir: str, target: str, kind: str = "asm", opt: int = 2, *, pic: bool = F
         cleanup.callback(lib.LLVMDisposeTargetData, layout)
         lib.LLVMSetModuleDataLayout(mod, layout)
 
-        def verify():
+        def verify(module):
             # LLVMReturnStatusAction = 2; never request abort-on-error.
-            check(lib.LLVMVerifyModule(mod, 2, C.byref(error)), error, "verification")
+            check(lib.LLVMVerifyModule(module, 2, C.byref(error)), error, "verification")
 
-        verify()
+        verify(mod)
         if target == "wasm32":
             _reject_wasm_atomics(lib, mod)
         if opt:
@@ -199,22 +209,35 @@ def emit(ir: str, target: str, kind: str = "asm", opt: int = 2, *, pic: bool = F
                 msg = lib.LLVMGetErrorMessage(issue)
                 cleanup.callback(lib.LLVMDisposeErrorMessage, msg)
                 raise RuntimeError("LLVM pass failure: " + C.string_at(msg).decode("utf-8", "replace"))
-            verify()
+            verify(mod)
 
-        if kind == "ir":
+        results = {}
+        if "ir" in kinds:
             content = lib.LLVMPrintModuleToString(mod)
             cleanup.callback(lib.LLVMDisposeMessage, content)
-            return C.string_at(content)
+            results["ir"] = C.string_at(content)
 
-        output = C.c_void_p()
-        failed = lib.LLVMTargetMachineEmitToMemoryBuffer(
-            tm, mod, int(kind == "obj"), C.byref(error), C.byref(output))
-        if output.value:
-            cleanup.callback(lib.LLVMDisposeMemoryBuffer, output)
-        check(failed, error, "code generation")
-        if not output.value:
-            raise RuntimeError("LLVM failed to return an output buffer")
-        return C.string_at(lib.LLVMGetBufferStart(output), lib.LLVMGetBufferSize(output))
+        # LLVM code generation may mutate its input. Earlier machine emitters
+        # operate on a verified clone. The last one can take the original.
+        machine = [k for k in kinds if k != "ir"]
+        for i, kind in enumerate(machine):
+            unit = mod
+            if i + 1 < len(machine):
+                unit = lib.LLVMCloneModule(mod)
+                if not unit:
+                    raise RuntimeError("LLVM failed to clone the prepared module")
+                cleanup.callback(lib.LLVMDisposeModule, unit)
+                verify(unit)
+            output, error = C.c_void_p(), C.c_void_p()
+            failed = lib.LLVMTargetMachineEmitToMemoryBuffer(
+                tm, unit, int(kind == "obj"), C.byref(error), C.byref(output))
+            if output.value:
+                cleanup.callback(lib.LLVMDisposeMemoryBuffer, output)
+            check(failed, error, "code generation")
+            if not output.value:
+                raise RuntimeError("LLVM failed to return an output buffer")
+            results[kind] = C.string_at(lib.LLVMGetBufferStart(output), lib.LLVMGetBufferSize(output))
+        return results
 
 
 def version() -> str:

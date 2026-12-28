@@ -15,8 +15,8 @@ from syntax import AidError
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action', choices=('check', 'run', 'flow', 'abi', 'raw', 'ir', 'asm', 'obj', 'build'))
-    parser.add_argument('source', type=Path)
+    parser.add_argument('action', choices=('check', 'run', 'flow', 'abi', 'raw', 'ir', 'asm', 'obj', 'build', 'batch'))
+    parser.add_argument('source', type=Path, help='AID source, or a JSONL file / - for batch')
     parser.add_argument('--target', choices=TARGETS, default='aarch64')
     parser.add_argument('-O', type=int, choices=range(4), default=2)
     parser.add_argument('-o', '--out', type=Path, help='output file or a new directory for build')
@@ -29,8 +29,19 @@ def main():
     args = parser.parse_args()
     if args.format and args.action != 'abi':
         parser.error('--format requires abi')
-    if args.closed and (args.action not in ('obj', 'build') or args.target == 'wasm32'):
-        parser.error('--closed requires obj or build and a native target')
+    if args.closed and (args.action not in ('obj', 'build', 'batch') or args.target == 'wasm32'):
+        parser.error('--closed requires obj, build or batch and a native target')
+    if args.action == 'batch':
+        if args.out or args.proc or args.args != '[]':
+            parser.error('batch uses standard output and takes no procedure arguments')
+        from incremental import batch
+        try:
+            if args.source == Path('-'):
+                sys.exit(batch(sys.stdin.buffer, sys.stdout, args.target, args.O, args.closed))
+            with args.source.open('rb') as lines:
+                sys.exit(batch(lines, sys.stdout, args.target, args.O, args.closed))
+        except (OSError, RuntimeError, ValueError) as exc:
+            sys.exit(f'{args.source}: {exc}')
     if args.action == 'build' and not args.out:
         parser.error('build requires -o NEW_DIRECTORY')
     if args.action == 'obj' and not args.out:

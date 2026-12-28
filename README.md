@@ -50,7 +50,7 @@ python3 -B aidc.py run examples/completion.aid --proc accept_cqe \
 | Область | Что изучить |
 | --- | --- |
 | Протоколы | [Поля wire](docs/wire.md) · [Слоты и публикация](docs/queue.md) · [Подтверждение receipt](docs/receipts.md) |
-| Компилятор | [Граф и диагностика](docs/compiler.md) · [Слияние ветвей](docs/joins.md) · [Фронтенд Rust](docs/rust.md) |
+| Компилятор | [Граф и диагностика](docs/compiler.md) · [Слияние ветвей](docs/joins.md) · [Фронтенд Rust](docs/rust.md) · [Оптимизация](docs/performance.md) |
 | Машинный код | [LLVM и целевые архитектуры](docs/backend.md) · [ABI C11 и Rust](docs/abi.md) · [Листинги](verification/asm/) |
 | Проверки | [Контракты Z3](verification/proof.md) · [Нативное исполнение](verification/native.md) · [Сравнение с Rust](verification/size.md) |
 

@@ -10,7 +10,7 @@ import subprocess
 from tempfile import TemporaryDirectory
 
 from abi import CNameError, interface, target_info
-from aidllvm import emit, version
+from aidllvm import emit_bundle, version
 from audit import imports
 from flow import render
 from objectinfo import inspect_elf, inspect_wasm
@@ -40,15 +40,16 @@ def generate(module, source: bytes, opt: int, require_closed: bool):
     if require_closed and target == 'wasm32':
         raise ValueError('--closed requires an ELF target')
     ir = module.ir
-    obj = emit(ir, target, 'obj', opt)
+    products = emit_bundle(ir, target, opt)
+    obj = products['obj']
     flows = [render(p, module.graphs[name]) for name, p in module.procs.items()]
     files = {
         'source.aid': source,
         'abi.json': interface(module).encode(),
         'flow.txt': ('\n\n'.join(flows) + '\n').encode(),
         'raw.ll': ir.encode(),
-        'target.ll': emit(ir, target, 'ir', opt),
-        'module.s': emit(ir, target, 'asm', opt),
+        'target.ll': products['ir'],
+        'module.s': products['asm'],
         'module.o': obj,
     }
     tools = dict(python=platform.python_version(), llvm=version())
