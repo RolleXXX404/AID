@@ -30,11 +30,12 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--aid-core', type=Path, help='also compare against a local aid-core Git checkout')
     parser.add_argument('--qemu', action='store_true', help='also boot the AArch64 EL0 probe in AID Core')
+    parser.add_argument('--uefi', action='store_true', help='also boot A2 with EDK2, ACPI and 16 KiB pages')
     parser.add_argument('--rust', action='store_true', help='compare front ends and execute Rust-generated IR')
     parser.add_argument('--cross', action='store_true', help='also run ELF tests with QEMU user-mode')
     args = parser.parse_args()
-    if args.qemu and not args.aid_core:
-        parser.error('--qemu requires --aid-core PATH')
+    if (args.qemu or args.uefi) and not args.aid_core:
+        parser.error('--qemu and --uefi require --aid-core PATH')
     print(platform.system(), platform.machine(), 'Python', platform.python_version(), flush=True)
     with TemporaryDirectory() as work:
         fresh = Path(work) / 'ipc.ll'
@@ -58,6 +59,8 @@ if __name__ == '__main__':
             step('verification/cross.py', *frontend, timeout=600)
         if args.aid_core is not None:
             options = ['--qemu'] if args.qemu else []
+            if args.uefi:
+                options.append('--uefi')
             step('verification/aid_core.py', str(args.aid_core.resolve()), *options, *frontend,
-                 timeout=None if args.qemu else 600)
+                 timeout=None if options else 600)
     print('\nPASS: complete experiment')

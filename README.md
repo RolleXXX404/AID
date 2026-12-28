@@ -116,3 +116,9 @@ python3 -B verify.py --aid-core ../aid-core
 ```bash
 python3 -B verify.py --aid-core ../aid-core --qemu
 ```
+
+Флаг `--uefi` включает [дополнительную загрузку через EDK2 и ACPI](docs/aid-core.md#дополнительный-профиль-uefi-и-acpi) с 12 vCPU и страницами 16 КиБ. Полный набор при наличии всех зависимостей
+
+```bash
+python3 -B verify.py --rust --cross --aid-core ../aid-core --qemu --uefi
+```

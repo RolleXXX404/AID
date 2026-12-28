@@ -139,6 +139,7 @@ def main():
     parser.add_argument('repository', type=Path, help='local Git checkout containing ' + REVISION)
     parser.add_argument('--rust', action='store_true', help='use the checked Rust front end')
     parser.add_argument('--qemu', action='store_true', help='also run the AArch64 EL0 matrix')
+    parser.add_argument('--uefi', action='store_true', help='also boot the 12-vCPU A2 UEFI/ACPI profile')
     parser.add_argument('--smp', type=int, nargs='+', choices=MATRIX, help='select QEMU vCPU counts')
     args = parser.parse_args()
     if args.smp and not args.qemu:
@@ -147,9 +148,10 @@ def main():
         work = Path(tmp)
         core = snapshot(args.repository, work)
         compare_host(core, work, rust=args.rust)
-        if args.qemu:
+        if args.qemu or args.uefi:
             obj = build_object(work, 'ipc', 'aarch64', 2, rust=args.rust)
-            run_matrix(core, obj, cargo_env(), args.smp or MATRIX)
+            cpus = (args.smp or MATRIX) if args.qemu else ()
+            run_matrix(core, obj, cargo_env(), cpus, uefi=args.uefi)
 
 
 if __name__ == '__main__':

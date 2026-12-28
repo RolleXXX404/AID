@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 from aidllvm import emit
 from verification.aid_core import example_ir
-from verification.el0 import MARKER, check_report, install_probe
+from verification.el0 import MARKER, UEFI, check_report, install_probe
 from verification.ipc_elf import check_elf, extract_init
 
 
@@ -57,6 +57,7 @@ class IntegrationInputs(unittest.TestCase):
 class GuestReports(unittest.TestCase):
     def setUp(self):
         self.log = [
+            '@aid:mm mmu=on early=1 el=1 granule=4K',
             '@aid:smp online=1 cores=1 failed=0 held=0',
             f'@aid:user name=init text="{MARKER}"',
             '@aid:user name=init text="проверки: пройдено 595, провалено 0; дескрипторов 242"',
@@ -68,7 +69,9 @@ class GuestReports(unittest.TestCase):
             'data': {
                 'exit_code': 0, 'timed_out': False, 'done': {'status': 'ok'},
                 'image': {'level': 'A0', 'profile': 'release'},
-                'hw': {'cores': '1'}, 'cpus': [{}], 'log': self.log,
+                'hw': {'cores': '1', 'probed': '1', 'granule': '4K', 'sys_level': 'A0'},
+                'boot': {'mode': 'K', 'el': '1', 'image': 'A0'},
+                'cpus': [{'n': '0', 'model': 'Cortex-A53 r0p4'}], 'log': self.log,
             },
         }
 
@@ -93,11 +96,39 @@ class GuestReports(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'order'):
             check_report(self.report, 1)
         self.log.reverse()
-        self.log.append(self.log[1])
+        self.log.append(self.log[2])
         with self.assertRaisesRegex(ValueError, 'exactly one'):
             check_report(self.report, 1)
 
     def test_wrong_origin(self):
-        self.log[1] = self.log[1].replace('name=init', 'name=echo')
+        self.log[2] = self.log[2].replace('name=init', 'name=echo')
         with self.assertRaisesRegex(ValueError, 'exactly one'):
             check_report(self.report, 1)
+
+    def test_inconsistent_granule_or_cpu(self):
+        data = self.report['data']
+        data['hw']['granule'] = '16K'
+        with self.assertRaisesRegex(ValueError, 'granule'):
+            check_report(self.report, 1)
+        data['hw']['granule'] = '4K'
+        data['cpus'][0]['model'] = 'Neoverse-N2 r0p3'
+        with self.assertRaisesRegex(ValueError, 'CPU model'):
+            check_report(self.report, 1)
+
+    def test_uefi_requires_firmware_handoff_and_acpi(self):
+        data = self.report['data']
+        data['image']['level'] = 'A2'
+        data['hw'].update(sys_level='A2', granule='16K')
+        data['boot'].update(mode='H', el='2', image='A2')
+        data['cpus'][0]['model'] = 'Neoverse-N2 r0p3'
+        data['platform'] = {'model': 'ACPI: BOCHS BXPC'}
+        self.log[0] = '@aid:mm mmu=on early=1 el=2 granule=16K'
+        self.log[:0] = ['aid-boot: AID UEFI loader', '@aid:handoff kind=uefi regions=9 dropped=0']
+        self.assertEqual(check_report(self.report, 1, UEFI), 595)
+        data['platform']['model'] = 'virt'
+        with self.assertRaisesRegex(ValueError, 'handoff'):
+            check_report(self.report, 1, UEFI)
+        data['platform']['model'] = 'ACPI: BOCHS BXPC'
+        self.log[1] = '@aid:handoff kind=uefi regions=9 dropped=1'
+        with self.assertRaisesRegex(ValueError, 'handoff'):
+            check_report(self.report, 1, UEFI)
