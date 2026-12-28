@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from abi import arguments, extension
 from flow import Branch, Checked, Compute, Finish, Graph, Jump, Phi, Ref, Stage
-from flowcheck import verify_graph
+from flowcheck import verify_graph, call_budget
 from syntax import Procedure
 
 CMP = {'==': 'eq', '!=': 'ne', '<': 'ult', '>': 'ugt', '<=': 'ule', '>=': 'uge'}
@@ -52,10 +52,17 @@ class Emitter:
                 for i in graph.blocks[0].instructions):
             attr = ' align 16' + attr
         result = f'{ext}i{self.proc.result}'
-        self.lines.append(f'define {result} @{self.proc.name.s}({", ".join(params)}){attr} {{')
+        linkage = 'internal ' if self.proc.internal else ''
+        self.lines.append(f'define {linkage}{result} @{self.proc.symbol}({", ".join(params)}){attr} {{')
 
     def compute(self, inst: Compute):
         op, args, w = inst.op, inst.args, inst.result.width
+        if op=='call':
+            def int_type(width,ret=False):
+                sign=bool(extension(width,self.target))
+                return ('signext ' if ret and sign else '')+f'i{width}'+(' signext' if sign and not ret else '')
+            actual=', '.join(f'{int_type(a.width)} {self.ref(a)}' for a in args)
+            return self.fresh(f'call {int_type(w,True)} @aid.fn.{inst.resource}({actual})')
         if op in ('bind', 'code', 'raw'):
             return self.ref(args[0])
         if op == 'bounded_pow2':
@@ -180,10 +187,17 @@ def emit_with_proofs(procs: dict[str, Procedure], graphs: dict[str, Graph], targ
     decls = set()
     body = []
     proofs = []
+    functions = {}
+    budgets={}
     for name, p in procs.items():
         graph = graphs[name]
-        proof = verify_graph(p, graph, target)
+        if name != p.name.s:
+            raise ValueError('inconsistent procedure identity')
+        proof = verify_graph(p, graph, target, functions)
+        budgets[name]=call_budget(graph,budgets)
         if proof is not None:
             proofs.append(proof)
         body.append(Emitter(p, decls, target).function(graph))
+        if p.internal:
+            functions[name]=p
     return '\n\n'.join(sorted(decls) + body) + '\n', tuple(proofs)

@@ -23,7 +23,7 @@ from verification.frontend import checked_ir
 from verification.native import native_target, include_headers
 
 EXAMPLES = ROOT / 'examples/systems'
-MODULES = ['layout', 'address']
+MODULES = ['layout', 'address','calls']
 
 
 def exercise(work, target, rust, cross):

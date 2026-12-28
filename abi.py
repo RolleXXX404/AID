@@ -147,6 +147,9 @@ def describe(module):
         if proc.ensures:
             from postcheck import render_clause
             procedures[-1]['ensures'] = [render_clause(x, proc) for x in proc.ensures]
+        if proc.internal:
+            from postcheck import render_clause
+            procedures[-1].update(internal=True,requires=[render_clause(x, proc) for x in proc.requires])
     wires = [dict(name=w.name.s, width=w.width,
                   fields=[dict(name=f.name.s, start=f.start, end=f.end, reserved=f.name.s == '_')
                           for f in w.fields])
@@ -155,6 +158,22 @@ def describe(module):
                 supported_targets=supported, procedures=procedures, wires=wires)
     if module.constants or module.domains or module.records or any(p.order or p.ensures for p in module.procs.values()):
         data['version'] = 2
+    if any(p.internal for p in module.procs.values()):
+        from flow import Compute
+        from flowcheck import call_budget
+        budgets={}
+        for item in procedures:
+            graph=module.graphs[item['symbol']]
+            depth,work=call_budget(graph,budgets)
+            budgets[item['symbol']]=(depth,work)
+            item['call_depth']=depth
+            item['call_limit']=work
+            item['calls']=[dict(function=inst.resource,line=inst.token.line,column=inst.token.col)
+                           for block in graph.blocks for inst in block.instructions
+                           if isinstance(inst,Compute) and inst.op=='call']
+        data['version'] = 3
+        data['functions'] = [item for item in procedures if item.get('internal')]
+        data['procedures'] = [item for item in procedures if not item.get('internal')]
     if module.constants:
         data['constants'] = [dict(name=c.name.s, type=c.domain.name.s if c.domain else f'u{c.width}',
                                   value=str(c.value)) for c in module.constants.values()]
@@ -305,7 +324,7 @@ def c_types(module):
 def c_header(module):
     declarations = []
     atomic_widths = set()
-    for proc in module.procs.values():
+    for proc in module.exports.values():
         symbol = proc.name.s
         if symbol in C_RESERVED or symbol.startswith(('_', 'atomic_', 'memory_order_')):
             raise CNameError(f'{symbol!r} is reserved in C headers, rename the exported procedure')
@@ -380,7 +399,7 @@ def rust_declarations(module):
             lines.append(f'    assert!(::core::mem::offset_of!({name}, {key}) == {field.offset});')
         lines.append('};')
     lines.append('unsafe extern "C" {')
-    for symbol, proc in module.procs.items():
+    for symbol, proc in module.exports.items():
         lines.extend(f'    // {line}' for line in annotations(proc))
         name = symbol
         if symbol in RUST_RESERVED or symbol in generated:

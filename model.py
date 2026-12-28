@@ -25,6 +25,12 @@ def scalar(value, ty, *, output_row=False):
 
 
 def run(module, name, args):
+    if name not in module.exports:
+        raise ValueError(f'no procedure {name!r}')
+    return _invoke(module,name,args)
+
+
+def _invoke(module, name, args):
     if name not in module.procs:
         raise ValueError(f'no procedure {name!r}')
     p = module.procs[name]
@@ -73,6 +79,9 @@ def run(module, name, args):
 
     def expr(n):
         op, a = n.op, n.args
+        if op == 'call':
+            actual = [expr(arg) for arg in a]
+            return _invoke(module,n.t.s,actual)['result']
         if op == 'lit':
             return a[0]
         if op == 'const':

@@ -59,6 +59,9 @@ fn bridge(program: &str, count: usize, names: &[String]) -> Answer {
     if out.trim() == "unsat" {
         return Ok(None);
     }
+    if out.trim() == "infeasible" {
+        return Err("unsatisfiable precondition".into());
+    }
     let mut fields = out.split_whitespace();
     if fields.next() != Some("sat") {
         return Err("inconclusive postcondition check".into());
@@ -101,7 +104,16 @@ pub fn solve(program: &str, count: usize, names: &[String]) -> Answer {
         Err(e) => return Err(format!("Z3 failed: {e}")),
         Ok(answer) => answer,
     };
-    let results: Vec<_> = result.split_whitespace().collect();
+    let mut replies = result.split_whitespace();
+    let entry = program.contains("(check-sat)");
+    if entry {
+        match replies.next() {
+            Some("sat") => {}
+            Some("unsat") => return Err("unsatisfiable precondition".into()),
+            _ => return Err("inconclusive entry feasibility check".into()),
+        }
+    }
+    let results: Vec<_> = replies.collect();
     if results.len() != count {
         return Err("unexpected solver output".into());
     }
@@ -118,6 +130,9 @@ pub fn solve(program: &str, count: usize, names: &[String]) -> Answer {
         let out = invoke("z3", &args, &query).map_err(|e| format!("model unavailable: {e}"))?;
         let normalized = out.replace(['(', ')'], " ");
         let mut fields = normalized.split_whitespace();
+        if entry && fields.next() != Some("sat") {
+            return Err("cannot replay entry feasibility check".into());
+        }
         if fields.next() != Some("sat") {
             return Err("cannot replay solver model".into());
         }

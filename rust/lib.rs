@@ -8,7 +8,7 @@ mod parser;
 mod post;
 mod solver;
 
-pub use diagnostic::{Counterexample, Diagnostic, Note, explain};
+pub use diagnostic::{CallFailure, Counterexample, Diagnostic, Note, explain};
 use std::str::FromStr;
 
 const MAX_DEPTH: usize = 128;
@@ -40,6 +40,7 @@ impl FromStr for Target {
 /// A complete checked source file. The syntax tree borrows names from the input.
 pub struct Module<'s> {
     program: ast::Program<'s>,
+    proofs: Vec<post::Snapshot<'s>>,
     widths: Vec<u8>,
     target: Target,
 }
@@ -61,9 +62,10 @@ fn compile_inner(
     keep_going: bool,
 ) -> std::result::Result<Module<'_>, Vec<Diagnostic>> {
     let program = parser::parse(source).map_err(|error| vec![*error])?;
-    let widths = check::verify(&program, target, keep_going)?;
+    let check::Verified { widths, proofs } = check::verify(&program, target, keep_going)?;
     Ok(Module {
         program,
+        proofs,
         widths,
         target,
     })
@@ -72,24 +74,23 @@ fn compile_inner(
 impl<'s> Module<'s> {
     /// Only available after every declared postcondition has been proved.
     pub fn postconditions(&self) -> impl Iterator<Item = (&'s str, usize)> + '_ {
-        self.program
-            .procs
-            .iter()
-            .filter(|p| !p.ensures.is_empty())
-            .map(|p| (p.name.text, p.ensures.len()))
+        self.proofs.iter().map(|p| (p.name, p.count))
     }
 
     pub fn postconditions_smt2(&self) -> Result<Vec<(&str, String)>> {
-        self.program
-            .procs
+        Ok(self
+            .proofs
             .iter()
-            .filter(|p| !p.ensures.is_empty())
-            .map(|p| Ok((p.name.text, post::smt2(&self.program, p, &self.widths)?)))
-            .collect()
+            .map(|p| (p.name, p.query.clone()))
+            .collect())
     }
 
     pub fn symbols(&self) -> impl Iterator<Item = &'s str> + '_ {
-        self.program.procs.iter().map(|p| p.name.text)
+        self.program
+            .procs
+            .iter()
+            .filter(|p| !p.internal)
+            .map(|p| p.name.text)
     }
 
     pub fn llvm_ir(&self) -> String {

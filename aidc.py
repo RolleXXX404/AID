@@ -96,7 +96,7 @@ def main():
             print(f'OK: {args.out / "report.json"}')
             return
         if args.action == 'check':
-            data = ('OK: ' + ', '.join(m.procs) + '\n').encode()
+            data = ('OK: ' + ', '.join(m.exports) + '\n').encode()
         elif args.action == 'prove':
             proofs = [p for p in verified if not args.proc or p.procedure == args.proc]
             if not proofs:

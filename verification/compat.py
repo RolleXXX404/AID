@@ -88,6 +88,12 @@ def main():
     accepted = changes = 0
     for before, after in zip(old, new, strict=True):
         name, target, source, status, _, ir = after
+        if name == 'call':
+            # The syntax now exists, but an exported procedure must not call itself.
+            if (before[3],status) != ('E02','E78') or before[:3]!=after[:3] or before[4:]!=after[4:]:
+                raise RuntimeError('expected only the call diagnostic to change from E02 to E78')
+            print('PASS proc self-call still rejected: E02 -> E78')
+            continue
         if before[:-1] != after[:-1]:
             raise RuntimeError(f'{target}: changed diagnostic or behavior: {source}')
         accepted += int(status == 'OK')

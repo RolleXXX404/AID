@@ -11,6 +11,10 @@ class SolverError(RuntimeError):
     pass
 
 
+class Infeasible(SolverError):
+    pass
+
+
 def version():
     lib = C.CDLL('libz3.so.4')
     lib.Z3_get_full_version.argtypes = []
@@ -58,7 +62,13 @@ def solve(program, count, names):
 
     try:
         lib.Z3_set_error_handler(ctx, handler)
-        if request(program):
+        initial = request(program)
+        if '(check-sat)' in program:
+            if initial == 'unsat':
+                raise Infeasible('unsatisfiable precondition')
+            if initial != 'sat':
+                raise SolverError('inconclusive entry feasibility check')
+        elif initial:
             raise SolverError('unexpected solver output before assertions')
         for index in range(count):
             status = request(f'(push 1) (assert (not claim{index})) (check-sat)')
@@ -88,6 +98,9 @@ if __name__ == '__main__':
     names = sys.stdin.readline().split()
     try:
         answer = solve(sys.stdin.read(), count, names)
+    except Infeasible:
+        print('infeasible')
+        sys.exit(0)
     except SolverError as exc:
         sys.exit(str(exc))
     if answer is None:

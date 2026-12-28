@@ -129,6 +129,9 @@ def render(proc, graph: Graph) -> str:
         if isinstance(inst, Stage):
             return f'stage {field(inst.slot, inst.index)} = {value(inst.value)}'
         if isinstance(inst, Compute):
+            if inst.op=='call':
+                params=', '.join(value(v) for v in inst.args)
+                return f'{value(inst.result)} = call {inst.resource}({params})'
             if inst.op == 'member':
                 return f'{value(inst.result)} = read {field(inst.resource, inst.args[0].key)}'
             args = [value(a) for a in inst.args]
@@ -154,9 +157,13 @@ def render(proc, graph: Graph) -> str:
     effects = ', '.join(f'{op.s}({name.s})' + (f' on {proc.returns.label(code) if proc.returns else code}' if code is not None else '')
                         for op, name, code in proc.effects)
     result = proc.returns.name.s if proc.returns else f'u{proc.result}'
-    lines = [f'proc {proc.name.s}({params}) -> {result} uses [{effects}]']
+    kind='fn' if proc.internal else 'proc'
+    lines = [f'{kind} {proc.name.s}({params}) -> {result} uses [{effects}]']
     if proc.order:
         lines[0] += ' ordered [' + ', '.join(t.s for t in proc.order) + ']'
+    if proc.requires:
+        from postcheck import render_clause
+        lines.extend('  requires ' + render_clause(x, proc) for x in proc.requires)
     if proc.ensures:
         from postcheck import render_clause
         lines.extend('  ensures ' + render_clause(x, proc) for x in proc.ensures)

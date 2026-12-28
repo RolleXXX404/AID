@@ -65,7 +65,7 @@ CASES = {
     'unknown_effect': (F.replace('[]','[log(x)]') + 'return 0; }', 'E05'),
     'same_effects': (S.replace('on 0]', 'on 0, publish(q) on 0]') + 'cancel q -> 1; }','E23'),
     'missing_end': (F + 'let v = 1; }', 'E36'),
-    'call': (F + 'return f(x); }', 'E02'),
+    'call': (F + 'return f(x); }', 'E78'),
     'empty': ('', 'E02'),
     'false_refinement': (F + 'guard x < 5 else {return x + 1;} return 0;}', 'E16'),
     'duplicate_fn': ((F + 'return x;}') * 2, 'E11'),

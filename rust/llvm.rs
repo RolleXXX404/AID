@@ -169,8 +169,13 @@ impl<'s> Writer<'_, 's> {
             } else {
                 ""
             };
+        let (linkage, prefix) = if proc.internal {
+            ("internal ", "aid.fn.")
+        } else {
+            ("", "")
+        };
         self.lines.push(format!(
-            "define {ext}i{} @{}({}){alignment}{attribute} {{",
+            "define {linkage}{ext}i{} @{prefix}{}({}){alignment}{attribute} {{",
             proc.result,
             proc.name.text,
             params.join(", ")
@@ -224,6 +229,21 @@ impl<'s> Writer<'_, 's> {
         let node = &self.module.program.exprs[id];
         let w = self.module.widths[id];
         match &node.kind {
+            Expr::Call(args) => {
+                let rv = self.module.target == Target::Riscv64;
+                let result = if rv && w == 32 { "signext " } else { "" };
+                let mut values = Vec::new();
+                for &arg in args {
+                    let ty = self.module.widths[arg];
+                    let ext = if rv && ty == 32 { " signext" } else { "" };
+                    values.push(format!("i{ty}{ext} {}", self.value(state, arg)));
+                }
+                self.fresh(format!(
+                    "call {result}i{w} @aid.fn.{}({})",
+                    node.at.text,
+                    values.join(", ")
+                ))
+            }
             Expr::Outcome(_) | Expr::Not(_) => unreachable!("postcondition in executable code"),
             Expr::Name => state.scalars[node.at.text].clone(),
             Expr::Literal(k) | Expr::Constant(k, _) => k.to_string(),

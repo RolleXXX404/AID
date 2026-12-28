@@ -67,7 +67,7 @@ class ObjectSession:
                 self._insert(key, obj)
             else:
                 self._items.move_to_end(key)
-        return Product(obj, tuple(module.procs), item is not None)
+        return Product(obj, tuple(module.exports), item is not None)
 
     def _insert(self, key, obj):
         size = len(key[0].encode('utf-8')) + len(obj)

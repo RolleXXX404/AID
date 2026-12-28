@@ -13,7 +13,16 @@ pub struct Note {
 }
 
 #[derive(Debug)]
+pub struct CallFailure {
+    pub callee: String,
+    pub requirement_line: usize,
+    pub arguments: BTreeMap<String, String>,
+}
+
+#[derive(Debug)]
 pub struct Counterexample {
+    pub call: Option<CallFailure>,
+    pub modular: bool,
     pub condition: usize,
     pub cause: &'static str,
     pub inputs: BTreeMap<String, String>,
@@ -95,6 +104,26 @@ impl Counterexample {
             .map(|(key, value)| format!("{}:{}", quoted(key), quoted(value)))
             .collect::<Vec<_>>()
             .join(",");
+        if let Some(call) = &self.call {
+            let args = call
+                .arguments
+                .iter()
+                .map(|(k, v)| format!("{}:{}", quoted(k), quoted(v)))
+                .collect::<Vec<_>>()
+                .join(",");
+            return format!(
+                r#"{{"condition":{},"cause":{},"inputs":{{{inputs}}},"callee":{},"requirement_line":{},"arguments":{{{args}}}}}"#,
+                self.condition,
+                quoted(self.cause),
+                quoted(&call.callee),
+                call.requirement_line
+            );
+        }
+        let extra = if self.modular {
+            r#","modular":true"#
+        } else {
+            ""
+        };
         let actions = self
             .actions
             .iter()
@@ -108,7 +137,7 @@ impl Counterexample {
             .collect::<Vec<_>>()
             .join(",");
         format!(
-            r#"{{"condition":{},"cause":{},"result":{},"exit_line":{},"inputs":{{{inputs}}},"actions":[{actions}]}}"#,
+            r#"{{"condition":{},"cause":{},"result":{},"exit_line":{},"inputs":{{{inputs}}},"actions":[{actions}]{extra}}}"#,
             self.condition,
             quoted(self.cause),
             quoted(&self.result),

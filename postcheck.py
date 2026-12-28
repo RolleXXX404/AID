@@ -29,7 +29,7 @@ OPERATORS = {
     '>': 'bvugt',
     '>=': 'bvuge',
 }
-ARITH = {'add': '+', 'sub': '-', 'mul': '*', 'offset':'+','distance':'-'}
+ARITH = {'add': '+', 'sub': '-', 'mul': '*', 'offset': '+', 'distance': '-'}
 LOGIC = {'&&': 'and', '||': 'or', '=>': '=>'}
 RELATIONS = {'==', '!=', '<', '>', '<=', '>='}
 
@@ -115,7 +115,7 @@ def render_clause(expr, proc, substitutions=None):
             return f'{n.t.s}[{show(args[0])}]'
         if op == 'outcome':
             return f'{n.t.s}({args[0].s})'
-        if op in ('code','raw'):
+        if op in ('code', 'raw'):
             return f'{op}({show(args[0])})'
         if op == 'bits':
             return f'bits({show(args[0])}, {args[1]}, {args[2]})'
@@ -149,9 +149,11 @@ class VerifiedPostconditions:
     exits: int
     conditions: int
     query: str
+    entry_requirements: int = 0
+    call_checks: int = 0
 
     def summary(self):
-        return dict(
+        data = dict(
             procedure=self.procedure,
             status='proved',
             logic='QF_BV',
@@ -159,13 +161,23 @@ class VerifiedPostconditions:
             conditions=self.conditions,
             query_sha256=sha256(self.query.encode('ascii')).hexdigest(),
         )
+        if self.entry_requirements or self.call_checks:
+            data.update(
+                entry_requirements=self.entry_requirements,
+                call_checks=self.call_checks,
+                entry_sat=True if self.entry_requirements else None,
+            )
+        return data
 
 
 class Obligations:
-    def __init__(self, proc, graph):
-        if not proc.ensures:
-            raise ValueError('no postconditions to prove')
+    def __init__(self, proc, graph, functions=None):
         self.proc = proc
+        self.functions = functions or {}
+        self.calls = []
+        self.call_count = 0
+        self.argument_keys = {}
+        self.bindings = None
         self.params = {name.s: (i, ty) for i, (name, ty) in enumerate(proc.params)}
         self.effects = {(op.s, n.s) for op, n, _ in proc.effects}
         self.lines = ['(set-logic QF_BV)', '(set-option :timeout 5000)']
@@ -177,6 +189,11 @@ class Obligations:
         for name, (i, ty) in self.params.items():
             if ty.kind == 'int':
                 self.input(f'p{i}', ty, name)
+        if proc.requires:
+            for predicate in proc.requires:
+                v = self.expression(predicate, (1, None))
+                self.lines.append(f'(assert {both(v.valid, v.term)})')
+            self.lines.append('(check-sat)')
         self.lower(graph)
         # A default in the ite chain must never stand in for an actual exit.
         # Check totality and disjointness along with the user's claims.
@@ -193,12 +210,52 @@ class Obligations:
         self.define(
             'site', 32, choose([(at, word(i, 32)) for i, (at, _, _) in enumerate(self.exits)], word(0, 32))
         )
-        for i, clause in enumerate(proc.ensures):
+        for i, (_, _, _, _, (_, value)) in enumerate(self.calls):
+            self.claim(i, value)
+        for i, clause in enumerate(proc.ensures, len(self.calls)):
             value = self.expression(clause)
             if value.width != 1:
                 clause.t.fail('E71', 'postcondition must have type bool')
-            self.flag(f'd{i}', value.valid)
-            self.define(f'claim{i}', 1, both('(= coverage #x00000001)', f'(= d{i} #x00000001)', value.term))
+            self.claim(i, value)
+        self.count = len(proc.ensures) + len(self.calls)
+        if not self.count:
+            if not proc.requires:
+                raise ValueError('no postconditions to prove')
+            self.claim(0, Value('true', 1))
+            self.count = 1
+
+    def claim(self, i, value):
+        self.flag(f'd{i}', value.valid)
+        self.define(f'claim{i}', 1, both('(= coverage #x00000001)', f'(= d{i} #x00000001)', value.term))
+
+    def call(self, inst, on):
+        # A previous function has been proved in isolation. Its public contract
+        # is the only knowledge available at this call, even if LLVM inlines it.
+        fn = self.functions[inst.resource]
+        self.call_count += 1
+        result = self.input(f'c{self.call_count}', inst.result, f'{fn.name.s}()#{self.call_count}')
+        self.bindings = {
+            n.s: Value(self.ref(x), ty.width, ty.domain)
+            for (n, ty), x in zip(fn.params, inst.args, strict=True)
+        }
+        self.bindings['result'] = Value(result, fn.result, fn.returns)
+        if fn.requires:
+            for i, (name, ty) in enumerate(fn.params):
+                key = f'arg{self.call_count}_{i}'
+                self.argument_keys[key] = (self.call_count, name.s)
+                self.define(key, ty.width, self.bindings[name.s].term)
+        conditions = [on]
+        for number, clause in enumerate(fn.requires, 1):
+            v = self.expression(clause, (1, None))
+            required = Value(f'(=> {on} {v.term})', 1, valid=f'(=> {on} {v.valid})')
+            self.calls.append((inst.token, fn, clause, number, (self.call_count, required)))
+            conditions.extend([v.valid, v.term])
+        allowed = both(*conditions)
+        for clause in fn.ensures:
+            v = self.expression(clause, (1, None))
+            self.lines.append(f'(assert (=> {allowed} {both(v.valid, v.term)}))')
+        self.bindings = None
+        return result
 
     def flag(self, name, test):
         # The model interface intentionally exports unsigned words only.
@@ -234,7 +291,7 @@ class Obligations:
         op, name = inst.op, inst.resource
         values = [self.ref(a) for a in inst.args]
         w = inst.result.width
-        if op in ('bind', 'code','raw'):
+        if op in ('bind', 'code', 'raw'):
             return values[0]
         if op == 'acquire':
             self.reads += 1
@@ -269,7 +326,8 @@ class Obligations:
             fields = incoming[0][2].copy()
             for inst in block.instructions:
                 if isinstance(inst, Compute):
-                    self.define(inst.result.key, inst.result.width, self.compute(inst))
+                    term = self.call(inst, on) if inst.op == 'call' else self.compute(inst)
+                    self.define(inst.result.key, inst.result.width, term)
                 elif isinstance(inst, Stage):
                     fields[inst.slot, inst.index] = self.ref(inst.value)
                 elif isinstance(inst, Phi):
@@ -345,6 +403,8 @@ class Obligations:
 
     def _eval(self, expr, expected):
         t, op, args = expr.t, expr.op, expr.args
+        if self.bindings is not None and op in ('name', 'result'):
+            return self.bindings[t.s]
         if op == 'result':
             return Value('ret', self.proc.result, self.proc.returns)
         if op == 'lit':
@@ -360,10 +420,10 @@ class Obligations:
         if op == 'const':
             (c,) = args
             return Value(word(c.value, c.width), c.width, c.domain)
-        if op in ('code','raw'):
+        if op in ('code', 'raw'):
             x = self.expression(args[0])
-            if (op=='raw' and not x.domain) or (x.domain and x.domain.address != (op=='raw')):
-                t.fail('E58','raw() is for addresses, code() is for enums and errors')
+            if (op == 'raw' and not x.domain) or (x.domain and x.domain.address != (op == 'raw')):
+                t.fail('E58', 'raw() is for addresses, code() is for enums and errors')
             if not x.domain:
                 t.fail('E71', 'code() expects a nominal value')
             return Value(x.term, x.width, valid=x.valid)
@@ -429,23 +489,44 @@ class Obligations:
         return program + ''.join(checks)
 
     def smt2(self):
-        return self.queries(self.program(), len(self.proc.ensures))
+        return self.queries(self.program(), self.count)
 
     def summary(self):
         # A newly assembled query is not itself evidence of a proof.
         return self.check().summary()
 
     def check(self) -> VerifiedPostconditions:
-        count = len(self.proc.ensures)
+        count = self.count
+        at = (
+            self.proc.requires[0].t
+            if self.proc.requires
+            else self.calls[0][0]
+            if self.calls
+            else self.proc.ensures[0].t
+        )
         program = self.program()
-        names = [*self.inputs, 'ret', 'site', 'coverage', *(f'd{i}' for i in range(count))]
+        names = [
+            *self.inputs,
+            *self.argument_keys,
+            'ret',
+            'site',
+            'coverage',
+            *(f'd{i}' for i in range(count)),
+        ]
         try:
             failure = solver_bridge.solve(program, count, names)
+        except solver_bridge.Infeasible:
+            at.fail('E75', 'no input satisfies the function requirements')
         except solver_bridge.SolverError as exc:
-            self.proc.ensures[0].t.fail('E74', str(exc))
+            at.fail('E74', str(exc))
         if failure is None:
             return VerifiedPostconditions(
-                self.proc.name.s, len(self.exits), count, self.queries(program, count)
+                self.proc.name.s,
+                len(self.exits),
+                count,
+                self.queries(program, count),
+                len(self.proc.requires),
+                len(self.calls),
             )
         index, values = failure
         if (
@@ -454,28 +535,58 @@ class Obligations:
             or values.keys() != set(names)
             or values[f'd{index}'] not in (0, 1)
         ):
-            self.proc.ensures[0].t.fail('E74', 'invalid counterexample')
+            at.fail('E74', 'invalid counterexample')
         if values['coverage'] != 1:
-            self.proc.ensures[0].t.fail('E74', 'expected exactly one reachable exit per input')
+            at.fail('E74', 'expected exactly one reachable exit per input')
         _, end, _ = self.exits[values['site']]
-        clause = self.proc.ensures[index]
-        example = {label: str(values[key]) for key, label in self.inputs.items()}
+        example = {label: str(values[key]) for key, label in self.inputs.items() if not key.startswith('c')}
         result = values['ret']
         name = (self.proc.returns.label(result) if self.proc.returns else None) or str(result)
         note = 'counterexample: ' + (', '.join(f'{k}={v}' for k, v in example.items()) or 'no inputs')
         cause = 'false' if values[f'd{index}'] else 'undefined'
-        error = AidError(
-            clause.t,
-            'E72',
-            f'postcondition {index + 1} is {cause} for a reachable input',
-            [Note(end.token, f'exit with result {name}'), Note(self.proc.name, note)],
-        )
+        if index < len(self.calls):
+            token, callee, clause, number, (call_id, _) = self.calls[index]
+            arguments = {
+                label: str(values[k]) for k, (i, label) in self.argument_keys.items() if i == call_id
+            }
+            actual = ', '.join(f'{k}={v}' for k, v in arguments.items())
+            error = AidError(
+                token,
+                'E76',
+                f'{callee.name.s} requirement {number} is {cause} on a reachable call',
+                [
+                    Note(clause.t, f'required here for {callee.name.s}({actual})'),
+                    Note(self.proc.name, note),
+                ],
+            )
+            error.counterexample = dict(
+                condition=number,
+                cause=cause,
+                inputs=example,
+                arguments=arguments,
+                callee=callee.name.s,
+                requirement_line=clause.t.line,
+            )
+            raise error
+        else:
+            number = index - len(self.calls) + 1
+            if number > len(self.proc.ensures):
+                at.fail('E74', 'invalid coverage counterexample')
+            clause = self.proc.ensures[number - 1]
+            error = AidError(
+                clause.t,
+                'E72',
+                f'postcondition {number} is {cause} for a reachable input',
+                [Note(end.token, f'exit with result {name}'), Note(self.proc.name, note)],
+            )
         error.counterexample = dict(
-            condition=index + 1,
+            condition=number,
             cause=cause,
             inputs=example,
             result=str(result),
             exit_line=end.token.line,
             actions=[dict(action=op, resource=r) for op, r in end.decisions()],
         )
+        if self.call_count:
+            error.counterexample['modular'] = True
         raise error

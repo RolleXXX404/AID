@@ -70,6 +70,11 @@ impl<'s> State<'s> {
 }
 
 struct Checker<'a, 's> {
+    functions: &'a BTreeMap<&'s str, &'a Procedure<'s>>,
+    obligations: bool,
+    budgets: &'a BTreeMap<&'s str, (usize, usize)>,
+    depth: usize,
+    work: usize,
     params: &'a [(Token<'s>, Type)],
     nodes: &'a [Expression<'s>],
     widths: &'a mut [u8],
@@ -83,14 +88,22 @@ struct Checker<'a, 's> {
     domains: &'a [Domain<'s>],
 }
 
-pub fn verify(
-    program: &Program<'_>,
+pub struct Verified<'s> {
+    pub widths: Vec<u8>,
+    pub proofs: Vec<crate::post::Snapshot<'s>>,
+}
+
+pub fn verify<'s>(
+    program: &Program<'s>,
     target: Target,
     keep_going: bool,
-) -> std::result::Result<Vec<u8>, Vec<crate::Diagnostic>> {
+) -> std::result::Result<Verified<'s>, Vec<crate::Diagnostic>> {
     let mut names = BTreeMap::new();
     let mut errors = Vec::new();
     let mut widths = vec![0; program.exprs.len()];
+    let mut proofs = Vec::new();
+    let mut functions = BTreeMap::new();
+    let mut budgets = BTreeMap::new();
     for proc in &program.procs {
         if let Some(first) = names.get(proc.name.text) {
             errors.push(
@@ -106,6 +119,11 @@ pub fn verify(
         }
         names.insert(proc.name.text, proc.name);
         let mut checker = Checker {
+            functions: &functions,
+            budgets: &budgets,
+            depth: 0,
+            work: 0,
+            obligations: !proc.ensures.is_empty() || !proc.requires.is_empty(),
             params: &proc.params,
             nodes: &program.exprs,
             widths: &mut widths,
@@ -118,18 +136,27 @@ pub fn verify(
             domains: &program.domains,
             records: &program.records,
         };
-        let checked = checker
-            .procedure(proc, target)
-            .and_then(|_| crate::post::verify(program, proc, &widths));
+        let typed = checker.procedure(proc, target);
+        let obligations = checker.obligations;
+        let budget = (checker.depth, checker.work);
+        let checked = typed.and_then(|_| {
+            if obligations {
+                proofs.push(crate::post::verify(program, proc, &widths)?);
+            }
+            Ok(())
+        });
         if let Err(error) = checked {
             errors.push(*error);
             if !keep_going {
                 break;
             }
+        } else if proc.internal {
+            functions.insert(proc.name.text, proc);
+            budgets.insert(proc.name.text, budget);
         }
     }
     if errors.is_empty() {
-        Ok(widths)
+        Ok(Verified { widths, proofs })
     } else {
         Err(errors)
     }
@@ -306,6 +333,9 @@ impl<'s> Checker<'_, 's> {
         }
         for &(name, ty) in &proc.params {
             self.fresh(&state, name)?;
+            if proc.internal && ty.kind != Kind::Int {
+                return Err(name.error("E77", "internal functions require scalar parameters"));
+            }
             if target == Target::Wasm32
                 && matches!(ty.kind, Kind::Signal | Kind::Slot | Kind::Receipt)
             {
@@ -381,6 +411,21 @@ impl<'s> Checker<'_, 's> {
                 .name
                 .error("E21", "linear resource requires a terminal contract"));
         }
+        let mut pending = proc.requires.clone();
+        pending.reverse();
+        while let Some(id) = pending.pop() {
+            let node = &self.nodes[id];
+            if let Expr::Binary(a, b) = node.kind {
+                if node.at.text == "&&" {
+                    pending.extend([b, a]);
+                } else if [a, b].iter().any(|&i| {
+                    matches!(self.nodes[i].kind, Expr::Name)
+                        && state.scalars.contains_key(self.nodes[i].at.text)
+                }) {
+                    refine(self.nodes, &mut state, id, true);
+                }
+            }
+        }
         self.block(state, &proc.body, proc.name, false)?;
         Ok(())
     }
@@ -425,6 +470,36 @@ impl<'s> Checker<'_, 's> {
             return Err(at.error("E90", "expression nesting limit exceeded"));
         }
         let range = match &expr.kind {
+            Expr::Call(args) => {
+                let f = *self.functions.get(at.text).ok_or_else(|| {
+                    at.error(
+                        "E78",
+                        format!("unknown or unavailable function {}", at.text),
+                    )
+                })?;
+                if f.params.len() != args.len() {
+                    return Err(at
+                        .error(
+                            "E77",
+                            format!("expected {} arguments, got {}", f.params.len(), args.len()),
+                        )
+                        .note(f.name, "declared here"));
+                }
+                for (id, (_, ty)) in args.iter().zip(&f.params) {
+                    self.typed(state, *id, Some(ty.width), ty.domain, depth + 1)?;
+                }
+                self.obligations |= !f.requires.is_empty();
+                let (d, n) = self.budgets[at.text];
+                self.depth = self.depth.max(d + 1);
+                self.work += 1 + n;
+                if self.depth > 32 || self.work > 65536 {
+                    return Err(at.error("E79", "call tree exceeds depth 32 or 65536 calls"));
+                }
+                Range {
+                    domain: f.returns,
+                    ..Range::full(f.result)
+                }
+            }
             Expr::Outcome(_) | Expr::Not(_) => {
                 return Err(at.error("E70", "postcondition operator in executable code"));
             }

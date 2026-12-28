@@ -1,0 +1,96 @@
+#!/usr/bin/env python3
+"""Replay system contracts from both compilers and compare negative controls."""
+
+import argparse
+from pathlib import Path
+import subprocess
+import sys
+import json
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(ROOT), str(ROOT / 'tests')]
+from check import compile_with_proofs
+from syntax import AidError
+from verification.frontend import OUT, RUST
+from verification.rust_frontend import Corpus
+from verification.proof import z3_api, require
+from test_functions import call_cases
+
+EXAMPLES = ROOT / 'examples/systems'
+
+
+def replay(solver, query, count, entry):
+    cfg = solver.Z3_mk_config()
+    ctx = solver.Z3_mk_context(cfg)
+    solver.Z3_del_config(cfg)
+    try:
+        replies = solver.Z3_eval_smtlib2_string(ctx, query.encode('ascii')).decode('ascii').split()
+        expected = (['sat'] if entry else []) + ['unsat'] * count
+        require(replies == expected, f'proof replies {replies} != {expected}')
+    finally:
+        solver.Z3_del_context(ctx)
+
+
+def cases():
+    yield from call_cases()
+    for path in sorted(EXAMPLES.glob('*.aid')):
+        yield path.read_text(encoding='ascii'), 'OK'
+    address = (EXAMPLES / 'address.aid').read_text(encoding='ascii')
+    for start, new, code in [
+        ('q.base = start', 'q.base = end', 'E72'),
+        ('last: BusAddr', 'last: PhysAddr', 'E55'),
+        ('raw(start) + bytes', 'raw(start) + 1', 'E72'),
+        ('let end: PhysAddr', 'let end: BusAddr', 'E58'),
+        ('raw(q.limit)', 'code(q.limit)', 'E58'),
+        ('at 24', 'at 4', 'E57'),
+        ('at 24', 'at 0xffff_ffff_ffff_ffff', 'E57'),
+        ('align=16', 'align=0', 'E56'),
+    ]:
+        require(start in address, 'missing address mutation')
+        yield address.replace(start, new), code
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--rust', action='store_true')
+    args = parser.parse_args()
+    corpus = Corpus()
+    for src, want in cases():
+        try:
+            corpus.record(src)
+        except AidError as err:
+            require(err.code == want, f'{err} but expected {want} in {src}')
+        else:
+            require(want == 'OK', f'missed {want} in {src}')
+    print(f'PASS system programs: {len(corpus.cases)} cases, {dict(corpus.codes)}', flush=True)
+    if args.rust:
+        for mode in ('debug', 'release'):
+            corpus.compare(OUT / mode / 'examples/check_corpus')
+    solver = z3_api()
+    for path in sorted(EXAMPLES.glob('*.aid')):
+        module, proofs = compile_with_proofs(path.read_text(encoding='ascii'))
+        if args.rust and proofs:
+            result = subprocess.run(
+                [RUST, 'prove', path], text=True, capture_output=True, check=True, timeout=40
+            )
+            refs = [(item['procedure'], item['conditions']) for item in json.loads(result.stdout)]
+            require(refs == [(p.procedure, p.conditions) for p in proofs], 'mismatched proof counts')
+        for proof in proofs:
+            entry = bool(module.procs[proof.procedure].requires)
+            replay(solver, proof.query, proof.conditions, entry)
+            if args.rust:
+                query = subprocess.check_output(
+                    [RUST, 'prove', path, '--proc', proof.procedure, '--format', 'smt2'],
+                    text=True,
+                    timeout=40,
+                )
+                replay(solver, query, proof.conditions, entry)
+            print(
+                f'PASS system proof replay {proof.procedure}: {proof.conditions} claims, '
+                f'{proof.call_checks} call checks, {1 + int(args.rust)} encodings',
+                flush=True,
+            )
+
+
+if __name__ == '__main__':
+    main()

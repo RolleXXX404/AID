@@ -176,6 +176,12 @@ class Procedure:
     order: tuple[Token, ...] | None = None
     returns: Domain | None = None
     ensures: tuple[Node, ...] = ()
+    internal: bool = False
+    requires: tuple[Node, ...] = ()
+
+    @property
+    def symbol(self):
+        return ('aid.fn.' if self.internal else '') + self.name.s
 
 
 OPS = {'==': 1, '!=': 1, '<': 1, '>': 1, '<=': 1, '>=': 1, '|': 2, '^': 3,
@@ -515,41 +521,57 @@ class Parser:
         while self.cur.s in declarations:
             declarations[self.cur.s]()
         while self.cur.s != '<eof>':
-            self.take('proc')
+            internal = self.cur.s == 'fn'
+            self.take('fn' if internal else 'proc')
             name = self.name()
             self.unique(name)
+            if internal and name.s in ('raw','code'):
+                name.fail('E77','reserved intrinsic name')
             self.take('(')
             params = self.items(')', self.param)
             self.take('->')
             self.params = {param.s: ty for param, ty in params}
             result, self.returns = self.scalar()
             self.result = result
-            self.take('uses')
-            self.take('[')
-            effects = self.items(']', self.effect)
+            effects = []
+            if not internal or self.cur.s == 'uses':
+                self.take('uses')
+                self.take('[')
+                effects = self.items(']', self.effect)
             order = None
             if self.cur.s == 'ordered':
                 self.take()
                 self.take('[')
                 order = tuple(self.items(']', self.name))
-            posts = []
-            while self.cur.s == 'ensures':
+            posts, pres = [], []
+            while self.cur.s in ('requires','ensures'):
                 clause = self.take()
+                before = clause.s == 'requires'
+                if before and (not internal or posts):
+                    clause.fail('E75','requires is allowed on internal functions before ensures')
                 if 'result' in self.params or 'result' in self.constants:
                     clause.fail('E70', 'result is reserved in postconditions')
                 self.in_post = True
+                self.in_pre = before
+                destination = pres if before else posts
                 if self.cur.s == '[':
                     self.take()
                     conditions = self.items(']', self.expr)
                     if not conditions:
                         clause.fail('E70', 'empty postcondition list')
-                    posts.extend(conditions)
+                    destination.extend(conditions)
                 else:
-                    posts.append(self.expr())
+                    destination.append(self.expr())
                     self.take(';')
                 self.in_post = False
-            procs.append(Procedure(name, params, result, effects, self.block(), order,
-                                   self.returns, tuple(posts)))
+            if internal and self.cur.s == '=':
+                token = self.take()
+                body = [Node(token,'return',(self.expr(),))]
+                self.take(';')
+            else:
+                body = self.block()
+            procs.append(Procedure(name,params,result,effects,body,order,
+                                   self.returns,tuple(posts),internal,tuple(pres)))
         if not procs:
             self.cur.fail('E02', 'empty module')
         return procs
@@ -685,6 +707,8 @@ class Parser:
         else:
             name = self.name()
             if self.in_post and name.s == 'result':
+                if self.in_pre:
+                    name.fail('E75','result is unavailable before the call')
                 n = Node(name, 'result')
             elif self.in_post and name.s in OUTCOMES and self.cur.s == '(':
                 self.take()
@@ -706,6 +730,11 @@ class Parser:
                 self.indexed(name)
                 n = Node(name, 'index', (self.expr(),))
                 self.take(']')
+            elif self.cur.s == '(':
+                if self.in_post:
+                    name.fail('E70','contracts cannot call executable functions')
+                self.take()
+                n = Node(name,'call',tuple(self.items(')',self.expr)))
             else:
                 n = Node(name, 'name')
         while ops.get(self.cur.s, -3) >= prec:

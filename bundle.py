@@ -132,7 +132,7 @@ def generate(module, source: bytes, opt: int, require_closed: bool, *, reviewed=
         tools['nm'] = nm_version()
         meta, listing = inspect_elf(obj, target, references)
         exported = [s['name'] for s in meta['functions'] if s['global_symbol']]
-        if sorted(exported) != sorted(module.procs):
+        if sorted(exported) != sorted(module.exports):
             raise ValueError('ELF function exports disagree with checked module')
         report['object'] = meta
         files['disassembly.txt'] = listing.encode()

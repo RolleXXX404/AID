@@ -65,7 +65,7 @@ def specialize(source, parameter, value, *, proc=None, target='aarch64'):
     """Emit one copy for every selected procedure declaring this parameter."""
     source = source.replace('\r\n', '\n').replace('\r', '\n')
     module = compile_source(source, target)
-    if proc is not None and proc not in module.procs:
+    if proc is not None and proc not in module.exports:
         raise ValueError(f'no procedure {proc!r}')
     if not isinstance(parameter, str) or not IDENT.fullmatch(parameter) or type(value) is not int:
         raise ValueError('expected an integer binding and a parameter name')
@@ -74,7 +74,8 @@ def specialize(source, parameter, value, *, proc=None, target='aarch64'):
     # braces and the word "proc". Newlines in the wire prefix stay in place.
     lines = [0] + [i + 1 for i, c in enumerate(source) if c == '\n']
     tokens = list(lex(source))
-    starts = [i for i, t in enumerate(tokens) if t.s == 'proc'] + [len(tokens)-1]
+    offsets = {(t.line,t.col):i for i,t in enumerate(tokens)}
+    starts = [offsets[p.name.line,p.name.col]-1 for p in module.procs.values()] + [len(tokens)-1]
 
     def position(token):
         return lines[token.line-1] + token.col-1
@@ -83,9 +84,13 @@ def specialize(source, parameter, value, *, proc=None, target='aarch64'):
     if module.wires or module.constants or module.domains or module.records:
         pieces.append(source[:position(tokens[starts[0]-1])+1] + '\n')
     prefix_len = len(pieces)
+    helpers = []
     selected, aliases = {}, {}
     used = {tok.s for tok in tokens}
     for original, start, end in zip(module.procs.values(), starts[:-1], starts[1:], strict=True):
+        if original.internal:
+            helpers.append(source[position(tokens[start]):position(tokens[end-1])+1]+'\n')
+            continue
         if proc is not None and original.name.s != proc:
             continue
         types = {name.s: ty for name, ty in original.params}
@@ -130,14 +135,14 @@ def specialize(source, parameter, value, *, proc=None, target='aarch64'):
         raise ValueError(f'no matching parameter {parameter!r}')
 
     pieces[prefix_len:prefix_len] = [f'const {alias}: u{width} = {value};'
-                                      for width, alias in aliases.items()]
+                                      for width, alias in aliases.items()] + helpers
     result = '\n'.join(pieces)
     try:
         checked = compile_source(result, target)
     except AidError as ex:
         # Generated locations are not source locations in the original file.
         raise ValueError(f'specialization rejected during recheck: {ex}') from ex
-    if (checked.procs.keys() != selected.keys() or checked.wires != module.wires
+    if (checked.exports.keys() != selected.keys() or checked.wires != module.wires
             or checked.domains != module.domains or checked.records != module.records
             or checked.constants.keys() != module.constants.keys() | set(aliases.values())
             or any(checked.constants[k] != c for k,c in module.constants.items())):

@@ -4,7 +4,7 @@ from dataclasses import dataclass, field, replace
 
 from flow import Block, Branch, Checked, Compute, Finish, Graph, Jump, Phi, Ref, Stage
 from aidopt import fuse_guards as optimize_prefix
-from flowcheck import verify_graph, verify_guard_fusion
+from flowcheck import verify_graph, verify_guard_fusion, call_budget
 from lower import emit_ir
 from syntax import AidError, Constant, Domain, Note, Parser, Procedure, Record, Token, Wire
 
@@ -59,6 +59,10 @@ class Module:
     def ir(self):
         return emit_ir(self.procs, self.graphs, self.target)
 
+    @property
+    def exports(self):
+        return {key:p for key,p in self.procs.items() if not p.internal}
+
 
 CMP = {'==', '!=', '<', '>', '<=', '>='}
 EFFECTS = {'read': ('view', 'receipt'), 'acquire': ('signal',),
@@ -103,8 +107,9 @@ def narrow(env, cond, truth):
 
 
 class Checker:
-    def __init__(self, p, widths, target):
+    def __init__(self, p, widths, target, functions=None):
         self.p, self.widths, self.target = p, widths, target
+        self.functions = functions or {}
         self.resources = {}
         self.linear = {}
         self.order = ()
@@ -149,6 +154,8 @@ class Checker:
 
         for i, (name, ty) in enumerate(self.p.params):
             self.check_name(env, name)
+            if self.p.internal and ty.kind != 'int':
+                name.fail('E77','internal functions require scalar parameters')
             if self.target == 'wasm32' and ty.kind in ('slot', 'receipt', 'signal'):
                 name.fail('E07', 'no linear or atomic resources in the single-threaded wasm32 profile')
             if ty.kind == 'int':
@@ -180,8 +187,18 @@ class Checker:
             if (effect, name) not in self.effects:
                 self.p.name.fail('E21', f'missing {effect}({name}) on CODE contract',
                                  notes=[Note(self.linear[name], 'linear endpoint declared here')])
+        for clause in self.p.requires:
+            self.assume(env,clause)
         self.block(env, self.p.body, self.p.name)
         return Graph(tuple(self.blocks))
+
+    def assume(self,env,cond):
+        # Refine only direct input bounds. Full predicates are checked by Z3.
+        if cond.op == '&&':
+            for term in cond.args:
+                self.assume(env,term)
+        elif cond.op in CMP and any(n.op=='name' and n.t.s in env.names for n in cond.args):
+            narrow(env,cond,True)
 
     def value(self, env, n, expected=None):
         domain = expected if isinstance(expected, Domain) else None
@@ -199,6 +216,16 @@ class Checker:
 
     def compute(self, env, n, expected):
         t, op, args = n.t, n.op, n.args
+        if op == 'call':
+            fn=self.functions.get(t.s)
+            if fn is None:
+                t.fail('E78',f'unknown or unavailable function {t.s}')
+            if len(args)!=len(fn.params):
+                t.fail('E77',f'{t.s} expects {len(fn.params)} arguments, got {len(args)}',
+                       notes=[Note(fn.name,'declared here')])
+            actual=[self.value(env,arg,ty.domain or ty.width).ref
+                    for arg,(_,ty) in zip(args,fn.params,strict=True)]
+            return top(self.operation(t,op,fn.result,actual,resource=t.s,domain=fn.returns))
         if op == 'const':
             c, = args
             return Value(Ref(c.value, c.width, c.domain), c.value, c.value,
@@ -540,7 +567,8 @@ def compile_with_proofs(source: str, target: str = 'aarch64', *, fuse_guards: bo
         raise ValueError('keep_going must be a boolean')
     if target not in ('aarch64', 'riscv64', 'x86_64', 'wasm32'):
         raise ValueError(f'unknown target {target!r}')
-    procs, widths, graphs, proofs = {}, {}, {}, []
+    procs, widths, graphs, proofs, functions = {}, {}, {}, [], {}
+    budgets={}
     parser = None
     try:
         parser = Parser(source)
@@ -560,14 +588,17 @@ def compile_with_proofs(source: str, target: str = 'aarch64', *, fuse_guards: bo
                 p.name.fail('E11', 'duplicate procedure',
                             notes=[Note(procs[p.name.s].name,'first declaration')])
             procs[p.name.s] = p
-            graph = Checker(p, widths, target).function()
-            proof = verify_graph(p, graph, target)
+            graph = Checker(p, widths, target, functions).function()
+            proof = verify_graph(p, graph, target, functions)
             if fuse_guards:
                 candidate = optimize_prefix(p, graph)
                 if candidate is not graph:
-                    proof = verify_guard_fusion(p, graph, candidate, target)
+                    proof = verify_guard_fusion(p, graph, candidate, target, functions)
                     graph = candidate
+            budgets[p.name.s]=call_budget(graph,budgets)
             graphs[p.name.s] = graph
+            if p.internal:
+                functions[p.name.s]=p
             if proof is not None:
                 proofs.append(proof)
         except AidError as error:

@@ -68,6 +68,7 @@ struct Parser<'s> {
     params: BTreeMap<&'s str, Type>,
     result: Type,
     in_post: bool,
+    in_pre: bool,
     exprs: Vec<Expression<'s>>,
 }
 
@@ -86,6 +87,7 @@ pub fn parse(source: &str) -> Result<Program<'_>> {
         params: BTreeMap::new(),
         result: Type::scalar(64, None),
         in_post: false,
+        in_pre: false,
         exprs: Vec::new(),
     };
     loop {
@@ -224,18 +226,28 @@ impl<'s> Parser<'s> {
     }
 
     fn procedure(&mut self) -> Result<Procedure<'s>> {
-        self.expect("proc")?;
+        let internal = self.accept("fn")?;
+        if !internal {
+            self.expect("proc")?;
+        }
         let name = self.name()?;
         self.unique(name)?;
+        if internal && matches!(name.text, "raw" | "code") {
+            return Err(name.error("E77", "reserved intrinsic name"));
+        }
         self.expect("(")?;
         let params = self.list(")", Self::parameter)?;
         self.expect("->")?;
         self.params = params.iter().map(|(n, t)| (n.text, *t)).collect();
         self.result = self.scalar()?;
         let result = self.result.width;
-        self.expect("uses")?;
-        self.expect("[")?;
-        let effects = self.list("]", Self::effect)?;
+        let effects = if internal && self.current.text != "uses" {
+            vec![]
+        } else {
+            self.expect("uses")?;
+            self.expect("[")?;
+            self.list("]", Self::effect)?
+        };
         let order = if self.accept("ordered")? {
             self.expect("[")?;
             Some(self.list("]", Self::name)?)
@@ -243,8 +255,21 @@ impl<'s> Parser<'s> {
             None
         };
         let mut ensures = Vec::new();
-        while self.current.text == "ensures" {
+        let mut requires = Vec::new();
+        while matches!(self.current.text, "ensures" | "requires") {
             let at = self.take()?;
+            self.in_pre = at.text == "requires";
+            if self.in_pre && (!internal || !ensures.is_empty()) {
+                return Err(at.error(
+                    "E75",
+                    "requires is allowed on internal functions before ensures",
+                ));
+            }
+            let destination = if self.in_pre {
+                &mut requires
+            } else {
+                &mut ensures
+            };
             if self.params.contains_key("result") || self.constants.contains_key("result") {
                 return Err(at.error("E70", "result is reserved in postconditions"));
             }
@@ -254,14 +279,27 @@ impl<'s> Parser<'s> {
                 if conditions.is_empty() {
                     return Err(at.error("E70", "empty postcondition list"));
                 }
-                ensures.extend(conditions);
+                destination.extend(conditions);
             } else {
-                ensures.push(self.expr(1, 0)?);
+                destination.push(self.expr(1, 0)?);
                 self.expect(";")?;
             }
             self.in_post = false;
         }
+        let body = if internal && self.current.text == "=" {
+            let at = self.take()?;
+            let id = self.expr(1, 0)?;
+            self.expect(";")?;
+            vec![Statement {
+                at,
+                kind: Stmt::Return(id),
+            }]
+        } else {
+            self.block(0)?
+        };
         Ok(Procedure {
+            internal,
+            requires,
             name,
             params,
             result,
@@ -269,7 +307,7 @@ impl<'s> Parser<'s> {
             ensures,
             effects,
             order,
-            body: self.block(0)?,
+            body,
         })
     }
 
@@ -553,6 +591,9 @@ impl<'s> Parser<'s> {
             _ => {
                 let name = self.name()?;
                 if self.in_post && name.text == "result" {
+                    if self.in_pre {
+                        return Err(name.error("E75", "result is unavailable before the call"));
+                    }
                     self.push(name, Expr::Name)
                 } else if self.in_post
                     && matches!(
@@ -586,6 +627,13 @@ impl<'s> Parser<'s> {
                     let index = self.expr(1, depth + 1)?;
                     self.expect("]")?;
                     self.push(name, Expr::Index(index))
+                } else if self.current.text == "(" {
+                    if self.in_post {
+                        return Err(name.error("E70", "contracts cannot call executable functions"));
+                    }
+                    self.take()?;
+                    let args = self.list(")", |p| p.expr(1, depth + 1))?;
+                    self.push(name, Expr::Call(args))
                 } else {
                     self.push(name, Expr::Name)
                 }

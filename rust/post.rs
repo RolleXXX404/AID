@@ -20,6 +20,7 @@ struct Exit<'s> {
     actions: Vec<(&'s str, &'s str)>,
 }
 
+#[derive(Clone)]
 struct Symbol {
     raw: String,
     ty: Type,
@@ -36,7 +37,31 @@ impl Symbol {
     }
 }
 
+pub struct Snapshot<'s> {
+    pub name: &'s str,
+    pub count: usize,
+    pub query: String,
+}
+
+struct Call<'s> {
+    at: Token<'s>,
+    path: String,
+    actual: Vec<String>,
+    result: String,
+}
+
+struct Requirement<'s> {
+    call_id: usize,
+    at: Token<'s>,
+    declaration: Token<'s>,
+    number: usize,
+}
+
 struct Proof<'a, 's> {
+    pending: Vec<Call<'s>>,
+    arguments: BTreeMap<String, (usize, &'s str)>,
+    obligations: Vec<Requirement<'s>>,
+    bindings: BTreeMap<&'s str, Symbol>,
     program: &'a Program<'s>,
     proc: &'a Procedure<'s>,
     widths: &'a [u8],
@@ -151,6 +176,31 @@ impl<'a, 's> Proof<'a, 's> {
         let x = &self.program.exprs[id];
         let w = self.widths[id];
         let term = match &x.kind {
+            Expr::Call(args) => {
+                let f = self
+                    .program
+                    .procs
+                    .iter()
+                    .find(|p| p.name.text == x.at.text)
+                    .expect("checked function");
+                let actual = args
+                    .iter()
+                    .map(|&id| self.program_value(state, id))
+                    .collect();
+                let n = self.pending.len() + 1;
+                let result = self.variable(
+                    format!("c{n}"),
+                    Type::scalar(f.result, f.returns),
+                    format!("{}()#{n}", f.name.text),
+                );
+                self.pending.push(Call {
+                    at: x.at,
+                    path: state.on.clone(),
+                    actual,
+                    result: result.clone(),
+                });
+                return result;
+            }
             Expr::Name => return state.names[x.at.text].clone(),
             Expr::Literal(v) | Expr::Constant(v, _) => return bv(*v, w),
             Expr::Code(inner) => return self.program_value(state, *inner),
@@ -356,6 +406,12 @@ impl<'a, 's> Proof<'a, 's> {
         }
         let next = depth + 1;
         let value = match &expr.kind {
+            Expr::Call(_) => return Err(at.error("E70", "function call in contract")),
+            Expr::Name if !self.bindings.is_empty() => self
+                .bindings
+                .get(at.text)
+                .ok_or_else(|| at.error("E70", "unbound contract name"))?
+                .clone(),
             Expr::Name if at.text == "result" => Symbol::new(
                 "ret".into(),
                 Type::scalar(self.proc.result, self.proc.returns),
@@ -515,8 +571,85 @@ impl<'a, 's> Proof<'a, 's> {
         Ok(value)
     }
 
+    fn count(&self) -> usize {
+        (self.obligations.len() + self.proc.ensures.len()).max(1)
+    }
+
+    fn claim(&mut self, i: usize, cond: Symbol) {
+        writeln!(
+            self.smt,
+            "(define-fun d{i} () (_ BitVec 32) (ite {} #x00000001 #x00000000))",
+            cond.defined
+        )
+        .unwrap();
+        writeln!(
+            self.smt,
+            "(define-fun claim{i} () Bool (and (= coverage #x00000001) (= d{i} #x00000001) {}))",
+            cond.raw
+        )
+        .unwrap();
+    }
+
+    fn check_calls(&mut self) -> Result<()> {
+        // Instantiate only contracts of previously verified callees. A failed
+        // requirement must never enable an assumption about the return value.
+        for (call_id, call) in std::mem::take(&mut self.pending).into_iter().enumerate() {
+            let function = self
+                .program
+                .procs
+                .iter()
+                .find(|p| p.name.text == call.at.text)
+                .expect("checked function");
+            for (i, ((token, ty), term)) in function.params.iter().zip(call.actual).enumerate() {
+                if !function.requires.is_empty() {
+                    let key = format!("arg{}_{i}", call_id + 1);
+                    writeln!(self.smt, "(define-fun {key} () {} {term})", sort(ty.width)).unwrap();
+                    self.arguments.insert(key, (call_id, token.text));
+                }
+                self.bindings.insert(token.text, Symbol::new(term, *ty));
+            }
+            self.bindings.insert(
+                "result",
+                Symbol::new(call.result, Type::scalar(function.result, function.returns)),
+            );
+            let mut guards = vec![call.path.clone()];
+            for (index, &id) in function.requires.iter().enumerate() {
+                let v = self.contract(id, Some(bool_ty()), 0)?;
+                let guarded = Symbol {
+                    raw: format!("(=> {} {})", call.path, v.raw),
+                    ty: bool_ty(),
+                    defined: format!("(=> {} {})", call.path, v.defined),
+                };
+                self.claim(self.obligations.len(), guarded);
+                self.obligations.push(Requirement {
+                    call_id,
+                    at: call.at,
+                    declaration: self.program.exprs[id].at,
+                    number: index + 1,
+                });
+                guards.extend([v.defined, v.raw]);
+            }
+            let guard = guards.join(" ");
+            for &id in &function.ensures {
+                let v = self.contract(id, Some(bool_ty()), 0)?;
+                writeln!(
+                    self.smt,
+                    "(assert (=> (and {guard}) (and {} {})))",
+                    v.defined, v.raw
+                )
+                .unwrap();
+            }
+            self.bindings.clear();
+        }
+        Ok(())
+    }
+
     fn build(program: &'a Program<'s>, proc: &'a Procedure<'s>, widths: &'a [u8]) -> Result<Self> {
         let mut proof = Self {
+            pending: Vec::new(),
+            arguments: BTreeMap::new(),
+            obligations: Vec::new(),
+            bindings: BTreeMap::new(),
             program,
             proc,
             widths,
@@ -537,6 +670,13 @@ impl<'a, 's> Proof<'a, 's> {
                 let term = proof.variable(format!("p{i}"), *ty, token.text.to_owned());
                 state.names.insert(token.text, term);
             }
+        }
+        for &id in &proc.requires {
+            let cond = proof.contract(id, Some(bool_ty()), 0)?;
+            writeln!(proof.smt, "(assert (and {} {}))", cond.defined, cond.raw).unwrap();
+        }
+        if !proc.requires.is_empty() {
+            proof.smt.push_str("(check-sat)\n");
         }
         if proof.walk(state, &proc.body).is_some() || proof.exits.is_empty() {
             return Err(proc.name.error("E74", "incomplete symbolic execution"));
@@ -559,6 +699,10 @@ impl<'a, 's> Proof<'a, 's> {
         }
         writeln!(proof.smt, "(define-fun ret () {} {ret})", sort(proc.result)).unwrap();
         writeln!(proof.smt, "(define-fun site () (_ BitVec 32) {site})").unwrap();
+        proof.check_calls()?;
+        if proc.ensures.is_empty() && proof.obligations.is_empty() {
+            proof.claim(0, Symbol::new("true".into(), bool_ty()));
+        }
         for (i, id) in proc.ensures.iter().enumerate() {
             let cond = proof.contract(*id, None, 0)?;
             if cond.ty.width != 1 {
@@ -566,34 +710,59 @@ impl<'a, 's> Proof<'a, 's> {
                     .at
                     .error("E71", "postcondition must have type bool"));
             }
-            writeln!(
-                proof.smt,
-                "(define-fun d{i} () (_ BitVec 32) (ite {} #x00000001 #x00000000))",
-                cond.defined
-            )
-            .unwrap();
-            writeln!(proof.smt, "(define-fun claim{i} () Bool (and (= coverage #x00000001) (= d{i} #x00000001) {}))",cond.raw).unwrap();
+            proof.claim(i + proof.obligations.len(), cond);
         }
         Ok(proof)
     }
 }
 
-pub fn verify(program: &Program<'_>, proc: &Procedure<'_>, widths: &[u8]) -> Result<()> {
-    if proc.ensures.is_empty() {
-        return Ok(());
-    }
+pub fn verify<'s>(
+    program: &Program<'s>,
+    proc: &Procedure<'s>,
+    widths: &[u8],
+) -> Result<Snapshot<'s>> {
     let proof = Proof::build(program, proc, widths)?;
+    let count = proof.count();
+    let origin = proc
+        .requires
+        .first()
+        .map(|&id| program.exprs[id].at)
+        .or_else(|| proof.obligations.first().map(|o| o.at))
+        .or_else(|| proc.ensures.first().map(|&id| program.exprs[id].at))
+        .unwrap_or(proc.name);
     let names: Vec<_> = proof
         .input
         .keys()
         .cloned()
+        .chain(proof.arguments.keys().cloned())
         .chain(["ret".into(), "site".into(), "coverage".into()])
-        .chain((0..proc.ensures.len()).map(|i| format!("d{i}")))
+        .chain((0..count).map(|i| format!("d{i}")))
         .collect();
-    let result = solver::solve(&proof.smt, proc.ensures.len(), &names)
-        .map_err(|why| program.exprs[proc.ensures[0]].at.error("E74", why))?;
+    let result = solver::solve(&proof.smt, count, &names).map_err(|why| {
+        origin.error(
+            if why == "unsatisfiable precondition" {
+                "E75"
+            } else {
+                "E74"
+            },
+            why,
+        )
+    })?;
     if let Some((index, model)) = result {
-        let at = program.exprs[proc.ensures[index]].at;
+        let requirement = proof.obligations.get(index);
+        let number = if let Some(r) = requirement {
+            r.number
+        } else {
+            index - proof.obligations.len() + 1
+        };
+        let at = if let Some(r) = requirement {
+            r.at
+        } else {
+            proc.ensures
+                .get(number - 1)
+                .map(|&id| program.exprs[id].at)
+                .unwrap_or(origin)
+        };
         if model["coverage"] != 1 {
             return Err(at.error("E74", "expected exactly one reachable exit per input"));
         }
@@ -608,6 +777,7 @@ pub fn verify(program: &Program<'_>, proc: &Procedure<'_>, widths: &[u8]) -> Res
         let inputs: BTreeMap<_, _> = proof
             .input
             .iter()
+            .filter(|(k, _)| !k.starts_with('c'))
             .map(|(key, name)| (name.clone(), model[key].to_string()))
             .collect();
         let detail = if inputs.is_empty() {
@@ -629,18 +799,47 @@ pub fn verify(program: &Program<'_>, proc: &Procedure<'_>, widths: &[u8]) -> Res
                 })
             })
             .unwrap_or_else(|| ret.to_string());
-        let mut error = at
-            .error(
-                "E72",
+        let mut call = None;
+        let mut error = if let Some(req) = requirement {
+            let arguments: BTreeMap<_, _> = proof
+                .arguments
+                .iter()
+                .filter(|(_, pair)| pair.0 == req.call_id)
+                .map(|(key, (_, name))| (name.to_string(), model[key].to_string()))
+                .collect();
+            let actual = arguments
+                .iter()
+                .map(|(k, v)| format!("{k}={v}"))
+                .collect::<Vec<_>>()
+                .join(", ");
+            call = Some(crate::diagnostic::CallFailure {
+                callee: at.text.to_string(),
+                requirement_line: req.declaration.line,
+                arguments,
+            });
+            at.error(
+                "E76",
                 format!(
-                    "postcondition {} is {cause} for a reachable input",
-                    index + 1
+                    "{} requirement {number} is {cause} on a reachable call",
+                    at.text
                 ),
             )
+            .note(
+                req.declaration,
+                format!("required here for {}({actual})", at.text),
+            )
+        } else {
+            at.error(
+                "E72",
+                format!("postcondition {number} is {cause} for a reachable input"),
+            )
             .note(exit.at, format!("exit with result {label}"))
-            .note(proc.name, format!("counterexample: {detail}"));
+        }
+        .note(proc.name, format!("counterexample: {detail}"));
         error.counterexample = Some(crate::Counterexample {
-            condition: index + 1,
+            call,
+            modular: proof.input.keys().any(|k| k.starts_with('c')),
+            condition: number,
             cause,
             inputs,
             result: ret.to_string(),
@@ -653,10 +852,9 @@ pub fn verify(program: &Program<'_>, proc: &Procedure<'_>, widths: &[u8]) -> Res
         });
         return Err(error);
     }
-    Ok(())
-}
-
-pub fn smt2(program: &Program<'_>, proc: &Procedure<'_>, widths: &[u8]) -> Result<String> {
-    let proof = Proof::build(program, proc, widths)?;
-    Ok(solver::queries(&proof.smt, proc.ensures.len()))
+    Ok(Snapshot {
+        name: proc.name.text,
+        count,
+        query: solver::queries(&proof.smt, count),
+    })
 }

@@ -77,6 +77,7 @@ pub struct Expression<'s> {
 }
 
 pub enum Expr<'s> {
+    Call(Vec<Id>),
     Literal(u64),
     Constant(u64, Type),
     Code(Id),
@@ -138,6 +139,8 @@ pub struct Effect<'s> {
 }
 
 pub struct Procedure<'s> {
+    pub internal: bool,
+    pub requires: Vec<Id>,
     pub name: Token<'s>,
     pub params: Vec<(Token<'s>, Type)>,
     pub result: u8,

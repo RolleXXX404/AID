@@ -509,3 +509,25 @@ fn explicit_offsets_and_address_domains() {
     error(&off.replace("return q;", "return code(q);"), "E58");
     error(&off.replace("d:u64", "d:Dma"), "E55");
 }
+
+#[test]
+fn private_functions_and_non_recursive_calls() {
+    let source =
+        "fn square(n:u32)->u32 = n *% n; proc f(n:u32)->u32 uses[]{return square(square(n));}";
+    let m = compile(source, Target::Riscv64).unwrap();
+    assert_eq!(m.symbols().collect::<Vec<_>>(), ["f"]);
+    let ir = m.llvm_ir();
+    assert!(ir.contains("define internal signext i32 @aid.fn.square(i32 signext %p0)"));
+    assert_eq!(
+        ir.matches("call signext i32 @aid.fn.square(i32 signext ")
+            .count(),
+        2
+    );
+    error(&source.replace("n *% n", "square(n)"), "E78");
+    error(&source.replace("square(square(n))", "square()"), "E77");
+    error(
+        "proc f(n:u32)->u32 uses[] requires [n==1]{return n;}",
+        "E75",
+    );
+    error("fn f(n:u32)->u32 requires [result>=0] = n;", "E75");
+}

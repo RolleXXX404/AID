@@ -135,9 +135,12 @@ def refine(frame, comparison, truth):
 
 
 class Verifier:
-    def __init__(self, proc: Procedure, target: str):
+    def __init__(self, proc: Procedure, target: str, functions=None):
         require(target in ('aarch64', 'riscv64', 'x86_64', 'wasm32'), 'unknown target')
         self.proc = proc
+        self.functions = functions or {}
+        self.call_checks = False
+        require(not proc.requires or proc.internal, 'unverified external caller')
         self.resources = {}
         self.linear = []
         self.effects = {}
@@ -153,6 +156,7 @@ class Verifier:
         for i, (name, ty) in enumerate(proc.params):
             require(name.s not in names and ty.width in INTEGERS, 'invalid parameter')
             check_layout(ty)
+            require(not proc.internal or ty.kind == 'int','invalid internal resource')
             names.add(name.s)
             if ty.kind == 'int':
                 key = f'p{i}'
@@ -165,6 +169,26 @@ class Verifier:
                 self.resources[name.s] = ty
                 if ty.kind in ('slot', 'receipt'):
                     self.linear.append(name.s)
+        # A requirement can narrow a scalar only on the entry edge of a
+        # private function. All its callers must discharge the requirement.
+        inputs={t.s:Ref(f'p{i}',ty.width,ty.domain) for i,(t,ty) in enumerate(proc.params)}
+        pending=list(proc.requires)
+        while pending:
+            clause=pending.pop(0)
+            if clause.op=='&&':
+                pending[0:0]=clause.args
+            elif clause.op in COMPARISONS:
+                pair=[]
+                for arg in clause.args:
+                    if arg.op=='name' and arg.t.s in inputs:
+                        pair.append(inputs[arg.t.s])
+                    elif arg.op=='lit':
+                        pair.append(Ref(arg.args[0],64))
+                    elif arg.op=='const':
+                        c,=arg.args
+                        pair.append(Ref(c.value,c.width,c.domain))
+                if len(pair)==2 and any(type(x.key) is int for x in pair):
+                    refine(entry,Compute(clause.t,clause.op,Ref('condition',1),tuple(pair)),True)
         require(len(self.linear) <= 1 or proc.order is not None, 'missing resolution order')
         if proc.order is not None:
             order = [t.s for t in proc.order]
@@ -253,6 +277,15 @@ class Verifier:
         require(w in (1, 32, 64), 'invalid output type')
         bounds = [frame.bounds(a) for a in args]
         require(not inst.spans or op in ('bits', 'pack'), 'unexpected field information')
+        if op == 'call':
+            fn=self.functions.get(inst.resource)
+            require(fn and fn.internal and fn.name.s==inst.resource and fn.name.s!=self.proc.name.s,
+                    'invalid call target')
+            require(len(args)==len(fn.params) and all(ty.kind=='int' and (r.width,r.domain)==(ty.width,ty.domain)
+                    for r,(_,ty) in zip(args,fn.params,strict=True)), 'invalid call signature')
+            require((w,inst.result.domain)==(fn.result,fn.returns), 'invalid call result')
+            self.call_checks |= bool(fn.requires)
+            return full(w)
         if op not in ('member', 'bind'):
             require(inst.result.domain is None, 'forged nominal result')
         if op in ('==', '!='):
@@ -425,19 +458,34 @@ class Verifier:
         require(not self.incoming, 'missing successor block')
 
 
-def verify_graph(proc: Procedure, graph: Graph, target: str):
+def call_budget(graph, earlier):
+    """Conservative path-independent bound, including all previous callees."""
+    depth,work=0,0
+    for block in graph.blocks:
+        for inst in block.instructions:
+            if isinstance(inst,Compute) and inst.op=='call':
+                d,n=earlier[inst.resource]
+                depth=max(depth,d+1)
+                work+=1+n
+                if depth>32 or work>65536:
+                    inst.token.fail('E79','call tree exceeds depth 32 or 65536 calls')
+    return depth,work
+
+
+def verify_graph(proc: Procedure, graph: Graph, target: str, functions=None):
     try:
-        Verifier(proc, target).verify(graph)
-        if proc.ensures:
+        verifier=Verifier(proc, target, functions)
+        verifier.verify(graph)
+        if proc.ensures or proc.requires or verifier.call_checks:
             from postcheck import Obligations
-            return Obligations(proc, graph).check()
+            return Obligations(proc, graph, functions).check()
     except InvalidGraph as exc:
         raise InvalidGraph(f'{proc.name.s}: {exc}') from exc
 
 
-def verify_guard_fusion(proc: Procedure, before: Graph, after: Graph, target: str):
+def verify_guard_fusion(proc: Procedure, before: Graph, after: Graph, target: str, functions=None):
     """Validate a proposed contraction against the original verified CFG, without the AST matcher."""
-    proof = verify_graph(proc, after, target)
+    proof = verify_graph(proc, after, target, functions)
     require(len(before.blocks) >= 7 and len(after.blocks) == len(before.blocks) - 4,
             'wrong size after guard fusion')
     entry = after.blocks[0]

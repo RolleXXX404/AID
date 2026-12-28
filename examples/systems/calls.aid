@@ -1,0 +1,19 @@
+const LAST: u32 = 0xffff_ffff;
+
+fn successor(x: u32) -> u32
+    requires [x < LAST]
+    ensures [result == x + 1]
+    = x + 1;
+
+fn next_pair(x: u32) -> u32
+    requires [x <= 0xffff_fffd]
+    ensures [result == x + 2] {
+    return successor(successor(x));
+}
+
+proc bump_checked(n: u32) -> u32 uses []
+    ensures [n <= 0xffff_fffd => result == n + 2,
+             n > 0xffff_fffd => result == n] {
+    guard n <= 0xffff_fffd else { return n; }
+    return next_pair(n);
+}

@@ -47,6 +47,8 @@ static int check_span(uint64_t a, uint64_t b) {
 int main(void) {
     const uint64_t values[] = {0, 1, 255, 256, UINT32_MAX, 1ull<<32, 1ull<<63, UINT64_MAX-1, UINT64_MAX};
     for (unsigned i=0; i<9; ++i) {
+        uint32_t v = (uint32_t)values[i];
+        CHECK(bump_checked(v)==(v<=UINT32_MAX-2 ? v+2 : v));
         int failure = check_cell((uint32_t)values[i]);
         if (failure) return failure;
         for (unsigned j=0; j<9; ++j) {
