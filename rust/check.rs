@@ -1,0 +1,422 @@
+//! Typecheck expressions once and keep the inferred widths for subsequent passes.
+//! Slots use a per-path bit set. No source operation can turn one into a scalar.
+use std::collections::{BTreeMap, BTreeSet};
+
+use crate::ast::*;
+use crate::lexer::Token;
+use crate::{MAX_DEPTH, Result, Target};
+
+#[derive(Clone, Copy)]
+struct Range {
+    w: u8,
+    lo: u64,
+    hi: u64,
+}
+
+impl Range {
+    fn full(w: u8) -> Self {
+        Self {
+            w,
+            lo: 0,
+            hi: mask(w),
+        }
+    }
+}
+
+#[derive(Clone, Default)]
+struct State<'s> {
+    scalars: BTreeMap<&'s str, Range>,
+    pending: u64,
+}
+
+struct Checker<'a, 's> {
+    nodes: &'a [Expression<'s>],
+    widths: &'a mut [u8],
+    resources: BTreeMap<&'s str, Type>,
+    effects: BTreeSet<&'s str>,
+    slot: Option<&'s str>,
+    success: Option<u64>,
+    result: u8,
+}
+
+pub fn verify(program: &Program<'_>, target: Target) -> Result<Vec<u8>> {
+    let mut names = BTreeSet::new();
+    let mut widths = vec![0; program.exprs.len()];
+    for proc in &program.procs {
+        if !names.insert(proc.name.text) {
+            return Err(proc.name.error("E11", "duplicate procedure"));
+        }
+        let mut checker = Checker {
+            nodes: &program.exprs,
+            widths: &mut widths,
+            resources: BTreeMap::new(),
+            effects: BTreeSet::new(),
+            slot: None,
+            success: None,
+            result: proc.result,
+        };
+        checker.procedure(proc, target)?;
+    }
+    Ok(widths)
+}
+
+fn comparison(op: &str) -> bool {
+    matches!(op, "==" | "!=" | "<" | "<=" | ">" | ">=")
+}
+
+fn refine(nodes: &[Expression<'_>], state: &mut State<'_>, cond: Id, truth: bool) {
+    let expr = &nodes[cond];
+    let Expr::Binary(a, b) = expr.kind else {
+        return;
+    };
+    let mut op = expr.at.text;
+    if !comparison(op) {
+        return;
+    }
+    let (name, value) = match (&nodes[a].kind, &nodes[b].kind) {
+        (Expr::Name, Expr::Literal(k)) => (nodes[a].at.text, *k),
+        (Expr::Literal(k), Expr::Name) => {
+            op = match op {
+                "<" => ">",
+                ">" => "<",
+                "<=" => ">=",
+                ">=" => "<=",
+                v => v,
+            };
+            (nodes[b].at.text, *k)
+        }
+        _ => return,
+    };
+    if !truth {
+        op = match op {
+            "<" => ">=",
+            "<=" => ">",
+            "==" => "!=",
+            "!=" => "==",
+            ">" => "<=",
+            _ => "<",
+        };
+    }
+    let range = state.scalars.get_mut(name).expect("checked scalar");
+    // Intersect in i128 to handle an empty edge at 0 or u64::MAX without wrapping.
+    let mut lo = i128::from(range.lo);
+    let mut hi = i128::from(range.hi);
+    let k = i128::from(value);
+    match op {
+        "==" => {
+            lo = lo.max(k);
+            hi = hi.min(k);
+        }
+        "!=" => {
+            lo += i128::from(lo == k);
+            hi -= i128::from(hi == k);
+        }
+        ">" => lo = lo.max(k + 1),
+        ">=" => lo = lo.max(k),
+        "<" => hi = hi.min(k - 1),
+        "<=" => hi = hi.min(k),
+        _ => unreachable!(),
+    }
+    if lo <= hi {
+        range.lo = lo as u64;
+        range.hi = hi as u64;
+    }
+}
+
+fn binary(at: Token<'_>, a: Range, b: Range) -> Result<Range> {
+    if a.w == 1 {
+        return Err(at.error("E12", "integer operand required"));
+    }
+    let w = a.w;
+    let overflow = || at.error("E16", format!("possible overflow in {} for u{w}", at.text));
+    let (lo, hi) = match at.text {
+        "+" => (
+            a.lo.checked_add(b.lo).ok_or_else(overflow)?,
+            a.hi.checked_add(b.hi).ok_or_else(overflow)?,
+        ),
+        "-" => (
+            a.lo.checked_sub(b.hi).ok_or_else(overflow)?,
+            a.hi.checked_sub(b.lo).ok_or_else(overflow)?,
+        ),
+        "*" => (
+            a.lo.checked_mul(b.lo).ok_or_else(overflow)?,
+            a.hi.checked_mul(b.hi).ok_or_else(overflow)?,
+        ),
+        "<<" | ">>" if b.hi >= u64::from(w) => {
+            return Err(at.error("E15", format!("shift count must be below {w}")));
+        }
+        ">>" => (a.lo >> b.hi, a.hi >> b.lo),
+        "&" => (0, a.hi.min(b.hi)),
+        "<<" | "|" | "^" | "+%" | "-%" | "*%" => return Ok(Range::full(w)),
+        op if comparison(op) => return Ok(Range::full(1)),
+        _ => unreachable!(),
+    };
+    if hi > mask(w) {
+        return Err(overflow());
+    }
+    Ok(Range { w, lo, hi })
+}
+
+impl<'s> Checker<'_, 's> {
+    fn fresh(&self, state: &State<'s>, name: Token<'s>) -> Result<()> {
+        if state.scalars.contains_key(name.text) || self.resources.contains_key(name.text) {
+            return Err(name.error("E11", "duplicate name or shadowing"));
+        }
+        Ok(())
+    }
+
+    fn resource(&self, name: Token<'s>, kind: Kind, access: bool) -> Result<Type> {
+        let ty = self
+            .resources
+            .get(name.text)
+            .filter(|ty| ty.kind == kind)
+            .ok_or_else(|| name.error("E20", format!("expected {kind:?} resource")))?;
+        if access && !self.effects.contains(name.text) {
+            return Err(name.error("E21", format!("missing effect for {}", name.text)));
+        }
+        Ok(*ty)
+    }
+
+    fn procedure(&mut self, proc: &Procedure<'s>, target: Target) -> Result<()> {
+        let mut state = State::default();
+        if proc.name.text.starts_with("__")
+            || matches!(
+                proc.name.text,
+                "memset" | "memcpy" | "memmove" | "memcmp" | "bzero" | "bcopy" | "bcmp"
+            )
+        {
+            return Err(proc.name.error("E06", "reserved runtime symbol"));
+        }
+        for &(name, ty) in &proc.params {
+            self.fresh(&state, name)?;
+            if target == Target::Wasm32 && matches!(ty.kind, Kind::Signal | Kind::Slot) {
+                return Err(name.error("E07", "atomic resources unavailable on wasm32"));
+            }
+            if ty.kind == Kind::Int {
+                state.scalars.insert(name.text, Range::full(ty.width));
+            } else {
+                if ty.kind == Kind::Slot && self.slot.replace(name.text).is_some() {
+                    return Err(name.error("E22", "only one slot per procedure"));
+                }
+                self.resources.insert(name.text, ty);
+            }
+        }
+        for effect in &proc.effects {
+            let kind = match effect.at.text {
+                "read" => Kind::View,
+                "acquire" => Kind::Signal,
+                "publish" => Kind::Slot,
+                _ => unreachable!(),
+            };
+            self.resource(effect.name, kind, false)?;
+            if !self.effects.insert(effect.name.text) {
+                return Err(effect.at.error("E23", "duplicate effect"));
+            }
+            if let Some(code) = effect.success {
+                if code > mask(self.result) {
+                    return Err(effect
+                        .at
+                        .error("E10", "publication code exceeds result type"));
+                }
+                self.success = Some(code);
+            }
+        }
+        if self.slot.is_some() && self.success.is_none() {
+            return Err(proc
+                .name
+                .error("E21", "slot requires a publication contract"));
+        }
+        self.block(state, &proc.body, proc.name)
+    }
+
+    fn pair(
+        &mut self,
+        state: &State<'s>,
+        left: Id,
+        right: Id,
+        expected: Option<u8>,
+        depth: usize,
+    ) -> Result<(Range, Range)> {
+        if expected.is_none() && matches!(self.nodes[left].kind, Expr::Literal(_)) {
+            let b = self.value(state, right, None, depth)?;
+            Ok((self.value(state, left, Some(b.w), depth)?, b))
+        } else {
+            let a = self.value(state, left, expected, depth)?;
+            Ok((a, self.value(state, right, Some(a.w), depth)?))
+        }
+    }
+
+    fn value(
+        &mut self,
+        state: &State<'s>,
+        id: Id,
+        expected: Option<u8>,
+        depth: usize,
+    ) -> Result<Range> {
+        let expr = &self.nodes[id];
+        let at = expr.at;
+        if depth >= MAX_DEPTH {
+            return Err(at.error("E90", "expression nesting limit exceeded"));
+        }
+        let range = match &expr.kind {
+            Expr::Literal(k) => {
+                let w = expected.unwrap_or(64);
+                if w == 1 || *k > mask(w) {
+                    return Err(at.error("E10", "literal requires a fitting unsigned type"));
+                }
+                Range { w, lo: *k, hi: *k }
+            }
+            Expr::Name => *state
+                .scalars
+                .get(at.text)
+                .ok_or_else(|| at.error("E13", "unknown scalar or attempted resource copy"))?,
+            Expr::Acquire(name) => Range::full(self.resource(*name, Kind::Signal, true)?.width),
+            Expr::Index(index) => {
+                let ty = self.resource(at, Kind::View, true)?;
+                let i = self.value(state, *index, None, depth + 1)?;
+                if i.w == 1 || i.hi >= u64::from(ty.count) {
+                    return Err(at.error("E24", format!("index not proven below {}", ty.count)));
+                }
+                Range::full(ty.width)
+            }
+            Expr::Bits {
+                base,
+                offset,
+                length,
+                width,
+            } => {
+                let x = self.value(state, *base, width.or(expected), depth + 1)?;
+                if x.w == 1
+                    || *length == 0
+                    || *offset >= u64::from(x.w)
+                    || *length > u64::from(x.w) - offset
+                {
+                    return Err(at.error("E14", "field outside integer"));
+                }
+                Range {
+                    w: x.w,
+                    lo: 0,
+                    hi: (x.hi >> offset).min(mask(*length as u8)),
+                }
+            }
+            Expr::Pack { width, values } => {
+                let (mut lo, mut hi) = (0, 0);
+                for &(field, arg) in values {
+                    let x = self.value(state, arg, Some(*width), depth + 1)?;
+                    if x.hi > mask(field.length) {
+                        return Err(self.nodes[arg]
+                            .at
+                            .error("E46", "value may not fit wire field"));
+                    }
+                    lo |= x.lo << field.offset;
+                    hi |= x.hi << field.offset;
+                }
+                Range { w: *width, lo, hi }
+            }
+            Expr::Binary(left, right) => {
+                let context = if comparison(at.text) { None } else { expected };
+                let (a, b) = self.pair(state, *left, *right, context, depth + 1)?;
+                binary(at, a, b)?
+            }
+        };
+        if let Some(w) = expected
+            && range.w != w
+        {
+            return Err(at.error("E12", format!("expected {w} bits, got {}", range.w)));
+        }
+        self.widths[id] = range.w;
+        Ok(range)
+    }
+
+    fn block(&mut self, mut state: State<'s>, body: &Block<'s>, origin: Token<'s>) -> Result<()> {
+        let mut done = false;
+        for stmt in body {
+            let at = stmt.at;
+            if done {
+                return Err(at.error("E34", "statement after terminal operation"));
+            }
+            match &stmt.kind {
+                Stmt::Let { name, width, value } => {
+                    self.fresh(&state, *name)?;
+                    let range = self.value(&state, *value, *width, 0)?;
+                    state.scalars.insert(name.text, range);
+                }
+                Stmt::Checked {
+                    name,
+                    width,
+                    left,
+                    right,
+                    failure,
+                } => {
+                    self.fresh(&state, *name)?;
+                    let (a, _) = self.pair(&state, *left, *right, *width, 0)?;
+                    if a.w == 1 {
+                        return Err(at.error("E12", "integer operand required"));
+                    }
+                    self.block(state.clone(), failure, at)?;
+                    state.scalars.insert(name.text, Range::full(a.w));
+                }
+                Stmt::Guard(cond, failure) => {
+                    self.value(&state, *cond, Some(1), 0)?;
+                    let mut other = state.clone();
+                    refine(self.nodes, &mut other, *cond, false);
+                    self.block(other, failure, at)?;
+                    refine(self.nodes, &mut state, *cond, true);
+                }
+                Stmt::If(cond, yes, no) => {
+                    self.value(&state, *cond, Some(1), 0)?;
+                    for (truth, branch) in [(true, yes), (false, no)] {
+                        let mut path = state.clone();
+                        refine(self.nodes, &mut path, *cond, truth);
+                        self.block(path, branch, at)?;
+                    }
+                    done = true;
+                }
+                Stmt::Stage { slot, index, value } => {
+                    let ty = self.resource(*slot, Kind::Slot, false)?;
+                    if *index >= u64::from(ty.count) {
+                        return Err(at.error("E24", "field outside slot"));
+                    }
+                    let bit = 1u64 << index;
+                    if state.pending & bit != 0 {
+                        return Err(at.error("E35", format!("field {index} already staged")));
+                    }
+                    self.value(&state, *value, Some(ty.width), 0)?;
+                    state.pending |= bit;
+                }
+                Stmt::Return(id) => {
+                    if self.slot.is_some() {
+                        return Err(at.error("E30", "live slot on return"));
+                    }
+                    self.value(&state, *id, Some(self.result), 0)?;
+                    done = true;
+                }
+                Stmt::Finish { slot, result } => {
+                    let ty = self.resource(*slot, Kind::Slot, true)?;
+                    let code = self.success.expect("checked publication contract");
+                    let r = self.value(&state, *result, Some(self.result), 0)?;
+                    if at.text == "publish" {
+                        if r.lo != code || r.hi != code {
+                            return Err(at.error("E31", "wrong publication status"));
+                        }
+                        if state.pending != mask(ty.count) {
+                            let missing: Vec<_> = (0..ty.count)
+                                .filter(|&i| state.pending & (1u64 << i) == 0)
+                                .collect();
+                            return Err(
+                                at.error("E32", format!("uninitialized fields {missing:?}"))
+                            );
+                        }
+                    } else if (r.lo..=r.hi).contains(&code) {
+                        return Err(at.error("E33", "cancellation may report success"));
+                    }
+                    done = true;
+                }
+            }
+        }
+        if !done {
+            return Err(origin.error("E36", "all paths must end in return, publish or cancel"));
+        }
+        Ok(())
+    }
+}

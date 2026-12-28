@@ -1,0 +1,468 @@
+use std::collections::{BTreeMap, BTreeSet};
+
+use crate::ast::*;
+use crate::lexer::{Lexer, Token};
+use crate::{MAX_DEPTH, Result};
+
+fn precedence(op: &str) -> u8 {
+    match op {
+        "==" | "!=" | "<" | ">" | "<=" | ">=" => 1,
+        "|" => 2,
+        "^" => 3,
+        "&" => 4,
+        "<<" | ">>" => 5,
+        "+" | "-" | "+%" | "-%" => 6,
+        "*" | "*%" => 7,
+        _ => 0,
+    }
+}
+
+fn reserved(s: &str) -> bool {
+    matches!(
+        s,
+        "proc"
+            | "uses"
+            | "on"
+            | "guard"
+            | "else"
+            | "if"
+            | "let"
+            | "return"
+            | "stage"
+            | "publish"
+            | "cancel"
+            | "view"
+            | "slot"
+            | "signal"
+            | "read"
+            | "acquire"
+            | "bits"
+            | "u32"
+            | "u64"
+            | "add_checked"
+            | "sub_checked"
+            | "mul_checked"
+    )
+}
+
+struct Wire<'s> {
+    width: u8,
+    fields: BTreeMap<&'s str, Field>,
+}
+
+struct Parser<'s> {
+    lexer: Lexer<'s>,
+    current: Token<'s>,
+    wires: BTreeMap<&'s str, Wire<'s>>,
+    exprs: Vec<Expression<'s>>,
+}
+
+pub fn parse(source: &str) -> Result<Program<'_>> {
+    let mut lexer = Lexer::new(source);
+    let current = lexer.next_token()?;
+    let mut parser = Parser {
+        lexer,
+        current,
+        wires: BTreeMap::new(),
+        exprs: Vec::new(),
+    };
+    while parser.current.text == "wire" {
+        parser.wire()?;
+    }
+    let mut procs = Vec::new();
+    while parser.current.text != "<eof>" {
+        procs.push(parser.procedure()?);
+    }
+    if procs.is_empty() {
+        return Err(parser.current.error("E02", "empty module"));
+    }
+    Ok(Program {
+        exprs: parser.exprs,
+        procs,
+    })
+}
+
+impl<'s> Parser<'s> {
+    fn take(&mut self) -> Result<Token<'s>> {
+        let previous = self.current;
+        if previous.text == "<eof>" {
+            return Err(previous.error("E02", "unexpected end of file"));
+        }
+        self.current = self.lexer.next_token()?;
+        Ok(previous)
+    }
+
+    fn expect(&mut self, text: &str) -> Result<()> {
+        if self.current.text != text {
+            return Err(self
+                .current
+                .error("E02", format!("expected {text}, got {}", self.current.text)));
+        }
+        self.take()?;
+        Ok(())
+    }
+
+    fn accept(&mut self, text: &str) -> Result<bool> {
+        if self.current.text != text {
+            return Ok(false);
+        }
+        self.take()?;
+        Ok(true)
+    }
+
+    fn name(&mut self) -> Result<Token<'s>> {
+        let token = self.take()?;
+        let first = token.text.as_bytes()[0];
+        if (!first.is_ascii_alphabetic() && first != b'_') || reserved(token.text) {
+            return Err(token.error("E03", "expected non-reserved identifier"));
+        }
+        Ok(token)
+    }
+
+    fn width(&mut self) -> Result<u8> {
+        let token = self.take()?;
+        match token.text {
+            "u32" => Ok(32),
+            "u64" => Ok(64),
+            _ => Err(token.error("E04", "expected u32 or u64")),
+        }
+    }
+
+    fn list<T>(
+        &mut self,
+        end: &str,
+        mut item: impl FnMut(&mut Self) -> Result<T>,
+    ) -> Result<Vec<T>> {
+        let mut items = Vec::new();
+        if self.current.text != end {
+            loop {
+                items.push(item(self)?);
+                if !self.accept(",")? {
+                    break;
+                }
+            }
+        }
+        self.expect(end)?;
+        Ok(items)
+    }
+
+    fn wire(&mut self) -> Result<()> {
+        self.expect("wire")?;
+        let name = self.name()?;
+        if self.wires.contains_key(name.text) {
+            return Err(name.error("E11", "duplicate wire layout"));
+        }
+        self.expect(":")?;
+        let width = self.width()?;
+        self.expect("{")?;
+        let mut fields = BTreeMap::new();
+        let mut used = 0;
+        while !self.accept("}")? {
+            let key = self.name()?;
+            if key.text == "pack" || fields.contains_key(key.text) {
+                return Err(key.error("E43", "duplicate or reserved field name"));
+            }
+            self.expect(":")?;
+            let start = self.take()?.number()?;
+            self.expect("..")?;
+            let end = self.take()?.number()?;
+            self.expect(";")?;
+            if start >= end || end > u64::from(width) {
+                return Err(key.error("E40", "empty field or range outside word"));
+            }
+            let field = Field {
+                offset: start as u8,
+                length: (end - start) as u8,
+            };
+            let region = mask(field.length) << field.offset;
+            if used & region != 0 {
+                return Err(key.error("E41", "overlapping wire fields"));
+            }
+            used |= region;
+            if key.text != "_" {
+                fields.insert(key.text, field);
+            }
+        }
+        if used != mask(width) {
+            return Err(name.error("E42", "unassigned bits in wire layout"));
+        }
+        self.wires.insert(name.text, Wire { width, fields });
+        Ok(())
+    }
+
+    fn procedure(&mut self) -> Result<Procedure<'s>> {
+        self.expect("proc")?;
+        let name = self.name()?;
+        if self.wires.contains_key(name.text) {
+            return Err(name.error("E11", "procedure conflicts with wire layout"));
+        }
+        self.expect("(")?;
+        let params = self.list(")", Self::parameter)?;
+        self.expect("->")?;
+        let result = self.width()?;
+        self.expect("uses")?;
+        self.expect("[")?;
+        let effects = self.list("]", Self::effect)?;
+        Ok(Procedure {
+            name,
+            params,
+            result,
+            effects,
+            body: self.block(0)?,
+        })
+    }
+
+    fn parameter(&mut self) -> Result<(Token<'s>, Type)> {
+        let name = self.name()?;
+        self.expect(":")?;
+        let kind = match self.current.text {
+            "view" => Kind::View,
+            "slot" => Kind::Slot,
+            "signal" => Kind::Signal,
+            _ => {
+                return Ok((
+                    name,
+                    Type {
+                        kind: Kind::Int,
+                        width: self.width()?,
+                        count: 1,
+                    },
+                ));
+            }
+        };
+        self.take()?;
+        self.expect("<")?;
+        let width = self.width()?;
+        let count = if kind == Kind::Signal {
+            1
+        } else {
+            self.expect(",")?;
+            let n = self.take()?.number()?;
+            if !(1..=64).contains(&n) {
+                return Err(name.error("E04", "array length must be 1..64"));
+            }
+            n as u8
+        };
+        self.expect(">")?;
+        Ok((name, Type { kind, width, count }))
+    }
+
+    fn effect(&mut self) -> Result<Effect<'s>> {
+        let at = self.take()?;
+        if !matches!(at.text, "read" | "publish" | "acquire") {
+            return Err(at.error("E05", "unknown effect"));
+        }
+        self.expect("(")?;
+        let name = self.name()?;
+        self.expect(")")?;
+        let success = if at.text == "publish" {
+            self.expect("on")?;
+            Some(self.take()?.number()?)
+        } else {
+            None
+        };
+        Ok(Effect { at, name, success })
+    }
+
+    fn block(&mut self, depth: usize) -> Result<Block<'s>> {
+        if depth >= MAX_DEPTH {
+            return Err(self.current.error("E90", "block nesting limit exceeded"));
+        }
+        self.expect("{")?;
+        let mut body = Vec::new();
+        while !self.accept("}")? {
+            body.push(self.statement(depth + 1)?);
+        }
+        Ok(body)
+    }
+
+    fn statement(&mut self, depth: usize) -> Result<Statement<'s>> {
+        let mut at = self.take()?;
+        let kind = match at.text {
+            "let" => {
+                let name = self.name()?;
+                let width = if self.accept(":")? {
+                    Some(self.width()?)
+                } else {
+                    None
+                };
+                self.expect("=")?;
+                if matches!(
+                    self.current.text,
+                    "add_checked" | "sub_checked" | "mul_checked"
+                ) {
+                    at = self.take()?;
+                    self.expect("(")?;
+                    let left = self.expr(1, 0)?;
+                    self.expect(",")?;
+                    let right = self.expr(1, 0)?;
+                    self.expect(")")?;
+                    self.expect("else")?;
+                    Stmt::Checked {
+                        name,
+                        width,
+                        left,
+                        right,
+                        failure: self.block(depth)?,
+                    }
+                } else {
+                    let value = self.expr(1, 0)?;
+                    self.expect(";")?;
+                    Stmt::Let { name, width, value }
+                }
+            }
+            "guard" => {
+                let condition = self.expr(1, 0)?;
+                self.expect("else")?;
+                Stmt::Guard(condition, self.block(depth)?)
+            }
+            "if" => {
+                let condition = self.expr(1, 0)?;
+                let yes = self.block(depth)?;
+                self.expect("else")?;
+                Stmt::If(condition, yes, self.block(depth)?)
+            }
+            "stage" => {
+                let slot = self.name()?;
+                self.expect("[")?;
+                let index = self.take()?.number()?;
+                self.expect("]")?;
+                self.expect("=")?;
+                let value = self.expr(1, 0)?;
+                self.expect(";")?;
+                Stmt::Stage { slot, index, value }
+            }
+            "publish" | "cancel" => {
+                let slot = self.name()?;
+                self.expect("->")?;
+                let result = self.expr(1, 0)?;
+                self.expect(";")?;
+                Stmt::Finish { slot, result }
+            }
+            "return" => {
+                let value = self.expr(1, 0)?;
+                self.expect(";")?;
+                Stmt::Return(value)
+            }
+            _ => return Err(at.error("E02", "unexpected statement")),
+        };
+        Ok(Statement { at, kind })
+    }
+
+    fn push(&mut self, at: Token<'s>, kind: Expr<'s>) -> Id {
+        let id = self.exprs.len();
+        self.exprs.push(Expression { at, kind });
+        id
+    }
+
+    fn wire_expr(&mut self, layout: Token<'s>, depth: usize) -> Result<Id> {
+        let name = layout.text;
+        if !self.wires.contains_key(name) {
+            return Err(layout.error("E44", "unknown wire layout"));
+        }
+        self.expect(".")?;
+        let key = self.name()?;
+        self.expect("(")?;
+        let wire = &self.wires[name];
+        let width = wire.width;
+        let kind = if key.text != "pack" {
+            let field = *wire
+                .fields
+                .get(key.text)
+                .ok_or_else(|| key.error("E44", "unknown or reserved field"))?;
+            let base = self.expr(1, depth)?;
+            self.expect(")")?;
+            Expr::Bits {
+                base,
+                offset: field.offset.into(),
+                length: field.length.into(),
+                width: Some(width),
+            }
+        } else {
+            let total = wire.fields.len();
+            let mut used = BTreeSet::new();
+            let values = self.list(")", |p| {
+                let field = p.name()?;
+                let spec = *p.wires[name]
+                    .fields
+                    .get(field.text)
+                    .ok_or_else(|| field.error("E44", "unknown or reserved field"))?;
+                if !used.insert(field.text) {
+                    return Err(field.error("E45", "duplicate field assignment"));
+                }
+                p.expect("=")?;
+                Ok((spec, p.expr(1, depth)?))
+            })?;
+            if values.len() != total {
+                return Err(key.error("E45", "missing field assignment"));
+            }
+            Expr::Pack { width, values }
+        };
+        Ok(self.push(key, kind))
+    }
+
+    fn expr(&mut self, min: u8, depth: usize) -> Result<Id> {
+        if depth >= MAX_DEPTH {
+            return Err(self
+                .current
+                .error("E90", "expression nesting limit exceeded"));
+        }
+        let at = self.current;
+        let mut left = match at.text {
+            "(" => {
+                self.take()?;
+                let inner = self.expr(1, depth + 1)?;
+                self.expect(")")?;
+                inner
+            }
+            "bits" => {
+                self.take()?;
+                self.expect("(")?;
+                let base = self.expr(1, depth + 1)?;
+                self.expect(",")?;
+                let offset = self.take()?.number()?;
+                self.expect(",")?;
+                let length = self.take()?.number()?;
+                self.expect(")")?;
+                self.push(
+                    at,
+                    Expr::Bits {
+                        base,
+                        offset,
+                        length,
+                        width: None,
+                    },
+                )
+            }
+            "acquire" => {
+                self.take()?;
+                self.expect("(")?;
+                let signal = self.name()?;
+                self.expect(")")?;
+                self.push(at, Expr::Acquire(signal))
+            }
+            text if text.as_bytes()[0].is_ascii_digit() => {
+                let value = self.take()?.number()?;
+                self.push(at, Expr::Literal(value))
+            }
+            _ => {
+                let name = self.name()?;
+                if self.current.text == "." {
+                    self.wire_expr(name, depth + 1)?
+                } else if self.accept("[")? {
+                    let index = self.expr(1, depth + 1)?;
+                    self.expect("]")?;
+                    self.push(name, Expr::Index(index))
+                } else {
+                    self.push(name, Expr::Name)
+                }
+            }
+        };
+        while precedence(self.current.text) >= min {
+            let op = self.take()?;
+            let right = self.expr(precedence(op.text) + 1, depth + 1)?;
+            left = self.push(op, Expr::Binary(left, right));
+        }
+        Ok(left)
+    }
+}

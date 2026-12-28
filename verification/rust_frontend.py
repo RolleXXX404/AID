@@ -1,0 +1,125 @@
+#!/usr/bin/env python3
+"""Compare the two independent AID front ends, including failure locations."""
+from collections import Counter
+import io
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(ROOT), str(ROOT / 'tests')]
+
+from check import compile_source
+from syntax import AidError, lex
+from verification import compat, protocol
+
+from verification.frontend import OUT, RUST
+
+
+def cargo(command, *args):
+    subprocess.run(['cargo', command, '--locked', '--offline', '--target-dir', OUT, *args],
+                   cwd=ROOT, timeout=300, check=True)
+
+
+def extra_cases():
+    # Keep the grammar comparison separate from the procedure/slot oracles.
+    for path in sorted((ROOT / 'examples').rglob('*.aid')):
+        source = path.read_text(encoding='utf-8')
+        lines = source.splitlines(keepends=True)
+        for tok in lex(source):
+            if tok.s == '<eof>':
+                break
+            pos = sum(map(len, lines[:tok.line - 1])) + tok.col - 1
+            for replacement in ('', '0', '@'):
+                yield source[:pos] + replacement + source[pos + len(tok.s):]
+    for fields in ('', 'a:0..32;', 'a:0..0;', 'a:0..33;', 'a:0..31;',
+                   '_:0..31; a:30..32;', 'a:0..1; a:1..32;', 'pack:0..32;',
+                   'a:0..8; _:8..16; b:16..32;', '_:0..32;'):
+        for value in ('W.a(x)', 'W.pack()', 'W.pack(a=x)', 'W.pack(a=1,a=0)',
+                      'W.pack(a=256,b=0)', 'W.pack(a=1,b=2)', 'W._(x)'):
+            yield f'wire W:u32 {{{fields}}} proc f(x:u32)->u32 uses[]{{return {value};}}'
+    for w in (32, 64):
+        for size in (1, 2, 8, 63, 64):
+            header = f'proc f(q:slot<u{w},{size}>, x:u{w})->u32 uses[publish(q) on 9]{{'
+            stages = ''.join(f'stage q[{i}]=x;' for i in reversed(range(size)))
+            for end in ('publish q->9;', 'cancel q->0;', 'stage q[0]=x; cancel q->0;'):
+                yield header + stages + end + '}'
+        for op in ('add', 'sub', 'mul'):
+            yield (f'proc f(q:slot<u{w},1>, x:u{w})->u{w} uses[publish(q) on 0]{{'
+                   f'let y={op}_checked(2,x) else {{cancel q->1;}}'
+                   'stage q[0]=y;publish q->0;}')
+    for literal in ('0x_1', '123__4', '0x', '2_', '9' * 67, '0' * 65, '0xffff_ffff_ffff_ffff'):
+        yield f'// UTF-8 проверка\nproc f()->u64 uses[]{{return {literal};}}'
+
+
+class Corpus:
+    def __init__(self):
+        self.payload = bytearray()
+        self.cases = []
+        self.codes = Counter()
+
+    def record(self, source, target='aarch64'):
+        data = source.encode('utf-8')
+        self.payload.extend(f'{target} {len(data)}\n'.encode() + data)
+        try:
+            module = compile_source(source, target)
+        except AidError as ex:
+            code = f'{ex.code} {ex.token.line} {ex.token.col}'
+            self.codes[ex.code] += 1
+            self.cases.append((target, source, code, b''))
+            raise
+        self.codes['OK'] += 1
+        self.cases.append((target, source, 'OK', module.ir.encode('utf-8')))
+        return module
+
+    def add(self, source, target='aarch64'):
+        try:
+            self.record(source, target)
+        except AidError:
+            pass
+
+    def compare(self, binary):
+        proc = subprocess.run([binary], input=self.payload, stdout=subprocess.PIPE,
+                              cwd=ROOT, check=True, timeout=180)
+        stream = io.BytesIO(proc.stdout)
+        for i, (target, source, status, expected) in enumerate(self.cases, 1):
+            header = stream.readline().decode().strip()
+            actual = b''
+            if header.startswith('OK '):
+                actual = stream.read(int(header[3:]))
+                header = 'OK'
+            if (header, actual) != (status, expected):
+                raise ValueError(f'case {i} {target}: Python {status}, Rust {header}\n{source}\n'
+                                 f'first 400 IR bytes: {expected[:400]!r} vs {actual[:400]!r}')
+        if stream.read():
+            raise ValueError('extra Rust corpus output')
+        print(f'PASS {binary.parent.parent.name}: {len(self.cases)} cases, '
+              f'{self.codes["OK"]} identical IR, {len(self.cases) - self.codes["OK"]} '
+              f'identical codes and positions ({len(self.codes) - 1} error codes)', flush=True)
+
+
+def main():
+    cargo('test')
+    cargo('build', '--example', 'check_corpus')
+    cargo('build', '--release', '--bin', 'aidc-rs', '--example', 'check_corpus')
+    corpus = Corpus()
+    for _, target, source, _ in compat.corpus():
+        corpus.add(source, target)
+    protocol.check(corpus.record)
+    protocol.check_branches(corpus.record)
+    for source in extra_cases():
+        corpus.add(source)
+    for profile in ('debug', 'release'):
+        corpus.compare(OUT / profile / 'examples/check_corpus')
+    with tempfile.TemporaryDirectory(prefix='aid-rust-') as tmp:
+        ir = Path(tmp) / 'ipc.ll'
+        subprocess.run([RUST, 'raw', ROOT / 'examples/ipc.aid', '-o', ir],
+                       cwd=tmp, check=True, timeout=30)
+        if ir.read_bytes() != (ROOT / 'verification/ipc.ll').read_bytes():
+            raise ValueError('Rust CLI changed the frozen IPC module')
+        print('PASS Rust CLI: frozen IPC IR')
+
+
+if __name__ == '__main__':
+    main()

@@ -1,0 +1,228 @@
+//! Conformance tests runnable with cargo test --offline --locked.
+use aidc::{Target, compile};
+use std::fs;
+use std::path::Path;
+use std::process::Command;
+
+const IPC: &str = include_str!("../examples/ipc.aid");
+const WIRE: &str = include_str!("../examples/wire/msg_info.aid");
+const RING: &str = include_str!("../examples/ring.aid");
+const MEMORY: &str = include_str!("../examples/memory.aid");
+const FROZEN: &str = include_str!("../verification/ipc.ll");
+
+fn error(src: &str, code: &str) {
+    let err = compile(src, Target::Aarch64)
+        .err()
+        .expect("expected rejection");
+    assert_eq!(err.code, code, "{err}");
+}
+
+#[test]
+fn ipc_and_wire_use_the_frozen_decoder() {
+    for target in [
+        Target::Aarch64,
+        Target::Riscv64,
+        Target::X86_64,
+        Target::Wasm32,
+    ] {
+        let module = compile(IPC, target).unwrap();
+        assert_eq!(module.symbols().collect::<Vec<_>>(), ["ipc_extra"]);
+        assert_eq!(module.llvm_ir(), FROZEN);
+        let wire = compile(WIRE, target).unwrap();
+        assert!(wire.llvm_ir().starts_with(FROZEN));
+        assert_eq!(
+            wire.symbols().collect::<Vec<_>>(),
+            ["ipc_extra", "ipc_encode"]
+        );
+    }
+}
+
+#[test]
+fn slots_and_signals_are_not_wasm_values() {
+    for source in [MEMORY, RING] {
+        let err = compile(source, Target::Wasm32).err().unwrap();
+        assert_eq!(err.code, "E07");
+    }
+}
+
+#[test]
+fn no_write_before_cancel_and_release_last() {
+    let module = compile(RING, Target::Aarch64).unwrap();
+    let ir = module.llvm_ir();
+    let (prefix, committed) = ir.split_once("b1:\n").unwrap();
+    assert!(prefix.contains("ret i32 1"));
+    assert!(!prefix.contains("store"));
+    assert_eq!(committed.matches("store i64").count(), 8);
+    assert_eq!(ir.matches("store atomic").count(), 1);
+    assert!(
+        committed.contains("store atomic i32 %p0next, ptr %p0tail release, align 4\n  ret i32 0")
+    );
+}
+
+#[test]
+fn rv64_uses_signed_extension_for_calls_only() {
+    let ir = compile(MEMORY, Target::Riscv64).unwrap().llvm_ir();
+    assert!(ir.contains("define signext i32 @distance(ptr %p0, i32 signext %p1)"));
+    assert!(ir.contains("load atomic i32, ptr %p0 acquire, align 4"));
+    assert!(ir.contains("icmp ult i64"));
+    let ir = compile(RING, Target::Riscv64).unwrap().llvm_ir();
+    assert!(ir.contains("i32 signext %p0next"));
+}
+
+#[test]
+fn ordinary_bounds_handle_min_and_max() {
+    let src =
+        "proc f(x:u64)->u64 uses[] {guard x != 0xffff_ffff_ffff_ffff else {return 0;} return x+1;}";
+    compile(src, Target::Aarch64).unwrap();
+    error(&src.replace("!=", "<="), "E16");
+    error("proc f(x:u64)->u64 uses[]{return x*x;}", "E16");
+    error(
+        "proc f(x:u64)->u64 uses[]{return bits(x,0xffff_ffff_ffff_ffff,1);}",
+        "E14",
+    );
+    error(
+        "proc f(x:u64)->u64 uses[]{return bits(x,1,0xffff_ffff_ffff_ffff);}",
+        "E14",
+    );
+    error("proc f(x:u32)->u32 uses[]{return x << 32;}", "E15");
+    compile(
+        "proc f(x:u32)->u32 uses[]{if 32 <= x {return 0;}else{return 1 << x;}}",
+        Target::Aarch64,
+    )
+    .unwrap();
+}
+
+#[test]
+fn wrong_resource_paths() {
+    let err = compile(include_str!("../verification/broken.aid"), Target::Aarch64)
+        .err()
+        .unwrap();
+    assert_eq!((err.code, err.line, err.column), ("E32", 3, 5));
+    let s = "proc f(q:slot<u32,1>, x:u32)->u32 uses[publish(q) on 0]{";
+    for (body, code) in [
+        (
+            "guard x==0 else {stage q[0]=x;cancel q->1;}publish q->0;}",
+            "E32",
+        ),
+        (
+            "let n=add_checked(x,1) else {return 1;}cancel q->1;}",
+            "E30",
+        ),
+        ("stage q[0]=x; stage q[0]=1; cancel q->1;}", "E35"),
+        ("stage q[0]=x; publish q->x;}", "E31"),
+        ("cancel q->x;}", "E33"),
+        ("let x = q;cancel q->1;}", "E11"),
+    ] {
+        error(&format!("{s}{body}"), code);
+    }
+}
+
+#[test]
+fn all_64_fields_are_required() {
+    let mut src = String::from("proc f(q:slot<u64,64>)->u32 uses[publish(q) on 0]{");
+    for i in 0..64 {
+        src.push_str(&format!("stage q[{i}]={i};"));
+    }
+    src.push_str("publish q->0;}");
+    let ir = compile(&src, Target::X86_64).unwrap().llvm_ir();
+    assert_eq!(ir.matches("store i64").count(), 64);
+    error(&src.replace("stage q[63]=63;", ""), "E32");
+}
+
+#[test]
+fn wire_rejects_bad_layout_and_truncation() {
+    error(&WIRE.replace("16..20", "15..20"), "E41");
+    error(&WIRE.replace("16..20", "17..20"), "E42");
+    error(&WIRE.replace("extended=1", "extended=2"), "E46");
+    error(&WIRE.replace("label=label", "words=label"), "E45");
+    compile(
+        "wire W:u64 {x:0..64;} proc f(n:u64)->u64 uses[]{return W.pack(x=W.x(n));}",
+        Target::Aarch64,
+    )
+    .unwrap();
+}
+
+#[test]
+fn evaluation_order_survives_wire_packing() {
+    let src = "wire W:u32 {low:0..16;high:16..32;}
+        proc f(a:signal<u32>,b:signal<u32>)->u32 uses[acquire(a),acquire(b)]{
+            return W.pack(high=W.low(acquire(b)),low=W.low(acquire(a)));
+        }";
+    let ir = compile(src, Target::Aarch64).unwrap().llvm_ir();
+    let first = ir.find("ptr %p1 acquire").unwrap();
+    let second = ir.find("ptr %p0 acquire").unwrap();
+    assert!(first < second && second < ir.find("shl").unwrap());
+}
+
+#[test]
+fn lexical_positions_and_literal_limits() {
+    let src = "// много байтов\nproc f()->u32 uses[]{\n\treturn @;\n}";
+    let err = compile(src, Target::Aarch64).err().unwrap();
+    assert_eq!((err.code, err.line, err.column), ("E01", 3, 9));
+    error(
+        "proc f()->u64 uses[]{return 0x1_0000_0000_0000_0000;}",
+        "E10",
+    );
+    error("proc f()->u64 uses[]{return 0x1__1;}", "E02");
+}
+
+#[test]
+fn cli_preserves_existing_files_on_failure() {
+    let dir = std::env::temp_dir().join(format!("aidc-cli-{}", std::process::id()));
+    fs::create_dir(&dir).unwrap();
+    let input = dir.join("source file.aid");
+    let output = dir.join("result.ll");
+    let compiler = Path::new(env!("CARGO_BIN_EXE_aidc-rs"));
+    fs::write(&input, "proc f()->u32 uses[]{}").unwrap();
+    fs::write(&output, "preserve").unwrap();
+    let bad = Command::new(compiler)
+        .arg("raw")
+        .arg(&input)
+        .arg("-o")
+        .arg(&output)
+        .output()
+        .unwrap();
+    assert!(!bad.status.success());
+    assert!(String::from_utf8_lossy(&bad.stderr).contains("E36"));
+    assert_eq!(fs::read_to_string(&output).unwrap(), "preserve");
+    fs::write(&input, IPC.replace('\n', "\r\n")).unwrap();
+    let good = Command::new(compiler)
+        .arg("raw")
+        .arg(&input)
+        .arg("-o")
+        .arg(&output)
+        .output()
+        .unwrap();
+    assert!(good.status.success());
+    assert_eq!(fs::read_to_string(&output).unwrap(), FROZEN);
+    let alias = dir.join("alias.aid");
+    fs::hard_link(&input, &alias).unwrap();
+    let bad = Command::new(compiler)
+        .arg("raw")
+        .arg(&input)
+        .arg("-o")
+        .arg(&alias)
+        .output()
+        .unwrap();
+    assert!(!bad.status.success());
+    assert_eq!(
+        fs::read_to_string(&input).unwrap(),
+        IPC.replace('\n', "\r\n")
+    );
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn nested_input_limits_are_diagnostics() {
+    let source = |expr: &str| format!("proc f(x:u32)->u32 uses[]{{return {expr};}}");
+    let nested = format!("{}x{}", "(".repeat(256), ")".repeat(256));
+    error(&source(&nested), "E90");
+    let chain = format!("{}x", "x | ".repeat(512));
+    error(&source(&chain), "E90");
+    let nested_blocks = format!(
+        "proc f(x:u32)->u32 uses[]{{{}return 0;{}}}",
+        "guard x!=0 else {".repeat(256),
+        "}return 0;".repeat(256)
+    );
+    error(&nested_blocks, "E90");
+}

@@ -1,0 +1,136 @@
+//! Streaming lexer. Identifiers and numbers are ASCII, comments may use UTF-8.
+use crate::{Diagnostic, Result};
+
+#[derive(Clone, Copy, Debug)]
+pub struct Token<'s> {
+    pub text: &'s str,
+    pub line: usize,
+    pub column: usize,
+}
+
+impl Token<'_> {
+    pub fn error(self, code: &'static str, message: impl Into<String>) -> Diagnostic {
+        Diagnostic {
+            line: self.line,
+            column: self.column,
+            code,
+            message: message.into(),
+        }
+    }
+
+    pub fn number(self) -> Result<u64> {
+        if !self.text.as_bytes()[0].is_ascii_digit() {
+            return Err(self.error("E02", "expected unsigned literal"));
+        }
+        let digits = self.text.replace('_', "");
+        if digits.len() > 66 {
+            return Err(self.error("E10", "literal too long"));
+        }
+        let parsed = match digits.strip_prefix("0x") {
+            Some(hex) => u64::from_str_radix(hex, 16),
+            None => digits.parse(),
+        };
+        parsed.map_err(|_| self.error("E10", "literal exceeds u64"))
+    }
+}
+
+pub struct Lexer<'s> {
+    rest: &'s str,
+    line: usize,
+    column: usize,
+}
+
+fn number_len(bytes: &[u8]) -> usize {
+    let hex = bytes.starts_with(b"0x") && bytes.get(2).is_some_and(u8::is_ascii_hexdigit);
+    let mut end = if hex { 3 } else { 1 };
+    let digit = |b: &u8| {
+        if hex {
+            b.is_ascii_hexdigit()
+        } else {
+            b.is_ascii_digit()
+        }
+    };
+    while let Some(c) = bytes.get(end) {
+        if digit(c) {
+            end += 1;
+        } else if *c == b'_' && bytes.get(end + 1).is_some_and(digit) {
+            end += 2;
+        } else {
+            break;
+        }
+    }
+    end
+}
+
+impl<'s> Lexer<'s> {
+    pub fn new(source: &'s str) -> Self {
+        Self {
+            rest: source,
+            line: 1,
+            column: 1,
+        }
+    }
+
+    pub fn next_token(&mut self) -> Result<Token<'s>> {
+        loop {
+            let at = Token {
+                text: "<eof>",
+                line: self.line,
+                column: self.column,
+            };
+            let b = self.rest.as_bytes();
+            let Some(&first) = b.first() else {
+                return Ok(at);
+            };
+            if self.rest.starts_with("//") {
+                let end = self.rest.find('\n').unwrap_or(self.rest.len());
+                self.column += self.rest[..end].chars().count();
+                self.rest = &self.rest[end..];
+                continue;
+            }
+            if matches!(first, b' ' | b'\t' | b'\r' | b'\n') {
+                if first == b'\n' {
+                    self.line += 1;
+                    self.column = 1;
+                } else {
+                    self.column += 1;
+                }
+                self.rest = &self.rest[1..];
+                continue;
+            }
+            let len = if first.is_ascii_alphabetic() || first == b'_' {
+                b.iter()
+                    .take_while(|&&c| c.is_ascii_alphanumeric() || c == b'_')
+                    .count()
+            } else if first.is_ascii_digit() {
+                number_len(b)
+            } else if matches!(
+                b.get(..2),
+                Some(
+                    b"->"
+                        | b"=="
+                        | b"!="
+                        | b"<="
+                        | b">="
+                        | b"<<"
+                        | b">>"
+                        | b".."
+                        | b"+%"
+                        | b"-%"
+                        | b"*%"
+                )
+            ) {
+                2
+            } else if b"[]{}(),;.:=<>+*&|^-".contains(&first) {
+                1
+            } else {
+                let c = self.rest.chars().next().unwrap();
+                return Err(at.error("E01", format!("unexpected character {c:?}")));
+            };
+            let (text, rest) = self.rest.split_at(len);
+            self.column += len;
+            self.rest = rest;
+            return Ok(Token { text, ..at });
+        }
+    }
+}

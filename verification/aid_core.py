@@ -18,6 +18,7 @@ from aidllvm import emit
 from audit import closed
 from check import compile_source
 from verification.doccheck import snippets
+from verification.frontend import checked_ir
 from verification.el0 import MATRIX, run_matrix
 from verification.native import native_target
 
@@ -65,17 +66,18 @@ def example_module(name: str, target: str, *, mutant: bool = False):
                   for proc, p in module.procs.items()}
     if signatures != CONTRACTS[name]:
         raise ValueError(f'{name}: AID signatures disagree with Rust FFI declarations')
-    return module
+    return source, module
 
 
-def example_ir(name: str, target: str, *, mutant: bool = False) -> str:
-    return example_module(name, target, mutant=mutant).ir
+def example_ir(name: str, target: str, *, mutant: bool = False, rust=False) -> str:
+    source, module = example_module(name, target, mutant=mutant)
+    return checked_ir(source, module, rust)
 
 
 def build_object(work: Path, name: str, target: str, opt: int, *, mutant: bool = False,
-                 binding: str | None = None) -> Path:
-    module = example_module(name, target, mutant=mutant)
-    data = emit(module.ir, target, 'obj', opt)
+                 binding: str | None = None, rust=False) -> Path:
+    source, module = example_module(name, target, mutant=mutant)
+    data = emit(checked_ir(source, module, rust), target, 'obj', opt)
     closed(data)
     obj = work / (Path(name).name + '.o')
     obj.write_bytes(data)
@@ -93,7 +95,7 @@ def cargo_env():
     return env
 
 
-def compare_host(core: Path, work: Path):
+def compare_host(core: Path, work: Path, *, rust=False):
     target = native_target()
     env = cargo_env()
     subprocess.run(['cargo', 'build', '--offline', '--locked', '--release', '-p', 'aid-abi'],
@@ -113,8 +115,8 @@ def compare_host(core: Path, work: Path):
     (work / 'caller.rs').write_text(example, encoding='utf-8')
     for opt, mutant in [(0, False), (2, False), (2, True)]:
         print(f'{target} Linux O{opt}' + (' (negative control)' if mutant else ''), flush=True)
-        ipc = build_object(work, 'ipc', target, opt, mutant=mutant)
-        ring = build_object(work, 'ring', target, opt, binding='rust')
+        ipc = build_object(work, 'ipc', target, opt, mutant=mutant, rust=rust)
+        ring = build_object(work, 'ring', target, opt, binding='rust', rust=rust)
         binary = link('host', opt, ring, ipc)
         if not mutant:
             subprocess.run([binary], check=True, cwd=work, timeout=60)
@@ -122,7 +124,7 @@ def compare_host(core: Path, work: Path):
                             '-o', 'caller'], cwd=work, env=env, check=True, timeout=90)
             subprocess.run([work / 'caller'], cwd=work, check=True, timeout=30)
             print('PASS Rust caller from docs/abi.md', flush=True)
-            wire = build_object(work, 'wire/msg_info', target, opt, binding='rust')
+            wire = build_object(work, 'wire/msg_info', target, opt, binding='rust', rust=rust)
             subprocess.run([link('wire', opt, wire)], check=True, cwd=work, timeout=60)
             continue
         control = subprocess.run([binary], cwd=work, capture_output=True, text=True, timeout=60)
@@ -135,6 +137,7 @@ def compare_host(core: Path, work: Path):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('repository', type=Path, help='local Git checkout containing ' + REVISION)
+    parser.add_argument('--rust', action='store_true', help='use the checked Rust front end')
     parser.add_argument('--qemu', action='store_true', help='also run the AArch64 EL0 matrix')
     parser.add_argument('--smp', type=int, nargs='+', choices=MATRIX, help='select QEMU vCPU counts')
     args = parser.parse_args()
@@ -143,9 +146,9 @@ def main():
     with tempfile.TemporaryDirectory(prefix='aid-abi-') as tmp:
         work = Path(tmp)
         core = snapshot(args.repository, work)
-        compare_host(core, work)
+        compare_host(core, work, rust=args.rust)
         if args.qemu:
-            obj = build_object(work, 'ipc', 'aarch64', 2)
+            obj = build_object(work, 'ipc', 'aarch64', 2, rust=args.rust)
             run_matrix(core, obj, cargo_env(), args.smp or MATRIX)
 
 

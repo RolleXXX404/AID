@@ -8,7 +8,7 @@ from syntax import AidError
 from model import run
 
 
-def check():
+def check(compile_program=compile_source):
     count = passed = cancelled = published = 0
     q = dict(row=[33]*3, tail=87, next=88)
     prefix = 'proc f(q: slot<u32, 3>) -> u32 uses [publish(q) on 0] {'
@@ -24,7 +24,7 @@ def check():
                 do_cancel = op == 'cancel' and code == 1
                 expected = valid and (do_publish or do_cancel)
                 try:
-                    m = compile_source(prefix + stages + last + '}')
+                    m = compile_program(prefix + stages + last + '}')
                 except AidError:
                     if expected:
                         raise
@@ -42,7 +42,7 @@ def check():
           f'({published} publish, {cancelled} cancel), {count-passed} rejected')
 
 
-def check_branches():
+def check_branches(compile_program=compile_source):
     """Compare two-way programs with an oracle over both complete traces."""
     stages = ((), (0,), (1,), (0, 1), (1, 0), (0, 0), (2,))
     exits = ('publish q -> 0;', 'cancel q -> 1;', 'publish q -> 1;',
@@ -73,7 +73,7 @@ def check_branches():
                 source = header + writes(prefix) + body + '}'
                 count += 1
                 try:
-                    module = compile_source(source)
+                    module = compile_program(source)
                 except AidError:
                     if expected:
                         raise

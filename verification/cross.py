@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Run the single-threaded C11 corpus on three QEMU Linux user-mode targets."""
+import argparse
 from pathlib import Path
 import shutil
 import subprocess
@@ -22,6 +23,9 @@ FLAGS = {
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--rust', action='store_true', help='use the checked Rust front end')
+    args = parser.parse_args()
     cc = shutil.which('clang-19') or shutil.which('clang')
     if not cc or not all(shutil.which(tool) for tool in ('ld.lld', 'wasm-ld', 'node')):
         raise SystemExit('Install Clang, LLD (ld.lld and wasm-ld) and Node.js for the cross tests.')
@@ -32,13 +36,13 @@ def main():
         with tempfile.TemporaryDirectory(prefix='aid-cross-') as work:
             for opt, case in ((0, 'native'), (2, 'native'), (2, 'control'), (0, 'wire'), (2, 'wire')):
                 if case == 'wire':
-                    objects = [build_object(Path(work), 'wire/msg_info', target, opt, binding='c')]
+                    objects = [build_object(Path(work), 'wire/msg_info', target, opt, binding='c', rust=args.rust)]
                     source = HERE / 'wire.c'
                 else:
-                    objects = compile_examples(work, target, opt)
+                    objects = compile_examples(work, target, opt, rust=args.rust)
                     source = HERE / 'native.c'
                 if case == 'control':
-                    build_object(Path(work), 'ipc', target, opt, mutant=True, binding='c')
+                    build_object(Path(work), 'ipc', target, opt, mutant=True, binding='c', rust=args.rust)
                 for obj in objects:
                     closed(obj.read_bytes())
                 binary = Path(work) / 'cases'
@@ -67,7 +71,7 @@ def main():
     # O0 can contain relocations and a stack pointer. Link it before running in Node.
     with tempfile.TemporaryDirectory(prefix='aid-wasm-') as work:
         obj, module = Path(work) / 'wire.o', Path(work) / 'wire.wasm'
-        ir = example_ir('wire/msg_info', 'wasm32')
+        ir = example_ir('wire/msg_info', 'wasm32', rust=args.rust)
         for opt in (0, 2):
             obj.write_bytes(emit(ir, 'wasm32', 'obj', opt))
             subprocess.run(['wasm-ld', '--no-entry', '--export=ipc_extra', '--export=ipc_encode',

@@ -1,0 +1,21 @@
+[package]
+name = "aidc"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+publish = false
+description = "Independent AID Language front end for Core 0.1 and wire layouts"
+
+[lib]
+path = "rust/lib.rs"
+
+[[bin]]
+name = "aidc-rs"
+path = "rust/main.rs"
+
+[[example]]
+name = "check_corpus"
+path = "rust/corpus.rs"
+
+[lints.rust]
+unsafe_code = "forbid"

@@ -1,0 +1,22 @@
+"""Feed Rust-generated IR to machine tests only after byte-for-byte comparison."""
+from pathlib import Path
+import subprocess
+
+ROOT = Path(__file__).resolve().parents[1]
+OUT = ROOT / 'target'
+RUST = OUT / 'release/aidc-rs'
+
+
+def checked_ir(source, module, rust):
+    reference = module.ir
+    if not rust:
+        return reference
+    if not RUST.is_file():
+        raise SystemExit('Run cargo build --offline --locked --release --bin aidc-rs first.')
+    proc = subprocess.run([RUST, 'raw', '-', '--target', module.target],
+                          input=source.encode(), capture_output=True, timeout=30)
+    if proc.returncode:
+        raise RuntimeError(f'Rust rejected a checked program: {proc.stderr.decode()}')
+    if proc.stdout != reference.encode():
+        raise ValueError(f'Rust and Python IR differ for {", ".join(module.procs)} on {module.target}')
+    return proc.stdout.decode('utf-8')
