@@ -1,4 +1,4 @@
-/* Independent reference tests for the emitted x86_64 Linux objects. */
+/* Independent reference tests for the emitted x86_64 and AArch64 objects on Linux. */
 #include <inttypes.h>
 #include <pthread.h>
 #include <sched.h>

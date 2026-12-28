@@ -127,7 +127,7 @@ def _reject_wasm_atomics(lib, module):
                     raise ValueError("wasm32 profile is single-threaded; atomic instructions are disabled")
 
 
-def emit(ir: str, target: str, kind: str = "asm", opt: int = 2) -> bytes:
+def emit(ir: str, target: str, kind: str = "asm", opt: int = 2, *, pic: bool = False) -> bytes:
     """Parse IR, configure the target, verify and optionally optimize, then emit."""
     if not isinstance(ir, str) or not ir.strip() or "\0" in ir:
         raise ValueError("Expected non-empty textual IR without NUL characters")
@@ -137,6 +137,8 @@ def emit(ir: str, target: str, kind: str = "asm", opt: int = 2) -> bytes:
         raise ValueError("Output kind must be ir, asm or obj")
     if type(opt) is not int or opt not in range(4):
         raise ValueError("Optimization level must be an integer from 0 to 3")
+    if type(pic) is not bool or (pic and target == "wasm32"):
+        raise ValueError("pic must be a boolean and is only supported for ELF targets")
 
     profile = TARGETS[target]
     with _LOCK:
@@ -170,8 +172,9 @@ def emit(ir: str, target: str, kind: str = "asm", opt: int = 2) -> bytes:
         ref = C.c_void_p()
         check(lib.LLVMGetTargetFromTriple(triple, C.byref(ref), C.byref(error)),
               error, "target lookup")
+        reloc = 2 if pic else profile.reloc  # LLVMRelocPIC or the profile default
         tm = lib.LLVMCreateTargetMachine(ref, triple, profile.cpu, profile.features,
-                                         opt, profile.reloc, 0)
+                                         opt, reloc, 0)
         if not tm:
             raise RuntimeError(f"Could not create an LLVM target machine for {target}")
         cleanup.callback(lib.LLVMDisposeTargetMachine, tm)

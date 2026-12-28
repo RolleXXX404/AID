@@ -35,6 +35,12 @@ class TestLLVMBackend(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "verification failed"):
             emit("define i32 @bad() { %r = add i32 %r, 1 ret i32 %r }", "aarch64")
 
+    def test_pic_is_elf_only(self):
+        with self.assertRaisesRegex(ValueError, "ELF"):
+            emit(NEXT, "wasm32", "obj", pic=True)
+        with self.assertRaisesRegex(ValueError, "boolean"):
+            emit(NEXT, "aarch64", "obj", pic=1)
+
     def test_ir_and_objects(self):
         for target, profile in TARGETS.items():
             for opt in (0, 1, 2, 3):
@@ -74,8 +80,8 @@ class TestLLVMBackend(unittest.TestCase):
             with self.subTest(op=op), self.assertRaisesRegex(ValueError, "single-threaded"):
                 emit(src, "wasm32")
 
-    @unittest.skipUnless(platform.system() == "Linux" and platform.machine() == "x86_64"
-                         and shutil.which("cc"), "requires x86_64 Linux and cc")
+    @unittest.skipUnless(platform.system() == "Linux" and platform.machine() in ("x86_64", "aarch64")
+                         and shutil.which("cc"), "requires x86_64 or aarch64 Linux and cc")
     def test_native_pic(self):
         # A non-local global reference exercises PIC relocation, unlike a leaf add.
         src = """@aid_backend_test_step = global i32 1, align 4
@@ -86,7 +92,7 @@ class TestLLVMBackend(unittest.TestCase):
         }"""
         with tempfile.TemporaryDirectory() as d:
             obj, so = Path(d) / "inc.o", Path(d) / "inc.so"
-            obj.write_bytes(emit(src, "x86_64", "obj"))
+            obj.write_bytes(emit(src, platform.machine(), "obj", pic=True))
             subprocess.run(["cc", "-shared", "-Wl,-z,text", "-o", so, obj], check=True)
             lib = ctypes.CDLL(os.fspath(so))
             lib.increment.argtypes = [ctypes.c_uint32]
