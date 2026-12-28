@@ -1,0 +1,14 @@
+// Two independent signal parameters. The intended order is epoch then payload.
+proc snapshot(epoch: signal<u32>, payload: signal<u32>) -> u32
+    uses [acquire(epoch), acquire(payload)]
+    ensures [
+        reads(epoch) == 1 && reads(payload) == 1,
+        observed(epoch, 0) == 0 => result == 0,
+        observed(epoch, 0) != 0 => result == observed(payload, 0),
+        before(epoch, 0, payload, 0)
+    ] {
+    let e = acquire(epoch);
+    let v = acquire(payload);
+    if e == 0 { return 0; }
+    return v;
+}

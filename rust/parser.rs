@@ -792,7 +792,7 @@ impl<'s> Parser<'s> {
                     }
                     self.push(name, Expr::Name)
                 } else if self.in_post
-                    && matches!(name.text, "reads" | "observed")
+                    && matches!(name.text, "reads" | "observed" | "before")
                     && self.current.text == "("
                 {
                     if self.in_pre {
@@ -802,14 +802,26 @@ impl<'s> Parser<'s> {
                     }
                     self.expect("(")?;
                     let signal = self.name()?;
-                    let index = if name.text == "observed" {
+                    let index = if name.text != "reads" {
                         self.expect(",")?;
                         Some(self.expr(1, depth + 1)?)
                     } else {
                         None
                     };
+                    let op = if name.text == "before" {
+                        self.expect(",")?;
+                        let other = self.name()?;
+                        self.expect(",")?;
+                        let second = self.expr(1, depth + 1)?;
+                        Expr::Before(Box::new([
+                            (signal, index.expect("first index")),
+                            (other, second),
+                        ]))
+                    } else {
+                        Expr::History(signal, index)
+                    };
                     self.expect(")")?;
-                    self.push(name, Expr::History(signal, index))
+                    self.push(name, op)
                 } else if self.in_post
                     && matches!(
                         name.text,

@@ -72,6 +72,7 @@ def main(args):
         step('verification/postconditions.py', *frontend, timeout=600)
         step('verification/system_contracts.py',*frontend,timeout=600)
         step('verification/observations.py', *frontend, timeout=600)
+        step('verification/event_order.py', *frontend, timeout=600)
         step('verification/systems.py',*frontend,*(['--cross'] if args.cross else []),timeout=600)
         step('verification/typed_rings.py', *frontend, timeout=180)
         step('verification/proof.py', str(fresh))

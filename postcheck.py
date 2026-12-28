@@ -126,6 +126,8 @@ def render_clause(expr, proc, substitutions=None):
             return f'reads({args[0].s})'
         if op == 'observed':
             return f'observed({args[0].s}, {show(args[1])})'
+        if op == 'before':
+            return f'before({args[0].s}, {show(args[1])}, {args[2].s}, {show(args[3])})'
         if op=='old':
             return f'old({show(args[0])})'
         if op in ('is','!is'):
@@ -217,6 +219,7 @@ class Obligations:
         self.cursors = {}
         self.call_reads = {}
         self.selections = {}
+        self.has_order = False
         self.counter = 0
         self.cache = {}
         for name, (i, ty) in self.params.items():
@@ -368,18 +371,17 @@ class Obligations:
             joined[name] = tuple(terms)
         return joined
 
-    def history(self, expr):
-        signal, *subscript = expr.args
+    def history(self, signal, sub=None, *, rank=False):
         name = signal.s
         if self.bindings is not None or name not in self.params or self.params[name][1].kind != 'signal':
-            signal.fail('E70', f'{expr.op} requires a signal parameter')
+            signal.fail('E70', 'expected a signal parameter for acquire history')
         width = self.params[name][1].width
         count, last = self.cursors.get(name, (word(0, width), word(0, width)))
-        if not subscript:
+        if sub is None:
             return Value(count, width)
-        index = self.expression(subscript[0])
+        index = self.expression(sub)
         if index.domain or index.width not in (32, 64):
-            subscript[0].t.fail('E71', 'observed index requires an unsigned integer')
+            sub.t.fail('E71', 'observation index requires an unsigned integer')
 
         # Compare indices in the wider word. Never truncate a large u64
         # subscript into an apparently valid u32 position.
@@ -392,25 +394,35 @@ class Obligations:
         valid = both(index.valid, f'(bvult {pos} {wide(count, width)})')
         # A direct last-position lookup uses the same predecessor selector
         # as the count. Its subtraction and bounds still have to be defined.
-        sub = subscript[0]
-        if (
+        is_last = (
             sub.op == '-'
             and sub.args[0].op == 'reads'
             and sub.args[0].args[0].s == name
             and sub.args[1].op == 'lit'
             and sub.args[1].args[0] == 1
-        ):
+        )
+        if is_last and not rank:
             return Value(last, width, valid=valid)
-        key = name, pos
+        # A topological order of blocks, then instruction order in each
+        # block, is a strict order on every executed path. The inactive
+        # sites between two events can leave gaps but cannot reverse them.
+        bits = 32 if rank else width
+        key = name, pos, rank
         if key not in self.selections:
-            term = word(0, width)
-            for site in self.reads:
+            term = word(0, bits)
+            for ordinal, site in enumerate(self.reads, 1):
                 if site.signal != name:
                     continue
-                at = both(f'(= {site.active} #x00000001)', f'(= {pos} {wide(site.before, width)})')
-                term = self.share(f'(ite {at} {site.symbol} {term})', width)
+                at = f'(= {site.active} #x00000001)'
+                if not is_last:
+                    at = both(at, f'(= {pos} {wide(site.before, width)})')
+                value = word(ordinal, bits) if rank else site.symbol
+                term = self.share(f'(ite {at} {value} {term})', bits)
             self.selections[key] = term
-        return Value(self.selections[key], width, valid=valid)
+        selected = self.selections[key]
+        if rank:
+            valid = both(valid, f'(distinct {selected} #x00000000)')
+        return Value(selected, bits, valid=valid)
 
     def compute(self, inst, fields, on):
         op, name = inst.op, inst.resource
@@ -605,7 +617,14 @@ class Obligations:
         if op == 'acquire':
             t.fail('E70', 'postconditions cannot perform acquire')
         if op in ('reads', 'observed'):
-            return self.history(expr)
+            return self.history(*args)
+        if op == 'before':
+            if not self.has_order:
+                self.lines.append('; aid: event order')
+                self.has_order = True
+            a = self.history(args[0], args[1], rank=True)
+            b = self.history(args[2], args[3], rank=True)
+            return Value(self.share(f'(bvult {a.term} {b.term})', 1), 1, valid=both(a.valid, b.valid))
         if op == 'outcome':
             name = args[0].s
             action = OUTCOMES[t.s]

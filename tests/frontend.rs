@@ -506,6 +506,11 @@ fn history_operators_require_a_postcondition_and_a_signal() {
     error(&src("reads(missing)==1"), "E70");
     error(&src("observed(s,reads(s)==1)==0"), "E71");
     error(&src("observed(s,acquire(s))==0"), "E70");
+    error(&src("before(s,0,missing,0)"), "E70");
+    error(&src("before(s,reads(s)==1,s,0)"), "E71");
+    error(&src("before(s,0,s)"), "E02");
+    error(&src("before(s,0,s,0)==1"), "E71");
+    error("fn g(x:u32)->u32 requires [before(x,0,x,0)] = x;", "E75");
     error(
         "proc f(s:signal<u32>)->u32 uses[] {return reads(s);}",
         "E70",

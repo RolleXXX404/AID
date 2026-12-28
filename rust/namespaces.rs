@@ -343,7 +343,7 @@ impl<'s> Index<'s> {
                 || (!code
                     && i > item.definition
                     && matches!(item.kind, "fn" | "proc")
-                    && matches!(word, "reads" | "observed")
+                    && matches!(word, "reads" | "observed" | "before")
                     && next == "(")
                 || (matches!(item.kind, "record" | "struct" | "wire" | "value") && next == ":")
                 || (matches!(item.kind, "enum" | "error") && next == "=")

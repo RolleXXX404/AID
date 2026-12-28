@@ -43,7 +43,7 @@ E57 Check field order, natural alignment and the end of the field against the fi
 E58 Keep address spaces distinct. Use raw() to extract a number and offset_checked or distance_checked for arithmetic.
 E60 List every linear parameter exactly once in ordered [...], omitting views and signals.
 E61 Match the declared order in finish [...] and choose one valid action per resource.
-E70 Use parameters, result, outcomes and pure expressions in ensures. Only reads and observed can inspect a signal.
+E70 Use parameters, result, outcomes and pure expressions in ensures. Use reads, observed or before for signal history.
 E71 Use a boolean postcondition and match operand widths and nominal domains.
 E72 Inspect the exit and inputs. Check arithmetic, guard fields with published and prove each observed index is below reads.
 E74 Obtain a conclusive Z3 result for every clause. Check solver availability and the exported query.

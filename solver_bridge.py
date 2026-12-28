@@ -18,7 +18,7 @@ class Infeasible(SolverError):
 def check_command(program):
     # Contextual simplification propagates the selected branch into nested
     # scalar phis before bit-blasting word-sized sums. Keep QF_BV and timeout.
-    if '; aid: scalar joins\n' in program:
+    if '; aid: scalar joins\n' in program or '; aid: event order\n' in program:
         return '(check-sat-using (then ctx-simplify solve-eqs qfbv))'
     return '(check-sat)'
 

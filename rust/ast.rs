@@ -123,6 +123,7 @@ pub enum Expr<'s> {
     Name,
     Acquire(Token<'s>),
     History(Token<'s>, Option<Id>),
+    Before(Box<[(Token<'s>, Id); 2]>),
     Index(Id),
     Bits {
         base: Id,

@@ -107,7 +107,7 @@ struct Proof<'a, 's> {
     serial: usize,
     reads: Vec<Acquisition<'s>>,
     cursors: BTreeMap<&'s str, Cursor>,
-    selections: BTreeMap<(&'s str, String), String>,
+    selections: BTreeMap<(&'s str, String, bool), String>,
     smt: String,
 }
 
@@ -216,7 +216,13 @@ impl<'a, 's> Proof<'a, 's> {
         symbol
     }
 
-    fn history(&mut self, signal: Token<'s>, index: Option<Id>, depth: usize) -> Result<Symbol> {
+    fn history(
+        &mut self,
+        signal: Token<'s>,
+        index: Option<Id>,
+        depth: usize,
+        order: bool,
+    ) -> Result<Symbol> {
         let name = signal.text;
         let &(_, ty) = self
             .params
@@ -231,10 +237,22 @@ impl<'a, 's> Proof<'a, 's> {
             return Ok(Symbol::new(count, plain(w)));
         };
         let pos = self.contract(id, None, depth)?;
+        self.select_observation(name, w, count, id, pos, order)
+    }
+
+    fn select_observation(
+        &mut self,
+        name: &'s str,
+        w: u8,
+        count: String,
+        id: Id,
+        pos: Symbol,
+        order: bool,
+    ) -> Result<Symbol> {
         if pos.ty.domain.is_some() || !matches!(pos.ty.width, 32 | 64) {
             return Err(self.program.exprs[id]
                 .at
-                .error("E71", "observed index requires an unsigned integer"));
+                .error("E71", "observation index requires an unsigned integer"));
         }
         let width = w.max(pos.ty.width);
         let widen = |v: &str, bits: u8| {
@@ -254,38 +272,69 @@ impl<'a, 's> Proof<'a, 's> {
         {
             // The final cursor also keeps the last value on this path. The
             // original definedness and bounds requirements still apply.
+            if order {
+                let mut last = bv(0, 32);
+                for n in 0..self.reads.len() {
+                    if self.reads[n].signal == name {
+                        let term = format!(
+                            "(ite (= {} #x00000001) {} {last})",
+                            self.reads[n].active,
+                            bv(n as u64 + 1, 32)
+                        );
+                        last = self.define(32, term);
+                    }
+                }
+                return Ok(Symbol {
+                    defined: format!("(and {defined} (distinct {last} #x00000000))"),
+                    raw: last,
+                    ty: plain(32),
+                });
+            }
             return Ok(Symbol {
                 raw: self.cursors[name].last.clone(),
                 ty: plain(w),
                 defined,
             });
         }
-        let key = (name, i.clone());
+        let bits = if order { 32 } else { w };
+        let key = (name, i.clone(), order);
         let raw = if let Some(selected) = self.selections.get(&key) {
             selected.clone()
         } else {
             // Each executed site's *inclusive* rank is one plus the
             // zero-based index. Inactive sites never supply a value.
             let rank = self.define(width, format!("(bvadd {i} {})", bv(1, width)));
-            let mut selected = bv(0, w);
+            let mut selected = bv(0, bits);
             for n in (0..self.reads.len()).rev() {
                 let site = &self.reads[n];
                 if site.signal == name {
+                    // The independent source walk visits evaluated operands in
+                    // order. Only sites whose branch was taken can be selected.
+                    let value = if order {
+                        bv(n as u64 + 1, bits)
+                    } else {
+                        site.symbol.clone()
+                    };
                     let term = format!(
                         "(ite (and (= {} #x00000001) (= {} {rank})) {} {selected})",
                         site.active,
                         widen(&site.after, w),
-                        site.symbol
+                        value
                     );
-                    selected = self.define(w, term);
+                    selected = self.define(bits, term);
                 }
             }
             self.selections.insert(key, selected.clone());
             selected
         };
+        let defined = if order {
+            format!("(and {defined} (distinct {raw} #x00000000))")
+        } else {
+            defined
+        };
         Ok(Symbol {
             raw,
-            ty: plain(w),
+            ty: plain(bits),
             defined,
         })
     }
@@ -450,7 +499,7 @@ impl<'a, 's> Proof<'a, 's> {
                 let b = self.program_value(state, *r);
                 apply(x.at.text, &a, &b)
             }
-            Expr::Not(_) | Expr::Outcome(_) | Expr::History(..) => {
+            Expr::Not(_) | Expr::Outcome(_) | Expr::History(..) | Expr::Before(..) => {
                 unreachable!("ghost instruction in executable code")
             }
         };
@@ -725,51 +774,10 @@ impl<'a, 's> Proof<'a, 's> {
         Ok(Symbol::new(self.cell(name, idx), field))
     }
 
-    fn contract(&mut self, id: Id, expected: Option<Type>, depth: usize) -> Result<Symbol> {
+    fn contract_leaf(&mut self, id: Id, expected: Option<Type>) -> Result<Symbol> {
         let expr = &self.program.exprs[id];
         let at = expr.at;
-        if depth >= MAX_DEPTH {
-            return Err(at.error("E90", "contract nesting limit exceeded"));
-        }
-        let next = depth + 1;
-        let value = match &expr.kind {
-            Expr::Reference(_) => return Err(at.error("E70", "cannot borrow from a contract")),
-            Expr::Is(inner, domain, negative) => {
-                let d = &self.program.domains[*domain];
-                let x = self.contract(*inner, Some(plain(d.width)), next)?;
-                let test = membership(d, &x.raw);
-                Symbol {
-                    raw: if *negative {
-                        format!("(not {test})")
-                    } else {
-                        test
-                    },
-                    ty: bool_ty(),
-                    defined: x.defined,
-                }
-            }
-            Expr::Wrap(inner, domain) => {
-                let d = &self.program.domains[*domain];
-                let x = self.contract(*inner, Some(plain(d.width)), next)?;
-                let defined = format!("(and {} {})", x.defined, membership(d, &x.raw));
-                Symbol {
-                    raw: x.raw,
-                    ty: Type::scalar(d.width, Some(*domain)),
-                    defined,
-                }
-            }
-            Expr::Unbox(inner) => {
-                let mut x = self.contract(*inner, None, next)?;
-                if x.ty
-                    .domain
-                    .take()
-                    .and_then(|id| self.program.domains[id].value)
-                    .is_none_or(|d| d.member != at.text)
-                {
-                    return Err(at.error("E91", "unknown underlying value"));
-                }
-                x
-            }
+        Ok(match &expr.kind {
             Expr::Call(_) | Expr::Choice(..) | Expr::Select(..) | Expr::Join(..) => {
                 return Err(at.error("E70", "executable operation in contract"));
             }
@@ -800,30 +808,6 @@ impl<'a, 's> Proof<'a, 's> {
             Expr::Constant(v, ty) => Symbol::new(bv(*v, ty.width), *ty),
             Expr::Acquire(_) => {
                 return Err(at.error("E70", "acquire is unavailable in postconditions"));
-            }
-            Expr::History(signal, position) => self.history(*signal, *position, next)?,
-            Expr::Code(inner) => {
-                let mut x = self.contract(*inner, None, next)?;
-                if x.ty
-                    .domain
-                    .is_some_and(|id| self.program.domains[id].value.is_some())
-                {
-                    return Err(at.error("E91", "use the underlying value member"));
-                }
-                if x.ty
-                    .domain
-                    .is_some_and(|id| self.program.domains[id].address)
-                    != (at.text == "raw")
-                {
-                    return Err(at.error(
-                        "E58",
-                        "raw() is for addresses, code() is for enums and errors",
-                    ));
-                }
-                if x.ty.domain.take().is_none() {
-                    return Err(at.error("E71", "expected nominal value"));
-                }
-                x
             }
             Expr::Outcome(operand) => {
                 let (op, kind) = match at.text {
@@ -872,6 +856,142 @@ impl<'a, 's> Proof<'a, 's> {
                 };
                 self.access(at, idx, false)?
             }
+
+            _ => unreachable!("not a contract leaf"),
+        })
+    }
+
+    fn contract_binary(&mut self, id: Id, expected: Option<Type>, next: usize) -> Result<Symbol> {
+        let expr = &self.program.exprs[id];
+        let at = expr.at;
+        Ok(match &expr.kind {
+            Expr::Binary(x, y) if matches!(at.text, "&&" | "||" | "=>") => {
+                let a = self.contract(*x, Some(bool_ty()), next)?;
+                let b = self.contract(*y, Some(bool_ty()), next)?;
+                let (op, when) = match at.text {
+                    "&&" => ("and", a.raw.clone()),
+                    "||" => ("or", format!("(not {})", a.raw)),
+                    _ => ("=>", a.raw.clone()),
+                };
+                let formula = format!("({op} {} {})", a.raw, b.raw);
+                Symbol {
+                    raw: self.define(1, formula),
+                    ty: bool_ty(),
+                    defined: format!("(and {} (=> {when} {}))", a.defined, b.defined),
+                }
+            }
+            Expr::Binary(x, y) => {
+                let comparison = matches!(at.text, "==" | "!=" | "<" | ">" | "<=" | ">=");
+                let context = if comparison { None } else { expected };
+                let (a, b) = if context.is_none()
+                    && matches!(self.program.exprs[*x].kind, Expr::Literal(_))
+                {
+                    let b = self.contract(*y, None, next)?;
+                    (self.contract(*x, Some(b.ty), next)?, b)
+                } else {
+                    let a = self.contract(*x, context, next)?;
+                    let b = self.contract(*y, Some(a.ty), next)?;
+                    (a, b)
+                };
+                if a.ty.width == 1 || (a.ty.domain.is_some() && !matches!(at.text, "==" | "!=")) {
+                    return Err(at.error("E71", "expected integer operands or nominal equality"));
+                }
+                let width = if comparison { 1 } else { a.ty.width };
+                let formula = apply(at.text, &a.raw, &b.raw);
+                let safe = valid(at.text, &a.raw, &b.raw, a.ty.width);
+                Symbol {
+                    raw: self.define(width, formula),
+                    ty: plain(width),
+                    defined: format!("(and {} {} {safe})", a.defined, b.defined),
+                }
+            }
+
+            _ => unreachable!("expected a binary expression"),
+        })
+    }
+
+    fn contract(&mut self, id: Id, expected: Option<Type>, depth: usize) -> Result<Symbol> {
+        let expr = &self.program.exprs[id];
+        let at = expr.at;
+        if depth >= MAX_DEPTH {
+            return Err(at.error("E90", "contract nesting limit exceeded"));
+        }
+        let next = depth + 1;
+        let value = match &expr.kind {
+            Expr::Reference(_) => return Err(at.error("E70", "cannot borrow from a contract")),
+            Expr::Is(inner, domain, negative) => {
+                let d = &self.program.domains[*domain];
+                let x = self.contract(*inner, Some(plain(d.width)), next)?;
+                let test = membership(d, &x.raw);
+                Symbol {
+                    raw: if *negative {
+                        format!("(not {test})")
+                    } else {
+                        test
+                    },
+                    ty: bool_ty(),
+                    defined: x.defined,
+                }
+            }
+            Expr::Wrap(inner, domain) => {
+                let d = &self.program.domains[*domain];
+                let x = self.contract(*inner, Some(plain(d.width)), next)?;
+                let defined = format!("(and {} {})", x.defined, membership(d, &x.raw));
+                Symbol {
+                    raw: x.raw,
+                    ty: Type::scalar(d.width, Some(*domain)),
+                    defined,
+                }
+            }
+            Expr::Unbox(inner) => {
+                let mut x = self.contract(*inner, None, next)?;
+                if x.ty
+                    .domain
+                    .take()
+                    .and_then(|id| self.program.domains[id].value)
+                    .is_none_or(|d| d.member != at.text)
+                {
+                    return Err(at.error("E91", "unknown underlying value"));
+                }
+                x
+            }
+            Expr::History(signal, position) => self.history(*signal, *position, next, false)?,
+            Expr::Before(pair) => {
+                if !self.smt.contains("; aid: event order\n") {
+                    self.smt.push_str("; aid: event order\n");
+                }
+                let [(first, i), (second, j)] = **pair;
+                let a = self.history(first, Some(i), next, true)?;
+                let b = self.history(second, Some(j), next, true)?;
+                Symbol {
+                    raw: self.define(1, format!("(bvult {} {})", a.raw, b.raw)),
+                    ty: bool_ty(),
+                    defined: format!("(and {} {})", a.defined, b.defined),
+                }
+            }
+            Expr::Code(inner) => {
+                let mut x = self.contract(*inner, None, next)?;
+                if x.ty
+                    .domain
+                    .is_some_and(|id| self.program.domains[id].value.is_some())
+                {
+                    return Err(at.error("E91", "use the underlying value member"));
+                }
+                if x.ty
+                    .domain
+                    .is_some_and(|id| self.program.domains[id].address)
+                    != (at.text == "raw")
+                {
+                    return Err(at.error(
+                        "E58",
+                        "raw() is for addresses, code() is for enums and errors",
+                    ));
+                }
+                if x.ty.domain.take().is_none() {
+                    return Err(at.error("E71", "expected nominal value"));
+                }
+                x
+            }
             Expr::Not(id) => {
                 let a = self.contract(*id, Some(bool_ty()), next)?;
                 Symbol {
@@ -915,46 +1035,19 @@ impl<'a, 's> Proof<'a, 's> {
                 }
                 ret
             }
-            Expr::Binary(x, y) if matches!(at.text, "&&" | "||" | "=>") => {
-                let a = self.contract(*x, Some(bool_ty()), next)?;
-                let b = self.contract(*y, Some(bool_ty()), next)?;
-                let (op, when) = match at.text {
-                    "&&" => ("and", a.raw.clone()),
-                    "||" => ("or", format!("(not {})", a.raw)),
-                    _ => ("=>", a.raw.clone()),
-                };
-                let formula = format!("({op} {} {})", a.raw, b.raw);
-                Symbol {
-                    raw: self.define(1, formula),
-                    ty: bool_ty(),
-                    defined: format!("(and {} (=> {when} {}))", a.defined, b.defined),
-                }
-            }
-            Expr::Binary(x, y) => {
-                let comparison = matches!(at.text, "==" | "!=" | "<" | ">" | "<=" | ">=");
-                let context = if comparison { None } else { expected };
-                let (a, b) = if context.is_none()
-                    && matches!(self.program.exprs[*x].kind, Expr::Literal(_))
-                {
-                    let b = self.contract(*y, None, next)?;
-                    (self.contract(*x, Some(b.ty), next)?, b)
-                } else {
-                    let a = self.contract(*x, context, next)?;
-                    let b = self.contract(*y, Some(a.ty), next)?;
-                    (a, b)
-                };
-                if a.ty.width == 1 || (a.ty.domain.is_some() && !matches!(at.text, "==" | "!=")) {
-                    return Err(at.error("E71", "expected integer operands or nominal equality"));
-                }
-                let width = if comparison { 1 } else { a.ty.width };
-                let formula = apply(at.text, &a.raw, &b.raw);
-                let safe = valid(at.text, &a.raw, &b.raw, a.ty.width);
-                Symbol {
-                    raw: self.define(width, formula),
-                    ty: plain(width),
-                    defined: format!("(and {} {} {safe})", a.defined, b.defined),
-                }
-            }
+            Expr::Binary(..) => self.contract_binary(id, expected, next)?,
+            Expr::Call(..)
+            | Expr::Choice(..)
+            | Expr::Select(..)
+            | Expr::Join(..)
+            | Expr::Name
+            | Expr::Literal(..)
+            | Expr::Constant(..)
+            | Expr::Acquire(..)
+            | Expr::Outcome(..)
+            | Expr::Old(..)
+            | Expr::Index(..)
+            | Expr::Member(..) => self.contract_leaf(id, expected)?,
         };
         if let Some(ty) = expected
             && (value.ty.width != ty.width || value.ty.domain != ty.domain)

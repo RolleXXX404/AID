@@ -213,7 +213,7 @@ def link(tokens):
                 k < definition
                 or previous == '.'
                 or (not code and k > definition and item.kind in ('fn', 'proc')
-                    and word in ('reads', 'observed') and following == '(')
+                    and word in ('reads', 'observed', 'before') and following == '(')
                 or (item.kind in ('struct', 'record', 'wire', 'value') and following == ':')
                 or (item.kind in ('enum', 'error') and following == '=')
                 or (previous in ('(', ',') and following == '=')

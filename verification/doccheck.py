@@ -155,6 +155,11 @@ def check_guides():
     else:
         raise ValueError('inverted retry accepted')
     print('PASS history guide: unchanged sample IR and inverted ready=[0] witness')
+    ordered, = snippets('before.md', 'aid')
+    require(ordered in (ROOT / 'verification/lab/Snapshot.aid').read_text(encoding='ascii'),
+            'snapshot order guide drift')
+    require(run(compile_source(ordered), 'snapshot', [1, 42])['events'] ==
+            [['acquire', 'epoch'], ['acquire', 'payload']], 'unexpected order in snapshot guide')
     wire, pair = snippets('wire.md', 'aid')
     require(wire in (ROOT / 'examples/wire/msg_info.aid').read_text(encoding='utf-8'),
             'wire schema drift')

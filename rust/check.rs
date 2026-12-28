@@ -760,7 +760,7 @@ impl<'s> Checker<'_, 's> {
             }
             Expr::Call(args) => {
                 let f = *self.functions.get(at.text).ok_or_else(|| {
-                    if matches!(at.text, "reads" | "observed") {
+                    if matches!(at.text, "reads" | "observed" | "before") {
                         return at.error("E70", "acquire history is available only in ensures");
                     }
                     at.error(
@@ -821,7 +821,11 @@ impl<'s> Checker<'_, 's> {
         let expr = &self.nodes[id];
         let at = expr.at;
         Ok(match &expr.kind {
-            Expr::Outcome(_) | Expr::Not(_) | Expr::Old(_) | Expr::History(..) => {
+            Expr::Outcome(_)
+            | Expr::Not(_)
+            | Expr::Old(_)
+            | Expr::History(..)
+            | Expr::Before(_) => {
                 return Err(at.error("E70", "postcondition operator in executable code"));
             }
             Expr::Literal(k) => {
@@ -1024,6 +1028,7 @@ impl<'s> Checker<'_, 's> {
             | Expr::Index(..)
             | Expr::Outcome(..)
             | Expr::History(..)
+            | Expr::Before(..)
             | Expr::Not(..)
             | Expr::Old(..) => self.lookup(state, id, expected, depth)?,
             Expr::Bits { .. } | Expr::Pack { .. } => {

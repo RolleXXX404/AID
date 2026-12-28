@@ -1,0 +1,75 @@
+// FrameGate: queue one display command for a stable frame request.
+// The host reserves all rows and pins both handle tables for this call.
+// Each signal belongs to this request. A valid grant stays valid.
+// Out-of-range words mean "pending". acquire observes, never reserves.
+
+const BUFFER_TRIES: u32 = 4;
+const PLANE_TRIES: u32 = 3;
+
+value class Buffer(val index: u32) in 0..3;
+value class Plane(val index: u32) in 0..2;
+
+error Submit: u32 { Queued = 0; NoBuffer = 1; NoPlane = 2; }
+record Present { frame: u64; surface: u64; target: u64; }
+record Trace { frame: u64; buffer_id: u32; plane_id: u32; }
+
+proc queue_frame(req: receipt<u64,1>, cmd: slot<Present>, log: slot<Trace>,
+                 ready: signal<u32>, route: signal<u32>,
+                 surfaces: view<u64,3>, targets: view<u64,2>) -> Submit
+    uses [
+        read(req), read(surfaces), read(targets),
+        acquire(ready), acquire(route),
+        publish(cmd) on Submit.Queued, publish(log) on Submit.Queued,
+        consume(req) on Submit.Queued
+    ]
+    ordered [cmd, log, req]
+    ensures [
+        result == Submit.Queued => published(cmd) && published(log) && consumed(req),
+        result != Submit.Queued => cancelled(cmd) && cancelled(log) && retained(req),
+        published(cmd) => cmd.frame == req[0] && log.frame == cmd.frame,
+        published(log) => log.buffer_id < 3 && log.plane_id < 2,
+        published(log) && log.buffer_id == 0 => cmd.surface == surfaces[0],
+        published(log) && log.buffer_id == 1 => cmd.surface == surfaces[1],
+        published(log) && log.buffer_id == 2 => cmd.surface == surfaces[2],
+        published(log) && log.plane_id == 0 => cmd.target == targets[0],
+        published(log) && log.plane_id == 1 => cmd.target == targets[1],
+        reads(ready) >= 1 && reads(ready) <= BUFFER_TRIES,
+        reads(ready) > 1 => observed(ready, 0) >= 3,
+        reads(ready) > 2 => observed(ready, 1) >= 3,
+        reads(ready) > 3 => observed(ready, 2) >= 3,
+        result == Submit.NoBuffer => reads(ready) == BUFFER_TRIES &&
+            observed(ready, reads(ready) - 1) >= 3 && reads(route) == 0,
+        result != Submit.NoBuffer => observed(ready, reads(ready) - 1) < 3 &&
+            reads(route) >= 1 && reads(route) <= PLANE_TRIES,
+        reads(route) > 1 => observed(route, 0) >= 2,
+        reads(route) > 2 => observed(route, 1) >= 2,
+        result == Submit.NoPlane => reads(route) == PLANE_TRIES &&
+            observed(route, reads(route) - 1) >= 2,
+        published(log) => log.buffer_id == observed(ready, reads(ready) - 1) &&
+            log.plane_id == observed(route, reads(route) - 1),
+        reads(route) > 0 => before(ready, reads(ready) - 1, route, 0)
+    ] {
+    let mut b: u32 = 0;
+    do {
+        b = acquire(ready);
+    } when b !is Buffer limit BUFFER_TRIES exhausted {
+        finish [cancel cmd, cancel log, retain req] -> Submit.NoBuffer;
+    }
+
+    let mut p: u32 = 0;
+    do {
+        p = acquire(route);
+    } when p !is Plane limit PLANE_TRIES exhausted {
+        finish [cancel cmd, cancel log, retain req] -> Submit.NoPlane;
+    }
+
+    let frame = req[0];
+    stage cmd.frame = frame;
+    stage cmd.surface = surfaces[b.index];
+    stage cmd.target = targets[p.index];
+
+    stage log.frame = frame;
+    stage log.buffer_id = b.index;
+    stage log.plane_id = p.index;
+    finish [publish cmd, publish log, consume req] -> Submit.Queued;
+}
