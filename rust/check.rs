@@ -59,9 +59,14 @@ impl<'s> State<'s> {
         }
         // Only names already visible before the branch survive the join.
         for (name, range) in &mut self.scalars {
+            let original = *range;
             *range = first.scalars[name];
             for arm in &incoming[1..] {
                 let other = arm.scalars[name];
+                if range.domain != other.domain {
+                    *range = original;
+                    break;
+                }
                 range.lo = range.lo.min(other.lo);
                 range.hi = range.hi.max(other.hi);
             }
@@ -169,6 +174,18 @@ fn comparison(op: &str) -> bool {
 
 fn refine(nodes: &[Expression<'_>], state: &mut State<'_>, cond: Id, truth: bool) {
     let expr = &nodes[cond];
+    if let Expr::Is(inner, domain, negative) = expr.kind {
+        let subject = &nodes[inner];
+        if truth != negative
+            && matches!(subject.kind, Expr::Name)
+            && !state.mutable.contains(subject.at.text)
+            && let Some(scalar) = state.scalars.get_mut(subject.at.text)
+            && scalar.domain.is_none()
+        {
+            scalar.domain = Some(domain);
+        }
+        return;
+    }
     let Expr::Binary(a, b) = expr.kind else {
         return;
     };
@@ -416,7 +433,9 @@ impl<'s> Checker<'_, 's> {
         pending.reverse();
         while let Some(id) = pending.pop() {
             let node = &self.nodes[id];
-            if let Expr::Binary(a, b) = node.kind {
+            if matches!(node.kind, Expr::Is(..)) {
+                refine(self.nodes, &mut state, id, true);
+            } else if let Expr::Binary(a, b) = node.kind {
                 if node.at.text == "&&" {
                     pending.extend([b, a]);
                 } else if [a, b].iter().any(|&i| {
@@ -471,6 +490,84 @@ impl<'s> Checker<'_, 's> {
             return Err(at.error("E90", "expression nesting limit exceeded"));
         }
         let range = match &expr.kind {
+            Expr::Choice(binding, tree) => {
+                if let Some(b) = binding {
+                    self.fresh(state, b.name)?;
+                    let value = self.typed(
+                        state,
+                        b.subject,
+                        b.hint.map(|t| t.width),
+                        b.hint.and_then(|t| t.domain),
+                        depth + 1,
+                    )?;
+                    state.scalars.insert(b.name.text, value);
+                }
+                let result = self.typed(state, *tree, expected, domain, depth + 1)?;
+                if let Some(b) = binding {
+                    state.scalars.remove(b.name.text);
+                }
+                result
+            }
+            Expr::Select(condition, left, right) => {
+                self.value(state, *condition, Some(1), depth + 1)?;
+                let (mut yes, mut no) = (state.clone(), state.clone());
+                refine(self.nodes, &mut yes, *condition, true);
+                refine(self.nodes, &mut no, *condition, false);
+                let a = self.typed(&mut yes, *left, expected, domain, depth + 1)?;
+                if a.w == 1 {
+                    return Err(at.error("E92", "when expression requires scalar word results"));
+                }
+                let b = self.typed(&mut no, *right, Some(a.w), a.domain, depth + 1)?;
+                for (key, value) in &mut state.observed {
+                    *value = yes.observed[key] & no.observed[key];
+                }
+                Range {
+                    lo: a.lo.min(b.lo),
+                    hi: a.hi.max(b.hi),
+                    ..a
+                }
+            }
+            Expr::Join(_, left, right) => {
+                self.value(state, *left, Some(1), depth + 1)?;
+                self.value(state, *right, Some(1), depth + 1)?;
+                Range::full(1)
+            }
+            Expr::Is(inner, domain, _) => {
+                self.value(state, *inner, Some(self.domains[*domain].width), depth + 1)?;
+                Range::full(1)
+            }
+            Expr::Wrap(inner, domain) => {
+                let d = &self.domains[*domain];
+                let spec = d.value.expect("value class");
+                let x = self.value(state, *inner, Some(d.width), depth + 1)?;
+                if x.lo < spec.low || x.hi > spec.high {
+                    return Err(at.error(
+                        "E91",
+                        format!(
+                            "{} requires {}..{}, got {}..{}",
+                            d.name, spec.low, spec.high, x.lo, x.hi
+                        ),
+                    ));
+                }
+                Range {
+                    domain: Some(*domain),
+                    ..x
+                }
+            }
+            Expr::Unbox(inner) => {
+                let x = self.value(state, *inner, None, depth + 1)?;
+                let d = x
+                    .domain
+                    .and_then(|id| self.domains[id].value)
+                    .filter(|d| d.member == at.text)
+                    .ok_or_else(|| at.error("E91", "unknown value class member on this path"))?;
+                Range {
+                    w: x.w,
+                    domain: None,
+                    lo: d.low,
+                    hi: d.high,
+                }
+            }
             Expr::Call(args) => {
                 let f = *self.functions.get(at.text).ok_or_else(|| {
                     at.error(
@@ -524,6 +621,9 @@ impl<'s> Checker<'_, 's> {
             },
             Expr::Code(inner) => {
                 let x = self.value(state, *inner, None, depth + 1)?;
+                if x.domain.is_some_and(|id| self.domains[id].value.is_some()) {
+                    return Err(at.error("E91", "use the underlying value member"));
+                }
                 if x.domain.is_some_and(|id| self.domains[id].address) != (at.text == "raw") {
                     return Err(at.error(
                         "E58",

@@ -1,0 +1,31 @@
+value class Lane(val index: u32) in 0..4;
+value class Bytes(u64);
+const FIRST: Lane = Lane(0);
+enum Channel: u32 { Sync = 7; Async = 9; }
+
+fn slot_number(lane: Lane) -> u32
+    ensures [result == lane.index] = lane.index;
+
+proc lane_or_first(n: u32) -> Lane uses []
+    ensures [n is Lane => result.index == n, n !is Lane => result == FIRST] {
+    guard n is Lane else return FIRST;
+    return n;
+}
+
+proc pick(data: view<u64,4>, n: u32) -> u64 uses [read(data)]
+    ensures [n !is Lane => result == 0, n == 3 => result == data[3]] {
+    if n !is Lane { return 0; }
+    return data[n.index];
+}
+
+proc lane_index(n: u32) -> u32 uses []
+    ensures [n is Lane => result == n, n !is Lane => result == 4] {
+    if n is Lane { return slot_number(n); }
+    return 4;
+}
+
+proc known_channel(x: u32) -> u32 uses []
+    ensures [x is Channel => result == x, x !is Channel => result == 0] {
+    guard x is Channel else return 0;
+    return code(x);
+}

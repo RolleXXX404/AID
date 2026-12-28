@@ -548,3 +548,29 @@ fn bounded_range_and_mutable_joins() {
         "E13",
     );
 }
+
+#[test]
+fn value_class_evidence_is_path_local() {
+    let source = "value class Lane(val id:u32) in 1..=4;
+        proc f(x:u32)->u32 uses[]{guard x is Lane else return 9;return x.id;}";
+    let text = compile(source, Target::Aarch64).unwrap().llvm_ir();
+    assert!(text.contains("icmp ule i32 %v1, 3"));
+    error(&source.replace("x is Lane", "x !is Lane"), "E91");
+    error(&source.replace("x.id", "x.wrong"), "E91");
+    error(
+        "address Phys:u64;proc f(x:u64)->Phys uses[]{return Phys(x);}",
+        "E91",
+    );
+}
+
+#[test]
+fn exhaustive_and_lazy_when() {
+    let src = "enum Op:u32{A=0;B=4;C=8;}
+    proc f(x:Op,s:signal<u32>)->u32 uses[acquire(s)]{
+        return when(x){Op.A,Op.B -> acquire(s); Op.C->9;};}";
+    let text = compile(src, Target::Aarch64).unwrap().llvm_ir();
+    assert!(text.contains("phi i32"));
+    assert_eq!(text.matches("load atomic").count(), 1);
+    error(&src.replace("Op.A,", ""), "E92");
+    error(&src.replace("Op.B ->", "Op.A ->"), "E92");
+}

@@ -57,14 +57,31 @@ class Emitter:
 
     def compute(self, inst: Compute):
         op, args, w = inst.op, inst.args, inst.result.width
+        if op in ('both','either'):
+            keyword='and' if op=='both' else 'or'
+            return self.fresh(f'{keyword} i1 {self.ref(args[0])}, {self.ref(args[1])}')
         if op=='call':
             def int_type(width,ret=False):
                 sign=bool(extension(width,self.target))
                 return ('signext ' if ret and sign else '')+f'i{width}'+(' signext' if sign and not ret else '')
             actual=', '.join(f'{int_type(a.width)} {self.ref(a)}' for a in args)
             return self.fresh(f'call {int_type(w,True)} @aid.fn.{inst.resource}({actual})')
-        if op in ('bind', 'code', 'raw','limit'):
+        if op in ('bind', 'code', 'raw','limit','wrap','unbox'):
             return self.ref(args[0])
+        if op in ('is','!is'):
+            d=inst.tested
+            v=self.typed(args[0])
+            if d.value_class:
+                if d.low:
+                    base=self.fresh(f'sub {v}, {d.low}')
+                    v=f'i{d.width} {base}'
+                test=self.fresh(f'icmp ule {v}, {d.high-d.low}')
+            else:
+                test=None
+                for code in sorted(k for _,k in d.variants):
+                    hit=self.fresh(f'icmp eq {v}, {code}')
+                    test=hit if test is None else self.fresh(f'or i1 {test}, {hit}')
+            return test if op=='is' else self.fresh(f'xor i1 {test}, true')
         if op == 'bounded_pow2':
             # Unsigned wrap at zero is intentional. Both masks must vanish:
             # the input has one set bit and its predecessor fits below K.

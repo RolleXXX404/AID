@@ -1,0 +1,152 @@
+"""Parse exhaustive, ordered when alternatives into scoped tests and lazy choices."""
+
+from __future__ import annotations
+
+from dataclasses import replace
+from syntax import Node, Note
+
+
+class Patterns:
+    def __init__(self, parser, binder, stable):
+        self.p = parser
+        self.subject = Node(binder, 'name') if binder else None
+        self.stable = stable or self.subject
+        self.domain = None
+        self.seen = []
+        self.types = set()
+        self.numeric = False
+
+    def add(self, token, lo, hi, domain=None):
+        if domain:
+            if self.numeric or self.types or (self.domain and self.domain != domain):
+                token.fail('E92', 'cannot mix nominal and numeric patterns')
+            self.domain = domain
+        else:
+            if self.domain:
+                token.fail('E92', 'cannot mix nominal and numeric patterns')
+            self.numeric = True
+        if hi < lo:
+            token.fail('E92', 'empty when range')
+        for a, b, first in self.seen:
+            if a <= hi and lo <= b:
+                token.fail('E92', 'overlapping when patterns', notes=[Note(first, 'previous pattern')])
+        self.seen.append((lo, hi, token))
+
+    def pattern(self):
+        p = self.p
+        token = p.cur
+        if token.s in ('is', '!'):
+            negative = p.take().s == '!'
+            if negative:
+                p.take('is')
+            ty = p.name()
+            d = p.domains.get(ty.s)
+            if not d or d.address:
+                ty.fail('E93', 'is expects a value class, enum or error domain')
+            if self.domain or (ty.s, negative) in self.types:
+                ty.fail('E92', 'mixed or repeated type pattern')
+            self.types.add((ty.s, negative))
+            return Node(token, '!is' if negative else 'is', (self.stable, d))
+        if token.s == 'in':
+            p.take()
+            lo = p.nat()
+            p.take('..')
+            inclusive = p.cur.s == '='
+            if inclusive:
+                p.take()
+            hi = p.nat() - int(not inclusive)
+            self.add(token, lo, hi)
+            start = Node(token, '>=', (self.subject, Node(token, 'lit', (lo,))))
+            end = Node(token, '<=', (self.subject, Node(token, 'lit', (hi,))))
+            return Node(token, 'both', (start, end))
+        item = p.expr(8)
+        if item.op == 'lit':
+            value = item.args[0]
+            self.add(token, value, value)
+        elif item.op == 'const':
+            (c,) = item.args
+            self.add(token, c.value, c.value, c.domain)
+        else:
+            token.fail('E92', 'expected a literal, constant, range, variant or type test')
+        return Node(token, '==', (self.subject, item))
+
+    def tests(self):
+        if not self.subject:
+            return self.p.expr()
+        test = self.pattern()
+        while self.p.cur.s == ',':
+            join = self.p.take()
+            more = self.pattern()
+            if test.op in ('is', '!is') or more.op in ('is', '!is'):
+                join.fail('E92', 'type patterns require a separate arm')
+            test = Node(join, 'either', (test, more))
+        return test
+
+    def exhaustive(self):
+        d = self.domain
+        return (
+            d and d.kind in ('enum', 'error') and {a for a, _, _ in self.seen} == {v for _, v in d.variants}
+        )
+
+
+def choice(p, at, expression):
+    if p.when_depth >= 8:
+        at.fail('E92', 'when nesting exceeds 8')
+    p.when_depth += 1
+    binder = subject = stable = None
+    if p.cur.s == '(':
+        p.take()
+        if p.cur.s == 'val':
+            p.take()
+            binder = p.variable()
+            p.take('=')
+        subject = p.expr()
+        p.take(')')
+        if binder is None:
+            binder = replace(at, s=f'$when{p.when_depth}')
+            if subject.op == 'name':
+                stable = subject
+    p.take('{')
+    patterns = Patterns(p, binder, stable)
+    arms = []
+    has_else = False
+    while p.cur.s != '}':
+        start = p.cur
+        if has_else or len(arms) >= 32:
+            start.fail('E92', 'else must be last, at most 32 arms')
+        if start.s == 'else':
+            p.take()
+            has_else = True
+            test = None
+        else:
+            test = patterns.tests()
+        p.take('->')
+        if expression:
+            value = p.expr()
+            if p.cur.s in (',', ';'):
+                p.take()
+            elif p.cur.s != '}' and p.cur.line <= start.line:
+                p.cur.fail('E92', 'separate when results with a comma, semicolon or newline')
+        else:
+            value = p.failure()
+            if p.cur.s in (',', ';'):
+                p.take()
+        arms.append((start, test, value))
+    p.take('}')
+    p.when_depth -= 1
+    if not arms or (not has_else and not patterns.exhaustive()):
+        missing = ''
+        if patterns.domain:
+            seen = {i for i, _, _ in patterns.seen}
+            missing = ', '.join(t.s for t, k in patterns.domain.variants if k not in seen)
+        at.fail('E92', 'non-exhaustive when, add else' + (f' or cover {missing}' if missing else ''))
+    _, _, tail = arms.pop()
+    for start, test, arm in reversed(arms):
+        if expression:
+            tail = Node(start, 'select', (test, arm, tail))
+        else:
+            tail = [Node(start, 'if', (test, arm, tail))]
+    if expression:
+        return Node(at, 'choice', (binder, subject, patterns.domain, tail))
+    body = [Node(at, 'let', (binder, subject, patterns.domain))] if binder else []
+    return Node(at, 'scope', (None, body + tail, False))

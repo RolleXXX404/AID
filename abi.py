@@ -184,11 +184,15 @@ def describe(module):
         data['constants'] = [dict(name=c.name.s, type=c.domain.name.s if c.domain else f'u{c.width}',
                                   value=str(c.value)) for c in module.constants.values()]
     if module.domains:
-        if any(d.address for d in module.domains.values()):
+        if any(d.address or d.value_class for d in module.domains.values()):
             data['version'] = 3
         data['domains'] = [dict(name=d.name.s, kind=d.kind, representation=f'u{d.width}',
                                 variants=[dict(name=t.s, code=str(v)) for t,v in d.variants])
                            for d in module.domains.values()]
+        for item,domain in zip(data['domains'],module.domains.values(),strict=True):
+            if domain.value_class:
+                del item['variants']
+                item.update(member=domain.member, minimum=str(domain.low),maximum=str(domain.high))
     if module.records:
         data['records'] = [dict(name=rec.name.s, bytes=rec.size, alignment=rec.alignment,
                                 zero_padding=[dict(offset=i, bytes=4) for i in rec.padding],
@@ -226,9 +230,13 @@ def annotations(proc):
             yield f'{name.s}: {ty.kind} of {rec.name.s}, {rec.size} bytes, alignment {rec.alignment}'
             if ty.kind != 'slot':
                 for member in rec.fields:
-                    if member.domain and not member.domain.address:
+                    if member.domain and member.domain.value_class:
+                        yield f'{name.s}.{member.name.s} requires {member.domain.low}..{member.domain.high}'
+                    elif member.domain and not member.domain.address:
                         yield f'{name.s}.{member.name.s} must be a declared {member.domain.name.s} code'
-        if ty.domain and ty.domain.address:
+        if ty.domain and ty.domain.value_class:
+            yield f'{name.s} requires {ty.domain.low}..{ty.domain.high} ({ty.domain.name.s})'
+        elif ty.domain and ty.domain.address:
             yield f'{name.s} is an address in {ty.domain.name.s} and grants no memory access'
         elif ty.domain:
             yield f'{name.s} must be a declared {ty.domain.name.s} code'
@@ -301,6 +309,16 @@ def c_types(module):
         yield f'typedef uint{d.width}_t {ty};'
         if d.address:
             continue
+        if d.value_class:
+            fn=unique(f'Aid_valid_{d.name.s}')
+            checks=[]
+            if d.low:
+                checks.append(f'value >= UINT{d.width}_C({d.low})')
+            if d.high!=(1<<d.width)-1:
+                checks.append(f'value <= UINT{d.width}_C({d.high})')
+            term=' && '.join(checks) or '((void)value, 1)'
+            yield f'static inline int {fn}({ty} value) {{ return {term}; }}'
+            continue
         for token, value in d.variants:
             key = unique(f'{ty}_{token.s}')
             yield f'#define {key} (({ty})UINT{d.width}_C({value}))'
@@ -364,6 +382,15 @@ def rust_declarations(module):
     used = set(module.procs) | generated
     for d in module.domains.values():
         name = f'Aid_{d.name.s}'
+        if d.value_class:
+            lines += ['#[allow(non_camel_case_types)]', '#[repr(transparent)]',
+                      '#[derive(Clone, Copy, PartialEq, Eq, Debug)]',f'pub struct {name}(pub u{d.width});',
+                      '#[allow(dead_code)]',f'impl {name} {{',
+                      f'    pub const fn is_valid(self) -> bool {{ matches!(self.0, {d.low}..={d.high}) }}',
+                      f'    pub const fn new(value: u{d.width}) -> ::core::option::Option<Self> {{',
+                      '        if Self(value).is_valid() { ::core::option::Option::Some(Self(value)) }',
+                      '        else { ::core::option::Option::None }','    }','}']
+            continue
         if d.address:
             lines += ['#[allow(non_camel_case_types)]', '#[repr(transparent)]',
                       '#[derive(Clone, Copy, PartialEq, Eq, Debug)]',f'pub struct {name}(pub u{d.width});']

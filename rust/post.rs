@@ -134,6 +134,23 @@ fn insert(x: &str, v: &str, offset: u8, w: u8) -> String {
     format!("(bvor {x} (bvshl {v} {}))", bv(offset.into(), w))
 }
 
+fn membership(d: &Domain<'_>, term: &str) -> String {
+    if let Some(spec) = d.value {
+        return format!(
+            "(and (bvuge {term} {}) (bvule {term} {}))",
+            bv(spec.low, d.width),
+            bv(spec.high, d.width)
+        );
+    }
+    let codes = d
+        .variants
+        .values()
+        .map(|&v| format!("(= {term} {})", bv(v, d.width)))
+        .collect::<Vec<_>>()
+        .join(" ");
+    format!("(or {codes})")
+}
+
 impl<'a, 's> Proof<'a, 's> {
     fn define(&mut self, w: u8, text: String) -> String {
         self.serial += 1;
@@ -148,13 +165,12 @@ impl<'a, 's> Proof<'a, 's> {
             if let Some(domain) = ty.domain
                 && !self.program.domains[domain].address
             {
-                let alternatives = self.program.domains[domain]
-                    .variants
-                    .values()
-                    .map(|&v| format!("(= {key} {})", bv(v, ty.width)))
-                    .collect::<Vec<_>>()
-                    .join(" ");
-                writeln!(self.smt, "(assert (or {alternatives}))").unwrap();
+                writeln!(
+                    self.smt,
+                    "(assert {})",
+                    membership(&self.program.domains[domain], &key)
+                )
+                .unwrap();
             }
         }
         key
@@ -177,6 +193,41 @@ impl<'a, 's> Proof<'a, 's> {
         let x = &self.program.exprs[id];
         let w = self.widths[id];
         let term = match &x.kind {
+            Expr::Choice(binding, tree) => {
+                let mut local = state.clone();
+                if let Some(b) = binding {
+                    local
+                        .names
+                        .insert(b.name.text, self.program_value(state, b.subject));
+                }
+                return self.program_value(&local, *tree);
+            }
+            Expr::Select(test, left, right) => {
+                let cond = self.program_value(state, *test);
+                let (yes, no) = self.split(state.clone(), &cond);
+                let a = self.program_value(&yes, *left);
+                let b = self.program_value(&no, *right);
+                if !self.smt.contains("; aid: scalar joins\n") {
+                    self.smt.push_str("; aid: scalar joins\n");
+                }
+                format!("(ite {cond} {a} {b})")
+            }
+            Expr::Join(and, left, right) => {
+                let op = if *and { "and" } else { "or" };
+                let a = self.program_value(state, *left);
+                let b = self.program_value(state, *right);
+                format!("({op} {a} {b})")
+            }
+            Expr::Wrap(inner, _) | Expr::Unbox(inner) => return self.program_value(state, *inner),
+            Expr::Is(inner, domain, negative) => {
+                let raw = self.program_value(state, *inner);
+                let test = membership(&self.program.domains[*domain], &raw);
+                if *negative {
+                    format!("(not {test})")
+                } else {
+                    test
+                }
+            }
             Expr::Call(args) => {
                 let f = self
                     .program
@@ -445,7 +496,45 @@ impl<'a, 's> Proof<'a, 's> {
         }
         let next = depth + 1;
         let value = match &expr.kind {
-            Expr::Call(_) => return Err(at.error("E70", "function call in contract")),
+            Expr::Is(inner, domain, negative) => {
+                let d = &self.program.domains[*domain];
+                let x = self.contract(*inner, Some(plain(d.width)), next)?;
+                let test = membership(d, &x.raw);
+                Symbol {
+                    raw: if *negative {
+                        format!("(not {test})")
+                    } else {
+                        test
+                    },
+                    ty: bool_ty(),
+                    defined: x.defined,
+                }
+            }
+            Expr::Wrap(inner, domain) => {
+                let d = &self.program.domains[*domain];
+                let x = self.contract(*inner, Some(plain(d.width)), next)?;
+                let defined = format!("(and {} {})", x.defined, membership(d, &x.raw));
+                Symbol {
+                    raw: x.raw,
+                    ty: Type::scalar(d.width, Some(*domain)),
+                    defined,
+                }
+            }
+            Expr::Unbox(inner) => {
+                let mut x = self.contract(*inner, None, next)?;
+                if x.ty
+                    .domain
+                    .take()
+                    .and_then(|id| self.program.domains[id].value)
+                    .is_none_or(|d| d.member != at.text)
+                {
+                    return Err(at.error("E91", "unknown underlying value"));
+                }
+                x
+            }
+            Expr::Call(_) | Expr::Choice(..) | Expr::Select(..) | Expr::Join(..) => {
+                return Err(at.error("E70", "executable operation in contract"));
+            }
             Expr::Name if !self.bindings.is_empty() => self
                 .bindings
                 .get(at.text)
@@ -476,6 +565,12 @@ impl<'a, 's> Proof<'a, 's> {
             }
             Expr::Code(inner) => {
                 let mut x = self.contract(*inner, None, next)?;
+                if x.ty
+                    .domain
+                    .is_some_and(|id| self.program.domains[id].value.is_some())
+                {
+                    return Err(at.error("E91", "use the underlying value member"));
+                }
                 if x.ty
                     .domain
                     .is_some_and(|id| self.program.domains[id].address)

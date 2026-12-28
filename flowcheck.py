@@ -31,8 +31,11 @@ def full(width):
 def check_domain(domain, width):
     if domain is None:
         return
-    require(domain.kind in ('enum','error','address') and domain.width == width and width in INTEGERS,
+    require(domain.kind in ('enum','error','address','value') and domain.width == width and width in INTEGERS,
             'invalid domain base type')
+    if domain.value_class:
+        require(not domain.variants and 0<=domain.low<=domain.high<1<<width,'invalid value class')
+        return
     if domain.address:
         require(not domain.variants, 'unexpected address variants')
         return
@@ -99,6 +102,12 @@ class Frame:
 
 def refine(frame, comparison, truth):
     """Apply a comparison to its edge using independent interval intersection."""
+    if comparison is not None and comparison.op in ('is','!is'):
+        ref,=comparison.args
+        d=comparison.tested
+        if truth==(comparison.op=='is') and type(ref.key) is str and ref.domain is None and ref.width==d.width:
+            frame.scalars[Ref(ref.key,ref.width,d)]=frame.bounds(ref)
+        return
     if comparison is not None and comparison.op == 'bounded_pow2':
         if truth:
             var, maximum = comparison.args
@@ -177,6 +186,11 @@ class Verifier:
             clause=pending.pop(0)
             if clause.op=='&&':
                 pending[0:0]=clause.args
+            elif clause.op=='is' and clause.args[0].op=='name' and clause.args[0].t.s in inputs:
+                arg,domain=clause.args
+                ref=inputs[arg.t.s]
+                if ref in entry.scalars:
+                    refine(entry,Compute(clause.t,'is',Ref('condition',1),(ref,),tested=domain),True)
             elif clause.op in COMPARISONS:
                 pair=[]
                 for arg in clause.args:
@@ -292,6 +306,26 @@ class Verifier:
         require(w in (1, 32, 64), 'invalid output type')
         bounds = [frame.bounds(a) for a in args]
         require(not inst.spans or op in ('bits', 'pack'), 'unexpected field information')
+        if op in ('is','!is'):
+            require(len(args)==1 and inst.tested and not inst.tested.address and args[0].domain is None
+                    and w==1 and inst.result.domain is None and inst.resource is None,'invalid membership test')
+            check_domain(inst.tested,args[0].width)
+            return 0,1
+        require(inst.tested is None,'unexpected membership domain')
+        if op in ('both','either'):
+            require(len(args)==2 and all(r.width==1 and not r.domain for r in (*args,inst.result))
+                    and not inst.resource,'invalid pattern connective')
+            return 0,1
+        if op in ('unbox','wrap'):
+            require(len(args)==1 and args[0].width==w and inst.resource is None,'invalid conversion')
+            d=inst.result.domain if op=='wrap' else args[0].domain
+            require(d and d.value_class and (args[0].domain if op=='wrap' else inst.result.domain) is None,
+                    'invalid value class conversion')
+            check_domain(d,w)
+            if op=='unbox':
+                return d.low,d.high
+            require(d.low<=bounds[0][0]<=bounds[0][1]<=d.high,'unproven value class construction')
+            return bounds[0]
         if op == 'call':
             fn=self.functions.get(inst.resource)
             require(fn and fn.internal and fn.name.s==inst.resource and fn.name.s!=self.proc.name.s,
@@ -333,6 +367,7 @@ class Verifier:
         require(inst.resource is None, 'unexpected resource')
         if op in ('code','raw'):
             require(len(args) == 1 and args[0].width == w and args[0].domain
+                    and not args[0].domain.value_class
                     and args[0].domain.address == (op=='raw'), 'invalid code or address extraction')
             return bounds[0]
         if op=='limit':

@@ -230,6 +230,41 @@ impl<'s> Writer<'_, 's> {
         let node = &self.module.program.exprs[id];
         let w = self.module.widths[id];
         match &node.kind {
+            Expr::Choice(binding, tree) => {
+                let mut local = state.clone();
+                if let Some(b) = binding {
+                    local
+                        .scalars
+                        .insert(b.name.text, self.value(state, b.subject));
+                }
+                self.value(&local, *tree)
+            }
+            Expr::Select(test, left, right) => {
+                let value = self.value(state, *test);
+                let (yes, no) = self.branch(&value);
+                self.mark(yes);
+                let a = self.value(state, *left);
+                let l = self.current;
+                self.labels += 1;
+                let join = self.labels;
+                self.lines.push(format!("  br label %b{join}"));
+                self.mark(no);
+                let b = self.value(state, *right);
+                let r = self.current;
+                self.lines.push(format!("  br label %b{join}"));
+                self.mark(join);
+                if a == b {
+                    a
+                } else {
+                    self.fresh(format!("phi i{w} [ {a}, %b{l} ], [ {b}, %b{r} ]"))
+                }
+            }
+            Expr::Join(and, left, right) => {
+                let op = if *and { "and" } else { "or" };
+                let a = self.value(state, *left);
+                let b = self.value(state, *right);
+                self.fresh(format!("{op} i1 {a}, {b}"))
+            }
             Expr::Call(args) => {
                 let rv = self.module.target == Target::Riscv64;
                 let result = if rv && w == 32 { "signext " } else { "" };
@@ -248,7 +283,41 @@ impl<'s> Writer<'_, 's> {
             Expr::Outcome(_) | Expr::Not(_) => unreachable!("postcondition in executable code"),
             Expr::Name => state.scalars[node.at.text].clone(),
             Expr::Literal(k) | Expr::Constant(k, _) => k.to_string(),
-            Expr::Code(inner) => self.value(state, *inner),
+            Expr::Code(inner) | Expr::Wrap(inner, _) | Expr::Unbox(inner) => {
+                self.value(state, *inner)
+            }
+            Expr::Is(inner, domain, negative) => {
+                let mut value = self.value(state, *inner);
+                let d = &self.module.program.domains[*domain];
+                let width = d.width;
+                let test = if let Some(spec) = d.value {
+                    if spec.low > 0 {
+                        value = self.fresh(format!("sub i{width} {value}, {}", spec.low));
+                    }
+                    self.fresh(format!(
+                        "icmp ule i{width} {value}, {}",
+                        spec.high - spec.low
+                    ))
+                } else {
+                    let mut codes: Vec<_> = d.variants.values().copied().collect();
+                    codes.sort_unstable();
+                    let mut result = None;
+                    for code in codes {
+                        let hit = self.fresh(format!("icmp eq i{width} {value}, {code}"));
+                        result = Some(if let Some(prev) = result {
+                            self.fresh(format!("or i1 {prev}, {hit}"))
+                        } else {
+                            hit
+                        });
+                    }
+                    result.expect("nonempty domain")
+                };
+                if *negative {
+                    self.fresh(format!("xor i1 {test}, true"))
+                } else {
+                    test
+                }
+            }
             Expr::Member(index) => {
                 let (p, ty) = self.resources[node.at.text];
                 let layout = &self.module.program.records[ty.record.expect("checked record")];

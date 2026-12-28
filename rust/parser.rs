@@ -1,3 +1,4 @@
+mod choices;
 mod declarations;
 mod iterations;
 use std::collections::{BTreeMap, BTreeSet};
@@ -74,6 +75,7 @@ struct Parser<'s> {
     indices: BTreeMap<&'s str, u64>,
     remaining: usize,
     expanded: usize,
+    when_depth: usize,
 }
 
 pub fn parse(source: &str) -> Result<Program<'_>> {
@@ -96,6 +98,7 @@ pub fn parse(source: &str) -> Result<Program<'_>> {
         indices: BTreeMap::new(),
         remaining: 4096,
         expanded: 0,
+        when_depth: 0,
     };
     loop {
         match parser.current.text {
@@ -103,6 +106,7 @@ pub fn parse(source: &str) -> Result<Program<'_>> {
             "record" | "struct" => parser.record()?,
             "enum" | "error" | "address" => parser.enumeration()?,
             "const" => parser.constant()?,
+            "value" => parser.value_class()?,
             _ => break,
         }
     }
@@ -413,6 +417,7 @@ impl<'s> Parser<'s> {
         }
         let mut at = self.take()?;
         let kind = match at.text {
+            "when" if matches!(self.current.text, "(" | "{") => self.when_statement(at, depth)?,
             "for" => self.iterations(at, depth)?,
             "let" => {
                 let mut name = self.variable()?;
@@ -657,7 +662,12 @@ impl<'s> Parser<'s> {
             }
             _ => {
                 let name = self.name()?;
-                if let Some(&v) = self.indices.get(name.text) {
+                if name.text == "when" && matches!(self.current.text, "(" | "{") {
+                    if self.in_post {
+                        return Err(name.error("E70", "when is executable syntax"));
+                    }
+                    self.when_expression(name, depth)?
+                } else if let Some(&v) = self.indices.get(name.text) {
                     self.push(name, Expr::Literal(v))
                 } else if self.in_post && name.text == "result" {
                     if self.in_pre {
@@ -680,9 +690,29 @@ impl<'s> Parser<'s> {
                     self.push(name, Expr::Code(child))
                 } else if let Some(&(v, ty)) = self.constants.get(name.text) {
                     self.push(name, Expr::Constant(v, ty))
+                } else if self.current.text == "(" && self.domains.contains_key(name.text) {
+                    self.take()?;
+                    let id = self.domains[name.text];
+                    if self.definitions[id].value.is_none() {
+                        return Err(
+                            name.error("E91", "only value classes have numeric constructors")
+                        );
+                    }
+                    let inner = self.expr(1, depth + 1)?;
+                    self.expect(")")?;
+                    self.push(name, Expr::Wrap(inner, id))
                 } else if self.current.text == "." && self.domains.contains_key(name.text) {
                     let (v, ty) = self.variant(name)?;
                     self.push(name, Expr::Constant(v, ty))
+                } else if self.current.text == "."
+                    && !self.wires.contains_key(name.text)
+                    && self.definitions.iter().any(|d| d.value.is_some())
+                    && self
+                        .params
+                        .get(name.text)
+                        .is_none_or(|p| p.record.is_none())
+                {
+                    self.push(name, Expr::Name)
                 } else if self.current.text == "."
                     && self.params.contains_key(name.text)
                     && !self.wires.contains_key(name.text)
@@ -708,8 +738,30 @@ impl<'s> Parser<'s> {
                 }
             }
         };
-        while precedence(self.current.text) >= min.max(if self.in_post { 1 } else { 4 }) {
+        if self.current.text == "." && self.definitions.iter().any(|d| d.value.is_some()) {
+            self.take()?;
+            let member = self.name()?;
+            left = self.push(member, Expr::Unbox(left));
+        }
+        while precedence(self.current.text) >= min.max(if self.in_post { 1 } else { 4 })
+            || (min <= 4 && matches!(self.current.text, "is" | "!"))
+        {
             let op = self.take()?;
+            if matches!(op.text, "is" | "!") {
+                if op.text == "!" {
+                    self.expect("is")?;
+                }
+                let ty = self.name()?;
+                let &id = self
+                    .domains
+                    .get(ty.text)
+                    .filter(|&&id| !self.definitions[id].address)
+                    .ok_or_else(|| {
+                        ty.error("E93", "expected a value class, enum or error domain")
+                    })?;
+                left = self.push(op, Expr::Is(left, id, op.text == "!"));
+                continue;
+            }
             let right = self.expr(precedence(op.text) + u8::from(op.text != "=>"), depth + 1)?;
             left = self.push(op, Expr::Binary(left, right));
         }

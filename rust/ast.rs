@@ -40,7 +40,15 @@ impl Type {
     }
 }
 
+#[derive(Clone, Copy)]
+pub struct ValueClass<'s> {
+    pub member: &'s str,
+    pub low: u64,
+    pub high: u64,
+}
+
 pub struct Domain<'s> {
+    pub value: Option<ValueClass<'s>>,
     pub address: bool,
     pub at: Token<'s>,
     pub name: &'s str,
@@ -76,7 +84,19 @@ pub struct Expression<'s> {
     pub kind: Expr<'s>,
 }
 
+pub struct Binding<'s> {
+    pub name: Token<'s>,
+    pub hint: Option<Type>,
+    pub subject: Id,
+}
+
 pub enum Expr<'s> {
+    Choice(Option<Box<Binding<'s>>>, Id),
+    Select(Id, Id, Id),
+    Join(bool, Id, Id),
+    Is(Id, usize, bool),
+    Wrap(Id, usize),
+    Unbox(Id),
     Call(Vec<Id>),
     Literal(u64),
     Constant(u64, Type),

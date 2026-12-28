@@ -95,6 +95,12 @@ def pack(values, spans, width):
     return result
 
 
+def membership(d,term):
+    if d.value_class:
+        return both(f'(bvuge {term} {word(d.low,d.width)})',f'(bvule {term} {word(d.high,d.width)})')
+    return any_of(f'(= {term} {word(k,d.width)})' for _,k in d.variants)
+
+
 def render_clause(expr, proc, substitutions=None):
     """Render a pure expression, retaining nominal labels and field identities."""
     subs = substitutions or {}
@@ -115,6 +121,12 @@ def render_clause(expr, proc, substitutions=None):
             return f'{n.t.s}[{show(args[0])}]'
         if op == 'outcome':
             return f'{n.t.s}({args[0].s})'
+        if op in ('is','!is'):
+            return f'({show(args[0])} {op} {args[1].name.s})'
+        if op=='wrap':
+            return f'{args[1].name.s}({show(args[0])})'
+        if op=='unbox':
+            return f'{show(args[0])}.{n.t.s}'
         if op in ('code', 'raw'):
             return f'{op}({show(args[0])})'
         if op == 'bits':
@@ -276,7 +288,7 @@ class Obligations:
             self.inputs[name] = label
             self.lines.append(f'(declare-const {name} {sort(ty.width)})')
             if ty.domain and not ty.domain.address:
-                values = any_of(f'(= {name} {word(k, ty.width)})' for _, k in ty.domain.variants)
+                values = membership(ty.domain,name)
                 self.lines.append(f'(assert {values})')
         return name
 
@@ -293,7 +305,13 @@ class Obligations:
         op, name = inst.op, inst.resource
         values = [self.ref(a) for a in inst.args]
         w = inst.result.width
-        if op in ('bind', 'code', 'raw','limit'):
+        if op in ('both','either'):
+            keyword='and' if op=='both' else 'or'
+            return f'({keyword} {values[0]} {values[1]})'
+        if op in ('is','!is'):
+            typed=membership(inst.tested,values[0])
+            return typed if op=='is' else f'(not {typed})'
+        if op in ('bind', 'code', 'raw','limit','wrap','unbox'):
             return values[0]
         if op == 'acquire':
             self.reads += 1
@@ -425,8 +443,22 @@ class Obligations:
         if op == 'const':
             (c,) = args
             return Value(word(c.value, c.width), c.width, c.domain)
+        if op in ('wrap','is','!is'):
+            arg,d=args
+            x=self.expression(arg,(d.width,None))
+            test=membership(d,x.term)
+            if op=='wrap':
+                return Value(x.term,d.width,d,both(x.valid,test))
+            return Value(test if op=='is' else f'(not {test})',1,valid=x.valid)
+        if op=='unbox':
+            x=self.expression(args[0])
+            if not x.domain or not x.domain.value_class or x.domain.member!=t.s:
+                t.fail('E91','unknown underlying value')
+            return Value(x.term,x.width,valid=x.valid)
         if op in ('code', 'raw'):
             x = self.expression(args[0])
+            if x.domain and x.domain.value_class:
+                t.fail('E91','use the underlying value member')
             if (op == 'raw' and not x.domain) or (x.domain and x.domain.address != (op == 'raw')):
                 t.fail('E58', 'raw() is for addresses, code() is for enums and errors')
             if not x.domain:

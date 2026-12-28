@@ -75,6 +75,17 @@ def narrow(env, cond, truth):
     # Contradictory guards yield no extra precision. Dead paths still type-check.
     edge = 'true' if truth else 'false'
     env.path.append(Note(cond.t, f'{edge} branch of this condition'))
+    if cond.op in ('is','!is'):
+        arg,domain=cond.args
+        if (truth==(cond.op=='is') and arg.op=='name' and arg.t.s in env.names
+                and arg.t.s not in env.mutable):
+            old=env.names[arg.t.s]
+            if old.ref.domain is None and old.w==domain.width:
+                # The same immutable SSA word is admissible under a new type
+                # only on the edge carrying the membership proof.
+                env.names[arg.t.s]=replace(old,ref=replace(old.ref,domain=domain),
+                    origin=Note(cond.t,f'{arg.t.s} is a {domain.name.s} on this path'))
+        return
     if cond.op not in CMP:
         return
     a, b = cond.args
@@ -124,9 +135,9 @@ class Checker:
         self.tmp += 1
         return Ref(f't{self.tmp}', width, domain)
 
-    def operation(self, token, op, width, args, *, resource=None, spans=(), domain=None):
+    def operation(self, token, op, width, args, *, resource=None, spans=(), domain=None,tested=None):
         ref = self.fresh(width, domain)
-        self.instructions.append(Compute(token, op, ref, tuple(args), resource, tuple(spans)))
+        self.instructions.append(Compute(token, op, ref, tuple(args), resource, tuple(spans),tested))
         return ref
 
     def labels(self):
@@ -198,13 +209,18 @@ class Checker:
         if cond.op == '&&':
             for term in cond.args:
                 self.assume(env,term)
+        elif cond.op in ('is','!is'):
+            narrow(env,cond,True)
         elif cond.op in CMP and any(n.op=='name' and n.t.s in env.names for n in cond.args):
             narrow(env,cond,True)
 
     def value(self, env, n, expected=None):
         domain = expected if isinstance(expected, Domain) else None
         width = domain.width if domain else expected
-        v = self.compute(env, n, width)
+        if n.op in ('choice','select'):
+            v=self.choice(env,n,expected)
+        else:
+            v = self.compute(env, n, width)
         if expected is not None and domain != v.ref.domain:
             want = domain.name.s if domain else f'u{width}'
             got = v.ref.domain.name.s if v.ref.domain else f'u{v.w}'
@@ -215,8 +231,62 @@ class Checker:
         self.widths[id(n)] = v.w
         return v
 
+    def choice(self,env,n,expected):
+        if n.op=='choice':
+            binder,subject,annotation,tree=n.args
+            if binder:
+                self.check_name(env,binder)
+                v=self.value(env,subject,annotation)
+                bound=self.operation(binder,'bind',v.w,[v.ref],domain=v.ref.domain)
+                env.names[binder.s]=replace(v,ref=bound)
+            result=self.value(env,tree,expected)
+            if binder:
+                del env.names[binder.s]
+            return result
+        condition,yes,no=n.args
+        test=self.value(env,condition,1)
+        labels=self.labels()
+        self.terminate(Branch(n.t,test.ref,*labels))
+        paths=[]
+        for i,branch in enumerate((yes,no)):
+            self.current=labels[i]
+            path=env.fork()
+            narrow(path,condition,i==0)
+            v=self.value(path,branch,expected)
+            if v.w==1:
+                n.t.fail('E92','when expression requires scalar word results')
+            expected=v.ref.domain or v.w
+            paths.append((self.current,path,v))
+            if not i:
+                self.label+=1
+                join=f'b{self.label}'
+            self.terminate(Jump(n.t,join))
+        self.current=join
+        a,b=paths[0][2],paths[1][2]
+        env.observed=paths[0][1].observed & paths[1][1].observed
+        ref=self.fresh(a.w,a.ref.domain)
+        self.instructions.append(ScalarPhi(n.t,'$when',ref,tuple((p,v.ref) for p,_,v in paths)))
+        return Value(ref,min(a.lo,b.lo),max(a.hi,b.hi))
+
     def compute(self, env, n, expected):
         t, op, args = n.t, n.op, n.args
+        if op in ('both','either'):
+            values=[self.value(env,arg,1).ref for arg in args]
+            return top(self.operation(t,op,1,values))
+        if op in ('is','!is','wrap'):
+            arg,domain=args
+            x=self.value(env,arg,domain.width)
+            if op!='wrap':
+                return top(self.operation(t,op,1,[x.ref],tested=domain))
+            if not domain.low<=x.lo<=x.hi<=domain.high:
+                env.fail(t,'E91',f'{domain.name.s} needs {domain.low}..{domain.high}, got {x.interval}',x)
+            return replace(x,ref=self.operation(t,op,x.w,[x.ref],domain=domain))
+        if op=='unbox':
+            x=self.value(env,args[0])
+            domain=x.ref.domain
+            if not domain or not domain.value_class or domain.member!=t.s:
+                env.fail(t,'E91',f'no value class field {t.s} on this path',x)
+            return Value(self.operation(t,op,x.w,[x.ref]),domain.low,domain.high)
         if op == 'call':
             fn=self.functions.get(t.s)
             if fn is None:
@@ -233,6 +303,8 @@ class Checker:
                          Note(c.name, 'constant declared here'))
         if op in ('code','raw'):
             value = self.value(env, args[0])
+            if value.ref.domain and value.ref.domain.value_class:
+                t.fail('E91',f'use .{value.ref.domain.member} to read the underlying value')
             if op == 'raw' and not (value.ref.domain and value.ref.domain.address):
                 t.fail('E58','raw() expects a typed address')
             if op == 'code' and value.ref.domain and value.ref.domain.address:
@@ -465,7 +537,10 @@ class Checker:
             ref=a.ref
             if a.ref!=b.ref:
                 if key not in base.mutable:
-                    raise ValueError('immutable binding changed at join')
+                    if a.ref.key != old.ref.key or b.ref.key != old.ref.key:
+                        raise ValueError('immutable binding changed at join')
+                    result.names[key]=old
+                    continue
                 ref=self.fresh(old.w,old.ref.domain)
                 incoming=tuple((label,path.names[key].ref) for label,path in paths.items())
                 self.instructions.append(ScalarPhi(token,key,ref,incoming))

@@ -79,6 +79,19 @@ def _invoke(module, name, args):
 
     def expr(n):
         op, a = n.op, n.args
+        if op=='choice':
+            binder,subject,_,tree=a
+            if binder:
+                env[binder.s]=expr(subject)
+            result=expr(tree)
+            if binder:
+                del env[binder.s]
+            return result
+        if op=='select':
+            return expr(a[1] if expr(a[0]) else a[2])
+        if op in ('both','either'):
+            values=[expr(v) for v in a]
+            return all(values) if op=='both' else any(values)
         if op == 'call':
             actual = [expr(arg) for arg in a]
             return _invoke(module,n.t.s,actual)['result']
@@ -86,7 +99,9 @@ def _invoke(module, name, args):
             return a[0]
         if op == 'const':
             return a[0].value
-        if op in ('code','raw'):
+        if op in ('is','!is'):
+            return a[1].accepts(expr(a[0]))==(op=='is')
+        if op in ('code','raw','wrap','unbox'):
             return expr(a[0])
         if op == 'name':
             return env[n.t.s]
@@ -189,7 +204,9 @@ def _invoke(module, name, args):
     if result is None:
         raise AssertionError('unterminated procedure')
     out = dict(result=result, slots=slots, events=events)
-    if p.returns and p.returns.address:
+    if p.returns and p.returns.value_class:
+        out['value_class']=p.returns.name.s
+    elif p.returns and p.returns.address:
         out['address_space'] = p.returns.name.s
     elif p.returns:
         out['variant'] = p.returns.label(result)

@@ -52,6 +52,9 @@ impl<'s> Parser<'s> {
         self.expect(".")?;
         let key = self.name()?;
         let definition = &self.definitions[id];
+        if definition.value.is_some() {
+            return Err(key.error("E91", "use a value class constructor"));
+        }
         if definition.address {
             return Err(key.error("E58", "an address has no variants"));
         }
@@ -114,6 +117,32 @@ impl<'s> Parser<'s> {
             }
             return Ok(v);
         }
+        if let Expr::Wrap(inner, domain) = expr.kind
+            && ty.domain == Some(domain)
+        {
+            let d = self.definitions[domain].value.expect("value class");
+            let n = self.eval(inner, Type::scalar(ty.width, None), depth + 1)?;
+            if !(d.low..=d.high).contains(&n) {
+                return Err(t.error("E91", "out of range value class constant"));
+            }
+            return Ok(n);
+        }
+        if let Expr::Unbox(inner) = expr.kind
+            && ty.domain.is_none()
+            && let Expr::Constant(n, other) = self.exprs[inner].kind
+        {
+            if !other
+                .domain
+                .and_then(|id| self.definitions[id].value)
+                .is_some_and(|d| d.member == t.text)
+            {
+                return Err(t.error("E91", "unknown value class member"));
+            }
+            if ty.width != other.width {
+                return Err(t.error("E12", "width mismatch"));
+            }
+            return Ok(n);
+        }
         if ty.domain.is_some() {
             return Err(t.error("E55", "expected a domain member"));
         }
@@ -123,7 +152,9 @@ impl<'s> Parser<'s> {
             Expr::Literal(_) => Err(t.error("E10", "constant too wide")),
             Expr::Code(index) if t.text == "code" => {
                 if let Expr::Constant(k, other) = self.exprs[index].kind
-                    && other.domain.is_some()
+                    && other
+                        .domain
+                        .is_some_and(|id| self.definitions[id].value.is_none())
                 {
                     if other.width != ty.width {
                         return Err(t.error("E12", "code width mismatch"));
@@ -161,6 +192,49 @@ impl<'s> Parser<'s> {
         }
     }
 
+    pub(super) fn value_class(&mut self) -> Result<()> {
+        self.expect("value")?;
+        self.expect("class")?;
+        let name = self.name()?;
+        self.unique(name)?;
+        if matches!(name.text, "code" | "raw") {
+            return Err(name.error("E91", "reserved intrinsic name"));
+        }
+        self.expect("(")?;
+        let member = if self.accept("val")? {
+            let t = self.name()?;
+            self.expect(":")?;
+            t.text
+        } else {
+            "value"
+        };
+        let width = self.width()?;
+        self.expect(")")?;
+        let (low, high) = if self.accept("in")? {
+            let a = self.nat()?;
+            self.expect("..")?;
+            let inclusive = self.accept("=")?;
+            let b = self.nat()?;
+            (a, b.checked_sub(u64::from(!inclusive)))
+        } else {
+            (0, Some(mask(width)))
+        };
+        self.expect(";")?;
+        let high = high
+            .filter(|b| low <= *b && *b <= mask(width))
+            .ok_or_else(|| name.error("E91", "invalid value class range"))?;
+        self.domains.insert(name.text, self.definitions.len());
+        self.definitions.push(Domain {
+            address: false,
+            at: name,
+            name: name.text,
+            width,
+            variants: BTreeMap::new(),
+            value: Some(ValueClass { member, low, high }),
+        });
+        Ok(())
+    }
+
     pub(super) fn enumeration(&mut self) -> Result<()> {
         let address = self.take()?.text == "address";
         let name = self.name()?;
@@ -171,6 +245,7 @@ impl<'s> Parser<'s> {
             self.expect(";")?;
             self.domains.insert(name.text, self.definitions.len());
             self.definitions.push(Domain {
+                value: None,
                 address,
                 at: name,
                 name: name.text,
@@ -205,6 +280,7 @@ impl<'s> Parser<'s> {
         }
         self.domains.insert(name.text, self.definitions.len());
         self.definitions.push(Domain {
+            value: None,
             address,
             at: name,
             name: name.text,

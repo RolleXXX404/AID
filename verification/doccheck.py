@@ -86,6 +86,17 @@ def check_guides():
                 f'{name} guide release mismatch')
         require(out['variant'].endswith('.Ok'), f'{name} status mismatch')
     print('PASS protocol guides: clamp proof, forward, dispatch declarations, relay and fanout releases')
+    cell,successor,prefix=snippets('systems.md','aid')[:3]
+    for example, fragment in [('layout',cell),('calls',successor)]:
+        require(fragment in (ROOT / 'examples/systems'/f'{example}.aid').read_text(encoding='ascii'),
+                f'{example} guide drift')
+    require(run(compile_source(prefix),'prefix',[[5,7,9,11],2])['result']==12,'prefix guide drift')
+    definitions,get,opcode,read=snippets('choices.md','aid')
+    require(definitions in (ROOT/'examples/systems/values.aid').read_text(encoding='ascii'),'value guide drift')
+    require(run(compile_source(get),'get',[[8,7,6,5],3])['result']==5,'smart cast guide drift')
+    require(run(compile_source(opcode),'opcode',['Mode.Wait'])['result']==29,'when guide drift')
+    require(run(compile_source(read),'read_lane',[2,19])['events']==[['acquire','s']],'speculative when read')
+    print('PASS systems guides: layout, function, loop, casts and lazy when')
     wire, pair = snippets('wire.md', 'aid')
     require(wire in (ROOT / 'examples/wire/msg_info.aid').read_text(encoding='utf-8'),
             'wire schema drift')

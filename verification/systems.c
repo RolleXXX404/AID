@@ -45,6 +45,21 @@ static int check_span(uint64_t a, uint64_t b) {
 }
 
 int main(void) {
+    for (uint32_t x=0;x<32;++x) {
+        CHECK(classify_word(x)==(x<2 ? 100u : x<10 ? 200u : x<13 ? x : 300u));
+        CHECK(known_channel(x)==(x==7 || x==9 ? x : 0));
+        CHECK(lane_index(x)==(x<4 ? x : 4));
+        CHECK(Aid_valid_PriorityCode(x)==(x>=10 && x<=12));
+    }
+    CHECK(classify_word(UINT32_MAX)==300);
+    for (unsigned mode=1;mode<=4;mode*=2) {
+        uint32_t data=99;
+        _Atomic uint32_t tail=91;
+        Aid_Route code=command(&data,&tail,92,mode);
+        CHECK(code==(mode==4 ? Aid_Route_Refused : Aid_Route_Sent));
+        CHECK(tail==(mode==4 ? 91u : 92u));
+        CHECK(data==(mode==1 ? 28u : mode==2 ? 29u : 99u));
+    }
     const uint64_t row[4]={UINT64_MAX,1,7,9};
     uint64_t copied[4]={0};
     _Atomic uint32_t head=UINT32_MAX,tail=17;
@@ -60,6 +75,11 @@ int main(void) {
     const uint64_t values[] = {0, 1, 255, 256, UINT32_MAX, 1ull<<32, 1ull<<63, UINT64_MAX-1, UINT64_MAX};
     for (unsigned i=0; i<9; ++i) {
         uint32_t v = (uint32_t)values[i];
+        CHECK(Aid_valid_Lane(v)==(v<4));
+        CHECK(lane_or_first(v)==(v<4 ? v : 0));
+        CHECK(lane_index(v)==(v<4 ? v : 4));
+        CHECK(pick(row,v)==(v<4 ? row[v] : 0));
+        CHECK(known_channel(v)==(v==7 || v==9 ? v : 0));
         CHECK(bump_checked(v)==(v<=UINT32_MAX-2 ? v+2 : v));
         int failure = check_cell((uint32_t)values[i]);
         if (failure) return failure;

@@ -57,3 +57,6 @@ E81 Reduce the iteration count, nesting depth or expanded size of this loop.
 E82 Assign only to a scalar declared with let mut, keeping its original type.
 E83 Prove the loop bound with a guard or supply a terminating else branch for excess counts.
 E90 Reduce nesting or split a long expression into smaller bindings.
+E91 Check the representation, member name and allowed interval of this value class.
+E92 Cover every enum or error variant once, or add a final else arm. Keep result types consistent.
+E93 Test a raw unsigned word with is. Only immutable names can be smart cast, and addresses cannot be forged.

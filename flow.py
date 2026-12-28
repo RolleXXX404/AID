@@ -26,6 +26,7 @@ class Compute:
     resource: str | None = None
     # (offset, length) of the field for bits, or one per pack argument.
     spans: tuple[tuple[int, int], ...] = ()
+    tested: Domain | None = None
 
 
 @dataclass(frozen=True)
@@ -140,6 +141,8 @@ def render(proc, graph: Graph) -> str:
         if isinstance(inst, Stage):
             return f'stage {field(inst.slot, inst.index)} = {value(inst.value)}'
         if isinstance(inst, Compute):
+            if inst.op in ('is','!is'):
+                return f'{value(inst.result)} = {value(inst.args[0])} {inst.op} {inst.tested.name.s}'
             if inst.op=='call':
                 params=', '.join(value(v) for v in inst.args)
                 return f'{value(inst.result)} = call {inst.resource}({params})'

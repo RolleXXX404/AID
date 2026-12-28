@@ -1,0 +1,28 @@
+value class PriorityCode(val number: u32) in 10..=12;
+enum Mode: u32 { Send = 1; Wait = 2; Inspect = 4; }
+error Route: u32 { Sent = 0; Refused = 1; }
+
+proc classify_word(x: u32) -> u32 uses []
+    ensures [x is PriorityCode => result == x,
+             x == 0 || x == 1 => result == 100,
+             x >= 2 && x < 10 => result == 200,
+             x > 12 => result == 300] {
+    return when (x) {
+        0, 1 -> 100;
+        in 2..10 -> 200;
+        is PriorityCode -> x.number;
+        else -> 300;
+    };
+}
+
+proc command(q: slot<u32,1>, mode: Mode) -> Route uses [publish(q) on Route.Sent]
+    ensures [mode == Mode.Inspect => cancelled(q),
+             mode == Mode.Send => published(q) && q[0] == 28,
+             mode == Mode.Wait => published(q) && q[0] == 29] {
+    when (mode) {
+        Mode.Send -> { stage q[0] = 28; }
+        Mode.Wait -> { stage q[0] = 29; }
+        Mode.Inspect -> cancel q -> Route.Refused;
+    }
+    publish q -> Route.Sent;
+}

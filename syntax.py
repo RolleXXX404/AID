@@ -62,12 +62,26 @@ class Domain:
     kind: str
     width: int
     variants: tuple[tuple[Token, int], ...]
+    member: str = 'value'
+    low: int = 0
+    high: int = 0
 
     @property
     def address(self):
         return self.kind == 'address'
 
+    @property
+    def value_class(self):
+        return self.kind=='value'
+
+    def accepts(self,value):
+        if self.value_class:
+            return self.low<=value<=self.high
+        return any(v==value for _,v in self.variants)
+
     def resolve(self, token):
+        if self.value_class:
+            token.fail('E91','use a value class constructor')
         if self.address:
             token.fail('E58','an address has no variants')
         for name, value in self.variants:
@@ -78,6 +92,8 @@ class Domain:
                    notes=[Note(self.name, 'variants: ' + ', '.join(n.s for n, _ in self.variants))])
 
     def label(self, value):
+        if self.value_class:
+            return f'{self.name.s}({value})' if self.accepts(value) else None
         return next((self.name.s + '.' + n.s for n, k in self.variants if k == value), None)
 
 
@@ -234,6 +250,7 @@ class Parser:
         self.constants = {}
         self.records = {}
         self.domains = {}
+        self.has_values=False
         self.params = {}
         self.returns = None
         self.in_post = False
@@ -241,6 +258,7 @@ class Parser:
         self.loop_budget = 4096
         self.expanded_tokens = 0
         self.loops = []
+        self.when_depth = 0
 
     def take(self, expected=None):
         t = self.cur
@@ -313,6 +331,36 @@ class Parser:
                 self.take()
             else:
                 self.take(';')
+
+    def value_class(self):
+        self.take('value')
+        self.take('class')
+        name=self.name()
+        self.unique(name)
+        if name.s in ('code','raw'):
+            name.fail('E91','reserved intrinsic name')
+        self.take('(')
+        member='value'
+        if self.cur.s=='val':
+            self.take()
+            member=self.name().s
+            self.take(':')
+        width=self.width()
+        self.take(')')
+        lo,hi=0,(1<<width)-1
+        if self.cur.s=='in':
+            self.take()
+            lo=self.nat()
+            self.take('..')
+            inclusive=self.cur.s=='='
+            if inclusive:
+                self.take()
+            hi=self.nat()-int(not inclusive)
+        self.take(';')
+        if not 0<=lo<=hi<1<<width:
+            name.fail('E91',f'expected a nonempty interval within u{width}')
+        self.has_values=True
+        self.domains[name.s]=Domain(name,'value',width,(),member,lo,hi)
 
     def domain(self):
         kind = self.take()
@@ -531,7 +579,7 @@ class Parser:
         # "wire" is contextual, so existing variable and procedure names remain valid.
         declarations = {'wire': self.wire, 'record': self.record, 'struct': self.record,
                         'const': self.const, 'enum': self.domain, 'error': self.domain,
-                        'address': self.domain}
+                        'address': self.domain, 'value':self.value_class}
         while self.cur.s in declarations:
             declarations[self.cur.s]()
         while self.cur.s != '<eof>':
@@ -657,6 +705,9 @@ class Parser:
     def statement(self):
         t = self.take()
         op = t.s
+        if op=='when' and self.cur.s in ('(','{'):
+            from choices import choice
+            return choice(self,t,False)
         if op=='for':
             return self.loop(t)
         if op == 'let':
@@ -794,7 +845,12 @@ class Parser:
             self.take(')')
         else:
             name = self.name()
-            if name.s in self.indices:
+            if name.s=='when' and self.cur.s in ('(','{'):
+                if self.in_post:
+                    name.fail('E70','when is executable syntax')
+                from choices import choice
+                n=choice(self,name,True)
+            elif name.s in self.indices:
                 n=Node(name,'lit',(self.indices[name.s],))
             elif self.in_post and name.s == 'result':
                 if self.in_pre:
@@ -810,8 +866,18 @@ class Parser:
                 self.take(')')
             elif name.s in self.constants:
                 n = Node(name, 'const', (self.constants[name.s],))
+            elif name.s in self.domains and self.cur.s=='(':
+                self.take()
+                domain=self.domains[name.s]
+                if not domain.value_class:
+                    name.fail('E91','only value classes have numeric constructors')
+                n=Node(name,'wrap',(self.expr(),domain))
+                self.take(')')
             elif name.s in self.domains and self.cur.s == '.':
                 n = Node(name, 'const', (self.variant(name),))
+            elif self.cur.s == '.' and self.has_values and name.s not in self.wires and (
+                    name.s not in self.params or not self.params[name.s].record):
+                n=Node(name,'name')
             elif self.cur.s == '.' and name.s in self.params and name.s not in self.wires:
                 n = Node(name, 'member', (self.member(name),))
             elif self.cur.s == '.':
@@ -827,8 +893,21 @@ class Parser:
                 n = Node(name,'call',tuple(self.items(')',self.expr)))
             else:
                 n = Node(name, 'name')
-        while ops.get(self.cur.s, -3) >= prec:
+        if self.has_values and self.cur.s=='.':
+            self.take()
+            field=self.name()
+            n=Node(field,'unbox',(n,))
+        while ops.get(self.cur.s, -3) >= prec or (prec<=1 and self.cur.s in ('is','!')):
             op = self.take()
+            if op.s in ('is','!'):
+                if op.s=='!':
+                    self.take('is')
+                ty=self.name()
+                domain=self.domains.get(ty.s)
+                if not domain or domain.address:
+                    ty.fail('E93','is expects a value class, enum or error domain')
+                n=Node(op,'!is' if op.s=='!' else 'is',(n,domain))
+                continue
             n = Node(op, op.s, (n, self.expr(ops[op.s] + int(op.s != '=>'))))
         return n
 
@@ -837,6 +916,18 @@ def constant_value(node, width, domain=None):
     """Closed, left-to-right expression over already declared constants."""
     t, op, args = node.t, node.op, node.args
     mask = (1 << width) - 1
+    if op=='wrap' and domain and domain==args[1]:
+        value=constant_value(args[0],width)
+        if not domain.accepts(value):
+            t.fail('E91',f'{domain.name.s} requires {domain.low}..{domain.high}')
+        return value
+    if not domain and op=='unbox' and args[0].op=='const':
+        c,=args[0].args
+        if not c.domain or not c.domain.value_class or c.domain.member!=t.s:
+            t.fail('E91','unknown underlying value')
+        if c.width!=width:
+            t.fail('E12','value class width mismatch')
+        return c.value
     if op == 'const':
         value, = args
         if value.domain != domain:
@@ -850,7 +941,7 @@ def constant_value(node, width, domain=None):
         if args[0] > mask:
             t.fail('E10', f'constant exceeds u{width}')
         return args[0]
-    if op == 'code' and args[0].op == 'const' and args[0].args[0].domain:
+    if op == 'code' and args[0].op == 'const' and args[0].args[0].domain and not args[0].args[0].domain.value_class:
         tag = args[0].args[0]
         if tag.width != width:
             t.fail('E12', 'code width mismatch')
