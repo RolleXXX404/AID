@@ -422,6 +422,40 @@ impl<'s> Writer<'_, 's> {
         ));
     }
 
+    fn phi(&mut self, width: u8, incoming: &[(usize, &str)]) -> String {
+        let first = incoming[0].1;
+        if incoming.iter().all(|(_, v)| *v == first) {
+            return first.to_string();
+        }
+        let args = incoming
+            .iter()
+            .map(|(label, value)| format!("[ {value}, %b{label} ]"))
+            .collect::<Vec<_>>()
+            .join(", ");
+        self.fresh(format!("phi i{width} {args}"))
+    }
+
+    fn merge(&mut self, state: &mut State<'s>, incoming: &[(usize, State<'s>)]) {
+        for (&key, &width) in &state.mutable {
+            let inputs: Vec<_> = incoming
+                .iter()
+                .map(|(label, arm)| (*label, arm.scalars[key].as_str()))
+                .collect();
+            state.scalars.insert(key, self.phi(width, &inputs));
+        }
+        for &index in incoming[0].1.staged.keys() {
+            let width = self.resources[index.0]
+                .1
+                .element(&self.module.program.records, index.1)
+                .width;
+            let inputs: Vec<_> = incoming
+                .iter()
+                .map(|(label, arm)| (*label, arm.staged[&index].as_str()))
+                .collect();
+            state.staged.insert(index, self.phi(width, &inputs));
+        }
+    }
+
     fn block(&mut self, mut state: State<'s>, body: &[Statement<'s>]) -> Option<State<'s>> {
         for stmt in body {
             match &stmt.kind {
@@ -519,35 +553,31 @@ impl<'s> Writer<'_, 's> {
                         }
                     }
                     self.mark(join?);
-                    let (left, first) = incoming.remove(0);
-                    for (&key, &width) in &state.mutable {
-                        let mut value = first.scalars[key].clone();
-                        if let Some((right, other)) = incoming.first()
-                            && value != other.scalars[key]
-                        {
-                            value = self.fresh(format!(
-                                "phi i{width} [ {value}, %b{left} ], [ {}, %b{right} ]",
-                                other.scalars[key]
-                            ));
+                    self.merge(&mut state, &incoming);
+                }
+                Stmt::Retry {
+                    attempts, failure, ..
+                } => {
+                    self.labels += 1;
+                    let join = self.labels;
+                    let mut current = state.clone();
+                    let mut incoming = Vec::with_capacity(attempts.len());
+                    for step in attempts {
+                        let after = self.block(current.clone(), &step.body)?;
+                        let condition = self.value(&after, step.condition);
+                        let (again, stop) = self.branch(&condition);
+                        self.mark(stop);
+                        self.lines.push(format!("  br label %b{join}"));
+                        current.staged.clone_from(&after.staged);
+                        for key in current.mutable.keys() {
+                            current.scalars.insert(key, after.scalars[key].clone());
                         }
-                        state.scalars.insert(key, value);
+                        incoming.push((stop, after));
+                        self.mark(again);
                     }
-                    state.staged = first.staged;
-                    if let Some((right, other)) = incoming.pop() {
-                        let other = other.staged;
-                        for (index, value) in &mut state.staged {
-                            if *value != other[index] {
-                                let width = self.resources[index.0]
-                                    .1
-                                    .element(&self.module.program.records, index.1)
-                                    .width;
-                                *value = self.fresh(format!(
-                                    "phi i{width} [ {value}, %b{left} ], [ {}, %b{right} ]",
-                                    other[index]
-                                ));
-                            }
-                        }
-                    }
+                    self.block(current, failure);
+                    self.mark(join);
+                    self.merge(&mut state, &incoming);
                 }
                 Stmt::Stage { slot, index, value } => {
                     let v = self.value(&state, *value);

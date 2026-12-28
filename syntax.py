@@ -185,9 +185,9 @@ class Wire:
     fields: tuple[Field, ...]
 
     def field(self, token):
-        for field in self.fields:
-            if field.name.s == token.s and token.s != '_':
-                return field
+        for item in self.fields:
+            if item.name.s == token.s and token.s != '_':
+                return item
         token.fail('E44', f'unknown or reserved field {self.name.s}.{token.s}')
 
 
@@ -731,54 +731,44 @@ class Parser:
                 prefix.append(Node(token,'limit',(limit,stop)))
         return Node(token,'scope',(index,prefix+iterations,False))
 
-    def retry(self,token):
-        if self.retry_depth+len(self.indices)>=8:
-            token.fail('E81','loop nesting exceeds 8')
-        flag=replace(token,s=f'$retry{self.retry_depth}')
-        self.retry_depth+=1
-        limit=None
-        if self.cur.s=='limit':
+    def retry(self, token):
+        if self.retry_depth + len(self.indices) >= 8:
+            token.fail('E81', 'loop nesting exceeds 8')
+        self.retry_depth += 1
+        limit = None
+        if self.cur.s == 'limit':
             self.take()
-            limit=self.nat()
-        marker,saved=self.cur,self.stream
-        # A compiler-only word records whether the previous test requested
-        # another attempt. It cannot be named or modified in AID source.
-        zero=Node(token,'lit',(0,))
-        body=[Node(token,'var',(flag,zero,32))]
-        attempt=0
+            limit = self.nat()
+        marker, saved = self.cur, self.stream
+        # Keep each test next to the body whose locals it can inspect.
+        # No synthetic scalar or replay of the condition on either edge.
+        attempts = []
         while True:
-            self.cur=marker
-            self.stream,saved=tee(saved)
-            step=self.block()
-            test=self.take('when')
-            condition=self.expr()
-            selected=Node(test,'select',(condition,Node(test,'lit',(1,)),Node(test,'lit',(0,))))
-            step.append(Node(test,'assign',(flag,selected)))
-            if attempt==0:
-                body.append(Node(token,'scope',(None,step,False)))
-                if self.cur.s=='limit' and limit is None:
+            self.cur = marker
+            self.stream, saved = tee(saved)
+            step = self.block()
+            test = self.take('when')
+            condition = self.expr()
+            attempts.append((step, test, condition))
+            if len(attempts) == 1:
+                if self.cur.s == 'limit' and limit is None:
                     self.take()
-                    limit=self.nat()
-                if limit is None or not 1<=limit<=256:
-                    token.fail('E99','do needs one limit in 1..256')
-                self.loop_budget-=limit
-                if self.loop_budget<0:
-                    token.fail('E81','loop expansion exceeds 4096 iterations')
-                continuation=(self.cur,self.stream)
-            else:
-                enabled=Node(replace(token,s='!='),'!=',(Node(flag,'name'),zero))
-                body.append(Node(token,'if',(enabled,step,[])))
-            attempt+=1
-            if attempt>=limit:break
-        self.cur,self.stream=continuation
-        self.retry_depth-=1
-        self.retries.append((token.line,limit))
-        if self.cur.s!='exhausted':
-            self.cur.fail('E99','expected exhausted with a terminating failure path')
-        failed=self.take()
-        stopped=Node(replace(failed,s='=='),'==',(Node(flag,'name'),zero))
-        body.append(Node(failed,'guard',(stopped,self.failure())))
-        return Node(token,'scope',(None,body,False))
+                    limit = self.nat()
+                if limit is None or not 1 <= limit <= 256:
+                    token.fail('E99', 'do needs one limit in 1..256')
+                self.loop_budget -= limit
+                if self.loop_budget < 0:
+                    token.fail('E81', 'loop expansion exceeds 4096 iterations')
+                continuation = (self.cur, self.stream)
+            if len(attempts) >= limit:
+                break
+        self.cur, self.stream = continuation
+        self.retry_depth -= 1
+        self.retries.append((token.line, limit))
+        if self.cur.s != 'exhausted':
+            self.cur.fail('E99', 'expected exhausted with a terminating failure path')
+        failed = self.take()
+        return Node(token, 'retry', (attempts, failed, self.failure()))
 
     def alias(self,source,dest):
         root=self.aliases.get(source.s,source.s)

@@ -12,7 +12,7 @@ from syntax import AidError
 import re
 
 from flow import Branch, Checked, Compute, Finish, Graph, Jump, Phi, ScalarPhi, Ref, Stage
-from syntax import Procedure
+from syntax import Domain, Procedure
 
 INTEGERS = (32, 64)
 COMPARISONS = {'==', '!=', '<', '>', '<=', '>='}
@@ -85,34 +85,151 @@ def check_layout(ty):
                 'invalid record layout')
 
 
+@dataclass(frozen=True)
+class Cell:
+    last: Ref | None
+    bounds: tuple[int, int]
+    bits: tuple[int, int]
+    cast: Domain | None
+
+
 @dataclass
 class Frame:
     scalars: dict[Ref, tuple[int, int]]
     fields: dict[tuple[str, int], Ref]
     observed: set[tuple[str, int]]
-    rights:Rights=field(default_factory=Rights)
+    rights: Rights = field(default_factory=Rights)
+    casts: dict[Ref, Domain] = field(default_factory=dict)
+    bits: dict[Ref, tuple[int, int]] = field(default_factory=dict)
+    dead: bool = False
+    cells: dict[tuple[str, str, int], Cell] = field(default_factory=dict)
 
     def fork(self):
-        return Frame(self.scalars.copy(), self.fields.copy(), self.observed.copy(),self.rights.fork())
+        return Frame(
+            self.scalars.copy(),
+            self.fields.copy(),
+            self.observed.copy(),
+            self.rights.fork(),
+            self.casts.copy(),
+            self.bits.copy(),
+            self.dead,
+            self.cells.copy(),
+        )
+
+    def invalidate(self, resource, alias=None):
+        self.cells = {
+            key: data
+            for key, data in self.cells.items()
+            if key[0] != resource or (alias is not None and key[1] != alias)
+        }
+
+    def read(self, inst):
+        index = inst.args[0].key
+        if type(index) is not int:
+            return
+        key = inst.resource, inst.token.s, index
+        value = inst.result
+        cell = self.cells.get(key)
+        if cell:
+            self.scalars[value] = cell.bounds
+            self.bits[value] = cell.bits
+            if cell.cast:
+                self.casts[value] = cell.cast
+        self.cells[key] = self.snapshot(value)
+
+    def snapshot(self, ref):
+        return Cell(ref, self.bounds(ref), self.bits.get(ref, (0, 0)), self.casts.get(ref))
+
+    def remember(self):
+        # A condition on a definition from before a store, transfer or end of
+        # borrow cannot update the facts of a newly read cell.
+        for key, cell in self.cells.items():
+            if cell.last is not None:
+                self.cells[key] = self.snapshot(cell.last)
 
     def bounds(self, ref):
         require(isinstance(ref, Ref), 'scalar reference required')
         if type(ref.key) is int:
             require(ref.width in INTEGERS and 0 <= ref.key < 1 << ref.width, 'invalid constant')
-            require(not ref.domain or (ref.domain.width == ref.width and ref.domain.label(ref.key)),
-                    'invalid enum literal')
+            require(
+                not ref.domain or (ref.domain.width == ref.width and ref.domain.label(ref.key)),
+                'invalid enum literal',
+            )
             return ref.key, ref.key
+        if ref not in self.scalars and ref.domain is not None:
+            word = Ref(ref.key, ref.width)
+            require(self.casts.get(word) == ref.domain, f'unproven type for value {ref}')
+            ref = word
         require(ref in self.scalars, f'undefined or incorrectly typed value {ref}')
         return self.scalars[ref]
 
+    def inherit(self, target, pairs):
+        """Only agreeing evidence on possible incoming edges survives a phi."""
+        selected = [(frame, ref) for frame, ref in pairs if not frame.dead] or pairs
+        candidates = [frame.casts.get(ref) for frame, ref in selected]
+        if candidates[0] and all(c == candidates[0] for c in candidates):
+            self.casts[target] = candidates[0]
+        zeros = ones = (1 << target.width) - 1
+        for frame, ref in selected:
+            z, o = frame.bits.get(ref, (0, 0))
+            zeros &= z
+            ones &= o
+        if zeros or ones:
+            self.bits[target] = zeros, ones
+        return (
+            min(frame.bounds(ref)[0] for frame, ref in selected),
+            max(frame.bounds(ref)[1] for frame, ref in selected),
+        )
 
-def refine(frame, comparison, truth):
+
+def refine_bits(frame, producer, op, k):
+    """Reconstruct masked equality directly from verified SSA producers."""
+    if producer is None:
+        return
+    if producer.op == '&':
+        left, right = producer.args
+        if type(left.key) is int:
+            left, right = right, left
+        if type(right.key) is not int:
+            return
+        mask = right.key
+    elif producer.op == 'bits':
+        (left,) = producer.args
+        ((start, width),) = producer.spans
+        mask = (2**width - 1) << start
+        k *= 2**start
+    else:
+        return
+    if type(left.key) is not str:
+        return
+    if k == 0:
+        op = {'<=': '==', '>': '!='}.get(op, op)
+    if op == '!=' and mask and not (mask & (mask - 1)) and k in (0, mask):
+        k = mask - k
+    elif op != '==':
+        return
+    zero, one = frame.bits.get(left, (0, 0))
+    one |= k
+    zero |= mask & ~k
+    a, b = frame.bounds(left)
+    limits = max(a, one), min(b, (2**left.width - 1) ^ zero)
+    if (k | mask) != mask or zero & one or limits[0] > limits[1]:
+        frame.dead = True
+        return
+    frame.bits[left] = zero, one
+    frame.scalars[left] = limits
+
+
+def refine(frame, comparison, truth, producers=None):
     """Apply a comparison to its edge using independent interval intersection."""
-    if comparison is not None and comparison.op in ('is','!is'):
-        ref,=comparison.args
-        d=comparison.tested
-        if truth==(comparison.op=='is') and type(ref.key) is str and ref.domain is None and ref.width==d.width:
-            frame.scalars[Ref(ref.key,ref.width,d)]=frame.bounds(ref)
+    if comparison is not None and comparison.op in ('is', '!is'):
+        (ref,) = comparison.args
+        d = comparison.tested
+        if type(ref.key) is str and ref.domain is None and ref.width == d.width:
+            if truth == (comparison.op == 'is'):
+                frame.casts[ref] = d
+            elif frame.casts.get(ref) == d:
+                frame.dead = True
         return
     if comparison is not None and comparison.op == 'bounded_pow2':
         if truth:
@@ -135,6 +252,8 @@ def refine(frame, comparison, truth):
         op = {'==': '!=', '!=': '==', '>': '<=', '<=': '>', '>=': '<', '<': '>='}[op]
     old = frame.bounds(var)
     k = bound.key
+    if producers is not None:
+        refine_bits(frame, producers.get(var), op, k)
     candidates = {
         '==': (k, k),
         '!=': (old[0] + (old[0] == k), old[1] - (old[1] == k)),
@@ -146,7 +265,14 @@ def refine(frame, comparison, truth):
     low, high = candidates[op]
     clipped = max(low, old[0]), min(high, old[1])
     if clipped[0] <= clipped[1]:
-        frame.scalars[var] = clipped
+        # A proven nominal view can share a raw SSA word. Do not fabricate
+        # a new definition when intersecting the view's bounds.
+        if var in frame.scalars:
+            frame.scalars[var] = clipped
+        else:
+            frame.scalars[Ref(var.key, var.width)] = clipped
+    else:
+        frame.dead = True
 
 
 def function_bounds(fn):
@@ -290,9 +416,25 @@ class Verifier:
         merged = Frame({}, {}, set.intersection(*(f.observed for f in frames)))
         require(all(f.rights==first.rights for f in frames),'ownership mismatch at join')
         merged.rights=first.rights.fork()
+        merged.dead = all(frame.dead for frame in frames)
         for ref in common:
-            merged.scalars[ref] = (min(f.bounds(ref)[0] for f in frames),
-                                   max(f.bounds(ref)[1] for f in frames))
+            merged.scalars[ref] = merged.inherit(ref, [(f, ref) for f in frames])
+        possible = [f for f in frames if not f.dead] or frames
+        for key in set.intersection(*(set(f.cells) for f in possible)):
+            cells = [f.cells[key] for f in possible]
+            head = cells[0]
+            last = head.last if head.last in common else None
+            zero, one = head.bits
+            cast = head.cast
+            for other in cells[1:]:
+                if last != other.last:
+                    last = None
+                if cast != other.cast:
+                    cast = None
+                zero &= other.bits[0]
+                one &= other.bits[1]
+            limits = min(c.bounds[0] for c in cells), max(c.bounds[1] for c in cells)
+            merged.cells[key] = Cell(last, limits, (zero, one), cast)
         for i, value in first.fields.items():
             if all(f.fields[i] == value for f in frames):
                 merged.fields[i] = value
@@ -305,12 +447,13 @@ class Verifier:
                 locals_seen.add(phi.name)
                 require(len(phi.incoming)==len(edges) and {k for k,_ in phi.incoming}==edges.keys(),
                         'incorrect scalar phi predecessors')
-                ranges=[]
+                pairs = []
                 for label,ref in phi.incoming:
                     require((ref.width,ref.domain)==(phi.result.width,phi.result.domain),
                             'wrong scalar phi type')
-                    ranges.append(edges[label].bounds(ref))
-                self.define(merged,phi.result,(min(a for a,_ in ranges), max(b for _,b in ranges)))
+                    edges[label].bounds(ref)
+                    pairs.append((edges[label], ref))
+                self.define(merged, phi.result, merged.inherit(phi.result, pairs))
                 count+=1
                 continue
             if not isinstance(phi, Phi):
@@ -460,6 +603,10 @@ class Verifier:
         if op == '*':
             return a * c, b * d
         if op == '&':
+            for var, const in (args, args[::-1]):
+                if type(const.key) is int:
+                    zeros, ones = frame.bits.get(var, (0, 0))
+                    return ones & const.key, min(b, d, const.key & ~zeros)
             return 0, min(b, d)
         if op in ('<<', '>>'):
             require(d < w, 'unproven shift')
@@ -476,7 +623,8 @@ class Verifier:
             producer = self.producers.get(end.condition)
             for label, truth in ((end.yes, True), (end.no, False)):
                 path = frame.fork()
-                refine(path, producer, truth)
+                refine(path, producer, truth, self.producers)
+                path.remember()
                 self.edge(label, path)
         elif isinstance(end, Checked):
             frame.bounds(end.left)
@@ -541,10 +689,22 @@ class Verifier:
             for inst in block.instructions[offset:]:
                 if isinstance(inst, Compute):
                     self.define(frame, inst.result, self.operation(frame, inst))
+                    if inst.op in ('bind', 'raw', 'wrap', 'code', 'limit'):
+                        operand = inst.args[0]
+                        if operand not in frame.scalars and operand.domain and type(operand.key) is str:
+                            operand = Ref(operand.key, operand.width)
+                        if operand in frame.bits:
+                            frame.bits[inst.result] = frame.bits[operand]
+                    if inst.op in ('member', 'index'):
+                        frame.read(inst)
                     self.producers[inst.result] = inst
                 elif isinstance(inst,Change):
                     root=frame.rights.change(self.proc,self.resources,inst.token,inst.op,inst.source,inst.name)
                     require(root==inst.resource,'invalid ownership transition')
+                    if inst.op in ('edit', 'move', 'drop'):
+                        frame.invalidate(root)
+                    elif inst.op == 'end':
+                        frame.invalidate(root, inst.source)
                 elif isinstance(inst,Store):
                     require(frame.rights.check(self.proc,inst.token,inst.via,'write')==inst.resource,
                             'invalid store alias')
@@ -554,6 +714,7 @@ class Verifier:
                     frame.bounds(inst.value)
                     member=ty.element(inst.index)
                     require((inst.value.width,inst.value.domain)==(member.width,member.domain),'store type mismatch')
+                    frame.invalidate(inst.resource)
                 elif isinstance(inst, Stage):
                     require(frame.rights.check(self.proc,inst.token,inst.via or inst.slot,'stage')==inst.slot,
                             'invalid stage alias')

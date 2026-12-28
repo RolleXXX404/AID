@@ -481,6 +481,43 @@ fn keep_going_collects_independent_errors_only() {
 }
 
 #[test]
+fn retry_edges_are_original_predicates() {
+    let sample = include_str!("../verification/sample.aid");
+    let ir = compile(sample, Target::Aarch64).unwrap().llvm_ir();
+    assert_eq!(ir.matches("load atomic").count(), 4);
+    assert_eq!(ir.matches("icmp ugt").count(), 4);
+    assert_eq!(ir.matches("br i1").count(), 4);
+    assert_eq!(ir.matches("add i32").count(), 1);
+    error(&sample.replace("x + 1", "acquire(s) + 1"), "E16");
+    error(&sample.replace("x > 6", "x > 0xffff_ffff"), "E16");
+    let src = "proc f(a:view<u32,4>,n:u32)->u32 uses[read(a)]{
+        do limit 4 {} when n>=4 exhausted return n-4;
+        return a[n];}";
+    let ir = compile(src, Target::Aarch64).unwrap().llvm_ir();
+    assert_eq!(ir.matches("icmp uge").count(), 4);
+    assert_eq!(ir.matches("br i1").count(), 4);
+    assert!(!ir.contains("phi i32"));
+    error(&src.replace("n>=4", "n>=5"), "E24");
+    error(&src.replace("n-4", "n-5"), "E16");
+    let src = "value class Lane(val index:u32) in 0..4;
+        proc f(s:signal<u32>)->u32 uses[acquire(s)]{
+            let mut n:u32=0;
+            do {n=acquire(s);} when n !is Lane limit 4 exhausted return 4;
+            return n.index;}";
+    let ir = compile(src, Target::Riscv64).unwrap().llvm_ir();
+    assert_eq!(ir.matches("load atomic").count(), 4);
+    assert_eq!(ir.matches("phi i32").count(), 1);
+    error(
+        &src.replace("return n.index;", "n=acquire(s);return n.index;"),
+        "E91",
+    );
+    error(
+        &src.replace("return n.index;", "return acquire(s).index;"),
+        "E91",
+    );
+}
+
+#[test]
 fn nested_block_and_expression_budgets_are_independent() {
     let depth = 115;
     let src = format!(
@@ -491,6 +528,21 @@ fn nested_block_and_expression_budgets_are_independent() {
         "}return x;".repeat(depth)
     );
     compile(&src, Target::Aarch64).unwrap();
+    // Both budgets can be spent in the same function on a debug test thread.
+    let src = format!(
+        "proc f(x:u32)->u32 uses[]{{{}return {}x;{}}}",
+        "guard x!=0 else {".repeat(depth),
+        "x | ".repeat(depth),
+        "}return x;".repeat(depth)
+    );
+    assert_eq!(
+        compile(&src, Target::Aarch64)
+            .unwrap()
+            .llvm_ir()
+            .matches("or i32")
+            .count(),
+        depth
+    );
 }
 
 #[test]

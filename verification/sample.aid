@@ -1,0 +1,5 @@
+proc sample(s: signal<u32>) -> u32 uses [acquire(s)] {
+    let mut x: u32 = 0;
+    do { x = acquire(s); } when x > 6 limit 4 exhausted return 7;
+    return x + 1;
+}

@@ -111,9 +111,17 @@ def check_guides():
         require(trial['result']==int(n==2**64-1) and trial['objects']['c']==dict(key=9,count=min(n+1,2**64-1)),
                 'ownership example drift')
     print('PASS module and ownership guides: two files, borrow, drop, snapshots and overflow')
-    poll,=snippets('retry.md','aid')
-    require(poll in (ROOT/'examples/systems/retry.aid').read_text(encoding='ascii'),'retry guide drift')
-    retry=compile_source(poll)
+    poll, sample = snippets('retry.md', 'aid')
+    require(sample == (ROOT / 'verification/sample.aid').read_text(encoding='ascii'), 'sample drift')
+    observed = compile_source(sample)
+    for history, expected in [([6], 7), ([20, 14, 9, 0], 1), ([7, 7, 7, 7], 7)]:
+        result = run(observed, 'sample', [dict(reads=history)])
+        require(
+            result['result'] == expected and result['events'] == [['acquire', 's']] * len(history),
+            'sample retry result or read count',
+        )
+    require(poll in (ROOT / 'examples/systems/retry.aid').read_text(encoding='ascii'), 'retry guide drift')
+    retry = compile_source(poll)
     for ready,expected in [([1],0),([0,0,0,1],0),([0,0,0,0],1)]:
         answer=run(retry,'try_offer',[dict(row=[9],tail=41,next=42),dict(reads=ready),7])
         require(answer['result']==expected and answer['slots']['q']['tail']==42-expected,'retry mismatch')

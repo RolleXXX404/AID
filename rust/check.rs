@@ -9,15 +9,40 @@ use crate::{MAX_DEPTH, Result, Target};
 #[derive(Clone, Copy)]
 struct Range {
     domain: Option<usize>,
+    cast: Option<usize>,
+    zeros: u64,
+    ones: u64,
     w: u8,
     lo: u64,
     hi: u64,
 }
 
 impl Range {
+    fn union(mut self, other: Self) -> Self {
+        if self.cast != other.cast {
+            self.cast = None;
+        }
+        self.zeros &= other.zeros;
+        self.ones &= other.ones;
+        self.lo = self.lo.min(other.lo);
+        self.hi = self.hi.max(other.hi);
+        self
+    }
+
+    fn view(self) -> Self {
+        Self {
+            domain: self.cast.or(self.domain),
+            cast: None,
+            ..self
+        }
+    }
+
     fn full(w: u8) -> Self {
         Self {
             domain: None,
+            cast: None,
+            zeros: 0,
+            ones: 0,
             w,
             lo: 0,
             hi: mask(w),
@@ -27,14 +52,32 @@ impl Range {
 
 #[derive(Clone, Default)]
 struct State<'s> {
+    dead: bool,
     rights: crate::ownership::Rights<'s>,
     mutable: BTreeSet<&'s str>,
     scalars: BTreeMap<&'s str, Range>,
+    cells: BTreeMap<(&'s str, u64), Range>,
     pending: BTreeMap<&'s str, u64>,
     observed: BTreeMap<&'s str, u64>,
 }
 
 impl<'s> State<'s> {
+    fn place(&mut self, nodes: &[Expression<'s>], id: Id) -> Option<&mut Range> {
+        let expr = &nodes[id];
+        let name = expr.at.text;
+        match expr.kind {
+            Expr::Name => self.scalars.get_mut(name),
+            Expr::Member(index) => self.cells.get_mut(&(name, index)),
+            Expr::Index(i) => self.cells.get_mut(&(name, literal(&nodes[i])?)),
+            _ => None,
+        }
+    }
+
+    fn invalidate(&mut self, proc: &Procedure<'s>, name: &'s str) {
+        let root = proc.root(name);
+        self.cells.retain(|(alias, _), _| proc.root(alias) != root);
+    }
+
     fn join(&mut self, incoming: &[Self], at: Token<'s>, check: &Checker<'_, 's>) -> Result<()> {
         let first = &incoming[0];
         if incoming.iter().any(|s| !s.rights.compatible(&first.rights)) {
@@ -62,19 +105,28 @@ impl<'s> State<'s> {
         for (name, bits) in &mut self.observed {
             *bits = incoming.iter().fold(u64::MAX, |a, b| a & b.observed[name]);
         }
-        // Only names already visible before the branch survive the join.
-        for (name, range) in &mut self.scalars {
-            let original = *range;
-            *range = first.scalars[name];
-            for arm in &incoming[1..] {
-                let other = arm.scalars[name];
-                if range.domain != other.domain {
-                    *range = original;
-                    break;
+        // Type and resource obligations still apply to impossible branches.
+        // Facts on a continuation depend only on possible predecessors.
+        self.dead = incoming.iter().all(|s| s.dead);
+        let active = incoming.iter().filter(|s| self.dead || !s.dead);
+        let mut cells = active.clone().next().expect("nonempty join").cells.clone();
+        for arm in active.clone().skip(1) {
+            cells.retain(|key, range| {
+                if let Some(value) = arm.cells.get(key) {
+                    *range = range.union(*value);
+                    true
+                } else {
+                    false
                 }
-                range.lo = range.lo.min(other.lo);
-                range.hi = range.hi.max(other.hi);
-            }
+            });
+        }
+        self.cells = cells;
+        for (name, range) in &mut self.scalars {
+            *range = active
+                .clone()
+                .map(|s| s.scalars[name])
+                .reduce(Range::union)
+                .expect("nonempty join");
         }
         Ok(())
     }
@@ -179,17 +231,89 @@ fn comparison(op: &str) -> bool {
     matches!(op, "==" | "!=" | "<" | "<=" | ">" | ">=")
 }
 
-fn refine(nodes: &[Expression<'_>], state: &mut State<'_>, cond: Id, truth: bool) {
+fn literal(node: &Expression<'_>) -> Option<u64> {
+    match node.kind {
+        Expr::Literal(v) | Expr::Constant(v, _) => Some(v),
+        _ => None,
+    }
+}
+
+fn refine_mask<'s>(
+    nodes: &[Expression<'s>],
+    state: &mut State<'s>,
+    subject: Id,
+    mut op: &str,
+    mut k: u64,
+) {
+    let node = &nodes[subject];
+    let (word, bits) = match node.kind {
+        Expr::Binary(x, y) if node.at.text == "&" => {
+            match (literal(&nodes[x]), literal(&nodes[y])) {
+                (Some(m), _) => (y, m),
+                (_, Some(m)) => (x, m),
+                _ => return,
+            }
+        }
+        Expr::Bits {
+            base,
+            offset,
+            length,
+            ..
+        } if offset < 64 && length > 0 && length <= 64 - offset => {
+            if k > mask(length as u8) {
+                if op == "==" && state.place(nodes, base).is_some() {
+                    state.dead = true;
+                }
+                return;
+            }
+            k <<= offset;
+            (base, mask(length as u8) << offset)
+        }
+        _ => return,
+    };
+    let Some(value) = state.place(nodes, word) else {
+        return;
+    };
+    if k == 0 {
+        op = match op {
+            "<=" => "==",
+            ">" => "!=",
+            _ => op,
+        };
+    }
+    if op == "!=" && bits.is_power_of_two() && (k == 0 || k == bits) {
+        k ^= bits;
+    } else if op != "==" {
+        return;
+    }
+    let zeros = value.zeros | (bits & !k);
+    let ones = value.ones | k;
+    let lo = value.lo.max(ones);
+    let hi = value.hi.min(mask(value.w) & !zeros);
+    if k & !bits != 0 || zeros & ones != 0 || lo > hi {
+        state.dead = true;
+        return;
+    }
+    *value = Range {
+        zeros,
+        ones,
+        lo,
+        hi,
+        ..*value
+    };
+}
+
+fn refine<'s>(nodes: &[Expression<'s>], state: &mut State<'s>, cond: Id, truth: bool) {
     let expr = &nodes[cond];
     if let Expr::Is(inner, domain, negative) = expr.kind {
-        let subject = &nodes[inner];
-        if truth != negative
-            && matches!(subject.kind, Expr::Name)
-            && !state.mutable.contains(subject.at.text)
-            && let Some(scalar) = state.scalars.get_mut(subject.at.text)
+        if let Some(scalar) = state.place(nodes, inner)
             && scalar.domain.is_none()
         {
-            scalar.domain = Some(domain);
+            if truth != negative {
+                scalar.cast = Some(domain);
+            } else if scalar.cast == Some(domain) {
+                state.dead = true;
+            }
         }
         return;
     }
@@ -200,9 +324,9 @@ fn refine(nodes: &[Expression<'_>], state: &mut State<'_>, cond: Id, truth: bool
     if !comparison(op) {
         return;
     }
-    let (name, value) = match (&nodes[a].kind, &nodes[b].kind) {
-        (Expr::Name, Expr::Literal(k) | Expr::Constant(k, _)) => (nodes[a].at.text, *k),
-        (Expr::Literal(k) | Expr::Constant(k, _), Expr::Name) => {
+    let (subject, value) = match (literal(&nodes[a]), literal(&nodes[b])) {
+        (_, Some(k)) => (a, k),
+        (Some(k), _) => {
             op = match op {
                 "<" => ">",
                 ">" => "<",
@@ -210,7 +334,7 @@ fn refine(nodes: &[Expression<'_>], state: &mut State<'_>, cond: Id, truth: bool
                 ">=" => "<=",
                 v => v,
             };
-            (nodes[b].at.text, *k)
+            (b, k)
         }
         _ => return,
     };
@@ -224,7 +348,10 @@ fn refine(nodes: &[Expression<'_>], state: &mut State<'_>, cond: Id, truth: bool
             _ => "<",
         };
     }
-    let range = state.scalars.get_mut(name).expect("checked scalar");
+    let Some(range) = state.place(nodes, subject) else {
+        refine_mask(nodes, state, subject, op, value);
+        return;
+    };
     // Intersect in i128 to handle an empty edge at 0 or u64::MAX without wrapping.
     let mut lo = i128::from(range.lo);
     let mut hi = i128::from(range.hi);
@@ -247,6 +374,8 @@ fn refine(nodes: &[Expression<'_>], state: &mut State<'_>, cond: Id, truth: bool
     if lo <= hi {
         range.lo = lo as u64;
         range.hi = hi as u64;
+    } else {
+        state.dead = true;
     }
 }
 
@@ -282,10 +411,9 @@ fn binary(at: Token<'_>, a: Range, b: Range) -> Result<Range> {
         return Err(overflow());
     }
     Ok(Range {
-        w,
         lo,
         hi,
-        domain: None,
+        ..Range::full(w)
     })
 }
 
@@ -517,7 +645,8 @@ impl<'s> Checker<'_, 's> {
     ) -> Result<Range> {
         self.typed(state, id, expected, None, depth)
     }
-    fn typed(
+
+    fn choice_value(
         &mut self,
         state: &mut State<'s>,
         id: Id,
@@ -527,10 +656,7 @@ impl<'s> Checker<'_, 's> {
     ) -> Result<Range> {
         let expr = &self.nodes[id];
         let at = expr.at;
-        if depth >= MAX_DEPTH {
-            return Err(at.error("E90", "expression nesting limit exceeded"));
-        }
-        let range = match &expr.kind {
+        Ok(match &expr.kind {
             Expr::Choice(binding, tree) => {
                 if let Some(b) = binding {
                     self.fresh(state, b.name)?;
@@ -565,7 +691,8 @@ impl<'s> Checker<'_, 's> {
                 Range {
                     lo: a.lo.min(b.lo),
                     hi: a.hi.max(b.hi),
-                    ..a
+                    domain: a.domain,
+                    ..Range::full(a.w)
                 }
             }
             Expr::Join(_, left, right) => {
@@ -573,8 +700,20 @@ impl<'s> Checker<'_, 's> {
                 self.value(state, *right, Some(1), depth + 1)?;
                 Range::full(1)
             }
+            _ => unreachable!("incorrect expression group"),
+        })
+    }
+
+    fn conversion(&mut self, state: &mut State<'s>, id: Id, depth: usize) -> Result<Range> {
+        let expr = &self.nodes[id];
+        let at = expr.at;
+        Ok(match &expr.kind {
             Expr::Is(inner, domain, _) => {
-                self.value(state, *inner, Some(self.domains[*domain].width), depth + 1)?;
+                let width = self.domains[*domain].width;
+                // Testing an already narrowed place still evaluates that
+                // expression exactly once, with its normal access checks.
+                let view = state.place(self.nodes, *inner).and_then(|v| v.cast);
+                self.typed(state, *inner, Some(width), view, depth + 1)?;
                 Range::full(1)
             }
             Expr::Wrap(inner, domain) => {
@@ -603,12 +742,19 @@ impl<'s> Checker<'_, 's> {
                     .filter(|d| d.member == at.text)
                     .ok_or_else(|| at.error("E91", "unknown value class member on this path"))?;
                 Range {
-                    w: x.w,
-                    domain: None,
                     lo: d.low,
                     hi: d.high,
+                    ..Range::full(x.w)
                 }
             }
+            _ => unreachable!("incorrect expression group"),
+        })
+    }
+
+    fn call_value(&mut self, state: &mut State<'s>, id: Id, depth: usize) -> Result<Range> {
+        let expr = &self.nodes[id];
+        let at = expr.at;
+        Ok(match &expr.kind {
             Expr::Reference(_) => {
                 return Err(at.error("E77", "&object is only valid for a loan parameter"));
             }
@@ -658,6 +804,20 @@ impl<'s> Checker<'_, 's> {
                 }
                 self.function_range(f)
             }
+            _ => unreachable!("incorrect expression group"),
+        })
+    }
+
+    fn lookup(
+        &mut self,
+        state: &mut State<'s>,
+        id: Id,
+        expected: Option<u8>,
+        depth: usize,
+    ) -> Result<Range> {
+        let expr = &self.nodes[id];
+        let at = expr.at;
+        Ok(match &expr.kind {
             Expr::Outcome(_) | Expr::Not(_) | Expr::Old(_) => {
                 return Err(at.error("E70", "postcondition operator in executable code"));
             }
@@ -667,17 +827,16 @@ impl<'s> Checker<'_, 's> {
                     return Err(at.error("E10", "literal requires a fitting unsigned type"));
                 }
                 Range {
-                    w,
                     lo: *k,
                     hi: *k,
-                    domain: None,
+                    ..Range::full(w)
                 }
             }
             Expr::Constant(value, ty) => Range {
-                w: ty.width,
                 lo: *value,
                 hi: *value,
                 domain: ty.domain,
+                ..Range::full(ty.width)
             },
             Expr::Code(inner) => {
                 let x = self.value(state, *inner, None, depth + 1)?;
@@ -702,15 +861,22 @@ impl<'s> Checker<'_, 's> {
                     *state.observed.get_mut(at.text).expect("receipt") |= 1u64 << index;
                 }
                 let field = ty.element(self.records, *index);
-                Range {
-                    domain: field.domain,
-                    ..Range::full(field.width)
-                }
+                state
+                    .cells
+                    .entry((expr.at.text, *index))
+                    .or_insert(Range {
+                        domain: field.domain,
+                        ..Range::full(field.width)
+                    })
+                    .view()
             }
-            Expr::Name => *state
-                .scalars
-                .get(at.text)
-                .ok_or_else(|| at.error("E13", "unknown scalar or attempted resource copy"))?,
+            Expr::Name => {
+                let v = *state
+                    .scalars
+                    .get(at.text)
+                    .ok_or_else(|| at.error("E13", "unknown scalar or attempted resource copy"))?;
+                v.view()
+            }
             Expr::Acquire(name) => Range::full(self.resource(*name, Kind::Signal, true)?.width),
             Expr::Index(index) => {
                 let at = state.rights.access(self.proc, at, "read")?;
@@ -725,8 +891,30 @@ impl<'s> Checker<'_, 's> {
                 if ty.kind == Kind::Receipt && i.lo == i.hi {
                     *state.observed.get_mut(at.text).expect("receipt") |= 1u64 << i.lo;
                 }
-                Range::full(ty.width)
+                if let Some(k) = literal(&self.nodes[*index]) {
+                    state
+                        .cells
+                        .entry((expr.at.text, k))
+                        .or_insert(Range::full(ty.width))
+                        .view()
+                } else {
+                    Range::full(ty.width)
+                }
             }
+            _ => unreachable!("incorrect expression group"),
+        })
+    }
+
+    fn packed_value(
+        &mut self,
+        state: &mut State<'s>,
+        id: Id,
+        expected: Option<u8>,
+        depth: usize,
+    ) -> Result<Range> {
+        let expr = &self.nodes[id];
+        let at = expr.at;
+        Ok(match &expr.kind {
             Expr::Bits {
                 base,
                 offset,
@@ -745,10 +933,8 @@ impl<'s> Checker<'_, 's> {
                     return Err(at.error("E14", "field outside integer"));
                 }
                 Range {
-                    domain: None,
-                    w: x.w,
-                    lo: 0,
                     hi: (x.hi >> offset).min(mask(*length as u8)),
+                    ..Range::full(x.w)
                 }
             }
             Expr::Pack { width, values } => {
@@ -764,21 +950,22 @@ impl<'s> Checker<'_, 's> {
                     hi |= x.hi << field.offset;
                 }
                 Range {
-                    w: *width,
                     lo,
                     hi,
-                    domain: None,
+                    ..Range::full(*width)
                 }
             }
-            Expr::Binary(left, right) => {
-                let context = if comparison(at.text) { None } else { expected };
-                let (a, b) = self.pair(state, *left, *right, context, depth + 1)?;
-                if a.domain.is_some() && !matches!(at.text, "==" | "!=") {
-                    return Err(at.error("E55", "only nominal equality is allowed"));
-                }
-                binary(at, a, b)?
-            }
-        };
+            _ => unreachable!("incorrect expression group"),
+        })
+    }
+
+    fn expect_type(
+        &self,
+        at: Token<'s>,
+        range: Range,
+        expected: Option<u8>,
+        domain: Option<usize>,
+    ) -> Result<()> {
         if expected.is_some() && domain != range.domain {
             let label = |d: Option<usize>, w: u8| {
                 d.map(|i| self.domains[i].name.to_string())
@@ -803,8 +990,328 @@ impl<'s> Checker<'_, 's> {
         {
             return Err(at.error("E12", format!("expected {w} bits, got {}", range.w)));
         }
+
+        Ok(())
+    }
+    fn typed(
+        &mut self,
+        state: &mut State<'s>,
+        id: Id,
+        expected: Option<u8>,
+        domain: Option<usize>,
+        depth: usize,
+    ) -> Result<Range> {
+        let expr = &self.nodes[id];
+        let at = expr.at;
+        if depth >= MAX_DEPTH {
+            return Err(at.error("E90", "expression nesting limit exceeded"));
+        }
+        let range = match &expr.kind {
+            Expr::Choice(..) | Expr::Select(..) | Expr::Join(..) => {
+                self.choice_value(state, id, expected, domain, depth)?
+            }
+            Expr::Is(..) | Expr::Wrap(..) | Expr::Unbox(..) => self.conversion(state, id, depth)?,
+            Expr::Reference(..) | Expr::Call(..) => self.call_value(state, id, depth)?,
+            Expr::Literal(..)
+            | Expr::Constant(..)
+            | Expr::Code(..)
+            | Expr::Member(..)
+            | Expr::Name
+            | Expr::Acquire(..)
+            | Expr::Index(..)
+            | Expr::Outcome(..)
+            | Expr::Not(..)
+            | Expr::Old(..) => self.lookup(state, id, expected, depth)?,
+            Expr::Bits { .. } | Expr::Pack { .. } => {
+                self.packed_value(state, id, expected, depth)?
+            }
+            Expr::Binary(left, right) => {
+                let context = if comparison(at.text) { None } else { expected };
+                let (a, b) = self.pair(state, *left, *right, context, depth + 1)?;
+                if a.domain.is_some() && !matches!(at.text, "==" | "!=") {
+                    return Err(at.error("E55", "only nominal equality is allowed"));
+                }
+                let mut value = binary(at, a, b)?;
+                if at.text == "&" {
+                    for (word, bits) in [(a, *right), (b, *left)] {
+                        if let Some(k) = literal(&self.nodes[bits]) {
+                            value.lo = word.ones & k;
+                            value.hi = value.hi.min(k & !word.zeros);
+                            break;
+                        }
+                    }
+                }
+                value
+            }
+        };
+        self.expect_type(at, range, expected, domain)?;
         self.widths[id] = range.w;
         Ok(range)
+    }
+
+    fn straight_line(&mut self, state: &mut State<'s>, stmt: &Statement<'s>) -> Result<()> {
+        let at = stmt.at;
+        match &stmt.kind {
+            Stmt::Move(source, dest) => {
+                state
+                    .rights
+                    .change(self.proc, &self.resources, *source, Some(*dest), "move")?;
+                state.invalidate(self.proc, source.text);
+            }
+            Stmt::Drop(name) => {
+                state
+                    .rights
+                    .change(self.proc, &self.resources, *name, None, "drop")?;
+                state.invalidate(self.proc, name.text);
+            }
+            Stmt::Store(name, index, value) => {
+                let name = state.rights.access(self.proc, *name, "write")?;
+                let ty = *self
+                    .resources
+                    .get(name.text)
+                    .filter(|ty| ty.writable() && self.effects.contains(&("write", name.text)))
+                    .ok_or_else(|| {
+                        name.error(
+                            "E98",
+                            "store requires exclusive memory and write permission",
+                        )
+                    })?;
+                if *index >= u64::from(ty.count) {
+                    return Err(at.error("E24", "store outside object"));
+                }
+                let field = ty.element(self.records, *index);
+                self.typed(state, *value, Some(field.width), field.domain, 0)?;
+                state.invalidate(self.proc, name.text);
+            }
+            Stmt::Limit(name, limit) => {
+                let r = state.scalars[name.text];
+                if r.w == 1 || r.domain.is_some() || r.hi > *limit {
+                    return Err(
+                        at.error("E83", format!("loop requires an integer bound <= {limit}"))
+                    );
+                }
+            }
+            Stmt::Assign(name, id) => {
+                if !state.mutable.contains(name.text) {
+                    return Err(at.error("E82", format!("{} is not mutable", name.text)));
+                }
+                let old = state.scalars[name.text];
+                let r = self.typed(state, *id, Some(old.w), old.domain, 0)?;
+                state.scalars.insert(name.text, r);
+            }
+            Stmt::Let {
+                mutable,
+                name,
+                annotation,
+                value,
+            } => {
+                self.fresh(state, *name)?;
+                let range = self.typed(
+                    state,
+                    *value,
+                    annotation.map(|ty| ty.width),
+                    annotation.and_then(|ty| ty.domain),
+                    0,
+                )?;
+                if *mutable {
+                    if range.w == 1 {
+                        return Err(name.error("E82", "mutable bindings need a word type"));
+                    }
+                    state.mutable.insert(name.text);
+                }
+                state.scalars.insert(name.text, range);
+            }
+            Stmt::Stage { slot, index, value } => {
+                let slot = state.rights.access(self.proc, *slot, "stage")?;
+                let ty = self.resource(slot, Kind::Slot, false)?;
+                if *index >= u64::from(ty.count) {
+                    return Err(at.error("E24", "field outside slot"));
+                }
+                let bit = 1u64 << index;
+                if state.pending[slot.text] & bit != 0 {
+                    return Err(at.error(
+                        "E35",
+                        format!("field {} already staged", self.fields(slot.text, bit)),
+                    ));
+                }
+                let field = ty.element(self.records, *index);
+                self.typed(state, *value, Some(field.width), field.domain, 0)?;
+                *state.pending.get_mut(slot.text).expect("slot") |= bit;
+            }
+            _ => unreachable!("not a straight-line statement"),
+        }
+        Ok(())
+    }
+
+    fn terminal(&mut self, state: &mut State<'s>, stmt: &Statement<'s>) -> Result<()> {
+        let at = stmt.at;
+        match &stmt.kind {
+            Stmt::Return(id) => {
+                state.rights.complete(self.proc, at)?;
+                if !self.linear.is_empty() {
+                    let mut err = at.error("E30", "live linear resource on return");
+                    for &name in &self.linear {
+                        err = err.note(self.parameter(name), format!("{name} has no disposition"));
+                    }
+                    return Err(err);
+                }
+                self.typed(state, *id, Some(self.result), self.returns, 0)?;
+            }
+            Stmt::Finish { actions, result } => {
+                state.rights.complete(self.proc, at)?;
+                if at.text == "finish" {
+                    if self.linear.is_empty()
+                        || actions
+                            .iter()
+                            .map(|(_, n)| self.proc.root(n.text))
+                            .ne(self.linear.iter().copied())
+                    {
+                        let mut err =
+                            at.error("E61", format!("expected finish order {:?}", self.linear));
+                        for (i, &name) in self.linear.iter().enumerate() {
+                            err = err
+                                .note(self.parameter(name), format!("position {}: {name}", i + 1));
+                        }
+                        return Err(err);
+                    }
+                } else if self.linear.len() > 1 {
+                    return Err(at.error("E61", "finish [...] must resolve every resource"));
+                }
+                for &(op, slot) in actions {
+                    let slot = state.rights.access(self.proc, slot, "finish")?;
+                    let kind = if matches!(op.text, "consume" | "retain") {
+                        Kind::Receipt
+                    } else {
+                        Kind::Slot
+                    };
+                    self.resource(slot, kind, true)?;
+                }
+                let r = self.typed(state, *result, Some(self.result), self.returns, 0)?;
+                for &(op, slot) in actions {
+                    let slot = Token {
+                        text: self.proc.root(slot.text),
+                        ..slot
+                    };
+                    let ty = self.resources[slot.text];
+                    let code = self.success[slot.text];
+                    if matches!(op.text, "publish" | "consume") {
+                        if r.lo != code || r.hi != code {
+                            return Err(op
+                                .error(
+                                    "E31",
+                                    format!(
+                                        "{} requires success code {}",
+                                        slot.text,
+                                        self.status(code)
+                                    ),
+                                )
+                                .note(self.parameter(slot.text), "resource declared here"));
+                        }
+                        if ty.kind == Kind::Receipt && state.observed[slot.text] != mask(ty.count) {
+                            let missing = self.fields(slot.text, !state.observed[slot.text]);
+                            return Err(op.error("E38", format!("receipt fields not read on every live path [{missing}] in {}",slot.text))
+                                    .note(self.parameter(slot.text),"receipt declared here"));
+                        }
+                        if ty.kind == Kind::Slot && state.pending[slot.text] != mask(ty.count) {
+                            let missing = self.fields(slot.text, !state.pending[slot.text]);
+                            return Err(op
+                                .error(
+                                    "E32",
+                                    format!("uninitialized fields [{missing}] in {}", slot.text),
+                                )
+                                .note(self.parameter(slot.text), "slot declared here"));
+                        }
+                    } else if (r.lo..=r.hi).contains(&code) {
+                        return Err(op
+                            .error(
+                                "E33",
+                                format!("refusal may report success {}", self.status(code)),
+                            )
+                            .note(self.parameter(slot.text), "resource declared here"));
+                    }
+                }
+            }
+            _ => unreachable!("not a terminal statement"),
+        }
+        Ok(())
+    }
+
+    fn checked_operands(&mut self, state: &mut State<'s>, stmt: &Statement<'s>) -> Result<Range> {
+        let at = stmt.at;
+        let Stmt::Checked {
+            name,
+            annotation,
+            left,
+            right,
+            ..
+        } = &stmt.kind
+        else {
+            unreachable!("expected checked operation")
+        };
+        self.fresh(state, *name)?;
+        if matches!(at.text, "offset_checked" | "distance_checked") {
+            let a = self.value(state, *left, None, 0)?;
+            if !a.domain.is_some_and(|id| self.domains[id].address) {
+                return Err(self.nodes[*left]
+                    .at
+                    .error("E58", "expected a typed address"));
+            }
+            let offset = at.text == "offset_checked";
+            let domain = if offset { a.domain } else { None };
+            self.typed(
+                state,
+                *right,
+                Some(a.w),
+                if offset { None } else { a.domain },
+                0,
+            )?;
+            if annotation.is_some_and(|ty| ty.width != a.w || ty.domain != domain) {
+                return Err(name.error("E58", "incorrect address operation result type"));
+            }
+            return Ok(Range {
+                domain,
+                ..Range::full(a.w)
+            });
+        }
+        if annotation.and_then(|ty| ty.domain).is_some() {
+            return Err(at.error("E55", "integer required"));
+        }
+        let (a, _) = self.pair(state, *left, *right, annotation.map(|ty| ty.width), 0)?;
+        if a.domain.is_some() {
+            return Err(at.error("E55", "integer required"));
+        }
+        if a.w == 1 {
+            return Err(at.error("E12", "integer operand required"));
+        }
+        Ok(Range::full(a.w))
+    }
+
+    fn retry(
+        &mut self,
+        state: &mut State<'s>,
+        at: Token<'s>,
+        attempts: &[Attempt<'s>],
+        exhausted: Token<'s>,
+        failure: &Block<'s>,
+    ) -> Result<()> {
+        let mut current = state.clone();
+        let mut exits = Vec::with_capacity(attempts.len());
+        for step in attempts {
+            let mut end = self
+                .block(current, &step.body, at, true)?
+                .ok_or_else(|| step.test.error("E34", "unreachable retry condition"))?;
+            self.value(&mut end, step.condition, Some(1), 0)?;
+            let mut stop = end.clone();
+            refine(self.nodes, &mut stop, step.condition, false);
+            exits.push(stop);
+            refine(self.nodes, &mut end, step.condition, true);
+            current = state.clone();
+            current.join(&[end], step.test, self)?;
+        }
+        self.block(current, failure, exhausted, false)?;
+        state.join(&exits, at, self)?;
+
+        Ok(())
     }
 
     fn block(
@@ -821,34 +1328,6 @@ impl<'s> Checker<'_, 's> {
                 return Err(at.error("E34", "statement after terminal operation"));
             }
             match &stmt.kind {
-                Stmt::Move(source, dest) => {
-                    state
-                        .rights
-                        .change(self.proc, &self.resources, *source, Some(*dest), "move")?
-                }
-                Stmt::Drop(name) => {
-                    state
-                        .rights
-                        .change(self.proc, &self.resources, *name, None, "drop")?
-                }
-                Stmt::Store(name, index, value) => {
-                    let name = state.rights.access(self.proc, *name, "write")?;
-                    let ty = *self
-                        .resources
-                        .get(name.text)
-                        .filter(|ty| ty.writable() && self.effects.contains(&("write", name.text)))
-                        .ok_or_else(|| {
-                            name.error(
-                                "E98",
-                                "store requires exclusive memory and write permission",
-                            )
-                        })?;
-                    if *index >= u64::from(ty.count) {
-                        return Err(at.error("E24", "store outside object"));
-                    }
-                    let field = ty.element(self.records, *index);
-                    self.typed(&mut state, *value, Some(field.width), field.domain, 0)?;
-                }
                 Stmt::Scope {
                     borrow,
                     index,
@@ -868,109 +1347,34 @@ impl<'s> Checker<'_, 's> {
                             Some(binding.1),
                             at.text,
                         )?;
+                        if at.text == "edit" {
+                            child.invalidate(self.proc, binding.0.text);
+                        }
                     }
                     let end = self.block(child, body, at, true)?;
                     if *discard {
                         (self.obligations, self.depth, self.work) = old;
                     } else if let Some(mut live) = end {
-                        if borrow.is_some() {
+                        if let Some(binding) = borrow {
                             live.rights.end();
+                            live.cells.retain(|(name, _), _| *name != binding.1.text);
                         }
                         state.join(&[live], at, self)?;
                     } else {
                         done = true;
                     }
                 }
-                Stmt::Limit(name, limit) => {
-                    let r = state.scalars[name.text];
-                    if r.w == 1 || r.domain.is_some() || r.hi > *limit {
-                        return Err(
-                            at.error("E83", format!("loop requires an integer bound <= {limit}"))
-                        );
-                    }
-                }
-                Stmt::Assign(name, id) => {
-                    if !state.mutable.contains(name.text) {
-                        return Err(at.error("E82", format!("{} is not mutable", name.text)));
-                    }
-                    let old = state.scalars[name.text];
-                    let r = self.typed(&mut state, *id, Some(old.w), old.domain, 0)?;
-                    state.scalars.insert(name.text, r);
-                }
-                Stmt::Let {
-                    mutable,
-                    name,
-                    annotation,
-                    value,
-                } => {
-                    self.fresh(&state, *name)?;
-                    let range = self.typed(
-                        &mut state,
-                        *value,
-                        annotation.map(|ty| ty.width),
-                        annotation.and_then(|ty| ty.domain),
-                        0,
-                    )?;
-                    if *mutable {
-                        if range.w == 1 {
-                            return Err(name.error("E82", "mutable bindings need a word type"));
-                        }
-                        state.mutable.insert(name.text);
-                    }
-                    state.scalars.insert(name.text, range);
-                }
-                Stmt::Checked {
-                    name,
-                    annotation,
-                    left,
-                    right,
+                Stmt::Retry {
+                    attempts,
+                    exhausted,
                     failure,
                 } => {
-                    self.fresh(&state, *name)?;
-                    if matches!(at.text, "offset_checked" | "distance_checked") {
-                        let a = self.value(&mut state, *left, None, 0)?;
-                        if !a.domain.is_some_and(|id| self.domains[id].address) {
-                            return Err(self.nodes[*left]
-                                .at
-                                .error("E58", "expected a typed address"));
-                        }
-                        let offset = at.text == "offset_checked";
-                        let domain = if offset { a.domain } else { None };
-                        self.typed(
-                            &mut state,
-                            *right,
-                            Some(a.w),
-                            if offset { None } else { a.domain },
-                            0,
-                        )?;
-                        if annotation.is_some_and(|ty| ty.width != a.w || ty.domain != domain) {
-                            return Err(
-                                name.error("E58", "incorrect address operation result type")
-                            );
-                        }
-                        self.block(state.clone(), failure, at, false)?;
-                        state.scalars.insert(
-                            name.text,
-                            Range {
-                                domain,
-                                ..Range::full(a.w)
-                            },
-                        );
-                        continue;
-                    }
-                    if annotation.and_then(|ty| ty.domain).is_some() {
-                        return Err(at.error("E55", "integer required"));
-                    }
-                    let (a, _) =
-                        self.pair(&mut state, *left, *right, annotation.map(|ty| ty.width), 0)?;
-                    if a.domain.is_some() {
-                        return Err(at.error("E55", "integer required"));
-                    }
-                    if a.w == 1 {
-                        return Err(at.error("E12", "integer operand required"));
-                    }
+                    self.retry(&mut state, at, attempts, *exhausted, failure)?;
+                }
+                Stmt::Checked { name, failure, .. } => {
+                    let result = self.checked_operands(&mut state, stmt)?;
                     self.block(state.clone(), failure, at, false)?;
-                    state.scalars.insert(name.text, Range::full(a.w));
+                    state.scalars.insert(name.text, result);
                 }
                 Stmt::Guard(cond, failure) => {
                     self.value(&mut state, *cond, Some(1), 0)?;
@@ -996,118 +1400,17 @@ impl<'s> Checker<'_, 's> {
                         state.join(&live, at, self)?;
                     }
                 }
-                Stmt::Stage { slot, index, value } => {
-                    let slot = state.rights.access(self.proc, *slot, "stage")?;
-                    let ty = self.resource(slot, Kind::Slot, false)?;
-                    if *index >= u64::from(ty.count) {
-                        return Err(at.error("E24", "field outside slot"));
-                    }
-                    let bit = 1u64 << index;
-                    if state.pending[slot.text] & bit != 0 {
-                        return Err(at.error(
-                            "E35",
-                            format!("field {} already staged", self.fields(slot.text, bit)),
-                        ));
-                    }
-                    let field = ty.element(self.records, *index);
-                    self.typed(&mut state, *value, Some(field.width), field.domain, 0)?;
-                    *state.pending.get_mut(slot.text).expect("slot") |= bit;
-                }
-                Stmt::Return(id) => {
-                    state.rights.complete(self.proc, at)?;
-                    if !self.linear.is_empty() {
-                        let mut err = at.error("E30", "live linear resource on return");
-                        for &name in &self.linear {
-                            err = err
-                                .note(self.parameter(name), format!("{name} has no disposition"));
-                        }
-                        return Err(err);
-                    }
-                    self.typed(&mut state, *id, Some(self.result), self.returns, 0)?;
+                Stmt::Return(_) | Stmt::Finish { .. } => {
+                    self.terminal(&mut state, stmt)?;
                     done = true;
                 }
-                Stmt::Finish { actions, result } => {
-                    state.rights.complete(self.proc, at)?;
-                    if at.text == "finish" {
-                        if self.linear.is_empty()
-                            || actions
-                                .iter()
-                                .map(|(_, n)| self.proc.root(n.text))
-                                .ne(self.linear.iter().copied())
-                        {
-                            let mut err =
-                                at.error("E61", format!("expected finish order {:?}", self.linear));
-                            for (i, &name) in self.linear.iter().enumerate() {
-                                err = err.note(
-                                    self.parameter(name),
-                                    format!("position {}: {name}", i + 1),
-                                );
-                            }
-                            return Err(err);
-                        }
-                    } else if self.linear.len() > 1 {
-                        return Err(at.error("E61", "finish [...] must resolve every resource"));
-                    }
-                    for &(op, slot) in actions {
-                        let slot = state.rights.access(self.proc, slot, "finish")?;
-                        let kind = if matches!(op.text, "consume" | "retain") {
-                            Kind::Receipt
-                        } else {
-                            Kind::Slot
-                        };
-                        self.resource(slot, kind, true)?;
-                    }
-                    let r = self.typed(&mut state, *result, Some(self.result), self.returns, 0)?;
-                    for &(op, slot) in actions {
-                        let slot = Token {
-                            text: self.proc.root(slot.text),
-                            ..slot
-                        };
-                        let ty = self.resources[slot.text];
-                        let code = self.success[slot.text];
-                        if matches!(op.text, "publish" | "consume") {
-                            if r.lo != code || r.hi != code {
-                                return Err(op
-                                    .error(
-                                        "E31",
-                                        format!(
-                                            "{} requires success code {}",
-                                            slot.text,
-                                            self.status(code)
-                                        ),
-                                    )
-                                    .note(self.parameter(slot.text), "resource declared here"));
-                            }
-                            if ty.kind == Kind::Receipt
-                                && state.observed[slot.text] != mask(ty.count)
-                            {
-                                let missing = self.fields(slot.text, !state.observed[slot.text]);
-                                return Err(op.error("E38", format!("receipt fields not read on every live path [{missing}] in {}",slot.text))
-                                    .note(self.parameter(slot.text),"receipt declared here"));
-                            }
-                            if ty.kind == Kind::Slot && state.pending[slot.text] != mask(ty.count) {
-                                let missing = self.fields(slot.text, !state.pending[slot.text]);
-                                return Err(op
-                                    .error(
-                                        "E32",
-                                        format!(
-                                            "uninitialized fields [{missing}] in {}",
-                                            slot.text
-                                        ),
-                                    )
-                                    .note(self.parameter(slot.text), "slot declared here"));
-                            }
-                        } else if (r.lo..=r.hi).contains(&code) {
-                            return Err(op
-                                .error(
-                                    "E33",
-                                    format!("refusal may report success {}", self.status(code)),
-                                )
-                                .note(self.parameter(slot.text), "resource declared here"));
-                        }
-                    }
-                    done = true;
-                }
+                Stmt::Move(..)
+                | Stmt::Drop(..)
+                | Stmt::Store(..)
+                | Stmt::Assign(..)
+                | Stmt::Limit(..)
+                | Stmt::Let { .. }
+                | Stmt::Stage { .. } => self.straight_line(&mut state, stmt)?,
             }
         }
         if done {

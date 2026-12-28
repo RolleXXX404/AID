@@ -181,6 +181,20 @@ def _invoke(module, name, args):
                     return result
                 for local in env.keys()-outer:
                     del env[local]
+            elif op == 'retry':
+                attempts, _, exhausted = a
+                outer = set(env)
+                for step, _, condition in attempts:
+                    result = block(step)
+                    if result is not None:
+                        return result
+                    again = expr(condition)
+                    for local in env.keys() - outer:
+                        del env[local]
+                    if not again:
+                        break
+                else:
+                    return block(exhausted)
             elif op=='scope':
                 _,statements,skip=a
                 if not skip:

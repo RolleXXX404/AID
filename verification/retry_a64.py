@@ -79,39 +79,79 @@ def offer(code):
     require(len(visited) == len(code), 'unchecked poll instructions')
 
 
-def counter(code):
-    regs = {'w0': 'need'}
-    flags = {}
-
-    def word(v):
-        return f'(_ bv{int(v[1:])} 32)' if v.startswith('#') else regs[v]
+def evaluate(code, inputs, signals=()):
+    """Symbolically execute all paths of a bounded leaf, including its load count."""
+    require(1 <= len(code) <= 64, 'unexpected A64 counter size')
+    seen = set()
+    budget = 256
+    reg = r'w(?:[0-9]|1[0-7])'
+    cc = r'lo|hi|hs|ne|eq'
 
     def increment(x):
         return f'(bvadd {x} #x00000001)'
 
-    reg = r'w(?:[0-9]|1[0-7])'
-    for line in code[:-1]:
-        if m := re.fullmatch(rf'mov ({reg}), (#\d+)', line):
+    def visit(pc, regs, flags, reads):
+        nonlocal budget
+        budget -= 1
+        require(budget >= 0 and pc < len(code), 'counter escaped function or verification bound')
+        seen.add(pc)
+        line = code[pc]
+
+        def word(v):
+            if v.startswith('#'):
+                k = int(v[1:])
+                require(0 <= k < 2**32, 'invalid 32-bit immediate')
+                return f'(_ bv{k} 32)'
+            require(v in regs, 'uninitialised counter operand')
+            return regs[v]
+
+        def test(name):
+            require(name in flags, 'use of undefined counter flags')
+            return flags[name]
+
+        if m := re.fullmatch(rf'ldar ({reg}), \[x0\]', line):
+            require('w0' not in regs and reads < len(signals), 'invalid acquire address or read count')
+            regs[m[1]] = signals[reads]
+            reads += 1
+        elif m := re.fullmatch(rf'mov ({reg}), (#\d+)', line):
             regs[m[1]] = word(m[2])
         elif m := re.fullmatch(rf'cmp ({reg}), ({reg}|#\d+)', line):
             x, y = word(m[1]), word(m[2])
             flags = {
-                cond: f'({op} {x} {y})' for cond, op in [('lo', 'bvult'), ('hi', 'bvugt'), ('hs', 'bvuge')]
+                cond: f'({op} {x} {y})'
+                for cond, op in [
+                    ('lo', 'bvult'),
+                    ('hi', 'bvugt'),
+                    ('hs', 'bvuge'),
+                    ('eq', '='),
+                    ('ne', 'distinct'),
+                ]
             }
-        elif m := re.fullmatch(rf'cinc ({reg}), ({reg}), (lo|hi|hs)', line):
+        elif m := re.fullmatch(rf'cinc ({reg}), ({reg}), ({cc})', line):
             v = word(m[2])
-            regs[m[1]] = f'(ite {flags[m[3]]} {increment(v)} {v})'
+            regs[m[1]] = f'(ite {test(m[3])} {increment(v)} {v})'
         elif m := re.fullmatch(rf'add ({reg}), ({reg}), #1', line):
             regs[m[1]] = increment(word(m[2]))
-        elif m := re.fullmatch(rf'cs(el|inc) ({reg}), ({reg}), ({reg}), (lo|hi|hs)', line):
+        elif m := re.fullmatch(rf'cs(el|inc) ({reg}), ({reg}), ({reg}), ({cc})', line):
             if_no = word(m[4])
             if m[1] == 'inc':
                 if_no = increment(if_no)
-            regs[m[2]] = f'(ite {flags[m[5]]} {word(m[3])} {if_no})'
+            regs[m[2]] = f'(ite {test(m[5])} {word(m[3])} {if_no})'
+        elif m := re.fullmatch(rf'b\.({cc}) #(\d+)', line):
+            delta = int(m[2])
+            require(delta > 0 and delta % 4 == 0, 'bad counter branch')
+            taken = visit(pc + delta // 4, regs.copy(), flags, reads)
+            other = visit(pc + 1, regs.copy(), flags, reads)
+            return tuple(f'(ite {test(m[1])} {a} {b})' for a, b in zip(taken, other, strict=True))
+        elif line == 'ret':
+            return word('w0'), f'(_ bv{reads} 32)'
         else:
             raise ValueError(f'unknown A64 counter instruction {line}')
-    require(code[-1] == 'ret', 'expected a single terminal return')
-    return regs['w0']
+        return visit(pc + 1, regs, flags, reads)
+
+    result = visit(0, inputs.copy(), {}, 0)
+    require(len(seen) == len(code), 'unchecked counter instructions')
+    return result
 
 
 def compare_counter(lib, code):
@@ -122,7 +162,22 @@ def compare_counter(lib, code):
   (ite (= need #x00000000) #x00000001 (ite (bvule need #x00000004) need #x00000005)))
 """
     )
-    return mismatch(lib, counter(code), spec=spec, inputs=('need',), bits=32)
+    return mismatch(lib, evaluate(code, {'w0': 'need'})[0], spec=spec, inputs=('need',), bits=32)
+
+
+def compare_sample(lib, code):
+    observations = ('s0', 's1', 's2', 's3')
+    expected, count = '#x00000007', '#x00000004'
+    for i, signal in reversed(list(enumerate(observations, 1))):
+        stop = f'(bvule {signal} #x00000006)'
+        expected = f'(ite {stop} (bvadd {signal} #x00000001) {expected})'
+        count = f'(ite {stop} (_ bv{i} 32) {count})'
+    result = []
+    actual = evaluate(code, {}, observations)
+    for expr, want in zip(actual, (expected, count), strict=True):
+        spec = declarations(observations, 32) + f'(define-fun expected () (_ BitVec 32) {want})\n'
+        result.append(mismatch(lib, expr, spec=spec, inputs=observations, bits=32))
+    return result
 
 
 def main():
@@ -131,6 +186,8 @@ def main():
     args = parser.parse_args()
     src = EXAMPLE.read_text(encoding='ascii')
     ir = checked_ir(src, compile_source(src), args.rust)
+    sample = Path(__file__).with_name('sample.aid').read_text(encoding='ascii')
+    sample_ir = checked_ir(sample, compile_source(sample), args.rust)
     lib = z3_api()
     for level in (1, 2, 3):
         data = emit(ir, 'aarch64', 'obj', level)
@@ -143,8 +200,21 @@ def main():
         witness = compare_counter(lib, count)
         require(not witness, f'retry count diverged: {witness}')
         print(f'PASS A64 O{level} attempts mismatch: UNSAT ({len(count)} instructions)')
+        code = instructions(emit(sample_ir, 'aarch64', 'obj', level), 'sample')
+        for label, witness in zip(('result', 'acquire count'), compare_sample(lib, code), strict=True):
+            require(witness is None, f'sample {label} diverged: {witness}')
+            print(f'PASS A64 O{level} sample {label} mismatch: UNSAT ({len(code)} instructions)')
         if level == 2:
-            bad = [s.replace('#5', '#4') for s in count]
+            bad = code.copy()
+            bad[bad.index('cmp w8, #7')] = 'cmp w8, #8'
+            for label, witness in zip(('result', 'acquire count'), compare_sample(lib, bad), strict=True):
+                require(witness, f'missed wrong sample {label}')
+                print(f'PASS mutant A64 sample {label}: SAT {witness}')
+            # Remove the final increment so need > 4 incorrectly returns 4.
+            before = 'cinc w0, w8, ne'
+            require(before in count, 'exhausted control changed')
+            bad = count.copy()
+            bad[bad.index(before)] = 'mov w0, #4'
             witness = compare_counter(lib, bad)
             require(witness, 'wrong exhausted code missed')
             print(f'PASS mutant A64 attempts exhausted: SAT {witness}')

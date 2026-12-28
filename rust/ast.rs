@@ -141,6 +141,12 @@ pub struct Statement<'s> {
     pub kind: Stmt<'s>,
 }
 
+pub struct Attempt<'s> {
+    pub body: Block<'s>,
+    pub test: Token<'s>,
+    pub condition: Id,
+}
+
 pub enum Stmt<'s> {
     Move(Token<'s>, Token<'s>),
     Drop(Token<'s>),
@@ -159,6 +165,11 @@ pub enum Stmt<'s> {
         discard: bool,
     },
     Limit(Token<'s>, u64),
+    Retry {
+        attempts: Vec<Attempt<'s>>,
+        exhausted: Token<'s>,
+        failure: Block<'s>,
+    },
     Checked {
         name: Token<'s>,
         annotation: Option<Type>,

@@ -1,4 +1,5 @@
 """Build typed control flow and check source-level resource and integer rules."""
+
 from __future__ import annotations
 from dataclasses import dataclass, field, replace
 from ownership import Rights
@@ -17,6 +18,11 @@ class Value:
     lo: int
     hi: int
     origin: Note | None = None
+    # Facts about this SSA word. A smart cast never changes the declared
+    # type of a mutable name, or the type used by its next assignment.
+    cast: Domain | None = None
+    zeros: int = 0
+    ones: int = 0
 
     @property
     def w(self):
@@ -25,6 +31,17 @@ class Value:
     @property
     def interval(self):
         return f'{self.lo}..{self.hi}'
+
+    @staticmethod
+    def joined(values, ref, origin):
+        first = values[0]
+        zeros, ones, cast = first.zeros, first.ones, first.cast
+        for value in values[1:]:
+            zeros &= value.zeros
+            ones &= value.ones
+            if cast != value.cast:
+                cast = None
+        return Value(ref, min(v.lo for v in values), max(v.hi for v in values), origin, cast, zeros, ones)
 
 
 def top(ref):
@@ -38,10 +55,37 @@ class State:
     observed: set[tuple[str, int]]
     path: list[Note]
     mutable: set[str] = field(default_factory=set)
-    rights:Rights=field(default_factory=Rights)
+    rights: Rights = field(default_factory=Rights)
+    dead: bool = False
+    cells: dict[tuple[str, int], Value] = field(default_factory=dict)
 
     def fork(self):
-        return State(self.names.copy(), self.pending.copy(), self.observed.copy(), self.path.copy(),self.mutable.copy(),self.rights.fork())
+        return State(
+            self.names.copy(),
+            self.pending.copy(),
+            self.observed.copy(),
+            self.path.copy(),
+            self.mutable.copy(),
+            self.rights.fork(),
+            self.dead,
+            self.cells.copy(),
+        )
+
+    def place(self, node):
+        if node.op == 'name':
+            return self.names, node.t.s
+        if node.op == 'member':
+            return self.cells, (node.t.s, node.args[0])
+        if node.op == 'index' and (index := literal(node.args[0])) is not None:
+            return self.cells, (node.t.s, index)
+        # A new acquire has no stable place, even for the same signal.
+        return self.cells, None
+
+    def invalidate(self, proc, root, *, alias=None):
+        for key in list(self.cells):
+            name, _ = key
+            if proc.aliases.get(name, name) == root and (alias is None or alias == name):
+                del self.cells[key]
 
     def fail(self, token, code, message, *values, notes=()):
         origins = [v.origin for v in values if v.origin is not None]
@@ -60,13 +104,13 @@ class Module:
     records: dict[str, Record] = field(default_factory=dict)
     package: object | None = None
 
-    def resolve(self,name):
+    def resolve(self, name):
         return self.package.resolve(name) if self.package else name
 
-    def source_name(self,name):
+    def source_name(self, name):
         return self.package.external(name) if self.package else name
 
-    def visible(self,name):
+    def visible(self, name):
         return not self.package or self.package.visible(name)
 
     @property
@@ -75,44 +119,97 @@ class Module:
 
     @property
     def exports(self):
-        return {key:p for key,p in self.procs.items() if not p.internal}
+        return {key: p for key, p in self.procs.items() if not p.internal}
 
 
 CMP = {'==', '!=', '<', '>', '<=', '>='}
-EFFECTS = {'read': ('view', 'receipt'), 'acquire': ('signal',),
-           'publish': ('slot',), 'consume': ('receipt',), 'write':('view',)}
+EFFECTS = {
+    'read': ('view', 'receipt'),
+    'acquire': ('signal',),
+    'publish': ('slot',),
+    'consume': ('receipt',),
+    'write': ('view',),
+}
+
+
+def literal(node):
+    if node.op == 'lit':
+        return node.args[0]
+    if node.op == 'const':
+        return node.args[0].value
+    return None
+
+
+def masked_edge(env, subject, op, k):
+    """Derive known bits from a tested word. Never repeat a load or call."""
+    if subject.op == '&':
+        a, b = subject.args
+        if literal(a) is not None:
+            a, b = b, a
+        mask = literal(b)
+    elif subject.op in ('bits', 'field'):
+        a, offset, length = subject.args
+        if subject.op == 'field':
+            offset, length = length.start, length.end - length.start
+        mask = ((1 << length) - 1) << offset
+        k <<= offset
+    else:
+        return
+    table, key = env.place(a)
+    if mask is None or key not in table:
+        return
+    old = table[key]
+    if k == 0 and op in ('<=', '>'):
+        op = '==' if op == '<=' else '!='
+    if op == '!=' and mask.bit_count() == 1 and k in (0, mask):
+        op, k = '==', mask ^ k
+    if op != '==':
+        return
+    zeros = old.zeros | (mask & ~k)
+    ones = old.ones | k
+    lo, hi = max(old.lo, ones), min(old.hi, ((1 << old.w) - 1) & ~zeros)
+    if k & ~mask or zeros & ones or lo > hi:
+        env.dead = True
+        return
+    table[key] = replace(old, lo=lo, hi=hi, zeros=zeros, ones=ones)
 
 
 def narrow(env, cond, truth):
-    # Only refine immutable 'identifier CMP literal' on the relevant edge.
-    # Contradictory guards yield no extra precision. Dead paths still type-check.
+    # Refine the value currently bound to this name on one edge. Impossible
+    # edges are still type checked and retain all linear obligations.
     edge = 'true' if truth else 'false'
     env.path.append(Note(cond.t, f'{edge} branch of this condition'))
-    if cond.op in ('is','!is'):
-        arg,domain=cond.args
-        if (truth==(cond.op=='is') and arg.op=='name' and arg.t.s in env.names
-                and arg.t.s not in env.mutable):
-            old=env.names[arg.t.s]
-            if old.ref.domain is None and old.w==domain.width:
-                # The same immutable SSA word is admissible under a new type
-                # only on the edge carrying the membership proof.
-                env.names[arg.t.s]=replace(old,ref=replace(old.ref,domain=domain),
-                    origin=Note(cond.t,f'{arg.t.s} is a {domain.name.s} on this path'))
+    if cond.op in ('is', '!is'):
+        arg, domain = cond.args
+        table, key = env.place(arg)
+        if key in table:
+            old = table[key]
+            if old.ref.domain is None and old.w == domain.width:
+                if truth == (cond.op == 'is'):
+                    table[key] = replace(
+                        old,
+                        cast=domain,
+                        origin=Note(cond.t, f'{arg.t.s} is a {domain.name.s} on this path'),
+                    )
+                elif old.cast == domain:
+                    env.dead = True
         return
     if cond.op not in CMP:
         return
     a, b = cond.args
     op = cond.op
-    if a.op in ('lit', 'const') and b.op == 'name':
+    if a.op in ('lit', 'const'):
         a, b = b, a
         op = {'==': '==', '!=': '!=', '<': '>', '>': '<', '<=': '>=', '>=': '<='}[op]
-    if a.op != 'name' or b.op not in ('lit', 'const'):
+    k = literal(b)
+    if k is None:
         return
-    old = env.names[a.t.s]
-    op = op if truth else {
-        '==': '!=', '!=': '==', '<': '>=', '>': '<=', '<=': '>', '>=': '<'
-    }[op]
-    k = b.args[0] if b.op == 'lit' else b.args[0].value
+    op = op if truth else {'==': '!=', '!=': '==', '<': '>=', '>': '<=', '<=': '>', '>=': '<'}[op]
+    table, key = env.place(a)
+    if key not in table:
+        masked_edge(env, a, op, k)
+        return
+    old = table[key]
     lo, hi = old.lo, old.hi
     if op in ('>=', '>', '=='):
         lo = max(lo, k + int(op == '>'))
@@ -124,9 +221,10 @@ def narrow(env, cond, truth):
         if hi == k:
             hi -= 1
     if lo <= hi:
-        env.names[a.t.s] = replace(old, lo=lo, hi=hi)
+        table[key] = replace(old, lo=lo, hi=hi)
         env.path[-1] = Note(cond.t, f'{edge} branch gives {a.t.s} {op} {k}, range {lo}..{hi}')
     else:
+        env.dead = True
         env.path[-1] = Note(cond.t, f'{edge} branch contradicts {a.t.s} in {old.interval}, '
                                     'the branch is still checked')
 
@@ -229,13 +327,22 @@ class Checker:
         elif cond.op in CMP and any(n.op=='name' and n.t.s in env.names for n in cond.args):
             narrow(env,cond,True)
 
-    def value(self, env, n, expected=None):
+    def value(self, env, n, expected=None, *, representation=False):
         domain = expected if isinstance(expected, Domain) else None
         width = domain.width if domain else expected
         if n.op in ('choice','select'):
             v=self.choice(env,n,expected)
         else:
             v = self.compute(env, n, width)
+        # Each read has a fresh SSA definition. Only facts can survive
+        # re-reading a stable place during the same ownership interval.
+        if n.op in ('member', 'index'):
+            table, key = env.place(n)
+            if key is not None:
+                v = replace(table.get(key, v), ref=v.ref)
+                table[key] = v
+        if v.cast and not representation:
+            v = replace(v, ref=replace(v.ref, domain=v.cast), cast=None)
         if expected is not None and domain != v.ref.domain:
             want = domain.name.s if domain else f'u{width}'
             got = v.ref.domain.name.s if v.ref.domain else f'u{v.w}'
@@ -290,7 +397,9 @@ class Checker:
             return top(self.operation(t,op,1,values))
         if op in ('is','!is','wrap'):
             arg,domain=args
-            x=self.value(env,arg,domain.width)
+            # A later attempt may test a word already narrowed on the previous
+            # true edge. Membership always tests its original representation.
+            x = self.value(env, arg, domain.width, representation=op != 'wrap')
             if op!='wrap':
                 return top(self.operation(t,op,1,[x.ref],tested=domain))
             if not domain.low<=x.lo<=x.hi<=domain.high:
@@ -435,6 +544,10 @@ class Checker:
                 lo, hi = a.lo >> b.hi, a.hi >> b.lo
         elif op == '&':
             hi = min(a.hi, b.hi)
+            if literal(args[1]) is not None:
+                lo, hi = a.ones & b.lo, min(hi, b.lo & ~a.zeros)
+            elif literal(args[0]) is not None:
+                lo, hi = b.ones & a.lo, min(hi, a.lo & ~b.zeros)
         if lo < 0 or hi > full:
             env.fail(t, 'E16', f'possible overflow in {op}, computed {lo}..{hi} outside u{w} '
                      f'(0..{full}). Use a guard, checked operation or {op}%', a, b)
@@ -545,53 +658,111 @@ class Checker:
         left, *others = paths.values()
         if not others:
             left.names = {k: left.names[k] for k in base.names}
-            left.mutable=base.mutable.copy()
+            left.mutable = base.mutable.copy()
             return left
-        right, = others
-        if left.rights!=right.rights:
-            base.fail(token,'E97','ownership differs between continuing branches')
-        if left.pending.keys() != right.pending.keys():
+        if any(left.rights != p.rights for p in others):
+            base.fail(token, 'E97', 'ownership differs between continuing branches')
+        right = next((p for p in others if left.pending.keys() != p.pending.keys()), None)
+        if right is not None:
             yes = sorted(left.pending.keys() - right.pending.keys())
             no = sorted(right.pending.keys() - left.pending.keys())
+
             def label(name, i):
                 ty = self.resources[name]
                 return f'{name}.{ty.field(i)}' if ty.record else f'{name}[{i}]'
-            notes = [Note(path.pending[key][0], f'{label(*key)} staged on only one path')
-                     for path, keys in ((left, yes), (right, no)) for key in keys]
+
+            notes = [
+                Note(path.pending[key][0], f'{label(*key)} staged on only one path')
+                for path, keys in ((left, yes), (right, no))
+                for key in keys
+            ]
             slot = (yes or no)[0][0]
+
             def indices(keys):
                 return [self.resources[name].field(i) for name, i in keys if name == slot]
-            base.fail(token, 'E37', f'incompatible staged fields for {slot} at join, '
-                      f'only in true branch {indices(yes)}, only in false branch {indices(no)}', notes=notes)
+
+            base.fail(
+                token,
+                'E37',
+                f'incompatible staged fields for {slot} at join, '
+                f'only in true branch {indices(yes)}, only in false branch {indices(no)}',
+                notes=notes,
+            )
         result = base.fork()
-        result.rights=left.rights.fork()
-        result.observed = left.observed & right.observed
-        result.path.append(Note(token, 'both branches reach this continuation'))
+        result.rights = left.rights.fork()
+        result.observed = set.intersection(*(p.observed for p in paths.values()))
+        live = [p for p in paths.values() if not p.dead]
+        result.dead = not live
+        if not live:
+            live = list(paths.values())
+        common = set.intersection(*(set(p.cells) for p in live))
+        result.cells = {
+            k: Value.joined([p.cells[k] for p in live], live[0].cells[k].ref, None) for k in common
+        }
+        result.path.append(
+            Note(
+                token,
+                'both branches reach this continuation'
+                if len(paths) == 2
+                else f'{len(paths)} retry exits reach this continuation',
+            )
+        )
         for key, old in sorted(base.names.items()):
-            a, b = left.names[key], right.names[key]
-            lo, hi = min(a.lo, b.lo), max(a.hi, b.hi)
+            values = [p.names[key] for p in live]
+            a = values[0]
+            lo, hi = min(v.lo for v in values), max(v.hi for v in values)
             origin = old.origin
-            if (a.lo, a.hi) != (b.lo, b.hi):
-                origin = Note(token, f'{key} joins {a.interval} and {b.interval} as {lo}..{hi}')
-            ref=a.ref
-            if a.ref!=b.ref:
+            if any((v.lo, v.hi) != (a.lo, a.hi) for v in values[1:]):
+                origin = Note(
+                    token,
+                    f'{key} joins {a.interval} and {values[1].interval} as {lo}..{hi}'
+                    if len(values) == 2
+                    else f'{key} joins {len(values)} paths as {lo}..{hi}',
+                )
+            ref = left.names[key].ref
+            if any(p.names[key].ref != ref for p in others):
                 if key not in base.mutable:
-                    if a.ref.key != old.ref.key or b.ref.key != old.ref.key:
-                        raise ValueError('immutable binding changed at join')
-                    result.names[key]=old
-                    continue
-                ref=self.fresh(old.w,old.ref.domain)
-                incoming=tuple((label,path.names[key].ref) for label,path in paths.items())
-                self.instructions.append(ScalarPhi(token,key,ref,incoming))
-            result.names[key] = replace(old, ref=ref,lo=lo, hi=hi, origin=origin)
+                    raise ValueError('immutable binding changed at join')
+                ref = self.fresh(old.w, old.ref.domain)
+                incoming = tuple((label, path.names[key].ref) for label, path in paths.items())
+                self.instructions.append(ScalarPhi(token, key, ref, incoming))
+            result.names[key] = Value.joined(values, ref, origin)
         for i in sorted(left.pending.keys() - base.pending.keys()):
             inputs = tuple((label, path.pending[i][1]) for label, path in paths.items())
             ref = inputs[0][1]
-            if ref != inputs[1][1]:
+            if any(value != ref for _, value in inputs[1:]):
                 ref = self.fresh(ref.width, ref.domain)
                 self.instructions.append(Phi(token, i[0], i[1], ref, inputs))
             result.pending[i] = token, ref
         return result
+
+    def retry(self, env, st):
+        attempts, exhausted, failure = st.args
+        paths = {}
+        self.label += 1
+        join = f'b{self.label}'
+        current = env.fork()
+        for body, test, condition in attempts:
+            step = self.block(current, body, st.t, fallthrough=True)
+            if step is None:
+                test.fail('E34', 'unreachable retry condition')
+            value = self.value(step, condition, 1)
+            again, stop = self.labels()
+            self.terminate(Branch(test, value.ref, again, stop))
+            for truth, label in ((False, stop), (True, again)):
+                edge = step.fork()
+                narrow(edge, condition, truth)
+                edge.names = {key: edge.names[key] for key in env.names}
+                edge.mutable = env.mutable.copy()
+                self.current = label
+                if truth:
+                    current = edge
+                else:
+                    paths[label] = edge
+                    self.terminate(Jump(test, join))
+        self.block(current, failure, exhausted)
+        self.current = join
+        return self.merge(env, paths, st.t)
 
     def conditional(self, env, st, labels, can_continue):
         paths = {}
@@ -624,6 +795,8 @@ class Checker:
                 dest=args[1].s if op!='drop' else None
                 mode=st.t.s
                 root=env.rights.change(self.p,self.resources,source,mode,source.s,dest)
+                if mode in ('edit', 'move', 'drop'):
+                    env.invalidate(self.p, root)
                 self.instructions.append(Change(st.t,mode,source.s,dest,root))
                 if op=='borrow':
                     live=self.block(env.fork(),args[2],st.t,fallthrough=True)
@@ -631,10 +804,13 @@ class Checker:
                         done=True
                     else:
                         live.rights.change(self.p,self.resources,st.t,'end',dest,None)
+                        live.invalidate(self.p, root, alias=dest)
                         self.instructions.append(Change(st.t,'end',dest,None,root))
                         live.names={key:live.names[key] for key in env.names}
                         live.mutable=env.mutable.copy()
                         env=live
+            elif op == 'retry':
+                env = self.retry(env, st)
             elif op=='scope':
                 index,statements,discard=args
                 if index:
@@ -691,6 +867,7 @@ class Checker:
                     st.t.fail('E24','store outside object')
                 field=ty.element(i)
                 val=self.value(env,rhs,field.domain or field.width)
+                env.invalidate(self.p, root)
                 self.instructions.append(Store(st.t,root,i,val.ref,name.s))
             elif op == 'stage':
                 slot, i, rhs = args

@@ -11,7 +11,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parent
 PORTABLE = ('core', 'wire', 'queue', 'flow', 'joins', 'receipt', 'multiple', 'records', 'system_layout', 'fusion', 'specialize',
-            'proof', 'abi', 'cli', 'report')
+            'proof', 'abi', 'cli', 'report', 'retry_facts')
 
 
 def step(*args, timeout=120):
@@ -65,6 +65,7 @@ def main(args):
         frontend = ['--rust'] if args.rust else []
         if args.rust:
             step('verification/rust_frontend.py', timeout=900)
+        step('verification/retry_contracts.py', *frontend, timeout=300)
         if args.portable:
             print('\nPASS: portable checks')
             return

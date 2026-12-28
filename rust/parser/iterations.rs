@@ -102,19 +102,11 @@ impl<'s> Parser<'s> {
     }
 }
 
-const RETRY_NAMES: [&str; 8] = [
-    "$retry0", "$retry1", "$retry2", "$retry3", "$retry4", "$retry5", "$retry6", "$retry7",
-];
-
 impl<'s> Parser<'s> {
     pub(super) fn retry(&mut self, at: Token<'s>, depth: usize) -> Result<Stmt<'s>> {
-        if self.indices.len() + self.retry_depth >= RETRY_NAMES.len() {
+        if self.indices.len() + self.retry_depth >= LIMIT_NAMES.len() {
             return Err(at.error("E81", "loop nesting exceeds 8"));
         }
-        let flag = Token {
-            text: RETRY_NAMES[self.retry_depth],
-            ..at
-        };
         self.retry_depth += 1;
         let mut limit = if self.accept("limit")? {
             Some(self.nat()?)
@@ -123,40 +115,21 @@ impl<'s> Parser<'s> {
         };
         let marker = self.current;
         let saved = self.lexer.clone();
-        let zero = self.push(at, Expr::Literal(0));
-        let init = Stmt::Let {
-            mutable: true,
-            name: flag,
-            annotation: Some(Type::scalar(32, None)),
-            value: zero,
-        };
-        let mut body = vec![Statement { at, kind: init }];
+        let mut attempts = Vec::new();
         let mut continuation = None;
-        let mut attempt = 0;
         loop {
             self.current = marker;
             self.lexer = saved.clone();
-            let mut step = self.block(depth)?;
+            let body = self.block(depth)?;
             let test = self.current;
             self.expect("when")?;
             let condition = self.expr(1, 0)?;
-            let one = self.push(test, Expr::Literal(1));
-            let zero = self.push(test, Expr::Literal(0));
-            let again = self.push(test, Expr::Select(condition, one, zero));
-            step.push(Statement {
-                at: test,
-                kind: Stmt::Assign(flag, again),
+            attempts.push(Attempt {
+                body,
+                test,
+                condition,
             });
-            if attempt == 0 {
-                body.push(Statement {
-                    at,
-                    kind: Stmt::Scope {
-                        borrow: None,
-                        index: None,
-                        body: step,
-                        discard: false,
-                    },
-                });
+            if attempts.len() == 1 {
                 if limit.is_none() && self.accept("limit")? {
                     limit = Some(self.nat()?);
                 }
@@ -168,15 +141,8 @@ impl<'s> Parser<'s> {
                     .checked_sub(bound as usize)
                     .ok_or_else(|| at.error("E81", "loop expansion exceeds 4096 iterations"))?;
                 continuation = Some((self.current, self.lexer.clone()));
-            } else {
-                let enabled = self.loop_test(flag, "!=", 0);
-                body.push(Statement {
-                    at,
-                    kind: Stmt::If(enabled, step, vec![]),
-                });
             }
-            attempt += 1;
-            if Some(attempt) == limit {
+            if Some(attempts.len() as u64) == limit {
                 break;
             }
         }
@@ -187,18 +153,10 @@ impl<'s> Parser<'s> {
                 .current
                 .error("E99", "expected exhausted with a terminating failure path"));
         }
-        let failed = self.take()?;
-        let stopped = self.loop_test(flag, "==", 0);
-        let failure = self.failure(depth)?;
-        body.push(Statement {
-            at: failed,
-            kind: Stmt::Guard(stopped, failure),
-        });
-        Ok(Stmt::Scope {
-            borrow: None,
-            index: None,
-            body,
-            discard: false,
+        Ok(Stmt::Retry {
+            attempts,
+            exhausted: self.take()?,
+            failure: self.failure(depth)?,
         })
     }
 }

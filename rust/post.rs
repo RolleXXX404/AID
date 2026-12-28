@@ -334,6 +334,45 @@ impl<'a, 's> Proof<'a, 's> {
         (state, other)
     }
 
+    fn merge(&mut self, state: &mut State<'s>, a: State<'s>, b: State<'s>, cond: &str) {
+        state.on = self.define(1, format!("(or {} {})", a.on, b.on));
+        let cells: std::collections::BTreeSet<_> =
+            a.memory.keys().chain(b.memory.keys()).copied().collect();
+        for key in cells {
+            let x = self.read_cell(&a, key.0, key.1);
+            let y = self.read_cell(&b, key.0, key.1);
+            let ty = self.params[key.0].1.element(&self.program.records, key.1);
+            let v = if x == y {
+                x
+            } else {
+                self.define(ty.width, format!("(ite {cond} {x} {y})"))
+            };
+            state.memory.insert(key, v);
+        }
+        for (&key, &width) in &state.mutable {
+            let (v, other) = (&a.names[key], &b.names[key]);
+            let value = if v == other {
+                v.clone()
+            } else {
+                if !self.smt.contains("; aid: scalar joins\n") {
+                    self.smt.push_str("; aid: scalar joins\n");
+                }
+                self.define(width, format!("(ite {cond} {v} {other})"))
+            };
+            state.names.insert(key, value);
+        }
+        for (key, v) in a.staged {
+            let other = &b.staged[&key];
+            let ty = self.params[key.0].1.element(&self.program.records, key.1);
+            let merged = if v == *other {
+                v
+            } else {
+                self.define(ty.width, format!("(ite {cond} {v} {other})"))
+            };
+            state.staged.insert(key, merged);
+        }
+    }
+
     fn walk(&mut self, mut state: State<'s>, body: &Block<'s>) -> Option<State<'s>> {
         for stmt in body {
             match &stmt.kind {
@@ -397,6 +436,40 @@ impl<'a, 's> Proof<'a, 's> {
                         .names
                         .insert(name.text, self.define(w, apply(op, &a, &b)));
                 }
+                Stmt::Retry {
+                    attempts, failure, ..
+                } => {
+                    let mut current = state.clone();
+                    let mut stopped = Vec::with_capacity(attempts.len());
+                    for step in attempts {
+                        let after = self.walk(current.clone(), &step.body)?;
+                        let condition = self.program_value(&after, step.condition);
+                        let (again, stop) = self.split(after, &condition);
+                        stopped.push(stop);
+                        current.on = again.on;
+                        current.memory = again.memory;
+                        current.staged = again.staged;
+                        for key in current.mutable.keys() {
+                            current.names.insert(key, again.names[key].clone());
+                        }
+                    }
+                    self.walk(current, failure);
+                    // The false edges are disjoint. Fold them in reverse order
+                    // without evaluating any condition a second time.
+                    let mut last = stopped.pop().expect("at least one attempt");
+                    while let Some(earlier) = stopped.pop() {
+                        let on = earlier.on.clone();
+                        let mut merged = state.clone();
+                        self.merge(&mut merged, earlier, last, &on);
+                        last = merged;
+                    }
+                    state.on = last.on;
+                    state.memory = last.memory;
+                    state.staged = last.staged;
+                    for key in state.mutable.keys() {
+                        state.names.insert(key, last.names[key].clone());
+                    }
+                }
                 Stmt::Guard(test, failure) => {
                     let cond = self.program_value(&state, *test);
                     let (yes, no) = self.split(state, &cond);
@@ -418,44 +491,7 @@ impl<'a, 's> Proof<'a, 's> {
                                 state.names.insert(key, arm.names[key].clone());
                             }
                         }
-                        (Some(a), Some(b)) => {
-                            state.on = self.define(1, format!("(or {} {})", a.on, b.on));
-                            let cells: std::collections::BTreeSet<_> =
-                                a.memory.keys().chain(b.memory.keys()).copied().collect();
-                            for key in cells {
-                                let x = self.read_cell(&a, key.0, key.1);
-                                let y = self.read_cell(&b, key.0, key.1);
-                                let ty = self.params[key.0].1.element(&self.program.records, key.1);
-                                let v = if x == y {
-                                    x
-                                } else {
-                                    self.define(ty.width, format!("(ite {cond} {x} {y})"))
-                                };
-                                state.memory.insert(key, v);
-                            }
-                            for (&key, &width) in &state.mutable {
-                                let (v, other) = (&a.names[key], &b.names[key]);
-                                let value = if v == other {
-                                    v.clone()
-                                } else {
-                                    if !self.smt.contains("; aid: scalar joins\n") {
-                                        self.smt.push_str("; aid: scalar joins\n");
-                                    }
-                                    self.define(width, format!("(ite {cond} {v} {other})"))
-                                };
-                                state.names.insert(key, value);
-                            }
-                            for (key, v) in a.staged {
-                                let other = &b.staged[&key];
-                                let ty = self.params[key.0].1.element(&self.program.records, key.1);
-                                let merged = if v == *other {
-                                    v
-                                } else {
-                                    self.define(ty.width, format!("(ite {cond} {v} {other})"))
-                                };
-                                state.staged.insert(key, merged);
-                            }
-                        }
+                        (Some(a), Some(b)) => self.merge(&mut state, a, b, &cond),
                     }
                 }
                 Stmt::Return(id) | Stmt::Finish { result: id, .. } => {
