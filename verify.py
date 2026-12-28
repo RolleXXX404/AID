@@ -29,7 +29,10 @@ def unit_tests():
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--aid-core', type=Path, help='also compare against a local aid-core Git checkout')
+    parser.add_argument('--qemu', action='store_true', help='also boot the AArch64 EL0 probe in AID Core')
     args = parser.parse_args()
+    if args.qemu and not args.aid_core:
+        parser.error('--qemu requires --aid-core PATH')
     print(platform.system(), platform.machine(), 'Python', platform.python_version(), flush=True)
     with TemporaryDirectory() as work:
         fresh = Path(work) / 'ipc.ll'
@@ -46,5 +49,7 @@ if __name__ == '__main__':
         step('verification/objects.py')
         step('verification/doccheck.py')
         if args.aid_core is not None:
-            step('verification/aid_core.py', str(args.aid_core.resolve()), timeout=600)
+            options = ['--qemu'] if args.qemu else []
+            step('verification/aid_core.py', str(args.aid_core.resolve()), *options,
+                 timeout=None if args.qemu else 600)
     print('\nPASS: complete experiment')

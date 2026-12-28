@@ -16,6 +16,7 @@ sys.path.insert(0, str(ROOT))
 from aidllvm import emit
 from audit import closed
 from check import compile_source
+from verification.el0 import MATRIX, run_matrix
 from verification.native import native_target
 
 REVISION = '029271e23f08f4e0363bcae946bce5f2f9e3bf10'
@@ -105,11 +106,18 @@ def compare_host(core: Path, work: Path):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('repository', type=Path, help='local Git checkout containing ' + REVISION)
+    parser.add_argument('--qemu', action='store_true', help='also run the AArch64 EL0 matrix')
+    parser.add_argument('--smp', type=int, nargs='+', choices=MATRIX, help='select QEMU vCPU counts')
     args = parser.parse_args()
+    if args.smp and not args.qemu:
+        parser.error('--smp requires --qemu')
     with tempfile.TemporaryDirectory(prefix='aid-abi-') as tmp:
         work = Path(tmp)
         core = snapshot(args.repository, work)
         compare_host(core, work)
+        if args.qemu:
+            obj = build_object(work, 'ipc', 'aarch64', 2)
+            run_matrix(core, obj, cargo_env(), args.smp or MATRIX)
 
 
 if __name__ == '__main__':
