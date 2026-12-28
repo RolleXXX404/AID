@@ -1,12 +1,12 @@
 """Build typed control flow and check source-level resource and integer rules."""
 from __future__ import annotations
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 
 from flow import Block, Branch, Checked, Compute, Finish, Graph, Jump, Phi, Ref, Stage
 from aidopt import fuse_guards as optimize_prefix
 from flowcheck import verify_graph, verify_guard_fusion
 from lower import emit_ir
-from syntax import Note, Parser, Procedure, Token, Wire
+from syntax import Constant, Domain, Note, Parser, Procedure, Record, Token, Wire
 
 
 @dataclass(frozen=True)
@@ -51,6 +51,9 @@ class Module:
     wires: dict[str, Wire]
     graphs: dict[str, Graph]
     target: str
+    constants: dict[str, Constant] = field(default_factory=dict)
+    domains: dict[str, Domain] = field(default_factory=dict)
+    records: dict[str, Record] = field(default_factory=dict)
 
     @property
     def ir(self):
@@ -71,16 +74,16 @@ def narrow(env, cond, truth):
         return
     a, b = cond.args
     op = cond.op
-    if a.op == 'lit' and b.op == 'name':
+    if a.op in ('lit', 'const') and b.op == 'name':
         a, b = b, a
         op = {'==': '==', '!=': '!=', '<': '>', '>': '<', '<=': '>=', '>=': '<='}[op]
-    if a.op != 'name' or b.op != 'lit':
+    if a.op != 'name' or b.op not in ('lit', 'const'):
         return
     old = env.names[a.t.s]
     op = op if truth else {
         '==': '!=', '!=': '==', '<': '>=', '>': '<=', '<=': '>', '>=': '<'
     }[op]
-    k = b.args[0]
+    k = b.args[0] if b.op == 'lit' else b.args[0].value
     lo, hi = old.lo, old.hi
     if op in ('>=', '>', '=='):
         lo = max(lo, k + int(op == '>'))
@@ -111,12 +114,12 @@ class Checker:
         self.instructions = []
         self.tmp = self.label = 0
 
-    def fresh(self, width):
+    def fresh(self, width, domain=None):
         self.tmp += 1
-        return Ref(f't{self.tmp}', width)
+        return Ref(f't{self.tmp}', width, domain)
 
-    def operation(self, token, op, width, args, *, resource=None, spans=()):
-        ref = self.fresh(width)
+    def operation(self, token, op, width, args, *, resource=None, spans=(), domain=None):
+        ref = self.fresh(width, domain)
         self.instructions.append(Compute(token, op, ref, tuple(args), resource, tuple(spans)))
         return ref
 
@@ -149,7 +152,7 @@ class Checker:
             if self.target == 'wasm32' and ty.kind in ('slot', 'receipt', 'signal'):
                 name.fail('E07', 'no linear or atomic resources in the single-threaded wasm32 profile')
             if ty.kind == 'int':
-                env.names[name.s] = top(Ref(f'p{i}', ty.width))
+                env.names[name.s] = top(Ref(f'p{i}', ty.width, ty.domain))
             else:
                 self.resources[name.s] = ty
                 if ty.kind in ('slot', 'receipt'):
@@ -181,14 +184,30 @@ class Checker:
         return Graph(tuple(self.blocks))
 
     def value(self, env, n, expected=None):
-        v = self.compute(env, n, expected)
-        if expected is not None and v.w != expected:
-            n.t.fail('E12', f'type mismatch: expected {expected} bits, got {v.w}')
+        domain = expected if isinstance(expected, Domain) else None
+        width = domain.width if domain else expected
+        v = self.compute(env, n, width)
+        if expected is not None and domain != v.ref.domain:
+            want = domain.name.s if domain else f'u{width}'
+            got = v.ref.domain.name.s if v.ref.domain else f'u{v.w}'
+            notes = [Note(d.name, f'{d.kind} {d.name.s} declared here') for d in (domain, v.ref.domain) if d]
+            env.fail(n.t, 'E55', f'expected {want}, got {got}', v, notes=notes)
+        if expected is not None and v.w != width:
+            n.t.fail('E12', f'type mismatch: expected {width} bits, got {v.w}')
         self.widths[id(n)] = v.w
         return v
 
     def compute(self, env, n, expected):
         t, op, args = n.t, n.op, n.args
+        if op == 'const':
+            c, = args
+            return Value(Ref(c.value, c.width, c.domain), c.value, c.value,
+                         Note(c.name, 'constant declared here'))
+        if op == 'code':
+            value = self.value(env, args[0])
+            if not value.ref.domain:
+                t.fail('E55', 'code() expects an enum or error value')
+            return replace(value, ref=self.operation(t, 'code', value.w, [value.ref]))
         if op == 'lit':
             k, w = args[0], expected or 64
             if w == 1 or k >= 1 << w:
@@ -206,6 +225,8 @@ class Checker:
             else:
                 base, start, length = args
                 x = self.value(env, base, expected)
+            if x.ref.domain:
+                t.fail('E55', 'use code() before extracting integer bits')
             if x.w == 1 or not length or start + length > x.w:
                 t.fail('E14', 'field outside integer')
             mask = (1 << length) - 1
@@ -230,9 +251,19 @@ class Checker:
         if op == 'acquire':
             ty = self.resource(args[0], EFFECTS['acquire'], 'acquire')
             return top(self.operation(t, op, ty.width, [], resource=args[0].s))
+        if op == 'member':
+            ty = self.resource(t, EFFECTS['read'], 'read')
+            index, = args
+            member = ty.element(index)
+            if ty.kind == 'receipt':
+                env.observed.add((t.s, index))
+            return top(self.operation(t, op, member.width, [Ref(index, 32)],
+                                      resource=t.s, domain=member.domain))
         if op == 'index':
             ty = self.resource(t, EFFECTS['read'], 'read')
             i = self.value(env, args[0])
+            if i.ref.domain:
+                t.fail('E55', 'use code() for an integer index')
             if i.w == 1 or i.hi >= ty.size:
                 got = 'bool' if i.w == 1 else i.interval
                 env.fail(t, 'E24', f'index not proven within 0..{ty.size-1}, got {got}', i)
@@ -242,10 +273,12 @@ class Checker:
         context = None if op in CMP else expected
         if args[0].op == 'lit' and context is None:
             b = self.value(env, args[1])
-            a = self.value(env, args[0], b.w)
+            a = self.value(env, args[0], b.ref.domain or b.w)
         else:
             a = self.value(env, args[0], context)
-            b = self.value(env, args[1], a.w)
+            b = self.value(env, args[1], a.ref.domain or a.w)
+        if a.ref.domain and op not in ('==', '!='):
+            t.fail('E55', 'only equality is defined for nominal codes, use code() for integers')
         if a.w == 1:
             t.fail('E12', 'integer operand required')
         if op in CMP:
@@ -273,12 +306,16 @@ class Checker:
     def checked(self, env, st):
         name, left, right, failure, annotation = st.args
         self.check_name(env, name)
+        if isinstance(annotation, Domain):
+            st.t.fail('E55', 'checked arithmetic requires integer operands')
         if left.op == 'lit' and annotation is None:
             y = self.value(env, right)
-            x = self.value(env, left, y.w)
+            x = self.value(env, left, y.ref.domain or y.w)
         else:
             x = self.value(env, left, annotation)
-            y = self.value(env, right, x.w)
+            y = self.value(env, right, x.ref.domain or x.w)
+        if x.ref.domain:
+            st.t.fail('E55', 'checked arithmetic requires integer operands')
         if x.w == 1:
             st.t.fail('E12', 'integer operand required')
         result = self.fresh(x.w)
@@ -298,7 +335,7 @@ class Checker:
             if self.linear:
                 env.fail(st.t, 'E30', 'live linear resource on return: ' + ', '.join(self.order),
                          notes=[Note(self.linear[n], f'{n} has no disposition') for n in self.order])
-            result = self.value(env, st.args[0], self.p.result)
+            result = self.value(env, st.args[0], self.p.returns or self.p.result)
             self.terminate(Finish(st.t, st.op, result.ref, None))
             return
         if st.op == 'finish':
@@ -319,7 +356,7 @@ class Checker:
             self.resource(endpoint, EFFECTS[effect], effect)
         # One evaluation before any visible write. A final receipt read may be
         # part of the result expression.
-        result = self.value(env, code, self.p.result)
+        result = self.value(env, code, self.p.returns or self.p.result)
         for command, endpoint in actions:
             name, op = endpoint.s, command.s
             ty = self.resources[name]
@@ -329,11 +366,13 @@ class Checker:
                 if result.lo != success or result.hi != success:
                     env.fail(command, 'E31', f'{effect} requires {success}, got {result.interval}', result)
                 present = env.pending if op == 'publish' else env.observed
-                missing = [i for i in range(ty.size) if (name, i) not in present]
+                missing = [ty.field(i) for i in range(ty.size) if (name, i) not in present]
                 if missing:
+                    notes = ([Note(self.linear[name], f'{name} declared here')]
+                             if ty.record or len(self.linear) > 1 else [])
                     if op == 'publish':
-                        env.fail(command, 'E32', f'uninitialized fields {missing}')
-                    env.fail(command, 'E38', f'receipt fields not read on every live path {missing}')
+                        env.fail(command, 'E32', f'uninitialized fields {missing}', notes=notes)
+                    env.fail(command, 'E38', f'receipt fields not read on every live path {missing}', notes=notes)
             elif result.lo <= success <= result.hi:
                 env.fail(command, 'E33', f'{op} range {result.interval} includes '
                          f'{effect} code {success}', result)
@@ -374,7 +413,7 @@ class Checker:
             inputs = tuple((label, path.pending[i][1]) for label, path in paths.items())
             ref = inputs[0][1]
             if ref != inputs[1][1]:
-                ref = self.fresh(ref.width)
+                ref = self.fresh(ref.width, ref.domain)
                 self.instructions.append(Phi(token, i[0], i[1], ref, inputs))
             result.pending[i] = token, ref
         return result
@@ -409,7 +448,7 @@ class Checker:
                 name, rhs, annotation = args
                 self.check_name(env, name)
                 val = self.value(env, rhs, annotation)
-                ref = self.operation(name, 'bind', val.w, [val.ref])
+                ref = self.operation(name, 'bind', val.w, [val.ref], domain=val.ref.domain)
                 binding = Note(name, f'{name.s} bound to {rhs.op} with range {val.interval}')
                 env.names[name.s] = replace(val, ref=ref, origin=binding)
             elif op == 'checked':
@@ -421,9 +460,10 @@ class Checker:
                     env.fail(st.t, 'E24', f'field {i} outside slot range 0..{ty.size-1}')
                 key = slot.s, i
                 if key in env.pending:
-                    env.fail(st.t, 'E35', f'field {i} already staged',
+                    env.fail(st.t, 'E35', f'field {ty.field(i)} already staged',
                              notes=[Note(env.pending[key][0], 'first staged here')])
-                val = self.value(env, rhs, ty.width)
+                element = ty.element(i)
+                val = self.value(env, rhs, element.domain or element.width)
                 self.instructions.append(Stage(st.t, slot.s, i, val.ref))
                 env.pending[key] = st.t, val.ref
             elif op in ('guard', 'if'):
@@ -472,4 +512,5 @@ def compile_source(source: str, target: str = 'aarch64', *, fuse_guards: bool = 
                 verify_guard_fusion(p, graph, candidate, target)
                 graph = candidate
         graphs[p.name.s] = graph
-    return Module(procs, widths, parser.wires, graphs, target)
+    return Module(procs, widths, parser.wires, graphs, target,
+                  parser.constants, parser.domains, parser.records)

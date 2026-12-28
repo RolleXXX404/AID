@@ -11,6 +11,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 from verification.native import compile_examples, include_headers
 from verification.access import build_access
+from verification.records import compile_records
 from verification.aid_core import build_object, example_ir
 from verification.wasm import WIRE_SCRIPT
 from aidllvm import emit
@@ -36,8 +37,12 @@ def main():
             raise SystemExit(f'Missing qemu-{target} (qemu-user)')
         with tempfile.TemporaryDirectory(prefix='aid-cross-') as work:
             for opt, case in ((0, 'native'), (2, 'native'), (2, 'control'), (0, 'wire'),
-                              (2, 'wire'), (0, 'access'), (2, 'access')):
-                if case == 'access':
+                              (2, 'wire'), (0, 'access'), (2, 'access'),
+                              (0, 'records'), (2, 'records')):
+                if case == 'records':
+                    objects = compile_records(Path(work), target, opt, rust=args.rust)
+                    source = HERE / 'protocol_records.c'
+                elif case == 'access':
                     objects = [build_access(Path(work), target, opt, rust=args.rust)]
                     source = HERE / 'access.c'
                 elif case == 'wire':
@@ -64,6 +69,9 @@ def main():
                     if proc.returncode != 42:
                         raise SystemExit(f'{target}: IPC negative control returned {proc.returncode}, expected 42')
                     print(f'PASS qemu-{target} O{opt}: rejected IPC negative control', flush=True)
+                elif case == 'records':
+                    proc.check_returncode()
+                    print(f'PASS qemu-{target} O{opt}: 196 typed dispatch and two forward paths', flush=True)
                 elif case == 'access':
                     proc.check_returncode()
                     print(f'PASS qemu-{target} O{opt}: 9 specialized sizes, 18432 cursor cases', flush=True)

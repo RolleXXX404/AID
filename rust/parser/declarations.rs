@@ -1,0 +1,295 @@
+//! Closed module declarations. No evaluation can read a resource or call out.
+use super::*;
+
+impl<'s> Parser<'s> {
+    pub(super) fn unique(&self, name: Token<'s>) -> Result<()> {
+        if self.constants.contains_key(name.text)
+            || self.wires.contains_key(name.text)
+            || self.domains.contains_key(name.text)
+            || self.layouts.contains_key(name.text)
+        {
+            return Err(name.error("E11", "duplicate module declaration"));
+        }
+        Ok(())
+    }
+
+    pub(super) fn variable(&mut self) -> Result<Token<'s>> {
+        let t = self.name()?;
+        if !self.wires.contains_key(t.text) {
+            self.unique(t)?;
+        }
+        Ok(t)
+    }
+
+    pub(super) fn scalar(&mut self) -> Result<Type> {
+        if let Some(&id) = self.domains.get(self.current.text) {
+            self.take()?;
+            Ok(Type::scalar(self.definitions[id].width, Some(id)))
+        } else {
+            Ok(Type::scalar(self.width()?, None))
+        }
+    }
+
+    pub(super) fn nat(&mut self) -> Result<u64> {
+        let t = self.take()?;
+        if let Some(&(value, ty)) = self.constants.get(t.text) {
+            if ty.domain.is_some() {
+                return Err(t.error("E55", "integer constant required"));
+            }
+            Ok(value)
+        } else {
+            t.number()
+        }
+    }
+
+    pub(super) fn variant(&mut self, t: Token<'s>) -> Result<(u64, Type)> {
+        let id = self.domains[t.text];
+        self.expect(".")?;
+        let key = self.name()?;
+        let definition = &self.definitions[id];
+        let value = definition.variants.get(key.text).ok_or_else(|| {
+            key.error(
+                "E52",
+                format!(
+                    "unknown {} variant {}, available: {:?}",
+                    definition.name,
+                    key.text,
+                    definition.variants.keys()
+                ),
+            )
+        })?;
+        Ok((*value, Type::scalar(definition.width, Some(id))))
+    }
+
+    fn separator(&mut self) -> Result<()> {
+        if self.current.text != "}" && !self.accept(",")? {
+            self.expect(";")?;
+        }
+        Ok(())
+    }
+
+    pub(super) fn constant(&mut self) -> Result<()> {
+        self.expect("const")?;
+        let name = self.name()?;
+        self.unique(name)?;
+        self.expect(":")?;
+        let ty = self.scalar()?;
+        self.expect("=")?;
+        let expr = self.expr(1, 0)?;
+        let value = self.eval(expr, ty, 0)?;
+        self.expect(";")?;
+        self.constants.insert(name.text, (value, ty));
+        Ok(())
+    }
+
+    fn eval(&self, id: Id, ty: Type, depth: usize) -> Result<u64> {
+        let expr = &self.exprs[id];
+        let t = expr.at;
+        if depth >= MAX_DEPTH {
+            return Err(t.error("E90", "constant expression nesting limit exceeded"));
+        }
+        let max = mask(ty.width);
+        if let Expr::Constant(v, other) = expr.kind {
+            if ty.domain != other.domain {
+                return Err(t.error("E55", "constant domain mismatch"));
+            }
+            if ty.width != other.width {
+                return Err(t.error("E12", "constant width mismatch"));
+            }
+            return Ok(v);
+        }
+        if ty.domain.is_some() {
+            return Err(t.error("E55", "expected a domain member"));
+        }
+        let invalid = || t.error("E53", "expected a closed integer constant expression");
+        match expr.kind {
+            Expr::Literal(v) if v <= max => Ok(v),
+            Expr::Literal(_) => Err(t.error("E10", "constant too wide")),
+            Expr::Code(index) => {
+                if let Expr::Constant(k, other) = self.exprs[index].kind
+                    && other.domain.is_some()
+                {
+                    if other.width != ty.width {
+                        return Err(t.error("E12", "code width mismatch"));
+                    }
+                    Ok(k)
+                } else {
+                    Err(invalid())
+                }
+            }
+            Expr::Binary(x, y) if precedence(t.text) > 1 => {
+                let a = self.eval(x, ty, depth + 1)?;
+                let b = self.eval(y, ty, depth + 1)?;
+                let value = match t.text {
+                    "+" => a.checked_add(b),
+                    "-" => a.checked_sub(b),
+                    "*" => a.checked_mul(b),
+                    "+%" => Some(a.wrapping_add(b) & max),
+                    "-%" => Some(a.wrapping_sub(b) & max),
+                    "*%" => Some(a.wrapping_mul(b) & max),
+                    "<<" | ">>" if b >= u64::from(ty.width) => {
+                        return Err(t.error("E15", "constant shift outside word"));
+                    }
+                    "<<" => Some((a << b) & max),
+                    ">>" => Some(a >> b),
+                    "|" => Some(a | b),
+                    "&" => Some(a & b),
+                    "^" => Some(a ^ b),
+                    _ => return Err(invalid()),
+                };
+                value
+                    .filter(|v| *v <= max)
+                    .ok_or_else(|| t.error("E16", "constant expression overflow"))
+            }
+            _ => Err(invalid()),
+        }
+    }
+
+    pub(super) fn enumeration(&mut self) -> Result<()> {
+        self.take()?;
+        let name = self.name()?;
+        self.unique(name)?;
+        self.expect(":")?;
+        let width = self.width()?;
+        self.expect("{")?;
+        let mut variants = BTreeMap::new();
+        let mut used = BTreeSet::new();
+        while !self.accept("}")? {
+            let key = self.name()?;
+            if variants.contains_key(key.text) {
+                return Err(key.error("E52", "duplicate variant"));
+            }
+            self.expect("=")?;
+            let id = self.expr(1, 0)?;
+            let value = self.eval(id, Type::scalar(width, None), 0)?;
+            if !used.insert(value) {
+                return Err(key.error("E52", "duplicate discriminant"));
+            }
+            variants.insert(key.text, value);
+            self.separator()?;
+        }
+        if variants.is_empty() {
+            return Err(name.error("E52", "empty domain"));
+        }
+        self.domains.insert(name.text, self.definitions.len());
+        self.definitions.push(Domain {
+            name: name.text,
+            width,
+            variants,
+        });
+        Ok(())
+    }
+
+    pub(super) fn record(&mut self) -> Result<()> {
+        self.take()?;
+        let name = self.name()?;
+        self.unique(name)?;
+        self.expect("{")?;
+        let mut fields = Vec::new();
+        let mut names = BTreeSet::new();
+        let mut padding = Vec::new();
+        let mut offset: usize = 0;
+        let mut alignment = 4;
+        while !self.accept("}")? {
+            let key = self.name()?;
+            if key.text == "_" || !names.insert(key.text) || fields.len() >= 64 {
+                return Err(key.error("E50", "expected 1..64 distinct named fields"));
+            }
+            self.expect(":")?;
+            let ty = self.scalar()?;
+            alignment = alignment.max(ty.width / 8);
+            let size = usize::from(ty.width / 8);
+            let next = offset.next_multiple_of(size);
+            if next != offset {
+                padding.push(offset);
+            }
+            fields.push(Member {
+                name: key.text,
+                ty,
+                offset: next,
+            });
+            offset = next + size;
+            self.separator()?;
+        }
+        if fields.is_empty() {
+            return Err(name.error("E50", "empty record"));
+        }
+        if !offset.is_multiple_of(usize::from(alignment)) {
+            padding.push(offset);
+        }
+        self.layouts.insert(name.text, self.records.len());
+        self.records.push(Record {
+            fields,
+            alignment,
+            padding,
+        });
+        Ok(())
+    }
+
+    pub(super) fn resource_type(&mut self, kind: Kind) -> Result<Type> {
+        let layout = self.take()?;
+        let index = self.layouts[layout.text];
+        let rec = &self.records[index];
+        Ok(Type {
+            kind,
+            width: rec.alignment * 8,
+            count: rec.fields.len() as u8,
+            record: Some(index),
+            domain: None,
+        })
+    }
+
+    pub(super) fn member(&mut self, base: Token<'s>) -> Result<u64> {
+        self.expect(".")?;
+        let field = self.name()?;
+        let layout = self
+            .params
+            .get(base.text)
+            .and_then(|ty| ty.record)
+            .ok_or_else(|| field.error("E51", "expected a record"))?;
+        let fields = &self.records[layout].fields;
+        fields
+            .iter()
+            .position(|f| f.name == field.text)
+            .map(|i| i as u64)
+            .ok_or_else(|| {
+                field.error(
+                    "E51",
+                    format!(
+                        "unknown field {}.{}, available: {:?}",
+                        base.text,
+                        field.text,
+                        fields.iter().map(|f| f.name).collect::<Vec<_>>()
+                    ),
+                )
+            })
+    }
+
+    pub(super) fn indexed(&mut self, base: Token<'s>) -> Result<()> {
+        if self.params.get(base.text).and_then(|t| t.record).is_some() {
+            return Err(base.error("E51", "select a named record field"));
+        }
+        self.expect("[")
+    }
+
+    pub(super) fn status(&mut self) -> Result<u64> {
+        let tag = self.take()?;
+        let (value, ty) = if self.domains.contains_key(tag.text) {
+            self.variant(tag)?
+        } else if let Some(&entry) = self.constants.get(tag.text) {
+            entry
+        } else {
+            if self.result.domain.is_some() && tag.text.as_bytes()[0].is_ascii_digit() {
+                return Err(tag.error("E55", "expected a named status"));
+            }
+            return tag.number();
+        };
+        if ty.domain != self.result.domain {
+            return Err(tag.error("E55", "wrong status domain"));
+        }
+        if ty.width != self.result.width {
+            return Err(tag.error("E12", "wrong status width"));
+        }
+        Ok(value)
+    }
+}

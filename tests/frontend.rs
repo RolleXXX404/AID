@@ -337,3 +337,68 @@ fn every_limit_in_both_word_sizes() {
         }
     }
 }
+
+#[test]
+fn typed_record_dispatch_and_release_order() {
+    let source = include_str!("../examples/protocol/dispatch.aid");
+    for target in [Target::Aarch64, Target::Riscv64, Target::X86_64] {
+        let ir = compile(source, target).unwrap().llvm_ir();
+        assert_eq!(ir.matches("load volatile i64").count(), 2);
+        assert_eq!(ir.matches("phi i32").count(), 2);
+        assert_eq!(ir.matches("store i32 0, ptr").count(), 2);
+        assert!(ir.find("%p1tail release").unwrap() < ir.find("%p0head release").unwrap());
+    }
+    error(&source.replace("Status.Ok;", "Kind.Data;"), "E55");
+    error(&source.replace("on Status.Ok", "on 0"), "E55");
+    error(&source.replace("src.value", "src.tag"), "E38");
+    error(&source.replace("dst.flags", "dst.unknown"), "E51");
+    error(&source.replace("stage dst.tag = tag;", ""), "E32");
+    error(
+        &source.replace("ordered [dst, src]", "ordered [src, src]"),
+        "E60",
+    );
+    error(
+        &source.replace("publish dst, consume src", "consume src, publish dst"),
+        "E61",
+    );
+    error(
+        &source.replace("cancel dst, retain src", "cancel dst, cancel dst"),
+        "E61",
+    );
+}
+
+#[test]
+fn constants_are_checked_and_enums_remain_nominal() {
+    let source = "const WIDTH:u32=1<<2; enum Op:u32{A=WIDTH;B=WIDTH+1;}
+        error Status:u32{Ok=0; Bad=1;} const GOOD:Status=Status.Ok;
+        proc test(x:Op)->Status uses[]{if x==Op.A{return GOOD;}else{return Status.Bad;}}";
+    let ir = compile(source, Target::Wasm32).unwrap().llvm_ir();
+    assert!(ir.contains("icmp eq i32 %p0, 4"));
+    for (before, after, code) in [
+        ("1<<2", "1<<32", "E15"),
+        ("1<<2", "0-1", "E16"),
+        ("1<<2", "x", "E53"),
+        ("B=WIDTH+1", "B=WIDTH", "E52"),
+        ("return GOOD;", "return Op.A;", "E55"),
+        ("x==Op.A", "x==4", "E55"),
+        ("x==Op.A", "x==Status.Bad", "E55"),
+        ("x==Op.A", "x<Op.B", "E55"),
+        ("return GOOD;", "return 0;", "E55"),
+    ] {
+        error(&source.replace(before, after), code);
+    }
+}
+
+#[test]
+fn two_independent_field_masks_and_phis() {
+    let src = "proc f(a:slot<u32,1>,b:slot<u64,1>,x:u32)->u32
+        uses[publish(b) on 0,publish(a) on 0] ordered [b,a] {
+        if x==0{stage a[0]=1;stage b[0]=2;}else{stage b[0]=3;stage a[0]=4;}
+        finish [publish b,publish a]->0;}";
+    let text = compile(src, Target::Aarch64).unwrap().llvm_ir();
+    assert_eq!(text.matches("phi i32").count(), 1);
+    assert_eq!(text.matches("phi i64").count(), 1);
+    assert!(text.find("%p1tail release").unwrap() < text.find("%p0tail release").unwrap());
+    error(&src.replace("stage a[0]=1;", ""), "E37");
+    error(&src.replace("stage b[0]=3;", "stage a[0]=3;"), "E35");
+}

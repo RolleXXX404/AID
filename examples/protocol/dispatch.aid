@@ -1,0 +1,26 @@
+// This record is native memory. MsgInfo bit ranges are a separate wire format.
+const BASE: u32 = 1 << 4;
+const FLAG: u32 = BASE | 1;
+enum Kind: u32 { Data = BASE; Notice = BASE + 1; }
+error Status: u32 { Ok = 0; WrongTag = 1; Overflow = 2; }
+record Input { tag: u64; value: u64; }
+record Output { kind: Kind; tag: u64; flags: u32; value: u64; }
+
+proc dispatch(src: receipt<Input>, dst: slot<Output>, tag: u64, mode: Kind) -> Status
+    uses [read(src), consume(src) on Status.Ok, publish(dst) on Status.Ok]
+    ordered [dst, src] {
+    guard src.tag == tag else { finish [cancel dst, retain src] -> Status.WrongTag; }
+    let next = add_checked(src.value, 1) else {
+        finish [cancel dst, retain src] -> Status.Overflow;
+    }
+    if mode == Kind.Notice {
+        stage dst.flags = FLAG;
+        stage dst.kind = Kind.Notice;
+    } else {
+        stage dst.kind = Kind.Data;
+        stage dst.flags = 0;
+    }
+    stage dst.tag = tag;
+    stage dst.value = next;
+    finish [publish dst, consume src] -> Status.Ok;
+}

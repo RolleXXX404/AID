@@ -225,7 +225,20 @@ impl<'s> Writer<'_, 's> {
         let w = self.module.widths[id];
         match &node.kind {
             Expr::Name => state.scalars[node.at.text].clone(),
-            Expr::Literal(k) => k.to_string(),
+            Expr::Literal(k) | Expr::Constant(k, _) => k.to_string(),
+            Expr::Code(inner) => self.value(state, *inner),
+            Expr::Member(index) => {
+                let (p, ty) = self.resources[node.at.text];
+                let layout = &self.module.program.records[ty.record.expect("checked record")];
+                let offset = layout.fields[*index as usize].offset;
+                let access = if ty.kind == Kind::Receipt {
+                    "volatile "
+                } else {
+                    ""
+                };
+                let ptr = self.fresh(format!("getelementptr i8, ptr %p{p}, i32 {offset}"));
+                self.fresh(format!("load {access}i{w}, ptr {ptr}, align {}", w / 8))
+            }
             Expr::Acquire(name) => {
                 let (p, _) = self.resources[name.text];
                 self.fresh(format!(
@@ -287,12 +300,22 @@ impl<'s> Writer<'_, 's> {
 
     fn publish(&mut self, state: &State<'s>, slot: &'s str) {
         let (p, ty) = self.resources[slot];
-        let w = ty.width;
+        let layout = ty.record.map(|idx| &self.module.program.records[idx]);
         for i in 0..ty.count {
-            let ptr = self.fresh(format!("getelementptr i{w}, ptr %p{p}, i32 {i}"));
+            let w = ty.element(&self.module.program.records, u64::from(i)).width;
+            let (base, offset) =
+                layout.map_or((w, usize::from(i)), |r| (8, r.fields[i as usize].offset));
+            let ptr = self.fresh(format!("getelementptr i{base}, ptr %p{p}, i32 {offset}"));
             let v = &state.staged[&(slot, u64::from(i))];
             self.lines
                 .push(format!("  store i{w} {v}, ptr {ptr}, align {}", w / 8));
+        }
+        if let Some(layout) = layout {
+            for offset in &layout.padding {
+                let ptr = self.fresh(format!("getelementptr i8, ptr %p{p}, i32 {offset}"));
+                self.lines
+                    .push(format!("  store i32 0, ptr {ptr}, align 4"));
+            }
         }
         self.lines.push(format!(
             "  store atomic i32 %p{p}next, ptr %p{p}tail release, align 4"
@@ -359,7 +382,10 @@ impl<'s> Writer<'_, 's> {
                     if let Some((right, other)) = incoming.pop() {
                         for (index, value) in &mut state.staged {
                             if *value != other[index] {
-                                let width = self.resources[index.0].1.width;
+                                let width = self.resources[index.0]
+                                    .1
+                                    .element(&self.module.program.records, index.1)
+                                    .width;
                                 *value = self.fresh(format!(
                                     "phi i{width} [ {value}, %b{left} ], [ {}, %b{right} ]",
                                     other[index]

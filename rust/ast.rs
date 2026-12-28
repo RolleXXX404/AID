@@ -1,5 +1,6 @@
 //! Expressions live in a flat arena so even long operator chains drop iteratively.
 use crate::lexer::Token;
+use std::collections::BTreeMap;
 
 pub type Id = usize;
 pub type Block<'s> = Vec<Statement<'s>>;
@@ -18,6 +19,43 @@ pub struct Type {
     pub kind: Kind,
     pub width: u8,
     pub count: u8,
+    pub domain: Option<usize>,
+    pub record: Option<usize>,
+}
+
+impl Type {
+    pub fn scalar(width: u8, domain: Option<usize>) -> Self {
+        Self {
+            kind: Kind::Int,
+            width,
+            count: 1,
+            domain,
+            record: None,
+        }
+    }
+
+    pub fn element(self, records: &[Record<'_>], index: u64) -> Self {
+        self.record
+            .map_or(self, |r| records[r].fields[index as usize].ty)
+    }
+}
+
+pub struct Domain<'s> {
+    pub name: &'s str,
+    pub width: u8,
+    pub variants: BTreeMap<&'s str, u64>,
+}
+
+pub struct Member<'s> {
+    pub name: &'s str,
+    pub ty: Type,
+    pub offset: usize,
+}
+
+pub struct Record<'s> {
+    pub fields: Vec<Member<'s>>,
+    pub alignment: u8,
+    pub padding: Vec<usize>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -37,6 +75,9 @@ pub struct Expression<'s> {
 
 pub enum Expr<'s> {
     Literal(u64),
+    Constant(u64, Type),
+    Code(Id),
+    Member(u64),
     Name,
     Acquire(Token<'s>),
     Index(Id),
@@ -61,12 +102,12 @@ pub struct Statement<'s> {
 pub enum Stmt<'s> {
     Let {
         name: Token<'s>,
-        width: Option<u8>,
+        annotation: Option<Type>,
         value: Id,
     },
     Checked {
         name: Token<'s>,
-        width: Option<u8>,
+        annotation: Option<Type>,
         left: Id,
         right: Id,
         failure: Block<'s>,
@@ -95,6 +136,7 @@ pub struct Procedure<'s> {
     pub name: Token<'s>,
     pub params: Vec<(Token<'s>, Type)>,
     pub result: u8,
+    pub returns: Option<usize>,
     pub effects: Vec<Effect<'s>>,
     pub order: Option<Vec<Token<'s>>>,
     pub body: Block<'s>,
@@ -103,4 +145,6 @@ pub struct Procedure<'s> {
 pub struct Program<'s> {
     pub exprs: Vec<Expression<'s>>,
     pub procs: Vec<Procedure<'s>>,
+    pub domains: Vec<Domain<'s>>,
+    pub records: Vec<Record<'s>>,
 }

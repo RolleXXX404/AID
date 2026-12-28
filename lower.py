@@ -56,7 +56,7 @@ class Emitter:
 
     def compute(self, inst: Compute):
         op, args, w = inst.op, inst.args, inst.result.width
-        if op == 'bind':
+        if op in ('bind', 'code'):
             return self.ref(args[0])
         if op == 'bounded_pow2':
             # Unsigned wrap at zero is intentional. Both masks must vanish:
@@ -81,9 +81,13 @@ class Emitter:
         if op == 'acquire':
             _, ptr = self.resources[inst.resource]
             return self.fresh(f'load atomic i{w}, ptr {ptr} acquire, align {w // 8}')
-        if op == 'index':
+        if op in ('index', 'member'):
             ty, ptr = self.resources[inst.resource]
-            addr = self.fresh(f'getelementptr i{w}, ptr {ptr}, {self.typed(args[0])}')
+            if op == 'member':
+                offset = ty.element(args[0].key).offset
+                addr = self.fresh(f'getelementptr i8, ptr {ptr}, i32 {offset}')
+            else:
+                addr = self.fresh(f'getelementptr i{w}, ptr {ptr}, {self.typed(args[0])}')
             access = 'volatile ' if ty.kind == 'receipt' else ''
             return self.fresh(f'load {access}i{w}, ptr {addr}, align {w // 8}')
         code = 'icmp ' + CMP[op] if op in CMP else BIN[op.rstrip('%')]
@@ -108,8 +112,14 @@ class Emitter:
             if op == 'publish':
                 ty, ptr = self.resources[name]
                 for i in range(ty.size):
-                    cell = self.fresh(f'getelementptr i{ty.width}, ptr {ptr}, i32 {i}')
-                    self.ins(f'store {self.typed(pending[name, i])}, ptr {cell}, align {ty.width // 8}')
+                    member = ty.element(i)
+                    base, offset = (8, member.offset) if ty.record else (ty.width, i)
+                    cell = self.fresh(f'getelementptr i{base}, ptr {ptr}, i32 {offset}')
+                    self.ins(f'store {self.typed(pending[name, i])}, ptr {cell}, align {member.width // 8}')
+                if ty.record:
+                    for offset in ty.record.padding:
+                        cell = self.fresh(f'getelementptr i8, ptr {ptr}, i32 {offset}')
+                        self.ins(f'store i32 0, ptr {cell}, align 4')
                 self.ins(f'store atomic i32 {ptr}next, ptr {ptr}tail release, align 4')
             elif op == 'consume':
                 _, ptr = self.resources[name]

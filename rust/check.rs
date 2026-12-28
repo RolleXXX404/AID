@@ -8,6 +8,7 @@ use crate::{MAX_DEPTH, Result, Target};
 
 #[derive(Clone, Copy)]
 struct Range {
+    domain: Option<usize>,
     w: u8,
     lo: u64,
     hi: u64,
@@ -16,6 +17,7 @@ struct Range {
 impl Range {
     fn full(w: u8) -> Self {
         Self {
+            domain: None,
             w,
             lo: 0,
             hi: mask(w),
@@ -61,6 +63,9 @@ struct Checker<'a, 's> {
     linear: Vec<&'s str>,
     success: BTreeMap<&'s str, u64>,
     result: u8,
+    returns: Option<usize>,
+    records: &'a [Record<'s>],
+    domains: &'a [Domain<'s>],
 }
 
 pub fn verify(program: &Program<'_>, target: Target) -> Result<Vec<u8>> {
@@ -78,6 +83,9 @@ pub fn verify(program: &Program<'_>, target: Target) -> Result<Vec<u8>> {
             linear: Vec::new(),
             success: BTreeMap::new(),
             result: proc.result,
+            returns: proc.returns,
+            domains: &program.domains,
+            records: &program.records,
         };
         checker.procedure(proc, target)?;
     }
@@ -98,8 +106,8 @@ fn refine(nodes: &[Expression<'_>], state: &mut State<'_>, cond: Id, truth: bool
         return;
     }
     let (name, value) = match (&nodes[a].kind, &nodes[b].kind) {
-        (Expr::Name, Expr::Literal(k)) => (nodes[a].at.text, *k),
-        (Expr::Literal(k), Expr::Name) => {
+        (Expr::Name, Expr::Literal(k) | Expr::Constant(k, _)) => (nodes[a].at.text, *k),
+        (Expr::Literal(k) | Expr::Constant(k, _), Expr::Name) => {
             op = match op {
                 "<" => ">",
                 ">" => "<",
@@ -178,7 +186,12 @@ fn binary(at: Token<'_>, a: Range, b: Range) -> Result<Range> {
     if hi > mask(w) {
         return Err(overflow());
     }
-    Ok(Range { w, lo, hi })
+    Ok(Range {
+        w,
+        lo,
+        hi,
+        domain: None,
+    })
 }
 
 impl<'s> Checker<'_, 's> {
@@ -226,7 +239,13 @@ impl<'s> Checker<'_, 's> {
                 return Err(name.error("E07", "atomic resources unavailable on wasm32"));
             }
             if ty.kind == Kind::Int {
-                state.scalars.insert(name.text, Range::full(ty.width));
+                state.scalars.insert(
+                    name.text,
+                    Range {
+                        domain: ty.domain,
+                        ..Range::full(ty.width)
+                    },
+                );
             } else {
                 if matches!(ty.kind, Kind::Slot | Kind::Receipt) {
                     if !self.linear.is_empty() && proc.order.is_none() {
@@ -298,10 +317,10 @@ impl<'s> Checker<'_, 's> {
     ) -> Result<(Range, Range)> {
         if expected.is_none() && matches!(self.nodes[left].kind, Expr::Literal(_)) {
             let b = self.value(state, right, None, depth)?;
-            Ok((self.value(state, left, Some(b.w), depth)?, b))
+            Ok((self.typed(state, left, Some(b.w), b.domain, depth)?, b))
         } else {
             let a = self.value(state, left, expected, depth)?;
-            Ok((a, self.value(state, right, Some(a.w), depth)?))
+            Ok((a, self.typed(state, right, Some(a.w), a.domain, depth)?))
         }
     }
 
@@ -310,6 +329,16 @@ impl<'s> Checker<'_, 's> {
         state: &mut State<'s>,
         id: Id,
         expected: Option<u8>,
+        depth: usize,
+    ) -> Result<Range> {
+        self.typed(state, id, expected, None, depth)
+    }
+    fn typed(
+        &mut self,
+        state: &mut State<'s>,
+        id: Id,
+        expected: Option<u8>,
+        domain: Option<usize>,
         depth: usize,
     ) -> Result<Range> {
         let expr = &self.nodes[id];
@@ -323,7 +352,36 @@ impl<'s> Checker<'_, 's> {
                 if w == 1 || *k > mask(w) {
                     return Err(at.error("E10", "literal requires a fitting unsigned type"));
                 }
-                Range { w, lo: *k, hi: *k }
+                Range {
+                    w,
+                    lo: *k,
+                    hi: *k,
+                    domain: None,
+                }
+            }
+            Expr::Constant(value, ty) => Range {
+                w: ty.width,
+                lo: *value,
+                hi: *value,
+                domain: ty.domain,
+            },
+            Expr::Code(inner) => {
+                let x = self.value(state, *inner, None, depth + 1)?;
+                if x.domain.is_none() {
+                    return Err(at.error("E55", "code expects a nominal value"));
+                }
+                Range { domain: None, ..x }
+            }
+            Expr::Member(index) => {
+                let ty = self.resource(at, Kind::View, true)?;
+                if ty.kind == Kind::Receipt {
+                    *state.observed.get_mut(at.text).expect("receipt") |= 1u64 << index;
+                }
+                let field = ty.element(self.records, *index);
+                Range {
+                    domain: field.domain,
+                    ..Range::full(field.width)
+                }
             }
             Expr::Name => *state
                 .scalars
@@ -333,6 +391,9 @@ impl<'s> Checker<'_, 's> {
             Expr::Index(index) => {
                 let ty = self.resource(at, Kind::View, true)?;
                 let i = self.value(state, *index, None, depth + 1)?;
+                if i.domain.is_some() {
+                    return Err(at.error("E55", "integer index required"));
+                }
                 if i.w == 1 || i.hi >= u64::from(ty.count) {
                     return Err(at.error("E24", format!("index not proven below {}", ty.count)));
                 }
@@ -348,6 +409,9 @@ impl<'s> Checker<'_, 's> {
                 width,
             } => {
                 let x = self.value(state, *base, width.or(expected), depth + 1)?;
+                if x.domain.is_some() {
+                    return Err(at.error("E55", "integer required"));
+                }
                 if x.w == 1
                     || *length == 0
                     || *offset >= u64::from(x.w)
@@ -356,6 +420,7 @@ impl<'s> Checker<'_, 's> {
                     return Err(at.error("E14", "field outside integer"));
                 }
                 Range {
+                    domain: None,
                     w: x.w,
                     lo: 0,
                     hi: (x.hi >> offset).min(mask(*length as u8)),
@@ -373,14 +438,36 @@ impl<'s> Checker<'_, 's> {
                     lo |= x.lo << field.offset;
                     hi |= x.hi << field.offset;
                 }
-                Range { w: *width, lo, hi }
+                Range {
+                    w: *width,
+                    lo,
+                    hi,
+                    domain: None,
+                }
             }
             Expr::Binary(left, right) => {
                 let context = if comparison(at.text) { None } else { expected };
                 let (a, b) = self.pair(state, *left, *right, context, depth + 1)?;
+                if a.domain.is_some() && !matches!(at.text, "==" | "!=") {
+                    return Err(at.error("E55", "only nominal equality is allowed"));
+                }
                 binary(at, a, b)?
             }
         };
+        if expected.is_some() && domain != range.domain {
+            let label = |d: Option<usize>, w: u8| {
+                d.map(|i| self.domains[i].name.to_string())
+                    .unwrap_or_else(|| format!("u{w}"))
+            };
+            return Err(at.error(
+                "E55",
+                format!(
+                    "expected {}, got {}",
+                    label(domain, expected.unwrap_or(0)),
+                    label(range.domain, range.w)
+                ),
+            ));
+        }
         if let Some(w) = expected
             && range.w != w
         {
@@ -404,20 +491,37 @@ impl<'s> Checker<'_, 's> {
                 return Err(at.error("E34", "statement after terminal operation"));
             }
             match &stmt.kind {
-                Stmt::Let { name, width, value } => {
+                Stmt::Let {
+                    name,
+                    annotation,
+                    value,
+                } => {
                     self.fresh(&state, *name)?;
-                    let range = self.value(&mut state, *value, *width, 0)?;
+                    let range = self.typed(
+                        &mut state,
+                        *value,
+                        annotation.map(|ty| ty.width),
+                        annotation.and_then(|ty| ty.domain),
+                        0,
+                    )?;
                     state.scalars.insert(name.text, range);
                 }
                 Stmt::Checked {
                     name,
-                    width,
+                    annotation,
                     left,
                     right,
                     failure,
                 } => {
                     self.fresh(&state, *name)?;
-                    let (a, _) = self.pair(&mut state, *left, *right, *width, 0)?;
+                    if annotation.and_then(|ty| ty.domain).is_some() {
+                        return Err(at.error("E55", "integer required"));
+                    }
+                    let (a, _) =
+                        self.pair(&mut state, *left, *right, annotation.map(|ty| ty.width), 0)?;
+                    if a.domain.is_some() {
+                        return Err(at.error("E55", "integer required"));
+                    }
                     if a.w == 1 {
                         return Err(at.error("E12", "integer operand required"));
                     }
@@ -457,14 +561,15 @@ impl<'s> Checker<'_, 's> {
                     if state.pending[slot.text] & bit != 0 {
                         return Err(at.error("E35", format!("field {index} already staged")));
                     }
-                    self.value(&mut state, *value, Some(ty.width), 0)?;
+                    let field = ty.element(self.records, *index);
+                    self.typed(&mut state, *value, Some(field.width), field.domain, 0)?;
                     *state.pending.get_mut(slot.text).expect("slot") |= bit;
                 }
                 Stmt::Return(id) => {
                     if !self.linear.is_empty() {
                         return Err(at.error("E30", "live linear resource on return"));
                     }
-                    self.value(&mut state, *id, Some(self.result), 0)?;
+                    self.typed(&mut state, *id, Some(self.result), self.returns, 0)?;
                     done = true;
                 }
                 Stmt::Finish { actions, result } => {
@@ -490,7 +595,7 @@ impl<'s> Checker<'_, 's> {
                         };
                         self.resource(slot, kind, true)?;
                     }
-                    let r = self.value(&mut state, *result, Some(self.result), 0)?;
+                    let r = self.typed(&mut state, *result, Some(self.result), self.returns, 0)?;
                     for &(op, slot) in actions {
                         let ty = self.resources[slot.text];
                         let code = self.success[slot.text];

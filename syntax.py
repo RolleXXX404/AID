@@ -37,10 +37,76 @@ class Node:
 
 
 @dataclass(frozen=True)
+class Domain:
+    name: Token
+    kind: str
+    width: int
+    variants: tuple[tuple[Token, int], ...]
+
+    def resolve(self, token):
+        for name, value in self.variants:
+            if name.s == token.s:
+                return value
+        token.fail('E52', f'unknown {self.name.s} variant {token.s}',
+                   notes=[Note(self.name, 'variants: ' + ', '.join(n.s for n, _ in self.variants))])
+
+    def label(self, value):
+        return next((self.name.s + '.' + n.s for n, k in self.variants if k == value), None)
+
+
+@dataclass(frozen=True)
+class Constant:
+    name: Token
+    width: int
+    value: int
+    domain: Domain | None = None
+
+
+@dataclass(frozen=True)
+class Member:
+    name: Token
+    width: int
+    offset: int
+    domain: Domain | None = None
+
+
+@dataclass(frozen=True)
+class Record:
+    name: Token
+    fields: tuple[Member, ...]
+    size: int
+    alignment: int
+    padding: tuple[int, ...]
+
+    def index(self, token):
+        for i, member in enumerate(self.fields):
+            if member.name.s == token.s:
+                return i
+        token.fail('E51', f'unknown field {self.name.s}.{token.s}',
+                   notes=[Note(self.name, 'fields: ' + ', '.join(m.name.s for m in self.fields))])
+
+
+@dataclass(frozen=True)
 class Type:
     kind: str
     width: int
     size: int = 1
+    domain: Domain | None = None
+    record: Record | None = None
+
+    def element(self, index):
+        return self.record.fields[index] if self.record else self
+
+    def field(self, index):
+        return self.record.fields[index].name.s if self.record else index
+
+    def text(self):
+        if self.kind == 'int':
+            return self.domain.name.s if self.domain else f'u{self.width}'
+        if self.record:
+            return f'{self.kind}<{self.record.name.s}>'
+        count = '' if self.kind == 'signal' else f',{self.size}'
+        return f'{self.kind}<u{self.width}{count}>'
 
 
 @dataclass(frozen=True)
@@ -75,6 +141,7 @@ class Procedure:
     effects: list
     body: list
     order: tuple[Token, ...] | None = None
+    returns: Domain | None = None
 
 
 OPS = {'==': 1, '!=': 1, '<': 1, '>': 1, '<=': 1, '>=': 1, '|': 2, '^': 3,
@@ -120,6 +187,11 @@ class Parser:
         self.stream = iter(lex(src))
         self.cur = next(self.stream)
         self.wires = {}
+        self.constants = {}
+        self.records = {}
+        self.domains = {}
+        self.params = {}
+        self.returns = None
 
     def take(self, expected=None):
         t = self.cur
@@ -140,22 +212,153 @@ class Parser:
             t.fail('E04', 'expected u32 or u64')
         return int(t.s[1:])
 
-    def param(self):
+    def unique(self, name):
+        for table in (self.constants, self.domains, self.records, self.wires):
+            if name.s in table:
+                name.fail('E11', f'duplicate declaration {name.s}',
+                          notes=[Note(table[name.s].name, 'previous declaration')])
+
+    def scalar(self):
+        if self.cur.s in self.domains:
+            domain = self.domains[self.take().s]
+            return domain.width, domain
+        return self.width(), None
+
+    def nat(self):
+        token = self.take()
+        const = self.constants.get(token.s)
+        if const is None:
+            return number(token)
+        if const.domain:
+            token.fail('E55', 'integer constant required')
+        return const.value
+
+    def variant(self, token):
+        domain = self.domains[token.s]
+        self.take('.')
+        key = self.name()
+        value = domain.resolve(key)
+        declaration = next(t for t, k in domain.variants if k == value)
+        return Constant(declaration, domain.width, value, domain)
+
+    def const(self):
+        self.take('const')
         name = self.name()
+        self.unique(name)
+        self.take(':')
+        width, domain = self.scalar()
+        self.take('=')
+        value = constant_value(self.expr(), width, domain)
+        self.take(';')
+        self.constants[name.s] = Constant(name, width, value, domain)
+
+    def separator(self):
+        if self.cur.s != '}':
+            if self.cur.s == ',':
+                self.take()
+            else:
+                self.take(';')
+
+    def domain(self):
+        kind = self.take()
+        name = self.name()
+        self.unique(name)
+        self.take(':')
+        width = self.width()
+        self.take('{')
+        variants, names, values = [], {}, {}
+        while self.cur.s != '}':
+            key = self.name()
+            if key.s in names:
+                key.fail('E52', 'duplicate variant', notes=[Note(names[key.s], 'first declaration')])
+            self.take('=')
+            v = constant_value(self.expr(), width)
+            if v in values:
+                key.fail('E52', f'duplicate discriminant {v}',
+                         notes=[Note(values[v], 'value already assigned')])
+            variants.append((key, v))
+            names[key.s] = values[v] = key
+            self.separator()
+        self.take('}')
+        if not variants:
+            name.fail('E52', 'expected at least one named variant')
+        self.domains[name.s] = Domain(name, kind.s, width, tuple(variants))
+
+    def record(self):
+        self.take()
+        name = self.name()
+        self.unique(name)
+        self.take('{')
+        fields, names, padding = [], {}, []
+        offset, align = 0, 4
+        while self.cur.s != '}':
+            key = self.name()
+            if key.s in names or key.s == '_' or len(fields) == 64:
+                notes = [Note(names[key.s], 'first declaration')] if key.s in names else []
+                key.fail('E50', 'record needs 1..64 distinct named fields', notes=notes)
+            names[key.s] = key
+            self.take(':')
+            w, domain = self.scalar()
+            size = w // 8
+            align = max(align, size)
+            if offset % size:
+                padding.append(offset)
+                offset += 4
+            fields.append(Member(key, w, offset, domain))
+            offset += size
+            self.separator()
+        self.take('}')
+        if not fields:
+            name.fail('E50', 'empty record')
+        if offset % align:
+            padding.append(offset)
+            offset += 4
+        self.records[name.s] = Record(name, tuple(fields), offset, align, tuple(padding))
+
+    def variable(self):
+        token = self.name()
+        if token.s in self.constants or token.s in self.domains or token.s in self.records:
+            self.unique(token)
+        return token
+
+    def param(self):
+        name = self.variable()
         self.take(':')
         if self.cur.s not in ('view', 'slot', 'signal', 'receipt'):
-            return name, Type('int', self.width())
+            if self.cur.s in self.records:
+                rec = self.records[self.take().s]
+                return name, Type('view', rec.alignment * 8, len(rec.fields), record=rec)
+            w, domain = self.scalar()
+            return name, Type('int', w, domain=domain)
         k = self.take().s
         self.take('<')
+        if self.cur.s in self.records and k != 'signal':
+            rec = self.records[self.take().s]
+            self.take('>')
+            return name, Type(k, rec.alignment * 8, len(rec.fields), record=rec)
         w = self.width()
         size = 1
         if k != 'signal':
             self.take(',')
-            size = number(self.take())
+            size = self.nat()
             if not 1 <= size <= 64:
                 name.fail('E04', 'array length must be 1..64')
         self.take('>')
         return name, Type(k, w, size)
+
+    def member(self, base):
+        self.take('.')
+        key = self.name()
+        ty = self.params.get(base.s)
+        if ty is None or ty.record is None:
+            key.fail('E51', f'{base.s} is not a record')
+        return ty.record.index(key)
+
+    def indexed(self, base):
+        ty = self.params.get(base.s)
+        if ty and ty.record:
+            base.fail('E51', f'select a named field of {ty.record.name.s}')
+        self.take('[')
 
     def effect(self):
         t = self.take()
@@ -167,7 +370,22 @@ class Parser:
         code = None
         if t.s in ('publish', 'consume'):
             self.take('on')
-            code = number(self.take())
+            tag = self.take()
+            if tag.s in self.domains:
+                const = self.variant(tag)
+            elif tag.s in self.constants:
+                const = self.constants[tag.s]
+            else:
+                if self.returns and tag.s[0].isdigit():
+                    tag.fail('E55', f'expected a member of {self.returns.name.s}')
+                code = number(tag)
+                const = None
+            if const:
+                if const.domain != self.returns:
+                    tag.fail('E55', 'status belongs to a different domain')
+                if const.width != self.result:
+                    tag.fail('E12', 'status width mismatch')
+                code = const.value
         return t, name, code
 
     def items(self, end, parser):
@@ -183,8 +401,7 @@ class Parser:
     def wire(self):
         self.take('wire')
         name = self.name()
-        if name.s in self.wires:
-            name.fail('E11', 'duplicate wire layout')
+        self.unique(name)
         self.take(':')
         width = self.width()
         self.take('{')
@@ -194,9 +411,9 @@ class Parser:
             if key.s == 'pack' or (key.s != '_' and key.s in names):
                 key.fail('E43', 'duplicate or reserved wire field name')
             self.take(':')
-            start = number(self.take())
+            start = self.nat()
             self.take('..')
-            end = number(self.take())
+            end = self.nat()
             self.take(';')
             if not 0 <= start < end <= width:
                 key.fail('E40', f'expected 0 <= start < end <= {width}, got {start}..{end}')
@@ -216,17 +433,20 @@ class Parser:
     def module(self):
         procs = []
         # "wire" is contextual, so existing variable and procedure names remain valid.
-        while self.cur.s == 'wire':
-            self.wire()
+        declarations = {'wire': self.wire, 'record': self.record, 'struct': self.record,
+                        'const': self.const, 'enum': self.domain, 'error': self.domain}
+        while self.cur.s in declarations:
+            declarations[self.cur.s]()
         while self.cur.s != '<eof>':
             self.take('proc')
             name = self.name()
-            if name.s in self.wires:
-                name.fail('E11', 'procedure conflicts with wire layout')
+            self.unique(name)
             self.take('(')
             params = self.items(')', self.param)
             self.take('->')
-            result = self.width()
+            self.params = {param.s: ty for param, ty in params}
+            result, self.returns = self.scalar()
+            self.result = result
             self.take('uses')
             self.take('[')
             effects = self.items(']', self.effect)
@@ -235,7 +455,7 @@ class Parser:
                 self.take()
                 self.take('[')
                 order = tuple(self.items(']', self.name))
-            procs.append(Procedure(name, params, result, effects, self.block(), order))
+            procs.append(Procedure(name, params, result, effects, self.block(), order, self.returns))
         if not procs:
             self.cur.fail('E02', 'empty module')
         return procs
@@ -252,11 +472,12 @@ class Parser:
         t = self.take()
         op = t.s
         if op == 'let':
-            name = self.name()
+            name = self.variable()
             annotation = None
             if self.cur.s == ':':
                 self.take(':')
-                annotation = self.width()
+                width, domain = self.scalar()
+                annotation = domain or width
             self.take('=')
             if self.cur.s in CHECKED:
                 fn = self.take()
@@ -279,9 +500,12 @@ class Parser:
             return Node(t, op, (cond, yes, self.block()))
         elif op == 'stage':
             slot = self.name()
-            self.take('[')
-            i = number(self.take())
-            self.take(']')
+            if self.cur.s == '.':
+                i = self.member(slot)
+            else:
+                self.indexed(slot)
+                i = self.nat()
+                self.take(']')
             self.take('=')
             args = (slot, i, self.expr())
         elif op in ('publish', 'cancel', 'consume', 'retain'):
@@ -348,9 +572,9 @@ class Parser:
             self.take('(')
             base = self.expr()
             self.take(',')
-            start = number(self.take())
+            start = self.nat()
             self.take(',')
-            length = number(self.take())
+            length = self.nat()
             self.take(')')
             n = Node(t, 'bits', (base, start, length))
         elif t.s == 'acquire':
@@ -360,10 +584,20 @@ class Parser:
             self.take(')')
         else:
             name = self.name()
-            if self.cur.s == '.':
+            if name.s == 'code' and self.cur.s == '(':
+                self.take()
+                n = Node(name, 'code', (self.expr(),))
+                self.take(')')
+            elif name.s in self.constants:
+                n = Node(name, 'const', (self.constants[name.s],))
+            elif name.s in self.domains and self.cur.s == '.':
+                n = Node(name, 'const', (self.variant(name),))
+            elif self.cur.s == '.' and name.s in self.params and name.s not in self.wires:
+                n = Node(name, 'member', (self.member(name),))
+            elif self.cur.s == '.':
                 n = self.wire_expr(name)
             elif self.cur.s == '[':
-                self.take()
+                self.indexed(name)
                 n = Node(name, 'index', (self.expr(),))
                 self.take(']')
             else:
@@ -372,3 +606,41 @@ class Parser:
             op = self.take()
             n = Node(op, op.s, (n, self.expr(OPS[op.s] + 1)))
         return n
+
+
+def constant_value(node, width, domain=None):
+    """Closed, left-to-right expression over already declared constants."""
+    t, op, args = node.t, node.op, node.args
+    mask = (1 << width) - 1
+    if op == 'const':
+        value, = args
+        if value.domain != domain:
+            t.fail('E55', 'constant belongs to a different domain')
+        if value.width != width:
+            t.fail('E12', 'constant width mismatch')
+        return value.value
+    if domain:
+        t.fail('E55', f'expected a member of {domain.name.s}')
+    if op == 'lit':
+        if args[0] > mask:
+            t.fail('E10', f'constant exceeds u{width}')
+        return args[0]
+    if op == 'code' and args[0].op == 'const' and args[0].args[0].domain:
+        tag = args[0].args[0]
+        if tag.width != width:
+            t.fail('E12', 'code width mismatch')
+        return tag.value
+    if op not in ('+', '-', '*', '+%', '-%', '*%', '<<', '>>', '|', '&', '^'):
+        t.fail('E53', 'expected a closed integer constant expression')
+    a, b = (constant_value(x, width) for x in args)
+    if op in ('<<', '>>') and b >= width:
+        t.fail('E15', 'constant shift outside word')
+    import operator
+    fn = {'+':operator.add, '-':operator.sub, '*':operator.mul, '<<':operator.lshift,
+          '>>':operator.rshift, '|':operator.or_, '&':operator.and_, '^':operator.xor}
+    n = fn[op.rstrip('%')](a, b)
+    if op.endswith('%') or op == '<<':
+        return n & mask
+    if not 0 <= n <= mask:
+        t.fail('E16', f'constant expression overflows u{width}')
+    return n

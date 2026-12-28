@@ -14,6 +14,15 @@ def valid(x, width):
     return type(x) is int and 0 <= x < (1 << width)
 
 
+def scalar(value, ty, *, output_row=False):
+    if ty.domain and isinstance(value, str):
+        labels = {ty.domain.label(n): n for _, n in ty.domain.variants}
+        value = labels.get(value)
+    if not valid(value, ty.width) or (ty.domain and not output_row and not ty.domain.label(value)):
+        raise ValueError(f'expected {ty.domain.name.s if ty.domain else f"u{ty.width}"}')
+    return value
+
+
 def run(module, name, args):
     if name not in module.procs:
         raise ValueError(f'no procedure {name!r}')
@@ -23,17 +32,22 @@ def run(module, name, args):
     env, slots, receipts, fields, events = {}, {}, {}, {}, []
     owners = {}
     for (param, ty), arg in zip(p.params, args):
-        if ty.kind in ('slot', 'receipt') and isinstance(arg, dict):
-            for obj in (arg, arg.get('row')):
+        if ty.kind in ('slot', 'receipt', 'view') and isinstance(arg, (dict, list)):
+            for obj in ((arg, arg.get('row')) if ty.kind != 'view' and isinstance(arg, dict) else (arg,)):
                 if obj is None:
                     continue
-                if id(obj) in owners:
-                    raise ValueError(f'{param.s} aliases {owners[id(obj)]}')
-                owners[id(obj)] = param.s
+                if id(obj) in owners and (ty.kind != 'view' or owners[id(obj)][1] != 'view'):
+                    raise ValueError(f'{param.s} aliases {owners[id(obj)][0]}')
+                owners[id(obj)] = param.s, ty.kind
+    types = {param.s: ty for param, ty in p.params}
     for (param, ty), arg in zip(p.params, deepcopy(args)):
         key = param.s
         if ty.kind in ('int', 'signal'):
-            ok = valid(arg, ty.width)
+            try:
+                arg = scalar(arg, ty)
+            except ValueError as ex:
+                raise ValueError(f'invalid input for {key}: {ex}') from ex
+            ok = True
         else:
             row = arg
             if ty.kind in ('slot', 'receipt'):
@@ -44,8 +58,14 @@ def run(module, name, args):
                 row = arg['row']
                 records = slots if ty.kind == 'slot' else receipts
                 records[key] = arg
-            ok = (isinstance(row, list) and len(row) == ty.size
-                  and all(valid(x, ty.width) for x in row))
+            if ty.record:
+                ok = isinstance(row, dict) and set(row) == {m.name.s for m in ty.record.fields}
+                if ok:
+                    for m in ty.record.fields:
+                        row[m.name.s] = scalar(row[m.name.s], m, output_row=ty.kind == 'slot')
+            else:
+                ok = (isinstance(row, list) and len(row) == ty.size
+                      and all(valid(x, ty.width) for x in row))
         if not ok:
             raise ValueError(f'invalid input for {key}: {ty}')
         env[key] = arg
@@ -54,6 +74,10 @@ def run(module, name, args):
         op, a = n.op, n.args
         if op == 'lit':
             return a[0]
+        if op == 'const':
+            return a[0].value
+        if op == 'code':
+            return expr(a[0])
         if op == 'name':
             return env[n.t.s]
         if op == 'bits':
@@ -69,8 +93,8 @@ def run(module, name, args):
                     raise AssertionError('unchecked wire field overflow')
                 result |= part << field.start
             return result
-        if op == 'index':
-            i = expr(a[0])
+        if op in ('index', 'member'):
+            i = expr(a[0]) if op == 'index' else types[n.t.s].field(a[0])
             events.append(['read', n.t.s, i])
             if n.t.s in receipts:
                 return receipts[n.t.s]['row'][i]
@@ -126,9 +150,10 @@ def run(module, name, args):
                         events.append(['retain', key])
                     elif op == 'publish':
                         slot = slots[key]
-                        for i in range(len(slot['row'])):
-                            slot['row'][i] = fields[key, i]
-                            events.append(['write', key, i])
+                        for i in range(types[key].size):
+                            field = types[key].field(i)
+                            slot['row'][field] = fields[key, i]
+                            events.append(['write', key, field])
                         slot['tail'] = slot['next']
                         events.append(['release', key, slot['next']])
                     elif op == 'cancel':
@@ -142,6 +167,10 @@ def run(module, name, args):
     if result is None:
         raise AssertionError('unterminated procedure')
     out = dict(result=result, slots=slots, events=events)
+    if p.returns:
+        out['variant'] = p.returns.label(result)
+        if out['variant'] is None:
+            raise AssertionError('undeclared return variant')
     if receipts:
         out['receipts'] = receipts
     return out

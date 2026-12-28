@@ -7,13 +7,14 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from syntax import Token
+from syntax import Domain, Token
 
 
 @dataclass(frozen=True)
 class Ref:
     key: str | int
     width: int
+    domain: Domain | None = None
 
 
 @dataclass(frozen=True)
@@ -105,24 +106,31 @@ def render(proc, graph: Graph) -> str:
         key = ref.key
         if type(key) is str:
             key = proc.params[int(key[1:])][0].s if key.startswith('p') else '%' + key
-        return f'{key}:{scalar(ref.width)}'
+        if ref.domain and type(key) is int:
+            return ref.domain.label(key) or f'{key}:{ref.domain.name.s}'
+        ty = ref.domain.name.s if ref.domain else scalar(ref.width)
+        return f'{key}:{ty}'
 
     def param(name, ty):
-        base = scalar(ty.width)
-        if ty.kind != 'int':
-            count = '' if ty.kind == 'signal' else f',{ty.size}'
-            base = f'{ty.kind}<{base}{count}>'
-        return f'{name.s}:{base}'
+        return f'{name.s}:{ty.text()}'
+
+    resources = {name.s: ty for name, ty in proc.params}
+
+    def field(name, index):
+        ty = resources[name]
+        return f'{name}.{ty.field(index)}' if ty.record else f'{name}[{index}]'
 
     def operation(inst):
         if isinstance(inst, Phi):
             inputs = ', '.join(f'{label}: {value(v)}' for label, v in inst.incoming)
-            return f'{value(inst.result)} = phi {inst.slot}[{inst.index}] ({inputs})'
+            return f'{value(inst.result)} = phi {field(inst.slot, inst.index)} ({inputs})'
         if isinstance(inst, Jump):
             return f'jump {inst.target}'
         if isinstance(inst, Stage):
-            return f'stage {inst.slot}[{inst.index}] = {value(inst.value)}'
+            return f'stage {field(inst.slot, inst.index)} = {value(inst.value)}'
         if isinstance(inst, Compute):
+            if inst.op == 'member':
+                return f'{value(inst.result)} = read {field(inst.resource, inst.args[0].key)}'
             args = [value(a) for a in inst.args]
             if inst.resource:
                 args.insert(0, inst.resource)
@@ -143,9 +151,10 @@ def render(proc, graph: Graph) -> str:
         raise TypeError('unknown instruction')
 
     params = ', '.join(param(t, ty) for t, ty in proc.params)
-    effects = ', '.join(f'{op.s}({name.s})' + (f' on {code}' if code is not None else '')
+    effects = ', '.join(f'{op.s}({name.s})' + (f' on {proc.returns.label(code) if proc.returns else code}' if code is not None else '')
                         for op, name, code in proc.effects)
-    lines = [f'proc {proc.name.s}({params}) -> u{proc.result} uses [{effects}]']
+    result = proc.returns.name.s if proc.returns else f'u{proc.result}'
+    lines = [f'proc {proc.name.s}({params}) -> {result} uses [{effects}]']
     if proc.order:
         lines[0] += ' ordered [' + ', '.join(t.s for t in proc.order) + ']'
     for block in graph.blocks:

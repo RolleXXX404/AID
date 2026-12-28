@@ -6,7 +6,7 @@ from hashlib import sha256
 import json
 
 from aidllvm import TARGETS
-from syntax import Procedure
+from syntax import Domain, Procedure, Record
 
 FORMAT_VERSION = 1
 CALLING_CONVENTION = {
@@ -28,6 +28,8 @@ class Argument:
     role: str
     width: int  # scalar or element width, never the address width
     count: int = 1
+    record: Record | None = None
+    domain: Domain | None = None
 
     @property
     def indirect(self):
@@ -49,16 +51,24 @@ class Argument:
 
     def descriptor(self, target):
         result = dict(name=self.name, source=self.source, role=self.role)
-        if self.indirect:
+        if self.record:
+            result.update(type='pointer', element=self.record.name.s, count=1,
+                          alignment=self.record.alignment, bytes=self.record.size,
+                          writable=self.writable, atomic=False)
+        elif self.indirect:
             result.update(type='pointer', element=f'u{self.width}', count=self.count,
                           alignment=self.width // 8, bytes=self.count * self.width // 8,
                           writable=self.writable, atomic=self.atomic)
         else:
             result.update(type=f'u{self.width}', extension=extension(self.width, target))
+            if self.domain:
+                result['domain'] = self.domain.name.s
         return result
 
     def c(self):
         ty = f'uint{self.width}_t'
+        if self.record or self.domain:
+            ty = 'Aid_' + (self.record or self.domain).name.s
         if not self.indirect:
             return f'{ty} {self.name}'
         qualifiers = ('' if self.writable else 'const ') + ('_Atomic ' if self.atomic else '')
@@ -68,7 +78,8 @@ class Argument:
         prefix = ''
         if self.indirect:
             prefix = '*mut ' if self.writable else '*const '
-        return f'{self.name}: {prefix}u{self.width}'
+        ty = 'Aid_' + (self.record or self.domain).name.s if self.record or self.domain else f'u{self.width}'
+        return f'{self.name}: {prefix}{ty}'
 
 
 def arguments(proc: Procedure):
@@ -77,12 +88,12 @@ def arguments(proc: Procedure):
         if ty.kind in ('slot', 'receipt'):
             cursor = 'tail' if ty.kind == 'slot' else 'head'
             role = 'row' if ty.kind == 'slot' else 'receipt'
-            yield Argument(key, name.s, role, ty.width, ty.size)
+            yield Argument(key, name.s, role, ty.width, ty.size, ty.record)
             yield Argument(key + cursor, name.s, cursor, 32)
             yield Argument(key + 'next', name.s, 'next', 32)
         else:
             role = 'value' if ty.kind == 'int' else ty.kind
-            yield Argument(key, name.s, role, ty.width, ty.size)
+            yield Argument(key, name.s, role, ty.width, ty.size, ty.record, ty.domain)
 
 
 def target_info(target):
@@ -103,7 +114,12 @@ def describe(module):
         params = []
         for token, ty in proc.params:
             item = dict(name=token.s, kind=ty.kind, width=ty.width)
-            if ty.kind in ('view', 'slot', 'receipt'):
+            if ty.record:
+                del item['width']
+                item['record'] = ty.record.name.s
+            elif ty.domain:
+                item['domain'] = ty.domain.name.s
+            elif ty.kind in ('view', 'slot', 'receipt'):
                 item['count'] = ty.size
             if ty.kind in ('slot', 'receipt', 'signal') and 'wasm32' in supported:
                 supported.remove('wasm32')
@@ -114,6 +130,8 @@ def describe(module):
             if code is not None:
                 # A u64 success code must survive JSON clients that use IEEE 754 numbers.
                 item.update(success=str(code), ordering='release')
+                if proc.returns:
+                    item['variant'] = proc.returns.label(code)
             if op.s == 'acquire':
                 item['ordering'] = 'acquire'
             effects.append(item)
@@ -124,12 +142,30 @@ def describe(module):
         if proc.order:
             procedures[-1]['completion_order'] = [name.s for name in proc.order]
             procedures[-1]['group_atomic'] = False
+        if proc.returns:
+            procedures[-1]['result']['domain'] = proc.returns.name.s
     wires = [dict(name=w.name.s, width=w.width,
                   fields=[dict(name=f.name.s, start=f.start, end=f.end, reserved=f.name.s == '_')
                           for f in w.fields])
              for w in module.wires.values()]
-    return dict(format='aid.module', version=FORMAT_VERSION, target=target_info(target),
+    data = dict(format='aid.module', version=FORMAT_VERSION, target=target_info(target),
                 supported_targets=supported, procedures=procedures, wires=wires)
+    if module.constants or module.domains or module.records or any(p.order for p in module.procs.values()):
+        data['version'] = 2
+    if module.constants:
+        data['constants'] = [dict(name=c.name.s, type=c.domain.name.s if c.domain else f'u{c.width}',
+                                  value=str(c.value)) for c in module.constants.values()]
+    if module.domains:
+        data['domains'] = [dict(name=d.name.s, kind=d.kind, representation=f'u{d.width}',
+                                variants=[dict(name=t.s, code=str(v)) for t,v in d.variants])
+                           for d in module.domains.values()]
+    if module.records:
+        data['records'] = [dict(name=rec.name.s, bytes=rec.size, alignment=rec.alignment,
+                                zero_padding=[dict(offset=i, bytes=4) for i in rec.padding],
+                                fields=[dict(name=m.name.s, offset=m.offset, bytes=m.width//8,
+                                             type=m.domain.name.s if m.domain else f'u{m.width}')
+                                        for m in rec.fields]) for rec in module.records.values()]
+    return data
 
 
 C_RESERVED = set('''auto break case char const continue default do double else enum extern float for
@@ -147,7 +183,18 @@ def annotations(proc):
     if proc.order:
         yield 'disjoint endpoints, ordered releases (not group-atomic): ' + ', '.join(n.s for n in proc.order)
     for name, ty in proc.params:
-        if ty.kind == 'view':
+        if ty.record:
+            rec = ty.record
+            yield f'{name.s}: {ty.kind} of {rec.name.s}, {rec.size} bytes, alignment {rec.alignment}'
+        if ty.domain:
+            yield f'{name.s} must be a declared {ty.domain.name.s} code'
+        if ty.record and ty.kind == 'view':
+            yield f'{name.s} requires one stable, initialized record'
+        elif ty.record and ty.kind == 'slot':
+            yield f'{name.s} requires one exclusive record and a separate atomic u32 tail'
+        elif ty.record and ty.kind == 'receipt':
+            yield f'{name.s} requires one stable record and a separate atomic u32 head'
+        elif ty.kind == 'view':
             yield f'{name.s} requires {ty.size} stable initialized u{ty.width} words'
         elif ty.kind == 'slot':
             yield f'{name.s} requires {ty.size} exclusive u{ty.width} words and a separate atomic u32 tail'
@@ -166,6 +213,48 @@ class CNameError(ValueError):
     """The exported symbol cannot be declared as-is in a C11 header."""
 
 
+def field_names(tokens, reserved):
+    used = {t.s for t in tokens}
+    for token in tokens:
+        key = token.s
+        if key in reserved or key.startswith('_'):
+            key = 'aid_' + key
+            while key in used:
+                key += '_'
+            used.add(key)
+        yield key
+
+
+def c_types(module):
+    names = set(module.procs)
+    def unique(key):
+        if key in names:
+            raise CNameError(f'{key!r} collides with another C declaration')
+        names.add(key)
+        return key
+
+    for d in module.domains.values():
+        ty = unique(f'Aid_{d.name.s}')
+        yield f'typedef uint{d.width}_t {ty};'
+        for token, value in d.variants:
+            key = unique(f'{ty}_{token.s}')
+            yield f'#define {key} (({ty})UINT{d.width}_C({value}))'
+    for c in module.constants.values():
+        key = unique(f'Aid_const_{c.name.s}')
+        yield f'#define {key} UINT{c.width}_C({c.value})'
+    for rec in module.records.values():
+        ty = unique(f'Aid_{rec.name.s}')
+        names_c = list(field_names([m.name for m in rec.fields], C_RESERVED))
+        yield f'typedef struct {ty} {{'
+        for field, key in zip(rec.fields, names_c, strict=True):
+            member = 'Aid_' + field.domain.name.s if field.domain else f'uint{field.width}_t'
+            yield f'    {member} {key};'
+        yield f'}} {ty};'
+        yield f'_Static_assert(sizeof({ty}) == {rec.size} && _Alignof({ty}) == {rec.alignment}, "{ty} layout");'
+        for field, key in zip(rec.fields, names_c, strict=True):
+            yield f'_Static_assert(offsetof({ty}, {key}) == {field.offset}, "{ty}.{key} offset");'
+
+
 def c_header(module):
     declarations = []
     atomic_widths = set()
@@ -177,10 +266,14 @@ def c_header(module):
         atomic_widths.update(a.width for a in args if a.atomic)
         params = ', '.join(a.c() for a in args) or 'void'
         declarations.extend(f'/* {line} */' for line in annotations(proc))
-        declarations.append(f'extern uint{proc.result}_t {symbol}({params});')
+        ret = f'Aid_{proc.returns.name.s}' if proc.returns else f'uint{proc.result}_t'
+        declarations.append(f'extern {ret} {symbol}({params});')
     body = ['#include <stdint.h>']
     if atomic_widths:
         body.append('#include <stdatomic.h>')
+    if module.records:
+        body.append('#include <stddef.h>')
+    body.extend(c_types(module))
     body.append('_Static_assert(sizeof(void *) == 8, "AID requires 64-bit pointers");')
     for w in sorted(atomic_widths):
         body.append(f'_Static_assert(sizeof(_Atomic uint{w}_t) == {w // 8} && '
@@ -192,19 +285,51 @@ def c_header(module):
 
 
 def rust_declarations(module):
-    lines = ['unsafe extern "C" {']
-    used = set(module.procs)
+    lines = []
+    generated = {f'Aid_{k}' for k in module.domains} | {f'Aid_const_{k}' for k in module.constants}
+    if len(generated) != len(module.domains) + len(module.constants):
+        raise ValueError('colliding names in Rust domain and constant declarations')
+    used = set(module.procs) | generated
+    for d in module.domains.values():
+        name = f'Aid_{d.name.s}'
+        lines += ['#[allow(non_camel_case_types)]', '#[repr(transparent)]',
+                  '#[derive(Clone, Copy, PartialEq, Eq, Debug)]',
+                  f'pub struct {name}(pub u{d.width});',
+                  '#[allow(non_upper_case_globals)]', f'impl {name} {{']
+        for key, (_, value) in zip(field_names([t for t, _ in d.variants], RUST_RESERVED),
+                                   d.variants, strict=True):
+            lines.append(f'    pub const {key}: Self = Self({value});')
+        lines.append('}')
+    for c in module.constants.values():
+        ty = 'Aid_' + c.domain.name.s if c.domain else f'u{c.width}'
+        value = f'{ty}({c.value})' if c.domain else str(c.value)
+        lines += ['#[allow(non_upper_case_globals)]', f'pub const Aid_const_{c.name.s}: {ty} = {value};']
+    for rec in module.records.values():
+        name = f'Aid_{rec.name.s}'
+        names_rs = list(field_names([m.name for m in rec.fields], RUST_RESERVED))
+        lines += ['#[allow(non_camel_case_types, non_snake_case)]', '#[repr(C)]', f'pub struct {name} {{']
+        for field, key in zip(rec.fields, names_rs, strict=True):
+            ty = f'Aid_{field.domain.name.s}' if field.domain else f'u{field.width}'
+            lines.append(f'    pub {key}: {ty},')
+        lines += ['}', 'const _: () = {',
+                  f'    assert!(::core::mem::size_of::<{name}>() == {rec.size});',
+                  f'    assert!(::core::mem::align_of::<{name}>() == {rec.alignment});']
+        for field, key in zip(rec.fields, names_rs, strict=True):
+            lines.append(f'    assert!(::core::mem::offset_of!({name}, {key}) == {field.offset});')
+        lines.append('};')
+    lines.append('unsafe extern "C" {')
     for symbol, proc in module.procs.items():
         lines.extend(f'    // {line}' for line in annotations(proc))
         name = symbol
-        if symbol in RUST_RESERVED:
+        if symbol in RUST_RESERVED or symbol in generated:
             name = 'aid_' + symbol
             while name in used:
                 name += '_'
             used.add(name)
             lines.append(f'    #[link_name = "{symbol}"]')
         args = ', '.join(a.rust() for a in arguments(proc))
-        lines.append(f'    pub fn {name}({args}) -> u{proc.result};')
+        ret = f'Aid_{proc.returns.name.s}' if proc.returns else f'u{proc.result}'
+        lines.append(f'    pub fn {name}({args}) -> {ret};')
     lines.append('}')
     return '\n'.join(lines) + '\n'
 

@@ -21,6 +21,8 @@ def binding(text):
 
 
 def _declaration(name, ty):
+    if ty.record or ty.domain:
+        return f'{name.s}: {ty.text()}'
     scalar = f'u{ty.width}'
     if ty.kind == 'int':
         return f'{name.s}: {scalar}'
@@ -44,7 +46,8 @@ def _verify(original, clone, parameter, value):
     _, ty = next(pair for pair in original.params if pair[0].s == parameter)
     first, *body = clone.body
     if (ty.kind != 'int' or _shape(clone.params) != _shape(remaining)
-            or clone.result != original.result or _shape(clone.effects) != _shape(original.effects)
+            or clone.result != original.result or clone.returns != original.returns
+            or _shape(clone.effects) != _shape(original.effects)
             or _shape(clone.order) != _shape(original.order)
             or _shape(body) != _shape(original.body) or first.op != 'let'):
         raise ValueError('specialization changed the ABI, effects or body')
@@ -72,7 +75,7 @@ def specialize(source, parameter, value, *, proc=None, target='aarch64'):
         return lines[token.line-1] + token.col-1
 
     pieces = []
-    if module.wires:
+    if module.wires or module.constants or module.domains or module.records:
         pieces.append(source[:position(tokens[starts[0]-1])+1] + '\n')
     selected = {}
     for original, start, end in zip(module.procs.values(), starts[:-1], starts[1:], strict=True):
@@ -84,10 +87,13 @@ def specialize(source, parameter, value, *, proc=None, target='aarch64'):
         ty = types[parameter]
         if ty.kind != 'int':
             raise ValueError(f'{original.name.s}.{parameter} is a resource, expected a scalar')
+        if ty.domain:
+            raise ValueError(f'{original.name.s}.{parameter} is a nominal code, expected an integer')
         if not 0 <= value < 1 << ty.width:
             raise ValueError(f'{value} does not fit u{ty.width}')
         symbol = f'{original.name.s}__{parameter}_{value}'
-        if symbol in module.procs or symbol in module.wires:
+        if any(symbol in table for table in (module.procs, module.wires, module.constants,
+                                             module.records, module.domains)):
             raise ValueError(f'specialized name already exists: {symbol}')
         selected[symbol] = original
         params = ', '.join(_declaration(n, t) for n, t in original.params if n.s != parameter)
@@ -105,7 +111,9 @@ def specialize(source, parameter, value, *, proc=None, target='aarch64'):
     except AidError as ex:
         # Generated locations are not source locations in the original file.
         raise ValueError(f'specialization rejected during recheck: {ex}') from ex
-    if checked.procs.keys() != selected.keys() or checked.wires != module.wires:
+    if (checked.procs.keys() != selected.keys() or checked.wires != module.wires
+            or checked.domains != module.domains or checked.records != module.records
+            or checked.constants != module.constants):
         raise ValueError('specialization changed the wire layout or procedure set')
     for symbol, original in selected.items():
         _verify(original, checked.procs[symbol], parameter, value)

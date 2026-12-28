@@ -10,7 +10,7 @@ from tempfile import TemporaryDirectory
 import unittest
 
 ROOT = Path(__file__).resolve().parent
-PORTABLE = ('core', 'wire', 'queue', 'flow', 'joins', 'receipt', 'multiple', 'fusion', 'specialize',
+PORTABLE = ('core', 'wire', 'queue', 'flow', 'joins', 'receipt', 'multiple', 'records', 'fusion', 'specialize',
             'proof', 'abi', 'cli', 'report')
 
 
@@ -76,6 +76,7 @@ def main(args):
         step('verification/guards_a64.py', *frontend)
         step('verification/access.py', *frontend)
         step('verification/native.py', *frontend)
+        step('verification/records.py', *frontend, timeout=180)
         step('verification/wasm.py')
         step('verification/objects.py')
         step('verification/doccheck.py')

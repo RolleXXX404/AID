@@ -1,3 +1,4 @@
+mod declarations;
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::ast::*;
@@ -54,6 +55,13 @@ struct Parser<'s> {
     lexer: Lexer<'s>,
     current: Token<'s>,
     wires: BTreeMap<&'s str, Wire<'s>>,
+    constants: BTreeMap<&'s str, (u64, Type)>,
+    domains: BTreeMap<&'s str, usize>,
+    definitions: Vec<Domain<'s>>,
+    layouts: BTreeMap<&'s str, usize>,
+    records: Vec<Record<'s>>,
+    params: BTreeMap<&'s str, Type>,
+    result: Type,
     exprs: Vec<Expression<'s>>,
 }
 
@@ -64,10 +72,23 @@ pub fn parse(source: &str) -> Result<Program<'_>> {
         lexer,
         current,
         wires: BTreeMap::new(),
+        constants: BTreeMap::new(),
+        domains: BTreeMap::new(),
+        definitions: Vec::new(),
+        layouts: BTreeMap::new(),
+        records: Vec::new(),
+        params: BTreeMap::new(),
+        result: Type::scalar(64, None),
         exprs: Vec::new(),
     };
-    while parser.current.text == "wire" {
-        parser.wire()?;
+    loop {
+        match parser.current.text {
+            "wire" => parser.wire()?,
+            "record" | "struct" => parser.record()?,
+            "enum" | "error" => parser.enumeration()?,
+            "const" => parser.constant()?,
+            _ => break,
+        }
     }
     let mut procs = Vec::new();
     while parser.current.text != "<eof>" {
@@ -78,6 +99,8 @@ pub fn parse(source: &str) -> Result<Program<'_>> {
     }
     Ok(Program {
         exprs: parser.exprs,
+        records: parser.records,
+        domains: parser.definitions,
         procs,
     })
 }
@@ -149,9 +172,7 @@ impl<'s> Parser<'s> {
     fn wire(&mut self) -> Result<()> {
         self.expect("wire")?;
         let name = self.name()?;
-        if self.wires.contains_key(name.text) {
-            return Err(name.error("E11", "duplicate wire layout"));
-        }
+        self.unique(name)?;
         self.expect(":")?;
         let width = self.width()?;
         self.expect("{")?;
@@ -163,9 +184,9 @@ impl<'s> Parser<'s> {
                 return Err(key.error("E43", "duplicate or reserved field name"));
             }
             self.expect(":")?;
-            let start = self.take()?.number()?;
+            let start = self.nat()?;
             self.expect("..")?;
-            let end = self.take()?.number()?;
+            let end = self.nat()?;
             self.expect(";")?;
             if start >= end || end > u64::from(width) {
                 return Err(key.error("E40", "empty field or range outside word"));
@@ -193,13 +214,13 @@ impl<'s> Parser<'s> {
     fn procedure(&mut self) -> Result<Procedure<'s>> {
         self.expect("proc")?;
         let name = self.name()?;
-        if self.wires.contains_key(name.text) {
-            return Err(name.error("E11", "procedure conflicts with wire layout"));
-        }
+        self.unique(name)?;
         self.expect("(")?;
         let params = self.list(")", Self::parameter)?;
         self.expect("->")?;
-        let result = self.width()?;
+        self.params = params.iter().map(|(n, t)| (n.text, *t)).collect();
+        self.result = self.scalar()?;
+        let result = self.result.width;
         self.expect("uses")?;
         self.expect("[")?;
         let effects = self.list("]", Self::effect)?;
@@ -213,6 +234,7 @@ impl<'s> Parser<'s> {
             name,
             params,
             result,
+            returns: self.result.domain,
             effects,
             order,
             body: self.block(0)?,
@@ -220,39 +242,47 @@ impl<'s> Parser<'s> {
     }
 
     fn parameter(&mut self) -> Result<(Token<'s>, Type)> {
-        let name = self.name()?;
+        let name = self.variable()?;
         self.expect(":")?;
         let kind = match self.current.text {
             "view" => Kind::View,
             "slot" => Kind::Slot,
             "receipt" => Kind::Receipt,
             "signal" => Kind::Signal,
-            _ => {
-                return Ok((
-                    name,
-                    Type {
-                        kind: Kind::Int,
-                        width: self.width()?,
-                        count: 1,
-                    },
-                ));
+            id if self.layouts.contains_key(id) => {
+                return Ok((name, self.resource_type(Kind::View)?));
             }
+            _ => return Ok((name, self.scalar()?)),
         };
         self.take()?;
         self.expect("<")?;
+        if kind != Kind::Signal && self.layouts.contains_key(self.current.text) {
+            let ty = self.resource_type(kind)?;
+            self.expect(">")?;
+            return Ok((name, ty));
+        }
         let width = self.width()?;
         let count = if kind == Kind::Signal {
             1
         } else {
             self.expect(",")?;
-            let n = self.take()?.number()?;
+            let n = self.nat()?;
             if !(1..=64).contains(&n) {
                 return Err(name.error("E04", "array length must be 1..64"));
             }
             n as u8
         };
         self.expect(">")?;
-        Ok((name, Type { kind, width, count }))
+        Ok((
+            name,
+            Type {
+                kind,
+                width,
+                count,
+                record: None,
+                domain: None,
+            },
+        ))
     }
 
     fn effect(&mut self) -> Result<Effect<'s>> {
@@ -265,7 +295,7 @@ impl<'s> Parser<'s> {
         self.expect(")")?;
         let success = if matches!(at.text, "publish" | "consume") {
             self.expect("on")?;
-            Some(self.take()?.number()?)
+            Some(self.status()?)
         } else {
             None
         };
@@ -288,9 +318,9 @@ impl<'s> Parser<'s> {
         let mut at = self.take()?;
         let kind = match at.text {
             "let" => {
-                let name = self.name()?;
-                let width = if self.accept(":")? {
-                    Some(self.width()?)
+                let name = self.variable()?;
+                let annotation = if self.accept(":")? {
+                    Some(self.scalar()?)
                 } else {
                     None
                 };
@@ -308,7 +338,7 @@ impl<'s> Parser<'s> {
                     self.expect("else")?;
                     Stmt::Checked {
                         name,
-                        width,
+                        annotation,
                         left,
                         right,
                         failure: self.block(depth)?,
@@ -316,7 +346,11 @@ impl<'s> Parser<'s> {
                 } else {
                     let value = self.expr(1, 0)?;
                     self.expect(";")?;
-                    Stmt::Let { name, width, value }
+                    Stmt::Let {
+                        name,
+                        annotation,
+                        value,
+                    }
                 }
             }
             "guard" => {
@@ -332,9 +366,14 @@ impl<'s> Parser<'s> {
             }
             "stage" => {
                 let slot = self.name()?;
-                self.expect("[")?;
-                let index = self.take()?.number()?;
-                self.expect("]")?;
+                let index = if self.current.text == "." {
+                    self.member(slot)?
+                } else {
+                    self.indexed(slot)?;
+                    let key = self.nat()?;
+                    self.expect("]")?;
+                    key
+                };
                 self.expect("=")?;
                 let value = self.expr(1, 0)?;
                 self.expect(";")?;
@@ -445,9 +484,9 @@ impl<'s> Parser<'s> {
                 self.expect("(")?;
                 let base = self.expr(1, depth + 1)?;
                 self.expect(",")?;
-                let offset = self.take()?.number()?;
+                let offset = self.nat()?;
                 self.expect(",")?;
-                let length = self.take()?.number()?;
+                let length = self.nat()?;
                 self.expect(")")?;
                 self.push(
                     at,
@@ -472,9 +511,25 @@ impl<'s> Parser<'s> {
             }
             _ => {
                 let name = self.name()?;
-                if self.current.text == "." {
+                if name.text == "code" && self.accept("(")? {
+                    let child = self.expr(1, depth + 1)?;
+                    self.expect(")")?;
+                    self.push(name, Expr::Code(child))
+                } else if let Some(&(v, ty)) = self.constants.get(name.text) {
+                    self.push(name, Expr::Constant(v, ty))
+                } else if self.current.text == "." && self.domains.contains_key(name.text) {
+                    let (v, ty) = self.variant(name)?;
+                    self.push(name, Expr::Constant(v, ty))
+                } else if self.current.text == "."
+                    && self.params.contains_key(name.text)
+                    && !self.wires.contains_key(name.text)
+                {
+                    let member = self.member(name)?;
+                    self.push(name, Expr::Member(member))
+                } else if self.current.text == "." {
                     self.wire_expr(name, depth + 1)?
-                } else if self.accept("[")? {
+                } else if self.current.text == "[" {
+                    self.indexed(name)?;
                     let index = self.expr(1, depth + 1)?;
                     self.expect("]")?;
                     self.push(name, Expr::Index(index))

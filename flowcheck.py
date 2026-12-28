@@ -28,6 +28,29 @@ def full(width):
     return 0, (1 << width) - 1
 
 
+def check_layout(ty):
+    if ty.domain:
+        require(ty.kind == 'int' and ty.width == ty.domain.width, 'wrong parameter domain')
+    if ty.record:
+        rec = ty.record
+        require(ty.kind in ('slot', 'view', 'receipt') and len(rec.fields) == ty.size,
+                'invalid record parameter')
+        offset, align, gaps = 0, 4, []
+        require(len({f.name.s for f in rec.fields}) == ty.size, 'repeated field')
+        for f in rec.fields:
+            require(f.width in INTEGERS and (not f.domain or f.domain.width == f.width),
+                    'invalid record field type')
+            size = f.width // 8
+            start = (offset + size - 1) // size * size
+            require(f.offset == start, 'misplaced record field')
+            gaps.extend(range(offset, start, 4))
+            offset, align = start + size, max(align, size)
+        total = (offset + align - 1) // align * align
+        gaps.extend(range(offset, total, 4))
+        require((rec.size, rec.alignment, rec.padding, ty.width) == (total, align, tuple(gaps), align*8),
+                'invalid record layout')
+
+
 @dataclass
 class Frame:
     scalars: dict[Ref, tuple[int, int]]
@@ -41,6 +64,8 @@ class Frame:
         require(isinstance(ref, Ref), 'scalar reference required')
         if type(ref.key) is int:
             require(ref.width in INTEGERS and 0 <= ref.key < 1 << ref.width, 'invalid constant')
+            require(not ref.domain or (ref.domain.width == ref.width and ref.domain.label(ref.key)),
+                    'invalid enum literal')
             return ref.key, ref.key
         require(ref in self.scalars, f'undefined or incorrectly typed value {ref}')
         return self.scalars[ref]
@@ -97,13 +122,15 @@ class Verifier:
         self.joins = set()
         self.labels = {'entry'}
         require(proc.result in INTEGERS, 'invalid procedure result')
+        require(not proc.returns or proc.returns.width == proc.result, 'invalid return domain')
         names = set()
         for i, (name, ty) in enumerate(proc.params):
             require(name.s not in names and ty.width in INTEGERS, 'invalid parameter')
+            check_layout(ty)
             names.add(name.s)
             if ty.kind == 'int':
                 key = f'p{i}'
-                entry.scalars[Ref(key, ty.width)] = full(ty.width)
+                entry.scalars[Ref(key, ty.width, ty.domain)] = full(ty.width)
                 self.keys.add(key)
             else:
                 require(ty.kind in ('slot', 'receipt', 'view', 'signal') and 1 <= ty.size <= 64,
@@ -126,6 +153,7 @@ class Verifier:
             require(key not in self.effects, 'duplicate effect')
             if effect.s in ('publish', 'consume'):
                 require(type(code) is int and 0 <= code < 1 << proc.result, 'invalid success code')
+                require(not proc.returns or proc.returns.label(code), 'unknown success variant')
             else:
                 require(code is None, 'unexpected status for read effect')
             self.effects[key] = code
@@ -134,6 +162,7 @@ class Verifier:
             require((op, name) in self.effects, 'linear resource without terminal contract')
 
     def define(self, frame, ref, bounds):
+        require(not ref.domain or ref.domain.width == ref.width, 'invalid scalar domain')
         require(type(ref.key) is str and re.fullmatch('t[1-9][0-9]*', ref.key)
                 and ref.key not in self.keys, 'duplicate or invalid scalar definition')
         require(ref.width in (1, 32, 64) and 0 <= bounds[0] <= bounds[1] < 1 << ref.width,
@@ -180,7 +209,8 @@ class Verifier:
                     and key not in merged.fields, 'unexpected or duplicate phi field')
             require(len(phi.incoming) == len(edges) and {k for k, _ in phi.incoming} == edges.keys(),
                     'incorrect phi predecessors')
-            require(phi.result.width == self.resources[phi.slot].width, 'wrong phi width')
+            field = self.resources[phi.slot].element(phi.index)
+            require(phi.result.width == field.width and phi.result.domain == field.domain, 'wrong phi width or domain')
             bounds = []
             for label, ref in phi.incoming:
                 edge = edges[label]
@@ -197,12 +227,27 @@ class Verifier:
         require(w in (1, 32, 64), 'invalid output type')
         bounds = [frame.bounds(a) for a in args]
         require(not inst.spans or op in ('bits', 'pack'), 'unexpected field information')
-        if op in ('acquire', 'index'):
+        if op not in ('member', 'bind'):
+            require(inst.result.domain is None, 'forged nominal result')
+        if op in ('==', '!='):
+            require(len(args) == 2 and args[0].domain == args[1].domain, 'comparison of different domains')
+        elif op not in ('bind', 'code'):
+            require(all(arg.domain is None for arg in args), 'nominal operand in integer operation')
+        if op in ('acquire', 'index', 'member'):
             name = inst.resource
             effect = 'acquire' if op == 'acquire' else 'read'
             require((effect, name) in self.effects, 'access without declared effect')
             ty = self.resources[name]
-            require(ty.width == w, 'resource width mismatch')
+            if op == 'member':
+                require(ty.record and len(args) == 1 and type(args[0].key) is int
+                        and args[0].width == 32 and args[0].key < ty.size, 'invalid member select')
+                index = args[0].key
+                field = ty.element(index)
+                require(field.width == w and field.domain == inst.result.domain, 'wrong member type')
+                if ty.kind == 'receipt':
+                    frame.observed.add((name, index))
+                return full(w)
+            require(not ty.record and ty.width == w, 'resource width mismatch')
             if op == 'acquire':
                 require(ty.kind == 'signal' and not args, 'invalid atomic read')
             else:
@@ -212,6 +257,9 @@ class Verifier:
                     frame.observed.add((name, bounds[0][0]))
             return full(w)
         require(inst.resource is None, 'unexpected resource')
+        if op == 'code':
+            require(len(args) == 1 and args[0].width == w and args[0].domain, 'invalid code extraction')
+            return bounds[0]
         if op == 'bounded_pow2':
             require(len(args) == 2 and w == 1 and args[0].width in INTEGERS
                     and args[0].width == args[1].width and type(args[0].key) is str
@@ -219,7 +267,8 @@ class Verifier:
                     'invalid bounded power-of-two predicate')
             return 0, 1
         if op == 'bind':
-            require(len(args) == 1 and w == args[0].width, 'invalid scalar binding')
+            require(len(args) == 1 and w == args[0].width and inst.result.domain == args[0].domain,
+                    'invalid scalar binding')
             return bounds[0]
         if op in ('bits', 'pack'):
             require(w in INTEGERS and len(args) == len(inst.spans)
@@ -275,7 +324,8 @@ class Verifier:
             frame.bounds(end.right)
             w = end.result.width
             require(end.op in ('add', 'sub', 'mul') and w in INTEGERS
-                    and end.left.width == end.right.width == w, 'invalid checked arithmetic')
+                    and end.left.width == end.right.width == w
+                    and not (end.left.domain or end.right.domain or end.result.domain), 'invalid checked arithmetic')
             self.edge(end.failure, frame.fork())
             self.define(frame, end.result, full(w))
             self.edge(end.success, frame)
@@ -283,6 +333,7 @@ class Verifier:
             require(isinstance(end, Finish), 'missing terminator')
             bounds = frame.bounds(end.result)
             require(end.result.width == self.proc.result, 'result width mismatch')
+            require(end.result.domain == self.proc.returns, 'result domain mismatch')
             require(not end.actions or end.op == 'finish', 'unexpected attached decisions')
             if not self.linear:
                 require(end.op == 'return' and end.slot is None, 'resource exit without a linear endpoint')
@@ -328,8 +379,10 @@ class Verifier:
                             'wrong staged slot')
                     ty = self.resources[inst.slot]
                     frame.bounds(inst.value)
-                    require(type(inst.index) is int and 0 <= inst.index < ty.size
-                            and inst.value.width == ty.width, 'invalid staged field')
+                    require(type(inst.index) is int and 0 <= inst.index < ty.size, 'invalid staged field')
+                    field = ty.element(inst.index)
+                    require(inst.value.width == field.width and inst.value.domain == field.domain,
+                            'wrong field width or domain')
                     require((inst.slot, inst.index) not in frame.fields, 'duplicate staged field')
                     frame.fields[inst.slot, inst.index] = inst.value
                 elif isinstance(inst, Phi):
