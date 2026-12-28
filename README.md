@@ -4,6 +4,14 @@
 
 Работа с [AID Core](https://github.com/RolleXXX404/aid-core) ведётся по [плану из главы 15](AID-Language-0.1.md#15-план-допуска-к-aid-core). Для проверки ABI используется ревизия `029271e`. [Результаты испытаний](TESTS.md) ведутся отдельно от спецификации 0.1.
 
+| Задача | С чего начать |
+|---|---|
+| Написать первую процедуру | [Типы, выражения и грамматика](AID-Language-0.1.md#05-исполнимое-ядро-языка), [примеры](examples/) |
+| Разобрать заголовок IPC или подготовить заявку | [Битовые поля wire](docs/wire.md), [очередь SQ/CQ](docs/queue.md) |
+| Проверить компилятор | [Граф и диагностика](docs/compiler.md), [реализация на Rust](docs/rust.md) |
+| Вызвать функцию из другой программы | [ABI C11 и Rust](docs/abi.md), [отчёт сборки](docs/build.md) |
+| Повторить испытания | [Режимы и зависимости](docs/testing.md), [загрузка AID Core](docs/aid-core.md), [журнал](TESTS.md) |
+
 ## Быстрый старт
 
 Из этого каталога с Python 3.11+ без пакетов pip
@@ -12,8 +20,7 @@
 python3 -B aidc.py check examples/ipc.aid
 python3 -B aidc.py run examples/ipc.aid --proc ipc_extra --args '[4290772992]'
 python3 -B aidc.py run examples/ring.aid --proc ring_bytes --args '[256]'
-python3 -B -m unittest discover -s tests -p test_core.py
-python3 -B verification/protocol.py
+python3 -B verify.py --portable
 ```
 
 Ответы двух примеров — 256 и 32832. Одна процедура ниже специально ошибочна. Код E32 показывает, что вторая ячейка не заполнена.
@@ -79,6 +86,8 @@ python3 -B aidc.py build examples/ring.aid --target aarch64 -O2 --closed -o buil
 ```
 
 ## Проверка прототипа
+
+Для отчёта добавьте `--report build/tests.md`. Команда записывает отдельный Markdown-файл и сохраняет код завершения. Укажите новое имя для каждого запуска. [Руководство по испытаниям](docs/testing.md) описывает все режимы.
 
 Запускайте на Linux x86‑64 или AArch64. Помимо Python и LLVM понадобятся CC под именем `cc`, заголовки libc и pthread, GNU nm, `libz3.so.4`, Node.js с WebAssembly и BigInt. Версии и результаты новых прогонов записаны в [журнале испытаний](TESTS.md). Сценарий ничего не скачивает, не устанавливает и не требует доступа к плате.
 

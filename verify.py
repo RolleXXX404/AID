@@ -1,55 +1,73 @@
 #!/usr/bin/env python3
-"""Run the complete experiment from a clean source tree. No downloads."""
-from pathlib import Path
-from subprocess import run
-from sys import executable
-from tempfile import TemporaryDirectory
+"""Check AID Language locally. No downloads or changes to the aid-core checkout."""
 import argparse
 import hashlib
+from pathlib import Path
 import platform
+import subprocess
 import sys
+from tempfile import TemporaryDirectory
 import unittest
 
 ROOT = Path(__file__).resolve().parent
+PORTABLE = ('core', 'wire', 'queue', 'flow', 'proof', 'abi', 'cli', 'report')
 
 
 def step(*args, timeout=120):
     print('\n$', 'python3 -B', *args, flush=True)
-    run([executable, '-B', *args], cwd=ROOT, check=True, timeout=timeout)
+    try:
+        subprocess.run([sys.executable, '-B', *args], cwd=ROOT, check=True, timeout=timeout)
+    except subprocess.CalledProcessError as error:
+        sys.exit(f'STOP: {args[0]} returned {error.returncode}')
+    except subprocess.TimeoutExpired:
+        sys.exit(f'STOP: {args[0]} exceeded {timeout} seconds')
 
 
-def unit_tests():
+def unit_tests(portable):
     print('\nRunning tests/ (no skips allowed)', flush=True)
-    suite = unittest.defaultTestLoader.discover(str(ROOT / 'tests'))
+    loader = unittest.defaultTestLoader
+    tests = ROOT / 'tests'
+    if portable:
+        suite = unittest.TestSuite()
+        for name in PORTABLE:
+            group = loader.discover(str(tests), pattern=f'test_{name}.py')
+            if not group.countTestCases():
+                sys.exit(f'STOP: missing test group {name}')
+            suite.addTests(group)
+    else:
+        suite = loader.discover(str(tests))
     result = unittest.TextTestRunner(verbosity=2).run(suite)
     if not result.testsRun or not result.wasSuccessful() or result.skipped:
         sys.exit('STOP: unit tests failed, missing or skipped')
 
 
-if __name__ == '__main__':
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--aid-core', type=Path, help='also compare against a local aid-core Git checkout')
-    parser.add_argument('--qemu', action='store_true', help='also boot the AArch64 EL0 probe in AID Core')
-    parser.add_argument('--uefi', action='store_true', help='also boot A2 with EDK2, ACPI and 16 KiB pages')
-    parser.add_argument('--rust', action='store_true', help='compare front ends and execute Rust-generated IR')
-    parser.add_argument('--cross', action='store_true', help='also run ELF tests with QEMU user-mode')
-    args = parser.parse_args()
-    if (args.qemu or args.uefi) and not args.aid_core:
-        parser.error('--qemu and --uefi require --aid-core PATH')
+def main(args):
     print(platform.system(), platform.machine(), 'Python', platform.python_version(), flush=True)
+    if args.portable:
+        print('Portable checks: frontend, IR, source model, diagnostics and slot protocols', flush=True)
+    else:
+        from aidllvm import version
+        print('Checking LLVM library', flush=True)
+        try:
+            print('LLVM', version(), flush=True)
+        except (RuntimeError, OSError) as exc:
+            sys.exit(f'STOP: {exc} Use --portable for frontend checks without LLVM.')
     with TemporaryDirectory() as work:
         fresh = Path(work) / 'ipc.ll'
         step('aidc.py', 'raw', 'examples/ipc.aid', '-o', str(fresh))
         ir = fresh.read_bytes()
-        if ir != (ROOT/'verification/ipc.ll').read_bytes():
+        if ir != (ROOT / 'verification/ipc.ll').read_bytes():
             sys.exit('STOP: source and frozen IR disagree')
         print('Fresh IR == verification/ipc.ll, sha256:', hashlib.sha256(ir).hexdigest(), flush=True)
-        unit_tests()
+        unit_tests(args.portable)
         step('verification/protocol.py')
-        step('verification/proof.py', str(fresh))
         frontend = ['--rust'] if args.rust else []
         if args.rust:
             step('verification/rust_frontend.py', timeout=900)
+        if args.portable:
+            print('\nPASS: portable checks')
+            return
+        step('verification/proof.py', str(fresh))
         step('verification/contracts.py', *frontend)
         step('verification/publication.py', *frontend)
         step('verification/native.py', *frontend)
@@ -66,3 +84,28 @@ if __name__ == '__main__':
             step('verification/aid_core.py', str(args.aid_core.resolve()), *options, *frontend,
                  timeout=None if options else 600)
     print('\nPASS: complete experiment')
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--portable', action='store_true', help='frontend checks without LLVM or Z3')
+    parser.add_argument('--aid-core', type=Path, help='also compare against a local aid-core Git checkout')
+    parser.add_argument('--qemu', action='store_true', help='also boot the AArch64 EL0 probe in AID Core')
+    parser.add_argument('--uefi', action='store_true', help='also boot A2 with EDK2, ACPI and 16 KiB pages')
+    parser.add_argument('--rust', action='store_true', help='compare front ends and use Rust IR for machine tests')
+    parser.add_argument('--cross', action='store_true', help='also run ELF tests with QEMU user-mode')
+    parser.add_argument('--report', type=Path, help='save output and environment in a new Markdown file')
+    options = parser.parse_args()
+    if (options.qemu or options.uefi) and not options.aid_core:
+        parser.error('--qemu and --uefi require --aid-core PATH')
+    if options.portable and (options.aid_core or options.cross):
+        parser.error('--portable cannot be combined with machine tests')
+    if options.report is not None:
+        from verification.report import capture
+        try:
+            sys.exit(capture(options))
+        except FileExistsError:
+            parser.error('report path already exists. Choose a new Markdown file')
+        except OSError as exc:
+            sys.exit(f'Cannot write report: {exc}')
+    main(options)

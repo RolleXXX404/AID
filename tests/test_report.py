@@ -1,0 +1,71 @@
+"""Reporting must preserve status, retain diagnostics and avoid clobbering test history."""
+from contextlib import redirect_stdout
+from datetime import datetime, timezone
+from io import StringIO
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from types import SimpleNamespace
+import unittest
+from unittest.mock import patch
+
+from verification.report import ROOT, capture, normalize, render
+
+TIME = datetime(2026, 12, 28, 12, 0, tzinfo=timezone.utc)
+TOOLS = ('abc', '', {'Python': '3.13', 'cc': 'name|version'})
+
+
+class ReportTests(unittest.TestCase):
+    def test_summary_is_based_on_recorded_events(self):
+        log = '''Ran 3 tests in 0.1s
+test result: ok. 0 passed; 0 failed
+test result: ok. 4 passed; 0 failed
+PASS release: 19 cases, 10 identical IR, 9 identical codes and positions (3 error codes)
+ipc_extra mismatch: UNSAT (all 2^64 defined inputs)
+PASS sq_space mismatch: UNSAT (3 x u32)
+PASS mutant cq_space (wrong): SAT head=0x00000000
+PASS EL0 UEFI/ACPI A2 16K 12 vCPU: AID Language IPC OK 262144, init passed=584, exit=0, done=ok
+PASS: complete experiment
+'''
+        text = render(log, ['--rust'], TIME, 2.5, 0, TOOLS)
+        self.assertIn('успех, код 0', text)
+        self.assertIn('Python — 3', text)
+        self.assertIn('Cargo — 4', text)
+        self.assertIn('19 случаях', text)
+        self.assertIn('UNSAT — 2', text)
+        self.assertIn('SAT — 1', text)
+        self.assertIn('| UEFI/ACPI | A2 | 16K | 12 | 262144 | 584 |', text)
+        self.assertIn('name&#124;version', text)
+
+    def test_failure_after_ir(self):
+        log = '$ python3 -B aidc.py raw input\nRunning tests/ (no skips allowed)\nFAILED\n'
+        text = render(log, [], TIME, 0, 1, TOOLS)
+        self.assertIn('ошибка, код 1', text)
+        self.assertIn('Последний этап — `модульные тесты Python`', text)
+        self.assertNotIn('Подтверждённые загрузки', text)
+
+    def test_untrusted_output_stays_in_code_block(self):
+        text = render('```\n# example\n```', [], TIME, 0, 1, TOOLS)
+        self.assertIn('````text\n```\n# example\n```\n````', text)
+
+    def test_known_paths_are_shortened(self):
+        with TemporaryDirectory() as work:
+            core = Path(work) / 'aid core'
+            log = normalize(f'{ROOT}/aidc.py\n{core}/abi\n{work}/ipc.ll', core)
+            self.assertEqual(log, '<project>/aidc.py\n../aid-core/abi\n<temp>/ipc.ll')
+
+    def test_capture_handles_failure_and_preserves_old_file(self):
+        with TemporaryDirectory() as work:
+            root = Path(work)
+            script = root / 'verify.py'
+            script.write_text('import sys\nprint("reason", file=sys.stderr)\nsys.exit(17)\n')
+            args = SimpleNamespace(report=root / 'reports/out.md', aid_core=None, rust=False, portable=False,
+                                   cross=False, qemu=False, uefi=False)
+            with patch('verification.report.ROOT', root), patch('verification.report.metadata', return_value=TOOLS):
+                with redirect_stdout(StringIO()):
+                    self.assertEqual(capture(args), 17)
+                before = args.report.read_text()
+                self.assertIn('ошибка, код 17', before)
+                self.assertIn('reason', before)
+                with self.assertRaises(FileExistsError):
+                    capture(args)
+                self.assertEqual(args.report.read_text(), before)

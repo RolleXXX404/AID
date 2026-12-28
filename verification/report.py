@@ -1,0 +1,148 @@
+"""Record one verification run in a new Markdown file, including failed runs."""
+from datetime import datetime, timezone
+from pathlib import Path
+import platform
+import re
+import shlex
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def output(*args):
+    try:
+        proc = subprocess.run(args, cwd=ROOT, timeout=15, capture_output=True, text=True)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return proc.stdout.strip() if not proc.returncode else None
+
+
+def metadata(args):
+    from aidllvm import version
+
+    revision = output('git', 'rev-parse', '--verify', 'HEAD')
+    dirty = output('git', 'status', '--porcelain', '--untracked-files=normal')
+    tools = {'Python': platform.python_version()}
+    commands = []
+    if not args.portable:
+        try:
+            tools['LLVM'] = version()
+        except (RuntimeError, OSError):
+            tools['LLVM'] = 'недоступна'
+        commands += ['cc', 'nm', 'node']
+    if args.rust or args.aid_core:
+        commands += ['rustc', 'cargo']
+    if args.cross:
+        commands += ['clang-19' if shutil.which('clang-19') else 'clang',
+                     'ld.lld', 'wasm-ld', 'qemu-riscv64', 'qemu-x86_64', 'qemu-aarch64']
+    if args.qemu or args.uefi:
+        commands.append('qemu-system-aarch64')
+    for command in commands:
+        text = output(command, '--version')
+        tools[command] = text.splitlines()[0] if text else 'недоступно'
+    return revision, dirty, tools
+
+
+def normalize(text, core):
+    if core and core.resolve().parent != core.resolve():
+        text = text.replace(str(core.resolve()), '../aid-core')
+    text = text.replace(str(ROOT), '<project>')
+    text = text.replace(str(Path.home()), '<home>')
+    tmp = re.escape(tempfile.gettempdir())
+    return re.sub(rf'{tmp}/(?:tmp|aid-)[^/\s)]+', '<temp>', text)
+
+
+def render(log, args, start, duration, status, environment):
+    revision, dirty, tools = environment
+    result = 'успех' if status == 0 else 'ошибка'
+    revision = f'`{revision}`' if revision else 'вне Git'
+    if dirty:
+        revision += ' с локальными изменениями'
+    lines = [
+        '# Прогон AID Language', '',
+        f'**Результат — {result}, код {status}.**',
+        '', f'- Начало {start:%Y-%m-%d %H:%M:%S} UTC. Длительность {duration:.1f} с.',
+        f'- Исходники {revision}.',
+        f'- Хост {platform.system()} {platform.machine()}.',
+    ]
+    match = re.search(r'^aid-core ([0-9a-f]{40}) \(Git archive\)$', log, re.M)
+    if match:
+        lines.append(f'- AID Core `{match[1]}`.')
+    lines += ['', '## Как повторить', '', '```bash', 'python3 -B verify.py' +
+              ((' ' + shlex.join(args)) if args else ''), '```', '']
+    lines += ['## Окружение', '', '| Инструмент | Версия |', '|---|---|']
+    for tool, version in tools.items():
+        lines.append(f'| {tool} | {version.replace("|", "&#124;")} |')
+
+    cases = re.findall(r'^Ran (\d+) tests? in ', log, re.M)
+    cargo = sum(map(int, re.findall(r'^test result: ok\. (\d+) passed;', log, re.M)))
+    frontends = re.findall(r'^PASS (debug|release): (\d+) cases, (\d+) identical IR, '
+                           r'(\d+) identical codes and positions', log, re.M)
+    proofs = re.findall(r'^.*mismatch: UNSAT \(', log, re.M)
+    controls = re.findall(r'^(?:PASS )?mutant .+: SAT ', log, re.M)
+    boots = re.findall(r'^PASS EL0 (direct|UEFI/ACPI) (A\d) (\w+) (\d+) vCPU: '
+                       r'AID Language IPC OK (\d+), init passed=(\d+), exit=0, done=ok$', log, re.M)
+    lines += ['', '## Проверки', '']
+    if cases:
+        lines.append(f'- Запущено модульных тестов Python — {cases[0]}.')
+    if cargo:
+        lines.append(f'- Пройдено тестов Cargo — {cargo}.')
+    for mode, total, accepted, rejected in frontends:
+        lines.append(f'- Сравнение Rust {mode} с Python на {total} случаях. '
+                     f'Совпало {accepted} результатов IR и {rejected} отказов с координатами.')
+    if proofs:
+        lines.append(f'- Запросов о расхождении с результатом UNSAT — {len(proofs)}. '
+                     f'Обнаружено контрольных ошибок SAT — {len(controls)}.')
+    if boots:
+        lines.extend(['', '## Подтверждённые загрузки EL0', '',
+                      '| Загрузка | Уровень | Гранула | vCPU | Сравнений IPC | Проверок init |',
+                      '|---|---|---|---:|---:|---:|'])
+        lines.extend('| ' + ' | '.join(row) + ' |' for row in boots)
+    if status:
+        steps = re.findall(r'^(?:\$ (.+)|Running tests/ .*?)$', log, re.M)
+        if not steps and 'Checking LLVM library' in log:
+            lines += ['', 'Последний этап — загрузка LLVM.']
+        if steps:
+            stage = steps[-1] or 'модульные тесты Python'
+            lines += ['', f'Последний этап — `{stage}`.']
+    fence = '`' * max(3, 1 + max(map(len, re.findall(r'`+', log)), default=0))
+    lines += ['', '## Вывод', '', 'Пути проекта, клона ядра и временных каталогов сокращены.',
+              '', fence + 'text', log.rstrip(), fence, '']
+    return '\n'.join(lines)
+
+
+def capture(args):
+    """Run the same suite without --report, keeping the console output live."""
+    flags = [f'--{key}' for key in ('portable', 'rust', 'cross', 'qemu', 'uefi') if getattr(args, key)]
+    portable = flags.copy()
+    if args.aid_core:
+        flags += ['--aid-core', str(args.aid_core.resolve())]
+        portable += ['--aid-core', '../aid-core']
+    if args.report.exists() or args.report.is_symlink():
+        raise FileExistsError(args.report)
+    env = metadata(args)
+    start = datetime.now(timezone.utc)
+    clock = time.monotonic()
+    args.report.parent.mkdir(parents=True, exist_ok=True)
+    with args.report.open('x', encoding='utf-8') as file:
+        lines = []
+        cmd = [sys.executable, '-B', '-u', ROOT / 'verify.py', *flags]
+        with subprocess.Popen(cmd, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                              text=True, errors='replace') as proc:
+            try:
+                for line in proc.stdout:
+                    lines.append(line)
+                    print(line, end='', flush=True)
+                status = proc.wait()
+            except KeyboardInterrupt:
+                proc.terminate()
+                status = 130
+                lines.append('Interrupted by user\n')
+        text = normalize(''.join(lines), args.aid_core)
+        file.write(render(text, portable, start, time.monotonic() - clock, status, env))
+    print(f'Report: {args.report}', flush=True)
+    return status
