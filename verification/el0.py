@@ -140,8 +140,18 @@ def run_matrix(core: Path, obj: Path, env: dict, cpus=MATRIX, *, uefi=False, liv
     if not runs:
         raise ValueError('no QEMU configuration selected')
     original = source_stamp(core)
-    instructions = check_elf(obj.read_bytes(), linked=False)
     install_probe(core, obj, live)
+    boot_installed(core, obj, env, runs, live)
+    if source_stamp(core) != original:
+        raise ValueError('unexpected changes outside the test client')
+    print(f'PASS unchanged abi, boot, kernel, tools/aidctl and user/sys: {original}', flush=True)
+
+
+def boot_installed(core: Path, obj: Path, env: dict, runs, live, *, rollover=False):
+    """Boot an already installed probe. Keep results with seeded cursors distinct."""
+    if not runs or (rollover and not live):
+        raise ValueError('missing QEMU profile or rollover client')
+    instructions = check_elf(obj.read_bytes(), linked=False)
     aidctl(core, env, 'build', '--release', '--level', runs[0][0].level.lower())
     package = core / 'target/aid/boot-release.pkg'
     init = extract_init(package.read_bytes())
@@ -170,13 +180,12 @@ def run_matrix(core: Path, obj: Path, env: dict, cpus=MATRIX, *, uefi=False, liv
         passed = check_report(report, smp, profile)
         boot = 'UEFI/ACPI' if profile.acpi else 'direct'
         if live:
-            count, wakes, trace = rings.check_log(report['data']['log'], MARKER)
+            count, wakes, trace = rings.check_log(report['data']['log'], MARKER, rollover=rollover)
             for line in trace:
                 print(line, flush=True)
-            print(f'PASS LIVE {boot} {profile.level} {smp} vCPU: sq={count} cq={count} '
+            kind = 'ROLLOVER' if rollover else 'LIVE'
+            print(f'PASS {kind} {boot} {profile.level} {smp} vCPU: sq={count} cq={count} '
                   f'wake={wakes} rings=0 polls=0 user_leaked=0', flush=True)
-        print(f'PASS EL0 {boot} {profile.level} {profile.granule} {smp} vCPU: '
+        kind = 'SEEDED EL0' if rollover else 'EL0'
+        print(f'PASS {kind} {boot} {profile.level} {profile.granule} {smp} vCPU: '
               f'{MARKER}, init passed={passed}, exit=0, done=ok', flush=True)
-    if source_stamp(core) != original:
-        raise ValueError('unexpected changes outside the test client')
-    print(f'PASS unchanged abi, boot, kernel, tools/aidctl and user/sys: {original}', flush=True)

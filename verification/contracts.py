@@ -168,6 +168,25 @@ def queue(lib, rust):
     flag = translate_tree(parts['need_wakeup'], 'need_wakeup', inputs, 32, snapshot=True)
     compare(lib, 'need_wakeup', flag, spec, inputs, 32)
 
+    # Live CQ consumers use distance after one acquire. Count the two segments
+    # separately on a crossing, using an extra bit for the end of the u32 range.
+    inputs = ('tail', 'head')
+    spec = declarations(inputs, 32) + """
+(define-fun t () (_ BitVec 33) ((_ zero_extend 1) tail))
+(define-fun h () (_ BitVec 33) ((_ zero_extend 1) head))
+(define-fun length () (_ BitVec 33)
+  (ite (bvult t h) (bvadd (bvsub (_ bv4294967296 33) h) t) (bvsub t h)))
+(define-fun expected () (_ BitVec 32) ((_ extract 31 0) length))
+"""
+    raw = functions('memory.aid', rust)['distance']
+    compare(lib, 'distance', translate_tree(raw, 'distance', inputs, 32, snapshot=True),
+            spec, inputs, 32)
+    # Require the broken client to miss a realisable occupancy for an eight-entry SQ.
+    negative(lib, rust, 'memory.aid', 'distance',
+             ('return acquire(tail) -% head;',
+              'let t = acquire(tail); if t < head { return 0; } else { return t -% head; }'),
+             spec + '(assert (bvule length (_ bv16 33)))\n', inputs, 32, snapshot=True)
+
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)

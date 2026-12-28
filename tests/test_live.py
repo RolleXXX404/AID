@@ -8,12 +8,18 @@ from verification.el0 import MARKER, install_probe
 from verification.live import check_client_code, check_log, prepare
 
 
-def trace():
-    return [
-        f'@aid:user name=init text="{MARKER}"',
-        '@aid:user name=init text="AID live SQ/CQ n=1 sq=8 cq=8 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0"',
-        '@aid:user name=init text="AID live SQ/CQ n=8 sq=4125 cq=4125 cancel=2 retain=5 full=2 wake=3 reverse=2 stream=4096"',
-        '@aid:user name=init text="AID live SQ/CQ n=256 sq=518 cq=518 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0"',
+def trace(*, rollover=False):
+    log = [f'@aid:user name=init text="{MARKER}"']
+    for n, count, distance in ((1, 8, 1), (2, 10, 2), (4, 14, 4), (8, 4125, 30),
+                               (16, 38, 16), (32, 70, 32), (64, 134, 64),
+                               (128, 262, 128), (256, 518, 256)):
+        start = 2**32 - distance if rollover else 0
+        end = (start + count) % 2**32
+        detail = ('retain=5 full=2 wake=3 reverse=2 stream=4096' if n == 8
+                  else 'retain=4 full=2 wake=0 reverse=0 stream=0')
+        log.append(f'@aid:user name=init text="AID live SQ/CQ n={n} sq={count} cq={count} '
+                   f'cancel=2 {detail} start={start} end={end}"')
+    return log + [
         '@aid:pools live=1 root_used=0 objs=0 user_leaked=0',
         '@aid:objs channels=0 timers=0 rings=0 sleeps=0 polls=0',
         '@aid:init exit=0',
@@ -24,8 +30,20 @@ def trace():
 class LiveReportTests(unittest.TestCase):
     def test_summary(self):
         count, wakes, evidence = check_log(trace(), MARKER)
-        self.assertEqual((count, wakes), (4651, 3))
-        self.assertEqual(len(evidence), 5)
+        self.assertEqual((count, wakes), (5179, 3))
+        self.assertEqual(len(evidence), 11)
+
+    def test_seeded_and_zero_origin_runs_are_distinct(self):
+        seeded = trace(rollover=True)
+        self.assertEqual(check_log(seeded, MARKER, rollover=True)[:2], (5179, 3))
+        for log, seeded_run in ((seeded, False), (trace(), True)):
+            with self.assertRaisesRegex(ValueError, 'cursor'):
+                check_log(log, MARKER, rollover=seeded_run)
+        for i in range(1, 10):
+            bad = seeded.copy()
+            bad[i] = bad[i].split(' end=')[0] + ' end=0"'
+            with self.subTest(row=i), self.assertRaisesRegex(ValueError, 'cursor'):
+                check_log(bad, MARKER, rollover=True)
 
     def test_each_event_is_required(self):
         log = trace()
@@ -51,12 +69,12 @@ class LiveReportTests(unittest.TestCase):
         for field in ('sq=4125','cq=4125','cancel=2','retain=5','full=2','wake=3',
                       'reverse=2','stream=4096'):
             log = trace()
-            log[2] = log[2].replace(field, field.split('=')[0] + '=0')
+            log[4] = log[4].replace(field, field.split('=')[0] + '=0')
             with self.subTest(field=field), self.assertRaises(ValueError):
                 check_log(log, MARKER)
 
     def test_cleanup_required(self):
-        for index, field in ((4, 'user_leaked'), (4, 'root_used'), (5, 'rings'), (5, 'polls')):
+        for index, field in ((-4, 'user_leaked'), (-4, 'root_used'), (-3, 'rings'), (-3, 'polls')):
             for corrupt in (f'{field}=1', f'{field}=0 {field}=2'):
                 log = trace()
                 log[index] = log[index].replace(f'{field}=0', corrupt)

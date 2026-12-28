@@ -82,34 +82,42 @@ def install(init: Path, live: LiveObjects):
 
 
 STREAM = 4096
+CAPACITIES = (1, 2, 4, 8, 16, 32, 64, 128, 256)
 EVENT = re.compile(
     r'@aid:user name=init text="AID live SQ/CQ n=(\d+) sq=(\d+) cq=(\d+) '
-    r'cancel=(\d+) retain=(\d+) full=(\d+) wake=(\d+) reverse=(\d+) stream=(\d+)"')
+    r'cancel=(\d+) retain=(\d+) full=(\d+) wake=(\d+) reverse=(\d+) stream=(\d+) '
+    r'start=(\d+) end=(\d+)"')
 
 
-def check_log(log, marker):
+def check_log(log, marker, *, rollover=False):
     """Require a complete transaction trace from init and clean kernel counters."""
     if any('AID live FAIL' in line for line in log):
         raise ValueError('EL0 reported a live ring failure')
     events = [(i, line) for i, line in enumerate(log)
               if line.startswith('@aid:user name=init text="AID live SQ/CQ')]
-    if len(events) != 3:
-        raise ValueError('expected three live SQ/CQ events from init')
+    if len(events) != len(CAPACITIES):
+        raise ValueError('expected one live SQ/CQ event for every capacity')
     first = log.index(f'@aid:user name=init text="{marker}"')
     end = log.index('@aid:init exit=0')
     total = num_wake = 0
     trace = []
-    for (pos, line), n in zip(events, (1, 8, 256), strict=True):
+    for (pos, line), n in zip(events, CAPACITIES, strict=True):
         match = EVENT.fullmatch(line)
         if not match or not first < pos < end:
             raise ValueError('invalid live event or order')
-        size, sq, cq, cancel, retain, full, wake, reverse, stream = map(int, match.groups())
+        size, sq, cq, cancel, retain, full, wake, reverse, stream, start, final = map(int, match.groups())
         # Two batches, one blocked signal, one WAIT, two failing operations,
         # one deferred WAIT and one kernel cancellation. At N=8 add two waits,
         # two signal/wait pairs and a stream followed by its aggregate WAIT.
         count = 2 * n + 6 + (STREAM + 7 if n == 8 else 0)
         if (size, sq, cq, cancel, retain, full) != (n, count, count, 2, 4 + int(n == 8), 2):
             raise ValueError(f'wrong live SQ/CQ accounting: {line}')
+        # With a synthetic start, the first direct batch ends at zero.
+        # At N=8 the crossing instead occurs four submissions into the poll stream.
+        distance = 30 if n == 8 else n
+        expected = ((1 << 32) - distance, count - distance) if rollover else (0, count)
+        if (start, final) != expected:
+            raise ValueError(f'wrong initial or final ring cursor: {line}')
         if (reverse, stream) != ((2, STREAM) if n == 8 else (0, 0)):
             raise ValueError('incomplete async or streaming test')
         # A kick is conditional. Its exact count depends on when the poller sleeps.

@@ -206,6 +206,7 @@ impl Client {
                 && self.load(ring::SQ_HEAD) == self.tail
                 && self.load(ring::SQ_TAIL) == self.tail
                 && self.load(ring::CQ_HEAD) == self.head
+                && self.load(ring::CQ_TAIL) == self.head
                 && self.pending()? == 0
                 && self.load(ring::OVERFLOW) == 0,
             "ring not drained",
@@ -226,17 +227,24 @@ impl Client {
         let mut bits = 0u64;
         for batch in 1..=2 {
             for _ in 0..self.n {
-                let bit = 1u64 << ((self.tail + 63) % 64);
+                let bit = 1u64 << (self.tail.wrapping_sub(1) % 64);
                 self.post(notify, bit, 0)?;
                 bits |= bit;
             }
             ensure(self.offer(notify, 1, 0)? == FULL, "SQ overcommit")?;
             self.enter(self.n, 0, self.n, batch * self.n)?;
+            ensure(
+                self.load(ring::SQ_HEAD) == self.tail && self.load(ring::CQ_TAIL) == self.tail,
+                "kernel batch cursors",
+            )?;
         }
         self.post(notify, 1, 0)?;
         bits |= 1;
         self.enter(1, 0, 0, 2 * self.n)?;
-        ensure(self.load(ring::SQ_HEAD) == self.tail - 1, "backpressure")?;
+        ensure(
+            self.load(ring::SQ_HEAD) == self.tail.wrapping_sub(1),
+            "backpressure",
+        )?;
 
         // Challenge each word of the first real CQE. None may recycle the row.
         let words = [tag(self.head), 0, 0, 0];
@@ -352,7 +360,16 @@ impl Client {
         while self.streamed < STREAM {
             // The producer and the kernel can run on different CPUs. Snapshot
             // capacity once per burst, and recheck before each reservation.
-            let batch = self.space()?.min(STREAM - sent);
+            let mut batch = self.space()?.min(STREAM - sent);
+            // Stop at zero on rollover. Let the poller catch up before reusing
+            // any post-rollover ticket and observe all four cursors together.
+            if self.tail != 0 {
+                batch = batch.min(self.tail.wrapping_neg());
+            } else if self.head != 0 {
+                batch = 0;
+            } else {
+                self.empty()?;
+            }
             for _ in 0..batch {
                 self.post(notify, 1u64 << (sent % 64), 0)?;
                 sent += 1;
@@ -431,14 +448,15 @@ fn run_one(n: u32, log: u64, clock: u64, proc_h: u64, ctl: u64, online: u64) -> 
         super::close(mo);
         return Err("ASPACE_MAP");
     }
+    let start = 0u32;
     let handle = new_handle(syscall(sys::RING_CREATE, [mo, u64::from(n), 0, 0]));
     let notify = new_handle(call1(sys::NOTIFY_CREATE, 0));
     let mut client = Client {
         base: base as *mut u8,
         handle,
         n,
-        tail: 0,
-        head: 0,
+        tail: start,
+        head: start,
         cancelled: 0,
         retained: 0,
         full: 0,
@@ -460,7 +478,7 @@ fn run_one(n: u32, log: u64, clock: u64, proc_h: u64, ctl: u64, online: u64) -> 
             client.poll_test(notify, clock, ctl, online)?;
         }
         ensure(
-            client.tail == 2 * n + 6 + if n == 8 { STREAM + 7 } else { 0 },
+            client.tail.wrapping_sub(start) == 2 * n + 6 + if n == 8 { STREAM + 7 } else { 0 },
             "ticket count",
         )?;
         ensure(
@@ -492,15 +510,17 @@ fn run_one(n: u32, log: u64, clock: u64, proc_h: u64, ctl: u64, online: u64) -> 
     let mut g = [0; 20];
     let mut h = [0; 20];
     let mut i = [0; 20];
+    let mut j = [0; 20];
+    let mut k = [0; 20];
     write_parts(
         log,
         &[
             "AID live SQ/CQ n=",
             decimal(n.into(), &mut a),
             " sq=",
-            decimal(client.tail.into(), &mut b),
+            decimal(client.tail.wrapping_sub(start).into(), &mut b),
             " cq=",
-            decimal(client.head.into(), &mut c),
+            decimal(client.head.wrapping_sub(start).into(), &mut c),
             " cancel=",
             decimal(client.cancelled.into(), &mut d),
             " retain=",
@@ -513,6 +533,10 @@ fn run_one(n: u32, log: u64, clock: u64, proc_h: u64, ctl: u64, online: u64) -> 
             decimal(client.reversed.into(), &mut h),
             " stream=",
             decimal(client.streamed.into(), &mut i),
+            " start=",
+            decimal(start.into(), &mut j),
+            " end=",
+            decimal(client.head.into(), &mut k),
         ],
     );
     Ok(())
@@ -526,7 +550,7 @@ pub(super) fn test(
     ctl: u64,
     online: u64,
 ) {
-    for n in [1, 8, 256] {
+    for n in [1, 2, 4, 8, 16, 32, 64, 128, 256] {
         let result = run_one(n, log, clock, proc_h, ctl, online);
         if let Err(why) = result {
             let mut size = [0; 20];
