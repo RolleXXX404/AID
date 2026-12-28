@@ -4,17 +4,7 @@ mod ipc;
 use aid_abi::{ring, sys};
 use std::sync::atomic::{AtomicU32, Ordering};
 
-unsafe extern "C" {
-    fn ring_bytes(entries: u64) -> u64;
-    fn post_signal(
-        row: *mut u64,
-        tail: *mut u32,
-        next: u32,
-        tag: u64,
-        handle: u64,
-        mask: u64,
-    ) -> u32;
-}
+include!(env!("AID_MODULE_DECLS"));
 
 #[repr(align(64))]
 struct Rows([[u64; ring::SQE_WORDS]; 3]);

@@ -8,7 +8,7 @@ import tempfile
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
-from verification.native import compile_examples
+from verification.native import compile_examples, include_headers
 from verification.aid_core import build_object, example_ir
 from verification.wasm import WIRE_SCRIPT
 from aidllvm import emit
@@ -32,13 +32,13 @@ def main():
         with tempfile.TemporaryDirectory(prefix='aid-cross-') as work:
             for opt, case in ((0, 'native'), (2, 'native'), (2, 'control'), (0, 'wire'), (2, 'wire')):
                 if case == 'wire':
-                    objects = [build_object(Path(work), 'wire/msg_info', target, opt)]
+                    objects = [build_object(Path(work), 'wire/msg_info', target, opt, binding='c')]
                     source = HERE / 'wire.c'
                 else:
                     objects = compile_examples(work, target, opt)
                     source = HERE / 'native.c'
                 if case == 'control':
-                    build_object(Path(work), 'ipc', target, opt, mutant=True)
+                    build_object(Path(work), 'ipc', target, opt, mutant=True, binding='c')
                 for obj in objects:
                     closed(obj.read_bytes())
                 binary = Path(work) / 'cases'
@@ -46,7 +46,7 @@ def main():
                     cc, f'--target={target}-linux-gnu', *flags, '-fuse-ld=lld',
                     '-std=c11', '-Wall', '-Wextra', '-Werror', '-DAID_FREESTANDING',
                     '-nostdlib', '-ffreestanding', '-fno-stack-protector', '-fno-pie',
-                    '-static', f'-O{opt}', source, HERE / 'cross.c', *objects,
+                    '-static', f'-O{opt}', *include_headers(objects), source, HERE / 'cross.c', *objects,
                     '-o', binary,
                 ], cwd=work, check=True, timeout=60)
                 closed(binary.read_bytes())

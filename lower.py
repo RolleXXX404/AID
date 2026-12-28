@@ -1,6 +1,7 @@
 """Translate verified Core flow graphs into deterministic textual LLVM IR."""
 from __future__ import annotations
 
+from abi import arguments, extension
 from flow import Branch, Checked, Compute, Finish, Graph, Ref, Stage
 from flowcheck import verify_graph
 from syntax import Procedure
@@ -34,23 +35,16 @@ class Emitter:
         return f'i{value.width} {self.ref(value)}'
 
     def header(self):
-        params = []
+        params = [arg.llvm(self.target) for arg in arguments(self.proc)]
         has_slot = False
         for i, (name, ty) in enumerate(self.proc.params):
             key = f'p{i}'
-            ptr = '%' + key
             if ty.kind == 'int':
-                self.values[key] = ptr
-                ext = ' signext' if self.target == 'riscv64' and ty.width == 32 else ''
-                params.append(f'i{ty.width}{ext} {ptr}')
+                self.values[key] = '%' + key
             else:
-                self.resources[name.s] = (ty, ptr)
-                params.append(f'ptr {ptr}')
-                if ty.kind == 'slot':
-                    has_slot = True
-                    extra = ' signext' if self.target == 'riscv64' else ''
-                    params.extend([f'ptr {ptr}tail', f'i32{extra} {ptr}next'])
-        ext = 'signext ' if self.target == 'riscv64' and self.proc.result == 32 else ''
+                self.resources[name.s] = (ty, '%' + key)
+                has_slot |= ty.kind == 'slot'
+        ext = 'signext ' if extension(self.proc.result, self.target) else ''
         attr = ' "no-builtins"' if has_slot else ''
         result = f'{ext}i{self.proc.result}'
         self.lines.append(f'define {result} @{self.proc.name.s}({", ".join(params)}){attr} {{')

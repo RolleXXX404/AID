@@ -11,6 +11,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(ROOT))
+from abi import interface
 from aidllvm import emit
 from check import compile_source
 
@@ -28,11 +29,17 @@ def compile_examples(work, target, opt):
         raise SystemExit("Missing examples/*.aid")
     objects = []
     for source in inputs:
-        ir = compile_source(source.read_text(encoding="utf-8"), target).ir
+        module = compile_source(source.read_text(encoding="utf-8"), target)
         obj = Path(work) / (source.stem + ".o")
-        obj.write_bytes(emit(ir, target, "obj", opt))
+        obj.write_bytes(emit(module.ir, target, "obj", opt))
+        obj.with_suffix('.h').write_text(interface(module, 'c'), encoding='utf-8')
         objects.append(obj)
     return objects
+
+
+def include_headers(objects):
+    # Keep the independent C prototypes. The compiler must accept both declarations.
+    return [arg for obj in objects for arg in ('-include', obj.with_suffix('.h'))]
 
 
 def main():
@@ -45,7 +52,8 @@ def main():
             objects = compile_examples(work, target, opt)
             binary = Path(work) / "native"
             subprocess.run([cc, "-std=c11", "-Wall", "-Wextra", "-Werror", "-pthread",
-                            f"-O{opt}", HERE / "native.c", *objects, "-o", binary],
+                            f"-O{opt}", *include_headers(objects), HERE / "native.c",
+                            *objects, "-o", binary],
                            cwd=work, check=True, timeout=30)
             print(f"{target} Linux O{opt} ({len(objects)} modules)", flush=True)
             subprocess.run([binary], check=True, cwd=work, timeout=60)

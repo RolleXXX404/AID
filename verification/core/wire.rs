@@ -3,9 +3,7 @@ mod ipc;
 
 use aid_abi::ipc::MsgInfo;
 
-unsafe extern "C" {
-    fn ipc_encode(nr: u64, label: u64, words: u64, caps: u64, extra: u64) -> u64;
-}
+include!(env!("AID_MODULE_DECLS"));
 
 fn reference([nr, label, words, caps, extra]: [u64; 5]) -> Option<u64> {
     let nr = u16::try_from(nr).ok()?;

@@ -13,6 +13,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 sys.path.insert(0, str(ROOT))
 
+from abi import interface
 from aidllvm import emit
 from audit import closed
 from check import compile_source
@@ -52,7 +53,7 @@ def snapshot(repository: Path, work: Path) -> Path:
     return core
 
 
-def example_ir(name: str, target: str, *, mutant: bool = False) -> str:
+def example_module(name: str, target: str, *, mutant: bool = False):
     source = (ROOT / 'examples' / f'{name}.aid').read_text(encoding='utf-8')
     if mutant:
         if name != 'ipc' or source.count('guard caps <= 4') != 1:
@@ -63,15 +64,23 @@ def example_ir(name: str, target: str, *, mutant: bool = False) -> str:
                   for proc, p in module.procs.items()}
     if signatures != CONTRACTS[name]:
         raise ValueError(f'{name}: AID signatures disagree with Rust FFI declarations')
-    return module.ir
+    return module
 
 
-def build_object(work: Path, name: str, target: str, opt: int, *, mutant: bool = False) -> Path:
-    ir = example_ir(name, target, mutant=mutant)
-    data = emit(ir, target, 'obj', opt)
+def example_ir(name: str, target: str, *, mutant: bool = False) -> str:
+    return example_module(name, target, mutant=mutant).ir
+
+
+def build_object(work: Path, name: str, target: str, opt: int, *, mutant: bool = False,
+                 binding: str | None = None) -> Path:
+    module = example_module(name, target, mutant=mutant)
+    data = emit(module.ir, target, 'obj', opt)
     closed(data)
     obj = work / (Path(name).name + '.o')
     obj.write_bytes(data)
+    if binding:
+        suffix = {'c': '.h', 'rust': '.rs'}[binding]
+        obj.with_suffix(suffix).write_text(interface(module, binding), encoding='utf-8')
     return obj
 
 
@@ -90,22 +99,23 @@ def compare_host(core: Path, work: Path):
                    cwd=core, env=env, check=True, timeout=120)
     abi = core / 'target/release/libaid_abi.rlib'
 
-    def link(program, opt, *objects):
+    def link(program, opt, module, *other_objects):
         binary = work / program
+        rust_env = dict(env, AID_MODULE_DECLS=str(module.with_suffix('.rs').resolve()))
         subprocess.run(['rustc', '--edition=2024', HERE / 'core' / (program + '.rs'),
                         '--extern', f'aid_abi={abi}', '-Cpanic=abort', f'-Copt-level={opt}',
-                        *(f'-Clink-arg={obj}' for obj in objects), '-o', binary],
-                       cwd=work, env=env, check=True, timeout=90)
+                        *(f'-Clink-arg={obj}' for obj in (module, *other_objects)), '-o', binary],
+                       cwd=work, env=rust_env, check=True, timeout=90)
         return binary
 
     for opt, mutant in [(0, False), (2, False), (2, True)]:
         print(f'{target} Linux O{opt}' + (' (negative control)' if mutant else ''), flush=True)
         ipc = build_object(work, 'ipc', target, opt, mutant=mutant)
-        ring = build_object(work, 'ring', target, opt)
-        binary = link('host', opt, ipc, ring)
+        ring = build_object(work, 'ring', target, opt, binding='rust')
+        binary = link('host', opt, ring, ipc)
         if not mutant:
             subprocess.run([binary], check=True, cwd=work, timeout=60)
-            wire = build_object(work, 'wire/msg_info', target, opt)
+            wire = build_object(work, 'wire/msg_info', target, opt, binding='rust')
             subprocess.run([link('wire', opt, wire)], check=True, cwd=work, timeout=60)
             continue
         control = subprocess.run([binary], cwd=work, capture_output=True, text=True, timeout=60)

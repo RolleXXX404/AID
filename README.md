@@ -42,6 +42,16 @@ python3 -B aidc.py flow examples/ring.aid --proc post_signal
 
 Команда выводит [типизированный граф](docs/compiler.md) с привязкой к исходнику. В ветви отмены остаются только подготовленные значения. Ветвь публикации требует инициализации всей строки. Второй проход заново проверяет граф перед генерацией LLVM.
 
+## Интерфейс для C и Rust
+
+```bash
+python3 -B aidc.py abi examples/ring.aid
+python3 -B aidc.py abi examples/ring.aid --format c
+python3 -B aidc.py abi examples/ring.aid --format rust
+```
+
+[Описание ABI](docs/abi.md) содержит развёртку `slot`, формат JSON и пример вызова из Rust. Для этих команд достаточно Python.
+
 ## Машинный код
 
 Нужна библиотека LLVM 19.1 с выбранными целями. При необходимости укажите полный путь в переменной окружения `AID_LIBLLVM`. Для проверки внешних символов ELF требуется GNU nm.
