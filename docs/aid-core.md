@@ -4,11 +4,18 @@
 
 ## Подготовка
 
-Для нативной сверки нужен Linux AArch64 или x86‑64, Git, tar, LLVM 19.1, GNU nm, компоновщик C и Rust с Cargo (в репозитории ядра указано минимум 1.88). Задайте путь к клону. При первом запуске его можно получить так, из корня AID Language
+Для нативной сверки нужен Linux AArch64 или x86‑64, Git, tar, LLVM 19.1, GNU nm, компоновщик C и Rust с Cargo (в репозитории ядра указано минимум 1.88). Передайте путь к локальной копии. Для нового пустого каталога можно один раз получить закреплённый коммит до начала испытаний. У такой копии нет настроенного адреса для отправки изменений.
 
 ```bash
-git clone https://github.com/RolleXXX404/aid-core.git ../aid-core
-git -C ../aid-core cat-file -e '029271e23f08f4e0363bcae946bce5f2f9e3bf10^{commit}'
+git init ../aid-core
+git -C ../aid-core fetch --no-tags --depth=1 https://github.com/RolleXXX404/aid-core.git 029271e23f08f4e0363bcae946bce5f2f9e3bf10
+git -C ../aid-core checkout --detach FETCH_HEAD
+```
+
+У существующей локальной копии достаточно проверить наличие коммита. Переключать ветвь не требуется.
+
+```bash
+GIT_NO_LAZY_FETCH=1 git -C ../aid-core cat-file -e '029271e23f08f4e0363bcae946bce5f2f9e3bf10^{commit}'
 ```
 
 Команда ниже последовательно проверяет прототип и совместимость с Rust. Для первого этапа нужны также зависимости [основного прогона](../README.md#проверка-прототипа).

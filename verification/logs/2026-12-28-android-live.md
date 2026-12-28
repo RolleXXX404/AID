@@ -1,0 +1,201 @@
+# Прогон AID Language
+
+**Результат — успех, код 0.**
+
+- Начало 2026-12-28 15:15:16 UTC. Длительность 39.5 с.
+- Исходники `5fbe4148c5b02c45f0df9e61720f052fec2e8794`.
+- Хост Android aarch64.
+
+## Как повторить
+
+```bash
+python3 -B verify.py --portable
+```
+
+## Окружение
+
+| Инструмент | Версия |
+|---|---|
+| Python | 3.14.10 |
+
+## Проверки
+
+- Запущено модульных тестов Python — 151.
+
+## Вывод
+
+Пути проекта, клона ядра и временных каталогов сокращены.
+
+```text
+Android aarch64 Python 3.14.10
+Portable checks: frontend, IR, source model, diagnostics and slot protocols
+
+$ python3 -B aidc.py raw examples/ipc.aid -o <temp>/ipc.ll
+Fresh IR == verification/ipc.ll, sha256: ade7c4cbb6707486960f4abbda80af23f684c684bff134ca395fddc491718f74
+
+Running tests/ (no skips allowed)
+test_acquire_requires_effect (test_core.Negative.test_acquire_requires_effect) ... ok
+test_ambiguous_status (test_core.Negative.test_ambiguous_status) ... ok
+test_bad_index (test_core.Negative.test_bad_index) ... ok
+test_bad_status (test_core.Negative.test_bad_status) ... ok
+test_bool_guard (test_core.Negative.test_bool_guard) ... ok
+test_bool_return (test_core.Negative.test_bool_return) ... ok
+test_branch_leak (test_core.Negative.test_branch_leak) ... ok
+test_call (test_core.Negative.test_call) ... ok
+test_double_terminal (test_core.Negative.test_double_terminal) ... ok
+test_duplicate_fn (test_core.Negative.test_duplicate_fn) ... ok
+test_effect_on_scalar (test_core.Negative.test_effect_on_scalar) ... ok
+test_empty (test_core.Negative.test_empty) ... ok
+test_fake_success (test_core.Negative.test_fake_success) ... ok
+test_false_refinement (test_core.Negative.test_false_refinement) ... ok
+test_hidden_failure (test_core.Negative.test_hidden_failure) ... ok
+test_implicit_destruction (test_core.Negative.test_implicit_destruction) ... ok
+test_integer_as_bool (test_core.Negative.test_integer_as_bool) ... ok
+test_junk_character (test_core.Negative.test_junk_character) ... ok
+test_lost_branch (test_core.Negative.test_lost_branch) ... ok
+test_missing_contract (test_core.Negative.test_missing_contract) ... ok
+test_missing_end (test_core.Negative.test_missing_end) ... ok
+test_missing_field (test_core.Negative.test_missing_field) ... ok
+test_mix_widths (test_core.Negative.test_mix_widths) ... ok
+test_no_read_effect (test_core.Negative.test_no_read_effect) ... ok
+test_off_by_one (test_core.Negative.test_off_by_one) ... ok
+test_out_of_range (test_core.Negative.test_out_of_range) ... ok
+test_overflow (test_core.Negative.test_overflow) ... ok
+test_overflow_constant (test_core.Negative.test_overflow_constant) ... ok
+test_same_effects (test_core.Negative.test_same_effects) ... ok
+test_shadowing (test_core.Negative.test_shadowing) ... ok
+test_shift_const (test_core.Negative.test_shift_const) ... ok
+test_shift_input (test_core.Negative.test_shift_input) ... ok
+test_slot_as_view (test_core.Negative.test_slot_as_view) ... ok
+test_slot_copy (test_core.Negative.test_slot_copy) ... ok
+test_too_wide (test_core.Negative.test_too_wide) ... ok
+test_twice (test_core.Negative.test_twice) ... ok
+test_two_slots (test_core.Negative.test_two_slots) ... ok
+test_underflow (test_core.Negative.test_underflow) ... ok
+test_unknown_effect (test_core.Negative.test_unknown_effect) ... ok
+test_unknown_identifier (test_core.Negative.test_unknown_identifier) ... ok
+test_zero_width (test_core.Negative.test_zero_width) ... ok
+test_acquire (test_core.Positive.test_acquire) ... ok
+test_checked_ops (test_core.Positive.test_checked_ops) ... ok
+test_ipc_edges (test_core.Positive.test_ipc_edges) ... ok
+test_ipc_frozen_ir (test_core.Positive.test_ipc_frozen_ir) ... ok
+test_other_edge (test_core.Positive.test_other_edge) ... ok
+test_precedence_and_wrap (test_core.Positive.test_precedence_and_wrap) ... ok
+test_read (test_core.Positive.test_read) ... ok
+test_reject_bad_model_inputs (test_core.Positive.test_reject_bad_model_inputs) ... ok
+test_ring_bytes (test_core.Positive.test_ring_bytes) ... ok
+test_shift_range (test_core.Positive.test_shift_range) ... ok
+test_stage_and_cancel (test_core.Positive.test_stage_and_cancel) ... ok
+test_status_not_zero (test_core.Positive.test_status_not_zero) ... ok
+test_cancel_after_acquire (test_core.Profiles.test_cancel_after_acquire) ... ok
+test_context (test_core.Profiles.test_context) ... ok
+test_reserved_symbol (test_core.Profiles.test_reserved_symbol) ... ok
+test_wasm_check (test_core.Profiles.test_wasm_check) ... ok
+test_checked_field_bounds (test_wire.WireTests.test_checked_field_bounds) ... ok
+test_contextual_wire (test_wire.WireTests.test_contextual_wire) ... ok
+test_exact_concept_example (test_wire.WireTests.test_exact_concept_example) ... ok
+test_full_width_and_repeated_reserved (test_wire.WireTests.test_full_width_and_repeated_reserved) ... ok
+test_invalid_access_and_pack (test_wire.WireTests.test_invalid_access_and_pack) ... ok
+test_invalid_layouts (test_wire.WireTests.test_invalid_layouts) ... ok
+test_out_of_range_parameters (test_wire.WireTests.test_out_of_range_parameters) ... ok
+test_reference_roundtrip (test_wire.WireTests.test_reference_roundtrip) ... ok
+test_reserved_zeroes_refine_bound (test_wire.WireTests.test_reserved_zeroes_refine_bound) ... ok
+test_source_order_and_reserved_bits (test_wire.WireTests.test_source_order_and_reserved_bits) ... ok
+test_all_capacities_and_wrap (test_queue.QueueTests.test_all_capacities_and_wrap) ... ok
+test_completion_publication_order (test_queue.QueueTests.test_completion_publication_order) ... ok
+test_distance_is_not_an_unbounded_reservation (test_queue.QueueTests.test_distance_is_not_an_unbounded_reservation) ... ok
+test_invalid_capacity_never_reads_head (test_queue.QueueTests.test_invalid_capacity_never_reads_head) ... ok
+test_removed_completion_field (test_queue.QueueTests.test_removed_completion_field) ... ok
+test_wakeup_only_observes_low_bit (test_queue.QueueTests.test_wakeup_only_observes_low_bit) ... ok
+test_negative_controls (test_queue.WakeupOrderTests.test_negative_controls) ... ok
+test_ordered (test_queue.WakeupOrderTests.test_ordered) ... ok
+test_cancel_code (test_flow.FlowTests.test_cancel_code) ... ok
+test_check_does_not_render_ir (test_flow.FlowTests.test_check_does_not_render_ir) ... ok
+test_checked_value_not_on_failure_edge (test_flow.FlowTests.test_checked_value_not_on_failure_edge) ... ok
+test_cycle_or_join (test_flow.FlowTests.test_cycle_or_join) ... ok
+test_index_guard_recomputed (test_flow.FlowTests.test_index_guard_recomputed) ... ok
+test_live_slot_return (test_flow.FlowTests.test_live_slot_return) ... ok
+test_lost_field (test_flow.FlowTests.test_lost_field) ... ok
+test_missing_effect_and_wasm (test_flow.FlowTests.test_missing_effect_and_wasm) ... ok
+test_no_definition_twice (test_flow.FlowTests.test_no_definition_twice) ... ok
+test_orphan_or_duplicate_block (test_flow.FlowTests.test_orphan_or_duplicate_block) ... ok
+test_pack_width_and_overlap (test_flow.FlowTests.test_pack_width_and_overlap) ... ok
+test_publish_code (test_flow.FlowTests.test_publish_code) ... ok
+test_repeated_field (test_flow.FlowTests.test_repeated_field) ... ok
+test_reverify_before_lowering (test_flow.FlowTests.test_reverify_before_lowering) ... ok
+test_shift_range_recomputed (test_flow.FlowTests.test_shift_range_recomputed) ... ok
+test_unproven_arithmetic_after_swapped_edges (test_flow.FlowTests.test_unproven_arithmetic_after_swapped_edges) ... ok
+test_branch_local_scalar_cannot_escape_through_rewritten_graph (test_joins.GraphJoinTests.test_branch_local_scalar_cannot_escape_through_rewritten_graph) ... ok
+test_field_masks_and_jumps_recomputed (test_joins.GraphJoinTests.test_field_masks_and_jumps_recomputed) ... ok
+test_malformed_phi (test_joins.GraphJoinTests.test_malformed_phi) ... ok
+test_missing_repeated_or_misplaced_phi (test_joins.GraphJoinTests.test_missing_repeated_or_misplaced_phi) ... ok
+test_shift_range_not_taken_from_one_arm (test_joins.GraphJoinTests.test_shift_range_not_taken_from_one_arm) ... ok
+test_both_terminal_reject_following_code (test_joins.JoinTests.test_both_terminal_reject_following_code) ... ok
+test_branch_local_names_expire (test_joins.JoinTests.test_branch_local_names_expire) ... ok
+test_checked_success_has_its_own_predecessor (test_joins.JoinTests.test_checked_success_has_its_own_predecessor) ... ok
+test_diamond_and_release (test_joins.JoinTests.test_diamond_and_release) ... ok
+test_duplicate_after_join_and_incomplete_publish (test_joins.JoinTests.test_duplicate_after_join_and_incomplete_publish) ... ok
+test_early_publish_and_cancel_do_not_rejoin (test_joins.JoinTests.test_early_publish_and_cancel_do_not_rejoin) ... ok
+test_nested_diamonds_keep_lexical_state (test_joins.JoinTests.test_nested_diamonds_keep_lexical_state) ... ok
+test_no_guard_or_checked_failure_fallthrough (test_joins.JoinTests.test_no_guard_or_checked_failure_fallthrough) ... ok
+test_notify_example (test_joins.JoinTests.test_notify_example) ... ok
+test_ranges_join_by_hull_and_keep_the_only_live_edge (test_joins.JoinTests.test_ranges_join_by_hull_and_keep_the_only_live_edge) ... ok
+test_sequential_joins_do_not_duplicate_reads_or_lose_fields (test_joins.JoinTests.test_sequential_joins_do_not_duplicate_reads_or_lose_fields) ... ok
+test_slot_identity_and_mask_must_agree_even_before_cancel (test_joins.JoinTests.test_slot_identity_and_mask_must_agree_even_before_cancel) ... ok
+test_abi (test_receipt.ReceiptTests.test_abi) ... ok
+test_contextual_identifiers (test_receipt.ReceiptTests.test_contextual_identifiers) ... ok
+test_exact_cqe_or_retain_without_advancing (test_receipt.ReceiptTests.test_exact_cqe_or_retain_without_advancing) ... ok
+test_graph_rechecks_receipt_independently (test_receipt.ReceiptTests.test_graph_rechecks_receipt_independently) ... ok
+test_index_must_name_one_word_to_count (test_receipt.ReceiptTests.test_index_must_name_one_word_to_count) ... ok
+test_intersection_on_live_edges (test_receipt.ReceiptTests.test_intersection_on_live_edges) ... ok
+test_linear_exits_and_permissions (test_receipt.ReceiptTests.test_linear_exits_and_permissions) ... ok
+test_model_rejects_bad_snapshots (test_receipt.ReceiptTests.test_model_rejects_bad_snapshots) ... ok
+test_retained_arm_excluded_from_required_reads (test_receipt.ReceiptTests.test_retained_arm_excluded_from_required_reads) ... ok
+test_difference_and_borrow_are_separate_sorts (test_proof.ProofTranslation.test_difference_and_borrow_are_separate_sorts) ... ok
+test_no_access_to_sibling_definitions (test_proof.ProofTranslation.test_no_access_to_sibling_definitions) ... ok
+test_no_silent_assumption_about_other_widths (test_proof.ProofTranslation.test_no_silent_assumption_about_other_widths) ... ok
+test_packing_requires_constant_in_range_shifts (test_proof.ProofTranslation.test_packing_requires_constant_in_range_shifts) ... ok
+test_pointer_is_only_a_load_source (test_proof.ProofTranslation.test_pointer_is_only_a_load_source) ... ok
+test_strict_decoder (test_proof.ProofTranslation.test_strict_decoder) ... ok
+test_cli_json_does_not_load_llvm (test_abi.AbiTests.test_cli_json_does_not_load_llvm) ... ok
+test_contract_retains_full_u64 (test_abi.AbiTests.test_contract_retains_full_u64) ... ok
+test_expanded_slot_in_middle (test_abi.AbiTests.test_expanded_slot_in_middle) ... ok
+test_other_native_profiles (test_abi.AbiTests.test_other_native_profiles) ... ok
+test_pointer_qualifiers (test_abi.AbiTests.test_pointer_qualifiers) ... ok
+test_reject_c_conflict (test_abi.AbiTests.test_reject_c_conflict) ... ok
+test_rust_alias_keeps_link_name (test_abi.AbiTests.test_rust_alias_keeps_link_name) ... ok
+test_wire_ranges_and_wasm_pointer (test_abi.AbiTests.test_wire_ranges_and_wasm_pointer) ... ok
+test_zero_arguments (test_abi.AbiTests.test_zero_arguments) ... ok
+test_flow_filter (test_cli.CliTests.test_flow_filter) ... ok
+test_json_is_for_errors (test_cli.CliTests.test_json_is_for_errors) ... ok
+test_no_output_clobber_on_error (test_cli.CliTests.test_no_output_clobber_on_error) ... ok
+test_reject_source_alias (test_cli.CliTests.test_reject_source_alias) ... ok
+test_already_staged (test_cli.DiagnosticTests.test_already_staged) ... ok
+test_false_branch_and_reversed_comparison (test_cli.DiagnosticTests.test_false_branch_and_reversed_comparison) ... ok
+test_incomplete_block_after_let_points_to_opening_statement (test_cli.DiagnosticTests.test_incomplete_block_after_let_points_to_opening_statement) ... ok
+test_missing_token_at_eof (test_cli.DiagnosticTests.test_missing_token_at_eof) ... ok
+test_overflow_path (test_cli.DiagnosticTests.test_overflow_path) ... ok
+test_path_does_not_include_sibling (test_cli.DiagnosticTests.test_path_does_not_include_sibling) ... ok
+test_text_source_and_caret (test_cli.DiagnosticTests.test_text_source_and_caret) ... ok
+test_wrapping_loses_bound (test_cli.DiagnosticTests.test_wrapping_loses_bound) ... ok
+test_capture_handles_failure_and_preserves_old_file (test_report.ReportTests.test_capture_handles_failure_and_preserves_old_file) ... ok
+test_failure_after_ir (test_report.ReportTests.test_failure_after_ir) ... ok
+test_known_paths_are_shortened (test_report.ReportTests.test_known_paths_are_shortened) ... ok
+test_live_totals_come_from_clean_guest_checks (test_report.ReportTests.test_live_totals_come_from_clean_guest_checks) ... ok
+test_missing_git_does_not_assume_an_unversioned_directory (test_report.ReportTests.test_missing_git_does_not_assume_an_unversioned_directory) ... ok
+test_summary_is_based_on_recorded_events (test_report.ReportTests.test_summary_is_based_on_recorded_events) ... ok
+test_untrusted_output_stays_in_code_block (test_report.ReportTests.test_untrusted_output_stays_in_code_block) ... ok
+
+----------------------------------------------------------------------
+Ran 151 tests in 5.325s
+
+OK
+
+$ python3 -B verification/protocol.py
+PASS bounded slot language: 8190 traces, 22 accepted (6 publish, 16 cancel), 8168 rejected
+PASS branching slots: 25725 programs, 225 accepted, 25500 rejected, 450 paths executed
+PASS CFG joins: 27783 programs, 329 accepted, 27454 rejected, 658 paths executed, 26 phi values
+PASS receipt joins: 11664 programs, 2951 accepted, 8713 rejected, 5902 paths executed
+
+PASS: portable checks
+```
