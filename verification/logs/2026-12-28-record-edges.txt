@@ -1,0 +1,21 @@
+UTC 2026-12-28T18:54:15Z
+AID Language bb5b1ba63b43c01b755609759d9efa6cc7e0ba4e, clean local clone
+$ python3 -B verification/record_edges.py --rust --cross
+PASS host aarch64 u32 first: 66 clauses, O0..O3, 64 calls, 512 bytes each
+PASS host aarch64 u64 first: 66 clauses, O0..O3, 64 calls, 512 bytes each
+PASS QEMU aarch64 u32 first: 66 clauses, O0..O3, 64 calls, 512 bytes each
+PASS QEMU aarch64 u64 first: 66 clauses, O0..O3, 64 calls, 512 bytes each
+PASS QEMU riscv64 u32 first: 66 clauses, O0..O3, 64 calls, 512 bytes each
+PASS QEMU riscv64 u64 first: 66 clauses, O0..O3, 64 calls, 512 bytes each
+PASS QEMU x86_64 u32 first: 66 clauses, O0..O3, 64 calls, 512 bytes each
+PASS QEMU x86_64 u64 first: 66 clauses, O0..O3, 64 calls, 512 bytes each
+$ python3 -B verification/reproducible.py
+PASS aarch64 O0: 12 identical files in both builds
+PASS aarch64 O2: 12 identical files in both builds
+PASS riscv64 O0: 12 identical files in both builds
+PASS riscv64 O2: 12 identical files in both builds
+PASS x86_64 O0: 12 identical files in both builds
+PASS x86_64 O2: 12 identical files in both builds
+PASS wasm32 O0: 9 identical files in both builds
+PASS wasm32 O2: 9 identical files in both builds
+UTC 2026-12-28T18:54:54Z, exit 0
