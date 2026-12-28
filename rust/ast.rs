@@ -122,6 +122,7 @@ pub enum Expr<'s> {
     Not(Id),
     Name,
     Acquire(Token<'s>),
+    History(Token<'s>, Option<Id>),
     Index(Id),
     Bits {
         base: Id,

@@ -122,11 +122,28 @@ def check_guides():
         )
     require(poll in (ROOT / 'examples/systems/retry.aid').read_text(encoding='ascii'), 'retry guide drift')
     retry = compile_source(poll)
-    for ready,expected in [([1],0),([0,0,0,1],0),([0,0,0,0],1)]:
-        answer=run(retry,'try_offer',[dict(row=[9],tail=41,next=42),dict(reads=ready),7])
-        require(answer['result']==expected and answer['slots']['q']['tail']==42-expected,'retry mismatch')
-        require(sum(x[0]=='acquire' for x in answer['events'])==len(ready),'unexpected retry read count')
+    for ready, expected in [([1], 0), ([0, 0, 0, 1], 0), ([0, 0, 0, 0], 1)]:
+        answer = run(retry, 'try_offer', [dict(row=[9], tail=41, next=42), dict(reads=ready), 7])
+        require(
+            answer['result'] == expected and answer['slots']['q']['tail'] == 42 - expected, 'retry mismatch'
+        )
+        require(
+            sum(x[0] == 'acquire' for x in answer['events']) == len(ready), 'unexpected retry read count'
+        )
     print('PASS do-when-exhausted guide: first, last and exhausted traces')
+    (strengthened,) = snippets('observations.md', 'aid')
+    require(compile_source(strengthened).ir == observed.ir, 'sample contract changed its IR')
+    (expected,) = snippets('observations.md', 'json')
+    try:
+        compile_source(poll.replace('when current == 0', 'when current != 0'))
+    except AidError as ex:
+        require(
+            ex.code == 'E72' and all(ex.counterexample[k] == v for k, v in json.loads(expected).items()),
+            'incorrect history counterexample in guide',
+        )
+    else:
+        raise ValueError('inverted retry accepted')
+    print('PASS history guide: unchanged sample IR and inverted ready=[0] witness')
     wire, pair = snippets('wire.md', 'aid')
     require(wire in (ROOT / 'examples/wire/msg_info.aid').read_text(encoding='utf-8'),
             'wire schema drift')

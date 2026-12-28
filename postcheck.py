@@ -122,6 +122,10 @@ def render_clause(expr, proc, substitutions=None):
             return f'{n.t.s}[{show(args[0])}]'
         if op == 'outcome':
             return f'{n.t.s}({args[0].s})'
+        if op == 'reads':
+            return f'reads({args[0].s})'
+        if op == 'observed':
+            return f'observed({args[0].s}, {show(args[1])})'
         if op=='old':
             return f'old({show(args[0])})'
         if op in ('is','!is'):
@@ -154,6 +158,14 @@ class Value:
     width: int
     domain: Domain | None = None
     valid: str = 'true'
+
+
+@dataclass(frozen=True)
+class Acquisition:
+    signal: str
+    symbol: str
+    active: str
+    before: str
 
 
 @dataclass(frozen=True)
@@ -201,7 +213,10 @@ class Obligations:
             self.lines.append('; aid: scalar joins')
         self.inputs = {}
         self.exits = []
-        self.reads = 0
+        self.reads: list[Acquisition] = []
+        self.cursors = {}
+        self.call_reads = {}
+        self.selections = {}
         self.counter = 0
         self.cache = {}
         for name, (i, ty) in self.params.items():
@@ -251,6 +266,7 @@ class Obligations:
         # is the only knowledge available at this call, even if LLVM inlines it.
         fn = self.functions[inst.resource]
         self.call_count += 1
+        self.call_reads[self.call_count] = len(self.reads)
         result = self.input(f'c{self.call_count}', inst.result, f'{fn.name.s}()#{self.call_count}')
         self.bindings = {
             n.s: Value(self.ref(x), ty.width, ty.domain)
@@ -318,12 +334,90 @@ class Obligations:
     def ref(r):
         return r.key if type(r.key) is str else word(r.key, r.width)
 
-    def compute(self, inst,fields):
+    def acquire(self, inst, on):
+        """Append one guarded site in forward CFG order, with a signal-local rank."""
+        name = inst.resource
+        width = inst.result.width
+        number = len(self.reads) + 1
+        if number >= 1 << 32:
+            inst.token.fail('E74', 'acquire history exceeds its static bound')
+        symbol = self.input(f'a{number}', self.params[name][1], f'acquire({name})#{number}')
+        active = f'live{number}'
+        self.flag(active, on)
+        before, _ = self.cursors.get(name, (word(0, width), None))
+        after = self.share(f'(bvadd {before} {word(1, width)})', width)
+        self.cursors[name] = after, symbol
+        self.reads.append(Acquisition(name, symbol, active, before))
+        return symbol
+
+    def merge_cursors(self, edges):
+        """A counter and last value per signal, joined by actual predecessor."""
+        if len(edges) == 1:
+            return edges[0][1].copy()
+        joined = {}
+        for name in sorted(set().union(*(row.keys() for _, row in edges))):
+            w = self.params[name][1].width
+            zero = word(0, w)
+            terms = []
+            for position in (0, 1):
+                choices = [(on, row.get(name, (zero, zero))[position]) for on, row in edges]
+                first = choices[0][1]
+                terms.append(
+                    first if all(v == first for _, v in choices) else self.share(choose(choices, zero), w)
+                )
+            joined[name] = tuple(terms)
+        return joined
+
+    def history(self, expr):
+        signal, *subscript = expr.args
+        name = signal.s
+        if self.bindings is not None or name not in self.params or self.params[name][1].kind != 'signal':
+            signal.fail('E70', f'{expr.op} requires a signal parameter')
+        width = self.params[name][1].width
+        count, last = self.cursors.get(name, (word(0, width), word(0, width)))
+        if not subscript:
+            return Value(count, width)
+        index = self.expression(subscript[0])
+        if index.domain or index.width not in (32, 64):
+            subscript[0].t.fail('E71', 'observed index requires an unsigned integer')
+
+        # Compare indices in the wider word. Never truncate a large u64
+        # subscript into an apparently valid u32 position.
+        def wide(value, bits):
+            if bits < max(width, index.width):
+                return f'((_ zero_extend 32) {value})'
+            return value
+
+        pos = wide(index.term, index.width)
+        valid = both(index.valid, f'(bvult {pos} {wide(count, width)})')
+        # A direct last-position lookup uses the same predecessor selector
+        # as the count. Its subtraction and bounds still have to be defined.
+        sub = subscript[0]
+        if (
+            sub.op == '-'
+            and sub.args[0].op == 'reads'
+            and sub.args[0].args[0].s == name
+            and sub.args[1].op == 'lit'
+            and sub.args[1].args[0] == 1
+        ):
+            return Value(last, width, valid=valid)
+        key = name, pos
+        if key not in self.selections:
+            term = word(0, width)
+            for site in self.reads:
+                if site.signal != name:
+                    continue
+                at = both(f'(= {site.active} #x00000001)', f'(= {pos} {wide(site.before, width)})')
+                term = self.share(f'(ite {at} {site.symbol} {term})', width)
+            self.selections[key] = term
+        return Value(self.selections[key], width, valid=valid)
+
+    def compute(self, inst, fields, on):
         op, name = inst.op, inst.resource
         values = [self.ref(a) for a in inst.args]
         w = inst.result.width
-        if op in ('both','either'):
-            keyword='and' if op=='both' else 'or'
+        if op in ('both', 'either'):
+            keyword = 'and' if op == 'both' else 'or'
             return f'({keyword} {values[0]} {values[1]})'
         if op in ('is','!is'):
             typed=membership(inst.tested,values[0])
@@ -331,8 +425,7 @@ class Obligations:
         if op in ('bind', 'code', 'raw','limit','wrap','unbox'):
             return values[0]
         if op == 'acquire':
-            self.reads += 1
-            return self.input(f'a{self.reads}', self.params[name][1], f'acquire({name})#{self.reads}')
+            return self.acquire(inst, on)
         if op in ('index', 'member'):
             (index,) = inst.args
             def read(i):
@@ -358,10 +451,13 @@ class Obligations:
 
     def lower(self, graph):
         pending = {'entry': [(None, 'true', {})]}
+        cursors = {None: {}}
+        finished = []
         for block in graph.blocks:
             incoming = pending.pop(block.label)
             on = self.define('reach_' + block.label, 1, any_of(p for _, p, _ in incoming))
             guards = {pred: edge for pred, edge, _ in incoming}
+            self.cursors = self.merge_cursors([(edge, cursors[pred]) for pred, edge, _ in incoming])
             fields = incoming[0][2].copy()
             if len(incoming)>1:
                 keys=set().union(*(row.keys() for _,_,row in incoming))
@@ -374,7 +470,7 @@ class Obligations:
                         fields[name,i]=self.share(choose(choices,word(0,w)),w)
             for inst in block.instructions:
                 if isinstance(inst, Compute):
-                    term = self.call(inst, on,fields) if inst.op == 'call' else self.compute(inst,fields)
+                    term = self.call(inst, on, fields) if inst.op == 'call' else self.compute(inst, fields, on)
                     self.define(inst.result.key, inst.result.width, term)
                 elif isinstance(inst,Store):
                     fields[inst.resource,inst.index]=self.ref(inst.value)
@@ -389,8 +485,10 @@ class Obligations:
                         inst.result.key, inst.result.width, choose(options, word(0, inst.result.width))
                     )
             end = block.end
+            cursors[block.label] = self.cursors
             if isinstance(end, Finish):
                 self.exits.append((on, end, fields))
+                finished.append((on, self.cursors))
                 continue
             if isinstance(end, Jump):
                 edges = [(end.target, on)]
@@ -408,6 +506,7 @@ class Obligations:
                 edges = [(yes, both(on, condition)), (no, both(on, f'(not {condition})'))]
             for label, guard in edges:
                 pending.setdefault(label, []).append((block.label, guard, fields))
+        self.cursors = self.merge_cursors(finished)
 
     def outcome(self, op, name):
         key = (op, name)
@@ -505,6 +604,8 @@ class Obligations:
             return Value(x.term, x.width, valid=x.valid)
         if op == 'acquire':
             t.fail('E70', 'postconditions cannot perform acquire')
+        if op in ('reads', 'observed'):
+            return self.history(expr)
         if op == 'outcome':
             name = args[0].s
             action = OUTCOMES[t.s]
@@ -574,6 +675,46 @@ class Obligations:
         # A newly assembled query is not itself evidence of a proof.
         return self.check().summary()
 
+    def shorten(self, at, program, names, index, values, limit):
+        """After a rejection only, find a shorter witness of the same failure."""
+        keys = [site.active for site in self.reads[:limit]]
+
+        def length(model):
+            if any(model[site.active] not in (0, 1) for site in self.reads):
+                at.fail('E74', 'invalid acquisition reachability flag')
+            return sum(model[key] for key in keys)
+
+        low, high = 0, length(values)
+        if high <= 1:
+            return values
+        weight = f'(bvadd {" ".join(keys)})'
+        cause = values[f'd{index}']
+        fixed = program + f'(assert (= d{index} {word(cause, 32)}))\n'
+        while low < high:
+            bound = (low + high) // 2
+            query = fixed + f'(assert (bvule {weight} {word(bound, 32)}))\n'
+            try:
+                shorter = solver_bridge.solve(query, index + 1, names)
+            except solver_bridge.SolverError:
+                # The original SAT witness is sufficient to reject the source.
+                break
+            if shorter is None:
+                low = bound + 1
+                continue
+            failed, candidate = shorter
+            if (
+                failed != index
+                or candidate.keys() != set(names)
+                or candidate['coverage'] != 1
+                or not 0 <= candidate['site'] < len(self.exits)
+                or candidate[f'd{index}'] != cause
+                or not low <= length(candidate) <= bound
+            ):
+                at.fail('E74', 'inconsistent shorter counterexample')
+            values = candidate
+            high = length(candidate)
+        return values
+
     def check(self) -> VerifiedPostconditions:
         count = self.count
         at = (
@@ -586,6 +727,7 @@ class Obligations:
         program = self.program()
         names = [
             *self.inputs,
+            *(site.active for site in self.reads),
             *self.argument_keys,
             'ret',
             'site',
@@ -617,11 +759,30 @@ class Obligations:
             at.fail('E74', 'invalid counterexample')
         if values['coverage'] != 1:
             at.fail('E74', 'expected exactly one reachable exit per input')
+        limit = len(self.reads)
+        if index < len(self.calls):
+            limit = self.call_reads[self.calls[index][4][0]]
+        values = self.shorten(at, program, names, index, values, limit)
         _, end, _ = self.exits[values['site']]
-        example = {label: str(values[key]) for key, label in self.inputs.items() if not key.startswith('c')}
+        example = {
+            label: str(values[key]) for key, label in self.inputs.items() if not key.startswith(('c', 'a'))
+        }
+        observations = {name: [] for name, (_, ty) in self.params.items() if ty.kind == 'signal'}
+        order = []
+        for site in self.reads[:limit]:
+            if values[site.active]:
+                value = str(values[site.symbol])
+                observations[site.signal].append(value)
+                order.append(site.signal)
+                example[f'acquire({site.signal})#{len(order)}'] = value
+        history = dict(observations=observations, acquire_order=order) if observations else {}
         result = values['ret']
         name = (self.proc.returns.label(result) if self.proc.returns else None) or str(result)
         note = 'counterexample: ' + (', '.join(f'{k}={v}' for k, v in example.items()) or 'no inputs')
+        if observations:
+            note += '\nobservations: ' + ', '.join(
+                f'{name}=[{", ".join(words)}]' for name, words in observations.items()
+            )
         cause = 'false' if values[f'd{index}'] else 'undefined'
         if index < len(self.calls):
             token, callee, clause, number, (call_id, _) = self.calls[index]
@@ -645,6 +806,7 @@ class Obligations:
                 arguments=arguments,
                 callee=callee.name.s,
                 requirement_line=clause.t.line,
+                **history,
             )
             raise error
         else:
@@ -665,6 +827,7 @@ class Obligations:
             result=str(result),
             exit_line=end.token.line,
             actions=[dict(action=op, resource=r) for op, r in end.decisions()],
+            **history,
         )
         if self.call_count:
             error.counterexample['modular'] = True

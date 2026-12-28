@@ -970,6 +970,17 @@ class Parser:
                 if self.in_pre:
                     name.fail('E75','result is unavailable before the call')
                 n = Node(name, 'result')
+            elif self.in_post and name.s in ('reads', 'observed') and self.cur.s == '(':
+                if self.in_pre:
+                    name.fail('E75', 'acquire history is unavailable before the call')
+                self.take('(')
+                signal = self.name()
+                args = (signal,)
+                if name.s == 'observed':
+                    self.take(',')
+                    args += (self.expr(),)
+                self.take(')')
+                n = Node(name, name.s, args)
             elif self.in_post and name.s in OUTCOMES and self.cur.s == '(':
                 self.take()
                 n = Node(name, 'outcome', (self.name(),))

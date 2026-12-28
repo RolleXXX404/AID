@@ -234,6 +234,7 @@ impl<'s> Writer<'_, 's> {
         match &node.kind {
             Expr::Reference(_) => unreachable!("reference outside call"),
             Expr::Old(_) => unreachable!("old in executable code"),
+            Expr::History(..) => unreachable!("acquire history in executable code"),
             Expr::Choice(binding, tree) => {
                 let mut local = state.clone();
                 if let Some(b) = binding {

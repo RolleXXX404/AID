@@ -340,6 +340,11 @@ impl<'s> Index<'s> {
             }
             if i < item.definition
                 || prev == "."
+                || (!code
+                    && i > item.definition
+                    && matches!(item.kind, "fn" | "proc")
+                    && matches!(word, "reads" | "observed")
+                    && next == "(")
                 || (matches!(item.kind, "record" | "struct" | "wire" | "value") && next == ":")
                 || (matches!(item.kind, "enum" | "error") && next == "=")
                 || (matches!(prev, "(" | ",") && next == "=")

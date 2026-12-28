@@ -6,13 +6,32 @@ use crate::{MAX_DEPTH, Result, solver};
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
+#[derive(Clone)]
+struct Cursor {
+    count: String,
+    last: String,
+}
+
 #[derive(Clone, Default)]
 struct State<'s> {
+    cursors: BTreeMap<&'s str, Cursor>,
     memory: BTreeMap<(&'s str, u64), String>,
     mutable: BTreeMap<&'s str, u8>,
     on: String,
     names: BTreeMap<&'s str, String>,
     staged: BTreeMap<(&'s str, u64), String>,
+}
+
+impl State<'_> {
+    fn continue_from(&mut self, inner: Self) {
+        self.on = inner.on;
+        self.memory = inner.memory;
+        self.staged = inner.staged;
+        self.cursors = inner.cursors;
+        for key in self.mutable.keys() {
+            self.names.insert(key, inner.names[key].clone());
+        }
+    }
 }
 
 struct Exit<'s> {
@@ -55,6 +74,7 @@ struct Call<'s> {
     path: String,
     actual: Vec<Argument>,
     result: String,
+    reads: usize,
 }
 
 struct Requirement<'s> {
@@ -62,6 +82,14 @@ struct Requirement<'s> {
     at: Token<'s>,
     declaration: Token<'s>,
     number: usize,
+    reads: usize,
+}
+
+struct Acquisition<'s> {
+    signal: &'s str,
+    symbol: String,
+    active: String,
+    after: String,
 }
 
 struct Proof<'a, 's> {
@@ -77,7 +105,9 @@ struct Proof<'a, 's> {
     input: BTreeMap<String, String>,
     exits: Vec<Exit<'s>>,
     serial: usize,
-    reads: usize,
+    reads: Vec<Acquisition<'s>>,
+    cursors: BTreeMap<&'s str, Cursor>,
+    selections: BTreeMap<(&'s str, String), String>,
     smt: String,
 }
 
@@ -159,6 +189,107 @@ fn membership(d: &Domain<'_>, term: &str) -> String {
 }
 
 impl<'a, 's> Proof<'a, 's> {
+    fn acquire(&mut self, state: &mut State<'s>, name: &'s str, width: u8) -> String {
+        let n = self.reads.len() + 1;
+        let symbol = self.variable(
+            format!("a{n}"),
+            plain(width),
+            format!("acquire({name})#{n}"),
+        );
+        let active = format!("live{n}");
+        writeln!(
+            self.smt,
+            "(define-fun {active} () (_ BitVec 32) (ite {} #x00000001 #x00000000))",
+            state.on
+        )
+        .unwrap();
+        let cursor = state.cursors.get_mut(name).expect("checked signal");
+        let after = self.define(width, format!("(bvadd {} {})", cursor.count, bv(1, width)));
+        cursor.count.clone_from(&after);
+        cursor.last.clone_from(&symbol);
+        self.reads.push(Acquisition {
+            signal: name,
+            symbol: symbol.clone(),
+            active,
+            after,
+        });
+        symbol
+    }
+
+    fn history(&mut self, signal: Token<'s>, index: Option<Id>, depth: usize) -> Result<Symbol> {
+        let name = signal.text;
+        let &(_, ty) = self
+            .params
+            .get(name)
+            .filter(|(_, ty)| self.bindings.is_empty() && ty.kind == Kind::Signal)
+            .ok_or_else(|| {
+                signal.error("E70", "expected a signal parameter for acquire history")
+            })?;
+        let w = ty.width;
+        let count = self.cursors[name].count.clone();
+        let Some(id) = index else {
+            return Ok(Symbol::new(count, plain(w)));
+        };
+        let pos = self.contract(id, None, depth)?;
+        if pos.ty.domain.is_some() || !matches!(pos.ty.width, 32 | 64) {
+            return Err(self.program.exprs[id]
+                .at
+                .error("E71", "observed index requires an unsigned integer"));
+        }
+        let width = w.max(pos.ty.width);
+        let widen = |v: &str, bits: u8| {
+            if width == bits {
+                v.to_owned()
+            } else {
+                format!("((_ zero_extend 32) {v})")
+            }
+        };
+        let i = widen(&pos.raw, pos.ty.width);
+        let defined = format!("(and {} (bvult {i} {}))", pos.defined, widen(&count, w));
+        let sub = &self.program.exprs[id];
+        if sub.at.text == "-"
+            && let Expr::Binary(x, y) = sub.kind
+            && matches!(self.program.exprs[x].kind, Expr::History(s, None) if s.text == name)
+            && matches!(self.program.exprs[y].kind, Expr::Literal(1))
+        {
+            // The final cursor also keeps the last value on this path. The
+            // original definedness and bounds requirements still apply.
+            return Ok(Symbol {
+                raw: self.cursors[name].last.clone(),
+                ty: plain(w),
+                defined,
+            });
+        }
+        let key = (name, i.clone());
+        let raw = if let Some(selected) = self.selections.get(&key) {
+            selected.clone()
+        } else {
+            // Each executed site's *inclusive* rank is one plus the
+            // zero-based index. Inactive sites never supply a value.
+            let rank = self.define(width, format!("(bvadd {i} {})", bv(1, width)));
+            let mut selected = bv(0, w);
+            for n in (0..self.reads.len()).rev() {
+                let site = &self.reads[n];
+                if site.signal == name {
+                    let term = format!(
+                        "(ite (and (= {} #x00000001) (= {} {rank})) {} {selected})",
+                        site.active,
+                        widen(&site.after, w),
+                        site.symbol
+                    );
+                    selected = self.define(w, term);
+                }
+            }
+            self.selections.insert(key, selected.clone());
+            selected
+        };
+        Ok(Symbol {
+            raw,
+            ty: plain(w),
+            defined,
+        })
+    }
+
     fn define(&mut self, w: u8, text: String) -> String {
         self.serial += 1;
         let key = format!("v{}", self.serial);
@@ -205,25 +336,28 @@ impl<'a, 's> Proof<'a, 's> {
             .unwrap_or_else(|| self.cell(root, index))
     }
 
-    fn program_value(&mut self, state: &State<'s>, id: Id) -> String {
+    fn program_value(&mut self, state: &mut State<'s>, id: Id) -> String {
         let x = &self.program.exprs[id];
         let w = self.widths[id];
         let term = match &x.kind {
             Expr::Reference(_) => unreachable!("reference outside call"),
             Expr::Choice(binding, tree) => {
-                let mut local = state.clone();
                 if let Some(b) = binding {
-                    local
-                        .names
-                        .insert(b.name.text, self.program_value(state, b.subject));
+                    let value = self.program_value(state, b.subject);
+                    state.names.insert(b.name.text, value);
                 }
-                return self.program_value(&local, *tree);
+                let result = self.program_value(state, *tree);
+                if let Some(b) = binding {
+                    state.names.remove(b.name.text);
+                }
+                return result;
             }
             Expr::Select(test, left, right) => {
                 let cond = self.program_value(state, *test);
-                let (yes, no) = self.split(state.clone(), &cond);
-                let a = self.program_value(&yes, *left);
-                let b = self.program_value(&no, *right);
+                let (mut yes, mut no) = self.split(state.clone(), &cond);
+                let a = self.program_value(&mut yes, *left);
+                let b = self.program_value(&mut no, *right);
+                self.merge_cursors(state, &yes, &no, &cond);
                 if !self.smt.contains("; aid: scalar joins\n") {
                     self.smt.push_str("; aid: scalar joins\n");
                 }
@@ -276,6 +410,7 @@ impl<'a, 's> Proof<'a, 's> {
                     path: state.on.clone(),
                     actual,
                     result: result.clone(),
+                    reads: self.reads.len(),
                 });
                 return result;
             }
@@ -284,14 +419,7 @@ impl<'a, 's> Proof<'a, 's> {
             Expr::Code(inner) => return self.program_value(state, *inner),
             Expr::Old(_) => unreachable!("old outside contract"),
             Expr::Member(k) => return self.read_cell(state, x.at.text, *k),
-            Expr::Acquire(name) => {
-                self.reads += 1;
-                return self.variable(
-                    format!("a{}", self.reads),
-                    plain(w),
-                    format!("acquire({})#{}", name.text, self.reads),
-                );
-            }
+            Expr::Acquire(name) => return self.acquire(state, name.text, w),
             Expr::Index(index) => {
                 let sub = self.program_value(state, *index);
                 let mut value = bv(0, w);
@@ -322,7 +450,9 @@ impl<'a, 's> Proof<'a, 's> {
                 let b = self.program_value(state, *r);
                 apply(x.at.text, &a, &b)
             }
-            Expr::Not(_) | Expr::Outcome(_) => unreachable!("ghost instruction in executable code"),
+            Expr::Not(_) | Expr::Outcome(_) | Expr::History(..) => {
+                unreachable!("ghost instruction in executable code")
+            }
         };
         self.define(w, term)
     }
@@ -334,7 +464,25 @@ impl<'a, 's> Proof<'a, 's> {
         (state, other)
     }
 
+    fn merge_cursors(&mut self, state: &mut State<'s>, a: &State<'s>, b: &State<'s>, cond: &str) {
+        for (&name, cursor) in &mut state.cursors {
+            let yes = &a.cursors[name];
+            let no = &b.cursors[name];
+            let width = self.params[name].1.width;
+            let mut select = |x: &String, y: &String| {
+                if x == y {
+                    x.clone()
+                } else {
+                    self.define(width, format!("(ite {cond} {x} {y})"))
+                }
+            };
+            cursor.count = select(&yes.count, &no.count);
+            cursor.last = select(&yes.last, &no.last);
+        }
+    }
+
     fn merge(&mut self, state: &mut State<'s>, a: State<'s>, b: State<'s>, cond: &str) {
+        self.merge_cursors(state, &a, &b, cond);
         state.on = self.define(1, format!("(or {} {})", a.on, b.on));
         let cells: std::collections::BTreeSet<_> =
             a.memory.keys().chain(b.memory.keys()).copied().collect();
@@ -378,23 +526,18 @@ impl<'a, 's> Proof<'a, 's> {
             match &stmt.kind {
                 Stmt::Move(..) | Stmt::Drop(..) => {}
                 Stmt::Store(name, index, value) => {
-                    let v = self.program_value(&state, *value);
+                    let v = self.program_value(&mut state, *value);
                     state.memory.insert((self.proc.root(name.text), *index), v);
                 }
                 Stmt::Limit(..) => {}
                 Stmt::Scope { body, discard, .. } => {
                     if !discard {
                         let end = self.walk(state.clone(), body)?;
-                        state.on = end.on;
-                        state.staged = end.staged;
-                        state.memory = end.memory;
-                        for key in state.mutable.keys() {
-                            state.names.insert(key, end.names[key].clone());
-                        }
+                        state.continue_from(end);
                     }
                 }
                 Stmt::Assign(name, value) => {
-                    let v = self.program_value(&state, *value);
+                    let v = self.program_value(&mut state, *value);
                     state.names.insert(name.text, v);
                 }
                 Stmt::Let {
@@ -406,11 +549,11 @@ impl<'a, 's> Proof<'a, 's> {
                     if *mutable {
                         state.mutable.insert(name.text, self.widths[*value]);
                     }
-                    let v = self.program_value(&state, *value);
+                    let v = self.program_value(&mut state, *value);
                     state.names.insert(name.text, v);
                 }
                 Stmt::Stage { slot, index, value } => {
-                    let v = self.program_value(&state, *value);
+                    let v = self.program_value(&mut state, *value);
                     state.staged.insert((self.proc.root(slot.text), *index), v);
                 }
                 Stmt::Checked {
@@ -425,8 +568,8 @@ impl<'a, 's> Proof<'a, 's> {
                         "sub_checked" | "distance_checked" => "-",
                         _ => "*",
                     };
-                    let a = self.program_value(&state, *left);
-                    let b = self.program_value(&state, *right);
+                    let a = self.program_value(&mut state, *left);
+                    let b = self.program_value(&mut state, *right);
                     let w = self.widths[*left];
                     let good = self.define(1, valid(op, &a, &b, w));
                     let (yes, no) = self.split(state, &good);
@@ -442,16 +585,11 @@ impl<'a, 's> Proof<'a, 's> {
                     let mut current = state.clone();
                     let mut stopped = Vec::with_capacity(attempts.len());
                     for step in attempts {
-                        let after = self.walk(current.clone(), &step.body)?;
-                        let condition = self.program_value(&after, step.condition);
+                        let mut after = self.walk(current.clone(), &step.body)?;
+                        let condition = self.program_value(&mut after, step.condition);
                         let (again, stop) = self.split(after, &condition);
                         stopped.push(stop);
-                        current.on = again.on;
-                        current.memory = again.memory;
-                        current.staged = again.staged;
-                        for key in current.mutable.keys() {
-                            current.names.insert(key, again.names[key].clone());
-                        }
+                        current.continue_from(again);
                     }
                     self.walk(current, failure);
                     // The false edges are disjoint. Fold them in reverse order
@@ -463,39 +601,29 @@ impl<'a, 's> Proof<'a, 's> {
                         self.merge(&mut merged, earlier, last, &on);
                         last = merged;
                     }
-                    state.on = last.on;
-                    state.memory = last.memory;
-                    state.staged = last.staged;
-                    for key in state.mutable.keys() {
-                        state.names.insert(key, last.names[key].clone());
-                    }
+                    state.continue_from(last);
                 }
                 Stmt::Guard(test, failure) => {
-                    let cond = self.program_value(&state, *test);
+                    let cond = self.program_value(&mut state, *test);
                     let (yes, no) = self.split(state, &cond);
                     self.walk(no, failure);
                     state = yes;
                 }
                 Stmt::If(test, yes, no) => {
-                    let cond = self.program_value(&state, *test);
+                    let cond = self.program_value(&mut state, *test);
                     let (left, right) = self.split(state.clone(), &cond);
                     let a = self.walk(left, yes);
                     let b = self.walk(right, no);
                     match (a, b) {
                         (None, None) => return None,
                         (Some(arm), None) | (None, Some(arm)) => {
-                            state.on = arm.on;
-                            state.staged = arm.staged;
-                            state.memory = arm.memory;
-                            for key in state.mutable.keys() {
-                                state.names.insert(key, arm.names[key].clone());
-                            }
+                            state.continue_from(arm);
                         }
                         (Some(a), Some(b)) => self.merge(&mut state, a, b, &cond),
                     }
                 }
                 Stmt::Return(id) | Stmt::Finish { result: id, .. } => {
-                    let result = self.program_value(&state, *id);
+                    let result = self.program_value(&mut state, *id);
                     let actions = match &stmt.kind {
                         Stmt::Finish { actions, .. } => actions
                             .iter()
@@ -673,6 +801,7 @@ impl<'a, 's> Proof<'a, 's> {
             Expr::Acquire(_) => {
                 return Err(at.error("E70", "acquire is unavailable in postconditions"));
             }
+            Expr::History(signal, position) => self.history(*signal, *position, next)?,
             Expr::Code(inner) => {
                 let mut x = self.contract(*inner, None, next)?;
                 if x.ty
@@ -839,6 +968,65 @@ impl<'a, 's> Proof<'a, 's> {
         (self.obligations.len() + self.proc.ensures.len()).max(1)
     }
 
+    fn shorten(
+        &self,
+        at: Token<'s>,
+        index: usize,
+        limit: usize,
+        names: &[String],
+        mut model: BTreeMap<String, u64>,
+    ) -> Result<BTreeMap<String, u64>> {
+        let length = |values: &BTreeMap<String, u64>| -> Result<usize> {
+            if self.reads.iter().any(|r| values[&r.active] > 1) {
+                return Err(at.error("E74", "invalid acquisition reachability flag"));
+            }
+            Ok(self.reads[..limit]
+                .iter()
+                .filter(|r| values[&r.active] == 1)
+                .count())
+        };
+        let mut high = length(&model)?;
+        if high <= 1 {
+            return Ok(model);
+        }
+        let terms = self.reads[..limit]
+            .iter()
+            .map(|r| r.active.as_str())
+            .collect::<Vec<_>>()
+            .join(" ");
+        let flag = format!("d{index}");
+        let fixed = format!("{}(assert (= {flag} {}))\n", self.smt, bv(model[&flag], 32));
+        let mut low = 0;
+        // This extra query is only for presenting an already established
+        // rejection. An inconclusive minimisation cannot accept a program.
+        while low < high {
+            let bound = low + (high - low) / 2;
+            let query = format!(
+                "{fixed}(assert (bvule (bvadd {terms}) {}))\n",
+                bv(bound as u64, 32)
+            );
+            let Ok(result) = solver::solve(&query, index + 1, names) else {
+                break;
+            };
+            let Some((failed, candidate)) = result else {
+                low = bound + 1;
+                continue;
+            };
+            let len = length(&candidate)?;
+            if failed != index
+                || candidate["coverage"] != 1
+                || candidate["site"] >= self.exits.len() as u64
+                || candidate[&flag] != model[&flag]
+                || !(low..=bound).contains(&len)
+            {
+                return Err(at.error("E74", "inconsistent shorter counterexample"));
+            }
+            high = len;
+            model = candidate;
+        }
+        Ok(model)
+    }
+
     fn claim(&mut self, i: usize, cond: Symbol) {
         writeln!(
             self.smt,
@@ -919,6 +1107,7 @@ impl<'a, 's> Proof<'a, 's> {
                     at: call.at,
                     declaration: self.program.exprs[id].at,
                     number: index + 1,
+                    reads: call.reads,
                 });
                 guards.extend([v.defined, v.raw]);
             }
@@ -952,7 +1141,9 @@ impl<'a, 's> Proof<'a, 's> {
             input: BTreeMap::new(),
             exits: Vec::new(),
             serial: 0,
-            reads: 0,
+            reads: Vec::new(),
+            cursors: BTreeMap::new(),
+            selections: BTreeMap::new(),
             smt: "(set-logic QF_BV)\n(set-option :timeout 5000)\n".into(),
         };
         let mut state = State {
@@ -961,6 +1152,16 @@ impl<'a, 's> Proof<'a, 's> {
         };
         for (i, (token, ty)) in proc.params.iter().enumerate() {
             proof.params.insert(token.text, (i, *ty));
+            if ty.kind == Kind::Signal {
+                let zero = bv(0, ty.width);
+                state.cursors.insert(
+                    token.text,
+                    Cursor {
+                        count: zero.clone(),
+                        last: zero,
+                    },
+                );
+            }
             if ty.kind == Kind::Int {
                 let term = proof.variable(format!("p{i}"), *ty, token.text.to_owned());
                 state.names.insert(token.text, term);
@@ -975,6 +1176,11 @@ impl<'a, 's> Proof<'a, 's> {
         }
         if proof.walk(state, &proc.body).is_some() || proof.exits.is_empty() {
             return Err(proc.name.error("E74", "incomplete symbolic execution"));
+        }
+        if proof.reads.len() > u32::MAX as usize {
+            return Err(proc
+                .name
+                .error("E74", "acquire history exceeds its static bound"));
         }
         // The sum of exit indicators must be one on every input. Accumulate
         // with Boolean definitions so that no fixed-width counter can wrap.
@@ -994,6 +1200,27 @@ impl<'a, 's> Proof<'a, 's> {
         }
         writeln!(proof.smt, "(define-fun ret () {} {ret})", sort(proc.result)).unwrap();
         writeln!(proof.smt, "(define-fun site () (_ BitVec 32) {site})").unwrap();
+        // A terminal arm contributes its own count, including reads in
+        // the expression returned from that exit.
+        for &(token, ty) in &proc.params {
+            let name = token.text;
+            if ty.kind != Kind::Signal {
+                continue;
+            }
+            let mut cursor = Cursor {
+                count: bv(0, ty.width),
+                last: bv(0, ty.width),
+            };
+            for exit in proof.exits.iter().rev() {
+                let on = &exit.path.on;
+                let here = &exit.path.cursors[name];
+                cursor.count = format!("(ite {on} {} {})", here.count, cursor.count);
+                cursor.last = format!("(ite {on} {} {})", here.last, cursor.last);
+            }
+            cursor.count = proof.define(ty.width, cursor.count);
+            cursor.last = proof.define(ty.width, cursor.last);
+            proof.cursors.insert(name, cursor);
+        }
         proof.check_calls()?;
         if proc.ensures.is_empty() && proof.obligations.is_empty() {
             proof.claim(0, Symbol::new("true".into(), bool_ty()));
@@ -1029,6 +1256,7 @@ pub fn verify<'s>(
         .input
         .keys()
         .cloned()
+        .chain(proof.reads.iter().map(|read| read.active.clone()))
         .chain(proof.arguments.keys().cloned())
         .chain(["ret".into(), "site".into(), "coverage".into()])
         .chain((0..count).map(|i| format!("d{i}")))
@@ -1061,21 +1289,45 @@ pub fn verify<'s>(
         if model["coverage"] != 1 {
             return Err(at.error("E74", "expected exactly one reachable exit per input"));
         }
-        let Some(exit) = proof.exits.get(model["site"] as usize) else {
+        if model["site"] >= proof.exits.len() as u64 {
             return Err(at.error("E74", "invalid exit in counterexample"));
-        };
+        }
         let cause = match model[&format!("d{index}")] {
             0 => "undefined",
             1 => "false",
             _ => return Err(at.error("E74", "invalid definedness flag")),
         };
-        let inputs: BTreeMap<_, _> = proof
+        let limit = requirement.map_or(proof.reads.len(), |r| r.reads);
+        let model = proof.shorten(at, index, limit, &names, model)?;
+        let exit = &proof.exits[model["site"] as usize];
+        let mut inputs: BTreeMap<_, _> = proof
             .input
             .iter()
-            .filter(|(k, _)| !k.starts_with('c'))
+            .filter(|(k, _)| !k.starts_with(['c', 'a']))
             .map(|(key, name)| (name.clone(), model[key].to_string()))
             .collect();
-        let detail = if inputs.is_empty() {
+        let mut observations: BTreeMap<String, Vec<String>> = proof
+            .params
+            .iter()
+            .filter(|(_, (_, ty))| ty.kind == Kind::Signal)
+            .map(|(&name, _)| (name.to_owned(), Vec::new()))
+            .collect();
+        let mut acquire_order = Vec::new();
+        for site in &proof.reads[..limit] {
+            if model[&site.active] == 1 {
+                let value = model[&site.symbol].to_string();
+                observations
+                    .get_mut(site.signal)
+                    .expect("checked signal")
+                    .push(value.clone());
+                acquire_order.push(site.signal.to_owned());
+                inputs.insert(
+                    format!("acquire({})#{}", site.signal, acquire_order.len()),
+                    value,
+                );
+            }
+        }
+        let mut detail = if inputs.is_empty() {
             "no inputs".to_string()
         } else {
             inputs
@@ -1084,6 +1336,16 @@ pub fn verify<'s>(
                 .collect::<Vec<_>>()
                 .join(", ")
         };
+        if !observations.is_empty() {
+            detail.push_str("\nobservations: ");
+            detail.push_str(
+                &observations
+                    .iter()
+                    .map(|(name, words)| format!("{name}=[{}]", words.join(", ")))
+                    .collect::<Vec<_>>()
+                    .join(", "),
+            );
+        }
         let ret = model["ret"];
         let label = proc
             .returns
@@ -1137,6 +1399,8 @@ pub fn verify<'s>(
             condition: number,
             cause,
             inputs,
+            observations,
+            acquire_order,
             result: ret.to_string(),
             exit_line: exit.at.line,
             actions: exit

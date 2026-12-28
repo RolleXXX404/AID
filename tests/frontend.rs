@@ -481,6 +481,27 @@ fn keep_going_collects_independent_errors_only() {
 }
 
 #[test]
+fn history_operators_require_a_postcondition_and_a_signal() {
+    let src = |text: &str| {
+        format!(
+            "proc f(s:signal<u32>)->u32 uses[acquire(s)] ensures [{text}] {{ return acquire(s); }}"
+        )
+    };
+    error(&src("reads(missing)==1"), "E70");
+    error(&src("observed(s,reads(s)==1)==0"), "E71");
+    error(&src("observed(s,acquire(s))==0"), "E70");
+    error(
+        "proc f(s:signal<u32>)->u32 uses[] {return reads(s);}",
+        "E70",
+    );
+    error("fn g(x:u32)->u32 requires [reads(x)==1] = x;", "E75");
+    let deep = format!("{}missing{}==0", "observed(s,".repeat(119), ")".repeat(119));
+    error(&src(&deep), "E70");
+    let excessive = format!("{}0{}==0", "observed(s,".repeat(256), ")".repeat(256));
+    error(&src(&excessive), "E90");
+}
+
+#[test]
 fn retry_edges_are_original_predicates() {
     let sample = include_str!("../verification/sample.aid");
     let ir = compile(sample, Target::Aarch64).unwrap().llvm_ir();

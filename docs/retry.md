@@ -8,8 +8,16 @@ error Offer: u32 { Sent = 0; Busy = 1; }
 
 proc try_offer(q: own slot<u32,1>, ready: signal<u32>, payload: u32) -> Offer
     uses [acquire(ready), publish(q) on Offer.Sent]
-    ensures [result == Offer.Sent => published(q) && q[0] == payload,
-             result == Offer.Busy => cancelled(q)] {
+    ensures [
+        reads(ready) >= 1 && reads(ready) <= TRIES,
+        result == Offer.Sent =>
+            observed(ready, reads(ready) - 1) != 0 && published(q) && q[0] == payload,
+        result == Offer.Busy =>
+            reads(ready) == TRIES && observed(ready, reads(ready) - 1) == 0 && cancelled(q),
+        reads(ready) > 1 => observed(ready, 0) == 0,
+        reads(ready) > 2 => observed(ready, 1) == 0,
+        reads(ready) > 3 => observed(ready, 2) == 0
+    ] {
     do {
         let current = acquire(ready);
     } when current == 0 limit TRIES exhausted {
@@ -25,6 +33,8 @@ proc try_offer(q: own slot<u32,1>, ready: signal<u32>, payload: u32) -> Offer
 | `[1]` | 1 | Запись и один release | `Offer.Sent` |
 | `[0, 0, 0, 1]` | 4 | Запись и один release | `Offer.Sent` |
 | `[0, 0, 0, 0]` | 4 | Оба сохранены | `Offer.Busy` |
+
+Последние три пункта устанавливают, что следующая попытка возможна только после нуля. Последнее наблюдение при успехе ненулевое. Исчерпание требует четырёх чтений и последнего нуля. При замене `when current == 0` на `when current != 0` оба компилятора отклоняют программу с E72. Воспроизведение и правила индексации описаны в [истории acquire](observations.md).
 
 ## Правила
 

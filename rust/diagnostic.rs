@@ -26,6 +26,8 @@ pub struct Counterexample {
     pub condition: usize,
     pub cause: &'static str,
     pub inputs: BTreeMap<String, String>,
+    pub observations: BTreeMap<String, Vec<String>>,
+    pub acquire_order: Vec<String>,
     pub result: String,
     pub exit_line: usize,
     pub actions: Vec<(String, String)>,
@@ -108,6 +110,27 @@ fn position<'a>(default: &'a str, sources: &'a [(usize, String)], line: usize) -
 
 impl Counterexample {
     fn json(&self, path: &str, sources: &[(usize, String)]) -> String {
+        let history = if self.observations.is_empty() {
+            String::new()
+        } else {
+            let words = |values: &[String]| {
+                values
+                    .iter()
+                    .map(|v| quoted(v))
+                    .collect::<Vec<_>>()
+                    .join(",")
+            };
+            let rows = self
+                .observations
+                .iter()
+                .map(|(name, values)| format!("{}:[{}]", quoted(name), words(values)))
+                .collect::<Vec<_>>()
+                .join(",");
+            format!(
+                r#","observations":{{{rows}}},"acquire_order":[{}]"#,
+                words(&self.acquire_order)
+            )
+        };
         let inputs = self
             .inputs
             .iter()
@@ -128,7 +151,7 @@ impl Counterexample {
                 .collect::<Vec<_>>()
                 .join(",");
             return format!(
-                r#"{{"condition":{},"cause":{},"inputs":{{{inputs}}},"callee":{},"requirement_line":{line}{site},"arguments":{{{args}}}}}"#,
+                r#"{{"condition":{},"cause":{},"inputs":{{{inputs}}}{history},"callee":{},"requirement_line":{line}{site},"arguments":{{{args}}}}}"#,
                 self.condition,
                 quoted(self.cause),
                 quoted(&call.callee)
@@ -158,7 +181,7 @@ impl Counterexample {
             .collect::<Vec<_>>()
             .join(",");
         format!(
-            r#"{{"condition":{},"cause":{},"result":{},"exit_line":{line}{site},"inputs":{{{inputs}}},"actions":[{actions}]{extra}}}"#,
+            r#"{{"condition":{},"cause":{},"result":{},"exit_line":{line}{site},"inputs":{{{inputs}}}{history},"actions":[{actions}]{extra}}}"#,
             self.condition,
             quoted(self.cause),
             quoted(&self.result)

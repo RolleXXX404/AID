@@ -416,6 +416,8 @@ class Checker:
         if op == 'call':
             fn=self.functions.get(t.s)
             if fn is None:
+                if t.s in ('reads', 'observed'):
+                    t.fail('E70', 'acquire history is available only in ensures')
                 t.fail('E78',f'unknown or unavailable function {t.s}')
             if len(args)!=len(fn.params):
                 t.fail('E77',f'{t.s} expects {len(fn.params)} arguments, got {len(args)}',

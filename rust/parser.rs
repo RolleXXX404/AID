@@ -792,6 +792,25 @@ impl<'s> Parser<'s> {
                     }
                     self.push(name, Expr::Name)
                 } else if self.in_post
+                    && matches!(name.text, "reads" | "observed")
+                    && self.current.text == "("
+                {
+                    if self.in_pre {
+                        return Err(
+                            name.error("E75", "acquire history is unavailable before the call")
+                        );
+                    }
+                    self.expect("(")?;
+                    let signal = self.name()?;
+                    let index = if name.text == "observed" {
+                        self.expect(",")?;
+                        Some(self.expr(1, depth + 1)?)
+                    } else {
+                        None
+                    };
+                    self.expect(")")?;
+                    self.push(name, Expr::History(signal, index))
+                } else if self.in_post
                     && matches!(
                         name.text,
                         "published" | "cancelled" | "consumed" | "retained"
