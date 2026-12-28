@@ -1,29 +1,32 @@
-"""Static checking and SSA lowering for the closed, acyclic Core 0.1 subset."""
+"""Build typed control flow and check source-level resource and integer rules."""
 from __future__ import annotations
 from dataclasses import dataclass, replace
+
+from flow import Block, Branch, Checked, Compute, Finish, Graph, Ref, Stage
+from flowcheck import verify_graph
+from lower import emit_ir
 from syntax import Parser, Procedure, Wire
 
 
 @dataclass(frozen=True)
 class Value:
-    ref: str
-    w: int
+    ref: Ref
     lo: int
     hi: int
 
     @property
-    def typed(self):
-        return f'i{self.w} {self.ref}'
+    def w(self):
+        return self.ref.width
 
 
-def top(ref, w):
-    return Value(ref, w, 0, (1 << w) - 1)
+def top(ref):
+    return Value(ref, 0, (1 << ref.width) - 1)
 
 
 @dataclass
 class State:
     names: dict[str, Value]
-    pending: dict[int, Value]
+    pending: set[int]
 
     def fork(self):
         return State(self.names.copy(), self.pending.copy())
@@ -33,13 +36,16 @@ class State:
 class Module:
     procs: dict[str, Procedure]
     widths: dict[int, int]
-    ir: str
     wires: dict[str, Wire]
+    graphs: dict[str, Graph]
+    target: str
+
+    @property
+    def ir(self):
+        return emit_ir(self.procs, self.graphs, self.target)
 
 
-CMP = {'==': 'eq', '!=': 'ne', '<': 'ult', '>': 'ugt', '<=': 'ule', '>=': 'uge'}
-BIN = {'+': 'add', '-': 'sub', '*': 'mul', '&': 'and', '|': 'or', '^': 'xor',
-       '<<': 'shl', '>>': 'lshr'}
+CMP = {'==', '!=', '<', '>', '<=', '>='}
 EFFECTS = {'read': 'view', 'acquire': 'signal', 'publish': 'slot'}
 
 
@@ -74,47 +80,47 @@ def narrow(env, cond, truth):
         env.names[a.t.s] = replace(old, lo=lo, hi=hi)
 
 
-class Lower:
-    def __init__(self, p, widths, decls, target):
-        self.p, self.widths, self.decls, self.target = p, widths, decls, target
+class Checker:
+    def __init__(self, p, widths, target):
+        self.p, self.widths, self.target = p, widths, target
         self.resources = {}
         self.slot = None
         self.effects = {}
-        self.lines = []
+        self.blocks = []
+        self.current = 'entry'
+        self.instructions = []
         self.tmp = self.label = 0
 
-    def ins(self, text):
-        self.lines.append('  ' + text)
-
-    def fresh(self, rhs):
+    def fresh(self, width):
         self.tmp += 1
-        name = f'%v{self.tmp}'
-        self.ins(f'{name} = {rhs}')
-        return name
+        return Ref(f't{self.tmp}', width)
 
-    def branch(self, cond):
+    def operation(self, token, op, width, args, *, resource=None, spans=()):
+        ref = self.fresh(width)
+        self.instructions.append(Compute(token, op, ref, tuple(args), resource, tuple(spans)))
+        return ref
+
+    def labels(self):
         self.label += 2
-        y, n = f'b{self.label-1}', f'b{self.label}'
-        self.ins(f'br i1 {cond}, label %{y}, label %{n}')
-        return y, n
+        return f'b{self.label-1}', f'b{self.label}'
 
-    def mark(self, label):
-        self.lines.append(label + ':')
+    def terminate(self, end):
+        self.blocks.append(Block(self.current, tuple(self.instructions), end))
+        self.instructions = []
 
     def check_name(self, env, t):
         if t.s in env.names or t.s in self.resources:
             t.fail('E11', 'duplicate name or shadowing')
 
     def resource(self, t, kind, effect=None):
-        if t.s not in self.resources or self.resources[t.s][0].kind != kind:
+        if t.s not in self.resources or self.resources[t.s].kind != kind:
             t.fail('E20', f'expected {kind} resource')
         if effect and (effect, t.s) not in self.effects:
             t.fail('E21', f'missing effect {effect}({t.s})')
         return self.resources[t.s]
 
     def function(self):
-        env = State({}, {})
-        signature = []
+        env = State({}, set())
         if self.p.name.s in {'memset','memcpy','memmove','memcmp','bzero','bcopy','bcmp'} or self.p.name.s.startswith('__'):
             self.p.name.fail('E06', 'reserved runtime symbol')
 
@@ -122,20 +128,14 @@ class Lower:
             self.check_name(env, name)
             if self.target == 'wasm32' and ty.kind in ('slot','signal'):
                 name.fail('E07', 'no slots or signals in the single-threaded wasm32 profile')
-            ref = f'%p{i}'
             if ty.kind == 'int':
-                env.names[name.s] = top(ref, ty.width)
-                ext = ' signext' if self.target == 'riscv64' and ty.width == 32 else ''
-                signature.append(f'i{ty.width}{ext} {ref}')
+                env.names[name.s] = top(Ref(f'p{i}', ty.width))
             else:
-                self.resources[name.s] = (ty, ref)
-                signature.append(f'ptr {ref}')
+                self.resources[name.s] = ty
                 if ty.kind == 'slot':
                     if self.slot is not None:
                         name.fail('E22', 'Core permits only one slot per procedure')
                     self.slot = name.s
-                    extra = ' signext' if self.target == 'riscv64' else ''
-                    signature.extend([f'ptr {ref}tail', f'i32{extra} {ref}next'])
         for t, name, code in self.p.effects:
             self.resource(name, EFFECTS[t.s])
             key = t.s, name.s
@@ -146,13 +146,8 @@ class Lower:
             self.effects[key] = code
         if self.slot and ('publish', self.slot) not in self.effects:
             self.p.name.fail('E21', 'slot requires publish(slot) on CODE contract')
-        ext = 'signext ' if self.target == 'riscv64' and self.p.result == 32 else ''
-        attr = ' "no-builtins"' if self.slot else ''
-        self.lines.append(f'define {ext}i{self.p.result} @{self.p.name.s}({", ".join(signature)}){attr} {{')
-        self.mark('entry')
         self.block(env, self.p.body, self.p.name)
-        self.lines.append('}')
-        return '\n'.join(self.lines)
+        return Graph(tuple(self.blocks))
 
     def value(self, env, n, expected=None):
         v = self.compute(env, n, expected)
@@ -167,7 +162,7 @@ class Lower:
             k, w = args[0], expected or 64
             if w == 1 or k >= 1 << w:
                 t.fail('E10', 'literal requires a fitting unsigned type')
-            return Value(str(k), w, k, k)
+            return Value(Ref(k, w), k, k)
         if op == 'name':
             if t.s not in env.names:
                 t.fail('E13', 'unknown scalar or attempted resource copy')
@@ -182,35 +177,34 @@ class Lower:
                 x = self.value(env, base, expected)
             if x.w == 1 or not length or start + length > x.w:
                 t.fail('E14', 'field outside integer')
-            shifted = self.fresh(f'lshr {x.typed}, {start}')
             mask = (1 << length) - 1
-            r = self.fresh(f'and i{x.w} {shifted}, {mask}')
-            return Value(r, x.w, 0, min(mask, x.hi >> start))
+            r = self.operation(t, 'bits', x.w, [x.ref], spans=[(start, length)])
+            return Value(r, 0, min(mask, x.hi >> start))
         if op == 'pack':
             wire, values = args
-            ref, lo, hi = None, 0, 0
+            parts, spans, lo, hi = [], [], 0, 0
             for field, rhs in values:
                 v = self.value(env, rhs, wire.width)
                 if v.hi > field.mask:
                     rhs.t.fail('E46', f'{wire.name.s}.{field.name.s} requires 0..{field.mask}, '
                                f'got {v.lo}..{v.hi}')
                 start = field.start
-                part = self.fresh(f'shl {v.typed}, {start}') if start else v.ref
-                ref = part if ref is None else self.fresh(f'or i{wire.width} {ref}, {part}')
+                parts.append(v.ref)
+                spans.append((start, field.end - start))
                 # Disjoint fields and a proven fit make the OR a sum without carries.
                 lo |= v.lo << start
                 hi |= v.hi << start
-            return Value(ref or '0', wire.width, lo, hi)
+            ref = self.operation(t, op, wire.width, parts, spans=spans)
+            return Value(ref, lo, hi)
         if op == 'acquire':
-            ty, ptr = self.resource(args[0], 'signal', 'acquire')
-            return top(self.fresh(f'load atomic i{ty.width}, ptr {ptr} acquire, align {ty.width // 8}'), ty.width)
+            ty = self.resource(args[0], 'signal', 'acquire')
+            return top(self.operation(t, op, ty.width, [], resource=args[0].s))
         if op == 'index':
-            ty, ptr = self.resource(t, 'view', 'read')
+            ty = self.resource(t, 'view', 'read')
             i = self.value(env, args[0])
             if i.w == 1 or i.hi >= ty.size:
                 t.fail('E24', f'index not proven within 0..{ty.size-1}')
-            ref = self.fresh(f'getelementptr i{ty.width}, ptr {ptr}, {i.typed}')
-            return top(self.fresh(f'load i{ty.width}, ptr {ref}, align {ty.width // 8}'), ty.width)
+            return top(self.operation(t, op, ty.width, [i.ref], resource=t.s))
         context = None if op in CMP else expected
         if args[0].op == 'lit' and context is None:
             b = self.value(env, args[1])
@@ -221,7 +215,7 @@ class Lower:
         if a.w == 1:
             t.fail('E12', 'integer operand required')
         if op in CMP:
-            return top(self.fresh(f'icmp {CMP[op]} {a.typed}, {b.ref}'), 1)
+            return top(self.operation(t, op, 1, [a.ref, b.ref]))
         w, full = a.w, (1 << a.w) - 1
         lo, hi = 0, full
         if op == '+':
@@ -239,8 +233,7 @@ class Lower:
             hi = min(a.hi, b.hi)
         if lo < 0 or hi > full:
             t.fail('E16', f'possible overflow in {op}; use a guard, checked operation or {op}%')
-        op_ir = BIN[op.rstrip('%')]
-        return Value(self.fresh(f'{op_ir} {a.typed}, {b.ref}'), w, lo, hi)
+        return Value(self.operation(t, op, w, [a.ref, b.ref]), lo, hi)
 
     def checked(self, env, st):
         name, left, right, failure, annotation = st.args
@@ -253,17 +246,14 @@ class Lower:
             y = self.value(env, right, x.w)
         if x.w == 1:
             st.t.fail('E12', 'integer operand required')
-        it = f'i{x.w}'
-        pair = f'{{ {it}, i1 }}'
-        intrinsic = f'@llvm.u{st.t.s.split("_")[0]}.with.overflow.{it}'
-        self.decls.add(f'declare {pair} {intrinsic}({it}, {it})')
-        r = self.fresh(f'call {pair} {intrinsic}({x.typed}, {y.typed})')
-        flag = self.fresh(f'extractvalue {pair} {r}, 1')
-        bad, ok = self.branch(flag)
-        self.mark(bad)
+        result = self.fresh(x.w)
+        bad, ok = self.labels()
+        op = st.t.s.removesuffix('_checked')
+        self.terminate(Checked(st.t, op, x.ref, y.ref, result, bad, ok))
+        self.current = bad
         self.block(env.fork(), failure, st.t)
-        self.mark(ok)
-        env.names[name.s] = top(self.fresh(f'extractvalue {pair} {r}, 0'), x.w)
+        self.current = ok
+        env.names[name.s] = top(result)
 
     def finish(self, env, st):
         if st.op == 'return':
@@ -272,22 +262,18 @@ class Lower:
             result = self.value(env, st.args[0], self.p.result)
         else:
             slot, code = st.args
-            ty, ptr = self.resource(slot, 'slot', 'publish')
+            ty = self.resource(slot, 'slot', 'publish')
             result = self.value(env, code, self.p.result)
             success = self.effects['publish', slot.s]
             if st.op == 'publish':
                 if result.lo != success or result.hi != success:
                     st.t.fail('E31', 'publication result must equal the declared success code')
-                missing = sorted(set(range(ty.size)) - env.pending.keys())
+                missing = sorted(set(range(ty.size)) - env.pending)
                 if missing:
                     st.t.fail('E32', f'uninitialized fields {missing}')
-                for i in range(ty.size):
-                    cell = self.fresh(f'getelementptr i{ty.width}, ptr {ptr}, i32 {i}')
-                    self.ins(f'store {env.pending[i].typed}, ptr {cell}, align {ty.width // 8}')
-                self.ins(f'store atomic i32 {ptr}next, ptr {ptr}tail release, align 4')
             elif result.lo <= success <= result.hi:
                 st.t.fail('E33', 'cancellation result may equal the publication code')
-        self.ins(f'ret {result.typed}')
+        self.terminate(Finish(st.t, st.op, result.ref, self.slot))
 
     def block(self, env, body, origin):
         done = False
@@ -298,31 +284,36 @@ class Lower:
             if op == 'let':
                 name, rhs, annotation = args
                 self.check_name(env, name)
-                env.names[name.s] = self.value(env, rhs, annotation)
+                val = self.value(env, rhs, annotation)
+                ref = self.operation(name, 'bind', val.w, [val.ref])
+                env.names[name.s] = replace(val, ref=ref)
             elif op == 'checked':
                 self.checked(env, st)
             elif op == 'stage':
                 slot, i, rhs = args
-                ty, _ = self.resource(slot, 'slot')
+                ty = self.resource(slot, 'slot')
                 if i >= ty.size:
                     st.t.fail('E24', 'field outside slot')
                 if i in env.pending:
                     st.t.fail('E35', f'field {i} already staged')
-                env.pending[i] = self.value(env, rhs, ty.width)
+                val = self.value(env, rhs, ty.width)
+                self.instructions.append(Stage(st.t, slot.s, i, val.ref))
+                env.pending.add(i)
             elif op in ('guard', 'if'):
                 cond = self.value(env, args[0], 1)
-                yes, no = self.branch(cond.ref)
+                yes, no = self.labels()
+                self.terminate(Branch(st.t, cond.ref, yes, no))
                 other = env.fork()
                 narrow(other, args[0], False)
                 narrow(env, args[0], True)
                 if op == 'guard':
-                    self.mark(no)
+                    self.current = no
                     self.block(other, args[1], st.t)
-                    self.mark(yes)
+                    self.current = yes
                 else:
-                    self.mark(yes)
+                    self.current = yes
                     self.block(env, args[1], st.t)
-                    self.mark(no)
+                    self.current = no
                     self.block(other, args[2], st.t)
                     done = True
             else:
@@ -335,11 +326,13 @@ class Lower:
 def compile_source(source: str, target: str = 'aarch64') -> Module:
     if target not in ('aarch64', 'riscv64', 'x86_64', 'wasm32'):
         raise ValueError(f'unknown target {target!r}')
-    procs, decls, widths, body = {}, set(), {}, []
+    procs, widths, graphs = {}, {}, {}
     parser = Parser(source)
     for p in parser.module():
         if p.name.s in procs:
             p.name.fail('E11', 'duplicate procedure')
         procs[p.name.s] = p
-        body.append(Lower(p, widths, decls, target).function())
-    return Module(procs, widths, '\n\n'.join(sorted(decls) + body) + '\n', parser.wires)
+        graph = Checker(p, widths, target).function()
+        verify_graph(p, graph, target)
+        graphs[p.name.s] = graph
+    return Module(procs, widths, parser.wires, graphs, target)

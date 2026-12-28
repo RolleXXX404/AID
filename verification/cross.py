@@ -9,7 +9,9 @@ import tempfile
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 from verification.native import compile_examples
-from verification.aid_core import build_object
+from verification.aid_core import build_object, example_ir
+from verification.wasm import WIRE_SCRIPT
+from aidllvm import emit
 from audit import closed
 
 FLAGS = {
@@ -28,9 +30,14 @@ def main():
         if not emulator:
             raise SystemExit(f'Missing qemu-{target} (qemu-user)')
         with tempfile.TemporaryDirectory(prefix='aid-cross-') as work:
-            for opt, control in ((0, False), (2, False), (2, True)):
-                objects = compile_examples(work, target, opt)
-                if control:
+            for opt, case in ((0, 'native'), (2, 'native'), (2, 'control'), (0, 'wire'), (2, 'wire')):
+                if case == 'wire':
+                    objects = [build_object(Path(work), 'wire/msg_info', target, opt)]
+                    source = HERE / 'wire.c'
+                else:
+                    objects = compile_examples(work, target, opt)
+                    source = HERE / 'native.c'
+                if case == 'control':
                     build_object(Path(work), 'ipc', target, opt, mutant=True)
                 for obj in objects:
                     closed(obj.read_bytes())
@@ -39,20 +46,35 @@ def main():
                     cc, f'--target={target}-linux-gnu', *flags, '-fuse-ld=lld',
                     '-std=c11', '-Wall', '-Wextra', '-Werror', '-DAID_FREESTANDING',
                     '-nostdlib', '-ffreestanding', '-fno-stack-protector', '-fno-pie',
-                    '-static', f'-O{opt}', HERE / 'native.c', HERE / 'cross.c', *objects,
+                    '-static', f'-O{opt}', source, HERE / 'cross.c', *objects,
                     '-o', binary,
                 ], cwd=work, check=True, timeout=60)
                 closed(binary.read_bytes())
                 proc = subprocess.run([emulator, binary], cwd=work, timeout=60)
-                if control:
+                if case == 'control':
                     if proc.returncode != 42:
                         raise SystemExit(f'{target}: IPC negative control returned {proc.returncode}, expected 42')
                     print(f'PASS qemu-{target} O{opt}: rejected IPC negative control', flush=True)
+                elif case == 'wire':
+                    proc.check_returncode()
+                    print(f'PASS qemu-{target} O{opt}: wire roundtrips and rejections', flush=True)
                 elif proc.returncode:
                     raise SystemExit(f'{target} O{opt}: QEMU status {proc.returncode} '
                                      '(42 = IPC mismatch, CHECK = 1 + line % 254)')
                 else:
                     print(f'PASS qemu-{target} O{opt}: C11 IPC, scalars and SQE', flush=True)
+
+
+    # O0 can contain relocations and a stack pointer. Link it before running in Node.
+    with tempfile.TemporaryDirectory(prefix='aid-wasm-') as work:
+        obj, module = Path(work) / 'wire.o', Path(work) / 'wire.wasm'
+        ir = example_ir('wire/msg_info', 'wasm32')
+        for opt in (0, 2):
+            obj.write_bytes(emit(ir, 'wasm32', 'obj', opt))
+            subprocess.run(['wasm-ld', '--no-entry', '--export=ipc_extra', '--export=ipc_encode',
+                            obj, '-o', module], check=True, timeout=30)
+            script = WIRE_SCRIPT.replace('O2', f'O{opt}')
+            subprocess.run(['node', '-e', script], input=module.read_bytes(), check=True, timeout=60)
 
 
 if __name__ == '__main__':

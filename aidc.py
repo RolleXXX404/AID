@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""AID Language Core 0.1. Frontend and evaluator run without third-party modules."""
+"""AID Language. Check, inspect, interpret and compile .aid modules."""
 import argparse
 from pathlib import Path
 import json
@@ -7,16 +7,17 @@ import sys
 from check import compile_source
 from aidllvm import TARGETS, emit
 from model import run
+from flow import render
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action', choices=('check', 'run', 'raw', 'ir', 'asm', 'obj'))
+    parser.add_argument('action', choices=('check', 'run', 'flow', 'raw', 'ir', 'asm', 'obj'))
     parser.add_argument('source', type=Path)
     parser.add_argument('--target', choices=TARGETS, default='aarch64')
     parser.add_argument('-O', type=int, choices=range(4), default=2)
     parser.add_argument('-o', '--out', type=Path)
-    parser.add_argument('--proc', help='procedure name for run')
+    parser.add_argument('--proc', help='procedure name for run, optional filter for flow')
     parser.add_argument('--args', default='[]', help='JSON array of inputs for run')
     parser.add_argument('--closed', action='store_true', help='reject undefined ELF symbols in obj (requires nm)')
     args = parser.parse_args()
@@ -34,6 +35,12 @@ def main():
             data = ('OK: ' + ', '.join(m.procs) + '\n').encode()
         elif args.action == 'run':
             data = (json.dumps(run(m, args.proc, json.loads(args.args)), indent=2) + '\n').encode()
+        elif args.action == 'flow':
+            if args.proc and args.proc not in m.procs:
+                raise ValueError(f'no procedure {args.proc!r}')
+            names = [args.proc] if args.proc else list(m.procs)
+            graphs = [render(m.procs[name], m.graphs[name]) for name in names]
+            data = ('\n\n'.join(graphs) + '\n').encode()
         elif args.action == 'raw':
             data = m.ir.encode()
         else:
