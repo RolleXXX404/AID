@@ -1,0 +1,4 @@
+[
+  {"signal":"ready","ceiling":4,"predicate":"v >= 3"},
+  {"signal":"route","ceiling":3,"predicate":"v >= 2"}
+]
