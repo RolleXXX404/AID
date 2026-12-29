@@ -1,0 +1,8 @@
+!(max(x) <= 255 && max(w) <= 255) => result == 1
+(max(x) <= 255 && max(w) <= 255) => result == 0
+result == 0 => writes(y[0]) == 1 && y[0] == sum((x[0] * w[0]), (x[1] * w[3]), (x[2] * w[6]))
+result != 0 => writes(y[0]) == 0 && y[0] == old(y[0])
+result == 0 => writes(y[1]) == 1 && y[1] == sum((x[0] * w[1]), (x[1] * w[4]), (x[2] * w[7]))
+result != 0 => writes(y[1]) == 0 && y[1] == old(y[1])
+result == 0 => writes(y[2]) == 1 && y[2] == sum((x[0] * w[2]), (x[1] * w[5]), (x[2] * w[8]))
+result != 0 => writes(y[2]) == 0 && y[2] == old(y[2])
