@@ -1,0 +1,2180 @@
+{
+  "compiler": "3338beb93d04b72421ad3082a09ac258bb089cfb",
+  "z3": "4.13.3.0",
+  "machine": "aarch64",
+  "cpu": [
+    6
+  ],
+  "target": "x86_64",
+  "warmup": 2,
+  "pairs": 24,
+  "manifest": "724abac3c939e899240503d7bdd9af1949e6356fbc39bcfe8349290ff51b6390",
+  "results": [
+    {
+      "encoder": "python",
+      "case": "sample",
+      "initial": {
+        "bytes": 27454,
+        "requests": 15,
+        "sha256": [
+          "0cc5ee8fe3d5e398b21c3d551a668da2a29f632b43df60a8a3f7982ae5a8716d"
+        ],
+        "procedures": {
+          "sample": {
+            "header_bytes": 25604,
+            "claims": [
+              {
+                "claim": 1,
+                "check_bytes": 123,
+                "status": "unsat",
+                "median_ns": 27078255.0,
+                "p95_ns": 27873386
+              },
+              {
+                "claim": 2,
+                "check_bytes": 123,
+                "status": "unsat",
+                "median_ns": 27757447.5,
+                "p95_ns": 28555989
+              },
+              {
+                "claim": 3,
+                "check_bytes": 123,
+                "status": "unsat",
+                "median_ns": 34545312.5,
+                "p95_ns": 35157448
+              },
+              {
+                "claim": 4,
+                "check_bytes": 123,
+                "status": "unsat",
+                "median_ns": 24745755.0,
+                "p95_ns": 25669375
+              },
+              {
+                "claim": 5,
+                "check_bytes": 123,
+                "status": "unsat",
+                "median_ns": 27030364.5,
+                "p95_ns": 27684427
+              },
+              {
+                "claim": 6,
+                "check_bytes": 123,
+                "status": "unsat",
+                "median_ns": 23841119.5,
+                "p95_ns": 24502448
+              },
+              {
+                "claim": 7,
+                "check_bytes": 123,
+                "status": "unsat",
+                "median_ns": 23883464.0,
+                "p95_ns": 24975000
+              },
+              {
+                "claim": 8,
+                "check_bytes": 123,
+                "status": "unsat",
+                "median_ns": 33870469.0,
+                "p95_ns": 34576355
+              },
+              {
+                "claim": 9,
+                "check_bytes": 123,
+                "status": "unsat",
+                "median_ns": 24103203.0,
+                "p95_ns": 25250208
+              },
+              {
+                "claim": 10,
+                "check_bytes": 123,
+                "status": "unsat",
+                "median_ns": 42811797.0,
+                "p95_ns": 44338334
+              },
+              {
+                "claim": 11,
+                "check_bytes": 124,
+                "status": "unsat",
+                "median_ns": 22266875.0,
+                "p95_ns": 22963802
+              },
+              {
+                "claim": 12,
+                "check_bytes": 124,
+                "status": "unsat",
+                "median_ns": 89719818.0,
+                "p95_ns": 91714010
+              },
+              {
+                "claim": 13,
+                "check_bytes": 124,
+                "status": "unsat",
+                "median_ns": 80212499.5,
+                "p95_ns": 81891615
+              },
+              {
+                "claim": 14,
+                "check_bytes": 124,
+                "status": "unsat",
+                "median_ns": 26060703.0,
+                "p95_ns": 27654011
+              },
+              {
+                "claim": 15,
+                "check_bytes": 124,
+                "status": "unsat",
+                "median_ns": 61070703.5,
+                "p95_ns": 62276146
+              }
+            ]
+          }
+        }
+      },
+      "shipped": {
+        "bytes": 33850,
+        "requests": 25,
+        "sha256": [
+          "02d3c8f9975fc32ec3d39ea378ee79b8a1d5832781f6c38248e3df147aa51750"
+        ],
+        "procedures": {
+          "sample": {
+            "header_bytes": 30760,
+            "claims": [
+              {
+                "claim": 1,
+                "check_bytes": 123,
+                "status": "unsat",
+                "median_ns": 27189583.5,
+                "p95_ns": 27940677
+              },
+              {
+                "claim": 2,
+                "check_bytes": 123,
+                "status": "unsat",
+                "median_ns": 28067395.5,
+                "p95_ns": 28825990
+              },
+              {
+                "claim": 3,
+                "check_bytes": 123,
+                "status": "unsat",
+                "median_ns": 34517161.5,
+                "p95_ns": 35502500
+              },
+              {
+                "claim": 4,
+                "check_bytes": 123,
+                "status": "unsat",
+                "median_ns": 22857187.5,
+                "p95_ns": 23110104
+              },
+              {
+                "claim": 5,
+                "check_bytes": 123,
+                "status": "unsat",
+                "median_ns": 22606250.0,
+                "p95_ns": 23397083
+              },
+              {
+                "claim": 6,
+                "check_bytes": 123,
+                "status": "unsat",
+                "median_ns": 22231016.0,
+                "p95_ns": 22789792
+              },
+              {
+                "claim": 7,
+                "check_bytes": 123,
+                "status": "unsat",
+                "median_ns": 21230390.5,
+                "p95_ns": 21898489
+              },
+              {
+                "claim": 8,
+                "check_bytes": 123,
+                "status": "unsat",
+                "median_ns": 23221068.0,
+                "p95_ns": 24115729
+              },
+              {
+                "claim": 9,
+                "check_bytes": 123,
+                "status": "unsat",
+                "median_ns": 41747448.0,
+                "p95_ns": 42848750
+              },
+              {
+                "claim": 10,
+                "check_bytes": 123,
+                "status": "unsat",
+                "median_ns": 22580234.0,
+                "p95_ns": 23375417
+              },
+              {
+                "claim": 11,
+                "check_bytes": 124,
+                "status": "unsat",
+                "median_ns": 21291562.0,
+                "p95_ns": 21835990
+              },
+              {
+                "claim": 12,
+                "check_bytes": 124,
+                "status": "unsat",
+                "median_ns": 28530703.0,
+                "p95_ns": 29282656
+              },
+              {
+                "claim": 13,
+                "check_bytes": 124,
+                "status": "unsat",
+                "median_ns": 22341588.5,
+                "p95_ns": 23915104
+              },
+              {
+                "claim": 14,
+                "check_bytes": 124,
+                "status": "unsat",
+                "median_ns": 27811484.0,
+                "p95_ns": 29117605
+              },
+              {
+                "claim": 15,
+                "check_bytes": 124,
+                "status": "unsat",
+                "median_ns": 22061120.0,
+                "p95_ns": 22958281
+              },
+              {
+                "claim": 16,
+                "check_bytes": 124,
+                "status": "unsat",
+                "median_ns": 32463177.0,
+                "p95_ns": 33009740
+              },
+              {
+                "claim": 17,
+                "check_bytes": 124,
+                "status": "unsat",
+                "median_ns": 30501796.5,
+                "p95_ns": 31471562
+              },
+              {
+                "claim": 18,
+                "check_bytes": 124,
+                "status": "unsat",
+                "median_ns": 25013959.0,
+                "p95_ns": 25576615
+              },
+              {
+                "claim": 19,
+                "check_bytes": 124,
+                "status": "unsat",
+                "median_ns": 26019818.0,
+                "p95_ns": 27280156
+              },
+              {
+                "claim": 20,
+                "check_bytes": 124,
+                "status": "unsat",
+                "median_ns": 26524948.0,
+                "p95_ns": 27415313
+              },
+              {
+                "claim": 21,
+                "check_bytes": 124,
+                "status": "unsat",
+                "median_ns": 35584870.0,
+                "p95_ns": 36302084
+              },
+              {
+                "claim": 22,
+                "check_bytes": 124,
+                "status": "unsat",
+                "median_ns": 85739036.5,
+                "p95_ns": 88093020
+              },
+              {
+                "claim": 23,
+                "check_bytes": 124,
+                "status": "unsat",
+                "median_ns": 81413151.0,
+                "p95_ns": 82917291
+              },
+              {
+                "claim": 24,
+                "check_bytes": 124,
+                "status": "unsat",
+                "median_ns": 38174088.0,
+                "p95_ns": 39502187
+              },
+              {
+                "claim": 25,
+                "check_bytes": 124,
+                "status": "unsat",
+                "median_ns": 70179635.5,
+                "p95_ns": 72105990
+              }
+            ]
+          }
+        }
+      },
+      "pairs_ns": [
+        [
+          571333698,
+          858140260
+        ],
+        [
+          574562031,
+          859553802
+        ],
+        [
+          576720833,
+          847584688
+        ],
+        [
+          574370468,
+          851571354
+        ],
+        [
+          585210677,
+          850162656
+        ],
+        [
+          585331198,
+          853019479
+        ],
+        [
+          581364270,
+          846131927
+        ],
+        [
+          574819739,
+          851892396
+        ],
+        [
+          578269635,
+          841469166
+        ],
+        [
+          581150729,
+          859538333
+        ],
+        [
+          584417187,
+          850417030
+        ],
+        [
+          572535833,
+          850697917
+        ],
+        [
+          578710208,
+          843260364
+        ],
+        [
+          581202708,
+          848726718
+        ],
+        [
+          586049375,
+          848423802
+        ],
+        [
+          575239114,
+          847161927
+        ],
+        [
+          577677709,
+          851053750
+        ],
+        [
+          582390625,
+          845396302
+        ],
+        [
+          581143333,
+          856335051
+        ],
+        [
+          580600573,
+          850685990
+        ],
+        [
+          577719688,
+          853440885
+        ],
+        [
+          580990469,
+          848439531
+        ],
+        [
+          577484010,
+          865323385
+        ],
+        [
+          581833646,
+          846147760
+        ]
+      ],
+      "median_ns": [
+        579655390.5,
+        850551510.0
+      ],
+      "p95_ns": [
+        585331198,
+        859553802
+      ],
+      "median_ratio": 0.6814686230283367,
+      "faster_pairs": 0
+    },
+    {
+      "encoder": "rust",
+      "case": "sample",
+      "initial": {
+        "bytes": 28413,
+        "requests": 15,
+        "sha256": [
+          "bbfb60c1f2944a589ba5c2ec5d00480d030a8fce308d58b599dfe2406b1fb59f"
+        ],
+        "procedures": {
+          "sample": {
+            "header_bytes": 26563,
+            "claims": [
+              {
+                "claim": 1,
+                "check_bytes": 123,
+                "status": "unsat",
+                "median_ns": 10569322.5,
+                "p95_ns": 10830000
+              },
+              {
+                "claim": 2,
+                "check_bytes": 123,
+                "status": "unsat",
+                "median_ns": 11382656.0,
+                "p95_ns": 12008386
+              },
+              {
+                "claim": 3,
+                "check_bytes": 123,
+                "status": "unsat",
+                "median_ns": 11244349.0,
+                "p95_ns": 11842969
+              },
+              {
+                "claim": 4,
+                "check_bytes": 123,
+                "status": "unsat",
+                "median_ns": 12576458.5,
+                "p95_ns": 13175417
+              },
+              {
+                "claim": 5,
+                "check_bytes": 123,
+                "status": "unsat",
+                "median_ns": 9547526.0,
+                "p95_ns": 10069271
+              },
+              {
+                "claim": 6,
+                "check_bytes": 123,
+                "status": "unsat",
+                "median_ns": 13013385.5,
+                "p95_ns": 13670989
+              },
+              {
+                "claim": 7,
+                "check_bytes": 123,
+                "status": "unsat",
+                "median_ns": 10049244.5,
+                "p95_ns": 10440260
+              },
+              {
+                "claim": 8,
+                "check_bytes": 123,
+                "status": "unsat",
+                "median_ns": 11956120.0,
+                "p95_ns": 12526406
+              },
+              {
+                "claim": 9,
+                "check_bytes": 123,
+                "status": "unsat",
+                "median_ns": 11427422.0,
+                "p95_ns": 12062448
+              },
+              {
+                "claim": 10,
+                "check_bytes": 123,
+                "status": "unsat",
+                "median_ns": 14076250.0,
+                "p95_ns": 14552656
+              },
+              {
+                "claim": 11,
+                "check_bytes": 124,
+                "status": "unsat",
+                "median_ns": 10910937.0,
+                "p95_ns": 11828125
+              },
+              {
+                "claim": 12,
+                "check_bytes": 124,
+                "status": "unsat",
+                "median_ns": 80099531.5,
+                "p95_ns": 81649740
+              },
+              {
+                "claim": 13,
+                "check_bytes": 124,
+                "status": "unsat",
+                "median_ns": 58928802.5,
+                "p95_ns": 60836719
+              },
+              {
+                "claim": 14,
+                "check_bytes": 124,
+                "status": "unsat",
+                "median_ns": 16189114.5,
+                "p95_ns": 16784219
+              },
+              {
+                "claim": 15,
+                "check_bytes": 124,
+                "status": "unsat",
+                "median_ns": 16630495.0,
+                "p95_ns": 17397969
+              }
+            ]
+          }
+        }
+      },
+      "shipped": {
+        "bytes": 35357,
+        "requests": 25,
+        "sha256": [
+          "396caea11e0eae93bb4d61f78a7105879658b37f357d296fe30d229d9d9f8ae0"
+        ],
+        "procedures": {
+          "sample": {
+            "header_bytes": 32267,
+            "claims": [
+              {
+                "claim": 1,
+                "check_bytes": 123,
+                "status": "unsat",
+                "median_ns": 10687968.5,
+                "p95_ns": 11406042
+              },
+              {
+                "claim": 2,
+                "check_bytes": 123,
+                "status": "unsat",
+                "median_ns": 11448359.5,
+                "p95_ns": 11759427
+              },
+              {
+                "claim": 3,
+                "check_bytes": 123,
+                "status": "unsat",
+                "median_ns": 11273177.5,
+                "p95_ns": 11679740
+              },
+              {
+                "claim": 4,
+                "check_bytes": 123,
+                "status": "unsat",
+                "median_ns": 12093307.0,
+                "p95_ns": 12851198
+              },
+              {
+                "claim": 5,
+                "check_bytes": 123,
+                "status": "unsat",
+                "median_ns": 9450807.5,
+                "p95_ns": 9756354
+              },
+              {
+                "claim": 6,
+                "check_bytes": 123,
+                "status": "unsat",
+                "median_ns": 10832578.0,
+                "p95_ns": 11527292
+              },
+              {
+                "claim": 7,
+                "check_bytes": 123,
+                "status": "unsat",
+                "median_ns": 11537291.5,
+                "p95_ns": 12231875
+              },
+              {
+                "claim": 8,
+                "check_bytes": 123,
+                "status": "unsat",
+                "median_ns": 12028203.5,
+                "p95_ns": 12360052
+              },
+              {
+                "claim": 9,
+                "check_bytes": 123,
+                "status": "unsat",
+                "median_ns": 12506875.0,
+                "p95_ns": 13157552
+              },
+              {
+                "claim": 10,
+                "check_bytes": 123,
+                "status": "unsat",
+                "median_ns": 11939453.0,
+                "p95_ns": 12335521
+              },
+              {
+                "claim": 11,
+                "check_bytes": 124,
+                "status": "unsat",
+                "median_ns": 9817109.5,
+                "p95_ns": 10311980
+              },
+              {
+                "claim": 12,
+                "check_bytes": 124,
+                "status": "unsat",
+                "median_ns": 10569713.5,
+                "p95_ns": 10862604
+              },
+              {
+                "claim": 13,
+                "check_bytes": 124,
+                "status": "unsat",
+                "median_ns": 10620077.5,
+                "p95_ns": 10954583
+              },
+              {
+                "claim": 14,
+                "check_bytes": 124,
+                "status": "unsat",
+                "median_ns": 11439557.5,
+                "p95_ns": 11879375
+              },
+              {
+                "claim": 15,
+                "check_bytes": 124,
+                "status": "unsat",
+                "median_ns": 9665208.0,
+                "p95_ns": 10004010
+              },
+              {
+                "claim": 16,
+                "check_bytes": 124,
+                "status": "unsat",
+                "median_ns": 11766562.5,
+                "p95_ns": 12081666
+              },
+              {
+                "claim": 17,
+                "check_bytes": 124,
+                "status": "unsat",
+                "median_ns": 11485000.0,
+                "p95_ns": 11938438
+              },
+              {
+                "claim": 18,
+                "check_bytes": 124,
+                "status": "unsat",
+                "median_ns": 11613489.0,
+                "p95_ns": 12011094
+              },
+              {
+                "claim": 19,
+                "check_bytes": 124,
+                "status": "unsat",
+                "median_ns": 11866120.0,
+                "p95_ns": 12507448
+              },
+              {
+                "claim": 20,
+                "check_bytes": 124,
+                "status": "unsat",
+                "median_ns": 22952864.5,
+                "p95_ns": 23618854
+              },
+              {
+                "claim": 21,
+                "check_bytes": 124,
+                "status": "unsat",
+                "median_ns": 11953620.0,
+                "p95_ns": 12852292
+              },
+              {
+                "claim": 22,
+                "check_bytes": 124,
+                "status": "unsat",
+                "median_ns": 68744869.5,
+                "p95_ns": 69619688
+              },
+              {
+                "claim": 23,
+                "check_bytes": 124,
+                "status": "unsat",
+                "median_ns": 55306093.5,
+                "p95_ns": 55889323
+              },
+              {
+                "claim": 24,
+                "check_bytes": 124,
+                "status": "unsat",
+                "median_ns": 16352187.5,
+                "p95_ns": 16931093
+              },
+              {
+                "claim": 25,
+                "check_bytes": 124,
+                "status": "unsat",
+                "median_ns": 17196119.5,
+                "p95_ns": 17584427
+              }
+            ]
+          }
+        }
+      },
+      "pairs_ns": [
+        [
+          309998073,
+          408244791
+        ],
+        [
+          309878593,
+          419410989
+        ],
+        [
+          307848542,
+          411404271
+        ],
+        [
+          315136822,
+          418055156
+        ],
+        [
+          307539271,
+          412926562
+        ],
+        [
+          314416823,
+          417889791
+        ],
+        [
+          308171458,
+          411385989
+        ],
+        [
+          314214584,
+          421800990
+        ],
+        [
+          303231354,
+          413961145
+        ],
+        [
+          311177291,
+          416251042
+        ],
+        [
+          303366666,
+          415078333
+        ],
+        [
+          313774010,
+          416820365
+        ],
+        [
+          308630313,
+          417846094
+        ],
+        [
+          306753281,
+          416923437
+        ],
+        [
+          303581510,
+          415883177
+        ],
+        [
+          309955937,
+          415981615
+        ],
+        [
+          307965885,
+          415298489
+        ],
+        [
+          306870469,
+          415998177
+        ],
+        [
+          305646250,
+          418547552
+        ],
+        [
+          305401250,
+          417402083
+        ],
+        [
+          311431198,
+          415431458
+        ],
+        [
+          302397656,
+          416498541
+        ],
+        [
+          308833750,
+          415800521
+        ],
+        [
+          300771823,
+          415746927
+        ]
+      ],
+      "median_ns": [
+        308068671.5,
+        415989896.0
+      ],
+      "p95_ns": [
+        314416823,
+        419410989
+      ],
+      "median_ratio": 0.7421490440960683,
+      "faster_pairs": 0
+    },
+    {
+      "encoder": "python",
+      "case": "step",
+      "initial": {
+        "bytes": 20609,
+        "requests": 15,
+        "sha256": [
+          "a27aa01d68ac415017e10312a2f37b7ac96311681eeb4d2e3ae06bfe93d46e1f"
+        ],
+        "procedures": {
+          "step": {
+            "header_bytes": 18759,
+            "claims": [
+              {
+                "claim": 1,
+                "check_bytes": 123,
+                "status": "unsat",
+                "median_ns": 20046745.0,
+                "p95_ns": 22149115
+              },
+              {
+                "claim": 2,
+                "check_bytes": 123,
+                "status": "unsat",
+                "median_ns": 65448307.5,
+                "p95_ns": 68125312
+              },
+              {
+                "claim": 3,
+                "check_bytes": 123,
+                "status": "unsat",
+                "median_ns": 63833620.0,
+                "p95_ns": 65053125
+              },
+              {
+                "claim": 4,
+                "check_bytes": 123,
+                "status": "unsat",
+                "median_ns": 19883333.5,
+                "p95_ns": 20742761
+              },
+              {
+                "claim": 5,
+                "check_bytes": 123,
+                "status": "unsat",
+                "median_ns": 47191484.5,
+                "p95_ns": 48899687
+              },
+              {
+                "claim": 6,
+                "check_bytes": 123,
+                "status": "unsat",
+                "median_ns": 46325989.5,
+                "p95_ns": 47205885
+              },
+              {
+                "claim": 7,
+                "check_bytes": 123,
+                "status": "unsat",
+                "median_ns": 50360208.5,
+                "p95_ns": 51974583
+              },
+              {
+                "claim": 8,
+                "check_bytes": 123,
+                "status": "unsat",
+                "median_ns": 52175026.0,
+                "p95_ns": 53728906
+              },
+              {
+                "claim": 9,
+                "check_bytes": 123,
+                "status": "unsat",
+                "median_ns": 25348697.5,
+                "p95_ns": 26200990
+              },
+              {
+                "claim": 10,
+                "check_bytes": 123,
+                "status": "unsat",
+                "median_ns": 20393124.5,
+                "p95_ns": 21073593
+              },
+              {
+                "claim": 11,
+                "check_bytes": 124,
+                "status": "unsat",
+                "median_ns": 80487760.0,
+                "p95_ns": 82045052
+              },
+              {
+                "claim": 12,
+                "check_bytes": 124,
+                "status": "unsat",
+                "median_ns": 46104843.5,
+                "p95_ns": 47673386
+              },
+              {
+                "claim": 13,
+                "check_bytes": 124,
+                "status": "unsat",
+                "median_ns": 26867162.0,
+                "p95_ns": 27633021
+              },
+              {
+                "claim": 14,
+                "check_bytes": 124,
+                "status": "unsat",
+                "median_ns": 20685339.0,
+                "p95_ns": 21469843
+              },
+              {
+                "claim": 15,
+                "check_bytes": 124,
+                "status": "unsat",
+                "median_ns": 46303749.5,
+                "p95_ns": 47865000
+              }
+            ]
+          }
+        }
+      },
+      "shipped": {
+        "bytes": 28303,
+        "requests": 21,
+        "sha256": [
+          "2f36c49a61763710aa6884614187250aa330bc2fced23e55c621e99e3a7f5a84",
+          "01e00cc41a0721298a90d387d5b9963c7c6b9089a832aa43b6fe285de74e1658"
+        ],
+        "procedures": {
+          "judge": {
+            "header_bytes": 8735,
+            "claims": [
+              {
+                "claim": 1,
+                "check_bytes": 51,
+                "status": "unsat",
+                "median_ns": 36010026.0,
+                "p95_ns": 36832135
+              },
+              {
+                "claim": 2,
+                "check_bytes": 51,
+                "status": "unsat",
+                "median_ns": 48851666.5,
+                "p95_ns": 50804479
+              },
+              {
+                "claim": 3,
+                "check_bytes": 51,
+                "status": "unsat",
+                "median_ns": 9897968.5,
+                "p95_ns": 10463750
+              },
+              {
+                "claim": 4,
+                "check_bytes": 51,
+                "status": "unsat",
+                "median_ns": 74243046.5,
+                "p95_ns": 77922500
+              },
+              {
+                "claim": 5,
+                "check_bytes": 51,
+                "status": "unsat",
+                "median_ns": 10078203.0,
+                "p95_ns": 10561875
+              },
+              {
+                "claim": 6,
+                "check_bytes": 51,
+                "status": "unsat",
+                "median_ns": 9868177.0,
+                "p95_ns": 10613802
+              }
+            ]
+          },
+          "step": {
+            "header_bytes": 18492,
+            "claims": [
+              {
+                "claim": 1,
+                "check_bytes": 51,
+                "status": "unsat",
+                "median_ns": 41320547.0,
+                "p95_ns": 43316198
+              },
+              {
+                "claim": 2,
+                "check_bytes": 51,
+                "status": "unsat",
+                "median_ns": 91262838.0,
+                "p95_ns": 97542708
+              },
+              {
+                "claim": 3,
+                "check_bytes": 51,
+                "status": "unsat",
+                "median_ns": 50546458.0,
+                "p95_ns": 52877344
+              },
+              {
+                "claim": 4,
+                "check_bytes": 51,
+                "status": "unsat",
+                "median_ns": 5540885.5,
+                "p95_ns": 6142500
+              },
+              {
+                "claim": 5,
+                "check_bytes": 51,
+                "status": "unsat",
+                "median_ns": 93441953.5,
+                "p95_ns": 97607500
+              },
+              {
+                "claim": 6,
+                "check_bytes": 51,
+                "status": "unsat",
+                "median_ns": 56129531.0,
+                "p95_ns": 58624895
+              },
+              {
+                "claim": 7,
+                "check_bytes": 51,
+                "status": "unsat",
+                "median_ns": 68963723.5,
+                "p95_ns": 71156511
+              },
+              {
+                "claim": 8,
+                "check_bytes": 51,
+                "status": "unsat",
+                "median_ns": 35595390.5,
+                "p95_ns": 40286667
+              },
+              {
+                "claim": 9,
+                "check_bytes": 51,
+                "status": "unsat",
+                "median_ns": 63690364.5,
+                "p95_ns": 70251459
+              },
+              {
+                "claim": 10,
+                "check_bytes": 51,
+                "status": "unsat",
+                "median_ns": 7067760.0,
+                "p95_ns": 7714167
+              },
+              {
+                "claim": 11,
+                "check_bytes": 52,
+                "status": "unsat",
+                "median_ns": 177636484.5,
+                "p95_ns": 188779375
+              },
+              {
+                "claim": 12,
+                "check_bytes": 52,
+                "status": "unsat",
+                "median_ns": 78362370.0,
+                "p95_ns": 82335313
+              },
+              {
+                "claim": 13,
+                "check_bytes": 52,
+                "status": "unsat",
+                "median_ns": 21828594.0,
+                "p95_ns": 23503958
+              },
+              {
+                "claim": 14,
+                "check_bytes": 52,
+                "status": "unsat",
+                "median_ns": 6455000.0,
+                "p95_ns": 7600886
+              },
+              {
+                "claim": 15,
+                "check_bytes": 52,
+                "status": "unsat",
+                "median_ns": 113331067.5,
+                "p95_ns": 117482760
+              }
+            ]
+          }
+        }
+      },
+      "pairs_ns": [
+        [
+          632381823,
+          1112267239
+        ],
+        [
+          633379531,
+          1113237395
+        ],
+        [
+          640269531,
+          1115719791
+        ],
+        [
+          648620937,
+          1126317135
+        ],
+        [
+          637656823,
+          1169812083
+        ],
+        [
+          638362187,
+          1133032448
+        ],
+        [
+          643569531,
+          1114853333
+        ],
+        [
+          652078542,
+          1142903333
+        ],
+        [
+          641687864,
+          1150278333
+        ],
+        [
+          655392968,
+          1187530832
+        ],
+        [
+          631092447,
+          1086188437
+        ],
+        [
+          642083333,
+          1136950416
+        ],
+        [
+          641189219,
+          1114217708
+        ],
+        [
+          641734687,
+          1116508229
+        ],
+        [
+          635833958,
+          1109846979
+        ],
+        [
+          633830624,
+          1132266301
+        ],
+        [
+          637983854,
+          1112160937
+        ],
+        [
+          638830468,
+          1103498177
+        ],
+        [
+          628918906,
+          1111600156
+        ],
+        [
+          632018697,
+          1115066146
+        ],
+        [
+          645929218,
+          1110383958
+        ],
+        [
+          642057396,
+          1122685000
+        ],
+        [
+          634497968,
+          1111278802
+        ],
+        [
+          647255417,
+          1132648021
+        ]
+      ],
+      "median_ns": [
+        639549999.5,
+        1115392968.5
+      ],
+      "p95_ns": [
+        652078542,
+        1169812083
+      ],
+      "median_ratio": 0.5712076360177671,
+      "faster_pairs": 0
+    },
+    {
+      "encoder": "rust",
+      "case": "step",
+      "initial": {
+        "bytes": 17393,
+        "requests": 15,
+        "sha256": [
+          "3576f326bee9fb7b563241f32358084de0ac192b7726b907f68a4c5737e4d4ac"
+        ],
+        "procedures": {
+          "step": {
+            "header_bytes": 15543,
+            "claims": [
+              {
+                "claim": 1,
+                "check_bytes": 123,
+                "status": "unsat",
+                "median_ns": 902526.0,
+                "p95_ns": 1107083
+              },
+              {
+                "claim": 2,
+                "check_bytes": 123,
+                "status": "unsat",
+                "median_ns": 24398880.5,
+                "p95_ns": 25707969
+              },
+              {
+                "claim": 3,
+                "check_bytes": 123,
+                "status": "unsat",
+                "median_ns": 14168750.0,
+                "p95_ns": 15065417
+              },
+              {
+                "claim": 4,
+                "check_bytes": 123,
+                "status": "unsat",
+                "median_ns": 1273411.5,
+                "p95_ns": 1474844
+              },
+              {
+                "claim": 5,
+                "check_bytes": 123,
+                "status": "unsat",
+                "median_ns": 23604036.5,
+                "p95_ns": 24643333
+              },
+              {
+                "claim": 6,
+                "check_bytes": 123,
+                "status": "unsat",
+                "median_ns": 35765911.0,
+                "p95_ns": 36666250
+              },
+              {
+                "claim": 7,
+                "check_bytes": 123,
+                "status": "unsat",
+                "median_ns": 26452786.5,
+                "p95_ns": 27676302
+              },
+              {
+                "claim": 8,
+                "check_bytes": 123,
+                "status": "unsat",
+                "median_ns": 1392552.0,
+                "p95_ns": 1638906
+              },
+              {
+                "claim": 9,
+                "check_bytes": 123,
+                "status": "unsat",
+                "median_ns": 19832187.5,
+                "p95_ns": 21352500
+              },
+              {
+                "claim": 10,
+                "check_bytes": 123,
+                "status": "unsat",
+                "median_ns": 10073724.5,
+                "p95_ns": 11066666
+              },
+              {
+                "claim": 11,
+                "check_bytes": 124,
+                "status": "unsat",
+                "median_ns": 58755442.5,
+                "p95_ns": 61542292
+              },
+              {
+                "claim": 12,
+                "check_bytes": 124,
+                "status": "unsat",
+                "median_ns": 32972630.5,
+                "p95_ns": 34152187
+              },
+              {
+                "claim": 13,
+                "check_bytes": 124,
+                "status": "unsat",
+                "median_ns": 1552396.0,
+                "p95_ns": 1698125
+              },
+              {
+                "claim": 14,
+                "check_bytes": 124,
+                "status": "unsat",
+                "median_ns": 1268463.0,
+                "p95_ns": 1513698
+              },
+              {
+                "claim": 15,
+                "check_bytes": 124,
+                "status": "unsat",
+                "median_ns": 12331094.0,
+                "p95_ns": 12912552
+              }
+            ]
+          }
+        }
+      },
+      "shipped": {
+        "bytes": 26855,
+        "requests": 21,
+        "sha256": [
+          "e40b76eb70c057ce4552796caac4b55cbd9246025befe19b85b462e2bf468dfd",
+          "f247c9101a6c83009c58fd1f96744f352c5416811ed9beb8dd0e34ec3e5b2119"
+        ],
+        "procedures": {
+          "judge": {
+            "header_bytes": 8301,
+            "claims": [
+              {
+                "claim": 1,
+                "check_bytes": 51,
+                "status": "unsat",
+                "median_ns": 33829973.5,
+                "p95_ns": 35294010
+              },
+              {
+                "claim": 2,
+                "check_bytes": 51,
+                "status": "unsat",
+                "median_ns": 47766614.5,
+                "p95_ns": 48844323
+              },
+              {
+                "claim": 3,
+                "check_bytes": 51,
+                "status": "unsat",
+                "median_ns": 9512291.5,
+                "p95_ns": 9961406
+              },
+              {
+                "claim": 4,
+                "check_bytes": 51,
+                "status": "unsat",
+                "median_ns": 72469661.5,
+                "p95_ns": 75109739
+              },
+              {
+                "claim": 5,
+                "check_bytes": 51,
+                "status": "unsat",
+                "median_ns": 10067343.5,
+                "p95_ns": 10490000
+              },
+              {
+                "claim": 6,
+                "check_bytes": 51,
+                "status": "unsat",
+                "median_ns": 9901927.5,
+                "p95_ns": 10605105
+              }
+            ]
+          },
+          "step": {
+            "header_bytes": 17478,
+            "claims": [
+              {
+                "claim": 1,
+                "check_bytes": 51,
+                "status": "unsat",
+                "median_ns": 39178880.0,
+                "p95_ns": 40370625
+              },
+              {
+                "claim": 2,
+                "check_bytes": 51,
+                "status": "unsat",
+                "median_ns": 60410547.0,
+                "p95_ns": 62020625
+              },
+              {
+                "claim": 3,
+                "check_bytes": 51,
+                "status": "unsat",
+                "median_ns": 41642942.5,
+                "p95_ns": 42950469
+              },
+              {
+                "claim": 4,
+                "check_bytes": 51,
+                "status": "unsat",
+                "median_ns": 5330938.0,
+                "p95_ns": 6347344
+              },
+              {
+                "claim": 5,
+                "check_bytes": 51,
+                "status": "unsat",
+                "median_ns": 78894531.0,
+                "p95_ns": 81578229
+              },
+              {
+                "claim": 6,
+                "check_bytes": 51,
+                "status": "unsat",
+                "median_ns": 60263177.0,
+                "p95_ns": 61687396
+              },
+              {
+                "claim": 7,
+                "check_bytes": 51,
+                "status": "unsat",
+                "median_ns": 68362291.5,
+                "p95_ns": 69791562
+              },
+              {
+                "claim": 8,
+                "check_bytes": 51,
+                "status": "unsat",
+                "median_ns": 29058255.5,
+                "p95_ns": 29559948
+              },
+              {
+                "claim": 9,
+                "check_bytes": 51,
+                "status": "unsat",
+                "median_ns": 57658567.5,
+                "p95_ns": 59151875
+              },
+              {
+                "claim": 10,
+                "check_bytes": 51,
+                "status": "unsat",
+                "median_ns": 6540599.0,
+                "p95_ns": 6932448
+              },
+              {
+                "claim": 11,
+                "check_bytes": 52,
+                "status": "unsat",
+                "median_ns": 174219791.5,
+                "p95_ns": 178950833
+              },
+              {
+                "claim": 12,
+                "check_bytes": 52,
+                "status": "unsat",
+                "median_ns": 82173776.0,
+                "p95_ns": 84231563
+              },
+              {
+                "claim": 13,
+                "check_bytes": 52,
+                "status": "unsat",
+                "median_ns": 22594713.5,
+                "p95_ns": 23635104
+              },
+              {
+                "claim": 14,
+                "check_bytes": 52,
+                "status": "unsat",
+                "median_ns": 5968983.5,
+                "p95_ns": 6514635
+              },
+              {
+                "claim": 15,
+                "check_bytes": 52,
+                "status": "unsat",
+                "median_ns": 44166562.5,
+                "p95_ns": 45056563
+              }
+            ]
+          }
+        }
+      },
+      "pairs_ns": [
+        [
+          274136197,
+          971724635
+        ],
+        [
+          272308489,
+          975456822
+        ],
+        [
+          264605157,
+          991075885
+        ],
+        [
+          281460990,
+          978937708
+        ],
+        [
+          274392604,
+          975737760
+        ],
+        [
+          274982083,
+          972901093
+        ],
+        [
+          273399271,
+          964464063
+        ],
+        [
+          275541146,
+          975510676
+        ],
+        [
+          271747968,
+          964254844
+        ],
+        [
+          265709583,
+          1002937448
+        ],
+        [
+          271210417,
+          980381875
+        ],
+        [
+          277042188,
+          974659114
+        ],
+        [
+          268991406,
+          988508645
+        ],
+        [
+          272556823,
+          971298177
+        ],
+        [
+          271085209,
+          972915416
+        ],
+        [
+          290288177,
+          967864010
+        ],
+        [
+          288267187,
+          1004223645
+        ],
+        [
+          265273594,
+          978191458
+        ],
+        [
+          279020989,
+          991086927
+        ],
+        [
+          275032344,
+          996070937
+        ],
+        [
+          265918125,
+          976520468
+        ],
+        [
+          275402604,
+          986014948
+        ],
+        [
+          272210990,
+          969060573
+        ],
+        [
+          274748282,
+          971744531
+        ]
+      ],
+      "median_ns": [
+        273767734.0,
+        975624218.0
+      ],
+      "p95_ns": [
+        288267187,
+        1002937448
+      ],
+      "median_ratio": 0.28105872870393533,
+      "faster_pairs": 0
+    },
+    {
+      "encoder": "python",
+      "case": "distill",
+      "initial": {
+        "bytes": 12391,
+        "requests": 6,
+        "sha256": [
+          "f07f0061aad1d8270a4114a54ecc9c5652f838f94bb28e99bddf6aad04d9c1b3"
+        ],
+        "procedures": {
+          "distill": {
+            "header_bytes": 11653,
+            "claims": [
+              {
+                "claim": 1,
+                "check_bytes": 123,
+                "status": "unsat",
+                "median_ns": 7696354.0,
+                "p95_ns": 8251146
+              },
+              {
+                "claim": 2,
+                "check_bytes": 123,
+                "status": "unsat",
+                "median_ns": 7577786.5,
+                "p95_ns": 8087188
+              },
+              {
+                "claim": 3,
+                "check_bytes": 123,
+                "status": "unsat",
+                "median_ns": 11977578.5,
+                "p95_ns": 12476927
+              },
+              {
+                "claim": 4,
+                "check_bytes": 123,
+                "status": "unsat",
+                "median_ns": 10303124.5,
+                "p95_ns": 11048281
+              },
+              {
+                "claim": 5,
+                "check_bytes": 123,
+                "status": "unsat",
+                "median_ns": 8368203.5,
+                "p95_ns": 8979636
+              },
+              {
+                "claim": 6,
+                "check_bytes": 123,
+                "status": "unsat",
+                "median_ns": 9156094.0,
+                "p95_ns": 9510781
+              }
+            ]
+          }
+        }
+      },
+      "shipped": {
+        "bytes": 16412,
+        "requests": 11,
+        "sha256": [
+          "f13039099b58b24613532816626fab66a511121fd1c2c7a037e3d7449a09c9c4",
+          "318e8f1c258fa83749d58b536c3f49b7f6951ceb665d2e4fdbc4f8761a29b4e2"
+        ],
+        "procedures": {
+          "width_for": {
+            "header_bytes": 4096,
+            "claims": [
+              {
+                "claim": 1,
+                "check_bytes": 92,
+                "status": "unsat",
+                "median_ns": 763099.0,
+                "p95_ns": 886823
+              },
+              {
+                "claim": 2,
+                "check_bytes": 92,
+                "status": "unsat",
+                "median_ns": 734114.5,
+                "p95_ns": 876562
+              },
+              {
+                "claim": 3,
+                "check_bytes": 92,
+                "status": "unsat",
+                "median_ns": 669297.0,
+                "p95_ns": 795729
+              },
+              {
+                "claim": 4,
+                "check_bytes": 92,
+                "status": "unsat",
+                "median_ns": 4601536.0,
+                "p95_ns": 5074740
+              },
+              {
+                "claim": 5,
+                "check_bytes": 92,
+                "status": "unsat",
+                "median_ns": 5191380.5,
+                "p95_ns": 5597760
+              }
+            ]
+          },
+          "distill": {
+            "header_bytes": 11550,
+            "claims": [
+              {
+                "claim": 1,
+                "check_bytes": 51,
+                "status": "unsat",
+                "median_ns": 7172604.5,
+                "p95_ns": 7605834
+              },
+              {
+                "claim": 2,
+                "check_bytes": 51,
+                "status": "unsat",
+                "median_ns": 5815755.5,
+                "p95_ns": 6181719
+              },
+              {
+                "claim": 3,
+                "check_bytes": 51,
+                "status": "unsat",
+                "median_ns": 52873464.0,
+                "p95_ns": 53949739
+              },
+              {
+                "claim": 4,
+                "check_bytes": 51,
+                "status": "unsat",
+                "median_ns": 154434661.0,
+                "p95_ns": 156247136
+              },
+              {
+                "claim": 5,
+                "check_bytes": 51,
+                "status": "unsat",
+                "median_ns": 8394479.0,
+                "p95_ns": 8968697
+              },
+              {
+                "claim": 6,
+                "check_bytes": 51,
+                "status": "unsat",
+                "median_ns": 33475078.0,
+                "p95_ns": 34266562
+              }
+            ]
+          }
+        }
+      },
+      "pairs_ns": [
+        [
+          60452135,
+          286165416
+        ],
+        [
+          64426874,
+          289930625
+        ],
+        [
+          62771771,
+          289739114
+        ],
+        [
+          63216927,
+          287195157
+        ],
+        [
+          63159010,
+          284756302
+        ],
+        [
+          62599428,
+          287064323
+        ],
+        [
+          65528385,
+          289095625
+        ],
+        [
+          61145781,
+          290160260
+        ],
+        [
+          62141823,
+          291907447
+        ],
+        [
+          62875260,
+          291488594
+        ],
+        [
+          64479218,
+          288421510
+        ],
+        [
+          60959531,
+          286532500
+        ],
+        [
+          60758177,
+          285105209
+        ],
+        [
+          63736666,
+          290130937
+        ],
+        [
+          62625104,
+          288211874
+        ],
+        [
+          61428021,
+          288474635
+        ],
+        [
+          60896823,
+          286962292
+        ],
+        [
+          64008750,
+          289290312
+        ],
+        [
+          64879115,
+          289140781
+        ],
+        [
+          61645208,
+          286367656
+        ],
+        [
+          60963802,
+          285797343
+        ],
+        [
+          64020208,
+          290451875
+        ],
+        [
+          63904636,
+          295055885
+        ],
+        [
+          63052136,
+          292313073
+        ]
+      ],
+      "median_ns": [
+        62823515.5,
+        288785130.0
+      ],
+      "p95_ns": [
+        64879115,
+        292313073
+      ],
+      "median_ratio": 0.216617068355416,
+      "faster_pairs": 0
+    },
+    {
+      "encoder": "rust",
+      "case": "distill",
+      "initial": {
+        "bytes": 11365,
+        "requests": 6,
+        "sha256": [
+          "d405d8aecfcad3fe245e5ce5b4792179af2921ea000729d681959ef5ea9e4c45"
+        ],
+        "procedures": {
+          "distill": {
+            "header_bytes": 10627,
+            "claims": [
+              {
+                "claim": 1,
+                "check_bytes": 123,
+                "status": "unsat",
+                "median_ns": 7233307.0,
+                "p95_ns": 7561927
+              },
+              {
+                "claim": 2,
+                "check_bytes": 123,
+                "status": "unsat",
+                "median_ns": 7074349.0,
+                "p95_ns": 7587396
+              },
+              {
+                "claim": 3,
+                "check_bytes": 123,
+                "status": "unsat",
+                "median_ns": 12766849.0,
+                "p95_ns": 13066511
+              },
+              {
+                "claim": 4,
+                "check_bytes": 123,
+                "status": "unsat",
+                "median_ns": 9582447.5,
+                "p95_ns": 10199167
+              },
+              {
+                "claim": 5,
+                "check_bytes": 123,
+                "status": "unsat",
+                "median_ns": 7728723.5,
+                "p95_ns": 8289375
+              },
+              {
+                "claim": 6,
+                "check_bytes": 123,
+                "status": "unsat",
+                "median_ns": 8523776.0,
+                "p95_ns": 9471042
+              }
+            ]
+          }
+        }
+      },
+      "shipped": {
+        "bytes": 15967,
+        "requests": 11,
+        "sha256": [
+          "0cf3ac306b8a868d171264f35e8922a4e15a1b9602bf0ea90fd09f4d09be2664",
+          "9a3f922ef15a7e4cb4b8dac906270759c6fe853e28926bfd741bf804170693c6"
+        ],
+        "procedures": {
+          "width_for": {
+            "header_bytes": 3917,
+            "claims": [
+              {
+                "claim": 1,
+                "check_bytes": 92,
+                "status": "unsat",
+                "median_ns": 658177.0,
+                "p95_ns": 771406
+              },
+              {
+                "claim": 2,
+                "check_bytes": 92,
+                "status": "unsat",
+                "median_ns": 579505.0,
+                "p95_ns": 682760
+              },
+              {
+                "claim": 3,
+                "check_bytes": 92,
+                "status": "unsat",
+                "median_ns": 548802.0,
+                "p95_ns": 706563
+              },
+              {
+                "claim": 4,
+                "check_bytes": 92,
+                "status": "unsat",
+                "median_ns": 4443333.0,
+                "p95_ns": 4692865
+              },
+              {
+                "claim": 5,
+                "check_bytes": 92,
+                "status": "unsat",
+                "median_ns": 5030312.5,
+                "p95_ns": 5424635
+              }
+            ]
+          },
+          "distill": {
+            "header_bytes": 11284,
+            "claims": [
+              {
+                "claim": 1,
+                "check_bytes": 51,
+                "status": "unsat",
+                "median_ns": 7144922.0,
+                "p95_ns": 7571302
+              },
+              {
+                "claim": 2,
+                "check_bytes": 51,
+                "status": "unsat",
+                "median_ns": 5309974.0,
+                "p95_ns": 5723802
+              },
+              {
+                "claim": 3,
+                "check_bytes": 51,
+                "status": "unsat",
+                "median_ns": 45105338.5,
+                "p95_ns": 45768282
+              },
+              {
+                "claim": 4,
+                "check_bytes": 51,
+                "status": "unsat",
+                "median_ns": 39237891.0,
+                "p95_ns": 40065573
+              },
+              {
+                "claim": 5,
+                "check_bytes": 51,
+                "status": "unsat",
+                "median_ns": 9288281.5,
+                "p95_ns": 9658385
+              },
+              {
+                "claim": 6,
+                "check_bytes": 51,
+                "status": "unsat",
+                "median_ns": 10544713.0,
+                "p95_ns": 10881458
+              }
+            ]
+          }
+        }
+      },
+      "pairs_ns": [
+        [
+          60856719,
+          144700781
+        ],
+        [
+          60175104,
+          144438177
+        ],
+        [
+          60970053,
+          141613958
+        ],
+        [
+          60421979,
+          142962396
+        ],
+        [
+          59543125,
+          138135104
+        ],
+        [
+          61664479,
+          139275937
+        ],
+        [
+          60139219,
+          142435937
+        ],
+        [
+          61148125,
+          142607448
+        ],
+        [
+          60130937,
+          141745104
+        ],
+        [
+          61311302,
+          142679062
+        ],
+        [
+          60942865,
+          141543958
+        ],
+        [
+          58516563,
+          140989375
+        ],
+        [
+          57950834,
+          143050990
+        ],
+        [
+          60729739,
+          141995104
+        ],
+        [
+          61611198,
+          141754479
+        ],
+        [
+          60144739,
+          143242031
+        ],
+        [
+          60985781,
+          141677344
+        ],
+        [
+          60715781,
+          142573385
+        ],
+        [
+          57910625,
+          138597761
+        ],
+        [
+          61758281,
+          141348281
+        ],
+        [
+          60069375,
+          144646250
+        ],
+        [
+          60737292,
+          143324896
+        ],
+        [
+          61998907,
+          143548281
+        ],
+        [
+          62049635,
+          142744635
+        ]
+      ],
+      "median_ns": [
+        60733515.5,
+        142504661.0
+      ],
+      "p95_ns": [
+        61998907,
+        144646250
+      ],
+      "median_ratio": 0.42677265606797915,
+      "faster_pairs": 0
+    }
+  ]
+}

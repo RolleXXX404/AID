@@ -1,0 +1,14 @@
+AID 3338beb93d04b72421ad3082a09ac258bb089cfb, C harness only; AID objects unchanged
+Debian AArch64 GCC 14.2 ASan + UBSan via make sanitize (PRoot): runtime failed before main, not a pass
+AddressSanitizer: CHECK failed: sanitizer_allocator_primary64.h:131 "((kSpaceBeg)) == ((address_range.Init(TotalSpaceSize, PrimaryAllocatorName, kSpaceBeg)))" (0x500000000000, 0xfffffffffffffff4)
+Debian AArch64, cc -O1 -D_FORTIFY_SOURCE=3 -fsanitize=undefined,bounds -fno-sanitize-recover=all -fno-omit-frame-pointer -no-pie
+PASS 100000 complete Track state comparisons with Wasm + oracle
+PASS 300000 samples; 3 threads, 2 SPSC queues. vm.fault payloads suppressed=150000 busy=23077 stale=23077 retained=17648. Final cursor 299987
+Android AArch64, clang -O1 -fsanitize=address,undefined -fno-omit-frame-pointer, detect_leaks=0, halt_on_error=1
+00000000000d43d4 T __asan_init
+00000000000fe768 T __ubsan_handle_add_overflow
+clang version 21.1.8
+Target: aarch64-unknown-linux-android24
+PASS 100000 complete Track state comparisons with Wasm + oracle
+PASS 300000 samples; 3 threads, 2 SPSC queues. vm.fault payloads suppressed=150000 busy=23077 stale=23077 retained=17648. Final cursor 299987
+exit 0

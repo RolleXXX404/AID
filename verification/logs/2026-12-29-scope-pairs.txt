@@ -1,0 +1,21 @@
+Linux aarch64 AID 3338beb93d04b72421ad3082a09ac258bb089cfb, taskset -c 6
+$ python3 -B verification/aid_scope.py AID-Scope --pairs 24 --report scope-pairs.json
+PASS initial reader: both encoders and replay sample, distill
+PASS initial step: both encoders and replay step, reaches
+PASS initial distill: both encoders and replay distill
+PASS shipped trace: both encoders and replay layout_ok, locate, arity, row_ok, valid_window
+PASS shipped segments: both encoders and replay judge, step
+PASS shipped share: both encoders and replay reaches
+PASS shipped reader: both encoders and replay sample, width_for, distill
+PASS sample: 7776 histories, same IR, outcomes {'0': 518, '1': 6, '2': 3108, '3': 1554, '4': 2590}
+PASS early exit allowed by both: 1296 traces, 780 results, 86 missed publications, rejected by clauses 16 and 26
+PASS debug: 40 cases, 13 identical IR, 27 identical codes and positions (6 error codes)
+PASS release: 40 cases, 13 identical IR, 27 identical codes and positions (6 error codes)
+PASS Scope controls 18 plus eight sample rejections and Wasm exclusion
+PASS python sample median ns [579655390.5, 850551510.0] p95 [585331198, 859553802]
+PASS rust sample median ns [308068671.5, 415989896.0] p95 [314416823, 419410989]
+PASS python step median ns [639549999.5, 1115392968.5] p95 [652078542, 1169812083]
+PASS rust step median ns [273767734.0, 975624218.0] p95 [288267187, 1002937448]
+PASS python distill median ns [62823515.5, 288785130.0] p95 [64879115, 292313073]
+PASS rust distill median ns [60733515.5, 142504661.0] p95 [61998907, 144646250]
+exit 0

@@ -1,0 +1,42 @@
+Linux aarch64 AID 3338beb93d04b72421ad3082a09ac258bb089cfb Python Python 3.13.5 Node v22.24.0
+AID Scope SHA256SUMS 724abac3c939e899240503d7bdd9af1949e6356fbc39bcfe8349290ff51b6390
+AID Core 23f58dc git archive, 5 files, no boot
+Compile with current Python and Rust frontends, compare against supplied 71b57f4 artifacts before running
+aarch64 trace O3 1368 bytes, 23 conditions
+aarch64 segments O3 872 bytes, 21 conditions
+aarch64 share O3 608 bytes, 2 conditions
+aarch64 reader O3 1176 bytes, 36 conditions
+riscv64 trace O3 1840 bytes, 23 conditions
+riscv64 segments O3 984 bytes, 21 conditions
+riscv64 share O3 784 bytes, 2 conditions
+riscv64 reader O3 1392 bytes, 36 conditions
+x86_64 trace O3 1352 bytes, 23 conditions
+x86_64 segments O3 840 bytes, 21 conditions
+x86_64 share O3 592 bytes, 2 conditions
+SMT commands only: sample 33075 -> 33850
+x86_64 reader O3 1168 bytes, 36 conditions
+Expected rejection by code-only packer: unsupported object layout or relocation
+wasm32 trace O0 2223 bytes, 23 conditions
+wasm32 segments O3 508 bytes, 21 conditions
+wasm32 share O3 133 bytes, 2 conditions
+PASS Python/Rust IR and baseline 15, identical binary artifacts/asm/headers 51, SMT files 11, strategy-only changes 1
+PASS identical HTML
+$ make test core
+mkdir -p build
+node tests/offline.js
+PASS logs, windows, duplicates, unsafe joins, binary integrity, u64, 280 share comparisons
+GAP 1000ns T0 + 2000ns idle; 6000ns excluded. STREAM 4ms counted; 6ms excluded.
+PASS 100000 state transitions against oracle; codes 0..7 24113 4873 4964 11274 37871 1279 12474 3152
+node tests/ui.js
+PASS offline HTML in Node mock DOM, three examples, journal, core filter, drilldown, JSON summary, binary import and error path
+cc -std=c11 -O2 -Wall -Wextra -Werror -pthread -Iartifacts/aarch64 tests/native.c artifacts/aarch64/*.o -o build/native
+build/native <build/oracle.bin
+PASS 100000 complete Track state comparisons with Wasm + oracle
+PASS 300000 samples; 3 threads, 2 SPSC queues. vm.fault payloads suppressed=150000 busy=23077 stale=23077 retained=17648. Final cursor 299987
+python3 -B tests/core.py
+Core files match pinned revision 23f58dc7bab433789ab8364e723eaa1bc5b9d025
+PASS schema: 10 event IDs, names and argument order
+PASS Core interrupted_intervals_zero_slot_and_idle: T0=1000 ns idle=2000 ns excluded=6000 ns
+PASS Core LOG: 3 records, duplicate removed, 1 malformed record, known=3000 ns
+PASS Core stream_loss_without_sequence_gap: 3 drops, 0 ns attributed
+exit 0

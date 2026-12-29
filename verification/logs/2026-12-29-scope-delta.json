@@ -1,0 +1,1414 @@
+{
+  "compiler": "3338beb93d04b72421ad3082a09ac258bb089cfb",
+  "cpu": [
+    6
+  ],
+  "z3": "4.13.3.0",
+  "machine": "aarch64",
+  "target": "x86_64",
+  "manifest": "724abac3c939e899240503d7bdd9af1949e6356fbc39bcfe8349290ff51b6390",
+  "timeout_ms": 5000,
+  "comparison": "All 8 pairs identical after normalization of the check-sat-using line. Single ordered replay, stop at first UNKNOWN.",
+  "samples": [
+    {
+      "case": "reader",
+      "encoder": "py",
+      "profile": "unbounded",
+      "bytes": 26989,
+      "header_bytes": 25604,
+      "sha256": "a2b571b9a9882d127cffb2d4b1791ec8571fb586b0f3669218a3259921f14401",
+      "requests": 15,
+      "answers": [
+        {
+          "claim": 1,
+          "check_bytes": 92,
+          "status": "unsat",
+          "ns": 34077500
+        },
+        {
+          "claim": 2,
+          "check_bytes": 92,
+          "status": "unsat",
+          "ns": 29388229
+        },
+        {
+          "claim": 3,
+          "check_bytes": 92,
+          "status": "unsat",
+          "ns": 35418802
+        },
+        {
+          "claim": 4,
+          "check_bytes": 92,
+          "status": "unsat",
+          "ns": 1679138124
+        },
+        {
+          "claim": 5,
+          "check_bytes": 92,
+          "status": "unsat",
+          "ns": 183187135
+        },
+        {
+          "claim": 6,
+          "check_bytes": 92,
+          "status": "unknown",
+          "ns": 5007291769
+        }
+      ]
+    },
+    {
+      "case": "reader",
+      "encoder": "py",
+      "profile": "bounded",
+      "bytes": 27454,
+      "header_bytes": 25604,
+      "sha256": "0cc5ee8fe3d5e398b21c3d551a668da2a29f632b43df60a8a3f7982ae5a8716d",
+      "requests": 15,
+      "answers": [
+        {
+          "claim": 1,
+          "check_bytes": 123,
+          "status": "unsat",
+          "ns": 30470052
+        },
+        {
+          "claim": 2,
+          "check_bytes": 123,
+          "status": "unsat",
+          "ns": 29336979
+        },
+        {
+          "claim": 3,
+          "check_bytes": 123,
+          "status": "unsat",
+          "ns": 32599792
+        },
+        {
+          "claim": 4,
+          "check_bytes": 123,
+          "status": "unsat",
+          "ns": 24177187
+        },
+        {
+          "claim": 5,
+          "check_bytes": 123,
+          "status": "unsat",
+          "ns": 25115781
+        },
+        {
+          "claim": 6,
+          "check_bytes": 123,
+          "status": "unsat",
+          "ns": 23028750
+        },
+        {
+          "claim": 7,
+          "check_bytes": 123,
+          "status": "unsat",
+          "ns": 22382240
+        },
+        {
+          "claim": 8,
+          "check_bytes": 123,
+          "status": "unsat",
+          "ns": 31376718
+        },
+        {
+          "claim": 9,
+          "check_bytes": 123,
+          "status": "unsat",
+          "ns": 23238386
+        },
+        {
+          "claim": 10,
+          "check_bytes": 123,
+          "status": "unsat",
+          "ns": 41490989
+        },
+        {
+          "claim": 11,
+          "check_bytes": 124,
+          "status": "unsat",
+          "ns": 20611354
+        },
+        {
+          "claim": 12,
+          "check_bytes": 124,
+          "status": "unsat",
+          "ns": 85022604
+        },
+        {
+          "claim": 13,
+          "check_bytes": 124,
+          "status": "unsat",
+          "ns": 78137708
+        },
+        {
+          "claim": 14,
+          "check_bytes": 124,
+          "status": "unsat",
+          "ns": 25342447
+        },
+        {
+          "claim": 15,
+          "check_bytes": 124,
+          "status": "unsat",
+          "ns": 60921510
+        }
+      ]
+    },
+    {
+      "case": "reader",
+      "encoder": "rs",
+      "profile": "unbounded",
+      "bytes": 27948,
+      "header_bytes": 26563,
+      "sha256": "c8badcb95f230b9382b9934edd5600e42022a1d09500b82a3231c87b501f37cd",
+      "requests": 15,
+      "answers": [
+        {
+          "claim": 1,
+          "check_bytes": 92,
+          "status": "unsat",
+          "ns": 27830521
+        },
+        {
+          "claim": 2,
+          "check_bytes": 92,
+          "status": "unsat",
+          "ns": 22433386
+        },
+        {
+          "claim": 3,
+          "check_bytes": 92,
+          "status": "unsat",
+          "ns": 28185104
+        },
+        {
+          "claim": 4,
+          "check_bytes": 92,
+          "status": "unsat",
+          "ns": 2061507031
+        },
+        {
+          "claim": 5,
+          "check_bytes": 92,
+          "status": "unsat",
+          "ns": 145015260
+        },
+        {
+          "claim": 6,
+          "check_bytes": 92,
+          "status": "unknown",
+          "ns": 5001036040
+        }
+      ]
+    },
+    {
+      "case": "reader",
+      "encoder": "rs",
+      "profile": "bounded",
+      "bytes": 28413,
+      "header_bytes": 26563,
+      "sha256": "bbfb60c1f2944a589ba5c2ec5d00480d030a8fce308d58b599dfe2406b1fb59f",
+      "requests": 15,
+      "answers": [
+        {
+          "claim": 1,
+          "check_bytes": 123,
+          "status": "unsat",
+          "ns": 14228438
+        },
+        {
+          "claim": 2,
+          "check_bytes": 123,
+          "status": "unsat",
+          "ns": 11941927
+        },
+        {
+          "claim": 3,
+          "check_bytes": 123,
+          "status": "unsat",
+          "ns": 12731771
+        },
+        {
+          "claim": 4,
+          "check_bytes": 123,
+          "status": "unsat",
+          "ns": 13675729
+        },
+        {
+          "claim": 5,
+          "check_bytes": 123,
+          "status": "unsat",
+          "ns": 10537552
+        },
+        {
+          "claim": 6,
+          "check_bytes": 123,
+          "status": "unsat",
+          "ns": 13784583
+        },
+        {
+          "claim": 7,
+          "check_bytes": 123,
+          "status": "unsat",
+          "ns": 10660729
+        },
+        {
+          "claim": 8,
+          "check_bytes": 123,
+          "status": "unsat",
+          "ns": 12898855
+        },
+        {
+          "claim": 9,
+          "check_bytes": 123,
+          "status": "unsat",
+          "ns": 12076614
+        },
+        {
+          "claim": 10,
+          "check_bytes": 123,
+          "status": "unsat",
+          "ns": 14547865
+        },
+        {
+          "claim": 11,
+          "check_bytes": 124,
+          "status": "unsat",
+          "ns": 11269167
+        },
+        {
+          "claim": 12,
+          "check_bytes": 124,
+          "status": "unsat",
+          "ns": 82187239
+        },
+        {
+          "claim": 13,
+          "check_bytes": 124,
+          "status": "unsat",
+          "ns": 60196094
+        },
+        {
+          "claim": 14,
+          "check_bytes": 124,
+          "status": "unsat",
+          "ns": 15577084
+        },
+        {
+          "claim": 15,
+          "check_bytes": 124,
+          "status": "unsat",
+          "ns": 19063490
+        }
+      ]
+    },
+    {
+      "case": "current-reader",
+      "encoder": "py",
+      "profile": "unbounded",
+      "bytes": 33075,
+      "header_bytes": 30760,
+      "sha256": "50a86eda72957c0d73d434e8f217f036c06f5b150d2390a69db22f49bed965a3",
+      "requests": 25,
+      "answers": [
+        {
+          "claim": 1,
+          "check_bytes": 92,
+          "status": "unsat",
+          "ns": 32909948
+        },
+        {
+          "claim": 2,
+          "check_bytes": 92,
+          "status": "unsat",
+          "ns": 25882604
+        },
+        {
+          "claim": 3,
+          "check_bytes": 92,
+          "status": "unsat",
+          "ns": 32573958
+        },
+        {
+          "claim": 4,
+          "check_bytes": 92,
+          "status": "unsat",
+          "ns": 1813936874
+        },
+        {
+          "claim": 5,
+          "check_bytes": 92,
+          "status": "unsat",
+          "ns": 193536249
+        },
+        {
+          "claim": 6,
+          "check_bytes": 92,
+          "status": "unsat",
+          "ns": 106403124
+        },
+        {
+          "claim": 7,
+          "check_bytes": 92,
+          "status": "unsat",
+          "ns": 543553229
+        },
+        {
+          "claim": 8,
+          "check_bytes": 92,
+          "status": "unsat",
+          "ns": 540204427
+        },
+        {
+          "claim": 9,
+          "check_bytes": 92,
+          "status": "unsat",
+          "ns": 552432395
+        },
+        {
+          "claim": 10,
+          "check_bytes": 92,
+          "status": "unsat",
+          "ns": 541826458
+        },
+        {
+          "claim": 11,
+          "check_bytes": 93,
+          "status": "unsat",
+          "ns": 177726771
+        },
+        {
+          "claim": 12,
+          "check_bytes": 93,
+          "status": "unsat",
+          "ns": 183270521
+        },
+        {
+          "claim": 13,
+          "check_bytes": 93,
+          "status": "unsat",
+          "ns": 185137291
+        },
+        {
+          "claim": 14,
+          "check_bytes": 93,
+          "status": "unsat",
+          "ns": 179427500
+        },
+        {
+          "claim": 15,
+          "check_bytes": 93,
+          "status": "unsat",
+          "ns": 182211146
+        },
+        {
+          "claim": 16,
+          "check_bytes": 93,
+          "status": "unsat",
+          "ns": 177831875
+        },
+        {
+          "claim": 17,
+          "check_bytes": 93,
+          "status": "unsat",
+          "ns": 239071511
+        },
+        {
+          "claim": 18,
+          "check_bytes": 93,
+          "status": "unsat",
+          "ns": 241323386
+        },
+        {
+          "claim": 19,
+          "check_bytes": 93,
+          "status": "unsat",
+          "ns": 240470417
+        },
+        {
+          "claim": 20,
+          "check_bytes": 93,
+          "status": "unsat",
+          "ns": 27117969
+        },
+        {
+          "claim": 21,
+          "check_bytes": 93,
+          "status": "unsat",
+          "ns": 17905886
+        },
+        {
+          "claim": 22,
+          "check_bytes": 93,
+          "status": "unsat",
+          "ns": 295327031
+        },
+        {
+          "claim": 23,
+          "check_bytes": 93,
+          "status": "unsat",
+          "ns": 159329791
+        },
+        {
+          "claim": 24,
+          "check_bytes": 93,
+          "status": "unsat",
+          "ns": 380219374
+        },
+        {
+          "claim": 25,
+          "check_bytes": 93,
+          "status": "unsat",
+          "ns": 601551614
+        }
+      ]
+    },
+    {
+      "case": "current-reader",
+      "encoder": "py",
+      "profile": "bounded",
+      "bytes": 33850,
+      "header_bytes": 30760,
+      "sha256": "02d3c8f9975fc32ec3d39ea378ee79b8a1d5832781f6c38248e3df147aa51750",
+      "requests": 25,
+      "answers": [
+        {
+          "claim": 1,
+          "check_bytes": 123,
+          "status": "unsat",
+          "ns": 34178438
+        },
+        {
+          "claim": 2,
+          "check_bytes": 123,
+          "status": "unsat",
+          "ns": 29535938
+        },
+        {
+          "claim": 3,
+          "check_bytes": 123,
+          "status": "unsat",
+          "ns": 34995209
+        },
+        {
+          "claim": 4,
+          "check_bytes": 123,
+          "status": "unsat",
+          "ns": 22800625
+        },
+        {
+          "claim": 5,
+          "check_bytes": 123,
+          "status": "unsat",
+          "ns": 22733542
+        },
+        {
+          "claim": 6,
+          "check_bytes": 123,
+          "status": "unsat",
+          "ns": 22900469
+        },
+        {
+          "claim": 7,
+          "check_bytes": 123,
+          "status": "unsat",
+          "ns": 21393281
+        },
+        {
+          "claim": 8,
+          "check_bytes": 123,
+          "status": "unsat",
+          "ns": 23324167
+        },
+        {
+          "claim": 9,
+          "check_bytes": 123,
+          "status": "unsat",
+          "ns": 43043177
+        },
+        {
+          "claim": 10,
+          "check_bytes": 123,
+          "status": "unsat",
+          "ns": 23453282
+        },
+        {
+          "claim": 11,
+          "check_bytes": 124,
+          "status": "unsat",
+          "ns": 21344740
+        },
+        {
+          "claim": 12,
+          "check_bytes": 124,
+          "status": "unsat",
+          "ns": 28761823
+        },
+        {
+          "claim": 13,
+          "check_bytes": 124,
+          "status": "unsat",
+          "ns": 22876354
+        },
+        {
+          "claim": 14,
+          "check_bytes": 124,
+          "status": "unsat",
+          "ns": 29531302
+        },
+        {
+          "claim": 15,
+          "check_bytes": 124,
+          "status": "unsat",
+          "ns": 23286198
+        },
+        {
+          "claim": 16,
+          "check_bytes": 124,
+          "status": "unsat",
+          "ns": 32940938
+        },
+        {
+          "claim": 17,
+          "check_bytes": 124,
+          "status": "unsat",
+          "ns": 31011250
+        },
+        {
+          "claim": 18,
+          "check_bytes": 124,
+          "status": "unsat",
+          "ns": 25516406
+        },
+        {
+          "claim": 19,
+          "check_bytes": 124,
+          "status": "unsat",
+          "ns": 25281666
+        },
+        {
+          "claim": 20,
+          "check_bytes": 124,
+          "status": "unsat",
+          "ns": 29301094
+        },
+        {
+          "claim": 21,
+          "check_bytes": 124,
+          "status": "unsat",
+          "ns": 35596042
+        },
+        {
+          "claim": 22,
+          "check_bytes": 124,
+          "status": "unsat",
+          "ns": 86652917
+        },
+        {
+          "claim": 23,
+          "check_bytes": 124,
+          "status": "unsat",
+          "ns": 81634323
+        },
+        {
+          "claim": 24,
+          "check_bytes": 124,
+          "status": "unsat",
+          "ns": 37848594
+        },
+        {
+          "claim": 25,
+          "check_bytes": 124,
+          "status": "unsat",
+          "ns": 70969323
+        }
+      ]
+    },
+    {
+      "case": "current-reader",
+      "encoder": "rs",
+      "profile": "unbounded",
+      "bytes": 34582,
+      "header_bytes": 32267,
+      "sha256": "c28fd05718569b2768dba13268db2a71d48e0a3774165787d580f4b6bf254ddd",
+      "requests": 25,
+      "answers": [
+        {
+          "claim": 1,
+          "check_bytes": 92,
+          "status": "unsat",
+          "ns": 30216250
+        },
+        {
+          "claim": 2,
+          "check_bytes": 92,
+          "status": "unsat",
+          "ns": 24753593
+        },
+        {
+          "claim": 3,
+          "check_bytes": 92,
+          "status": "unsat",
+          "ns": 29702447
+        },
+        {
+          "claim": 4,
+          "check_bytes": 92,
+          "status": "unsat",
+          "ns": 2226200051
+        },
+        {
+          "claim": 5,
+          "check_bytes": 92,
+          "status": "unsat",
+          "ns": 156171511
+        },
+        {
+          "claim": 6,
+          "check_bytes": 92,
+          "status": "unsat",
+          "ns": 83065416
+        },
+        {
+          "claim": 7,
+          "check_bytes": 92,
+          "status": "unsat",
+          "ns": 486534323
+        },
+        {
+          "claim": 8,
+          "check_bytes": 92,
+          "status": "unsat",
+          "ns": 489674010
+        },
+        {
+          "claim": 9,
+          "check_bytes": 92,
+          "status": "unsat",
+          "ns": 499544843
+        },
+        {
+          "claim": 10,
+          "check_bytes": 92,
+          "status": "unsat",
+          "ns": 490380104
+        },
+        {
+          "claim": 11,
+          "check_bytes": 93,
+          "status": "unsat",
+          "ns": 200612239
+        },
+        {
+          "claim": 12,
+          "check_bytes": 93,
+          "status": "unsat",
+          "ns": 199793385
+        },
+        {
+          "claim": 13,
+          "check_bytes": 93,
+          "status": "unsat",
+          "ns": 200284948
+        },
+        {
+          "claim": 14,
+          "check_bytes": 93,
+          "status": "unsat",
+          "ns": 202210156
+        },
+        {
+          "claim": 15,
+          "check_bytes": 93,
+          "status": "unsat",
+          "ns": 203022344
+        },
+        {
+          "claim": 16,
+          "check_bytes": 93,
+          "status": "unsat",
+          "ns": 201039948
+        },
+        {
+          "claim": 17,
+          "check_bytes": 93,
+          "status": "unsat",
+          "ns": 203517656
+        },
+        {
+          "claim": 18,
+          "check_bytes": 93,
+          "status": "unsat",
+          "ns": 202507865
+        },
+        {
+          "claim": 19,
+          "check_bytes": 93,
+          "status": "unsat",
+          "ns": 205009114
+        },
+        {
+          "claim": 20,
+          "check_bytes": 93,
+          "status": "unsat",
+          "ns": 26487292
+        },
+        {
+          "claim": 21,
+          "check_bytes": 93,
+          "status": "unsat",
+          "ns": 22384948
+        },
+        {
+          "claim": 22,
+          "check_bytes": 93,
+          "status": "unsat",
+          "ns": 342124687
+        },
+        {
+          "claim": 23,
+          "check_bytes": 93,
+          "status": "unsat",
+          "ns": 163201302
+        },
+        {
+          "claim": 24,
+          "check_bytes": 93,
+          "status": "unsat",
+          "ns": 499105364
+        },
+        {
+          "claim": 25,
+          "check_bytes": 93,
+          "status": "unsat",
+          "ns": 774191406
+        }
+      ]
+    },
+    {
+      "case": "current-reader",
+      "encoder": "rs",
+      "profile": "bounded",
+      "bytes": 35357,
+      "header_bytes": 32267,
+      "sha256": "396caea11e0eae93bb4d61f78a7105879658b37f357d296fe30d229d9d9f8ae0",
+      "requests": 25,
+      "answers": [
+        {
+          "claim": 1,
+          "check_bytes": 123,
+          "status": "unsat",
+          "ns": 14491355
+        },
+        {
+          "claim": 2,
+          "check_bytes": 123,
+          "status": "unsat",
+          "ns": 11411145
+        },
+        {
+          "claim": 3,
+          "check_bytes": 123,
+          "status": "unsat",
+          "ns": 12953907
+        },
+        {
+          "claim": 4,
+          "check_bytes": 123,
+          "status": "unsat",
+          "ns": 12609844
+        },
+        {
+          "claim": 5,
+          "check_bytes": 123,
+          "status": "unsat",
+          "ns": 10270260
+        },
+        {
+          "claim": 6,
+          "check_bytes": 123,
+          "status": "unsat",
+          "ns": 12184271
+        },
+        {
+          "claim": 7,
+          "check_bytes": 123,
+          "status": "unsat",
+          "ns": 12630990
+        },
+        {
+          "claim": 8,
+          "check_bytes": 123,
+          "status": "unsat",
+          "ns": 13265885
+        },
+        {
+          "claim": 9,
+          "check_bytes": 123,
+          "status": "unsat",
+          "ns": 14697240
+        },
+        {
+          "claim": 10,
+          "check_bytes": 123,
+          "status": "unsat",
+          "ns": 12789531
+        },
+        {
+          "claim": 11,
+          "check_bytes": 124,
+          "status": "unsat",
+          "ns": 10234583
+        },
+        {
+          "claim": 12,
+          "check_bytes": 124,
+          "status": "unsat",
+          "ns": 11445729
+        },
+        {
+          "claim": 13,
+          "check_bytes": 124,
+          "status": "unsat",
+          "ns": 11240469
+        },
+        {
+          "claim": 14,
+          "check_bytes": 124,
+          "status": "unsat",
+          "ns": 12037916
+        },
+        {
+          "claim": 15,
+          "check_bytes": 124,
+          "status": "unsat",
+          "ns": 10404167
+        },
+        {
+          "claim": 16,
+          "check_bytes": 124,
+          "status": "unsat",
+          "ns": 12067813
+        },
+        {
+          "claim": 17,
+          "check_bytes": 124,
+          "status": "unsat",
+          "ns": 13066718
+        },
+        {
+          "claim": 18,
+          "check_bytes": 124,
+          "status": "unsat",
+          "ns": 12106615
+        },
+        {
+          "claim": 19,
+          "check_bytes": 124,
+          "status": "unsat",
+          "ns": 12842292
+        },
+        {
+          "claim": 20,
+          "check_bytes": 124,
+          "status": "unsat",
+          "ns": 24237031
+        },
+        {
+          "claim": 21,
+          "check_bytes": 124,
+          "status": "unsat",
+          "ns": 12103906
+        },
+        {
+          "claim": 22,
+          "check_bytes": 124,
+          "status": "unsat",
+          "ns": 71267083
+        },
+        {
+          "claim": 23,
+          "check_bytes": 124,
+          "status": "unsat",
+          "ns": 55516198
+        },
+        {
+          "claim": 24,
+          "check_bytes": 124,
+          "status": "unsat",
+          "ns": 16823489
+        },
+        {
+          "claim": 25,
+          "check_bytes": 124,
+          "status": "unsat",
+          "ns": 18696302
+        }
+      ]
+    },
+    {
+      "case": "step",
+      "encoder": "py",
+      "profile": "unbounded",
+      "bytes": 20144,
+      "header_bytes": 18759,
+      "sha256": "e01d539ebf49cf024d978ef0ad3d82286ead4eedf3237c1af34b993a37bd74e8",
+      "requests": 15,
+      "answers": [
+        {
+          "claim": 1,
+          "check_bytes": 92,
+          "status": "unknown",
+          "ns": 5001012030
+        }
+      ]
+    },
+    {
+      "case": "step",
+      "encoder": "py",
+      "profile": "bounded",
+      "bytes": 20609,
+      "header_bytes": 18759,
+      "sha256": "a27aa01d68ac415017e10312a2f37b7ac96311681eeb4d2e3ae06bfe93d46e1f",
+      "requests": 15,
+      "answers": [
+        {
+          "claim": 1,
+          "check_bytes": 123,
+          "status": "unsat",
+          "ns": 25750521
+        },
+        {
+          "claim": 2,
+          "check_bytes": 123,
+          "status": "unsat",
+          "ns": 65978437
+        },
+        {
+          "claim": 3,
+          "check_bytes": 123,
+          "status": "unsat",
+          "ns": 63532552
+        },
+        {
+          "claim": 4,
+          "check_bytes": 123,
+          "status": "unsat",
+          "ns": 28390261
+        },
+        {
+          "claim": 5,
+          "check_bytes": 123,
+          "status": "unsat",
+          "ns": 48021614
+        },
+        {
+          "claim": 6,
+          "check_bytes": 123,
+          "status": "unsat",
+          "ns": 46071666
+        },
+        {
+          "claim": 7,
+          "check_bytes": 123,
+          "status": "unsat",
+          "ns": 49860677
+        },
+        {
+          "claim": 8,
+          "check_bytes": 123,
+          "status": "unsat",
+          "ns": 52347604
+        },
+        {
+          "claim": 9,
+          "check_bytes": 123,
+          "status": "unsat",
+          "ns": 24993854
+        },
+        {
+          "claim": 10,
+          "check_bytes": 123,
+          "status": "unsat",
+          "ns": 21523385
+        },
+        {
+          "claim": 11,
+          "check_bytes": 124,
+          "status": "unsat",
+          "ns": 80257500
+        },
+        {
+          "claim": 12,
+          "check_bytes": 124,
+          "status": "unsat",
+          "ns": 46496407
+        },
+        {
+          "claim": 13,
+          "check_bytes": 124,
+          "status": "unsat",
+          "ns": 26570729
+        },
+        {
+          "claim": 14,
+          "check_bytes": 124,
+          "status": "unsat",
+          "ns": 21610312
+        },
+        {
+          "claim": 15,
+          "check_bytes": 124,
+          "status": "unsat",
+          "ns": 53821303
+        }
+      ]
+    },
+    {
+      "case": "step",
+      "encoder": "rs",
+      "profile": "unbounded",
+      "bytes": 16928,
+      "header_bytes": 15543,
+      "sha256": "6596245cb259c1ebf964296026a796f8357236bc81dfd06e0c2d531fab02653a",
+      "requests": 15,
+      "answers": [
+        {
+          "claim": 1,
+          "check_bytes": 92,
+          "status": "unsat",
+          "ns": 852187
+        },
+        {
+          "claim": 2,
+          "check_bytes": 92,
+          "status": "unsat",
+          "ns": 29465781
+        },
+        {
+          "claim": 3,
+          "check_bytes": 92,
+          "status": "unsat",
+          "ns": 13946458
+        },
+        {
+          "claim": 4,
+          "check_bytes": 92,
+          "status": "unsat",
+          "ns": 3785208
+        },
+        {
+          "claim": 5,
+          "check_bytes": 92,
+          "status": "unsat",
+          "ns": 34632969
+        },
+        {
+          "claim": 6,
+          "check_bytes": 92,
+          "status": "unsat",
+          "ns": 37612291
+        },
+        {
+          "claim": 7,
+          "check_bytes": 92,
+          "status": "unsat",
+          "ns": 29921719
+        },
+        {
+          "claim": 8,
+          "check_bytes": 92,
+          "status": "unsat",
+          "ns": 3961666
+        },
+        {
+          "claim": 9,
+          "check_bytes": 92,
+          "status": "unsat",
+          "ns": 33387240
+        },
+        {
+          "claim": 10,
+          "check_bytes": 92,
+          "status": "unsat",
+          "ns": 13201198
+        },
+        {
+          "claim": 11,
+          "check_bytes": 93,
+          "status": "unsat",
+          "ns": 60780937
+        },
+        {
+          "claim": 12,
+          "check_bytes": 93,
+          "status": "unsat",
+          "ns": 35442083
+        },
+        {
+          "claim": 13,
+          "check_bytes": 93,
+          "status": "unsat",
+          "ns": 3263854
+        },
+        {
+          "claim": 14,
+          "check_bytes": 93,
+          "status": "unsat",
+          "ns": 2240469
+        },
+        {
+          "claim": 15,
+          "check_bytes": 93,
+          "status": "unsat",
+          "ns": 244170000
+        }
+      ]
+    },
+    {
+      "case": "step",
+      "encoder": "rs",
+      "profile": "bounded",
+      "bytes": 17393,
+      "header_bytes": 15543,
+      "sha256": "3576f326bee9fb7b563241f32358084de0ac192b7726b907f68a4c5737e4d4ac",
+      "requests": 15,
+      "answers": [
+        {
+          "claim": 1,
+          "check_bytes": 123,
+          "status": "unsat",
+          "ns": 850052
+        },
+        {
+          "claim": 2,
+          "check_bytes": 123,
+          "status": "unsat",
+          "ns": 27621718
+        },
+        {
+          "claim": 3,
+          "check_bytes": 123,
+          "status": "unsat",
+          "ns": 13349063
+        },
+        {
+          "claim": 4,
+          "check_bytes": 123,
+          "status": "unsat",
+          "ns": 1322239
+        },
+        {
+          "claim": 5,
+          "check_bytes": 123,
+          "status": "unsat",
+          "ns": 23859114
+        },
+        {
+          "claim": 6,
+          "check_bytes": 123,
+          "status": "unsat",
+          "ns": 35351511
+        },
+        {
+          "claim": 7,
+          "check_bytes": 123,
+          "status": "unsat",
+          "ns": 26201406
+        },
+        {
+          "claim": 8,
+          "check_bytes": 123,
+          "status": "unsat",
+          "ns": 1305781
+        },
+        {
+          "claim": 9,
+          "check_bytes": 123,
+          "status": "unsat",
+          "ns": 19461042
+        },
+        {
+          "claim": 10,
+          "check_bytes": 123,
+          "status": "unsat",
+          "ns": 9541355
+        },
+        {
+          "claim": 11,
+          "check_bytes": 124,
+          "status": "unsat",
+          "ns": 57991823
+        },
+        {
+          "claim": 12,
+          "check_bytes": 124,
+          "status": "unsat",
+          "ns": 32593282
+        },
+        {
+          "claim": 13,
+          "check_bytes": 124,
+          "status": "unsat",
+          "ns": 1401511
+        },
+        {
+          "claim": 14,
+          "check_bytes": 124,
+          "status": "unsat",
+          "ns": 1282709
+        },
+        {
+          "claim": 15,
+          "check_bytes": 124,
+          "status": "unsat",
+          "ns": 12377136
+        }
+      ]
+    },
+    {
+      "case": "distill",
+      "encoder": "py",
+      "profile": "unbounded",
+      "bytes": 12205,
+      "header_bytes": 11653,
+      "sha256": "b8684538b58b2fccb1a1f0e17e77179075883a40a2d4b21901f47286138c95e5",
+      "requests": 6,
+      "answers": [
+        {
+          "claim": 1,
+          "check_bytes": 92,
+          "status": "unknown",
+          "ns": 5000985467
+        }
+      ]
+    },
+    {
+      "case": "distill",
+      "encoder": "py",
+      "profile": "bounded",
+      "bytes": 12391,
+      "header_bytes": 11653,
+      "sha256": "f07f0061aad1d8270a4114a54ecc9c5652f838f94bb28e99bddf6aad04d9c1b3",
+      "requests": 6,
+      "answers": [
+        {
+          "claim": 1,
+          "check_bytes": 123,
+          "status": "unsat",
+          "ns": 12842968
+        },
+        {
+          "claim": 2,
+          "check_bytes": 123,
+          "status": "unsat",
+          "ns": 8133958
+        },
+        {
+          "claim": 3,
+          "check_bytes": 123,
+          "status": "unsat",
+          "ns": 12113021
+        },
+        {
+          "claim": 4,
+          "check_bytes": 123,
+          "status": "unsat",
+          "ns": 10284844
+        },
+        {
+          "claim": 5,
+          "check_bytes": 123,
+          "status": "unsat",
+          "ns": 8773385
+        },
+        {
+          "claim": 6,
+          "check_bytes": 123,
+          "status": "unsat",
+          "ns": 9773645
+        }
+      ]
+    },
+    {
+      "case": "distill",
+      "encoder": "rs",
+      "profile": "unbounded",
+      "bytes": 11179,
+      "header_bytes": 10627,
+      "sha256": "e1fae77f217e0f1de724579dfb174c11c4d2a626075d90eb98bbc15edf5f0a48",
+      "requests": 6,
+      "answers": [
+        {
+          "claim": 1,
+          "check_bytes": 92,
+          "status": "unsat",
+          "ns": 2254852968
+        },
+        {
+          "claim": 2,
+          "check_bytes": 92,
+          "status": "unsat",
+          "ns": 1799990520
+        },
+        {
+          "claim": 3,
+          "check_bytes": 92,
+          "status": "unknown",
+          "ns": 5001150779
+        }
+      ]
+    },
+    {
+      "case": "distill",
+      "encoder": "rs",
+      "profile": "bounded",
+      "bytes": 11365,
+      "header_bytes": 10627,
+      "sha256": "d405d8aecfcad3fe245e5ce5b4792179af2921ea000729d681959ef5ea9e4c45",
+      "requests": 6,
+      "answers": [
+        {
+          "claim": 1,
+          "check_bytes": 123,
+          "status": "unsat",
+          "ns": 13427916
+        },
+        {
+          "claim": 2,
+          "check_bytes": 123,
+          "status": "unsat",
+          "ns": 8353334
+        },
+        {
+          "claim": 3,
+          "check_bytes": 123,
+          "status": "unsat",
+          "ns": 13539427
+        },
+        {
+          "claim": 4,
+          "check_bytes": 123,
+          "status": "unsat",
+          "ns": 9974531
+        },
+        {
+          "claim": 5,
+          "check_bytes": 123,
+          "status": "unsat",
+          "ns": 9012708
+        },
+        {
+          "claim": 6,
+          "check_bytes": 123,
+          "status": "unsat",
+          "ns": 8817500
+        }
+      ]
+    }
+  ]
+}

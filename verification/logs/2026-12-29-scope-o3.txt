@@ -1,0 +1,48 @@
+Linux aarch64 AID 3338beb93d04b72421ad3082a09ac258bb089cfb, Node v22.24.0
+Debian LLD 19.1.7
+    Addr      Off     Size Out     In      Symbol
+       -        8       1f TYPE
+       -       27       1b IMPORT
+       -       42        8 FUNCTION
+       -       4a        a GLOBAL
+       0        0        0         __stack_pointer
+       -       54       38 EXPORT
+       -       8c      23d CODE
+       -       8d       d8         trace.wo:(layout_ok)
+       -       8d       d8                 layout_ok
+       -      165       63         trace.wo:(locate)
+       -      165       63                 locate
+       -      1c8       46         trace.wo:(arity)
+       -      1c8       46                 arity
+       -      20e       7c         trace.wo:(row_ok)
+       -      20e       7c                 row_ok
+       -      28a       3c         trace.wo:(valid_window)
+       -      28a       3c                 valid_window
+       -      2c9       5a DATA
+   10000      2ca       50 .rodata
+   10000      2d1       50         trace.wo:(.rodata..Lswitch.table.arity)
+   10000      2d1       50                 .Lswitch.table.arity
+       -      323       6a CUSTOM(name)
+       -      38d       4b CUSTOM(target_features)
+1007 trace.wo
+ 984 trace-o3.wasm
+2223 scope-native/artifacts/wasm32/trace.wasm
+4214 total
+b8280880948aa322acc603b0353976b2c0db443993e7d1158dd9988e9717769b  trace.wo
+bf6859b67a651e427aee98ef281e03379f017039eed9b57b59172e2f57d3de83  trace-o3.wasm
+2066fbf76ae7d37c895f92001fd58cbed4c080b14defaa93f2d71644d1fe7cc6  scope-native/artifacts/wasm32/trace.wasm
+PASS memory env.__linear_memory [2,2] pages, 5 exports, DATA [65536,65616), incompatible memories rejected, collision control at 4096 detected
+PASS 165539 O0/O3 comparisons, 65539 independent arity results, 2nd page and input unchanged
+$ node tests/offline.js && node tests/ui.js
+PASS logs, windows, duplicates, unsafe joins, binary integrity, u64, 280 share comparisons
+GAP 1000ns T0 + 2000ns idle; 6000ns excluded. STREAM 4ms counted; 6ms excluded.
+PASS 100000 state transitions against oracle; codes 0..7 24113 4873 4964 11274 37871 1279 12474 3152
+PASS offline HTML in Node mock DOM, three examples, journal, core filter, drilldown, JSON summary, binary import and error path
+$ make core
+python3 -B tests/core.py
+Core files match pinned revision 23f58dc7bab433789ab8364e723eaa1bc5b9d025
+PASS schema: 10 event IDs, names and argument order
+PASS Core interrupted_intervals_zero_slot_and_idle: T0=1000 ns idle=2000 ns excluded=6000 ns
+PASS Core LOG: 3 records, duplicate removed, 1 malformed record, known=3000 ns
+PASS Core stream_loss_without_sequence_gap: 3 drops, 0 ns attributed
+exit 0
