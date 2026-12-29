@@ -68,6 +68,7 @@ def check_word(edit, i):
     module = compile_source(without_contracts(edit), TARGET)
     for witness in (python, reply['counterexample']):
         require(witness['cause'] == 'false' and witness['condition'] == i + 1, 'incorrect word')
+        require(witness.get('family') == {'binder': 'i', 'index': i}, 'incorrect family position')
         args = arguments(module.procs['stripe'], witness['inputs'], {})
         output = run(module, 'stripe', args)
         expected = [x ^ y ^ z for x, y, z in zip(*args[1:], strict=True)]
@@ -78,7 +79,7 @@ def check_word(edit, i):
         )
 
 
-def stripe(corpus, source):
+def formulations(source):
     source = source[source.index('proc stripe(') :]
     rules = [f'out[{i}] == (a[{i}] ^ b[{i}] ^ c[{i}])' for i in range(64)]
     rules.append('result == 512')
@@ -87,24 +88,31 @@ def stripe(corpus, source):
         spec.split() == ', '.join(rules).split(),
         'generated equations differ from the supplied specification',
     )
+    compact = source.replace(spec, '\n    all i in 0..64 { out[i] == (a[i] ^ b[i] ^ c[i]) }, result == 512\n')
+    return source, compact
+
+
+def stripe(corpus, source):
+    source, compact = formulations(source)
     body = source[source.index('for i in 0..64') : source.index('return 512')].strip()
     require(body.count('store ') == 1, 'unexpected loop')
     stores = [f'store out[{i}] = a[{i}] ^ b[{i}] ^ c[{i}];' for i in range(64)]
-    explicit = source.replace(body, '\n'.join(stores))
+    explicit = compact.replace(body, '\n'.join(stores))
     for target in TARGETS:
         left = corpus.record(source, target)
+        family = corpus.record(compact, target)
         right = corpus.record(explicit, target)
-        require(left.ir == right.ir, f'changed IR: {target}')
+        require(left.ir == family.ir == right.ir, f'changed IR: {target}')
         for opt in range(4):
             require(emit_bundle(left.ir, target, opt) == emit_bundle(right.ir, target, opt), 'changed code')
     print(
-        'PASS stripe: 64 specified equations, original and explicit stores, 16 matching IR/assembly/object pairs',
+        'PASS stripe: 64 explicit claims vs all, original and explicit stores, 16 matching IR/assembly/object pairs',
         flush=True,
     )
     for i, store in enumerate(stores):
         check_word(explicit.replace(store, store.replace(f' ^ c[{i}]', '')), i)
         if i % 16 == 15:
-            print(f'PASS dropped XOR operands 0..{i}, both encoders and witness replay', flush=True)
+            print(f'PASS dropped XOR operands 0..{i}, family indices, both encoders and witness replay', flush=True)
 
 
 def main():

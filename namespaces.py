@@ -206,6 +206,7 @@ def link(tokens):
     for here, item, body, definition in items:
         out = groups[1 if item.kind == 'fn' else 2 if item.kind == 'proc' else 0]
         code = False
+        brackets = 0
         locals_seen = set()
         k = 0
         while k < len(body):
@@ -213,13 +214,16 @@ def link(tokens):
             word = tok.s
             previous = body[k - 1].s if k else ''
             following = body[k + 1].s if k + 1 < len(body) else ''
-            if word == '{' or (word == '=' and item.kind == 'fn'):
+            brackets += (word == '[') - (word == ']')
+            if not brackets and (word == '{' or (word == '=' and item.kind == 'fn')):
                 code = True
             if (
                 k < definition
                 or previous == '.'
                 or (not code and k > definition and item.kind in ('fn', 'proc')
-                    and word in ('reads', 'observed', 'before') and following == '(')
+                    and ((word in ('reads', 'observed', 'before') and following == '(')
+                         or (word == 'all' and following != 'is' and IDENT.fullmatch(following)
+                             and k + 2 < len(body) and body[k + 2].s == 'in')))
                 or (item.kind in ('struct', 'record', 'wire', 'value') and following == ':')
                 or (item.kind in ('enum', 'error') and following == '=')
                 or (previous in ('(', ',') and following == '=')
@@ -235,6 +239,8 @@ def link(tokens):
                 k += 1
                 path = (*here, word)
                 symbol = declared.get(path) or aliases.get(path)
+                if not code and previous == 'all' and following == 'in' and symbol:
+                    tok.fail('E87', f'{word} shadows an item or import')
                 binding = (
                     following == ':' or previous in ('let', 'mut', 'val', 'for', 'as')
                 ) and tok != item.token

@@ -21,6 +21,7 @@ pub struct CallFailure {
 
 #[derive(Debug)]
 pub struct Counterexample {
+    pub family: Option<(String, u64)>,
     pub call: Option<CallFailure>,
     pub modular: bool,
     pub condition: usize,
@@ -35,6 +36,7 @@ pub struct Counterexample {
 
 #[derive(Debug)]
 pub struct InconclusiveProof {
+    pub family: Option<(String, u64)>,
     pub procedure: String,
     pub phase: &'static str,
     pub query: usize,
@@ -46,6 +48,16 @@ pub struct InconclusiveProof {
     pub strategy: &'static str,
     pub timeout_ms: u32,
     pub reason_unknown: Option<String>,
+}
+
+fn family_json(family: &Option<(String, u64)>) -> String {
+    match family {
+        Some((binder, index)) => format!(
+            r#","family":{{"binder":{},"index":{index}}}"#,
+            quoted(binder)
+        ),
+        None => String::new(),
+    }
 }
 
 impl InconclusiveProof {
@@ -68,6 +80,7 @@ impl InconclusiveProof {
                 write!(out, r#","{key}":{n}"#).unwrap();
             }
         }
+        out.push_str(&family_json(&self.family));
         if let Some(name) = &self.callee {
             write!(out, r#","callee":{}"#, quoted(name)).unwrap();
         }
@@ -204,6 +217,7 @@ impl Counterexample {
                 quoted(&call.callee)
             );
         }
+        let family = family_json(&self.family);
         let extra = if self.modular {
             r#","modular":true"#
         } else {
@@ -228,7 +242,7 @@ impl Counterexample {
             .collect::<Vec<_>>()
             .join(",");
         format!(
-            r#"{{"condition":{},"cause":{},"result":{},"exit_line":{line}{site},"inputs":{{{inputs}}}{history},"actions":[{actions}]{extra}}}"#,
+            r#"{{"condition":{}{family},"cause":{},"result":{},"exit_line":{line}{site},"inputs":{{{inputs}}}{history},"actions":[{actions}]{extra}}}"#,
             self.condition,
             quoted(self.cause),
             quoted(&self.result)

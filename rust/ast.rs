@@ -225,6 +225,7 @@ pub struct Procedure<'s> {
     pub result: u8,
     pub returns: Option<usize>,
     pub ensures: Vec<Id>,
+    pub families: BTreeMap<usize, (&'s str, u64)>,
     pub effects: Vec<Effect<'s>>,
     pub order: Option<Vec<Token<'s>>>,
     pub body: Block<'s>,

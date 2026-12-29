@@ -36,7 +36,9 @@ impl<'s> Parser<'s> {
     pub(super) fn nat(&mut self) -> Result<u64> {
         let t = self.take()?;
         if let Some(&i) = self.indices.get(t.text) {
-            self.static_indices.insert(t.text);
+            if !self.in_post {
+                self.static_indices.insert(t.text);
+            }
             Ok(i)
         } else if let Some(&(value, ty)) = self.constants.get(t.text) {
             if ty.domain.is_some() {
@@ -46,6 +48,25 @@ impl<'s> Parser<'s> {
         } else {
             t.number()
         }
+    }
+
+    pub(super) fn displaced_index(&mut self, origin: u64) -> Result<u64> {
+        if !matches!(self.current.text, "+" | "-") {
+            return Ok(origin);
+        }
+        let op = self.take()?;
+        if self.indices.contains_key(self.current.text) {
+            return Err(self
+                .current
+                .error("E02", "expected a constant displacement"));
+        }
+        let shift = self.nat()?;
+        if op.text == "+" {
+            origin.checked_add(shift)
+        } else {
+            origin.checked_sub(shift)
+        }
+        .ok_or_else(|| op.error("E16", "index displacement is outside u64"))
     }
 
     pub(super) fn variant(&mut self, t: Token<'s>) -> Result<(u64, Type)> {

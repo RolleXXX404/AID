@@ -329,6 +329,7 @@ impl<'s> Index<'s> {
 
     fn emit(&self, tokens: &[Token<'s>], item: &Item<'s>, out: &mut Package) -> Result<()> {
         let mut code = false;
+        let mut brackets = 0i32;
         let mut locals = BTreeSet::new();
         let mut i = item.start;
         let body = &tokens[..item.end];
@@ -341,7 +342,8 @@ impl<'s> Index<'s> {
                 body[i - 1].text
             };
             let next = body.get(i + 1).map(|t| t.text).unwrap_or("");
-            if word == "{" || (word == "=" && item.kind == "fn") {
+            brackets += i32::from(word == "[") - i32::from(word == "]");
+            if brackets == 0 && (word == "{" || (word == "=" && item.kind == "fn")) {
                 code = true;
             }
             if i < item.definition
@@ -349,8 +351,11 @@ impl<'s> Index<'s> {
                 || (!code
                     && i > item.definition
                     && matches!(item.kind, "fn" | "proc")
-                    && matches!(word, "reads" | "observed" | "before")
-                    && next == "(")
+                    && ((matches!(word, "reads" | "observed" | "before") && next == "(")
+                        || (word == "all"
+                            && next != "is"
+                            && next.starts_with(|c: char| c.is_ascii_alphabetic() || c == '_')
+                            && body.get(i + 2).is_some_and(|t| t.text == "in"))))
                 || (matches!(item.kind, "record" | "struct" | "wire" | "value") && next == ":")
                 || (matches!(item.kind, "enum" | "error") && next == "=")
                 || (matches!(prev, "(" | ",") && next == "=")
@@ -372,6 +377,9 @@ impl<'s> Index<'s> {
                     .declarations
                     .get(&key)
                     .or_else(|| self.aliases.get(&key));
+                if !code && prev == "all" && next == "in" && found.is_some() {
+                    return Err(at.error("E87", "binding shadows an item or import"));
+                }
                 if (next == ":" || matches!(prev, "let" | "mut" | "val" | "for" | "as"))
                     && i != item.definition
                 {

@@ -1140,6 +1140,7 @@ impl<'a, 's> Proof<'a, 's> {
     fn unknown(&self, index: Option<usize>, reason: Option<String>) -> Box<crate::Diagnostic> {
         let proc = self.proc;
         let mut info = crate::InconclusiveProof {
+            family: None,
             procedure: proc.name.text.to_owned(),
             phase: "entry",
             query: 1,
@@ -1172,7 +1173,12 @@ impl<'a, 's> Proof<'a, 's> {
                 let n = i + 1 - self.obligations.len();
                 info.phase = "ensures";
                 info.condition = Some(n);
-                (self.program.exprs[id].at, format!("postcondition {n}"))
+                let mut subject = format!("postcondition {n}");
+                if let Some(&(name, value)) = proc.families.get(&n) {
+                    info.family = Some((name.to_owned(), value));
+                    subject.push_str(&format!(" ({name}={value})"));
+                }
+                (self.program.exprs[id].at, subject)
             } else {
                 info.phase = "coverage";
                 (proc.name, "exit coverage".to_string())
@@ -1616,6 +1622,7 @@ pub fn verify<'s>(
             })
             .unwrap_or_else(|| ret.to_string());
         let mut call = None;
+        let mut family = None;
         let mut error = if let Some(req) = requirement {
             let arguments: BTreeMap<_, _> = proof
                 .arguments
@@ -1645,14 +1652,17 @@ pub fn verify<'s>(
                 format!("required here for {}({actual})", at.text),
             )
         } else {
-            at.error(
-                "E72",
-                format!("postcondition {number} is {cause} for a reachable input"),
-            )
-            .note(exit.at, format!("exit with result {label}"))
+            let mut subject = format!("postcondition {number}");
+            if let Some(&(name, value)) = proc.families.get(&number) {
+                family = Some((name.to_owned(), value));
+                subject.push_str(&format!(" ({name}={value})"));
+            }
+            at.error("E72", format!("{subject} is {cause} for a reachable input"))
+                .note(exit.at, format!("exit with result {label}"))
         }
         .note(proc.name, format!("counterexample: {detail}"));
         error.counterexample = Some(crate::Counterexample {
+            family,
             call,
             modular: proof.input.keys().any(|k| k.starts_with('c')),
             condition: number,

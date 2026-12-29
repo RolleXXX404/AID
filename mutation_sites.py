@@ -55,7 +55,16 @@ class Body:
         start = next(
             i for i, t in enumerate(tokens) if (t.line, t.col) == (self.proc.name.line, self.proc.name.col)
         )
-        head = next(i for i in range(start, len(tokens)) if tokens[i].s == '{')
+        # Family templates have braces inside the ensures list. Never treat
+        # a contract as executable source, even when it contains comparisons.
+        brackets = 0
+        for head in range(start, len(tokens)):
+            word = tokens[head].s
+            brackets += (word == '[') - (word == ']')
+            if not brackets and word == '{':
+                break
+        else:
+            raise ValueError('missing procedure body')
         self.opening = self.offset(tokens[head])
         self.contract_start = next(
             (

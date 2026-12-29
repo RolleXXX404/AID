@@ -1,0 +1,13 @@
+const PREFIX: u32 = 4;
+const WORDS: u32 = 64;
+
+proc copy(dst: edit view<u32,WORDS>, src: loan view<u32,60>) -> u32
+    uses [read(dst), write(dst), read(src)]
+    ensures [
+        all i in 0..PREFIX { dst[i] == old(dst[i]) },
+        all i in PREFIX..WORDS { dst[i] == src[i - PREFIX] },
+        result == 60
+    ] {
+    for k in 0..60 { store dst[k + PREFIX] = src[k]; }
+    return 60;
+}

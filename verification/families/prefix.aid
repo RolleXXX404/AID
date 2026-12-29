@@ -1,0 +1,33 @@
+const TRIES: u64 = 4;
+error Status: u32 { Ready=0; Busy=1; Changed=2; }
+
+// Only polls before the first nonzero value must see zero.
+// The separate confirmation follows the data read and can differ.
+proc sample(meta: signal<u64>, data: signal<u64>) -> Status
+    uses [acquire(meta), acquire(data)]
+    ensures [
+        reads(meta) >= 1 && reads(meta) <= TRIES + 1,
+        result == Status.Busy => reads(meta) == TRIES && reads(data) == 0,
+        reads(data) == 0 => result == Status.Busy,
+        reads(data) == 1 => reads(meta) >= 2,
+        reads(data) <= 1,
+        all i in 0..TRIES {
+            (reads(data) == 0 || reads(meta) > i + 2) => observed(meta, i) == 0
+        },
+        reads(data) == 1 =>
+            observed(meta, reads(meta) - 2) != 0
+            && before(meta, reads(meta) - 2, data, 0)
+            && before(data, 0, meta, reads(meta) - 1),
+        result == Status.Ready =>
+            observed(meta, reads(meta) - 2) == observed(meta, reads(meta) - 1),
+        result == Status.Changed =>
+            observed(meta, reads(meta) - 2) != observed(meta, reads(meta) - 1)
+    ] {
+    let mut stamp: u64 = 0;
+    do limit TRIES { stamp = acquire(meta); }
+        when stamp == 0 exhausted return Status.Busy;
+    let value = acquire(data);
+    let confirm = acquire(meta);
+    if stamp != confirm { return Status.Changed; }
+    return Status.Ready;
+}

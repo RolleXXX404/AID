@@ -114,6 +114,8 @@ def render_clause(expr, proc, substitutions=None):
         if op == 'const':
             (c,) = args
             return c.domain.label(c.value) if c.domain else n.t.s
+        if op == 'lit' and not n.t.s[0].isdigit():
+            return str(args[0])
         if op in ('lit', 'result'):
             return n.t.s
         if op == 'member':
@@ -818,6 +820,9 @@ class Obligations:
                 token = proc.ensures[number - 1].t
                 details.update(phase='ensures', condition=number)
                 subject = f'postcondition {number}'
+                if family := proc.families.get(number):
+                    details['family'] = dict(binder=family[0], index=family[1])
+                    subject += f' ({family[0]}={family[1]})'
             else:
                 token = proc.name
                 details['phase'] = 'coverage'
@@ -938,10 +943,12 @@ class Obligations:
             if number > len(self.proc.ensures):
                 at.fail('E74', 'invalid coverage counterexample')
             clause = self.proc.ensures[number - 1]
+            family = self.proc.families.get(number)
+            element = f' ({family[0]}={family[1]})' if family else ''
             error = AidError(
                 clause.t,
                 'E72',
-                f'postcondition {number} is {cause} for a reachable input',
+                f'postcondition {number}{element} is {cause} for a reachable input',
                 [Note(end.token, f'exit with result {name}'), Note(self.proc.name, note)],
             )
         error.counterexample = dict(
@@ -953,6 +960,8 @@ class Obligations:
             actions=[dict(action=op, resource=r) for op, r in end.decisions()],
             **history,
         )
+        if family:
+            error.counterexample['family'] = dict(binder=family[0], index=family[1])
         if self.call_count:
             error.counterexample['modular'] = True
         raise error

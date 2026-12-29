@@ -1,0 +1,10 @@
+PASS stripe python identical SMT bytes=48557 requests=65 replay_ns={'median': 33520859.5, 'p95': 38540156}
+PASS stripe rust identical SMT bytes=43678 requests=65 replay_ns={'median': 21956692.5, 'p95': 26652396}
+PASS fork16 python identical SMT bytes=49034 requests=65 replay_ns={'median': 162005676.5, 'p95': 167391407}
+PASS fork16 rust identical SMT bytes=51530 requests=65 replay_ns={'median': 165737109.5, 'p95': 170202917}
+PASS sample python identical SMT bytes=37466 requests=30 replay_ns={'median': 1076303931.5, 'p95': 1438333854}
+PASS sample rust identical SMT bytes=39350 requests=30 replay_ns={'median': 591739870.0, 'p95': 608292812}
+PASS keep: 44 pairs of IR/assembly/objects O0-O3, three native targets plus Wasm for memory-only procedures
+PASS fork16: 16 wrong routes, precise index, both encoders, 32 concrete witness replays
+PASS prefix: 1/4/16/32 last success, exhausted, changed, early exit, reversed confirmation, including Scope controls
+exit 0

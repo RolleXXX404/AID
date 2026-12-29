@@ -225,6 +225,8 @@ class Procedure:
     loops: tuple = ()
     aliases: Mapping[str, str] = field(default_factory=lambda: MappingProxyType({}))
     retries: tuple = ()
+    # One-based expanded postcondition number -> source binder and value.
+    families: Mapping[int, tuple[str, int]] = field(default_factory=lambda: MappingProxyType({}))
 
     @property
     def symbol(self):
@@ -304,6 +306,8 @@ class Parser:
         self.stage_count = 0
         self.loop_budget = 4096
         self.expanded_tokens = 0
+        self.family_budget = 4096
+        self.family_tokens = 0
         self.loops = []
         self.when_depth = 0
         self.retry_depth=0
@@ -311,7 +315,11 @@ class Parser:
 
     def take(self, expected=None):
         t = self.cur
-        if self.indices or self.retry_depth:
+        if self.in_post and self.indices:
+            self.family_tokens += 1
+            if self.family_tokens > 131072:
+                t.fail('E81', 'postcondition expansion exceeds 131072 tokens')
+        elif self.indices or self.retry_depth:
             self.expanded_tokens+=1
             if self.expanded_tokens>131072:
                 t.fail('E81','loop expansion exceeds 131072 tokens')
@@ -347,7 +355,7 @@ class Parser:
     def nat(self, *, store=False):
         token = self.take()
         if token.s in self.indices:
-            if not store:
+            if not store and not self.in_post:
                 self.static_indices.add(token.s)
             return self.indices[token.s]
         const = self.constants.get(token.s)
@@ -357,7 +365,7 @@ class Parser:
             token.fail('E55', 'integer constant required')
         return const.value
 
-    def store_subscript(self):
+    def static_subscript(self):
         name = self.cur.s if self.cur.s in self.indices else None
         value = self.nat(store=True)
         if name is None or self.cur.s not in ('+', '-'):
@@ -368,7 +376,7 @@ class Parser:
         amount = self.nat()
         delta = amount if op.s == '+' else -amount
         if not 0 <= value + delta < 1 << 64:
-            op.fail('E16', 'store index displacement is outside u64')
+            op.fail('E16', 'index displacement is outside u64')
         return value + delta, ShiftedIndex(name, delta) if delta else name
 
     def variant(self, token):
@@ -648,6 +656,53 @@ class Parser:
             name.fail('E42', f'unassigned bits in {name.s}: {missing:#x}, use _ for reserved bits')
         self.wires[name.s] = Wire(name, width, tuple(fields))
 
+    def family_start(self):
+        # "all" remains a valid identifier, including in "all == in".
+        if self.in_pre or self.cur.s != 'all':
+            return False
+        look, self.stream = tee(self.stream)
+        name = next(look)
+        return name.s != 'is' and IDENT.fullmatch(name.s) and next(look).s == 'in'
+
+    def contract_item(self, clauses, families):
+        if not self.family_start():
+            clauses.append(self.expr())
+            return
+        token = self.take('all')
+        binder = self.name()
+        self.unique(binder)
+        if binder.s in self.params or binder.s in OUTCOMES or binder.s in (
+            'result', 'old', 'reads', 'observed', 'before', 'code', 'raw', 'when', 'all', 'in',
+        ):
+            binder.fail('E11', 'postcondition index shadows a parameter or intrinsic')
+        self.take('in')
+        start = self.nat()
+        self.take('..')
+        end = self.nat()
+        if start > end or end > 256:
+            token.fail('E80', 'expected 0 <= start <= end <= 256 for all')
+        self.family_budget -= max(end - start, 1)
+        if self.family_budget < 0:
+            token.fail('E81', 'postcondition expansion exceeds 4096 items')
+        marker, saved = self.cur, self.stream
+        for i in range(start, max(end, start + 1)):
+            self.cur = marker
+            self.stream, saved = tee(saved)
+            self.indices[binder.s] = i
+            self.take('{')
+            term = self.expr()
+            self.take('}')
+            del self.indices[binder.s]
+            if start == end:
+                # Check even an empty template statically. Its lazy premise
+                # is false, so it cannot constrain any caller or exit.
+                zero = Node(token, 'lit', (0,))
+                never = Node(token, '==', (zero, Node(token, 'lit', (1,))))
+                term = Node(token, '=>', (never, term))
+            else:
+                families[len(clauses) + 1] = (binder.s, i)
+            clauses.append(term)
+
     def module(self):
         procs = []
         # "wire" is contextual, so existing variable and procedure names remain valid.
@@ -681,6 +736,7 @@ class Parser:
                 self.take('[')
                 order = tuple(self.items(']', self.name))
             posts, pres = [], []
+            families = {}
             while self.cur.s in ('requires','ensures'):
                 clause = self.take()
                 before = clause.s == 'requires'
@@ -693,10 +749,10 @@ class Parser:
                 destination = pres if before else posts
                 if self.cur.s == '[':
                     self.take()
-                    conditions = self.items(']', self.expr)
-                    if not conditions:
+                    prior = len(destination)
+                    self.items(']', lambda: self.contract_item(destination, families))
+                    if len(destination) == prior:
                         clause.fail('E70', 'empty postcondition list')
-                    destination.extend(conditions)
                 else:
                     destination.append(self.expr())
                     self.take(';')
@@ -712,7 +768,7 @@ class Parser:
             procs.append(Procedure(
                 name, tuple(params), result, tuple(effects), body, order, self.returns,
                 tuple(posts), internal, tuple(pres), tuple(self.loops),
-                MappingProxyType(self.aliases.copy()), tuple(self.retries),
+                MappingProxyType(self.aliases.copy()), tuple(self.retries), MappingProxyType(families),
             ))
         if not procs:
             self.cur.fail('E02', 'empty module')
@@ -918,7 +974,7 @@ class Parser:
             else:
                 self.indexed(slot)
                 if op == 'store':
-                    i, store_index = self.store_subscript()
+                    i, store_index = self.static_subscript()
                 else:
                     i = self.nat()
                 self.take(']')
@@ -1037,7 +1093,7 @@ class Parser:
                 from choices import choice
                 n=choice(self,name,True,depth)
             elif name.s in self.indices:
-                n=Node(name,'lit',(self.indices[name.s],),name.s)
+                n=Node(name,'lit',(self.indices[name.s],),None if self.in_post else name.s)
             elif self.in_post and name.s == 'result':
                 if self.in_pre:
                     name.fail('E75','result is unavailable before the call')
@@ -1093,7 +1149,13 @@ class Parser:
                 n = self.wire_expr(name, child)
             elif self.cur.s == '[':
                 self.indexed(name)
-                n = Node(name, 'index', (self.expr(depth=child),))
+                if self.in_post and self.cur.s in self.indices:
+                    source = self.cur
+                    value, _ = self.static_subscript()
+                    sub = Node(source, 'lit', (value,))
+                else:
+                    sub = self.expr(depth=child)
+                n = Node(name, 'index', (sub,))
                 self.take(']')
             elif self.cur.s == '(':
                 if self.in_post:

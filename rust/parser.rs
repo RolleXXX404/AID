@@ -1,4 +1,5 @@
 mod choices;
+mod contracts;
 mod declarations;
 mod iterations;
 use std::collections::{BTreeMap, BTreeSet};
@@ -78,6 +79,8 @@ struct Parser<'s> {
     stage_count: usize,
     remaining: usize,
     expanded: usize,
+    family_budget: usize,
+    family_tokens: usize,
     when_depth: usize,
     retry_depth: usize,
 }
@@ -104,6 +107,8 @@ pub fn parse(mut lexer: Lexer<'_>) -> Result<Program<'_>> {
         stage_count: 0,
         remaining: 4096,
         expanded: 0,
+        family_budget: 4096,
+        family_tokens: 0,
         when_depth: 0,
         retry_depth: 0,
     };
@@ -135,7 +140,12 @@ pub fn parse(mut lexer: Lexer<'_>) -> Result<Program<'_>> {
 impl<'s> Parser<'s> {
     fn take(&mut self) -> Result<Token<'s>> {
         let previous = self.current;
-        if !self.indices.is_empty() || self.retry_depth > 0 {
+        if self.in_post && !self.indices.is_empty() {
+            self.family_tokens += 1;
+            if self.family_tokens > 131072 {
+                return Err(previous.error("E81", "postcondition expansion exceeds 131072 tokens"));
+            }
+        } else if !self.indices.is_empty() || self.retry_depth > 0 {
             self.expanded += 1;
             if self.expanded > 131072 {
                 return Err(previous.error("E81", "loop expansion exceeds 131072 tokens"));
@@ -279,6 +289,7 @@ impl<'s> Parser<'s> {
             None
         };
         let mut ensures = Vec::new();
+        let mut families = BTreeMap::new();
         let mut requires = Vec::new();
         while matches!(self.current.text, "ensures" | "requires") {
             let at = self.take()?;
@@ -299,11 +310,11 @@ impl<'s> Parser<'s> {
             }
             self.in_post = true;
             if self.accept("[")? {
-                let conditions = self.list("]", |p| p.expr(1, 0))?;
-                if conditions.is_empty() {
+                let prior = destination.len();
+                self.list("]", |p| p.contract_item(destination, &mut families))?;
+                if destination.len() == prior {
                     return Err(at.error("E70", "empty postcondition list"));
                 }
-                destination.extend(conditions);
             } else {
                 destination.push(self.expr(1, 0)?);
                 self.expect(";")?;
@@ -330,6 +341,7 @@ impl<'s> Parser<'s> {
             result,
             returns: self.result.domain,
             ensures,
+            families,
             effects,
             order,
             body,
@@ -593,25 +605,7 @@ impl<'s> Parser<'s> {
                         let name = self.take()?.text;
                         let origin = self.indices[name];
                         induction = Some(IndexUse { name, origin });
-                        if matches!(self.current.text, "+" | "-") {
-                            let op = self.take()?;
-                            if self.indices.contains_key(self.current.text) {
-                                return Err(self
-                                    .current
-                                    .error("E02", "expected a constant displacement"));
-                            }
-                            let shift = self.nat()?;
-                            if op.text == "+" {
-                                origin.checked_add(shift)
-                            } else {
-                                origin.checked_sub(shift)
-                            }
-                            .ok_or_else(|| {
-                                op.error("E16", "store index displacement is outside u64")
-                            })?
-                        } else {
-                            origin
-                        }
+                        self.displaced_index(origin)?
                     } else {
                         self.nat()?
                     };
@@ -823,10 +817,12 @@ impl<'s> Parser<'s> {
                     self.when_expression(name, depth)?
                 } else if let Some(&v) = self.indices.get(name.text) {
                     let id = self.push(name, Expr::Literal(v));
-                    self.exprs[id].induction = Some(IndexUse {
-                        name: name.text,
-                        origin: v,
-                    });
+                    if !self.in_post {
+                        self.exprs[id].induction = Some(IndexUse {
+                            name: name.text,
+                            origin: v,
+                        });
+                    }
                     id
                 } else if self.in_post && name.text == "result" {
                     if self.in_pre {
@@ -920,7 +916,13 @@ impl<'s> Parser<'s> {
                     self.wire_expr(name, depth + 1)?
                 } else if self.current.text == "[" {
                     self.indexed(name)?;
-                    let index = self.expr(1, depth + 1)?;
+                    let index = if self.in_post && self.indices.contains_key(self.current.text) {
+                        let source = self.take()?;
+                        let value = self.displaced_index(self.indices[source.text])?;
+                        self.push(source, Expr::Literal(value))
+                    } else {
+                        self.expr(1, depth + 1)?
+                    };
                     self.expect("]")?;
                     self.push(name, Expr::Index(index))
                 } else if self.current.text == "(" {

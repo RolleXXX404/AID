@@ -115,7 +115,7 @@ class BoundedAllTests(unittest.TestCase):
         self.assertEqual(solve(proof)['status'], 'proved')
         self.assertNotRegex(smt(proof), r'\((forall|exists|Array)\b')
 
-    def test_production_compiler_does_not_accept_all(self):
+    def test_production_compiler_rejects_dynamic_all_bound(self):
         src = 'proc f(s:signal<u32>)->u32 uses[] ensures [all i in 0..reads(s) {i==i}]{return 0;}'
         with self.assertRaises(AidError):
             compile_source(src)

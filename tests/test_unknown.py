@@ -64,6 +64,14 @@ class Case:
 
 def cases():
     yield Case(
+        'proc sample(x:u32)->u32 uses[] ensures [all k in 4..12 { result==x }] {return x;}',
+        1,
+        '==',
+        dict(procedure='sample', phase='ensures', query=6, claim=6, condition=6,
+             family=dict(binder='k', index=9)),
+        'unsat ' * 5 + 'unknown',
+    )
+    yield Case(
         MIN_PRODUCT,
         1,
         '<=',
