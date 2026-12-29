@@ -1,0 +1,21 @@
+python one group of 136: UNKNOWN
+rust one group of 136: UNKNOWN
+python 1 1 unsat 38953853111 ns
+python 1 8 unsat 10892978485 ns
+rust 1 1 unsat 39754106235 ns
+rust 1 8 unsat 10152010153 ns
+rust 2 8 unsat 9906764579 ns
+rust 2 1 unsat 39465516495 ns
+python 2 8 unsat 10816384683 ns
+python 2 1 unsat 39439573110 ns
+python 3 1 unsat 41284447432 ns
+python 3 8 unsat 11757402912 ns
+rust 3 1 unsat 45428364462 ns
+rust 3 8 unsat 11278278641 ns
+rust 4 8 unsat 11310880360 ns
+rust 4 1 unsat 42311077380 ns
+python 4 8 unsat 11363383173 ns
+python 4 1 unsat 39858601287 ns
+PASS python: 4 paired full replays, groups of eight 3.54x
+PASS rust: 4 paired full replays, groups of eight 3.95x
+exit 0
