@@ -1,0 +1,7 @@
+aid-core 23f58dc7bab433789ab8364e723eaa1bc5b9d025 (Git archive)
+PASS local aarch64 packet O3 auto, 21 clauses, identical IR, packet.o 3df295ae80c47b146f41823d112425e1f6e43ebb53351994527e9dc40abea7b0
+PASS display::parse vs packet_size, 82124 accepted, 388789 rejected, region roundtrip
+PASS 283821 captured bytes, 7 FILL 99 BLIT 1 PRESENT, 307200 equal bytes
+frame SHA256 2594b0b2861803b2a0d220dcf84ed46ca26119c49386ad6a025f9a961f6ee3f2
+PASS 117 invalid frames rejected by both decoders and one visible data mutation
+exit 0
