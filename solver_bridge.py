@@ -99,6 +99,10 @@ def check_command(program):
     # Keep the optional Rust experiment's exported command on the C adapter.
     if '; aid: external prefix experiment\n' in program:
         return '(check-sat-using qfbv)'
+    # Constant projections have already discarded disjoint sites. Repeated
+    # contextual visits to the remaining guards are expensive on long histories.
+    if '; aid: indexed history\n' in program and '; aid: symbolic product\n' not in program:
+        return '(check-sat-using qfbv)'
     # Contextual simplification propagates the selected branch into nested
     # scalar phis before bit-blasting word-sized sums. Keep QF_BV and timeout.
     if '; aid: scalar joins\n' in program or '; aid: event order\n' in program:

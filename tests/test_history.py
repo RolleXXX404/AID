@@ -145,7 +145,62 @@ def interleaved(width):
     )
 
 
+def split_prefix(width):
+    # The eighth site is on one arm. The other arm supplies a different
+    # event at the same local index. The final index is path-dependent.
+    return f"""
+    module hw {{ pub const LAST:u64=7; }}
+    use hw::LAST as K;
+    proc choose(a:signal<u{width}>,b:signal<u{width}>,mode:u32,index:u64)->u{width}
+        uses [acquire(a),acquire(b)] ensures [
+            reads(a)>=9 && reads(a)<=10 && reads(b)==1,
+            result==(observed(a,K)^observed(a,reads(a)-1)),
+            (mode&1)==0 => before(a,7,b,0),
+            (mode&1)!=0 => before(b,0,a,K),
+            before(a,6,a,7) && before(a,7,a,8),
+            (mode&2)!=0 => before(a,8,a,9),
+            index==7 => observed(a,7)==observed(a,index),
+            (mode&2)==0 => observed(a,8)==observed(a,reads(a)-1),
+            (mode&2)!=0 => observed(a,9)==observed(a,reads(a)-1)
+        ] {{
+        for i in 0..7 {{let skipped=acquire(a);}}
+        let mut v:u{width}=0;
+        if (mode&1)==0 {{v=acquire(a);let marker=acquire(b);}}
+        else {{let marker=acquire(b);v=acquire(a);}}
+        if (mode&2)!=0 {{let extra=acquire(a);}}
+        return v^acquire(a);
+    }}"""
+
+
+def all_positions(width, count):
+    # Compare each constant projection to a shared dynamic selector on the
+    # same arbitrary history. Group the clauses to cap expression depth.
+    clauses = [f'reads(s)=={count}']
+    for start in range(0, count, 16):
+        clauses.append(
+            ' && '.join(
+                f'(index=={i} => observed(s,{i})==observed(s,index))'
+                for i in range(start, min(start + 16, count))
+            )
+        )
+    return (
+        f'proc f(s:signal<u{width}>,index:u64)->u{width} uses[acquire(s)]'
+        f' ensures [{", ".join(clauses)}] {{let mut x:u{width}=0;'
+        f'for i in 0..{count} {{x=acquire(s);}}return x;}}'
+    )
+
+
 def history_cases():
+    for width in (32, 64):
+        source = split_prefix(width)
+        yield source, 'OK'
+        for idx in ('6', '9', '10', '4294967303', '18446744073709551615'):
+            yield source.replace('observed(a,K)', f'observed(a,{idx})'), 'E72'
+        yield source.replace('before(a,7,b,0)', 'before(b,0,a,7)'), 'E72'
+        yield source.replace('before(b,0,a,K)', 'before(a,K,b,0)'), 'E72'
+        yield source.replace('before(a,8,a,9)', 'before(a,8,a,10)'), 'E72'
+        for size in (7, 8, 16):
+            yield all_positions(width, size), 'OK'
     inner = """proc inside(s:signal<u32>,t:signal<u32>)->u32 uses[acquire(s),acquire(t)]
         ensures [reads(s)>=1 && reads(s)<=4, reads(t)<=2,
                  reads(t)==0 => reads(s)==2 && result==observed(s,1),
@@ -373,6 +428,37 @@ def rejected(src, code='E72'):
 
 
 class HistoryTests(unittest.TestCase):
+    def test_constant_projection_keeps_the_other_arm_and_the_variable_suffix(self):
+        for width in (32, 64):
+            source = split_prefix(width)
+            module = compile_source(source)
+            self.assertEqual(module.ir, compile_source(without_contracts(source)).ir)
+            for mode in range(4):
+                args = [dict(reads=list(range(10))), dict(reads=[123]), mode, 7]
+                result = run(module, 'choose', args)
+                self.assertEqual(result['result'], 7 ^ (9 if mode & 2 else 8))
+                reads = [event[1] for event in result['events'] if event[0] == 'acquire']
+                self.assertEqual(reads[7:9], ['b', 'a'] if mode & 1 else ['a', 'b'])
+            for idx in ('10', '4294967303', '18446744073709551615'):
+                failed = rejected(source.replace('observed(a,K)', f'observed(a,{idx})'))
+                self.assertEqual(failed.counterexample['cause'], 'undefined')
+
+    def test_long_literal_prefix_retains_general_dynamic_selection(self):
+        for width in (32, 64):
+            for size in (7, 8, 16):
+                source = all_positions(width, size)
+                _, (proof,) = compile_with_proofs(source)
+                self.assertEqual(proof.query.count('; aid: indexed history\n'), int(size >= 8))
+                self.assertEqual(
+                    proof.query.count('(check-sat-using qfbv)'), proof.conditions if size >= 8 else 0
+                )
+                # One reachability/position check per candidate, plus one
+                # full selector over the same sites for the dynamic index.
+                per_index = size if size < 8 else 1
+                self.assertEqual(proof.query.count('(ite (and (= live'), size * (1 + per_index))
+                bad = source.replace('observed(s,1)==', 'observed(s,0)==')
+                self.assertEqual(rejected(bad).counterexample['cause'], 'false')
+
     def test_examples(self):
         for i, (src, code) in enumerate(history_cases()):
             with self.subTest(case=i, program=src):

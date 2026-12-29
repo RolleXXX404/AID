@@ -1,0 +1,49 @@
+Linux aarch64, Python 3.13.5, rustc 1.100.1 (20ddd0171 2026-11-25), Z3 version 4.13.3 - 64 bit
+$ cargo fmt --all -- --check
+$ cargo build --offline --locked --example check_corpus --bin aidc-rs (debug and release)
+$ cargo test --locked --offline --lib
+
+running 10 tests
+..........
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.79s
+
+$ cargo clippy --locked --offline --all-targets --all-features -- -D warnings
+$ PYTHONPATH=tests python3 -B -m unittest test_unknown test_history test_before test_iterations test_products
+.................................
+----------------------------------------------------------------------
+Ran 33 tests in 16.120s
+
+OK
+PASS Rust E74: 16 precise diagnostics, no IR
+$ python3 -B verification/research/scope_prefix.py AID-Scope --export current
+PASS python 1 attempts: 21815 bytes, 14 claims
+PASS rust 1 attempts: 22716 bytes, 14 claims
+PASS release: 3 cases, 1 identical IR, 2 identical codes and positions (1 error codes)
+PASS 1: last success, exhausted, changed, early exit and order rejection; same IR
+PASS python 4 attempts: 28196 bytes, 15 claims
+PASS rust 4 attempts: 29219 bytes, 15 claims
+PASS release: 3 cases, 1 identical IR, 2 identical codes and positions (1 error codes)
+PASS 4: last success, exhausted, changed, early exit and order rejection; same IR
+PASS python 16 attempts: 43400 bytes, 15 claims
+PASS rust 16 attempts: 46605 bytes, 15 claims
+PASS release: 3 cases, 1 identical IR, 2 identical codes and positions (1 error codes)
+PASS 16: last success, exhausted, changed, early exit and order rejection; same IR
+PASS python 32 attempts: 66527 bytes, 15 claims
+PASS rust 32 attempts: 72178 bytes, 15 claims
+PASS release: 3 cases, 1 identical IR, 2 identical codes and positions (1 error codes)
+PASS 32: last success, exhausted, changed, early exit and order rejection; same IR
+PASS all 8 measured SMT files identical to the new exports
+$ python3 -B verification/aid_scope.py AID-Scope
+PASS initial reader: both encoders and replay sample, distill
+PASS initial step: both encoders and replay step, reaches
+PASS initial distill: both encoders and replay distill
+PASS shipped trace: both encoders and replay layout_ok, locate, arity, row_ok, valid_window
+PASS shipped segments: both encoders and replay judge, step
+PASS shipped share: both encoders and replay reaches
+PASS shipped reader: both encoders and replay sample, width_for, distill
+PASS sample: 7776 histories, same IR, outcomes {'0': 518, '1': 6, '2': 3108, '3': 1554, '4': 2590}
+PASS early exit allowed by both: 1296 traces, 780 results, 86 missed publications, rejected by clauses 16 and 26
+PASS debug: 40 cases, 13 identical IR, 27 identical codes and positions (6 error codes)
+PASS release: 40 cases, 13 identical IR, 27 identical codes and positions (6 error codes)
+PASS Scope controls 18 plus eight sample rejections and Wasm exclusion
+exit 0

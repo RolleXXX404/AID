@@ -112,6 +112,11 @@ pub(crate) fn check_command(program: &str) -> &'static str {
     if program.contains("; aid: external prefix experiment\n") {
         return "(check-sat-using qfbv)";
     }
+    if program.contains("; aid: indexed history\n")
+        && !program.contains("; aid: symbolic product\n")
+    {
+        return "(check-sat-using qfbv)";
+    }
     if program.contains("; aid: scalar joins\n") || program.contains("; aid: event order\n") {
         if large_context(program) {
             return BOUNDED_CONTEXT;
@@ -424,6 +429,20 @@ mod tests {
             assert_eq!(queries(&program, 3).matches(BOUNDED_CONTEXT).count(), 3);
         }
         assert_eq!(check_command(&over), "(check-sat)");
+    }
+
+    #[test]
+    fn indexed_history_uses_the_bitvector_tactic_without_overriding_products() {
+        let history = "; aid: indexed history\n";
+        assert_eq!(check_command(history), "(check-sat-using qfbv)");
+        assert_eq!(
+            check_command(&format!("{history}; aid: symbolic product\n")),
+            PRODUCT_CHECK
+        );
+        assert_eq!(
+            check_command(&format!("{history}; aid: event order\n")),
+            "(check-sat-using qfbv)"
+        );
     }
 
     #[test]

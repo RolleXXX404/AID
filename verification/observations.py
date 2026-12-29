@@ -33,9 +33,11 @@ from test_history import (
     RETRY,
     SAMPLE_CONTRACT,
     WEAK,
+    all_positions,
     history_cases,
     interleaved,
     program,
+    split_prefix,
     without_contracts,
 )
 from verification.frontend import RUST, checked_ir
@@ -56,6 +58,8 @@ EXAMPLES = (
     DYNAMIC,
     interleaved(32),
     interleaved(64),
+    split_prefix(32),
+    split_prefix(64),
 )
 LEGACY = '0a5d9b1ec2c6b39188a9451e66705e63b976f2ebe1ef7b2bdeaa16f8412f5448'
 
@@ -163,6 +167,38 @@ def check_proofs(with_rust):
     )
 
 
+def check_positions(with_rust):
+    """Compare every fixed position with a fresh symbolic index, keeping its full width."""
+    lib = z3_api()
+    for width in (32, 64):
+        for size in (7, 8, 16, 32, 64, 256):
+            source = all_positions(width, size)
+            _, (proof,) = compile_with_proofs(source)
+            texts = [proof.query]
+            if with_rust:
+                # Large cases have 17 separate checks. Each keeps the
+                # compiler's timeout of 5000 ms.
+                texts.append(
+                    subprocess.check_output(
+                        [RUST, 'prove', '-', '--proc', 'f', '--format', 'smt2'],
+                        input=source,
+                        text=True,
+                        timeout=180,
+                    )
+                )
+            for text in texts:
+                expected = size * ((size if size < 8 else 1) + 1)
+                require(text.count('(ite (and (= live') == expected, 'unexpected projection count')
+                require(text.count('(define-fun live') == size, 'changed acquisition count')
+                require('(set-option :timeout 5000)' in text, 'wrong timeout')
+                replay(lib, text, proof.conditions, False)
+            print(
+                f'PASS observations u{width}: {size} positions, {proof.conditions} claims, '
+                f'{[len(t) for t in texts]} bytes',
+                flush=True,
+            )
+
+
 def witness(cmd, source, code):
     with tempfile.TemporaryDirectory(prefix='aid-witness-') as tmp:
         path = Path(tmp) / 'history.aid'
@@ -215,6 +251,27 @@ def check_witnesses(with_rust):
         )
         wide = witness(cmd, program('result!=0xffff_ffff_ffff_ffff', width=64), 'E72')
         require(wide['observations'] == {'s': [str(2**64 - 1)]}, 'truncated observation')
+        for width in (32, 64):
+            example = split_prefix(width)
+            for position in ('4294967303', '18446744073709551615'):
+                failed = example.replace('observed(a,K)', f'observed(a,{position})')
+                model = witness(cmd, failed, 'E72')
+                require(model['cause'] == 'undefined', 'large literal aliased a short observation')
+            flipped = example.replace('before(b,0,a,K)', 'before(a,K,b,0)')
+            model = witness(cmd, flipped, 'E72')
+            require(
+                model['cause'] == 'false' and model['acquire_order'][7:9] == ['b', 'a'],
+                'sibling read lost its actual position',
+            )
+            args = [dict(reads=list(map(int, model['observations'][s]))) for s in ('a', 'b')]
+            args.extend(int(model['inputs'][name]) for name in ('mode', 'index'))
+            result = run(compile_source(without_contracts(example)), 'choose', args)
+            require(
+                [e[1] for e in result['events'] if e[0] == 'acquire'] == model['acquire_order']
+                and result['result'] == int(model['result']),
+                'prefix witness did not replay',
+            )
+        print(f'PASS {tool} prefix: alternate site at index 7, full-width out-of-bounds indices')
         call = witness(cmd, CALL, 'E76')
         require(
             call['acquire_order'] == ['s']
@@ -259,6 +316,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--rust', action='store_true')
     parser.add_argument(
+        '--all-positions',
+        action='store_true',
+        help='also compare fixed and dynamic selectors up to 256 reads',
+    )
+    parser.add_argument(
         '--mutations', action='store_true', help='also mutate every token of twelve examples'
     )
     args = parser.parse_args()
@@ -269,6 +331,8 @@ def main():
     check_witnesses(args.rust)
     check_proofs(args.rust)
     check_objects(args.rust)
+    if args.all_positions:
+        check_positions(args.rust)
     if args.mutations:
         mutations()
 

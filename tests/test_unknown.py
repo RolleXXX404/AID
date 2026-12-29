@@ -26,6 +26,10 @@ ENTRY = """fn gate(x:u32)->u32
     ensures [result==x,
              result<9] = x;"""
 COVERAGE = 'fn gate(x:u32)->u32 requires [x>0] = x;'
+INDEXED = (
+    'proc f(s:signal<u32>)->u32 uses[acquire(s)] ensures [result==observed(s,7)]'
+    '{let mut x:u32=0; for i in 0..8 {x=acquire(s);} return x;}'
+)
 LIB = """module hw {
     pub fn gate(x:u32)->u32
         requires [x>0,
@@ -58,6 +62,14 @@ class Case:
 
 
 def cases():
+    yield Case(
+        INDEXED,
+        1,
+        '==',
+        dict(procedure='f', phase='ensures', query=1, claim=1, condition=1),
+        'unknown',
+        strategy='(check-sat-using qfbv)',
+    )
     yield Case(
         shared_selections(),
         1,

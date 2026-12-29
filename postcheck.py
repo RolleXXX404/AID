@@ -168,6 +168,24 @@ class Acquisition:
     symbol: str
     active: str
     before: str
+    after: str
+
+
+# Keep the compact scan on short histories, including reviewed proof files.
+MIN_PREFIX = 8
+
+
+def fixed_prefix(reads, name, width):
+    """A site's input counter is exactly the previous site's output, starting at zero."""
+    cursor = word(0, width)
+    positions = []
+    for i, site in enumerate(reads):
+        if site.signal == name:
+            if site.before != cursor:
+                break
+            positions.append(i)
+            cursor = site.after
+    return positions
 
 
 @dataclass(frozen=True)
@@ -220,6 +238,8 @@ class Obligations:
         self.cursors = {}
         self.call_reads = {}
         self.selections = {}
+        self.prefixes = {}
+        self.has_indexed_history = False
         self.has_order = False
         self.has_symbolic_product = False
         self.counter = 0
@@ -352,7 +372,7 @@ class Obligations:
         before, _ = self.cursors.get(name, (word(0, width), None))
         after = self.share(f'(bvadd {before} {word(1, width)})', width)
         self.cursors[name] = after, symbol
-        self.reads.append(Acquisition(name, symbol, active, before))
+        self.reads.append(Acquisition(name, symbol, active, before, after))
         return symbol
 
     def merge_cursors(self, edges):
@@ -372,6 +392,27 @@ class Obligations:
                 )
             joined[name] = tuple(terms)
         return joined
+
+    def candidates(self, name, width, sub):
+        # A branch may terminate the chain. Retain the entire suffix, even
+        # when it contains another site with the same ordinal as a prefix site.
+        start = 0
+        if sub.op in ('lit', 'const') and len(self.reads) >= MIN_PREFIX:
+            if name not in self.prefixes:
+                self.prefixes[name] = fixed_prefix(self.reads, name, width)
+            prefix = self.prefixes[name]
+            if len(prefix) >= MIN_PREFIX:
+                if not self.has_indexed_history:
+                    self.lines.append('; aid: indexed history')
+                    self.has_indexed_history = True
+                index = sub.args[0] if sub.op == 'lit' else sub.args[0].value
+                if index < len(prefix):
+                    i = prefix[index]
+                    yield i + 1, self.reads[i]
+                start = prefix[-1] + 1
+        for i in range(start, len(self.reads)):
+            if self.reads[i].signal == name:
+                yield i + 1, self.reads[i]
 
     def history(self, signal, sub=None, *, rank=False):
         name = signal.s
@@ -412,9 +453,7 @@ class Obligations:
         key = name, pos, rank
         if key not in self.selections:
             term = word(0, bits)
-            for ordinal, site in enumerate(self.reads, 1):
-                if site.signal != name:
-                    continue
+            for ordinal, site in self.candidates(name, width, sub):
                 at = f'(= {site.active} #x00000001)'
                 if not is_last:
                     at = both(at, f'(= {pos} {wide(site.before, width)})')

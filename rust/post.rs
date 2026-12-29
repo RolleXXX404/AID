@@ -93,7 +93,28 @@ struct Acquisition<'s> {
     signal: &'s str,
     symbol: String,
     active: String,
+    before: String,
     after: String,
+}
+
+// Keep short histories on the original scan, including reviewed proof files.
+const MIN_PREFIX: usize = 8;
+
+// On this prefix the j-th site's input is definitionally zero plus j.
+// A different counter ends the prefix, including a sibling branch that
+// may provide a second site for an index already seen.
+fn fixed_prefix(reads: &[Acquisition<'_>], name: &str, width: u8) -> Vec<usize> {
+    let zero = bv(0, width);
+    let mut cursor = zero.as_str();
+    let mut positions = Vec::new();
+    for (i, site) in reads.iter().enumerate().filter(|(_, s)| s.signal == name) {
+        if site.before != cursor {
+            break;
+        }
+        positions.push(i);
+        cursor = &site.after;
+    }
+    positions
 }
 
 struct Proof<'a, 's> {
@@ -112,6 +133,8 @@ struct Proof<'a, 's> {
     reads: Vec<Acquisition<'s>>,
     cursors: BTreeMap<&'s str, Cursor>,
     selections: BTreeMap<(&'s str, String, bool), String>,
+    prefixes: BTreeMap<&'s str, Vec<usize>>,
+    indexed_history: bool,
     symbolic_product: bool,
     smt: String,
 }
@@ -210,12 +233,13 @@ impl<'a, 's> Proof<'a, 's> {
         .unwrap();
         let cursor = state.cursors.get_mut(name).expect("checked signal");
         let after = self.define(width, format!("(bvadd {} {})", cursor.count, bv(1, width)));
-        cursor.count.clone_from(&after);
+        let before = std::mem::replace(&mut cursor.count, after.clone());
         cursor.last.clone_from(&symbol);
         self.reads.push(Acquisition {
             signal: name,
             symbol: symbol.clone(),
             active,
+            before,
             after,
         });
         symbol
@@ -243,6 +267,32 @@ impl<'a, 's> Proof<'a, 's> {
         };
         let pos = self.contract(id, None, depth)?;
         self.select_observation(name, w, count, id, pos, order)
+    }
+
+    // Return a possible prefix position and the beginning of the full suffix.
+    fn candidates(&mut self, name: &'s str, width: u8, id: Id) -> (Option<usize>, usize) {
+        let (Expr::Literal(index) | Expr::Constant(index, _)) = self.program.exprs[id].kind else {
+            return (None, 0);
+        };
+        if self.reads.len() < MIN_PREFIX {
+            return (None, 0);
+        }
+        let prefix = self
+            .prefixes
+            .entry(name)
+            .or_insert_with(|| fixed_prefix(&self.reads, name, width));
+        if prefix.len() < MIN_PREFIX {
+            return (None, 0);
+        }
+        if !self.indexed_history {
+            self.smt.push_str("; aid: indexed history\n");
+            self.indexed_history = true;
+        }
+        let at = usize::try_from(index)
+            .ok()
+            .and_then(|i| prefix.get(i))
+            .copied();
+        (at, prefix[prefix.len() - 1] + 1)
     }
 
     fn select_observation(
@@ -310,7 +360,8 @@ impl<'a, 's> Proof<'a, 's> {
             // zero-based index. Inactive sites never supply a value.
             let rank = self.define(width, format!("(bvadd {i} {})", bv(1, width)));
             let mut selected = bv(0, bits);
-            for n in (0..self.reads.len()).rev() {
+            let (at, start) = self.candidates(name, w, id);
+            for n in (start..self.reads.len()).rev().chain(at) {
                 let site = &self.reads[n];
                 if site.signal == name {
                     // The independent source walk visits evaluated operands in
@@ -1346,6 +1397,8 @@ impl<'a, 's> Proof<'a, 's> {
             reads: Vec::new(),
             cursors: BTreeMap::new(),
             selections: BTreeMap::new(),
+            prefixes: BTreeMap::new(),
+            indexed_history: false,
             symbolic_product: false,
             smt: format!(
                 "(set-logic QF_BV)\n(set-option :timeout {})\n",
@@ -1636,6 +1689,28 @@ mod tests {
         Proof::build(&program, &program.procs[0], &checked.widths)
             .unwrap()
             .smt
+    }
+
+    #[test]
+    fn chronological_sites_keep_global_positions_and_stop_at_siblings() {
+        let source =
+            "proc f(a:signal<u32>,b:signal<u64>,mode:u32)->u32 uses[acquire(a),acquire(b)]{
+            for i in 0..7 {let x=acquire(a); let y=acquire(b);}
+            if mode==0 {let v=acquire(a);} else {let w=acquire(a);}
+            let z=acquire(b); return acquire(a);
+        }";
+        let program = parser::parse(Lexer::new(source)).unwrap();
+        let checked = check::verify(&program, Target::Aarch64, false).unwrap();
+        let proof = Proof::build(&program, &program.procs[0], &checked.widths).unwrap();
+        assert_eq!(proof.reads.len(), 18);
+        assert_eq!(
+            fixed_prefix(&proof.reads, "a", 32),
+            [0, 2, 4, 6, 8, 10, 12, 14]
+        );
+        assert_eq!(
+            fixed_prefix(&proof.reads, "b", 64),
+            [1, 3, 5, 7, 9, 11, 13, 16]
+        );
     }
 
     #[test]
