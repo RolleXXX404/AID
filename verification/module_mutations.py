@@ -12,7 +12,7 @@ sys.path[:0] = [str(ROOT), str(ROOT / 'tests')]
 
 from objectinfo import require
 from semantic_verify import analyze, replay
-from test_mutation_calls import callers
+from test_mutation_calls import ABSTRACT, callers, chains
 from test_mutation_limits import integer_uses, limits
 from verification.frame_gate import command
 
@@ -78,6 +78,52 @@ def check_calls(directory, rust):
                 f'{frontend}: imprecise E76 for {label}',
             )
         record(directory, 'call-' + label, report, rust)
+
+
+def check_completed_calls(directory, rust):
+    for label, source, code, names in chains():
+        report = analyze(source, operators=['invert'], rust=rust)
+        require(
+            report['status'] == 'complete' and report['counts']['contract_rejected'] == 1,
+            f'{label}: lost {code}',
+        )
+        (item,) = report['mutations']
+        for frontend, diag in item['frontends'].items():
+            proof = item['counterexamples'][frontend]
+            completed = proof['recheck']['completed_calls']
+            require(
+                diag['code'] == code and [row['callee'] for row in completed] == names,
+                f'{frontend}: wrong completed calls in {label}',
+            )
+            if code == 'E76':
+                require(
+                    proof['failed_call'] == 'hw::bounded' and int(proof['arguments']['n']) >= 4,
+                    'wrong failing call',
+                )
+                require(
+                    proof['acquire_order'] == (['first'] if label == 'signal' else []), 'wrong prefix reads'
+                )
+                expected = '0' if label == 'same-name' else proof['arguments']['n']
+                if label == 'wide':
+                    require(expected == str(2**64 - 1), 'truncated u64 helper value')
+                require(
+                    all(s['result'] == s['arguments']['n'] == expected for s in completed),
+                    'unconfirmed helper arguments or result',
+                )
+        record(directory, 'chain-' + label, report, rust)
+    control = analyze(ABSTRACT, operators=['invert'], rust=rust)
+    (item,) = control['mutations']
+    require(
+        control['status'] == 'UNKNOWN'
+        and item['classification'] == 'UNKNOWN'
+        and 'concrete helper results' in item['reason']
+        and all(d['code'] == 'E76' for d in item['frontends'].values()),
+        'a purely abstract violation cannot be replayed as a concrete counterexample',
+    )
+    with (directory / 'chain-abstract.json').open('x', encoding='utf-8') as file:
+        json.dump(control, file, indent=2, ensure_ascii=False)
+        file.write('\n')
+    print('PASS abstract helper control: E76 remains UNKNOWN without a real witness', flush=True)
 
 
 def check_integer_uses(directory, rust):
@@ -160,6 +206,7 @@ def main():
         check_limits(directory, args.rust)
         check_integer_uses(directory, args.rust)
         check_calls(directory, args.rust)
+        check_completed_calls(directory, args.rust)
         check_files(directory, args.rust)
 
 

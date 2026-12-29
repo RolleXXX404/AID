@@ -1,0 +1,6 @@
+module hw { pub const TRIES: u32 = 4; }
+proc sample(s: signal<u32>) -> u32 uses [acquire(s)] {
+    let mut x: u32 = 0;
+    do { x = acquire(s); } when x > 6 limit hw::TRIES exhausted return 7;
+    return x + 1;
+}

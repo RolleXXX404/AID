@@ -1,21 +1,15 @@
 """Call evidence uses the definition's fully qualified name, including aliases."""
 
 from copy import deepcopy
+from pathlib import Path
 import unittest
+from unittest.mock import patch
 
 from mutation_model import Inconclusive
 from semantic_verify import analyze, replay
 
-PRIVATE = """module hw {
-    fn s(n: u32) -> u32
-        requires [n < 4] = n;
-
-    pub proc f(x: u32) -> u32 uses [] {
-        guard x < 4 else return 0;
-        return s(x);
-    }
-}
-"""
+LAB = Path(__file__).resolve().parents[1] / 'verification/lab'
+PRIVATE = (LAB / 'ModuleCall.aid').read_text(encoding='ascii')
 LIBRARY = """module board::hw {
     pub fn s(n:u32)->u32 requires [n==n, n<4]=n;
 }
@@ -48,6 +42,41 @@ def callers():
         return y;
     }"""
     yield 'signals', LIBRARY + '\n' + signals, 'check_call', 'board::hw::s', 2
+
+
+CHAIN = (LAB / 'CallPrefix.aid').read_text(encoding='ascii')
+ABSTRACT = CHAIN.replace('ensures [result==n] = n', '= 0')
+POST = """module hw {
+    fn identity(n:u32)->u32 ensures [result==n] = n;
+    pub proc f(x:u32)->u32 uses [] ensures [result==x] {
+        let y=identity(x);
+        guard y==0 else return x;
+        return 0;
+    }
+}
+"""
+
+
+def chains():
+    yield 'prior', CHAIN, 'E76', ['hw::identity']
+    wide = CHAIN.replace('u32', 'u64').replace('<4', '<18446744073709551615')
+    yield 'wide', wide, 'E76', ['hw::identity']
+    yield 'nested', CHAIN.replace('identity(x)', 'identity(identity(x))'), 'E76', ['hw::identity'] * 2
+    yield (
+        'same-name',
+        CHAIN.replace('let y=identity(x);', 'let before=bounded(0); let y=x;'),
+        'E76',
+        ['hw::bounded'],
+    )
+    yield 'post', POST, 'E72', ['hw::identity']
+    signal = CHAIN.replace(
+        'f(x:u32)->u32 uses []',
+        'f(first:signal<u32>,later:signal<u32>)->u32 uses [acquire(first),acquire(later)]',
+    )
+    signal = signal.replace('identity(x)', 'identity(acquire(first))').replace(
+        'return bounded(y);', 'let z=bounded(y); let unused=acquire(later); return z;'
+    )
+    yield 'signal', signal, 'E76', ['hw::identity']
 
 
 class CallTests(unittest.TestCase):
@@ -87,13 +116,64 @@ class CallTests(unittest.TestCase):
                 with self.assertRaises((Inconclusive, ValueError)):
                     replay(changed, item['id'])
 
-    def test_call_after_an_abstract_return_is_still_inconclusive(self):
-        src = PRIVATE.replace('module hw {', 'module hw {\n    fn identity(n:u32)->u32=n;')
-        src = src.replace('guard x < 4', 'let before=identity(x); guard x < 4')
+    def test_completed_helpers_before_a_violation(self):
+        for label, src, code, names in chains():
+            with self.subTest(case=label):
+                report = analyze(src, operators=['invert'])
+                self.assertEqual(report['status'], 'complete')
+                (item,) = report['mutations']
+                self.assertEqual(item['frontends']['python']['code'], code)
+                self.assertEqual(item['classification'], 'contract_rejected')
+                proof = replay(report, item['id'])['counterexamples']['python']
+                prefix = proof['recheck']['completed_calls']
+                self.assertEqual([x['callee'] for x in prefix], names)
+                self.assertTrue(all(x['arguments']['n'] == x['result'] for x in prefix))
+                if label == 'same-name':
+                    self.assertEqual(prefix[0]['result'], '0')
+                elif code == 'E76':
+                    self.assertTrue(all(x['result'] == proof['arguments']['n'] for x in prefix))
+                if label == 'signal':
+                    self.assertEqual(proof['acquire_order'], ['first'])
+                if label == 'wide':
+                    self.assertEqual(prefix[0]['result'], str(2**64 - 1))
+                prefix = item['counterexamples']['python']['recheck']['completed_calls']
+                prefix[0]['result'] = str(int(prefix[0]['result']) ^ 1)
+                with self.assertRaises(ValueError):
+                    replay(report, item['id'])
+
+    def test_skip_inactive_previous_call(self):
+        src = CHAIN.replace('let y=identity(x);', 'if x==0 {return identity(x);} let y=x;')
         report = analyze(src, operators=['invert'])
+        (item,) = [m for m in report['mutations'] if m['edits'][0]['original'] == '<']
+        proof = replay(report, item['id'])['counterexamples']['python']
+        self.assertEqual(proof['recheck']['completed_calls'], [])
+
+    def test_interpreter_disagreement_never_confirms_a_failure(self):
+        with patch('mutation_model._invoke', return_value={'result': 0, 'events': []}):
+            report = analyze(CHAIN, operators=['invert'])
+        self.assertEqual(report['status'], 'UNKNOWN')
+        self.assertIn('differs from the replay model', report['mutations'][0]['reason'])
+
+    def test_call_after_an_abstract_return_is_still_inconclusive(self):
+        # A summary permits y >= 4, while the actual function always returns
+        # zero. The guard inversion cannot reach the bad call in execution.
+        report = analyze(ABSTRACT, operators=['invert'])
         self.assertEqual(report['status'], 'UNKNOWN')
         self.assertEqual(report['counts']['UNKNOWN'], 1)
         self.assertEqual(report['mutations'][0]['frontends']['python']['code'], 'E76')
+        self.assertIn('concrete helper results', report['mutations'][0]['reason'])
+        with self.assertRaises(Inconclusive):
+            replay(report, report['mutations'][0]['id'])
+
+    def test_expansion_budget_and_ambiguous_source_remain_unknown(self):
+        with patch('mutation_model.MAX_HELPERS', 0):
+            report = analyze(CHAIN, operators=['invert'])
+            self.assertEqual(report['status'], 'UNKNOWN')
+            self.assertIn('limit exceeded', report['mutations'][0]['reason'])
+        repeated = PRIVATE.replace('return s(x);', 'for i in 0..2 {let v=s(x);} return 0;')
+        report = analyze(repeated, operators=['invert'])
+        self.assertEqual(report['status'], 'UNKNOWN')
+        self.assertIn('unambiguously', report['mutations'][0]['reason'])
 
 
 if __name__ == '__main__':

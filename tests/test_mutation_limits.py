@@ -20,7 +20,7 @@ def sample(arg):
 def limits():
     yield 'literal', SAMPLE, '4'
     yield 'root', 'const TRIES: u32 = 4;\n' + sample('TRIES'), 'TRIES'
-    yield 'qualified', LIB + sample('hw::TRIES'), 'hw::TRIES'
+    yield 'qualified', (ROOT / 'verification/lab/ModuleLimit.aid').read_text(encoding='ascii'), 'hw::TRIES'
     yield 'alias', LIB + 'use hw::TRIES as N;\n' + sample('N'), 'N'
     yield 'private', 'module hw { const TRIES: u32 = 4;\npub ' + sample('TRIES') + '}\n', 'TRIES'
 

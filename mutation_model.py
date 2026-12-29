@@ -7,19 +7,20 @@ in the independent source interpreter. Unsupported cases are inconclusive.
 
 from __future__ import annotations
 
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from collections import Counter
 from hashlib import sha256
 import re
 
 from flow import Branch, Checked, Compute, Finish, Jump, Store
-from model import run
+from model import _invoke, run
 from postcheck import Obligations, any_of, both, choose, word
 import solver_bridge
 from syntax import Node
 
 MEMORY = {'read', 'store', 'write', 'release', 'cancel', 'retain', 'acquire'}
 MAX_EVENTS = 512
+MAX_HELPERS = 512
 TAGS = tuple(sorted(MEMORY))
 
 
@@ -155,36 +156,103 @@ def prefix_symbols(body, prefix):
     return rename
 
 
+def expand_helper(proof, module, inst, budget, prefix):
+    """Use a checked, unchanged scalar helper body without assuming any postcondition."""
+    fn = module.procs[inst.resource]
+    if any(ty.kind != 'int' for _, ty in fn.params):
+        raise Inconclusive('the relation does not expand helpers with memory loans')
+    budget[0] -= 1
+    if budget[0] < 0:
+        raise Inconclusive('relational helper expansion limit exceeded')
+    body = Executable(module, inst.resource, budget)
+    if body.reads or set(body.inputs) != {f'p{i}' for i in range(len(fn.params))}:
+        raise Inconclusive('unexpected non-scalar input to a pure function')
+    rename = prefix_symbols(body.program(), prefix)
+    # Domain restrictions hold on the call path. Moving them outside that
+    # path could accidentally restrict the set of inputs to the caller.
+    for i, arg in enumerate(inst.args):
+        proof.define(f'{prefix}p{i}', arg.width, proof.ref(arg))
+    proof.lines.extend(rename(s) for s in body.lines if s.startswith('(define-fun '))
+    return prefix + 'ret'
+
+
 class Executable(Obligations):
-    """Translate scalar helper bodies exactly after both real call checks passed."""
+    """Exact scalar expansion for the relation and for already checked calls."""
 
     def __init__(self, module, name, budget=None):
         self.module = module
-        self.budget = [512] if budget is None else budget
+        self.budget = [MAX_HELPERS] if budget is None else budget
         proc = module.procs[name]
         zero = Node(proc.name, 'lit', (0,))
         formula = replace(proc, requires=(), ensures=(Node(proc.name, '==', (zero, zero)),))
         super().__init__(formula, module.graphs[name])
 
     def call(self, inst, on, fields):
-        fn = self.module.procs[inst.resource]
-        if any(ty.kind != 'int' for _, ty in fn.params):
-            raise Inconclusive('the relation does not expand helpers with memory loans')
-        self.budget[0] -= 1
-        if self.budget[0] < 0:
-            raise Inconclusive('relational helper expansion limit exceeded')
-        body = Executable(self.module, inst.resource, self.budget)
-        if body.reads or set(body.inputs) != {f'p{i}' for i in range(len(fn.params))}:
-            raise Inconclusive('unexpected non-scalar input to a pure function')
         self.call_count += 1
-        prefix = f'helper{self.call_count}_'
-        rename = prefix_symbols(body.program(), prefix)
-        # Pure helpers have no observable memory events. Their formal domain
-        # restrictions hold on the call path. Do not assert them unconditionally.
-        for i, arg in enumerate(inst.args):
-            self.define(f'{prefix}p{i}', arg.width, self.ref(arg))
-        self.lines.extend(rename(s) for s in body.lines if s.startswith('(define-fun '))
-        return prefix + 'ret'
+        return expand_helper(self, self.module, inst, self.budget, f'helper{self.call_count}_')
+
+
+@dataclass(frozen=True)
+class CompletedCall:
+    instruction: Compute
+    active: str
+    result: str
+    operands: tuple[str, ...]
+
+    def replay(self, module, model):
+        if model[self.active] not in (0, 1):
+            raise Inconclusive('invalid call activity flag')
+        if not model[self.active]:
+            return None
+        # The callee is an unchanged, verified scalar helper. Its reachable
+        # entry requirements were asserted by the pinned replay. The failing
+        # callee itself is never part of this list.
+        inst = self.instruction
+        argv = [model[key] for key in self.operands]
+        try:
+            answer = _invoke(module, inst.resource, argv)
+        except (ValueError, AssertionError, IndexError, KeyError) as error:
+            raise Inconclusive('cannot interpret a completed helper') from error
+        if answer['result'] != model[self.result] or any(e[0] in MEMORY for e in answer['events']):
+            raise Inconclusive('concrete helper result differs from the replay model')
+        params = module.procs[inst.resource].params
+        return dict(
+            callee=module.source_name(inst.resource),
+            line=inst.token.line,
+            column=inst.token.col,
+            arguments={t.s: str(v) for (t, _), v in zip(params, argv, strict=True)},
+            result=str(answer['result']),
+        )
+
+
+class ReplayObligations(Obligations):
+    """Retain the real call obligations, then bind only the completed prefix."""
+
+    def __init__(self, proc, graph, helpers):
+        self.sites = []
+        super().__init__(proc, graph, helpers)
+
+    def call(self, inst, on, fields):
+        result = super().call(inst, on, fields)
+        self.sites.append((inst, on, result))
+        return result
+
+    def bind_completed(self, module, end):
+        if len(self.sites) != self.call_count or not 0 <= end <= self.call_count:
+            raise Inconclusive('invalid completed call prefix')
+        budget = [MAX_HELPERS]
+        completed = []
+        for i, (inst, on, result) in enumerate(self.sites[:end], 1):
+            prefix = f'completed{i}_'
+            value = expand_helper(self, module, inst, budget, prefix)
+            active = prefix + 'active'
+            self.flag(active, on)
+            self.lines.append(
+                f'(assert (=> {on} (and (= {prefix}coverage #x00000001) (= {result} {value}))))'
+            )
+            operands = tuple(f'{prefix}p{j}' for j in range(len(inst.args)))
+            completed.append(CompletedCall(inst, active, result, operands))
+        return completed
 
 
 class Side:
@@ -407,7 +475,7 @@ def confirm_violation(source, module, name, error, args):
     helpers = {p.name.s: p for p in procedures if p.internal}
     graph = Checker(proc, {}, module.target, helpers).function()
     Verifier(proc, module.target, helpers).verify(graph)
-    ob = Obligations(proc, graph, helpers)
+    ob = ReplayObligations(proc, graph, helpers)
     if error.code == 'E76':
         # Both front ends expose the fully qualified source name. The
         # symbolic call refers to the linked function, even for an alias.
@@ -420,18 +488,21 @@ def confirm_violation(source, module, name, error, args):
             and call[2].t.line == example['requirement_line']
             and module.source_name(call[1].name.s) == example['callee']
         ]
-        if len(found) != 1 or found[0][1][4][0] != 1:
+        if len(found) != 1:
             raise Inconclusive('cannot pin the failed call unambiguously')
         index, call = found[0]
         limit = ob.call_reads[call[4][0]]
+        end = call[4][0] - 1
     else:
-        if ob.call_count:
-            raise Inconclusive('cannot certify concrete function outputs for a modular counterexample')
         index = len(ob.calls) + example['condition'] - 1
         limit = len(ob.reads)
+        end = ob.call_count
     if not 0 <= index < ob.count:
         raise Inconclusive('missing failed obligation')
-    terms = []
+    completed = ob.bind_completed(module, end)
+    # A rejected precondition never licenses a call to its callee. Earlier
+    # calls must have valid arguments on the trace used to replay the failure.
+    terms = [f'claim{i}' for i, prior in enumerate(ob.calls) if prior[4][0] <= end]
     for i, ((token, ty), value) in enumerate(zip(proc.params, args, strict=True)):
         if ty.kind == 'int':
             terms.append(f'(= p{i} {word(value, ty.width)})')
@@ -469,7 +540,10 @@ def confirm_violation(source, module, name, error, args):
         terms.append(f'(= ret {word(int(example["result"]), proc.result)})')
     program = ob.program() + f'(assert {both(*terms)})\n'
     keys = ['coverage', 'site', 'ret', *(site.active for site in ob.reads[:limit]), *ob.argument_keys]
+    keys.extend(key for c in completed for key in (c.active, c.result, *c.operands))
     failure = solver_bridge.replay_claim(program, index, keys)
+    if failure is None and completed:
+        raise Inconclusive('the failed clause did not reproduce with concrete helper results')
     if failure is None or failure[0] != index or failure[1]['coverage'] != 1:
         raise Inconclusive('the failed clause did not reproduce on the supplied input')
     model = failure[1]
@@ -482,9 +556,12 @@ def confirm_violation(source, module, name, error, args):
             raise Inconclusive('the invalid arguments did not replay')
     elif ob.exits[model['site']][1].token.line != example['exit_line']:
         raise Inconclusive('the failing exit did not replay')
-    return dict(
+    result = dict(
         logic='QF_BV',
         condition=example['condition'],
         cause=example['cause'],
         **query_size(program, index),
     )
+    if completed:
+        result['completed_calls'] = [row for c in completed if (row := c.replay(module, model)) is not None]
+    return result

@@ -1,0 +1,9 @@
+module hw {
+    fn s(n: u32) -> u32
+        requires [n < 4] = n;
+
+    pub proc f(x: u32) -> u32 uses [] {
+        guard x < 4 else return 0;
+        return s(x);
+    }
+}

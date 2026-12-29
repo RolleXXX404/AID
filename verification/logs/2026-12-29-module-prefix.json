@@ -1,0 +1,177 @@
+{
+  "format": "aid.mutations",
+  "version": 1,
+  "source": "module hw {\n    fn identity(n:u32)->u32 ensures [result==n] = n;\n    fn bounded(n:u32)->u32 requires [n<4] = n;\n    pub proc f(x:u32)->u32 uses [] {\n        let y=identity(x);\n        guard y<4 else return 0;\n        return bounded(y);\n    }\n}\n",
+  "source_sha256": "bffe4b5b9b9204e3aa2a183be46a8bb4b4137a4ae8361f4336c1c5d20687f414",
+  "procedure": "hw::f",
+  "model": "shared input words and per-signal histories, ordered memory events, final cells and dispositions",
+  "header_sha256": "c96c54d671809a294e934fd4f3cffc084b3e1ec7fbe507ef40b528c731846041",
+  "target": "aarch64",
+  "frontends": {
+    "python": {
+      "status": "accepted",
+      "proof_bytes": 2644,
+      "queries": 4,
+      "ir_sha256": "cbb52db94f62481cef6eb832863584344bb09795cefa9f0a2a1e1dbfdf980360"
+    },
+    "rust": {
+      "status": "accepted",
+      "ir_sha256": "cbb52db94f62481cef6eb832863584344bb09795cefa9f0a2a1e1dbfdf980360"
+    }
+  },
+  "options": {
+    "operators": [
+      "invert"
+    ],
+    "max_mutants": 128,
+    "budget_ms": 120000,
+    "comparison_timeout_ms": 5000
+  },
+  "truncated": false,
+  "status": "complete",
+  "reason": null,
+  "timings": {
+    "measured": 1,
+    "median_ms": 356.999947,
+    "p95_ms": 356.999947
+  },
+  "counts": {
+    "static_rejected": 0,
+    "contract_rejected": 1,
+    "different": 0,
+    "equivalent": 0,
+    "UNKNOWN": 0
+  },
+  "elapsed_ns": 357264948,
+  "mutations": [
+    {
+      "id": "M0001",
+      "operator": "invert",
+      "edits": [
+        {
+          "start": {
+            "line": 6,
+            "column": 16
+          },
+          "end": {
+            "line": 6,
+            "column": 17
+          },
+          "original": "<",
+          "replacement": ">="
+        }
+      ],
+      "mutant_sha256": "70197eac6f4042036f252f60ee777df1e585ce558980ae3eabcd032cae2c391b",
+      "frontends": {
+        "python": {
+          "status": "rejected",
+          "code": "E76",
+          "line": 7,
+          "column": 16,
+          "message": "hw::bounded requirement 1 is false on a reachable call",
+          "counterexample": {
+            "condition": 1,
+            "cause": "false",
+            "inputs": {
+              "x": "4"
+            },
+            "arguments": {
+              "n": "4"
+            },
+            "callee": "hw::bounded",
+            "requirement_line": 3
+          }
+        },
+        "rust": {
+          "status": "rejected",
+          "code": "E76",
+          "line": 7,
+          "column": 16,
+          "message": "hw::bounded requirement 1 is false on a reachable call",
+          "counterexample": {
+            "condition": 1,
+            "cause": "false",
+            "inputs": {
+              "x": "4"
+            },
+            "callee": "hw::bounded",
+            "requirement_line": 3,
+            "arguments": {
+              "n": "4"
+            }
+          }
+        }
+      },
+      "classification": "contract_rejected",
+      "counterexamples": {
+        "python": {
+          "input": [
+            4
+          ],
+          "failed_call": "hw::bounded",
+          "arguments": {
+            "n": "4"
+          },
+          "acquire_order": [],
+          "recheck": {
+            "logic": "QF_BV",
+            "condition": 1,
+            "cause": "false",
+            "bytes": 2314,
+            "queries": 1,
+            "sha256": "c40c54eb03fe2e7a0df2f709d0c0f191d37a9c6dca1aaf5dd8e7684c54bb9e12",
+            "completed_calls": [
+              {
+                "callee": "hw::identity",
+                "line": 5,
+                "column": 15,
+                "arguments": {
+                  "n": "4"
+                },
+                "result": "4"
+              }
+            ]
+          }
+        },
+        "rust": {
+          "input": [
+            4
+          ],
+          "failed_call": "hw::bounded",
+          "arguments": {
+            "n": "4"
+          },
+          "acquire_order": [],
+          "recheck": {
+            "logic": "QF_BV",
+            "condition": 1,
+            "cause": "false",
+            "bytes": 2314,
+            "queries": 1,
+            "sha256": "c40c54eb03fe2e7a0df2f709d0c0f191d37a9c6dca1aaf5dd8e7684c54bb9e12",
+            "completed_calls": [
+              {
+                "callee": "hw::identity",
+                "line": 5,
+                "column": 15,
+                "arguments": {
+                  "n": "4"
+                },
+                "result": "4"
+              }
+            ]
+          }
+        }
+      },
+      "elapsed_ns": 356999947
+    }
+  ],
+  "files": [
+    {
+      "name": "CallPrefix.aid",
+      "first_line": 1,
+      "last_line": 10,
+      "sha256": "bffe4b5b9b9204e3aa2a183be46a8bb4b4137a4ae8361f4336c1c5d20687f414"
+    }
+  ]
+}
