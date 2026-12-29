@@ -313,7 +313,7 @@ def emit_bundle(ir: str, target: str, opt: int = 2, *, pic: bool = False,
         return _outputs(ir, target, ("ir", "asm", "obj"), opt, pic, simd, keep_scalar, loop_counts)
 
 
-def _outputs(ir, target, kinds, opt, pic, simd, keep_scalar=(), loop_counts=None):
+def _outputs(ir, target, kinds, opt, pic, simd, keep_scalar=(), loop_counts=None, *, trace_passes=False):
     if not isinstance(ir, str) or not ir.strip() or "\0" in ir:
         raise ValueError("Expected non-empty textual IR without NUL characters")
     profile = target_profile(target, simd)
@@ -404,9 +404,12 @@ def _outputs(ir, target, kinds, opt, pic, simd, keep_scalar=(), loop_counts=None
         if opt:
             opts = lib.LLVMCreatePassBuilderOptions()
             cleanup.callback(lib.LLVMDisposePassBuilderOptions, opts)
+            if trace_passes:
+                # Only the isolated diagnostic worker enables pass logging.
+                _binder(lib)("PassBuilderOptionsSetDebugLogging", None, C.c_void_p, C.c_int)(opts, 1)
             if simd is not None and opt >= 2:
-                # AID fixed-count loops have already been expanded by the
-                # verifiers. SLP can combine their independent scalar lanes.
+                # SLP sees expanded statements. The loop vectorizer also
+                # gets an opportunity when a checked backedge is preserved.
                 lib.LLVMPassBuilderOptionsSetSLPVectorization(opts, 1)
                 lib.LLVMPassBuilderOptionsSetLoopVectorization(opts, 1)
             pipeline = f"default<O{opt}>".encode("ascii")

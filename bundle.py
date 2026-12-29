@@ -83,7 +83,8 @@ def match_review(report, files):
 
 
 def generate(module, source: bytes, opt: int, require_closed: bool, *,
-             reviewed=False, simd=None, require_simd=(), keep_scalar=(),loops=None,require_loop=()):
+             reviewed=False, simd=None, require_simd=(), keep_scalar=(),loops=None,require_loop=(),
+             explain_simd=False):
     try:
         module = module.for_build(source)
     except ValueError as exc:
@@ -95,6 +96,8 @@ def generate(module, source: bytes, opt: int, require_closed: bool, *,
     loops=module.loop_policy if loops is None else loops
     if require_simd and selected is None:
         raise ValueError('--require-simd requires --simd')
+    if type(explain_simd) is not bool or (explain_simd and selected is None):
+        raise ValueError('--explain-simd requires --simd')
     if keep_scalar and selected is None:
         raise ValueError('--keep-scalar requires --simd')
     if require_loop and loops=='expand':
@@ -123,6 +126,8 @@ def generate(module, source: bytes, opt: int, require_closed: bool, *,
     if selected is not None:
         import simd as vector
         compiler_files += ('simd.py', 'reductions.py')
+        if explain_simd:
+            compiler_files += ('simd_notes.py',)
         decoded = {}
 
         def inspect_code(name, assembly):
@@ -188,8 +193,13 @@ def generate(module, source: bytes, opt: int, require_closed: bool, *,
     if loop_report is not None:
         report['loops']=loopir.report(module,loops,loop_report,backend['loop_counts'],required_loops)
     if selected is not None:
+        remarks=None
+        if explain_simd:
+            from simd_notes import collect
+            remarks=collect(ir, target, opt, selected, kept, products,
+                            {p.symbol for p in module.procs.values()})
         report['simd'] = vector.report(module, selected, opt, ir, products['ir'].decode('utf-8'),
-                                       decoded, requested, kept)
+                                       decoded, requested, kept, remarks=remarks)
     report['files'] = {name: dict(bytes=len(data), sha256=digest(data))
                        for name, data in files.items()}
     if reviewed:
@@ -212,6 +222,10 @@ def link_notes(report):
         info = report['simd']
         packed = [row['name'] for row in info['functions'].values() if row['status'] == 'packed']
         yield f"{profile} {info['profile']} confirmed SIMD in {', '.join(packed) if packed else 'no functions'}"
+        if 'remarks' in info:
+            from simd_notes import describe
+            for row in info['functions'].values():
+                yield f"{row['name']} {describe(row, report['optimization'])}"
     if target != 'wasm32':
         if report['undefined_symbols']:
             yield f"{profile} requires external symbols {', '.join(report['undefined_symbols'])}"
@@ -230,13 +244,14 @@ def link_notes(report):
 
 
 def build(module, source: bytes, target_dir: Path, opt: int, require_closed: bool, *,
-          reviewed=False, simd=None, require_simd=(), keep_scalar=(),loops=None,require_loop=()):
+          reviewed=False, simd=None, require_simd=(), keep_scalar=(),loops=None,require_loop=(),
+          explain_simd=False):
     """Publish only after all emission and checks have succeeded."""
     if target_dir.exists() or target_dir.is_symlink():
         raise ValueError(f'output already exists: {target_dir}. Choose a new build directory')
     files, report = generate(module, source, opt, require_closed, reviewed=reviewed,
                              simd=simd, require_simd=require_simd, keep_scalar=keep_scalar,
-                             loops=loops,require_loop=require_loop)
+                             loops=loops,require_loop=require_loop,explain_simd=explain_simd)
     target_dir.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(prefix='.aid-build-', dir=target_dir.parent) as tmp:
         path = Path(tmp)

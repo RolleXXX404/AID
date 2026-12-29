@@ -29,6 +29,8 @@ def main():
                         help='opt into userspace SIMD for the target (automatic vectorization at O2/O3)')
     parser.add_argument('--require-simd', action='append', metavar='PROC', default=[],
                         help='require packed arithmetic in the IR and object of PROC (build --simd)')
+    parser.add_argument('--explain-simd', action='store_true',
+                        help='collect LLVM vectorization remarks in an isolated replay (build --simd)')
     parser.add_argument('--keep-scalar', action='append', metavar='PROC', default=[],
                         help='exclude PROC and its helpers from vectorization (build --simd)')
     parser.add_argument('--loops',metavar='POLICY',
@@ -79,6 +81,8 @@ def main():
         parser.error('--require-loop requires build --loops with a compact policy')
     if args.require_simd and (args.action != 'build' or not args.simd):
         parser.error('--require-simd requires build --simd')
+    if args.explain_simd and (args.action != 'build' or not args.simd):
+        parser.error('--explain-simd requires build --simd')
     if args.keep_scalar and (args.action != 'build' or not args.simd):
         parser.error('--keep-scalar requires build --simd')
     if args.simd:
@@ -159,7 +163,7 @@ def main():
             from bundle import build, link_notes
             report = build(m, original, args.out, args.O, args.closed, reviewed=args.reviewed,
                            simd=args.simd, require_simd=args.require_simd, keep_scalar=args.keep_scalar,
-                           loops=args.loops,require_loop=args.require_loop)
+                           loops=args.loops,require_loop=args.require_loop,explain_simd=args.explain_simd)
             if 'c_header_error' in report:
                 print(f"warning: {report['c_header_error']}", file=sys.stderr)
             for note in link_notes(report):

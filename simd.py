@@ -108,7 +108,7 @@ def policy(module, require_simd, keep_scalar):
     return requested, tuple(p.symbol for k, p in module.procs.items() if k in excluded)
 
 
-def report(module, profile, opt, raw, target_ir, decoded, requested, kept):
+def report(module, profile, opt, raw, target_ir, decoded, requested, kept, *, remarks=None):
     headers = {m[1]: line for line in raw.splitlines() if (m := _DEFINITION.match(line))}
     types = _ir_evidence(target_ir)
     rows = {}
@@ -140,16 +140,23 @@ def report(module, profile, opt, raw, target_ir, decoded, requested, kept):
                 row['status'] = 'registers'
             else:
                 row['status'] = 'scalar'
+        if remarks is not None:
+            row['remarks'] = remarks['functions'].get(name, [])
         rows[name] = row
     for key in requested:
-        require(
-            rows[key]['status'] == 'packed',
-            f'{module.target} O{opt} {profile}: no confirmed packed SIMD computation in {module.source_name(key)}',
-        )
-    return dict(
+        if rows[key]['status'] != 'packed':
+            msg = f'{module.target} O{opt} {profile}: no confirmed packed SIMD computation in {module.source_name(key)}'
+            if remarks is not None:
+                from simd_notes import describe
+                msg += '. ' + describe(rows[key], opt)
+            raise ValueError(msg)
+    info = dict(
         profile=profile,
         vectorizers_requested=opt >= 2,
         required=requested,
         keep_scalar=list(kept),
         functions=rows,
     )
+    if remarks is not None:
+        info['remarks'] = {key: value for key, value in remarks.items() if key != 'functions'}
+    return info
