@@ -133,8 +133,10 @@ def _check(program, indices, names):
                 raise SolverError('inconclusive entry feasibility check')
         elif initial:
             raise SolverError('unexpected solver output before assertions')
+        # The tactic depends on the program, not on the current assertion.
+        check = check_command(program)
         for index in indices:
-            status = request(f'(push 1) (assert (not claim{index})) {check_command(program)}')
+            status = request(f'(push 1) (assert (not claim{index})) {check}')
             if status == 'sat':
                 model = request(f'(get-value ({" ".join(names)}))')
                 return index, decode_model(program, names, model)

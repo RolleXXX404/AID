@@ -296,6 +296,14 @@ class ContractTests(unittest.TestCase):
         with self.assertRaises(solver_bridge.SolverError):
             solver_bridge.solve(query, 1, ['x', 'x'])
 
+    def test_solver_selects_the_tactic_once_per_program(self):
+        source = 'proc f(x:u32)->u32 uses[] ensures [' + ','.join(['result==x'] * 80) + '] {return x;}'
+        with patch('solver_bridge.check_command', wraps=solver_bridge.check_command) as tactic:
+            _, (proof,) = compile_with_proofs(source)
+        # One selection for the C API and one for the exported replay file.
+        self.assertEqual(tactic.call_count, 2)
+        self.assertEqual(proof.query.count('(check-sat)'), 80)
+
     def test_specialization_preserves_typed_clauses(self):
         src = 'const AID_BOUND_expected_64:u32=0;\n' + RELAY
         text = specialize(src, 'expected', M)

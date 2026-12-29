@@ -19,7 +19,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from check import compile_source
+from check import compile_source, compile_with_proofs
 from postcheck import Obligations
 from specialize import specialize
 from syntax import AidError
@@ -325,11 +325,35 @@ def check_rust_cli():
     print('PASS Rust proof CLI: diagnostics, 5 solver failures and 8 model controls', flush=True)
 
 
+def check_large_batch(with_rust):
+    # 12,288 "unsat\n" replies exceed a 64 KiB pipe before all questions
+    # have been sent. The negative control fails only on the last assertion.
+    count = 12_288
+    base = 'proc f(x:u32)->u32 uses[] ensures [' + 'result==x,' * (count - 1)
+    good = base + 'result==x] {return x;}'
+    bad = base + 'result!=x] {return x;}'
+    _, (proof,) = compile_with_proofs(good)
+    require(proof.conditions == count and proof.query.count('(check-sat)') == count, 'lost claims')
+    try:
+        compile_source(bad)
+    except AidError as ex:
+        require(ex.code == 'E72' and ex.counterexample['condition'] == count, 'wrong final failure')
+    else:
+        raise ValueError('lost the final postcondition')
+    if with_rust:
+        (summary,) = json.loads(rust('prove', '-', source=good))
+        require(summary['conditions'] == count and summary['status'] == 'proved', 'incomplete Rust batch')
+        error = json.loads(rust('check', '-', '--diagnostic-format=json', expected=1, source=bad))
+        require(error['code'] == 'E72' and error['counterexample']['condition'] == count, 'wrong Rust failure')
+    print(f'PASS large batch: {count} claims and final E72 in {1 + int(with_rust)} front ends', flush=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--rust', action='store_true')
     args = parser.parse_args()
     check_diagnostics(args.rust)
+    check_large_batch(args.rust)
     corpus = Corpus()
     counts = Counter()
     for source, expected in cases():

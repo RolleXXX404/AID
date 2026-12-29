@@ -14,13 +14,20 @@ fn invoke(tool: &str, args: &[&str], input: &str) -> io::Result<String> {
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()?;
-    let result = child
-        .stdin
-        .take()
-        .expect("piped input")
-        .write_all(input.as_bytes());
-    let output = child.wait_with_output()?;
-    result?;
+    // Z3 can reply to early clauses while we are still sending later ones.
+    // Drain both output pipes concurrently with the write, or a full pipe
+    // in each direction can block both processes indefinitely.
+    let mut stdin = child.stdin.take().expect("piped input");
+    let output = std::thread::scope(|scope| -> io::Result<_> {
+        let writer = std::thread::Builder::new()
+            .spawn_scoped(scope, move || stdin.write_all(input.as_bytes()));
+        // Always reap the child, including on a failed spawn or broken pipe.
+        let output = child.wait_with_output()?;
+        writer?
+            .join()
+            .map_err(|_| io::Error::other("solver input thread failed"))??;
+        Ok(output)
+    })?;
     if !output.status.success() || !output.stderr.is_empty() {
         let detail = String::from_utf8_lossy(&output.stderr);
         return Err(io::Error::other(format!("{tool}: {}", detail.trim())));
