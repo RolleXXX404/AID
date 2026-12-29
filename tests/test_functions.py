@@ -1,6 +1,7 @@
 """Call-site obligations, function encapsulation and proof-boundary controls."""
 
 from dataclasses import replace
+import gc
 import json
 from pathlib import Path
 import subprocess
@@ -8,6 +9,7 @@ import sys
 import tempfile
 import unittest
 from unittest.mock import patch
+import weakref
 
 from abi import describe, interface
 from bundle import generate
@@ -139,6 +141,40 @@ def call_cases():
 
 
 class CallTests(unittest.TestCase):
+    def test_completed_calls_release_the_module_without_cyclic_gc(self):
+        def batch():
+            module = compile_source('fn f(x:u32)->u32=x;proc g(n:u32)->u32 uses[]{return f(f(n));}')
+            reference = weakref.ref(module)
+            for value in range(32):
+                self.assertEqual(run(module, 'g', [value])['result'], value)
+            return reference
+
+        enabled = gc.isenabled()
+        try:
+            gc.disable()
+            reference = batch()
+            self.assertIsNone(reference())
+        finally:
+            if enabled:
+                gc.enable()
+
+    def test_word_arguments_keep_validation_and_rows_keep_isolation(self):
+        source = (
+            'enum K:u32{A=2;} struct R{field:K;} '
+            'proc word(k:K)->K uses[]{return k;} '
+            'proc cell(r:R)->K uses[read(r)]{return r.field;}'
+        )
+        module = compile_source(source)
+        with patch('model.deepcopy', side_effect=AssertionError('copied scalar inputs')):
+            for value in (2, 'K.A'):
+                self.assertEqual(run(module, 'word', [value])['result'], 2)
+            for value in (1, 1 << 32, 'K.B'):
+                with self.assertRaises(ValueError):
+                    run(module, 'word', [value])
+        row = {'field': 'K.A'}
+        self.assertEqual(run(module, 'cell', [row])['result'], 2)
+        self.assertEqual(row, {'field': 'K.A'})
+
     def test_composed_depth_preserves_arguments_and_loan_reads(self):
         source = deep_expression()
         module = compile_source(source)
