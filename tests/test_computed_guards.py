@@ -2,13 +2,14 @@
 
 from dataclasses import replace
 from itertools import product
+from typing import get_type_hints
 import unittest
 
-from check import compile_source, compile_with_proofs
+from check import State, Value, compile_source, compile_with_proofs
 from flow import Compute, Graph
 from flowcheck import InvalidGraph, verify_graph
 from model import run
-from syntax import AidError
+from syntax import AidError, Node
 
 SIZE = """proc f(n:u32, bytes:u32)->u32 uses[] {
     guard n <= 65536 else return 0;
@@ -78,6 +79,9 @@ def computed_cases():
 
 
 class ComputedTests(unittest.TestCase):
+    def test_comparison_type_can_be_resolved_by_tools(self):
+        self.assertEqual(get_type_hints(State)['comparison'], tuple[Node, Value, Value] | None)
+
     def test_examples(self):
         for i, (src, status) in enumerate(computed_cases()):
             with self.subTest(case=i):

@@ -225,7 +225,7 @@ def main():
     parser.add_argument('--pairs', type=int, default=24)
     parser.add_argument('--cpu', type=int)
     parser.add_argument('--rust', action='store_true')
-    parser.add_argument('--advice', action='store_true', help='compare with e69ea0f before the three feedback reports')
+    parser.add_argument('--advice', action='store_true', help='compare with e69ea0f before the developer feedback changes')
     parser.add_argument('--output', type=Path, required=True)
     opt = parser.parse_args()
     if opt.pairs < 20 or opt.pairs % 2:

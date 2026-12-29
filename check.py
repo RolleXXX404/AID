@@ -11,7 +11,7 @@ from flow import Block, Branch, Checked, Compute, Finish, Graph, Jump, Phi, Scal
 from aidopt import fuse_guards as optimize_prefix
 from flowcheck import InvalidGraph, charge_call, verify_graph, verify_guard_fusion
 from lower import emit_ir
-from syntax import MAX_DEPTH, AidError, Constant, Domain, Note, Parser, Procedure, Record, Token, Wire, normalize_source
+from syntax import MAX_DEPTH, AidError, Constant, Domain, Node, Note, Parser, Procedure, Record, Token, Wire, normalize_source
 
 
 @dataclass(frozen=True, slots=True)

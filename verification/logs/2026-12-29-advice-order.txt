@@ -1,0 +1,7 @@
+PASS mixed targets: seed=11 workers=3 bundles=840
+PASS mixed targets: seed=12 workers=1 bundles=840
+PASS mixed targets: seed=13 workers=3 bundles=840
+PASS mixed targets: seed=14 workers=1 bundles=840
+PASS mixed targets: seed=15 workers=3 bundles=840
+PASS mixed targets: seed=16 workers=1 bundles=840
+exit 0
