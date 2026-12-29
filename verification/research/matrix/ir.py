@@ -23,6 +23,22 @@ JUMP = re.compile(r'br label %([\w.]+)')
 RET = re.compile(rf'ret i(32|64) ({ATOM})')
 
 
+def strided_form(lanes, width):
+    """Only LLVM 19 fixed vectors with a full, literal mask and full EVL."""
+    typed = f'<{lanes} x i{width}> @llvm.experimental.vp.strided.load.v{lanes}i{width}.p0.i64'
+    declaration = f'declare {typed}(ptr nocapture, i64, <{lanes} x i1>, i32) #1'
+    mask = ', '.join(['i1 true'] * lanes)
+    pattern = (
+        re.escape(f'tail call {typed}(ptr align {width // 8} ')
+        + rf'({REG}), i64 ([1-9][0-9]{{0,18}})'
+        + re.escape(f', <{lanes} x i1> <{mask}>, i32 {lanes})')
+    )
+    return declaration, (lanes, width, re.compile(pattern))
+
+
+STRIDED_LOADS = dict(strided_form(n, w) for n, w in ((4, 32), (8, 32), (4, 64)))
+
+
 def need(ok, message):
     if not ok:
         raise Rejected('M11', message)
@@ -103,6 +119,8 @@ def blocks(ir, law, target):
             else:
                 need(label, 'expected a block label')
                 body[label].append(line)
+        elif target == 'riscv64' and line in STRIDED_LOADS:
+            continue
         elif not re.fullmatch(
             r'(?:source_filename|target datalayout|target triple) = "[^"]+"'
             rf'|declare {TYPE} @llvm\.u(?:min|max)\.(?:v\d+)?{WORD}\({TYPE}, {TYPE}\)(?: #\d+)?'
@@ -161,6 +179,7 @@ class Interpreter:
         self.dependencies = {}
         self.math = set()
         self.stored = []
+        self.strided = []
 
     def lookup(self, name, block=None):
         need(name in self.registers, f'unknown SSA value {name}')
@@ -204,7 +223,9 @@ class Interpreter:
         return addr
 
     def access(self, ty, ptr, align, store=None):
-        address = self.address(ptr)
+        return self.access_at(self.address(ptr), ty, align, store)
+
+    def access_at(self, address, ty, align, store=None):
         view = self.law.views[address.name]
         n, w = shape(ty)
         size = w // 8
@@ -284,6 +305,20 @@ class Interpreter:
             return Address(addr.name, offset)
         if m := re.fullmatch(rf'load ({TYPE}), ptr ({REG}), align (\d+)', rhs):
             return self.access(m[1], m[2], m[3])
+        for lanes, width, pattern in self.strided:
+            if m := pattern.fullmatch(rhs):
+                # The signed stride is in bytes. Use unbounded arithmetic for
+                # offsets and reject overflow before projecting each lane.
+                base = self.address(m[1])
+                stride = int(m[2])
+                last = base.offset + (lanes - 1) * stride
+                need(last < 1 << 63 and stride % (width // 8) == 0, 'bad vector stride')
+                words = []
+                for lane in range(lanes):
+                    address = Address(base.name, base.offset + lane * stride)
+                    value = self.access_at(address, f'i{width}', width // 8)
+                    words.append(value.live()[0])
+                return Data(width, tuple(words))
         if m := re.fullmatch(r'phi (i(?:1|32|64)) (.*)', rhs):
             return self.phi(m[1], m[2])
         if m := re.fullmatch(rf'freeze ({TYPE}) ({REG})', rhs):
@@ -399,6 +434,11 @@ class Interpreter:
 
     def check(self, ir):
         order, bounds = blocks(ir, self.law, self.target)
+        if self.target == 'riscv64':
+            for line in ir.splitlines():
+                if form := STRIDED_LOADS.get(line.strip()):
+                    need(form not in self.strided, 'duplicate strided load declaration')
+                    self.strided.append(form)
         for pos, (label, lines) in enumerate(order):
             self.block = label
             self.choice = None

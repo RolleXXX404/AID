@@ -1,0 +1,23 @@
+PASS aarch64 O0 scalar: u32 + u64, 260 claims and replays
+PASS aarch64 O1 scalar: u32 + u64, 260 claims and replays
+PASS aarch64 O2 scalar: u32 + u64, 260 claims and replays
+PASS aarch64 O3 scalar: u32 + u64, 260 claims and replays
+PASS aarch64 O3 neon: u32 + u64, 260 claims and replays
+PASS riscv64 O0 scalar: u32 + u64, 260 claims and replays
+PASS riscv64 O1 scalar: u32 + u64, 260 claims and replays
+PASS riscv64 O2 scalar: u32 + u64, 260 claims and replays
+PASS riscv64 O3 scalar: u32 + u64, 260 claims and replays
+PASS riscv64 O3 rvv: u32 + u64, 260 claims and replays
+PASS x86_64 O0 scalar: u32 + u64, 260 claims and replays
+PASS x86_64 O1 scalar: u32 + u64, 260 claims and replays
+PASS x86_64 O2 scalar: u32 + u64, 260 claims and replays
+PASS x86_64 O3 scalar: u32 + u64, 260 claims and replays
+PASS x86_64 O3 sse2: u32 + u64, 260 claims and replays
+PASS wasm32 O0 scalar: u32 + u64, 260 claims and replays
+PASS wasm32 O1 scalar: u32 + u64, 260 claims and replays
+PASS wasm32 O2 scalar: u32 + u64, 260 claims and replays
+PASS wasm32 O3 scalar: u32 + u64, 260 claims and replays
+PASS wasm32 O3 simd128: u32 + u64, 260 claims and replays
+PASS 40 physical layouts, 5200 claims replayed, 56 negative controls
+PASS {'QEMU': 17, 'native': 5, 'Node': 5} 110592 calls including complementary row padding
+exit 0

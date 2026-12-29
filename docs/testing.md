@@ -101,7 +101,9 @@ python3 -B -m verification.vector.kernels --ark ../AID-Ark-1.0 --vesper ../Vespe
 ```bash
 cargo build --offline --locked --release --features research-matrix --bin aidc-rs --example matrix-spec
 cargo test --offline --locked --features research-matrix --lib matrix_experiment
-python3 -B -m unittest -v verification.research.matrix.test_matrix
+python3 -B -m unittest -v verification.research.matrix.test_matrix \
+    verification.research.matrix.test_fusion verification.research.matrix.test_comparison \
+    verification.research.matrix.test_physical
 python3 -B -m verification.research.matrix.parity
 p=verification/research/matrix/cases
 python3 -B -m verification.research.matrix run "$p/transform.aid" --input "$p/transform.json"
@@ -183,6 +185,15 @@ python3 -B -m verification.research.matrix.replay
 ```
 
 `--compare-auto` меняет набор четырёх вариантов и сравнивает в профиле SIMD принудительную группировку со стратегией `auto`. Команда `replay` читает журналы из репозитория и проверяет статистику без повторного запуска машинного кода.
+
+Для [проверки транспонирования окна и адресов RVV](matrix-physical.md) используется та же сборка двух фронтендов с включённым экспериментом. Следующие команды проверяют также [отдельный эталон](matrix.md#сравнение-с-отдельным-эталоном) и [две последовательные стадии](matrix-fusion.md).
+
+```bash
+work="$(mktemp -d)"
+python3 -B -m verification.research.matrix.reference_checks --json "$work/law.json"
+python3 -B -m verification.research.matrix.fusion_cross
+python3 -B -m verification.research.matrix.physical --json "$work/surface.json"
+```
 
 ## Проверки протокольного языка
 
