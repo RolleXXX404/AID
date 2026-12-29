@@ -1,0 +1,250 @@
+AID 70a3f81 | Linux AArch64 | pinned input copies checked locally
+=== Ark ===
+PASS weave: 76 queries, independent encoders and replay
+PASS image: 34 queries, independent encoders and replay
+PASS host file: 14 matching requests and replies, 24 sectors, two failed barriers, 12 lost write replies and intact sentinels
+PASS machine: 30 queries, independent encoders and replay
+PASS deliver: 1875 interpreter traces, counts [156, 1250, 1, 468]
+PASS relay: 16 queries, independent encoders and replay
+PASS debug: 24 cases, 4 identical IR, 20 identical codes and positions (6 error codes)
+PASS release: 24 cases, 4 identical IR, 20 identical codes and positions (6 error codes)
+PASS original codes 0..3 at counts [[1, 2, 3, 4], [0], [4], [1, 2, 3, 4]], two inputs [2, 0]
+PASS never codes 0..3 at counts [[1], [0], [], [1]], two inputs [3, 3]
+PASS always codes 0..3 at counts [[], [0], [4], []], two inputs [2, 2]
+PASS inverted codes 0..3 at counts [[], [0], [4], [1, 2, 3, 4]], two inputs [3, 3]
+PASS try_offer: 8 paired probes, 8 replayed models, extrema=[{'ready': (1, 4)}, {'ready': (4, 4)}]
+PASS io::get: 8 paired probes, 6 replayed models, extrema=[{'a': (1, 1), 'b': (0, 2)}, {'a': (1, 1), 'b': (2, 2)}, None]
+PASS sample: 16 paired probes, 14 replayed models, extrema=[{'meta': (2, 5), 'data': (1, 1)}, {'meta': (4, 4), 'data': (0, 0)}, {'meta': (2, 5), 'data': (1, 1)}]
+PASS 243 confirmation histories
+PASS full: 4 paired probes, 4 replayed models, extrema=[{}, None, {}]
+PASS deliver: 15 paired probes, 16 replayed models, extrema=[{'ready': (1, 4)}, {'ready': (0, 0)}, {'ready': (4, 4)}, {'ready': (1, 4)}]
+PASS deliver: 13 paired probes, 6 replayed models, extrema=[{'ready': (1, 1)}, {'ready': (0, 0)}, None, {'ready': (1, 1)}]
+PASS deliver: 9 paired probes, 4 replayed models, extrema=[None, {'ready': (0, 0)}, {'ready': (4, 4)}, None]
+PASS deliver: 12 paired probes, 10 replayed models, extrema=[None, {'ready': (0, 0)}, {'ready': (4, 4)}, {'ready': (1, 4)}]
+PASS Ark: 4 x 1875 histories, 8 exact traces, three E72 controls on the unchanged contract
+=== Scope ===
+PASS initial reader: both encoders and replay sample, distill
+PASS initial step: both encoders and replay step, reaches
+PASS initial distill: both encoders and replay distill
+PASS shipped trace: both encoders and replay layout_ok, locate, arity, row_ok, valid_window
+PASS shipped segments: both encoders and replay judge, step
+PASS shipped share: both encoders and replay reaches
+PASS shipped reader: both encoders and replay sample, width_for, distill
+PASS sample: 7776 histories, same IR, outcomes {'0': 518, '1': 6, '2': 3108, '3': 1554, '4': 2590}
+PASS early exit allowed by both: 1296 traces, 780 results, 86 missed publications, rejected by clauses 16 and 26
+PASS debug: 40 cases, 13 identical IR, 27 identical codes and positions (6 error codes)
+PASS release: 40 cases, 13 identical IR, 27 identical codes and positions (6 error codes)
+PASS Scope controls 18 plus eight sample rejections and Wasm exclusion
+=== Lumen ===
+PASS 2304 ticket histories, order, writes, releases and cursors {0: 85, 1: 1536, 2: 3, 3: 510, 4: 170}
+PASS 18 mutations, same codes and positions, both frontends {'E32': 1, 'E38': 1, 'E61': 1, 'E72': 15}
+exit 0
+=== OnAir ===
+PASS 5 QF_BV links: weighted sample, accumulation, distributivity, budget and rounding
+PASS arm.accepted_plan: 49 claims, quantize: 34 claims, 4 padding edits and 8 replays
+PASS aarch64 neon Math=32 object=packed
+PASS riscv64 rvv Math=0 object=registers
+PASS x86_64 sse2 Math=0 object=packed
+PASS x86_64 avx2 Math=16 object=packed
+PASS wasm32 simd128 Math=0 object=packed
+PASS 3 compile-time controls: pad, gain, scratch before quantization
+O0 PASS 4096 full mixes, 4096 rejected PCM blocks, 5 plan error statuses
+O1 PASS 4096 full mixes, 4096 rejected PCM blocks, 5 plan error statuses
+O2 PASS 4096 full mixes, 4096 rejected PCM blocks, 5 plan error statuses
+O3 PASS 4096 full mixes, 4096 rejected PCM blocks, 5 plan error statuses
+=== Mosaic ===
+PASS debug: 997 cases, 435 identical IR, 562 identical codes and positions (5 error codes)
+PASS release: 997 cases, 435 identical IR, 562 identical codes and positions (5 error codes)
+PASS debug: 4 cases, 0 identical IR, 4 identical codes and positions (2 error codes)
+PASS release: 4 cases, 0 identical IR, 4 identical codes and positions (2 error codes)
+PASS aarch64: handoff compact bound identical IR/assembly/objects O0-O3
+PASS riscv64: handoff compact bound identical IR/assembly/objects O0-O3
+PASS x86_64: handoff compact bound identical IR/assembly/objects O0-O3
+PASS aarch64: original and shorter mos_open, both encoders
+PASS riscv64: original and shorter mos_open, both encoders
+PASS x86_64: original and shorter mos_open, both encoders
+PASS wasm32: original and shorter mos_open, both encoders
+=== Vesper ===
+PASS debug: 12 cases, 7 identical IR, 5 identical codes and positions (1 error codes)
+PASS release: 12 cases, 7 identical IR, 5 identical codes and positions (1 error codes)
+PASS dispatch: 6 orders allowed, 5 differ, only RPO passes the two explicit priorities
+PASS 12 identical IR, assembly and object pairs
+PASS debug: 4 cases, 2 identical IR, 2 identical codes and positions (1 error codes)
+PASS release: 4 cases, 2 identical IR, 2 identical codes and positions (1 error codes)
+PASS scanline: one or four claims, both mask mutations rejected and replayed
+PASS 16 identical IR, assembly and object pairs
+PASS 16 identical IR, assembly and object pairs
+PASS debug: 8 cases, 3 identical IR, 5 identical codes and positions (1 error codes)
+PASS release: 8 cases, 3 identical IR, 5 identical codes and positions (1 error codes)
+PASS debug: 8 cases, 4 identical IR, 4 identical codes and positions (1 error codes)
+PASS release: 8 cases, 4 identical IR, 4 identical codes and positions (1 error codes)
+PASS debug: 8 cases, 4 identical IR, 4 identical codes and positions (1 error codes)
+PASS release: 8 cases, 4 identical IR, 4 identical codes and positions (1 error codes)
+PASS debug: 8 cases, 4 identical IR, 4 identical codes and positions (1 error codes)
+PASS release: 8 cases, 4 identical IR, 4 identical codes and positions (1 error codes)
+PASS debug: 8 cases, 4 identical IR, 4 identical codes and positions (1 error codes)
+PASS release: 8 cases, 4 identical IR, 4 identical codes and positions (1 error codes)
+PASS debug: 8 cases, 4 identical IR, 4 identical codes and positions (1 error codes)
+PASS release: 8 cases, 4 identical IR, 4 identical codes and positions (1 error codes)
+PASS debug: 8 cases, 4 identical IR, 4 identical codes and positions (1 error codes)
+PASS release: 8 cases, 4 identical IR, 4 identical codes and positions (1 error codes)
+PASS debug: 8 cases, 4 identical IR, 4 identical codes and positions (1 error codes)
+PASS release: 8 cases, 4 identical IR, 4 identical codes and positions (1 error codes)
+PASS debug: 8 cases, 4 identical IR, 4 identical codes and positions (1 error codes)
+PASS release: 8 cases, 4 identical IR, 4 identical codes and positions (1 error codes)
+PASS debug: 8 cases, 4 identical IR, 4 identical codes and positions (1 error codes)
+PASS release: 8 cases, 4 identical IR, 4 identical codes and positions (1 error codes)
+PASS debug: 8 cases, 4 identical IR, 4 identical codes and positions (1 error codes)
+PASS release: 8 cases, 4 identical IR, 4 identical codes and positions (1 error codes)
+PASS debug: 8 cases, 4 identical IR, 4 identical codes and positions (1 error codes)
+PASS release: 8 cases, 4 identical IR, 4 identical codes and positions (1 error codes)
+PASS debug: 8 cases, 4 identical IR, 4 identical codes and positions (1 error codes)
+PASS release: 8 cases, 4 identical IR, 4 identical codes and positions (1 error codes)
+PASS debug: 8 cases, 4 identical IR, 4 identical codes and positions (1 error codes)
+PASS release: 8 cases, 4 identical IR, 4 identical codes and positions (1 error codes)
+PASS debug: 8 cases, 4 identical IR, 4 identical codes and positions (1 error codes)
+PASS release: 8 cases, 4 identical IR, 4 identical codes and positions (1 error codes)
+PASS debug: 8 cases, 3 identical IR, 5 identical codes and positions (1 error codes)
+PASS release: 8 cases, 3 identical IR, 5 identical codes and positions (1 error codes)
+PASS convert16: 2/64 versus 64/64 rejected, every accepted difference replayed
+PASS release: 20 cases, 8 identical IR, 12 identical codes and positions (3 error codes)
+PASS release: 20 cases, 3 identical IR, 17 identical codes and positions (3 error codes)
+PASS release: 20 cases, 7 identical IR, 13 identical codes and positions (3 error codes)
+PASS release: 20 cases, 2 identical IR, 18 identical codes and positions (3 error codes)
+PASS release: 20 cases, 7 identical IR, 13 identical codes and positions (4 error codes)
+PASS release: 20 cases, 5 identical IR, 15 identical codes and positions (3 error codes)
+PASS release: 20 cases, 4 identical IR, 16 identical codes and positions (4 error codes)
+PASS release: 20 cases, 8 identical IR, 12 identical codes and positions (3 error codes)
+PASS release: 20 cases, 1 identical IR, 19 identical codes and positions (3 error codes)
+PASS release: 20 cases, 9 identical IR, 11 identical codes and positions (2 error codes)
+PASS release: 20 cases, 0 identical IR, 20 identical codes and positions (2 error codes)
+PASS release: 20 cases, 8 identical IR, 12 identical codes and positions (3 error codes)
+PASS release: 20 cases, 2 identical IR, 18 identical codes and positions (3 error codes)
+PASS release: 20 cases, 9 identical IR, 11 identical codes and positions (2 error codes)
+PASS release: 20 cases, 8 identical IR, 12 identical codes and positions (2 error codes)
+PASS release: 20 cases, 5 identical IR, 15 identical codes and positions (3 error codes)
+PASS release: 20 cases, 9 identical IR, 11 identical codes and positions (2 error codes)
+PASS release: 20 cases, 10 identical IR, 10 identical codes and positions (1 error codes)
+PASS release: 20 cases, 6 identical IR, 14 identical codes and positions (2 error codes)
+PASS release: 20 cases, 5 identical IR, 15 identical codes and positions (2 error codes)
+PASS 200 paired edits: {'different': 116, 'changed_returns': 42, 'refusal_to_ready': 10, 'contract_rejected': 116, 'static_rejected': 168}
+=== Lab and review ===
+PASS limit-literal: 9 replays {'static_rejected': 1, 'contract_rejected': 0, 'different': 8, 'equivalent': 0, 'UNKNOWN': 0}
+PASS limit-root: 9 replays {'static_rejected': 1, 'contract_rejected': 0, 'different': 8, 'equivalent': 0, 'UNKNOWN': 0}
+PASS limit-qualified: 9 replays {'static_rejected': 1, 'contract_rejected': 0, 'different': 8, 'equivalent': 0, 'UNKNOWN': 0}
+PASS limit-alias: 9 replays {'static_rejected': 1, 'contract_rejected': 0, 'different': 8, 'equivalent': 0, 'UNKNOWN': 0}
+PASS limit-private: 9 replays {'static_rejected': 1, 'contract_rejected': 0, 'different': 8, 'equivalent': 0, 'UNKNOWN': 0}
+PASS boundary-literal: 3 replays {'static_rejected': 0, 'contract_rejected': 0, 'different': 3, 'equivalent': 0, 'UNKNOWN': 0}
+PASS boundary-root: 3 replays {'static_rejected': 0, 'contract_rejected': 0, 'different': 3, 'equivalent': 0, 'UNKNOWN': 0}
+PASS boundary-qualified: 3 replays {'static_rejected': 0, 'contract_rejected': 0, 'different': 3, 'equivalent': 0, 'UNKNOWN': 0}
+PASS boundary-alias: 3 replays {'static_rejected': 0, 'contract_rejected': 0, 'different': 3, 'equivalent': 0, 'UNKNOWN': 0}
+PASS boundary-private: 3 replays {'static_rejected': 0, 'contract_rejected': 0, 'different': 3, 'equivalent': 0, 'UNKNOWN': 0}
+PASS finish-literal: 4 replays {'static_rejected': 3, 'contract_rejected': 0, 'different': 1, 'equivalent': 0, 'UNKNOWN': 0}
+PASS finish-root: 4 replays {'static_rejected': 3, 'contract_rejected': 0, 'different': 1, 'equivalent': 0, 'UNKNOWN': 0}
+PASS finish-qualified: 4 replays {'static_rejected': 3, 'contract_rejected': 0, 'different': 1, 'equivalent': 0, 'UNKNOWN': 0}
+PASS finish-alias: 4 replays {'static_rejected': 3, 'contract_rejected': 0, 'different': 1, 'equivalent': 0, 'UNKNOWN': 0}
+PASS finish-private: 4 replays {'static_rejected': 3, 'contract_rejected': 0, 'different': 1, 'equivalent': 0, 'UNKNOWN': 0}
+PASS call-private: 1 replays {'static_rejected': 0, 'contract_rejected': 1, 'different': 0, 'equivalent': 0, 'UNKNOWN': 0}
+PASS call-qualified: 1 replays {'static_rejected': 0, 'contract_rejected': 1, 'different': 0, 'equivalent': 0, 'UNKNOWN': 0}
+PASS call-alias: 1 replays {'static_rejected': 0, 'contract_rejected': 1, 'different': 0, 'equivalent': 0, 'UNKNOWN': 0}
+PASS call-imported: 1 replays {'static_rejected': 0, 'contract_rejected': 1, 'different': 0, 'equivalent': 0, 'UNKNOWN': 0}
+PASS call-signals: 1 replays {'static_rejected': 0, 'contract_rejected': 1, 'different': 0, 'equivalent': 0, 'UNKNOWN': 0}
+PASS chain-prior: 1 replays {'static_rejected': 0, 'contract_rejected': 1, 'different': 0, 'equivalent': 0, 'UNKNOWN': 0}
+PASS chain-wide: 1 replays {'static_rejected': 0, 'contract_rejected': 1, 'different': 0, 'equivalent': 0, 'UNKNOWN': 0}
+PASS chain-nested: 1 replays {'static_rejected': 0, 'contract_rejected': 1, 'different': 0, 'equivalent': 0, 'UNKNOWN': 0}
+PASS chain-same-name: 1 replays {'static_rejected': 0, 'contract_rejected': 1, 'different': 0, 'equivalent': 0, 'UNKNOWN': 0}
+PASS chain-post: 1 replays {'static_rejected': 0, 'contract_rejected': 1, 'different': 0, 'equivalent': 0, 'UNKNOWN': 0}
+PASS chain-signal: 1 replays {'static_rejected': 0, 'contract_rejected': 1, 'different': 0, 'equivalent': 0, 'UNKNOWN': 0}
+PASS abstract helper control: E76 remains UNKNOWN without a real witness
+PASS loop-first: 1 replays {'static_rejected': 0, 'contract_rejected': 1, 'different': 0, 'equivalent': 0, 'UNKNOWN': 0}
+PASS loop-second: 1 replays {'static_rejected': 0, 'contract_rejected': 1, 'different': 0, 'equivalent': 0, 'UNKNOWN': 0}
+PASS loop-retry: 2 replays {'static_rejected': 0, 'contract_rejected': 1, 'different': 1, 'equivalent': 0, 'UNKNOWN': 0}
+PASS two-file CLI: 2 aliased limits and 1 aliased E76
+PASS 20 claims, 5 family elements, 12 identical build pairs O0-O3
+PASS 6912 independent first-valid traces, outcomes={0: 6630, 1: 27, 2: 255}
+PASS all 11 skipped-prefix controls, 22 concrete replays, same E72 family and position
+PASS ready unroll 4 -> 5 full other budget, old list accepted, family E72 i=4, (303,902) -> (101, 902)
+PASS ready counter 4 -> 5 full other budget, old list accepted, family E72 i=4, (303,902) -> (101, 902)
+PASS route unroll 3 -> 4 full other budget, old list accepted, family E72 i=3, (303,902) -> (303, 901)
+PASS route counter 3 -> 4 full other budget, old list accepted, family E72 i=3, (303,902) -> (303, 901)
+PASS FrameGate buffer: different, replay verified
+PASS FrameGate plane: different, replay verified
+PASS FrameGate short-buffer: different, replay verified
+PASS FrameGate short-plane: different, replay verified
+PASS FrameGate wrong-cause: different, replay verified
+PASS FrameGate extra-ready: different, replay verified
+PASS FrameGate early-route: different, replay verified
+FrameGate full complete: {'static_rejected': 28, 'contract_rejected': 17, 'different': 38, 'equivalent': 0, 'UNKNOWN': 0}
+PASS FrameGateHistory buffer: contract_rejected, replay verified
+PASS FrameGateHistory plane: contract_rejected, replay verified
+PASS FrameGateHistory short-buffer: contract_rejected, replay verified
+PASS FrameGateHistory short-plane: contract_rejected, replay verified
+PASS FrameGateHistory wrong-cause: contract_rejected, replay verified
+PASS FrameGateHistory extra-ready: contract_rejected, replay verified
+PASS FrameGateHistory early-route: contract_rejected, replay verified
+FrameGateHistory full complete: {'static_rejected': 28, 'contract_rejected': 55, 'different': 0, 'equivalent': 0, 'UNKNOWN': 0}
+PASS 14 CLI replays, 7 distinct changes and 7 contract rejections
+PASS retry before: 63 cases, {'OK': 31, 'E72': 22, 'E70': 3, 'E71': 4, 'E02': 2, 'E75': 1}
+PASS debug: 63 cases, 31 identical IR, 32 identical codes and positions (5 error codes)
+PASS release: 63 cases, 31 identical IR, 32 identical codes and positions (5 error codes)
+PASS SC only OrderAB: 0/6 stale responses
+PASS SC only OrderBA: 1/6 stale responses
+PASS Python before: reversed and self false, early and disjoint undefined
+PASS Rust before: reversed and self false, early and disjoint undefined
+PASS A64 snapshot: exact LDAR operands, compare and result at O1-O3 for both bodies
+PASS before snapshot: 4 claims, 2 encodings, 12 identical LLVM and ELF pairs
+PASS before frame_gate: 20 claims, 2 encodings, 12 identical LLVM and ELF pairs
+PASS before aba: 10 claims, 2 encodings, 12 identical LLVM and ELF pairs
+PASS before split: 3 claims, 2 encodings, 12 identical LLVM and ELF pairs
+PASS before nested: 6 claims, 2 encodings, 12 identical LLVM and ELF pairs
+PASS before choose: 2 claims, 2 encodings, 12 identical LLVM and ELF pairs
+PASS before early: 3 claims, 2 encodings, 12 identical LLVM and ELF pairs
+PASS before bounded_1: 4 claims, 2 encodings, 12 identical LLVM and ELF pairs
+PASS before bounded_4: 4 claims, 2 encodings, 12 identical LLVM and ELF pairs
+PASS before bounded_16: 4 claims, 2 encodings, 12 identical LLVM and ELF pairs
+PASS before bounded_64: 4 claims, 2 encodings, 12 identical LLVM and ELF pairs
+PASS before bounded_256: 4 claims, 2 encodings, 12 identical LLVM and ELF pairs
+PASS before: 144 matching object pairs
+PASS ready=[99,99,99,2], route=[99,99,1], surface=303, target=902
+PASS expand O1-O3 default/NEON, edges=0
+PASS auto O1-O3 default/NEON, edges=0
+PASS keep O1-O3 default/NEON, edges=2
+PASS 2 O1-O3 default/NEON, edges=1
+PASS ['--loops=expand', '--loop-at=60:5=keep'] O1-O3 default/NEON, edges=1
+PASS ['--loops=keep', '--loop-at=53:5=2'] O1-O3 default/NEON, edges=2
+PASS ['--loops=keep', '--loop-at=60:5=expand'] O1-O3 default/NEON, edges=1
+PASS FrameGate 42 symbols, 8 distinct listings, 55296 traces, 4 rejected controls
+exit 0
+=== AID-vs-Rust examples, SIMD ===
+SIMD rust=True cross=True dispatch=True 4096 inputs per execution
+PASS unsigned u32 bounds 8646 inequalities, 265 UNSAT, 568677 bytes, median 3.280 ms, p95 24.563 ms
+PASS neon O0 identical IR/asm/object with and without ensures packed=[] host+guard-pages QEMU-cortex-a53
+PASS neon O1 identical IR/asm/object with and without ensures packed=[] host+guard-pages QEMU-cortex-a53
+PASS neon O2 identical IR/asm/object with and without ensures packed=[peak31,floor13,scaled24,priority16,mix8,bias7,aid_pick] QF_BV=8-UNSAT host+guard-pages QEMU-cortex-a53
+PASS neon O3 identical IR/asm/object with and without ensures packed=[peak31,floor13,scaled24,priority16,mix8,bias7,aid_pick] QF_BV=8-UNSAT host+guard-pages QEMU-cortex-a53
+PASS rvv O0 identical IR/asm/object with and without ensures packed=[] QEMU-vlen128/256/512
+PASS rvv O1 identical IR/asm/object with and without ensures packed=[] QEMU-vlen128/256/512
+PASS rvv O2 identical IR/asm/object with and without ensures packed=[peak31,floor13,scaled24,priority16,mix8,bias7,aid_pick] QF_BV=8-UNSAT QEMU-vlen128/256/512
+PASS rvv O3 identical IR/asm/object with and without ensures packed=[peak31,floor13,scaled24,priority16,mix8,bias7,aid_pick] QF_BV=8-UNSAT QEMU-vlen128/256/512
+PASS sse2 O0 identical IR/asm/object with and without ensures packed=[] QEMU-qemu64
+PASS sse2 O1 identical IR/asm/object with and without ensures packed=[] QEMU-qemu64
+PASS sse2 O2 identical IR/asm/object with and without ensures packed=[peak31,floor13,scaled24,priority16,mix8,bias7,aid_pick] QF_BV=8-UNSAT QEMU-qemu64
+PASS sse2 O3 identical IR/asm/object with and without ensures packed=[peak31,floor13,scaled24,priority16,mix8,bias7,aid_pick] QF_BV=8-UNSAT QEMU-qemu64
+PASS avx2 O0 identical IR/asm/object with and without ensures packed=[] QEMU-max
+PASS avx2 O1 identical IR/asm/object with and without ensures packed=[] QEMU-max
+PASS avx2 O2 identical IR/asm/object with and without ensures packed=[peak31,floor13,scaled24,priority16,mix8,bias7,aid_pick] QF_BV=8-UNSAT QEMU-max
+PASS avx2 O3 identical IR/asm/object with and without ensures packed=[peak31,floor13,scaled24,priority16,mix8,bias7,aid_pick] QF_BV=8-UNSAT QEMU-max
+PASS simd128 O0 identical IR/asm/object with and without ensures packed=[] Node+memory-end
+PASS simd128 O1 identical IR/asm/object with and without ensures packed=[] Node+memory-end
+PASS simd128 O2 identical IR/asm/object with and without ensures packed=[peak31,floor13,scaled24,priority16,mix8,aid_pick] QF_BV=8-UNSAT Node+memory-end
+PASS simd128 O3 identical IR/asm/object with and without ensures packed=[peak31,floor13,scaled24,priority16,mix8,aid_pick] QF_BV=8-UNSAT Node+memory-end
+PASS SIMD QF_BV 86 UNSAT including 6 algebra queries, 1193810 bytes, median 136.264 ms, p95 754.124 ms
+PASS examples neon {'builds': 124, 'protected': 101, 'scalar': 106, 'eliminated': 27, 'packed': 6}
+PASS examples rvv {'builds': 124, 'protected': 101, 'scalar': 106, 'eliminated': 27, 'packed': 6}
+PASS examples sse2 {'builds': 124, 'protected': 101, 'scalar': 106, 'eliminated': 27, 'packed': 6}
+PASS examples avx2 {'builds': 124, 'protected': 101, 'scalar': 106, 'eliminated': 27, 'packed': 6}
+PASS examples simd128 {'E07': 21, 'builds': 40, 'scalar': 64, 'eliminated': 24, 'packed': 4}
+PASS examples total {'builds': 536, 'protected': 404, 'scalar': 488, 'eliminated': 132, 'packed': 28, 'E07': 21}
+exit 0
+PASS local integration checks
+exit 0

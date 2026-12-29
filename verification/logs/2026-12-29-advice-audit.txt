@@ -1,0 +1,4 @@
+PASS aarch64: 80 ELF objects, definition and imports agree with GNU nm
+PASS riscv64: 80 ELF objects, definition and imports agree with GNU nm
+PASS x86_64: 80 ELF objects, definition and imports agree with GNU nm
+exit 0

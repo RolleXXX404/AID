@@ -332,6 +332,51 @@ python3 -B verification/vesper.py ../Vesper --rust --reports
 python3 -B -m verification.lumen.contracts ../AID-Lumen-1.0
 ```
 
+## Совместная проверка внешних случаев
+
+[Решения по пяти памяткам и экспертизе](developer-feedback.md) проверялись на собственных стендах репозитория. Следующий набор повторяет [контрольный запуск](../verification/logs/2026-12-29-advice-cases.txt) с отдельными копиями проектов. Для `AID-check-03be9cd` манифест называется `CHECKSUMS.sha256`. Его матрицы используются в дополнительной проверке на последней строке. Готовые программы и скрипты из внешних поставок для этих команд не нужны.
+
+```bash
+set -euo pipefail
+export PATH="$PWD/build/host-tools/bin:$PATH"
+export PYTHONPATH=tests
+work="$(mktemp -d)"
+for name in AID-Ark-1.0 AID-Scope AID-Lumen-1.0 AID-Mosaic AID-OnAir-1.0 Vesper AID-vs-Rust; do
+    cp -R "../$name" "$work/$name"
+    (cd "$work/$name" && sha256sum --quiet -c SHA256SUMS)
+done
+cp -R ../AID-check-03be9cd "$work/review"
+(cd "$work/review" && sha256sum --quiet -c CHECKSUMS.sha256)
+cargo build --offline --locked --example check_corpus --bin aidc-rs
+cargo build --offline --locked --release --example check_corpus --example matrix-spec \
+    --bin aidc-rs --features research-matrix
+python3 -B verification/aid_ark.py "$work/AID-Ark-1.0" --outcomes "$work/answers.json"
+python3 -B -m verification.outcome_checks "$work/AID-Ark-1.0"
+python3 -B verification/aid_scope.py "$work/AID-Scope"
+python3 -B -m verification.lumen.contracts "$work/AID-Lumen-1.0"
+python3 -B -m verification.onair.pipeline "$work/AID-OnAir-1.0" --json "$work/plan.json"
+python3 -B -m verification.mosaic.bounds "$work/AID-Mosaic"
+python3 -B verification/vesper.py "$work/Vesper" --rust --reports
+python3 -B verification/module_mutations.py --rust
+python3 -B -m verification.families.frame
+python3 -B verification/frame_gate.py --rust --all-sites
+python3 -B verification/event_order.py --rust --all-limits
+python3 -B -m verification.loops.frame
+python3 -B -m verification.vector.checks --rust --cross --examples --case "$work/AID-vs-Rust"
+python3 -B -m verification.research.matrix.shift_checks "$work/review"
+```
+
+Отдельные проверки доступны без внешних архивов. [Проверка окон](windows.md#повторение-проверок) собирает собственный пример. Для сравнения версий нужны локальные объекты Git, включая `e69ea0f`. Первая команда ниже сравнивает байты на одинаковых входах, вторая измеряет стоимость проверки текста и графов. Укажите свободное ядро вместо `6`. Порядок в каждой паре меняется, в отчёт входят обе выборки.
+
+```bash
+work="$(mktemp -d)"
+python3 -B -m verification.vector.baseline --advice
+python3 -B verification/bench_verifier.py --advice --rust --cpu 6 \
+    --pairs 24 --output "$work/compiler.json"
+```
+
+[Аварийный перезапуск Ark](ark-power.md), [профили и измерения Mosaic](mosaic.md), [проверки наблюдателя OnAir](onair.md) и [адаптер Lumen](lumen-session.md) вынесены в отдельные команды. Штатный запуск `verify.py --rust --cross` обходится без этих архивов.
+
 ## Ограниченные свойства истории
 
 У [исследовательского прототипа](bounded-all.md) свой запуск. Нужны Z3 и его библиотека. Для контрольных сравнений используйте один и тот же CPU и записывайте параллельную нагрузку. Новый синтаксис в обычных фронтендах не включается.
