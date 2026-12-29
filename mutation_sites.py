@@ -216,16 +216,20 @@ class Body:
                 if j is not None and j >= i + 4 and w[j - 2] == '.' and w[j - 1] in self.variants:
                     for alt in self.variants:
                         yield one('variant', j - 1, j - 1, alt)
-            if op == 'finish' and following == '[':
-                end = self.pairs[i + 1]
+            definition = op == 'finish' and w[i + 2 : i + 4] == ['=', '[']
+            if op == 'finish' and (following == '[' or definition):
+                opening = i + (3 if definition else 1)
+                end = self.pairs[opening]
                 toggles = []
-                for k in range(i + 2, end):
+                for k in range(opening + 1, end):
                     if w[k] in DECISIONS and w[k - 1] in ('[', ','):
                         toggle = self.span(k, k, DECISIONS[w[k]])
                         toggles.append(toggle)
                         yield Candidate('finish', (toggle,))
                 if len(toggles) > 1:
                     yield Candidate('finish', tuple(toggles))
+                if definition:
+                    continue
                 # Try a coherent alternative for the whole ordered group.
                 j = self.through(end + 1, ';')
                 if toggles and j is not None and w[j - 2] == '.' and w[j - 1] in self.variants:

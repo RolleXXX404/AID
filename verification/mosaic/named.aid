@@ -1,0 +1,30 @@
+error Outcome: u32 { Sent=0; Bad=1; Busy=2; Stale=3; }
+
+proc hand(incoming: receipt<u32,1>, out: slot<u32,1>, ready: signal<u32>, expected:u32)
+    -> Outcome uses [read(incoming), publish(out) on Outcome.Sent,
+                    consume(incoming) on Outcome.Sent, acquire(ready)]
+    ordered [out, incoming]
+    ensures [
+        result != Outcome.Sent => cancelled(out) && retained(incoming),
+        result == Outcome.Sent => published(out) && consumed(incoming) && out[0] == incoming[0],
+        all i in 1..4 { reads(ready) > i => observed(ready,i-1) == 0 }
+    ] {
+    finish decline = [cancel out, retain incoming];
+    guard expected != 0 else finish decline -> Outcome.Bad;
+    let value = incoming[0];
+    let mut tag:u32 = 0;
+    grant: do limit 4 {
+        tag = acquire(ready);
+    } when tag == 0 exhausted finish decline -> Outcome.Busy;
+    guard tag == expected else finish decline -> Outcome.Stale;
+    stage out[0] = value;
+    finish [publish out, consume incoming] -> Outcome.Sent;
+}
+
+proc changed(a: loan view<u32,64>, b: loan view<u32,64>) -> u32 uses [read(a),read(b)] {
+    let mut bits_changed: u32 = 0;
+    difference: for i in 0..64 {
+        bits_changed |= a[i] ^ b[i];
+    }
+    return bits_changed;
+}

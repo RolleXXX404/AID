@@ -380,7 +380,9 @@ impl<'s> Index<'s> {
                 if !code && prev == "all" && next == "in" && found.is_some() {
                     return Err(at.error("E87", "binding shadows an item or import"));
                 }
-                if (next == ":" || matches!(prev, "let" | "mut" | "val" | "for" | "as"))
+                if (next == ":"
+                    || matches!(prev, "let" | "mut" | "val" | "for" | "as")
+                    || (prev == "finish" && next == "="))
                     && i != item.definition
                 {
                     if found.is_some() && !reserved(word) {

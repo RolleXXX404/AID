@@ -29,3 +29,13 @@ cargo build --offline --locked --example check_corpus
 cargo build --offline --locked --release --example check_corpus --bin aidc-rs
 python3 -B -m verification.mosaic.bounds "$work/mosaic"
 ```
+
+## Общие действия и выбор циклов
+
+[Отдельный прогон](../verification/logs/2026-12-29-advice-mosaic-names.txt) заменяет десять повторов в `handoff` [именованным списком `finish`](multiple.md#повторное-использование-списка-действий). Сохранены порядок освобождения ресурсов, полное содержимое SMT и тело процедуры после раскрытия. Сверены шесть исходов. Компиляторы отклонили семь подмен из сценария Mosaic и две ошибки в общем списке.
+
+Два цикла сравнения и выбора палитры получают [метки](loops.md#имена-циклов) `compare_tiles` и `palette`. Стенд сдвигает номера строк и сверяет профиль `--loops auto --loop-at compare_tiles=expand --loop-at palette=expand` с прежним выбором по координатам. Для двух исходников и двух независимых фронтендов получен одинаковый исходный IR. Для SSE2 сверены также объекты, ассемблер и оптимизированный IR на O0–O3.
+
+```bash
+python3 -B -m verification.mosaic.names "$work/mosaic"
+```

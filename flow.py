@@ -218,8 +218,11 @@ def render(proc, graph: Graph) -> str:
         lines.extend('  requires ' + render_clause(x, proc) for x in proc.requires)
     if proc.ensures:
         from postcheck import render_clause
+
         lines.extend('  ensures ' + render_clause(x, proc) for x in proc.ensures)
-    for line,index,start,stop,dynamic in proc.loops:
+    for label, t in proc.loop_labels.items():
+        lines.append(f'  loop label {label} at {t.line}:{t.col} ({t.s})')
+    for line, index, start, stop, dynamic in proc.loops:
         form='dynamic limit' if dynamic else 'static end'
         lines.append(f'  loop {line}: {index} from {start}, {form} {stop}, unrolled {stop-start}')
     for line,limit in proc.retries:

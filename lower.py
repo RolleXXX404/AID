@@ -255,7 +255,7 @@ def emit_with_proofs(procs: dict[str, Procedure], graphs: dict[str, Graph], targ
             functions[name] = verified
     decls = set()
     if type(loops) is not str:
-        loops.validate(procs.values())
+        loops = loops.validate(procs.values())
     protected = set()
     if simd:
         roots = [u.procedure.name.s for u in checked if any(

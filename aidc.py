@@ -64,8 +64,8 @@ def main():
                         help='exclude PROC and its helpers from vectorization (build --simd)')
     parser.add_argument('--loops',metavar='POLICY',
                         help='loop lowering: expand (default), auto, keep or a fixed unroll factor 2/4/8/16')
-    parser.add_argument('--loop-at',action='append',default=[],metavar='LINE:COLUMN=POLICY',
-                        help='override the loop at this source keyword (repeatable)')
+    parser.add_argument('--loop-at',action='append',default=[],metavar='SITE=POLICY',
+                        help='override a loop by label or LINE:COLUMN (repeatable)')
     parser.add_argument('--require-loop',action='append',metavar='PROC',default=[],
                         help='require a reachable backedge in both raw and target IR (build --loops)')
     parser.add_argument('-O', type=int, choices=range(4), default=2)

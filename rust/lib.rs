@@ -98,22 +98,40 @@ pub fn compile_with_options(
     target: Target,
     options: CodegenOptions,
 ) -> Result<Module<'_>> {
-    compile_inner(source, target, false, options)
+    compile_with_named_loops(source, target, options, &Default::default())
+}
+
+/// Resolve explicit loop labels against the parsed source, without granting
+/// the caller any access to the verified graph or changing the normal options.
+pub fn compile_with_named_loops<'s>(
+    source: &'s str,
+    target: Target,
+    options: CodegenOptions,
+    named: &std::collections::BTreeMap<String, LoopPolicy>,
+) -> Result<Module<'s>> {
+    compile_inner(source, target, false, options, named)
         .map_err(|mut items| Box::new(items.pop().expect("nonempty diagnostics")))
 }
 
 /// Check independent procedures in source order. Parse errors stop the pass.
 /// A partially checked module is never returned, even in this mode.
 pub fn check_all(source: &str, target: Target) -> std::result::Result<Module<'_>, Vec<Diagnostic>> {
-    compile_inner(source, target, true, CodegenOptions::default())
+    compile_inner(
+        source,
+        target,
+        true,
+        CodegenOptions::default(),
+        &Default::default(),
+    )
 }
 
-fn compile_inner(
-    source: &str,
+fn compile_inner<'s>(
+    source: &'s str,
     target: Target,
     keep_going: bool,
     options: CodegenOptions,
-) -> std::result::Result<Module<'_>, Vec<Diagnostic>> {
+    named: &std::collections::BTreeMap<String, LoopPolicy>,
+) -> std::result::Result<Module<'s>, Vec<Diagnostic>> {
     let first = lexer::Lexer::new(source)
         .next_token()
         .map_err(|e| vec![*e])?;
@@ -124,6 +142,7 @@ fn compile_inner(
             target,
             keep_going,
             options,
+            named,
         )
         .map_err(|mut errors| {
             for e in &mut errors {
@@ -149,18 +168,47 @@ fn compile_inner(
             proofs: compiled.proofs,
         })
     } else {
-        compile_unit(lexer::Lexer::new(source), target, keep_going, options)
+        compile_unit(
+            lexer::Lexer::new(source),
+            target,
+            keep_going,
+            options,
+            named,
+        )
     }
 }
 
-fn compile_unit(
-    lex: lexer::Lexer<'_>,
+fn compile_unit<'s>(
+    lex: lexer::Lexer<'s>,
     target: Target,
     keep_going: bool,
-    options: CodegenOptions,
-) -> std::result::Result<Module<'_>, Vec<Diagnostic>> {
+    mut options: CodegenOptions,
+    named: &std::collections::BTreeMap<String, LoopPolicy>,
+) -> std::result::Result<Module<'s>, Vec<Diagnostic>> {
     let program = parser::parse(lex).map_err(|e| vec![*e])?;
     let check::Verified { widths, proofs } = check::verify(&program, target, keep_going)?;
+    for (name, &policy) in named {
+        let matches: Vec<_> = program
+            .procs
+            .iter()
+            .filter_map(|p| p.loop_labels.get(name.as_str()))
+            .collect();
+        let [at] = matches.as_slice() else {
+            return Err(vec![*program.procs[0].name.error(
+                "E80",
+                format!("expected one loop named {name}, found {}", matches.len()),
+            )]);
+        };
+        if options
+            .loop_at
+            .insert((at.line, at.column), policy)
+            .is_some()
+        {
+            return Err(vec![
+                *at.error("E80", format!("duplicate loop override at {name}")),
+            ]);
+        }
+    }
     if let Some((line, col)) = llvm::unmatched(&program, &options) {
         return Err(vec![
             *program.procs[0]

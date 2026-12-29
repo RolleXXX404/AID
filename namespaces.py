@@ -243,6 +243,7 @@ def link(tokens):
                     tok.fail('E87', f'{word} shadows an item or import')
                 binding = (
                     following == ':' or previous in ('let', 'mut', 'val', 'for', 'as')
+                    or (previous=='finish' and following=='=')
                 ) and tok != item.token
                 if binding:
                     if symbol and word not in RESERVED:

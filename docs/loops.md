@@ -76,6 +76,19 @@ python3 -B aidc.py ir verification/lab/FrameGateOrdered.aid --target aarch64 \
   --loops keep --loop-at 53:5=2 -O2
 ```
 
+## Имена циклов
+
+Метка пишется перед ключевым словом, например `difference: for i in 0..64 { … }` или `grant: do limit 4 { … } when … exhausted …`. Порядок проверок, число итераций и результат не меняются. Имя выбирает исходное место до развёртки, включая все его копии во внешнем цикле. [Полный пример](../verification/mosaic/named.aid) содержит цикл каждого вида.
+
+```bash
+python3 -B aidc.py build verification/mosaic/named.aid --loops auto \
+    --loop-at grant=keep --loop-at difference=4 -o "$(mktemp -d)/named"
+target/release/aidc-rs raw verification/mosaic/named.aid --loops auto \
+    --loop-at grant=keep --loop-at difference=4
+```
+
+Метка уникальна в процедуре. При использовании `--loop-at ИМЯ=РЕЖИМ` она должна однозначно находиться в объединённом тексте. При совпадении имён разных процедур укажите координаты или переименуйте метку. Одно место нельзя выбрать дважды, в том числе по имени и координатам одновременно. Неизвестная метка останавливает сборку. В `report.json` и `abi.json` остаются имена и актуальные координаты. В Rust метод `compile_with_named_loops` принимает отдельную таблицу меток, структура обычных параметров `CodegenOptions` сохранена.
+
 ## Как выполняется группа
 
 | Конструкция | Последняя группа и выход |

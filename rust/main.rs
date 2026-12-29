@@ -7,7 +7,7 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use aidc::{CodegenOptions, LoopPolicy, Target, check_all, compile_with_options, explain};
+use aidc::{CodegenOptions, LoopPolicy, Target, check_all, compile_with_named_loops, explain};
 
 const HELP: &str = "aidc-rs (experimental AID Language front end)
 Usage: aidc-rs <check|raw|prove> FILE [--target aarch64|riscv64|x86_64|wasm32] [-o FILE]
@@ -16,7 +16,7 @@ Usage: aidc-rs <check|raw|prove> FILE [--target aarch64|riscv64|x86_64|wasm32] [
        aidc-rs explain ERROR_CODE
   check   Validate the source and print its procedure names [--keep-going]
   raw     Emit textual IR before LLVM optimization [--simd[=auto|neon|sse2|avx2|rvv|simd128]]
-          [--loops expand|auto|keep|2|4|8|16] [--loop-at LINE:COLUMN=POLICY ...]
+          [--loops expand|auto|keep|2|4|8|16] [--loop-at LABEL=POLICY | LINE:COLUMN=POLICY ...]
   prove   Check contracts and print a summary [--proc NAME] [--format json|smt2]
 Use - as FILE to read standard input. The default target is aarch64.";
 
@@ -37,6 +37,7 @@ struct Options {
     simd: bool,
     loops: LoopPolicy,
     loop_at: BTreeMap<(usize, usize), LoopPolicy>,
+    named: BTreeMap<String, LoopPolicy>,
     input: PathBuf,
     modules: Vec<PathBuf>,
     target: Target,
@@ -80,6 +81,7 @@ fn options() -> Result<Option<Options>, String> {
     let mut simd = None;
     let mut loops = LoopPolicy::Expand;
     let mut loop_at = BTreeMap::new();
+    let mut named = BTreeMap::new();
     let mut json_diagnostics = false;
     let mut keep_going = false;
     let mut smt2 = false;
@@ -143,6 +145,16 @@ fn options() -> Result<Option<Options>, String> {
                     .or_else(|| args.next()?.into_string().ok())
                     .ok_or(error)?;
                 let (location, name) = option.split_once('=').ok_or(error)?;
+                if location.starts_with(|c: char| c.is_ascii_alphabetic() || c == '_')
+                    && location
+                        .bytes()
+                        .all(|c| c.is_ascii_alphanumeric() || c == b'_')
+                {
+                    if named.insert(location.to_owned(), name.parse()?).is_some() {
+                        return Err(format!("duplicate loop override at {location}"));
+                    }
+                    continue;
+                }
                 let (line, col) = location.split_once(':').ok_or(error)?;
                 let coordinate = |part: &str| {
                     if part.starts_with('0') || !part.bytes().all(|c| c.is_ascii_digit()) {
@@ -213,6 +225,7 @@ fn options() -> Result<Option<Options>, String> {
         simd: simd.is_some(),
         loops,
         loop_at,
+        named,
         input: input.ok_or("missing source path")?,
         modules,
         target,
@@ -329,7 +342,7 @@ fn execute(options: Options) -> Result<(), String> {
             }
         })?
     } else {
-        compile_with_options(
+        compile_with_named_loops(
             &text,
             options.target,
             CodegenOptions {
@@ -337,6 +350,7 @@ fn execute(options: Options) -> Result<(), String> {
                 loops: options.loops,
                 loop_at: options.loop_at,
             },
+            &options.named,
         )
         .map_err(|mut e| {
             dump_unknown(

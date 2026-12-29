@@ -1,0 +1,12 @@
+PASS debug: 1116 cases, 39 identical IR, 1077 identical codes and positions (19 error codes)
+PASS release: 1116 cases, 39 identical IR, 1077 identical codes and positions (19 error codes)
+PASS named retry and fixed loops survive comments, missing and ambiguous labels rejected
+PASS handoff: 10 uses of one named finish, unchanged SMT, 9 controls rejected by both compilers
+PASS aarch64: 4 object/IR/assembly pairs O0-O3
+PASS riscv64: 4 object/IR/assembly pairs O0-O3
+PASS x86_64: 4 object/IR/assembly pairs O0-O3
+PASS 486 matching concrete traces, all six statuses {0: 120, 1: 81, 2: 81, 3: 81, 4: 3, 5: 120}
+PASS pixels ['7:5=expand', '33:5=expand'], two frontends
+PASS pixels ['compare_tiles=expand', 'palette=expand'], two frontends
+PASS original 7:5 and 33:5 vs labels on relocated source, 4 SSE2 build pairs
+exit 0

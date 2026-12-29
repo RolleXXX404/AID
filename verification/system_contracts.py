@@ -17,6 +17,7 @@ from verification.proof import z3_api, require
 from test_functions import call_cases
 from test_families import family_cases
 from test_computed_guards import computed_cases
+from test_named import named_cases
 from test_iterations import loop_cases
 from test_shifted import shifted_cases
 from test_values import value_cases
@@ -64,6 +65,7 @@ def check_index_selection(solver):
 def cases():
     yield from family_cases()
     yield from computed_cases()
+    yield from named_cases()
     yield from call_cases()
     yield from loop_cases()
     yield from shifted_cases()

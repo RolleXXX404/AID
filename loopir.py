@@ -26,10 +26,11 @@ VECTOR_EDGE = BACKEDGE + '.vector'
 
 @dataclass(frozen=True, slots=True)
 class Selection:
-    """Overrides use the location of the source for/do, before any expansion."""
+    """Overrides select the source for/do by location or explicit name."""
 
     default: str
     sites: tuple[tuple[int, int, str], ...]
+    labels: tuple[tuple[str, str], ...] = ()
 
     def __post_init__(self):
         if type(self.default) is not str or self.default not in POLICIES or type(self.sites) is not tuple:
@@ -48,18 +49,51 @@ class Selection:
             if (line, col) in seen:
                 raise ValueError(f'duplicate loop override at {line}:{col}')
             seen.add((line, col))
+        if type(self.labels) is not tuple:
+            raise ValueError('invalid loop label selection')
+        used = set()
+        for item in self.labels:
+            if type(item) is not tuple or len(item) != 2:
+                raise ValueError('expected (label, policy)')
+            label, choice = item
+            if (
+                type(label) is not str
+                or not re.fullmatch(r'[A-Za-z_][A-Za-z_0-9]*', label)
+                or type(choice) is not str
+                or choice not in POLICIES
+            ):
+                raise ValueError('invalid named loop override')
+            if label in used:
+                raise ValueError(f'duplicate loop override at {label}')
+            used.add(label)
 
     @classmethod
     def parse(cls, default, values):
         sites = []
+        labels = []
         for value in values:
+            if named := re.fullmatch(r'([A-Za-z_][A-Za-z_0-9]*)=(.+)', value):
+                labels.append((named[1], named[2]))
+                continue
             match = re.fullmatch(r'([1-9][0-9]{0,19}):([1-9][0-9]{0,19})=(.+)', value)
             if not match:
-                raise ValueError('expected --loop-at LINE:COLUMN=POLICY')
+                raise ValueError('expected --loop-at LINE:COLUMN=POLICY or LABEL=POLICY')
             sites.append((int(match[1]), int(match[2]), match[3]))
-        return cls(default, tuple(sorted(sites)))
+        return cls(default, tuple(sorted(sites)), tuple(sorted(labels)))
 
     def validate(self, procedures):
+        if self.labels:
+            procedures = tuple(procedures)
+            sites = list(self.sites)
+            for name, choice in self.labels:
+                matches = [p.loop_labels[name] for p in procedures if name in p.loop_labels]
+                if len(matches) != 1:
+                    procedures[0].name.fail('E80', f'expected one loop named {name}, found {len(matches)}')
+                t = matches[0]
+                if any((line, col) == (t.line, t.col) for line, col, _ in sites):
+                    t.fail('E80', f'duplicate loop override at {name}')
+                sites.append((t.line, t.col, choice))
+            return Selection(self.default, tuple(sorted(sites))).validate(procedures)
         missing = {(line, col) for line, col, _ in self.sites}
         stack = [proc.body for proc in procedures]
         while stack and missing:
@@ -73,9 +107,14 @@ class Selection:
         if missing:
             line, col = min(missing)
             raise ValueError(f'no loop at {line}:{col}')
+        return self
 
     def arguments(self):
-        return [f'--loops={self.default}', *(f'--loop-at={line}:{col}={p}' for line, col, p in self.sites)]
+        return [
+            f'--loops={self.default}',
+            *(f'--loop-at={line}:{col}={p}' for line, col, p in self.sites),
+            *(f'--loop-at={label}={p}' for label, p in self.labels),
+        ]
 
 
 def policy(mode):
@@ -743,6 +782,11 @@ def requirements(module, names):
 def report(module, mode, decisions, counts, required):
     from collections import Counter
 
+    labels = {(t.line, t.col): key for p in module.procs.values() for key, t in p.loop_labels.items()}
+    for row in decisions:
+        if (row['line'], row['column']) in labels:
+            row['label'] = labels[row['line'], row['column']]
+
     planned = Counter(row['symbol'] for row in decisions if row['factor'])
     planned.update(row['symbol'] for row in decisions if row['cleanup'])
     raw, optimized = counts['raw'], counts['target']
@@ -755,9 +799,16 @@ def report(module, mode, decisions, counts, required):
                 f'no retained loop in {name} (raw {raw.get(key, 0)}, target {optimized.get(key, 0)})'
             )
     if type(mode) is Selection:
+        resolved = mode.validate(module.procs.values())
+        overrides = []
+        for line, col, p in resolved.sites:
+            item = dict(line=line, column=col, policy=p)
+            if (line, col) in labels:
+                item['label'] = labels[line, col]
+            overrides.append(item)
         return dict(
             policy=mode.default,
-            overrides=[dict(line=line, column=col, policy=p) for line, col, p in mode.sites],
+            overrides=overrides,
             required=required,
             decisions=decisions,
             backedges=counts,

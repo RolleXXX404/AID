@@ -153,14 +153,30 @@ def describe(module, *, simd=None):
             procedures[-1]['ensures'] = [render_clause(x, proc) for x in proc.ensures]
         if proc.internal:
             from postcheck import render_clause
-            procedures[-1].update(internal=True,requires=[render_clause(x, proc) for x in proc.requires])
+
+            procedures[-1].update(internal=True, requires=[render_clause(x, proc) for x in proc.requires])
         if proc.loops:
-            procedures[-1]['loops']=[dict(line=line,index=index,start=lo,limit=hi,dynamic=dynamic,
-                                         maximum_iterations=hi-lo)
-                                    for line,index,lo,hi,dynamic in proc.loops]
+            procedures[-1]['loops'] = [
+                dict(
+                    line=line, index=index, start=lo, limit=hi, dynamic=dynamic, maximum_iterations=hi - lo
+                )
+                for line, index, lo, hi, dynamic in proc.loops
+            ]
         if proc.retries:
-            procedures[-1]['retries']=[dict(line=line,minimum_attempts=1,maximum_attempts=limit,
-                                           repeat_when=True,exhausted='terminal') for line,limit in proc.retries]
+            procedures[-1]['retries'] = [
+                dict(
+                    line=line,
+                    minimum_attempts=1,
+                    maximum_attempts=limit,
+                    repeat_when=True,
+                    exhausted='terminal',
+                )
+                for line, limit in proc.retries
+            ]
+        if proc.loop_labels:
+            procedures[-1]['loop_labels'] = {
+                name: dict(line=t.line, column=t.col, kind=t.s) for name, t in proc.loop_labels.items()
+            }
     wires = [dict(name=w.name.s, width=w.width,
                   fields=[dict(name=f.name.s, start=f.start, end=f.end, reserved=f.name.s == '_')
                           for f in w.fields])

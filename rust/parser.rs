@@ -2,6 +2,7 @@ mod choices;
 mod contracts;
 mod declarations;
 mod iterations;
+mod statements;
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::ast::*;
@@ -59,6 +60,12 @@ struct Wire<'s> {
     fields: BTreeMap<&'s str, Field>,
 }
 
+struct FinishDefinition<'s> {
+    name: Token<'s>,
+    actions: Vec<(Token<'s>, Token<'s>)>,
+    used: bool,
+}
+
 struct Parser<'s> {
     lexer: Lexer<'s>,
     current: Token<'s>,
@@ -81,6 +88,9 @@ struct Parser<'s> {
     expanded: usize,
     family_budget: usize,
     family_tokens: usize,
+    finish_words: usize,
+    finishes: BTreeMap<&'s str, FinishDefinition<'s>>,
+    loop_labels: BTreeMap<&'s str, Token<'s>>,
     when_depth: usize,
     retry_depth: usize,
 }
@@ -109,6 +119,9 @@ pub fn parse(mut lexer: Lexer<'_>) -> Result<Program<'_>> {
         expanded: 0,
         family_budget: 4096,
         family_tokens: 0,
+        finish_words: 0,
+        finishes: BTreeMap::new(),
+        loop_labels: BTreeMap::new(),
         when_depth: 0,
         retry_depth: 0,
     };
@@ -332,7 +345,19 @@ impl<'s> Parser<'s> {
         } else {
             self.block(0)?
         };
+        if let Some(def) = self
+            .finishes
+            .values()
+            .filter(|d| !d.used)
+            .min_by_key(|d| (d.name.line, d.name.column))
+        {
+            return Err(def
+                .name
+                .error("E61", "named finish must be used in the procedure"));
+        }
+        self.finishes.clear();
         Ok(Procedure {
+            loop_labels: std::mem::take(&mut self.loop_labels),
             aliases: std::mem::take(&mut self.aliases),
             internal,
             requires,
@@ -435,6 +460,59 @@ impl<'s> Parser<'s> {
         Ok(Effect { at, name, success })
     }
 
+    fn finish_definition(&mut self) -> Result<bool> {
+        let mut peek = self.lexer.clone();
+        let name = peek.next_token()?;
+        if !name
+            .text
+            .starts_with(|c: char| c.is_ascii_alphabetic() || c == '_')
+            || peek.next_token()?.text != "="
+        {
+            return Ok(false);
+        }
+        self.expect("finish")?;
+        let name = self.name()?;
+        self.unique(name)?;
+        if self.params.contains_key(name.text)
+            || self.finishes.contains_key(name.text)
+            || self.loop_labels.contains_key(name.text)
+        {
+            return Err(name.error("E11", "duplicate or shadowed finish name"));
+        }
+        self.expect("=")?;
+        let actions = self.finish_actions()?;
+        for (_, endpoint) in &actions {
+            if !self
+                .params
+                .get(endpoint.text)
+                .is_some_and(|ty| matches!(ty.kind, Kind::Slot | Kind::Receipt))
+            {
+                return Err(endpoint.error("E20", "expected a declared linear endpoint"));
+            }
+        }
+        self.expect(";")?;
+        self.finishes.insert(
+            name.text,
+            FinishDefinition {
+                name,
+                actions,
+                used: false,
+            },
+        );
+        Ok(true)
+    }
+
+    fn finish_actions(&mut self) -> Result<Vec<(Token<'s>, Token<'s>)>> {
+        self.expect("[")?;
+        self.list("]", |p| {
+            let op = p.take()?;
+            if !matches!(op.text, "publish" | "cancel" | "consume" | "retain") {
+                return Err(op.error("E61", "expected a resource disposition"));
+            }
+            Ok((op, p.name()?))
+        })
+    }
+
     fn block(&mut self, depth: usize) -> Result<Block<'s>> {
         if depth >= MAX_DEPTH {
             return Err(self.current.error("E90", "block nesting limit exceeded"));
@@ -442,6 +520,9 @@ impl<'s> Parser<'s> {
         self.expect("{")?;
         let mut body = Vec::new();
         while !self.accept("}")? {
+            if depth == 0 && self.current.text == "finish" && self.finish_definition()? {
+                continue;
+            }
             body.push(self.statement(depth + 1)?);
         }
         Ok(body)
@@ -480,7 +561,7 @@ impl<'s> Parser<'s> {
         if depth > MAX_DEPTH {
             return Err(self.current.error("E90", "block nesting limit exceeded"));
         }
-        let mut at = self.take()?;
+        let mut at = self.statement_head()?;
         let next_identifier = self.current.text.as_bytes()[0].is_ascii_alphabetic()
             || self.current.text.starts_with('_');
         let kind = match at.text {
@@ -589,57 +670,7 @@ impl<'s> Parser<'s> {
                     && self.params.contains_key(at.text)
                     && matches!(self.current.text, "." | "[")) =>
             {
-                let slot = if matches!(at.text, "stage" | "store") {
-                    self.name()?
-                } else {
-                    at
-                };
-                let member = self.current.text == ".";
-                let mut induction = None;
-                let index = if member {
-                    self.member(slot)?
-                } else {
-                    self.indexed(slot)?;
-                    let key = if at.text != "stage" && self.indices.contains_key(self.current.text)
-                    {
-                        let name = self.take()?.text;
-                        let origin = self.indices[name];
-                        induction = Some(IndexUse { name, origin });
-                        self.displaced_index(origin)?
-                    } else {
-                        self.nat()?
-                    };
-                    self.expect("]")?;
-                    key
-                };
-                let update = if at.text != "stage"
-                    && matches!(
-                        self.current.text,
-                        "+" | "-" | "*" | "+%" | "-%" | "*%" | "&" | "|" | "^" | "<<" | ">>"
-                    ) {
-                    Some(self.take()?)
-                } else {
-                    None
-                };
-                self.expect("=")?;
-                let mut value = self.expr(1, 0)?;
-                if let Some(operator) = update {
-                    let lhs = if member {
-                        self.push(slot, Expr::Member(index))
-                    } else {
-                        let k = self.push(slot, Expr::Literal(index));
-                        self.exprs[k].induction = induction;
-                        self.push(slot, Expr::Index(k))
-                    };
-                    value = self.push(operator, Expr::Binary(lhs, value));
-                }
-                self.expect(";")?;
-                if at.text == "stage" {
-                    self.stage_count += 1;
-                    Stmt::Stage { slot, index, value }
-                } else {
-                    Stmt::Store(slot, index, value, induction)
-                }
+                self.store_statement(at)?
             }
             "publish" | "cancel" | "consume" | "retain" => {
                 let slot = self.name()?;
@@ -651,20 +682,7 @@ impl<'s> Parser<'s> {
                     result,
                 }
             }
-            "finish" => {
-                self.expect("[")?;
-                let actions = self.list("]", |parser| {
-                    let op = parser.take()?;
-                    if !matches!(op.text, "publish" | "cancel" | "consume" | "retain") {
-                        return Err(op.error("E61", "expected a resource disposition"));
-                    }
-                    Ok((op, parser.name()?))
-                })?;
-                self.expect("->")?;
-                let result = self.expr(1, 0)?;
-                self.expect(";")?;
-                Stmt::Finish { actions, result }
-            }
+            "finish" => self.finish_statement()?,
             "return" => {
                 let value = self.expr(1, 0)?;
                 self.expect(";")?;

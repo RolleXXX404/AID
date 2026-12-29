@@ -227,6 +227,7 @@ class Procedure:
     retries: tuple = ()
     # One-based expanded postcondition number -> source binder and value.
     families: Mapping[int, tuple[str, int]] = field(default_factory=lambda: MappingProxyType({}))
+    loop_labels: Mapping[str, Token] = field(default_factory=lambda: MappingProxyType({}))
 
     @property
     def symbol(self):
@@ -322,6 +323,7 @@ class Parser:
         self.expanded_tokens = 0
         self.family_budget = 4096
         self.family_tokens = 0
+        self.finish_words = 0
         self.loops = []
         self.when_depth = 0
         self.retry_depth=0
@@ -780,20 +782,56 @@ class Parser:
                 self.in_post = False
             self.loops=[]
             self.retries=[]
+            self.loop_labels = {}
+            self.finishes = {}
+            self.used_finishes = set()
             if internal and self.cur.s == '=':
                 token = self.take()
                 body = (Node(token,'return',(self.expr(),)),)
                 self.take(';')
             else:
                 body = self.block()
+            for key, (label, _) in self.finishes.items():
+                if key not in self.used_finishes:
+                    label.fail('E61', 'named finish must be used in the procedure')
             procs.append(Procedure(
                 name, tuple(params), result, tuple(effects), body, order, self.returns,
                 tuple(posts), internal, tuple(pres), tuple(self.loops),
                 MappingProxyType(self.aliases.copy()), tuple(self.retries), MappingProxyType(families),
+                MappingProxyType(self.loop_labels),
             ))
         if not procs:
             self.cur.fail('E02', 'empty module')
         return procs
+
+    def finish_definition(self):
+        look, self.stream = tee(self.stream)
+        name = next(look)
+        if not IDENT.fullmatch(name.s) or next(look).s != '=':
+            return False
+        self.take('finish')
+        name = self.name()
+        self.unique(name)
+        if name.s in self.params or name.s in self.finishes or name.s in self.loop_labels:
+            name.fail('E11', 'duplicate or shadowed finish name')
+        self.take('=')
+        actions = self.finish_actions()
+        for _, endpoint in actions:
+            if endpoint.s not in self.params or self.params[endpoint.s].kind not in ('slot', 'receipt'):
+                endpoint.fail('E20', 'expected a declared linear endpoint')
+        self.finishes[name.s] = name, actions
+        self.take(';')
+        return True
+
+    def finish_actions(self):
+        def action():
+            command = self.take()
+            if command.s not in ('publish', 'cancel', 'consume', 'retain'):
+                command.fail('E61', 'expected publish, cancel, consume or retain')
+            return command, self.name()
+
+        self.take('[')
+        return tuple(self.items(']', action))
 
     def block(self, depth=0):
         if depth >= MAX_DEPTH:
@@ -801,12 +839,14 @@ class Parser:
         self.take('{')
         body = []
         while self.cur.s != '}':
+            if depth == 0 and self.cur.s == 'finish' and self.finish_definition():
+                continue
             body.append(self.statement(depth + 1))
         self.take('}')
         return tuple(body)
 
     def failure(self, depth):
-        if self.cur.s in ('return','cancel','publish','consume','retain','finish'):
+        if self.cur.s in ('return', 'cancel', 'publish', 'consume', 'retain', 'finish'):
             return (self.statement(depth),)
         return self.block(depth)
 
@@ -922,12 +962,26 @@ class Parser:
         if depth > MAX_DEPTH:
             self.cur.fail('E90', 'block nesting limit exceeded')
         t = self.take()
+        if self.cur.s == ':' and IDENT.fullmatch(t.s) and t.s not in KEYS:
+            self.take(':')
+            if self.cur.s not in ('for', 'do'):
+                self.cur.fail('E80', 'a loop label must precede for or do')
+            self.unique(t)
+            if (
+                t.s in self.params
+                or t.s in self.finishes
+                or self.loop_labels.setdefault(t.s, self.cur) != self.cur
+            ):
+                t.fail('E11', 'duplicate or shadowed loop label')
+            t = self.take()
+            if t.s == 'do' and self.cur.s not in ('{', 'limit'):
+                self.cur.fail('E80', 'expected retry loop after label')
         op = t.s
         store_index = None
-        if op=='do' and self.cur.s in ('{','limit'):
+        if op == 'do' and self.cur.s in ('{', 'limit'):
             return self.retry(t, depth)
-        if op in ('loan','edit') and IDENT.fullmatch(self.cur.s):
-            source=self.name()
+        if op in ('loan', 'edit') and IDENT.fullmatch(self.cur.s):
+            source = self.name()
             self.take('as')
             dest=self.variable()
             self.alias(source,dest)
@@ -988,8 +1042,8 @@ class Parser:
             if op in ('stage','store'):
                 slot=self.name()
             else:
-                slot,op=t,'store'
-            member=self.cur.s=='.'
+                slot, op = t, 'store'
+            member = self.cur.s == '.'
             if member:
                 i = self.member(slot)
             else:
@@ -999,29 +1053,37 @@ class Parser:
                 else:
                     i = self.nat()
                 self.take(']')
-            if op=='stage':
-                self.stage_count+=1
-            update=None
-            if op=='store' and self.cur.s in ('+','-','*','+%','-%','*%','&','|','^','<<','>>'):
-                update=self.take()
+            if op == 'stage':
+                self.stage_count += 1
+            update = None
+            if op == 'store' and self.cur.s in ('+', '-', '*', '+%', '-%', '*%', '&', '|', '^', '<<', '>>'):
+                update = self.take()
             self.take('=')
-            rhs=self.expr()
+            rhs = self.expr()
             if update:
-                lhs=Node(slot,'member',(i,)) if member else Node(slot,'index',(Node(slot,'lit',(i,),store_index),))
-                rhs=Node(update,update.s,(lhs,rhs))
-            args = (slot,i,rhs)
+                lhs = (
+                    Node(slot, 'member', (i,))
+                    if member
+                    else Node(slot, 'index', (Node(slot, 'lit', (i,), store_index),))
+                )
+                rhs = Node(update, update.s, (lhs, rhs))
+            args = (slot, i, rhs)
         elif op in ('publish', 'cancel', 'consume', 'retain'):
             slot = self.name()
             self.take('->')
             args = (slot, self.expr())
         elif op == 'finish':
-            def action():
-                command = self.take()
-                if command.s not in ('publish', 'cancel', 'consume', 'retain'):
-                    command.fail('E61', 'expected publish, cancel, consume or retain')
-                return command, self.name()
-            self.take('[')
-            actions = tuple(self.items(']', action))
+            if self.cur.s == '[':
+                actions = self.finish_actions()
+            else:
+                alias = self.name()
+                if alias.s not in self.finishes:
+                    alias.fail('E61', 'unknown named finish')
+                _, actions = self.finishes[alias.s]
+                self.used_finishes.add(alias.s)
+                self.finish_words += len(actions)
+                if self.finish_words > 131072:
+                    alias.fail('E81', 'named finish expansion exceeds 131072 actions')
             self.take('->')
             args = (actions, self.expr())
         elif op == 'return':
