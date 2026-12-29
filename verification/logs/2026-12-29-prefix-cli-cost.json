@@ -1,0 +1,1321 @@
+{
+  "format": "aid.prefix.cli",
+  "version": 1,
+  "utc": "2026-12-29T02:42:11.078866+00:00",
+  "revision": "09b172f6c6e54286bc1d00cfe8d5e3dfe693026f",
+  "dirty": false,
+  "host": "aarch64",
+  "cpu": [
+    6
+  ],
+  "python": "3.13.5",
+  "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+  "z3": "Z3 version 4.13.3 - 64 bit",
+  "rounds": 20,
+  "warmup": 1,
+  "wall_seconds": 60,
+  "solver_ms": 5000,
+  "measurements": {
+    "1/python-suffix": {
+      "source_sha256": "7fafaa4b134cc858e1469b7006b77b1266d15fb16569bdf9b5833932874d421a",
+      "rules": [
+        {
+          "signal": "s",
+          "ceiling": 1,
+          "predicate": "v>6",
+          "lo": 0,
+          "drop_last": true,
+          "guarded": true
+        }
+      ],
+      "base_claims": 0,
+      "samples": [
+        {
+          "status": "proved",
+          "ns": 1679743541
+        },
+        {
+          "status": "proved",
+          "ns": 756856875
+        },
+        {
+          "status": "proved",
+          "ns": 737996562
+        },
+        {
+          "status": "proved",
+          "ns": 606204115
+        },
+        {
+          "status": "proved",
+          "ns": 529372031
+        },
+        {
+          "status": "proved",
+          "ns": 671790156
+        },
+        {
+          "status": "proved",
+          "ns": 741469948
+        },
+        {
+          "status": "proved",
+          "ns": 599330312
+        },
+        {
+          "status": "proved",
+          "ns": 643209115
+        },
+        {
+          "status": "proved",
+          "ns": 1293531041
+        },
+        {
+          "status": "proved",
+          "ns": 993779219
+        },
+        {
+          "status": "proved",
+          "ns": 695384531
+        },
+        {
+          "status": "proved",
+          "ns": 882113646
+        },
+        {
+          "status": "proved",
+          "ns": 686580729
+        },
+        {
+          "status": "proved",
+          "ns": 735252448
+        },
+        {
+          "status": "proved",
+          "ns": 711782187
+        },
+        {
+          "status": "proved",
+          "ns": 779686718
+        },
+        {
+          "status": "proved",
+          "ns": 1378102968
+        },
+        {
+          "status": "proved",
+          "ns": 925347917
+        },
+        {
+          "status": "proved",
+          "ns": 739839166
+        }
+      ],
+      "sha256": "e21d49c04c99044b6828138ebe8ff2384ce05fe4b8540f6d80cfb38fb93b8aa4",
+      "bytes": 1864,
+      "queries": 2,
+      "warmup": {
+        "status": "proved",
+        "ns": 1086610937
+      },
+      "proved": 20,
+      "status": "proved",
+      "median_ms": 738.917864,
+      "p95_ms": 1378.102968
+    },
+    "1/rust-forward": {
+      "source_sha256": "7fafaa4b134cc858e1469b7006b77b1266d15fb16569bdf9b5833932874d421a",
+      "rules": [
+        {
+          "signal": "s",
+          "ceiling": 1,
+          "predicate": "v>6",
+          "lo": 0,
+          "drop_last": true,
+          "guarded": true
+        }
+      ],
+      "base_claims": 0,
+      "samples": [
+        {
+          "status": "proved",
+          "ns": 88885104
+        },
+        {
+          "status": "proved",
+          "ns": 44038854
+        },
+        {
+          "status": "proved",
+          "ns": 46990261
+        },
+        {
+          "status": "proved",
+          "ns": 54509635
+        },
+        {
+          "status": "proved",
+          "ns": 39172708
+        },
+        {
+          "status": "proved",
+          "ns": 51161197
+        },
+        {
+          "status": "proved",
+          "ns": 59483594
+        },
+        {
+          "status": "proved",
+          "ns": 44708802
+        },
+        {
+          "status": "proved",
+          "ns": 43357656
+        },
+        {
+          "status": "proved",
+          "ns": 80792448
+        },
+        {
+          "status": "proved",
+          "ns": 51764844
+        },
+        {
+          "status": "proved",
+          "ns": 53685729
+        },
+        {
+          "status": "proved",
+          "ns": 72287187
+        },
+        {
+          "status": "proved",
+          "ns": 49512968
+        },
+        {
+          "status": "proved",
+          "ns": 52091979
+        },
+        {
+          "status": "proved",
+          "ns": 44524843
+        },
+        {
+          "status": "proved",
+          "ns": 63448542
+        },
+        {
+          "status": "proved",
+          "ns": 57812917
+        },
+        {
+          "status": "proved",
+          "ns": 87569375
+        },
+        {
+          "status": "proved",
+          "ns": 30025938
+        }
+      ],
+      "sha256": "c8ac76cb654d53923550cff91a0d8638d8b3b568418f155a49c582a4b5945ad7",
+      "bytes": 2100,
+      "queries": 2,
+      "warmup": {
+        "status": "proved",
+        "ns": 56216562
+      },
+      "proved": 20,
+      "status": "proved",
+      "median_ms": 51.9284115,
+      "p95_ms": 87.569375
+    },
+    "4/python-suffix": {
+      "source_sha256": "6be66fb15175f301a303ee62802a0fa90279ce7215b6c9a295e9c8f698f34013",
+      "rules": [
+        {
+          "signal": "s",
+          "ceiling": 4,
+          "predicate": "v>6",
+          "lo": 0,
+          "drop_last": true,
+          "guarded": true
+        }
+      ],
+      "base_claims": 0,
+      "samples": [
+        {
+          "status": "proved",
+          "ns": 474100364
+        },
+        {
+          "status": "proved",
+          "ns": 712836666
+        },
+        {
+          "status": "proved",
+          "ns": 805857812
+        },
+        {
+          "status": "proved",
+          "ns": 2022418593
+        },
+        {
+          "status": "proved",
+          "ns": 512250781
+        },
+        {
+          "status": "proved",
+          "ns": 689044947
+        },
+        {
+          "status": "proved",
+          "ns": 711280781
+        },
+        {
+          "status": "proved",
+          "ns": 630230260
+        },
+        {
+          "status": "proved",
+          "ns": 634017083
+        },
+        {
+          "status": "proved",
+          "ns": 1388195625
+        },
+        {
+          "status": "proved",
+          "ns": 873496302
+        },
+        {
+          "status": "proved",
+          "ns": 755657499
+        },
+        {
+          "status": "proved",
+          "ns": 1385321875
+        },
+        {
+          "status": "proved",
+          "ns": 703609114
+        },
+        {
+          "status": "proved",
+          "ns": 764496614
+        },
+        {
+          "status": "proved",
+          "ns": 483621302
+        },
+        {
+          "status": "proved",
+          "ns": 716959843
+        },
+        {
+          "status": "proved",
+          "ns": 1204156302
+        },
+        {
+          "status": "proved",
+          "ns": 1144483333
+        },
+        {
+          "status": "proved",
+          "ns": 452332760
+        }
+      ],
+      "sha256": "cc059e86591381a94cb9a66eaf9a82de36eac364c661aece0ecc816982958deb",
+      "bytes": 4382,
+      "queries": 2,
+      "warmup": {
+        "status": "proved",
+        "ns": 803374375
+      },
+      "proved": 20,
+      "status": "proved",
+      "median_ms": 714.8982545,
+      "p95_ms": 1388.195625
+    },
+    "4/rust-forward": {
+      "source_sha256": "6be66fb15175f301a303ee62802a0fa90279ce7215b6c9a295e9c8f698f34013",
+      "rules": [
+        {
+          "signal": "s",
+          "ceiling": 4,
+          "predicate": "v>6",
+          "lo": 0,
+          "drop_last": true,
+          "guarded": true
+        }
+      ],
+      "base_claims": 0,
+      "samples": [
+        {
+          "status": "proved",
+          "ns": 63712552
+        },
+        {
+          "status": "proved",
+          "ns": 92239687
+        },
+        {
+          "status": "proved",
+          "ns": 64011354
+        },
+        {
+          "status": "proved",
+          "ns": 129103958
+        },
+        {
+          "status": "proved",
+          "ns": 46731927
+        },
+        {
+          "status": "proved",
+          "ns": 64394948
+        },
+        {
+          "status": "proved",
+          "ns": 63201249
+        },
+        {
+          "status": "proved",
+          "ns": 57360573
+        },
+        {
+          "status": "proved",
+          "ns": 58139948
+        },
+        {
+          "status": "proved",
+          "ns": 123650000
+        },
+        {
+          "status": "proved",
+          "ns": 72151198
+        },
+        {
+          "status": "proved",
+          "ns": 67105365
+        },
+        {
+          "status": "proved",
+          "ns": 112474219
+        },
+        {
+          "status": "proved",
+          "ns": 66340573
+        },
+        {
+          "status": "proved",
+          "ns": 66946667
+        },
+        {
+          "status": "proved",
+          "ns": 41080521
+        },
+        {
+          "status": "proved",
+          "ns": 83591563
+        },
+        {
+          "status": "proved",
+          "ns": 84436719
+        },
+        {
+          "status": "proved",
+          "ns": 111363438
+        },
+        {
+          "status": "proved",
+          "ns": 49810834
+        }
+      ],
+      "sha256": "8d1e361668da343adbaf4e6a701f6d1ad12cf4a3137c1700177cf91c835c9e9b",
+      "bytes": 5117,
+      "queries": 2,
+      "warmup": {
+        "status": "proved",
+        "ns": 73805625
+      },
+      "proved": 20,
+      "status": "proved",
+      "median_ms": 66.64362,
+      "p95_ms": 123.65
+    },
+    "16/python-suffix": {
+      "source_sha256": "e4a599be02f37e835968cc638c2211a30591c800964c64b9e92e5769aef5d4a6",
+      "rules": [
+        {
+          "signal": "s",
+          "ceiling": 16,
+          "predicate": "v>6",
+          "lo": 0,
+          "drop_last": true,
+          "guarded": true
+        }
+      ],
+      "base_claims": 0,
+      "samples": [
+        {
+          "status": "proved",
+          "ns": 750584166
+        },
+        {
+          "status": "proved",
+          "ns": 1022757916
+        },
+        {
+          "status": "proved",
+          "ns": 783889271
+        },
+        {
+          "status": "proved",
+          "ns": 1341553228
+        },
+        {
+          "status": "proved",
+          "ns": 790262708
+        },
+        {
+          "status": "proved",
+          "ns": 708312083
+        },
+        {
+          "status": "proved",
+          "ns": 772397396
+        },
+        {
+          "status": "proved",
+          "ns": 630153385
+        },
+        {
+          "status": "proved",
+          "ns": 659606353
+        },
+        {
+          "status": "proved",
+          "ns": 1083724896
+        },
+        {
+          "status": "proved",
+          "ns": 1660845884
+        },
+        {
+          "status": "proved",
+          "ns": 725516354
+        },
+        {
+          "status": "proved",
+          "ns": 1334618124
+        },
+        {
+          "status": "proved",
+          "ns": 772034426
+        },
+        {
+          "status": "proved",
+          "ns": 786171042
+        },
+        {
+          "status": "proved",
+          "ns": 386312708
+        },
+        {
+          "status": "proved",
+          "ns": 858053437
+        },
+        {
+          "status": "proved",
+          "ns": 1208648801
+        },
+        {
+          "status": "proved",
+          "ns": 1499394635
+        },
+        {
+          "status": "proved",
+          "ns": 849253333
+        }
+      ],
+      "sha256": "680e229ee2b8e42fe85c85afd1388dfbe5c214db943b4f8d77194eeb70afc297",
+      "bytes": 13152,
+      "queries": 2,
+      "warmup": {
+        "status": "proved",
+        "ns": 577514948
+      },
+      "proved": 20,
+      "status": "proved",
+      "median_ms": 788.216875,
+      "p95_ms": 1499.394635
+    },
+    "16/rust-forward": {
+      "source_sha256": "e4a599be02f37e835968cc638c2211a30591c800964c64b9e92e5769aef5d4a6",
+      "rules": [
+        {
+          "signal": "s",
+          "ceiling": 16,
+          "predicate": "v>6",
+          "lo": 0,
+          "drop_last": true,
+          "guarded": true
+        }
+      ],
+      "base_claims": 0,
+      "samples": [
+        {
+          "status": "proved",
+          "ns": 137651094
+        },
+        {
+          "status": "proved",
+          "ns": 99856667
+        },
+        {
+          "status": "proved",
+          "ns": 98231198
+        },
+        {
+          "status": "proved",
+          "ns": 188773386
+        },
+        {
+          "status": "proved",
+          "ns": 91513229
+        },
+        {
+          "status": "proved",
+          "ns": 85825677
+        },
+        {
+          "status": "proved",
+          "ns": 85733541
+        },
+        {
+          "status": "proved",
+          "ns": 75327552
+        },
+        {
+          "status": "proved",
+          "ns": 88014271
+        },
+        {
+          "status": "proved",
+          "ns": 216968490
+        },
+        {
+          "status": "proved",
+          "ns": 297691094
+        },
+        {
+          "status": "proved",
+          "ns": 88893125
+        },
+        {
+          "status": "proved",
+          "ns": 163179375
+        },
+        {
+          "status": "proved",
+          "ns": 88847083
+        },
+        {
+          "status": "proved",
+          "ns": 142931355
+        },
+        {
+          "status": "proved",
+          "ns": 48838073
+        },
+        {
+          "status": "proved",
+          "ns": 80175365
+        },
+        {
+          "status": "proved",
+          "ns": 98891198
+        },
+        {
+          "status": "proved",
+          "ns": 105496093
+        },
+        {
+          "status": "proved",
+          "ns": 114074323
+        }
+      ],
+      "sha256": "ceaa20fbf583eefd77baa3d47238c196cdd74156b1fddd596724f1754ebd6720",
+      "bytes": 17624,
+      "queries": 2,
+      "warmup": {
+        "status": "proved",
+        "ns": 65156667
+      },
+      "proved": 20,
+      "status": "proved",
+      "median_ms": 98.561198,
+      "p95_ms": 216.96849
+    },
+    "64/python-suffix": {
+      "source_sha256": "02cf71ee843890ebcc05e9d8774404a484b88098da92df30e95d1d4f7b60541a",
+      "rules": [
+        {
+          "signal": "s",
+          "ceiling": 64,
+          "predicate": "v>6",
+          "lo": 0,
+          "drop_last": true,
+          "guarded": true
+        }
+      ],
+      "base_claims": 0,
+      "samples": [
+        {
+          "status": "proved",
+          "ns": 974783750
+        },
+        {
+          "status": "proved",
+          "ns": 791967656
+        },
+        {
+          "status": "proved",
+          "ns": 2287354947
+        },
+        {
+          "status": "proved",
+          "ns": 501803906
+        },
+        {
+          "status": "proved",
+          "ns": 867497136
+        },
+        {
+          "status": "proved",
+          "ns": 856810260
+        },
+        {
+          "status": "proved",
+          "ns": 779790833
+        },
+        {
+          "status": "proved",
+          "ns": 713929947
+        },
+        {
+          "status": "proved",
+          "ns": 731808281
+        },
+        {
+          "status": "proved",
+          "ns": 1010975520
+        },
+        {
+          "status": "proved",
+          "ns": 1946400468
+        },
+        {
+          "status": "proved",
+          "ns": 828804583
+        },
+        {
+          "status": "proved",
+          "ns": 1329684583
+        },
+        {
+          "status": "proved",
+          "ns": 814110156
+        },
+        {
+          "status": "proved",
+          "ns": 998833489
+        },
+        {
+          "status": "proved",
+          "ns": 448379531
+        },
+        {
+          "status": "proved",
+          "ns": 735085521
+        },
+        {
+          "status": "proved",
+          "ns": 1330970052
+        },
+        {
+          "status": "proved",
+          "ns": 1229809114
+        },
+        {
+          "status": "proved",
+          "ns": 985951562
+        }
+      ],
+      "sha256": "01dfbd1a24d39e2b530f779db53641dce051303d283d39e6f73d6741ff1456bc",
+      "bytes": 49399,
+      "queries": 2,
+      "warmup": {
+        "status": "proved",
+        "ns": 823147812
+      },
+      "proved": 20,
+      "status": "proved",
+      "median_ms": 862.153698,
+      "p95_ms": 1946.400468
+    },
+    "64/rust-forward": {
+      "source_sha256": "02cf71ee843890ebcc05e9d8774404a484b88098da92df30e95d1d4f7b60541a",
+      "rules": [
+        {
+          "signal": "s",
+          "ceiling": 64,
+          "predicate": "v>6",
+          "lo": 0,
+          "drop_last": true,
+          "guarded": true
+        }
+      ],
+      "base_claims": 0,
+      "samples": [
+        {
+          "status": "proved",
+          "ns": 161967969
+        },
+        {
+          "status": "proved",
+          "ns": 203159792
+        },
+        {
+          "status": "proved",
+          "ns": 124185989
+        },
+        {
+          "status": "proved",
+          "ns": 121183906
+        },
+        {
+          "status": "proved",
+          "ns": 181193958
+        },
+        {
+          "status": "proved",
+          "ns": 211151614
+        },
+        {
+          "status": "proved",
+          "ns": 172653385
+        },
+        {
+          "status": "proved",
+          "ns": 168843802
+        },
+        {
+          "status": "proved",
+          "ns": 166682396
+        },
+        {
+          "status": "proved",
+          "ns": 218102032
+        },
+        {
+          "status": "proved",
+          "ns": 403214271
+        },
+        {
+          "status": "proved",
+          "ns": 172286979
+        },
+        {
+          "status": "proved",
+          "ns": 199924896
+        },
+        {
+          "status": "proved",
+          "ns": 178103958
+        },
+        {
+          "status": "proved",
+          "ns": 254818125
+        },
+        {
+          "status": "proved",
+          "ns": 122099375
+        },
+        {
+          "status": "proved",
+          "ns": 171112604
+        },
+        {
+          "status": "proved",
+          "ns": 352132135
+        },
+        {
+          "status": "proved",
+          "ns": 239493802
+        },
+        {
+          "status": "proved",
+          "ns": 172413490
+        }
+      ],
+      "sha256": "b3655de77ef492d56a61935963f0de549c1cffb14b45d2f9fc07964c89c92de5",
+      "bytes": 68357,
+      "queries": 2,
+      "warmup": {
+        "status": "proved",
+        "ns": 232450052
+      },
+      "proved": 20,
+      "status": "proved",
+      "median_ms": 175.3786715,
+      "p95_ms": 352.132135
+    },
+    "256/python-suffix": {
+      "source_sha256": "04aed0c1b1d45025a826298261d77d89e8737bdaf6748f3b1b20be4349c3b982",
+      "rules": [
+        {
+          "signal": "s",
+          "ceiling": 256,
+          "predicate": "v>6",
+          "lo": 0,
+          "drop_last": true,
+          "guarded": true
+        }
+      ],
+      "base_claims": 0,
+      "samples": [
+        {
+          "status": "proved",
+          "ns": 1039793385
+        },
+        {
+          "status": "proved",
+          "ns": 1178034114
+        },
+        {
+          "status": "proved",
+          "ns": 808730156
+        },
+        {
+          "status": "proved",
+          "ns": 1921720989
+        },
+        {
+          "status": "proved",
+          "ns": 1218959427
+        },
+        {
+          "status": "proved",
+          "ns": 1126941979
+        },
+        {
+          "status": "proved",
+          "ns": 1020176978
+        },
+        {
+          "status": "proved",
+          "ns": 1128232500
+        },
+        {
+          "status": "proved",
+          "ns": 1010566823
+        },
+        {
+          "status": "proved",
+          "ns": 1192195937
+        },
+        {
+          "status": "proved",
+          "ns": 1660221041
+        },
+        {
+          "status": "proved",
+          "ns": 1202481614
+        },
+        {
+          "status": "proved",
+          "ns": 1781970468
+        },
+        {
+          "status": "proved",
+          "ns": 1098153177
+        },
+        {
+          "status": "proved",
+          "ns": 1227887239
+        },
+        {
+          "status": "proved",
+          "ns": 711457031
+        },
+        {
+          "status": "proved",
+          "ns": 1055417135
+        },
+        {
+          "status": "proved",
+          "ns": 1920098802
+        },
+        {
+          "status": "proved",
+          "ns": 1584040833
+        },
+        {
+          "status": "proved",
+          "ns": 1114547083
+        }
+      ],
+      "sha256": "937e1c157c1a7e4894ffa3775610039a75e15c4118eeb1e57f74f5aa3dedad77",
+      "bytes": 198255,
+      "queries": 2,
+      "warmup": {
+        "status": "proved",
+        "ns": 912487708
+      },
+      "proved": 20,
+      "status": "proved",
+      "median_ms": 1153.133307,
+      "p95_ms": 1920.098802
+    },
+    "256/rust-forward": {
+      "source_sha256": "04aed0c1b1d45025a826298261d77d89e8737bdaf6748f3b1b20be4349c3b982",
+      "rules": [
+        {
+          "signal": "s",
+          "ceiling": 256,
+          "predicate": "v>6",
+          "lo": 0,
+          "drop_last": true,
+          "guarded": true
+        }
+      ],
+      "base_claims": 0,
+      "samples": [
+        {
+          "status": "proved",
+          "ns": 656329531
+        },
+        {
+          "status": "proved",
+          "ns": 702831041
+        },
+        {
+          "status": "proved",
+          "ns": 467105312
+        },
+        {
+          "status": "proved",
+          "ns": 704069323
+        },
+        {
+          "status": "proved",
+          "ns": 750292969
+        },
+        {
+          "status": "proved",
+          "ns": 688654479
+        },
+        {
+          "status": "proved",
+          "ns": 648928177
+        },
+        {
+          "status": "proved",
+          "ns": 638988802
+        },
+        {
+          "status": "proved",
+          "ns": 692154427
+        },
+        {
+          "status": "proved",
+          "ns": 719728698
+        },
+        {
+          "status": "proved",
+          "ns": 909496197
+        },
+        {
+          "status": "proved",
+          "ns": 660551458
+        },
+        {
+          "status": "proved",
+          "ns": 1049038802
+        },
+        {
+          "status": "proved",
+          "ns": 722598593
+        },
+        {
+          "status": "proved",
+          "ns": 671708385
+        },
+        {
+          "status": "proved",
+          "ns": 1141194895
+        },
+        {
+          "status": "proved",
+          "ns": 642667708
+        },
+        {
+          "status": "proved",
+          "ns": 1090076927
+        },
+        {
+          "status": "proved",
+          "ns": 890477135
+        },
+        {
+          "status": "proved",
+          "ns": 572816667
+        }
+      ],
+      "sha256": "7c6761c1ac5df0bd3fc81d87d0662e9ba55932468413049b0feedf8c83aca50d",
+      "bytes": 280536,
+      "queries": 2,
+      "warmup": {
+        "status": "proved",
+        "ns": 459457395
+      },
+      "proved": 20,
+      "status": "proved",
+      "median_ms": 697.492734,
+      "p95_ms": 1090.076927
+    },
+    "framegate/python-suffix": {
+      "source_sha256": "a7830904886947cd2a7e0b8c3fa8187b54de45c5d570cd982fdea76c2ef490b2",
+      "rules": [
+        {
+          "signal": "ready",
+          "ceiling": 4,
+          "predicate": "v >= 3",
+          "lo": 0,
+          "drop_last": true,
+          "guarded": true
+        },
+        {
+          "signal": "route",
+          "ceiling": 3,
+          "predicate": "v >= 2",
+          "lo": 0,
+          "drop_last": true,
+          "guarded": true
+        }
+      ],
+      "base_claims": 14,
+      "samples": [
+        {
+          "status": "proved",
+          "ns": 2228277760
+        },
+        {
+          "status": "proved",
+          "ns": 2385916040
+        },
+        {
+          "status": "proved",
+          "ns": 1493958957
+        },
+        {
+          "status": "proved",
+          "ns": 2583049061
+        },
+        {
+          "status": "proved",
+          "ns": 2593728020
+        },
+        {
+          "status": "proved",
+          "ns": 2374309062
+        },
+        {
+          "status": "proved",
+          "ns": 2308644687
+        },
+        {
+          "status": "proved",
+          "ns": 1964594791
+        },
+        {
+          "status": "proved",
+          "ns": 2437237863
+        },
+        {
+          "status": "proved",
+          "ns": 2407988697
+        },
+        {
+          "status": "proved",
+          "ns": 2765241717
+        },
+        {
+          "status": "proved",
+          "ns": 2482142604
+        },
+        {
+          "status": "proved",
+          "ns": 3386319947
+        },
+        {
+          "status": "proved",
+          "ns": 2654441041
+        },
+        {
+          "status": "proved",
+          "ns": 2329778384
+        },
+        {
+          "status": "proved",
+          "ns": 2374452759
+        },
+        {
+          "status": "proved",
+          "ns": 2273411874
+        },
+        {
+          "status": "proved",
+          "ns": 2848651718
+        },
+        {
+          "status": "proved",
+          "ns": 2840822967
+        },
+        {
+          "status": "proved",
+          "ns": 1787890833
+        }
+      ],
+      "sha256": "388373d9015c675c12ecc6dcb5ca5e0c1d69128e0848017e32eb63fa802736e0",
+      "bytes": 16074,
+      "queries": 16,
+      "warmup": {
+        "status": "proved",
+        "ns": 1516319739
+      },
+      "proved": 20,
+      "status": "proved",
+      "median_ms": 2396.9523685,
+      "p95_ms": 2848.651718
+    },
+    "framegate/rust-forward": {
+      "source_sha256": "a7830904886947cd2a7e0b8c3fa8187b54de45c5d570cd982fdea76c2ef490b2",
+      "rules": [
+        {
+          "signal": "ready",
+          "ceiling": 4,
+          "predicate": "v >= 3",
+          "lo": 0,
+          "drop_last": true,
+          "guarded": true
+        },
+        {
+          "signal": "route",
+          "ceiling": 3,
+          "predicate": "v >= 2",
+          "lo": 0,
+          "drop_last": true,
+          "guarded": true
+        }
+      ],
+      "base_claims": 14,
+      "samples": [
+        {
+          "status": "proved",
+          "ns": 1929328124
+        },
+        {
+          "status": "proved",
+          "ns": 2008099374
+        },
+        {
+          "status": "proved",
+          "ns": 1319910729
+        },
+        {
+          "status": "proved",
+          "ns": 2129049062
+        },
+        {
+          "status": "proved",
+          "ns": 2154011353
+        },
+        {
+          "status": "proved",
+          "ns": 2143300468
+        },
+        {
+          "status": "proved",
+          "ns": 2114150989
+        },
+        {
+          "status": "proved",
+          "ns": 2035246874
+        },
+        {
+          "status": "proved",
+          "ns": 2134723958
+        },
+        {
+          "status": "proved",
+          "ns": 2141743905
+        },
+        {
+          "status": "proved",
+          "ns": 2293142863
+        },
+        {
+          "status": "proved",
+          "ns": 2191126145
+        },
+        {
+          "status": "proved",
+          "ns": 2533318905
+        },
+        {
+          "status": "proved",
+          "ns": 2367245260
+        },
+        {
+          "status": "proved",
+          "ns": 2144687135
+        },
+        {
+          "status": "proved",
+          "ns": 2118719062
+        },
+        {
+          "status": "proved",
+          "ns": 2289877395
+        },
+        {
+          "status": "proved",
+          "ns": 2481149582
+        },
+        {
+          "status": "proved",
+          "ns": 2948967707
+        },
+        {
+          "status": "proved",
+          "ns": 1346435781
+        }
+      ],
+      "sha256": "2fb43d8cd861d2b484987ee13c0fdf4f0050e70b5f8fb920610b4bf73289a36d",
+      "bytes": 18731,
+      "queries": 16,
+      "warmup": {
+        "status": "proved",
+        "ns": 1249428437
+      },
+      "proved": 20,
+      "status": "proved",
+      "median_ms": 2142.5221865,
+      "p95_ms": 2533.318905
+    }
+  },
+  "end_utc": "2026-12-29T02:45:53.029825+00:00"
+}

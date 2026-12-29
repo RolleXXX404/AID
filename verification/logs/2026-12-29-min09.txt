@@ -1,0 +1,161 @@
+UTC 2026-12-29T02:42:12Z
+AID Language 09b172f6c6e54286bc1d00cfe8d5e3dfe693026f, clean local clone
+$ rustc --version
+rustc 1.88.0 (6b00bc388 2025-06-23)
+$ cargo test --offline --locked --all-features
+   Compiling aidc v0.1.0 (<project>)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1m 08s
+     Running unittests rust/lib.rs (target/debug/deps/aidc-d53323f15f9a9056)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests rust/main.rs (target/debug/deps/aidc_rs-59a4aa3b46e97a64)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/frontend.rs (target/debug/deps/frontend-541c87e02f94392c)
+
+running 38 tests
+test bounded_range_and_mutable_joins ... ok
+test all_64_fields_are_required ... ok
+test constants_are_checked_and_enums_remain_nominal ... ok
+test contracts_reject_invalid_types_before_solving ... ok
+test diagnostic_span_notes_and_spelling_are_public ... ok
+test distinct_module_names_and_private_implementation ... ok
+test evaluation_order_survives_wire_packing ... ok
+test deeply_nested_contracts_and_constants_are_diagnostics ... ok
+test exhaustive_and_lazy_when ... ok
+test explicit_offsets_and_address_domains ... ok
+test fuse_only_three_matching_guards ... ok
+test history_operators_require_a_postcondition_and_a_signal ... ok
+test join_intersects_read_sets_and_excludes_retained_arm ... ok
+test joins_keep_only_dominating_names_and_live_ranges ... ok
+test ipc_and_wire_use_the_frozen_decoder ... ok
+test keep_going_collects_independent_errors_only ... ok
+test joins_merge_values_without_merging_slot_identity ... ok
+test lexical_positions_and_literal_limits ... ok
+test move_and_borrows_preserve_identity ... ok
+test every_limit_in_both_word_sizes ... ok
+test nested_and_checked_joins_have_real_predecessors ... ok
+test no_write_before_cancel_and_release_last ... ok
+test nested_input_limits_are_diagnostics ... ok
+test only_fully_observed_receipts_can_be_consumed ... ok
+test ordinary_bounds_handle_min_and_max ... ok
+test private_functions_and_non_recursive_calls ... ok
+test retry_requires_a_limit_and_an_explicit_failure_path ... ok
+test retry_edges_are_original_predicates ... ok
+test nested_block_and_expression_budgets_are_independent ... ok
+test rv64_uses_signed_extension_for_calls_only ... ok
+test slots_and_signals_are_not_wasm_values ... ok
+test two_independent_field_masks_and_phis ... ok
+test terminal_when_fallback_uses_the_same_ir_as_a_guard ... ok
+test value_class_evidence_is_path_local ... ok
+test wire_rejects_bad_layout_and_truncation ... ok
+test wrong_resource_paths ... ok
+test typed_record_dispatch_and_release_order ... ok
+test cli_preserves_existing_files_on_failure ... ok
+
+test result: ok. 38 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.16s
+
+   Doc-tests aidc
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+$ cargo build --offline --locked --release --example check_corpus --bin aidc-rs
+   Compiling aidc v0.1.0 (<project>)
+    Finished `release` profile [optimized] target(s) in 1m 35s
+$ cargo build --offline --locked --release --example prefix-proof --features research-prefix
+   Compiling aidc v0.1.0 (<project>)
+    Finished `release` profile [optimized] target(s) in 1m 47s
+$ python3 -B verification/research/test_prefix_parity.py -v
+test_arbitrary_values_and_reachability (__main__.PrefixParityTests.test_arbitrary_values_and_reachability) ... ok
+test_bounded_prefix_and_unchanged_rule (__main__.PrefixParityTests.test_bounded_prefix_and_unchanged_rule) ... ok
+test_eager_type_check_and_lazy_range (__main__.PrefixParityTests.test_eager_type_check_and_lazy_range) ... ok
+test_framegate_plan_and_explicit_rules (__main__.PrefixParityTests.test_framegate_plan_and_explicit_rules) ... ok
+test_framegate_with_skipped_grant (__main__.PrefixParityTests.test_framegate_with_skipped_grant) ... ok
+test_independent_signal_and_nested_control (__main__.PrefixParityTests.test_independent_signal_and_nested_control) ... ok
+test_no_production_syntax_change (__main__.PrefixParityTests.test_no_production_syntax_change) ... ok
+test_unknown_solver_does_not_prove (__main__.PrefixParityTests.test_unknown_solver_does_not_prove) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 232.133s
+
+OK
+Rust checks without a z3 binary in PATH, using the Python libz3 adapter
+$ python3 -B verification/module_mutations.py --rust
+PASS limit-literal: 9 replays {'static_rejected': 1, 'contract_rejected': 0, 'different': 8, 'equivalent': 0, 'UNKNOWN': 0}
+PASS limit-root: 9 replays {'static_rejected': 1, 'contract_rejected': 0, 'different': 8, 'equivalent': 0, 'UNKNOWN': 0}
+PASS limit-qualified: 9 replays {'static_rejected': 1, 'contract_rejected': 0, 'different': 8, 'equivalent': 0, 'UNKNOWN': 0}
+PASS limit-alias: 9 replays {'static_rejected': 1, 'contract_rejected': 0, 'different': 8, 'equivalent': 0, 'UNKNOWN': 0}
+PASS limit-private: 9 replays {'static_rejected': 1, 'contract_rejected': 0, 'different': 8, 'equivalent': 0, 'UNKNOWN': 0}
+PASS call-private: 1 replays {'static_rejected': 0, 'contract_rejected': 1, 'different': 0, 'equivalent': 0, 'UNKNOWN': 0}
+PASS call-qualified: 1 replays {'static_rejected': 0, 'contract_rejected': 1, 'different': 0, 'equivalent': 0, 'UNKNOWN': 0}
+PASS call-alias: 1 replays {'static_rejected': 0, 'contract_rejected': 1, 'different': 0, 'equivalent': 0, 'UNKNOWN': 0}
+PASS call-imported: 1 replays {'static_rejected': 0, 'contract_rejected': 1, 'different': 0, 'equivalent': 0, 'UNKNOWN': 0}
+PASS call-signals: 1 replays {'static_rejected': 0, 'contract_rejected': 1, 'different': 0, 'equivalent': 0, 'UNKNOWN': 0}
+PASS two-file CLI: 2 aliased limits and 1 aliased E76
+$ python3 -B verification/research/ipc_model.py ../aid-core-current --rust --replay verification/logs/2026-12-28-ipc-model.json
+Replayed all states, transitions, bounds and witnesses
+fresh          BOUNDED                        depth=25 states=2464 edges=6916 peak=208
+drained        BOUNDED                        depth=25 states=744 edges=1737 peak=68
+slot-tag       VIOLATION  stale_ack           depth=9 states=294 edges=615 peak=110
+shared-notify  VIOLATION  stale_signal        depth=20 states=875 edges=2051 peak=88
+duplicate      VIOLATION  double_completion   depth=7 states=145 edges=281 peak=61
+abandon        VIOLATION  lost_ownership      depth=4 states=25 edges=40 peak=13
+no-recheck     VIOLATION  orphan_waiter       depth=7 states=136 edges=268 peak=57
+cycle          VIOLATION  deadlock            depth=15 states=27 edges=37 peak=3
+$ python3 -B aidc.py replay verification/logs/2026-12-29-module-e76.json --case M0001 --rust
+{
+  "case": "M0001",
+  "classification": "contract_rejected",
+  "counterexamples": {
+    "python": {
+      "input": [
+        16
+      ],
+      "failed_call": "hw::s",
+      "arguments": {
+        "n": "16"
+      },
+      "acquire_order": [],
+      "recheck": {
+        "logic": "QF_BV",
+        "condition": 1,
+        "cause": "false",
+        "bytes": 1160,
+        "queries": 1,
+        "sha256": "1b505a1c303b804d5e740084d8b3889dccb77c812d77c76632d0b1c8fa02aeb1"
+      }
+    },
+    "rust": {
+      "input": [
+        4
+      ],
+      "failed_call": "hw::s",
+      "arguments": {
+        "n": "4"
+      },
+      "acquire_order": [],
+      "recheck": {
+        "logic": "QF_BV",
+        "condition": 1,
+        "cause": "false",
+        "bytes": 1159,
+        "queries": 1,
+        "sha256": "67f03dd0a73a607e5d168ce7191b813aaadda44cf398985eaa179a1317ad2a98"
+      }
+    }
+  },
+  "verified": true,
+  "checked_frontends": [
+    "python",
+    "rust"
+  ]
+}
+UTC 2026-12-29T02:52:06Z, exit 0
