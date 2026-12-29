@@ -222,6 +222,9 @@ CHECKED = {'add_checked', 'sub_checked', 'mul_checked','offset_checked','distanc
 KEYS = set('proc uses on guard else if let return stage publish cancel view slot signal read acquire bits u32 u64'.split()) | CHECKED
 LEX = re.compile(r'[ \t\r\n]+|//[^\n]*|[A-Za-z_][A-Za-z_0-9]*|0x[0-9a-fA-F](?:_?[0-9a-fA-F])*|[0-9](?:_?[0-9])*|::|->|==|!=|<=|>=|<<|>>|\.\.|=>|&&|\|\||[+*-]%|[][{}(),;.:=<>+*&|^!-]')
 IDENT = re.compile('[a-zA-Z_][a-zA-Z_0-9]*')
+# Same structural bound as the independent Rust front end. Parsing depth
+# and tree depth differ for parentheses and left-associated expressions.
+MAX_DEPTH = 128
 
 
 def normalize_source(source: str) -> str:
@@ -678,20 +681,22 @@ class Parser:
             self.cur.fail('E02', 'empty module')
         return procs
 
-    def block(self):
+    def block(self, depth=0):
+        if depth >= MAX_DEPTH:
+            self.cur.fail('E90', 'block nesting limit exceeded')
         self.take('{')
         body = []
         while self.cur.s != '}':
-            body.append(self.statement())
+            body.append(self.statement(depth + 1))
         self.take('}')
         return tuple(body)
 
-    def failure(self):
+    def failure(self, depth):
         if self.cur.s in ('return','cancel','publish','consume','retain','finish'):
-            return (self.statement(),)
-        return self.block()
+            return (self.statement(depth),)
+        return self.block(depth)
 
-    def loop(self, token):
+    def loop(self, token, depth):
         index=self.variable()
         self.take('in')
         start=self.nat()
@@ -723,7 +728,7 @@ class Parser:
             self.cur=marker
             self.stream,saved=tee(saved)
             self.indices[index.s]=i
-            body=self.block()
+            body=self.block(depth)
             del self.indices[index.s]
             iteration=Node(token,'scope',(None,body,not count))
             if dynamic and count:
@@ -736,12 +741,12 @@ class Parser:
             if self.cur.s=='else':
                 self.take()
                 test=Node(Token('<=',token.line,token.col),'<=',(Node(limit,'name'),Node(token,'lit',(stop,))))
-                prefix.append(Node(token,'guard',(test,self.failure())))
+                prefix.append(Node(token,'guard',(test,self.failure(depth))))
             else:
                 prefix.append(Node(token,'limit',(limit,stop)))
         return Node(token,'scope',(index,(*prefix, *iterations),False))
 
-    def retry(self, token):
+    def retry(self, token, depth):
         if self.retry_depth + len(self.indices) >= 8:
             token.fail('E81', 'loop nesting exceeds 8')
         self.retry_depth += 1
@@ -756,7 +761,7 @@ class Parser:
         while True:
             self.cur = marker
             self.stream, saved = tee(saved)
-            step = self.block()
+            step = self.block(depth)
             test = self.take('when')
             condition = self.expr()
             attempts.append((step, test, condition))
@@ -778,7 +783,7 @@ class Parser:
         if self.cur.s != 'exhausted':
             self.cur.fail('E99', 'expected exhausted with a terminating failure path')
         failed = self.take()
-        return Node(token, 'retry', (tuple(attempts), failed, self.failure()))
+        return Node(token, 'retry', (tuple(attempts), failed, self.failure(depth)))
 
     def alias(self,source,dest):
         root=self.aliases.get(source.s,source.s)
@@ -790,26 +795,28 @@ class Parser:
         self.aliases[dest.s]=root
         self.params[dest.s]=ty
 
-    def statement(self):
+    def statement(self, depth):
+        if depth > MAX_DEPTH:
+            self.cur.fail('E90', 'block nesting limit exceeded')
         t = self.take()
         op = t.s
         if op=='do' and self.cur.s in ('{','limit'):
-            return self.retry(t)
+            return self.retry(t, depth)
         if op in ('loan','edit') and IDENT.fullmatch(self.cur.s):
             source=self.name()
             self.take('as')
             dest=self.variable()
             self.alias(source,dest)
-            return Node(t,'borrow',(source,dest,self.block()))
+            return Node(t,'borrow',(source,dest,self.block(depth)))
         if op=='drop' and IDENT.fullmatch(self.cur.s):
             name=self.name()
             self.take(';')
             return Node(t,'drop',(name,))
         if op=='when' and self.cur.s in ('(','{'):
             from choices import choice
-            return choice(self,t,False)
+            return choice(self,t,False,depth)
         if op=='for':
-            return self.loop(t)
+            return self.loop(t, depth)
         if op == 'let':
             name = self.variable()
             if name.s=='mut' and IDENT.fullmatch(self.cur.s):
@@ -839,19 +846,19 @@ class Parser:
                 b = self.expr()
                 self.take(')')
                 self.take('else')
-                return Node(fn, 'checked', (name, a, b, self.failure(), annotation))
+                return Node(fn, 'checked', (name, a, b, self.failure(depth), annotation))
             args = (name, self.expr(), annotation)
         elif op == 'guard':
             cond = self.expr()
             self.take('else')
-            return Node(t, op, (cond, self.failure()))
+            return Node(t, op, (cond, self.failure(depth)))
         elif op == 'if':
             cond = self.expr()
-            yes = self.block()
+            yes = self.block(depth)
             no=()
             if self.cur.s=='else':
                 self.take()
-                no=(self.statement(),) if self.cur.s=='if' else self.block()
+                no=(self.statement(depth + 1),) if self.cur.s=='if' else self.block(depth)
             return Node(t, op, (cond, yes, no))
         elif op in ('stage','store') or (op in self.params and op!='finish' and self.cur.s in ('.','[')):
             if op in ('stage','store'):
@@ -903,7 +910,7 @@ class Parser:
         self.take(';')
         return Node(t, op, args)
 
-    def wire_expr(self, layout):
+    def wire_expr(self, layout, depth):
         wire = self.wires.get(layout.s)
         if wire is None:
             layout.fail('E44', f'unknown wire layout {layout.s}')
@@ -912,7 +919,7 @@ class Parser:
         self.take('(')
         if op.s != 'pack':
             field = wire.field(op)
-            base = self.expr()
+            base = self.expr(depth=depth)
             self.take(')')
             return Node(op, 'field', (base, wire, field))
 
@@ -925,7 +932,7 @@ class Parser:
                 key.fail('E45', f'duplicate value for {layout.s}.{key.s}')
             pending.remove(key.s)
             self.take('=')
-            return field, self.expr()
+            return field, self.expr(depth=depth)
 
         # Keep source order even when arguments arrive in a different order than the fields.
         values = self.items(')', assignment, trailing=False)
@@ -933,7 +940,10 @@ class Parser:
             op.fail('E45', f'missing values for {layout.s}: {", ".join(sorted(pending))}')
         return Node(op, 'pack', (wire, tuple(values)))
 
-    def expr(self, prec=None):
+    def expr(self, prec=None, *, depth=0):
+        if depth >= MAX_DEPTH:
+            self.cur.fail('E90', 'expression nesting limit exceeded')
+        child = depth + 1
         ops = POST_OPS if self.in_post else OPS
         if prec is None:
             prec = -2 if self.in_post else 1
@@ -945,17 +955,17 @@ class Parser:
             n=Node(t,'reference',(self.name(),))
         elif t.s == '!' and self.in_post:
             self.take()
-            n = Node(t, '!', (self.expr(8),))
+            n = Node(t, '!', (self.expr(8, depth=child),))
         elif t.s == '(':
             self.take()
-            n = self.expr()
+            n = self.expr(depth=child)
             self.take(')')
         elif t.s[0].isdigit():
             n = Node(t, 'lit', (number(self.take()),))
         elif t.s == 'bits':
             self.take()
             self.take('(')
-            base = self.expr()
+            base = self.expr(depth=child)
             self.take(',')
             start = self.nat()
             self.take(',')
@@ -973,7 +983,7 @@ class Parser:
                 if self.in_post:
                     name.fail('E70','when is executable syntax')
                 from choices import choice
-                n=choice(self,name,True)
+                n=choice(self,name,True,depth)
             elif name.s in self.indices:
                 n=Node(name,'lit',(self.indices[name.s],))
             elif self.in_post and name.s == 'result':
@@ -988,12 +998,12 @@ class Parser:
                 args = (signal,)
                 if name.s != 'reads':
                     self.take(',')
-                    args += (self.expr(),)
+                    args += (self.expr(depth=child),)
                 if name.s == 'before':
                     self.take(',')
                     other = self.name()
                     self.take(',')
-                    args += (other, self.expr())
+                    args += (other, self.expr(depth=child))
                 self.take(')')
                 n = Node(name, name.s, args)
             elif self.in_post and name.s in OUTCOMES and self.cur.s == '(':
@@ -1002,14 +1012,14 @@ class Parser:
                 self.take(')')
             elif self.in_post and name.s=='old' and self.cur.s=='(':
                 self.take()
-                arg=self.expr()
+                arg=self.expr(depth=child)
                 self.take(')')
                 if arg.op not in ('member','index'):
                     name.fail('E70','old() expects a memory field or cell')
                 n=Node(name,'old',(arg,))
             elif name.s in ('code','raw') and self.cur.s == '(':
                 self.take()
-                n = Node(name, name.s, (self.expr(),))
+                n = Node(name, name.s, (self.expr(depth=child),))
                 self.take(')')
             elif name.s in self.constants:
                 n = Node(name, 'const', (self.constants[name.s],))
@@ -1018,7 +1028,7 @@ class Parser:
                 domain=self.domains[name.s]
                 if not domain.value_class:
                     name.fail('E91','only value classes have numeric constructors')
-                n=Node(name,'wrap',(self.expr(),domain))
+                n=Node(name,'wrap',(self.expr(depth=child),domain))
                 self.take(')')
             elif name.s in self.domains and self.cur.s == '.':
                 n = Node(name, 'const', (self.variant(name),))
@@ -1028,16 +1038,16 @@ class Parser:
             elif self.cur.s == '.' and name.s in self.params and name.s not in self.wires:
                 n = Node(name, 'member', (self.member(name),))
             elif self.cur.s == '.':
-                n = self.wire_expr(name)
+                n = self.wire_expr(name, child)
             elif self.cur.s == '[':
                 self.indexed(name)
-                n = Node(name, 'index', (self.expr(),))
+                n = Node(name, 'index', (self.expr(depth=child),))
                 self.take(']')
             elif self.cur.s == '(':
                 if self.in_post:
                     name.fail('E70','contracts cannot call executable functions')
                 self.take()
-                n = Node(name,'call',tuple(self.items(')',self.expr)))
+                n = Node(name, 'call', tuple(self.items(')', lambda: self.expr(depth=child))))
             else:
                 n = Node(name, 'name')
         if self.has_values and self.cur.s=='.':
@@ -1055,16 +1065,18 @@ class Parser:
                     ty.fail('E93','is expects a value class, enum or error domain')
                 n=Node(op,'!is' if op.s=='!' else 'is',(n,domain))
                 continue
-            n = Node(op, op.s, (n, self.expr(ops[op.s] + int(op.s != '=>'))))
+            n = Node(op, op.s, (n, self.expr(ops[op.s] + int(op.s != '=>'), depth=child)))
         return n
 
 
-def constant_value(node, width, domain=None):
+def constant_value(node, width, domain=None, *, depth=0):
     """Closed, left-to-right expression over already declared constants."""
     t, op, args = node.t, node.op, node.args
+    if depth >= MAX_DEPTH:
+        t.fail('E90', 'constant expression nesting limit exceeded')
     mask = (1 << width) - 1
     if op=='wrap' and domain and domain==args[1]:
-        value=constant_value(args[0],width)
+        value=constant_value(args[0],width,depth=depth + 1)
         if not domain.accepts(value):
             t.fail('E91',f'{domain.name.s} requires {domain.low}..{domain.high}')
         return value
@@ -1095,7 +1107,7 @@ def constant_value(node, width, domain=None):
         return tag.value
     if op not in ('+', '-', '*', '+%', '-%', '*%', '<<', '>>', '|', '&', '^'):
         t.fail('E53', 'expected a closed integer constant expression')
-    a, b = (constant_value(x, width) for x in args)
+    a, b = (constant_value(x, width, depth=depth + 1) for x in args)
     if op in ('<<', '>>') and b >= width:
         t.fail('E15', 'constant shift outside word')
     import operator

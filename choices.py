@@ -9,8 +9,9 @@ TERMINALS = {'return', 'finish', 'publish', 'cancel', 'consume', 'retain'}
 
 
 class Patterns:
-    def __init__(self, parser, binder, stable):
+    def __init__(self, parser, binder, stable, depth):
         self.p = parser
+        self.depth = depth
         self.subject = Node(binder, 'name') if binder else None
         self.stable = stable or self.subject
         self.domain = None
@@ -61,7 +62,7 @@ class Patterns:
             start = Node(token, '>=', (self.subject, Node(token, 'lit', (lo,))))
             end = Node(token, '<=', (self.subject, Node(token, 'lit', (hi,))))
             return Node(token, 'both', (start, end))
-        item = p.expr(8)
+        item = p.expr(8, depth=self.depth)
         if item.op == 'lit':
             value = item.args[0]
             self.add(token, value, value)
@@ -74,7 +75,7 @@ class Patterns:
 
     def tests(self):
         if not self.subject:
-            return self.p.expr()
+            return self.p.expr(depth=self.depth)
         test = self.pattern()
         while self.p.cur.s == ',':
             join = self.p.take()
@@ -91,7 +92,7 @@ class Patterns:
         )
 
 
-def choice(p, at, expression):
+def choice(p, at, expression, depth):
     if p.when_depth >= 8:
         at.fail('E92', 'when nesting exceeds 8')
     p.when_depth += 1
@@ -102,14 +103,14 @@ def choice(p, at, expression):
             p.take()
             binder = p.variable()
             p.take('=')
-        subject = p.expr()
+        subject = p.expr(depth=depth + 1)
         p.take(')')
         if binder is None:
             binder = replace(at, s=f'$when{p.when_depth}')
             if subject.op == 'name':
                 stable = subject
     p.take('{')
-    patterns = Patterns(p, binder, stable)
+    patterns = Patterns(p, binder, stable, depth + 1)
     arms = []
     has_else = False
     while p.cur.s != '}':
@@ -124,13 +125,13 @@ def choice(p, at, expression):
             test = patterns.tests()
         p.take('->')
         if expression:
-            value = p.expr()
+            value = p.expr(depth=depth + 1)
             if p.cur.s in (',', ';'):
                 p.take()
             elif p.cur.s != '}' and p.cur.line <= start.line:
                 p.cur.fail('E92', 'separate when results with a comma, semicolon or newline')
         else:
-            value = p.failure()
+            value = p.failure(depth)
             if p.cur.s in (',', ';'):
                 p.take()
         arms.append((start, test, value))

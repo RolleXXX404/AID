@@ -10,7 +10,7 @@ from flow import Block, Branch, Checked, Compute, Finish, Graph, Jump, Phi, Scal
 from aidopt import fuse_guards as optimize_prefix
 from flowcheck import verify_graph, verify_guard_fusion, call_budget, function_bounds
 from lower import emit_ir
-from syntax import AidError, Constant, Domain, Note, Parser, Procedure, Record, Token, Wire, normalize_source
+from syntax import MAX_DEPTH, AidError, Constant, Domain, Note, Parser, Procedure, Record, Token, Wire, normalize_source
 
 
 @dataclass(frozen=True)
@@ -288,6 +288,7 @@ class Checker:
         self.current = 'entry'
         self.instructions = []
         self.tmp = self.label = 0
+        self.value_depth = 0
 
     def fresh(self, width, domain=None):
         self.tmp += 1
@@ -364,23 +365,31 @@ class Checker:
         self.block(env, self.p.body, self.p.name)
         return Graph(tuple(self.blocks))
 
-    def assume(self,env,cond):
+    def assume(self, env, condition):
         # Refine only direct input bounds. Full predicates are checked by Z3.
-        if cond.op == '&&':
-            for term in cond.args:
-                self.assume(env,term)
-        elif cond.op in ('is','!is'):
-            narrow(env,cond,True)
-        elif cond.op in CMP and any(n.op=='name' and n.t.s in env.names for n in cond.args):
-            narrow(env,cond,True)
+        pending = [condition]
+        while pending:
+            cond = pending.pop()
+            if cond.op == '&&':
+                pending.extend(reversed(cond.args))
+            elif cond.op in ('is', '!is'):
+                narrow(env, cond, True)
+            elif cond.op in CMP and any(n.op == 'name' and n.t.s in env.names for n in cond.args):
+                narrow(env, cond, True)
 
     def value(self, env, n, expected=None, *, representation=False):
         domain = expected if isinstance(expected, Domain) else None
         width = domain.width if domain else expected
-        if n.op in ('choice','select'):
-            v=self.choice(env,n,expected)
-        else:
-            v = self.compute(env, n, width)
+        if self.value_depth >= MAX_DEPTH:
+            n.t.fail('E90', 'expression nesting limit exceeded')
+        self.value_depth += 1
+        try:
+            if n.op in ('choice', 'select'):
+                v = self.choice(env, n, expected)
+            else:
+                v = self.compute(env, n, width)
+        finally:
+            self.value_depth -= 1
         # Each read has a fresh SSA definition. Only facts can survive
         # re-reading a stable place during the same ownership interval.
         if n.op in ('member', 'index'):

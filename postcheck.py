@@ -12,7 +12,7 @@ from hashlib import sha256
 from flow import Branch, Checked, Compute, Finish, Jump, Phi, ScalarPhi, Stage
 import solver_bridge
 from flow import Store,LoanRef
-from syntax import AidError, Domain, Note, OUTCOMES
+from syntax import MAX_DEPTH, AidError, Domain, Note, OUTCOMES
 
 OPERATORS = {
     '+': 'bvadd',
@@ -205,6 +205,7 @@ class Obligations:
         self.functions = functions or {}
         self.calls = []
         self.call_count = 0
+        self.expression_depth = 0
         self.argument_keys = {}
         self.bindings = None
         self.loan_args={}
@@ -569,7 +570,13 @@ class Obligations:
         return Value(self.memory(name, index), element.width, element.domain)
 
     def expression(self, expr, expected=None):
-        value = self._eval(expr, expected)
+        if self.expression_depth >= MAX_DEPTH:
+            expr.t.fail('E90', 'contract nesting limit exceeded')
+        self.expression_depth += 1
+        try:
+            value = self._eval(expr, expected)
+        finally:
+            self.expression_depth -= 1
         if expected and (value.width, value.domain) != expected:
             expr.t.fail('E71', 'postcondition operands must have the same type')
         return value

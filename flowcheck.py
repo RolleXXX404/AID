@@ -271,11 +271,11 @@ class Verifier:
         # A requirement can narrow a scalar only on the entry edge of a
         # private function. All its callers must discharge the requirement.
         inputs={t.s:Ref(f'p{i}',ty.width,ty.domain) for i,(t,ty) in enumerate(proc.params)}
-        pending=list(proc.requires)
+        pending = list(reversed(proc.requires))
         while pending:
-            clause=pending.pop(0)
+            clause = pending.pop()
             if clause.op=='&&':
-                pending[0:0]=clause.args
+                pending.extend(reversed(clause.args))
             elif clause.op=='is' and clause.args[0].op=='name' and clause.args[0].t.s in inputs:
                 arg,domain=clause.args
                 ref=inputs[arg.t.s]
