@@ -1,0 +1,11 @@
+Linux aarch64 AID 83dab7d88fec2348ce2db9cfdc3296d2a7792cb5, Python 3.13.5
+$ python3 -B verification/research/ark_words.py AID-Ark-1.0
+PASS shifted: E02 for source expression, explicit 8/60 writes, four untouched cells, E24 at 12 and 64
+PASS stripe: 64 specified equations, original and explicit stores, 16 matching IR/assembly/object pairs
+PASS dropped XOR operands 0..15, both encoders and witness replay
+PASS dropped XOR operands 0..31, both encoders and witness replay
+PASS dropped XOR operands 0..47, both encoders and witness replay
+PASS dropped XOR operands 0..63, both encoders and witness replay
+PASS debug: 25 cases, 16 identical IR, 9 identical codes and positions (2 error codes)
+PASS release: 25 cases, 16 identical IR, 9 identical codes and positions (2 error codes)
+exit 0
