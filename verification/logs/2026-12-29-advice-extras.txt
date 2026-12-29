@@ -1,0 +1,204 @@
+Testing extras on 0f4202adb5df644676f111b4710c15e528069cc5, clean local clone
+=== Shared proof and memory checks ===
+......
+----------------------------------------------------------------------
+Ran 6 tests in 0.354s
+
+OK
+test_exact_inputs (__main__.MemoryTests.test_exact_inputs) ... ok
+test_exact_snapshot_and_harness (__main__.MemoryTests.test_exact_snapshot_and_harness) ... ok
+test_linked_instruction_sequence (__main__.MemoryTests.test_linked_instruction_sequence) ... ok
+test_missing_or_changed_herd_results (__main__.MemoryTests.test_missing_or_changed_herd_results) ... ok
+test_native_counts_require_modeled_states (__main__.MemoryTests.test_native_counts_require_modeled_states) ... ok
+test_native_elf_sample_accounting (__main__.MemoryTests.test_native_elf_sample_accounting) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 1.519s
+
+OK
+SnapshotAB            Never 0 3
+SnapshotBA            Sometimes 1 3
+Publish               Never 0 3
+Reclaim               Never 0 3
+SnapshotNoAcquire     Sometimes 1 3
+SnapshotRelaxed       Sometimes 1 3
+PublishNoAcquire      Sometimes 1 3
+PublishRelaxed        Sometimes 1 3
+ReclaimNoAcquire      Sometimes 1 3
+ReclaimRelaxed        Sometimes 1 3
+=== Contract families ===
+PASS targeted=66, token edits=2921
+PASS debug: 2987 cases, 46 identical IR, 2941 identical codes and positions (28 error codes)
+PASS release: 2987 cases, 46 identical IR, 2941 identical codes and positions (28 error codes)
+PASS shifted: supplied source, same IR for 8/60 writes, four untouched cells, E24 at 12 and 64
+PASS stripe: 64 explicit claims vs all, original and explicit stores, 16 matching IR/assembly/object pairs
+PASS dropped XOR operands 0..15, family indices, both encoders and witness replay
+PASS dropped XOR operands 0..31, family indices, both encoders and witness replay
+PASS dropped XOR operands 0..47, family indices, both encoders and witness replay
+PASS dropped XOR operands 0..63, family indices, both encoders and witness replay
+PASS debug: 45 cases, 29 identical IR, 16 identical codes and positions (1 error codes)
+PASS release: 45 cases, 29 identical IR, 16 identical codes and positions (1 error codes)
+PASS stripe python identical SMT bytes=48557 requests=65 replay_ns={'median': 35179791.5, 'p95': 36321146}
+PASS stripe rust identical SMT bytes=43678 requests=65 replay_ns={'median': 33144948.0, 'p95': 33559271}
+PASS fork16 python identical SMT bytes=49034 requests=65 replay_ns={'median': 166319114.5, 'p95': 169708489}
+PASS fork16 rust identical SMT bytes=51530 requests=65 replay_ns={'median': 170493515.5, 'p95': 175496459}
+PASS sample python identical SMT bytes=37466 requests=30 replay_ns={'median': 1295740312.0, 'p95': 1308318958}
+PASS sample rust identical SMT bytes=39350 requests=30 replay_ns={'median': 609761275.5, 'p95': 611419635}
+PASS keep: 44 pairs of IR/assembly/objects O0-O3, three native targets plus Wasm for memory-only procedures
+PASS fork16: 16 wrong routes, precise index, both encoders, 32 concrete witness replays
+PASS prefix: 1/4/16/32 last success, exhausted, changed, early exit, reversed confirmation, including Scope controls
+PASS aarch64 retry replayed 18 UNSAT across two encoders, fingerprint 8c52fff967c86ace0adde3ba4eb950c0f3891a314bf0cb28963e0b42be05092d
+PASS aarch64 retry_all replayed 18 UNSAT across two encoders, fingerprint a1d880df43eb367206f031e71abedb9663cfa770997850837475173b3c697727
+PASS aarch64 same ABI, all four IR/assembly/ELF pairs, O2 symbols, stack and listing
+PASS riscv64 retry replayed 18 UNSAT across two encoders, fingerprint ce8c49b9b4a1376792b81d0b81cd9d5e766eeed6ca1de2ea297e37a471e7f34e
+PASS riscv64 retry_all replayed 18 UNSAT across two encoders, fingerprint 803403cc4632f21f24777b773f4d1508d1c3ec96c6dbf98859c6ac4ad9c299fb
+PASS riscv64 same ABI, all four IR/assembly/ELF pairs, O2 symbols, stack and listing
+PASS x86_64 retry replayed 18 UNSAT across two encoders, fingerprint e57229458ac16af051663a5ea38915c02ecf7d1a8e3d04a5c0073ec35f6295be
+PASS x86_64 retry_all replayed 18 UNSAT across two encoders, fingerprint 6ded2981f5329174a9c9af13e3ec5063046a16e79c94fca52667300481260384
+PASS x86_64 same ABI, all four IR/assembly/ELF pairs, O2 symbols, stack and listing
+PASS 20 claims, 5 family elements, 12 identical build pairs O0-O3
+PASS 6912 independent first-valid traces, outcomes={0: 6630, 1: 27, 2: 255}
+PASS all 11 skipped-prefix controls, 22 concrete replays, same E72 family and position
+PASS ready unroll 4 -> 5 full other budget, old list accepted, family E72 i=4, (303,902) -> (101, 902)
+PASS ready counter 4 -> 5 full other budget, old list accepted, family E72 i=4, (303,902) -> (101, 902)
+PASS route unroll 3 -> 4 full other budget, old list accepted, family E72 i=3, (303,902) -> (303, 901)
+PASS route counter 3 -> 4 full other budget, old list accepted, family E72 i=3, (303,902) -> (303, 901)
+=== Cursors, pixel visibility and session lifetime ===
+PASS fork16 independent sites=80 bytes=127899 replay_ns={'median': 258405859.0, 'p95': 259110468}
+PASS compose independent sites=14 bytes=8979 replay_ns={'median': 16006771.0, 'p95': 16009740}
+PASS route different sites=14 bytes=8979 replay_ns={'median': 13469062.5, 'p95': 13738594}
+PASS equal public pixels and color, different x, secret inputs only
+PASS aarch64 O0-O3: 2 solver inputs and 4096 additional inputs per program
+PASS riscv64 O0-O3: 2 solver inputs and 4096 additional inputs per program
+PASS x86_64 O0-O3: 2 solver inputs and 4096 additional inputs per program
+PASS wasm32 O0-O3: 2 solver inputs and 4096 additional inputs per program
+PASS both frontends: 26 original, 38 strengthened, same IR, 3 identity mutations now rejected
+CONTROL raw ABI cannot distinguish a duplicate unnumbered success within the same epoch
+PASS 8 invalid Rust clients rejected with expected type, ownership and privacy diagnostics
+O0 PASS 300 full and delta pairs, 1312 losses or errors, stale tickets, epoch overflow
+O1 PASS 300 full and delta pairs, 1312 losses or errors, stale tickets, epoch overflow
+O2 PASS 300 full and delta pairs, 1312 losses or errors, stale tickets, epoch overflow
+PASS 2 negative Rust controls: missing frame or position check breaks the host replay
+O3 PASS 300 full and delta pairs, 1312 losses or errors, stale tickets, epoch overflow
+=== Arithmetic and range proofs ===
+PASS 8240 inputs, status distribution {0: 4978, 1: 256, 2: 3006}
+PASS 234 source calls including write counts on failures
+PASS 72 UNSAT identities, 77285 bytes, 4 SAT controls, replay_ns={'median': 2056066301.0, 'p95': 2061540361}
+PASS aarch64 expand O0-O3, both raw IRs identical, no runtime dependency
+PASS aarch64 keep O0-O3, both raw IRs identical, no runtime dependency
+PASS aarch64 auto O0-O3, both raw IRs identical, no runtime dependency
+PASS aarch64 4 O0-O3, both raw IRs identical, no runtime dependency
+PASS riscv64 expand O0-O3, both raw IRs identical, no runtime dependency
+PASS riscv64 keep O0-O3, both raw IRs identical, no runtime dependency
+PASS riscv64 auto O0-O3, both raw IRs identical, no runtime dependency
+PASS riscv64 4 O0-O3, both raw IRs identical, no runtime dependency
+PASS x86_64 expand O0-O3, both raw IRs identical, no runtime dependency
+PASS x86_64 keep O0-O3, both raw IRs identical, no runtime dependency
+PASS x86_64 auto O0-O3, both raw IRs identical, no runtime dependency
+PASS x86_64 4 O0-O3, both raw IRs identical, no runtime dependency
+PASS wasm32 expand O0-O3, both raw IRs identical, no runtime dependency
+PASS wasm32 keep O0-O3, both raw IRs identical, no runtime dependency
+PASS wasm32 auto O0-O3, both raw IRs identical, no runtime dependency
+PASS wasm32 4 O0-O3, both raw IRs identical, no runtime dependency
+PASS 64 builds, 16 host, 48 QEMU, 16 Node, 1318400 target calls
+PASS 5 QF_BV links: weighted sample, accumulation, distributivity, budget and rounding
+PASS arm.accepted_plan: 49 claims, quantize: 34 claims, 4 padding edits and 8 replays
+PASS aarch64 neon Math=32 object=packed
+PASS riscv64 rvv Math=0 object=registers
+PASS x86_64 sse2 Math=0 object=packed
+PASS x86_64 avx2 Math=16 object=packed
+PASS wasm32 simd128 Math=0 object=packed
+PASS 3 compile-time controls: pad, gain, scratch before quantization
+O0 PASS 4096 full mixes, 4096 rejected PCM blocks, 5 plan error statuses
+O1 PASS 4096 full mixes, 4096 rejected PCM blocks, 5 plan error statuses
+O2 PASS 4096 full mixes, 4096 rejected PCM blocks, 5 plan error statuses
+O3 PASS 4096 full mixes, 4096 rejected PCM blocks, 5 plan error statuses
+=== Named loops, shared finish and lowering ===
+PASS debug: 1116 cases, 39 identical IR, 1077 identical codes and positions (19 error codes)
+PASS release: 1116 cases, 39 identical IR, 1077 identical codes and positions (19 error codes)
+PASS named retry and fixed loops survive comments, missing and ambiguous labels rejected
+PASS handoff: 10 uses of one named finish, unchanged SMT, 9 controls rejected by both compilers
+PASS aarch64: 4 object/IR/assembly pairs O0-O3
+PASS riscv64: 4 object/IR/assembly pairs O0-O3
+PASS x86_64: 4 object/IR/assembly pairs O0-O3
+PASS 486 matching concrete traces, all six statuses {0: 120, 1: 81, 2: 81, 3: 81, 4: 3, 5: 120}
+PASS pixels ['7:5=expand', '33:5=expand'], two frontends
+PASS pixels ['compare_tiles=expand', 'palette=expand'], two frontends
+PASS original 7:5 and 33:5 vs labels on relocated source, 4 SSE2 build pairs
+PASS aarch64 default auto levels=[0, 1, 2, 3] raw=50178 target_edges=[16, 16, 15, 15] executions=[4, 4, 0]
+PASS aarch64 default keep levels=[0, 1, 2, 3] raw=16076 target_edges=[26, 26, 25, 25] executions=[4, 4, 0]
+PASS aarch64 default 4 levels=[0, 1, 2, 3] raw=44760 target_edges=[19, 19, 18, 18] executions=[4, 4, 0]
+PASS aarch64 neon auto levels=[0, 1, 2, 3] raw=45106 target_edges=[14, 14, 15, 15] executions=[4, 4, 0]
+PASS aarch64 neon keep levels=[0, 1, 2, 3] raw=16065 target_edges=[26, 26, 29, 29] executions=[4, 4, 0]
+PASS aarch64 neon 4 levels=[0, 1, 2, 3] raw=44777 target_edges=[19, 19, 20, 20] executions=[4, 4, 0]
+PASS riscv64 default auto levels=[0, 1, 2, 3] raw=50410 target_edges=[16, 16, 15, 15] executions=[0, 4, 0]
+PASS riscv64 default keep levels=[0, 1, 2, 3] raw=16308 target_edges=[26, 26, 25, 25] executions=[0, 4, 0]
+PASS riscv64 default 4 levels=[0, 1, 2, 3] raw=44992 target_edges=[19, 19, 18, 18] executions=[0, 4, 0]
+PASS riscv64 rvv auto levels=[0, 1, 2, 3] raw=26571 target_edges=[14, 14, 18, 18] executions=[0, 12, 0]
+PASS riscv64 rvv keep levels=[0, 1, 2, 3] raw=16297 target_edges=[26, 26, 30, 30] executions=[0, 12, 0]
+PASS riscv64 rvv 4 levels=[0, 1, 2, 3] raw=45009 target_edges=[19, 19, 20, 20] executions=[0, 12, 0]
+PASS x86_64 default auto levels=[0, 1, 2, 3] raw=50178 target_edges=[16, 16, 15, 15] executions=[0, 4, 0]
+PASS x86_64 default keep levels=[0, 1, 2, 3] raw=16076 target_edges=[26, 26, 25, 25] executions=[0, 4, 0]
+PASS x86_64 default 4 levels=[0, 1, 2, 3] raw=44760 target_edges=[19, 19, 18, 18] executions=[0, 4, 0]
+PASS x86_64 sse2 auto levels=[0, 1, 2, 3] raw=26339 target_edges=[14, 14, 17, 17] executions=[0, 4, 0]
+PASS x86_64 sse2 keep levels=[0, 1, 2, 3] raw=16065 target_edges=[26, 26, 29, 29] executions=[0, 4, 0]
+PASS x86_64 sse2 4 levels=[0, 1, 2, 3] raw=44777 target_edges=[19, 19, 20, 20] executions=[0, 4, 0]
+PASS x86_64 avx2 auto levels=[0, 1, 2, 3] raw=26339 target_edges=[14, 14, 17, 17] executions=[0, 4, 0]
+PASS x86_64 avx2 keep levels=[0, 1, 2, 3] raw=16065 target_edges=[26, 26, 29, 29] executions=[0, 4, 0]
+PASS x86_64 avx2 4 levels=[0, 1, 2, 3] raw=44777 target_edges=[19, 19, 19, 19] executions=[0, 4, 0]
+PASS wasm32 default auto levels=[0, 1, 2, 3] raw=34129 target_edges=[11, 11, 11, 11] executions=[0, 0, 4]
+PASS wasm32 default keep levels=[0, 1, 2, 3] raw=10249 target_edges=[18, 18, 18, 18] executions=[0, 0, 4]
+PASS wasm32 default 4 levels=[0, 1, 2, 3] raw=31694 target_edges=[13, 13, 13, 13] executions=[0, 0, 4]
+PASS wasm32 simd128 auto levels=[0, 1, 2, 3] raw=10198 target_edges=[9, 9, 13, 13] executions=[0, 0, 4]
+PASS wasm32 simd128 keep levels=[0, 1, 2, 3] raw=10158 target_edges=[18, 18, 22, 22] executions=[0, 0, 4]
+PASS wasm32 simd128 4 levels=[0, 1, 2, 3] raw=31623 target_edges=[13, 13, 15, 15] executions=[0, 0, 4]
+PASS loops 108 proof-erasure comparisons, 2048 inputs per execution, host=24, QEMU=108, Node=24
+exit 0
+=== Final IR checks ===
+..............................................
+----------------------------------------------------------------------
+Ran 46 tests in 63.999s
+
+OK
+PASS aarch64 O0 scalar: u32 + u64, 260 claims and replays
+PASS aarch64 O1 scalar: u32 + u64, 260 claims and replays
+PASS aarch64 O2 scalar: u32 + u64, 260 claims and replays
+PASS aarch64 O3 scalar: u32 + u64, 260 claims and replays
+PASS aarch64 O3 neon: u32 + u64, 260 claims and replays
+PASS riscv64 O0 scalar: u32 + u64, 260 claims and replays
+PASS riscv64 O1 scalar: u32 + u64, 260 claims and replays
+PASS riscv64 O2 scalar: u32 + u64, 260 claims and replays
+PASS riscv64 O3 scalar: u32 + u64, 260 claims and replays
+PASS riscv64 O3 rvv: u32 + u64, 260 claims and replays
+PASS x86_64 O0 scalar: u32 + u64, 260 claims and replays
+PASS x86_64 O1 scalar: u32 + u64, 260 claims and replays
+PASS x86_64 O2 scalar: u32 + u64, 260 claims and replays
+PASS x86_64 O3 scalar: u32 + u64, 260 claims and replays
+PASS x86_64 O3 sse2: u32 + u64, 260 claims and replays
+PASS wasm32 O0 scalar: u32 + u64, 260 claims and replays
+PASS wasm32 O1 scalar: u32 + u64, 260 claims and replays
+PASS wasm32 O2 scalar: u32 + u64, 260 claims and replays
+PASS wasm32 O3 scalar: u32 + u64, 260 claims and replays
+PASS wasm32 O3 simd128: u32 + u64, 260 claims and replays
+PASS 40 physical layouts, 5200 claims replayed, 56 negative controls
+PASS {'QEMU': 17, 'native': 5, 'Node': 5} 110592 calls including complementary row padding
+AID baseline artifacts, local snapshots with no external inputs
+before e69ea0f9d01b689867df58dee1f27207d4ca778a
+aarch64 {'sources': 32, 'ir': 128, 'asm': 128, 'obj': 128, 'simd_ir': 128, 'simd_asm': 128, 'simd_obj': 128, 'proofs': 40}
+riscv64 {'sources': 32, 'ir': 128, 'asm': 128, 'obj': 128, 'simd_ir': 128, 'simd_asm': 128, 'simd_obj': 128, 'proofs': 40}
+x86_64 {'sources': 32, 'ir': 128, 'asm': 128, 'obj': 128, 'simd_ir': 256, 'simd_asm': 256, 'simd_obj': 256, 'proofs': 40}
+wasm32 {'E07': 21, 'sources': 11, 'proofs': 21, 'ir': 44, 'asm': 44, 'obj': 44, 'simd_ir': 44, 'simd_asm': 44, 'simd_obj': 44}
+after 0f4202adb5df644676f111b4710c15e528069cc5
+aarch64 also checked current retry contract families
+aarch64 {'sources': 32, 'ir': 128, 'asm': 128, 'obj': 128, 'simd_ir': 128, 'simd_asm': 128, 'simd_obj': 128, 'proofs': 40}
+riscv64 also checked current retry contract families
+riscv64 {'sources': 32, 'ir': 128, 'asm': 128, 'obj': 128, 'simd_ir': 128, 'simd_asm': 128, 'simd_obj': 128, 'proofs': 40}
+x86_64 also checked current retry contract families
+x86_64 {'sources': 32, 'ir': 128, 'asm': 128, 'obj': 128, 'simd_ir': 256, 'simd_asm': 256, 'simd_obj': 256, 'proofs': 40}
+wasm32 {'E07': 21, 'sources': 11, 'proofs': 21, 'ir': 44, 'asm': 44, 'obj': 44, 'simd_ir': 44, 'simd_asm': 44, 'simd_obj': 44}
+full byte comparison passed 3553 {'.asm': 984, '.ir': 984, '.obj': 984, '.json': 246, '.ll': 214, '.smt2': 141}
+manifest digest 0f40d92f859fb2c3fa040b317d4c4b58af7f84105f8d6e3b82f13dacad7f8d4f
+object bytes 768082
+exit 0
+PASS complete additional checks
+exit 0
