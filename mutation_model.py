@@ -59,10 +59,10 @@ def arguments(proc, scalars, streams):
     return args
 
 
-def trace(module, name, args):
+def trace(module, name, args, *, store_values=False):
     p = module.exports[name]
     values = {t.s: v for (t, _), v in zip(p.params, args, strict=True)}
-    result = run(module, name, args)
+    result = run(module, name, args, store_values=store_values)
     histories = {t.s: [] for t, ty in p.params if ty.kind == 'signal'}
     order = []
     actions = []
@@ -278,7 +278,7 @@ class ReplayObligations(Obligations):
 
 
 class Side:
-    def __init__(self, module, name, prefix):
+    def __init__(self, module, name, prefix, *, local=()):
         proc = module.exports[name]
         graph = module.graphs[name]
         self.prefix = prefix
@@ -295,7 +295,7 @@ class Side:
             if ty.kind in ('slot', 'receipt'):
                 action = 'publish' if ty.kind == 'slot' else 'consume'
                 self.outputs.append(self.p.outcome(action, key))
-            if ty.kind == 'slot' or ty.writable:
+            if ty.kind == 'slot' or (ty.writable and key not in local):
                 for i in range(ty.size):
                     width = ty.element(i).width
                     paths = []

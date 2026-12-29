@@ -41,16 +41,16 @@ def scalar(value, ty, *, output_row=False):
     return value
 
 
-def run(module, name, args):
+def run(module, name, args, *, store_values=False):
     name = module.resolve(name)
     if name not in module.exports:
         raise ValueError(f'no procedure {name!r}')
-    return _invoke(module, name, args)
+    return _invoke(module, name, args, store_values=store_values)
 
 
-def _invoke(module, name, args):
+def _invoke(module, name, args, *, store_values=False):
     """Run one checked call tree without nesting the host stack across calls."""
-    stack = [_Activation(module, name, args).evaluate()]
+    stack = [_Activation(module, name, args, store_values=store_values).evaluate()]
     response = None
     work = 0
     while stack:
@@ -73,9 +73,10 @@ def _invoke(module, name, args):
 class _Activation:
     """One suspended procedure. Visitors borrow the frame without capturing themselves."""
 
-    __slots__ = ('module', 'proc', 'env', 'slots', 'receipts', 'fields', 'events', 'observations', 'types')
+    __slots__ = ('module', 'proc', 'env', 'slots', 'receipts', 'fields', 'events', 'observations', 'types',
+                 'store_values')
 
-    def __init__(self, module, name, args):
+    def __init__(self, module, name, args, *, store_values=False):
         if name not in module.procs:
             raise ValueError(f'no procedure {name!r}')
         p = module.procs[name]
@@ -84,6 +85,7 @@ class _Activation:
             raise ValueError(f'expected JSON array of {len(p.params)} arguments')
         self.module = module
         self.proc = p
+        self.store_values = store_values
         self.env, self.slots, self.receipts = {}, {}, {}
         self.fields, self.events, self.observations = {}, [], {}
         self.types = {param.s: ty for param, ty in p.params}
@@ -305,6 +307,8 @@ class _Activation:
                 index = self.types[key].field(a[1])
                 self.env[key][index] = yield from self.expr(a[2])
                 self.events.append(['store', key, index])
+                if self.store_values:
+                    self.events[-1].append(self.env[key][index])
             elif op == 'stage':
                 self.fields[self.root(a[0].s), a[1]] = yield from self.expr(a[2])
             elif op == 'return':

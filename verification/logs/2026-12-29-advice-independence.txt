@@ -1,0 +1,9 @@
+PASS fork16 independent sites=80 bytes=127899 replay_ns={'median': 210500051.5, 'p95': 219835416}
+PASS compose independent sites=14 bytes=8979 replay_ns={'median': 12762942.5, 'p95': 13146823}
+PASS route different sites=14 bytes=8979 replay_ns={'median': 11466536.5, 'p95': 12421198}
+PASS equal public pixels and color, different x, secret inputs only
+PASS aarch64 O0-O3: 2 solver inputs and 4096 additional inputs per program
+PASS riscv64 O0-O3: 2 solver inputs and 4096 additional inputs per program
+PASS x86_64 O0-O3: 2 solver inputs and 4096 additional inputs per program
+PASS wasm32 O0-O3: 2 solver inputs and 4096 additional inputs per program
+exit 0

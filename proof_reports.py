@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -46,12 +47,35 @@ def outcomes(source, *, proc=None, target='aarch64', rust=False, codes=(), signa
     return result
 
 
+def independent(
+    source, *, secret, local=(), proc=None, target='aarch64', rust=False, timeout=5000, export=None
+):
+    from independence import analyze
+
+    source = normalize_source(source)
+    module, name, frontends = prepare(source, proc, target, rust)
+    result = analyze(source, module, name, secret=secret, local=local, timeout=timeout, export=export)
+    result['frontends'] = frontends
+    return result
+
+
+def save(path, data):
+    with open(path, 'x', encoding='utf-8', opener=lambda p, flags: os.open(p, flags, 0o600)) as stream:
+        stream.write(data)
+
+
 def code(text):
     return int(text, 16 if text.lower().startswith('0x') else 10)
 
 
 def summary(report):
     print(report['procedure'], report['status'])
+    if report['format'] == 'aid.independence':
+        if 'witness' in report:
+            print('Different observations:', ', '.join(report['witness']['differences']))
+        if report.get('reason'):
+            print(report['reason'])
+        return
     for item in [*report['results'], report['other']]:
         label = str(item.get('code', 'other'))
         if item.get('label'):
@@ -80,15 +104,40 @@ def main(argv):
     )
     parser.add_argument('-o', '--out', type=Path, help='write the JSON report to a new file')
     parser.add_argument('--summary', action='store_true', help='show a short summary alongside -o FILE')
-    parser.add_argument(
-        '--code', type=code, action='append', default=[], help='select a numeric return value, repeatable'
-    )
-    parser.add_argument(
-        '--signal', action='append', default=[], help='select signal(s) for read bounds, default all'
-    )
-    parser.add_argument(
-        '--budget-ms', type=int, default=120000, help='budget to start new probes after source verification'
-    )
+    if action == 'outcomes':
+        parser.add_argument(
+            '--code',
+            type=code,
+            action='append',
+            default=[],
+            help='select a numeric return value, repeatable',
+        )
+        parser.add_argument(
+            '--signal', action='append', default=[], help='select signal(s) for read bounds, default all'
+        )
+        parser.add_argument(
+            '--budget-ms',
+            type=int,
+            default=120000,
+            help='budget to start new probes after source verification',
+        )
+    else:
+        parser.add_argument(
+            '--secret',
+            action='append',
+            required=True,
+            help='vary this scalar or view independently, repeatable',
+        )
+        parser.add_argument(
+            '--local',
+            action='append',
+            default=[],
+            help='hide only the contents of this writable view, repeatable',
+        )
+        parser.add_argument(
+            '--timeout-ms', type=int, default=5000, help='relational solver timeout, 1..5000'
+        )
+        parser.add_argument('--smt2', type=Path, help='also save the QF_BV relation in a new file')
     args = parser.parse_args(argv[1:])
     if args.summary and not args.out:
         parser.error('--summary requires -o FILE for the complete report')
@@ -98,27 +147,34 @@ def main(argv):
         paths = [*args.module, args.source]
         parts = [p.read_text(encoding='utf-8') for p in paths]
         source = '\n'.join(parts)
-        report = outcomes(
-            source,
-            proc=args.proc,
-            target=args.target,
-            rust=args.rust,
-            codes=args.code,
-            signals=args.signal,
-            budget_ms=args.budget_ms,
-        )
+        common = dict(proc=args.proc, target=args.target, rust=args.rust)
+        if action == 'outcomes':
+            report = outcomes(
+                source, **common, codes=args.code, signals=args.signal, budget_ms=args.budget_ms
+            )
+        else:
+            if args.smt2 and args.out and args.smt2.resolve() == args.out.resolve():
+                raise ValueError('choose separate files for the query and report')
+            export = (lambda text: save(args.smt2, text)) if args.smt2 else None
+            report = independent(
+                source,
+                **common,
+                secret=args.secret,
+                local=args.local,
+                timeout=args.timeout_ms,
+                export=export,
+            )
         report['files'] = [
             dict(name=path.name, sha256=digest(text)) for path, text in zip(paths, parts, strict=True)
         ]
         data = json.dumps(report, indent=2, ensure_ascii=False) + '\n'
         if args.out:
-            with args.out.open('x', encoding='utf-8') as stream:
-                stream.write(data)
+            save(args.out, data)
             if args.summary:
                 summary(report)
         else:
             sys.stdout.write(data)
-        return 2 if report['status'] == 'UNKNOWN' else 0
+        return {'UNKNOWN': 2, 'different': 1}.get(report['status'], 0)
     except (
         ValueError,
         RuntimeError,

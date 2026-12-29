@@ -1,0 +1,20 @@
+// Two pixels. The single command points at the selected public pixel.
+record Command { x:u32; color:u32; }
+
+proc compose(base: loan view<u32,2>, priv: loan view<u32,2>, mask:u32,
+             local: edit view<u32,2>, cast: edit view<u32,2>, cmd: edit Command)
+    -> u32 uses [read(base), read(priv), write(local), read(cast), write(cast), read(cmd), write(cmd)]
+    ensures [
+        all i in 0..2 { cast[i] == (base[i] & mask) },
+        cmd.x <= 1,
+        cmd.color == cast[0],
+        result == 1
+    ] {
+    for k in 0..2 {
+        store local[k] = base[k] ^ priv[k];
+        store cast[k] = base[k] & mask;
+    }
+    store cmd.x = cast[1] & 1;
+    store cmd.color = cast[0];
+    return 1;
+}

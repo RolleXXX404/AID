@@ -1,0 +1,561 @@
+{
+  "host": "aarch64",
+  "results": {
+    "compose": {
+      "bytes": 8979,
+      "event_sites": 14,
+      "logic": "QF_BV",
+      "median": 12762942.5,
+      "p95": 13146823,
+      "queries": 2,
+      "samples_ns": [
+        12681302,
+        12847656,
+        12372396,
+        12486510,
+        12761875,
+        12670677,
+        12744688,
+        12803281,
+        13230521,
+        12710834,
+        13146823,
+        12874271,
+        12643177,
+        12867448,
+        12789844,
+        12551093,
+        12694374,
+        12818802,
+        12764010,
+        12949636
+      ],
+      "sha256": "1d2b3e311c6841ce836e2a0d3b935ae00d243c70cc89459930cff8967ceb0c1f",
+      "solver_ns": 14427813,
+      "source_sha256": "bf91f988fc92863ad1cf2c9f6a077c4c66b94fa54b511939cb726bea63002dd1",
+      "status": "independent",
+      "timeout_ms": 5000
+    },
+    "fork16": {
+      "bytes": 127899,
+      "event_sites": 80,
+      "logic": "QF_BV",
+      "median": 210500051.5,
+      "p95": 219835416,
+      "queries": 2,
+      "samples_ns": [
+        224772448,
+        215810364,
+        213325313,
+        219835416,
+        211643282,
+        211998646,
+        211771979,
+        211059791,
+        210034792,
+        210453958,
+        216380990,
+        209786042,
+        207698802,
+        206283177,
+        203381979,
+        203375104,
+        207149219,
+        205369895,
+        210546145,
+        203786459
+      ],
+      "sha256": "dd802ef80ac71d03c4102df5b43c21b2ae7a7283aab51364bed4f6530db6facc",
+      "solver_ns": 253927344,
+      "source_sha256": "24c18e3e52f90064c1befdd5f5d8dc0812b91d2047cf30860135b65356b50d08",
+      "status": "independent",
+      "timeout_ms": 5000
+    },
+    "route": {
+      "bytes": 8979,
+      "event_sites": 14,
+      "logic": "QF_BV",
+      "median": 11466536.5,
+      "p95": 12421198,
+      "queries": 2,
+      "samples_ns": [
+        10970104,
+        11720417,
+        10953386,
+        11235990,
+        10889948,
+        10784740,
+        11270938,
+        10998333,
+        10817761,
+        10897083,
+        11031770,
+        12421198,
+        11724740,
+        11662135,
+        11730938,
+        11978333,
+        11823698,
+        15833750,
+        12231511,
+        11694375
+      ],
+      "sha256": "51976d49cc7f9297e9d9892ec2b0b7ffc5bddc7b45cbf3fb5f25d164889233b6",
+      "solver_ns": 12415521,
+      "source_sha256": "bf91f988fc92863ad1cf2c9f6a077c4c66b94fa54b511939cb726bea63002dd1",
+      "status": "different",
+      "timeout_ms": 5000,
+      "witness": {
+        "changed_inputs": [
+          "priv"
+        ],
+        "differences": [
+          "objects",
+          "events"
+        ],
+        "inputs": [
+          [
+            [
+              746567673,
+              1109267537
+            ],
+            [
+              526720785,
+              3958219795
+            ],
+            542089213,
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              0
+            ],
+            {
+              "color": 0,
+              "x": 0
+            }
+          ],
+          [
+            [
+              746567673,
+              1109267537
+            ],
+            [
+              3221930114,
+              68307428
+            ],
+            542089213,
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              0
+            ],
+            {
+              "color": 0,
+              "x": 0
+            }
+          ]
+        ],
+        "traces": [
+          {
+            "acquire_order": [],
+            "actions": [],
+            "cursors": {},
+            "events": [
+              [
+                "read",
+                "base",
+                0
+              ],
+              [
+                "read",
+                "priv",
+                0
+              ],
+              [
+                "store",
+                "local",
+                0,
+                857385192
+              ],
+              [
+                "read",
+                "base",
+                0
+              ],
+              [
+                "store",
+                "cast",
+                0,
+                542087161
+              ],
+              [
+                "read",
+                "base",
+                1
+              ],
+              [
+                "read",
+                "priv",
+                1
+              ],
+              [
+                "store",
+                "local",
+                1,
+                2851319874
+              ],
+              [
+                "read",
+                "base",
+                1
+              ],
+              [
+                "store",
+                "cast",
+                1,
+                922705
+              ],
+              [
+                "read",
+                "priv",
+                1
+              ],
+              [
+                "store",
+                "cmd",
+                "x",
+                1
+              ],
+              [
+                "read",
+                "cast",
+                0
+              ],
+              [
+                "store",
+                "cmd",
+                "color",
+                542087161
+              ]
+            ],
+            "objects": {
+              "cast": [
+                542087161,
+                922705
+              ],
+              "cmd": {
+                "color": 542087161,
+                "x": 1
+              },
+              "local": [
+                857385192,
+                2851319874
+              ]
+            },
+            "observations": {},
+            "result": 1,
+            "slots": {}
+          },
+          {
+            "acquire_order": [],
+            "actions": [],
+            "cursors": {},
+            "events": [
+              [
+                "read",
+                "base",
+                0
+              ],
+              [
+                "read",
+                "priv",
+                0
+              ],
+              [
+                "store",
+                "local",
+                0,
+                3967121275
+              ],
+              [
+                "read",
+                "base",
+                0
+              ],
+              [
+                "store",
+                "cast",
+                0,
+                542087161
+              ],
+              [
+                "read",
+                "base",
+                1
+              ],
+              [
+                "read",
+                "priv",
+                1
+              ],
+              [
+                "store",
+                "local",
+                1,
+                1175215541
+              ],
+              [
+                "read",
+                "base",
+                1
+              ],
+              [
+                "store",
+                "cast",
+                1,
+                922705
+              ],
+              [
+                "read",
+                "priv",
+                1
+              ],
+              [
+                "store",
+                "cmd",
+                "x",
+                0
+              ],
+              [
+                "read",
+                "cast",
+                0
+              ],
+              [
+                "store",
+                "cmd",
+                "color",
+                542087161
+              ]
+            ],
+            "objects": {
+              "cast": [
+                542087161,
+                922705
+              ],
+              "cmd": {
+                "color": 542087161,
+                "x": 0
+              },
+              "local": [
+                3967121275,
+                1175215541
+              ]
+            },
+            "observations": {},
+            "result": 1,
+            "slots": {}
+          }
+        ],
+        "visible": [
+          {
+            "actions": [],
+            "cursors": {},
+            "events": [
+              [
+                "read",
+                "base",
+                0
+              ],
+              [
+                "read",
+                "priv",
+                0
+              ],
+              [
+                "store",
+                "local",
+                0
+              ],
+              [
+                "read",
+                "base",
+                0
+              ],
+              [
+                "store",
+                "cast",
+                0,
+                542087161
+              ],
+              [
+                "read",
+                "base",
+                1
+              ],
+              [
+                "read",
+                "priv",
+                1
+              ],
+              [
+                "store",
+                "local",
+                1
+              ],
+              [
+                "read",
+                "base",
+                1
+              ],
+              [
+                "store",
+                "cast",
+                1,
+                922705
+              ],
+              [
+                "read",
+                "priv",
+                1
+              ],
+              [
+                "store",
+                "cmd",
+                "x",
+                1
+              ],
+              [
+                "read",
+                "cast",
+                0
+              ],
+              [
+                "store",
+                "cmd",
+                "color",
+                542087161
+              ]
+            ],
+            "objects": {
+              "cast": [
+                542087161,
+                922705
+              ],
+              "cmd": {
+                "color": 542087161,
+                "x": 1
+              }
+            },
+            "observations": {},
+            "receipts": {},
+            "result": 1,
+            "slots": {}
+          },
+          {
+            "actions": [],
+            "cursors": {},
+            "events": [
+              [
+                "read",
+                "base",
+                0
+              ],
+              [
+                "read",
+                "priv",
+                0
+              ],
+              [
+                "store",
+                "local",
+                0
+              ],
+              [
+                "read",
+                "base",
+                0
+              ],
+              [
+                "store",
+                "cast",
+                0,
+                542087161
+              ],
+              [
+                "read",
+                "base",
+                1
+              ],
+              [
+                "read",
+                "priv",
+                1
+              ],
+              [
+                "store",
+                "local",
+                1
+              ],
+              [
+                "read",
+                "base",
+                1
+              ],
+              [
+                "store",
+                "cast",
+                1,
+                922705
+              ],
+              [
+                "read",
+                "priv",
+                1
+              ],
+              [
+                "store",
+                "cmd",
+                "x",
+                0
+              ],
+              [
+                "read",
+                "cast",
+                0
+              ],
+              [
+                "store",
+                "cmd",
+                "color",
+                542087161
+              ]
+            ],
+            "objects": {
+              "cast": [
+                542087161,
+                922705
+              ],
+              "cmd": {
+                "color": 542087161,
+                "x": 0
+              }
+            },
+            "observations": {},
+            "receipts": {},
+            "result": 1,
+            "slots": {}
+          }
+        ]
+      }
+    }
+  },
+  "unit": "ns",
+  "warmup": 2
+}
