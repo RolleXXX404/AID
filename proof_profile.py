@@ -1,0 +1,215 @@
+"""Per-obligation timings and bounded reuse within one local build invocation.
+
+The only way into the private table is the ordinary solver returning a
+conclusive proof. Neither persisted artifacts nor user keys are accepted.
+"""
+
+from __future__ import annotations
+
+from collections import OrderedDict
+from hashlib import sha256
+import json
+from pathlib import Path
+import sys
+from tempfile import TemporaryDirectory
+from time import perf_counter_ns
+
+from postcheck import _active_session
+import solver_bridge
+
+
+def location(query, number):
+    proc = query.proc
+    if number is None:
+        token = proc.requires[0].t
+        info = dict(phase='entry', requirements=len(proc.requires))
+    elif number <= len(query.calls):
+        token, callee, _, index, (call, _) = query.calls[number - 1]
+        info = dict(phase='call', condition=index, callee=callee.name.s, call=call)
+    elif proc.ensures:
+        n = number - len(query.calls)
+        token = proc.ensures[n - 1].t
+        info = dict(phase='ensures', condition=n)
+        if family := proc.families.get(n):
+            info['family'] = dict(binder=family[0], index=family[1])
+    else:
+        token = proc.name
+        info = dict(phase='coverage')
+    return dict(line=token.line, column=token.col, **info)
+
+
+class Session:
+    def __init__(self, *, reuse=True, capacity=16 * 1024 * 1024):
+        if type(capacity) is not int or capacity < 0:
+            raise ValueError('invalid proof session capacity')
+        self.reuse = reuse
+        self.capacity = capacity
+        self.__table = OrderedDict()
+        self.__size = 0
+        self.records = []
+        self.target = None
+        self._active = False
+
+    def __enter__(self):
+        if self._active:
+            raise RuntimeError('proof session already active')
+        self.records = []
+        self._token = _active_session.set(self)
+        self._active = True
+        return self
+
+    def __exit__(self, *_):
+        self.__table.clear()
+        self.__size = 0
+        self._active = False
+        _active_session.reset(self._token)
+
+    def check(self, query, program, count, names):
+        if not self._active or _active_session.get() is not self:
+            raise solver_bridge.SolverError('inactive proof session')
+        try:
+            version = solver_bridge.version()
+        except (AttributeError, OSError) as exc:
+            raise solver_bridge.SolverError('cannot identify the solver in this session') from exc
+        strategy = solver_bridge.check_command(program)
+        # Compare full strings, even if a digest or a procedure name matches.
+        # The program contains entry assumptions, dependency summaries, all
+        # active path guards, definedness, and the per-query timeout.
+        key = (version, strategy, query.proc.name.s, program, count, tuple(names))
+        row = dict(
+            procedure=query.proc.name.s,
+            z3=version,
+            strategy=strategy,
+            timeout_ms=solver_bridge.TIMEOUT_MS,
+            definitions_bytes=len(program),
+            claims=count,
+            query_sha256=sha256(query.queries(program, count).encode('ascii')).hexdigest(),
+        )
+        if self.target is not None:
+            row['target'] = self.target
+        if key in self.__table:
+            self.__table.move_to_end(key)
+            prior, _ = self.__table[key]
+            self.records.append(dict(row, reused=True, from_pass=prior, checks=[], solver_ns=0))
+            return None
+        checks = []
+        start = perf_counter_ns()
+        failure = solver_bridge.solve(program, count, names, timings=checks)
+        elapsed = perf_counter_ns() - start
+        if failure is not None:
+            return failure
+        expected = int(bool(query.proc.requires)) + count
+        if (
+            len(checks) != expected
+            or [c['status'] for c in checks] != (['sat'] if query.proc.requires else []) + ['unsat'] * count
+        ):
+            raise solver_bridge.SolverError('incomplete proof transcript')
+        for index, c in enumerate(checks, 1):
+            c.update(query=index, **location(query, c.get('claim')))
+        self.records.append(dict(row, reused=False, checks=checks, solver_ns=elapsed))
+        size = len(program) + sum(map(len, names)) + len(strategy)
+        if self.reuse and size <= self.capacity:
+            while self.__table and (len(self.__table) >= 64 or self.__size + size > self.capacity):
+                _, (_, previous) = self.__table.popitem(last=False)
+                self.__size -= previous
+            self.__table[key] = len(self.records), size
+            self.__size += size
+        return None
+
+    def report(self, module, proofs, sources=None):
+        keys = {p.procedure for p in proofs}
+        rows = []
+        for i, row in enumerate(self.records, 1):
+            if row['procedure'] not in keys:
+                continue
+            entry = dict(row, pass_number=i, procedure=module.source_name(row['procedure']))
+            rows.append(entry)
+            entry['checks'] = [dict(c) for c in row['checks']]
+            for check in entry['checks']:
+                if 'callee' in check:
+                    check['callee'] = module.source_name(check['callee'])
+                if sources:
+                    check['file'], check['line'] = sources[check['line'] - 1]
+        return dict(
+            format='aid.proof.profile',
+            version=1,
+            proofs=[
+                dict(p.summary(), procedure=module.source_name(p.procedure), bytes=len(p.query))
+                for p in proofs
+            ],
+            queries=sum(len(row['checks']) for row in rows),
+            reused=sum(row['reused'] for row in rows),
+            solver_ns=sum(row['solver_ns'] for row in rows),
+            passes=rows,
+        )
+
+
+def build_many(source, original, args, requested_simd):
+    """Assemble complete ordinary bundles in isolation. Publish all or none."""
+    from bundle import build, link_notes
+    from aidllvm import resolve_simd
+    from check import compile_with_proofs
+
+    targets = [args.target, *args.also_target]
+    if len(set(targets)) != len(targets):
+        raise ValueError('each build target must be unique')
+    if 'wasm32' in targets and (args.closed or args.reviewed):
+        raise ValueError('the selected ELF policy cannot be applied to wasm32')
+    profiles = {target: resolve_simd(target, requested_simd) for target in targets}
+    dest = args.out
+    if dest.exists() or dest.is_symlink():
+        raise ValueError('choose a new output directory')
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(prefix='.aid-targets-', dir=dest.parent) as tmp, Session() as session:
+        root = Path(tmp)
+        rows = []
+        for target in targets:
+            start = perf_counter_ns()
+            session.target = target
+            module, proofs = compile_with_proofs(
+                source, target, fuse_guards=args.fuse_guards, loops=args.loops
+            )
+            report = build(
+                module,
+                original,
+                root / target,
+                args.O,
+                args.closed,
+                reviewed=args.reviewed,
+                simd=profiles[target],
+                require_simd=args.require_simd,
+                keep_scalar=args.keep_scalar,
+                loops=args.loops,
+                require_loop=args.require_loop,
+                explain_simd=args.explain_simd,
+            )
+            if 'c_header_error' in report:
+                print(f'warning: {report["c_header_error"]}', file=sys.stderr)
+            for note in link_notes(report):
+                print(f'note: {note}', file=sys.stderr)
+            rows.append(
+                dict(
+                    target=target,
+                    elapsed_ns=perf_counter_ns() - start,
+                    report=f'{target}/report.json',
+                    object_sha256=sha256((root / target / 'module.o').read_bytes()).hexdigest(),
+                )
+            )
+        profile = session.report(module, proofs)
+        data = dict(
+            format='aid.targets',
+            version=1,
+            builds=rows,
+            profile=profile,
+            session_sha256=sha256(Path(__file__).read_bytes()).hexdigest(),
+        )
+        (root / 'report.json').write_text(
+            json.dumps(data, sort_keys=True, indent=2) + '\n', encoding='utf-8'
+        )
+        entries = [
+            f'{sha256(f.read_bytes()).hexdigest()}  {f.relative_to(root)}\n'
+            for f in sorted(root.rglob('*'))
+            if f.is_file()
+        ]
+        (root / 'SHA256SUMS').write_text(''.join(entries), encoding='ascii')
+        root.rename(dest)

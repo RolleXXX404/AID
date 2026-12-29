@@ -1,0 +1,4664 @@
+{
+  "builds": [
+    {
+      "elapsed_ns": 35023387539,
+      "fresh_cpu": 6,
+      "fresh_files": 15,
+      "fresh_process_seconds": 75.315,
+      "object_sha256": "889eeb4c36a10f018881737399c9077f9664a2df510ee76fd9b3f4101cfe261e",
+      "report": "aarch64/report.json",
+      "target": "aarch64"
+    },
+    {
+      "elapsed_ns": 735526510,
+      "fresh_cpu": 6,
+      "fresh_files": 15,
+      "fresh_process_seconds": 73.92,
+      "object_sha256": "d123590db411d8c900c87df25315376852351c2d8fba6cc0e92e1eb78c57b428",
+      "report": "x86_64/report.json",
+      "target": "x86_64"
+    },
+    {
+      "elapsed_ns": 703252865,
+      "fresh_cpu": 7,
+      "fresh_files": 15,
+      "fresh_process_seconds": 75.502,
+      "object_sha256": "db781b6c906baf97094662b5deb6c0fbda5bf2500461adcf53d104f55fe06f18",
+      "report": "riscv64/report.json",
+      "target": "riscv64"
+    },
+    {
+      "elapsed_ns": 569298281,
+      "fresh_cpu": 7,
+      "fresh_files": 12,
+      "fresh_process_seconds": 73.228,
+      "object_sha256": "5a4ed63026ddfd841ec7f6660a88d10821378a4dc23f201811b8359ed03e1e9d",
+      "report": "wasm32/report.json",
+      "target": "wasm32"
+    }
+  ],
+  "format": "aid.targets",
+  "host": "aarch64",
+  "profile": {
+    "format": "aid.proof.profile",
+    "passes": [
+      {
+        "checks": [
+          {
+            "bytes": 42,
+            "claim": 1,
+            "column": 43,
+            "command": "(check-sat)",
+            "condition": 1,
+            "family": {
+              "binder": "i",
+              "index": 0
+            },
+            "line": 5,
+            "ns": 20620520,
+            "phase": "ensures",
+            "query": 1,
+            "status": "unsat"
+          },
+          {
+            "bytes": 42,
+            "claim": 2,
+            "column": 43,
+            "command": "(check-sat)",
+            "condition": 2,
+            "family": {
+              "binder": "i",
+              "index": 1
+            },
+            "line": 5,
+            "ns": 31042760,
+            "phase": "ensures",
+            "query": 2,
+            "status": "unsat"
+          },
+          {
+            "bytes": 42,
+            "claim": 3,
+            "column": 43,
+            "command": "(check-sat)",
+            "condition": 3,
+            "family": {
+              "binder": "i",
+              "index": 2
+            },
+            "line": 5,
+            "ns": 14844896,
+            "phase": "ensures",
+            "query": 3,
+            "status": "unsat"
+          },
+          {
+            "bytes": 42,
+            "claim": 4,
+            "column": 43,
+            "command": "(check-sat)",
+            "condition": 4,
+            "family": {
+              "binder": "i",
+              "index": 3
+            },
+            "line": 5,
+            "ns": 13294271,
+            "phase": "ensures",
+            "query": 4,
+            "status": "unsat"
+          },
+          {
+            "bytes": 42,
+            "claim": 5,
+            "column": 43,
+            "command": "(check-sat)",
+            "condition": 5,
+            "family": {
+              "binder": "i",
+              "index": 4
+            },
+            "line": 5,
+            "ns": 14564896,
+            "phase": "ensures",
+            "query": 5,
+            "status": "unsat"
+          },
+          {
+            "bytes": 42,
+            "claim": 6,
+            "column": 43,
+            "command": "(check-sat)",
+            "condition": 6,
+            "family": {
+              "binder": "i",
+              "index": 5
+            },
+            "line": 5,
+            "ns": 12048907,
+            "phase": "ensures",
+            "query": 6,
+            "status": "unsat"
+          },
+          {
+            "bytes": 42,
+            "claim": 7,
+            "column": 43,
+            "command": "(check-sat)",
+            "condition": 7,
+            "family": {
+              "binder": "i",
+              "index": 6
+            },
+            "line": 5,
+            "ns": 16424635,
+            "phase": "ensures",
+            "query": 7,
+            "status": "unsat"
+          },
+          {
+            "bytes": 42,
+            "claim": 8,
+            "column": 43,
+            "command": "(check-sat)",
+            "condition": 8,
+            "family": {
+              "binder": "i",
+              "index": 7
+            },
+            "line": 5,
+            "ns": 13557447,
+            "phase": "ensures",
+            "query": 8,
+            "status": "unsat"
+          },
+          {
+            "bytes": 42,
+            "claim": 9,
+            "column": 43,
+            "command": "(check-sat)",
+            "condition": 9,
+            "family": {
+              "binder": "i",
+              "index": 8
+            },
+            "line": 5,
+            "ns": 14080209,
+            "phase": "ensures",
+            "query": 9,
+            "status": "unsat"
+          },
+          {
+            "bytes": 42,
+            "claim": 10,
+            "column": 43,
+            "command": "(check-sat)",
+            "condition": 10,
+            "family": {
+              "binder": "i",
+              "index": 9
+            },
+            "line": 5,
+            "ns": 17608177,
+            "phase": "ensures",
+            "query": 10,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 11,
+            "column": 43,
+            "command": "(check-sat)",
+            "condition": 11,
+            "family": {
+              "binder": "i",
+              "index": 10
+            },
+            "line": 5,
+            "ns": 13203282,
+            "phase": "ensures",
+            "query": 11,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 12,
+            "column": 43,
+            "command": "(check-sat)",
+            "condition": 12,
+            "family": {
+              "binder": "i",
+              "index": 11
+            },
+            "line": 5,
+            "ns": 13820313,
+            "phase": "ensures",
+            "query": 12,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 13,
+            "column": 43,
+            "command": "(check-sat)",
+            "condition": 13,
+            "family": {
+              "binder": "i",
+              "index": 12
+            },
+            "line": 5,
+            "ns": 13526667,
+            "phase": "ensures",
+            "query": 13,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 14,
+            "column": 43,
+            "command": "(check-sat)",
+            "condition": 14,
+            "family": {
+              "binder": "i",
+              "index": 13
+            },
+            "line": 5,
+            "ns": 13218802,
+            "phase": "ensures",
+            "query": 14,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 15,
+            "column": 43,
+            "command": "(check-sat)",
+            "condition": 15,
+            "family": {
+              "binder": "i",
+              "index": 14
+            },
+            "line": 5,
+            "ns": 15874844,
+            "phase": "ensures",
+            "query": 15,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 16,
+            "column": 43,
+            "command": "(check-sat)",
+            "condition": 16,
+            "family": {
+              "binder": "i",
+              "index": 15
+            },
+            "line": 5,
+            "ns": 14475156,
+            "phase": "ensures",
+            "query": 16,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 17,
+            "column": 43,
+            "command": "(check-sat)",
+            "condition": 17,
+            "family": {
+              "binder": "i",
+              "index": 16
+            },
+            "line": 5,
+            "ns": 16356979,
+            "phase": "ensures",
+            "query": 17,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 18,
+            "column": 43,
+            "command": "(check-sat)",
+            "condition": 18,
+            "family": {
+              "binder": "i",
+              "index": 17
+            },
+            "line": 5,
+            "ns": 12702135,
+            "phase": "ensures",
+            "query": 18,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 19,
+            "column": 43,
+            "command": "(check-sat)",
+            "condition": 19,
+            "family": {
+              "binder": "i",
+              "index": 18
+            },
+            "line": 5,
+            "ns": 14051250,
+            "phase": "ensures",
+            "query": 19,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 20,
+            "column": 43,
+            "command": "(check-sat)",
+            "condition": 20,
+            "family": {
+              "binder": "i",
+              "index": 19
+            },
+            "line": 5,
+            "ns": 12449635,
+            "phase": "ensures",
+            "query": 20,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 21,
+            "column": 43,
+            "command": "(check-sat)",
+            "condition": 21,
+            "family": {
+              "binder": "i",
+              "index": 20
+            },
+            "line": 5,
+            "ns": 13343281,
+            "phase": "ensures",
+            "query": 21,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 22,
+            "column": 43,
+            "command": "(check-sat)",
+            "condition": 22,
+            "family": {
+              "binder": "i",
+              "index": 21
+            },
+            "line": 5,
+            "ns": 14367656,
+            "phase": "ensures",
+            "query": 22,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 23,
+            "column": 43,
+            "command": "(check-sat)",
+            "condition": 23,
+            "family": {
+              "binder": "i",
+              "index": 22
+            },
+            "line": 5,
+            "ns": 18245573,
+            "phase": "ensures",
+            "query": 23,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 24,
+            "column": 43,
+            "command": "(check-sat)",
+            "condition": 24,
+            "family": {
+              "binder": "i",
+              "index": 23
+            },
+            "line": 5,
+            "ns": 14771875,
+            "phase": "ensures",
+            "query": 24,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 25,
+            "column": 43,
+            "command": "(check-sat)",
+            "condition": 25,
+            "family": {
+              "binder": "i",
+              "index": 24
+            },
+            "line": 5,
+            "ns": 14329531,
+            "phase": "ensures",
+            "query": 25,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 26,
+            "column": 43,
+            "command": "(check-sat)",
+            "condition": 26,
+            "family": {
+              "binder": "i",
+              "index": 25
+            },
+            "line": 5,
+            "ns": 14545782,
+            "phase": "ensures",
+            "query": 26,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 27,
+            "column": 43,
+            "command": "(check-sat)",
+            "condition": 27,
+            "family": {
+              "binder": "i",
+              "index": 26
+            },
+            "line": 5,
+            "ns": 13836458,
+            "phase": "ensures",
+            "query": 27,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 28,
+            "column": 43,
+            "command": "(check-sat)",
+            "condition": 28,
+            "family": {
+              "binder": "i",
+              "index": 27
+            },
+            "line": 5,
+            "ns": 14106094,
+            "phase": "ensures",
+            "query": 28,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 29,
+            "column": 43,
+            "command": "(check-sat)",
+            "condition": 29,
+            "family": {
+              "binder": "i",
+              "index": 28
+            },
+            "line": 5,
+            "ns": 14284531,
+            "phase": "ensures",
+            "query": 29,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 30,
+            "column": 43,
+            "command": "(check-sat)",
+            "condition": 30,
+            "family": {
+              "binder": "i",
+              "index": 29
+            },
+            "line": 5,
+            "ns": 13988125,
+            "phase": "ensures",
+            "query": 30,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 31,
+            "column": 43,
+            "command": "(check-sat)",
+            "condition": 31,
+            "family": {
+              "binder": "i",
+              "index": 30
+            },
+            "line": 5,
+            "ns": 15311094,
+            "phase": "ensures",
+            "query": 31,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 32,
+            "column": 43,
+            "command": "(check-sat)",
+            "condition": 32,
+            "family": {
+              "binder": "i",
+              "index": 31
+            },
+            "line": 5,
+            "ns": 12886198,
+            "phase": "ensures",
+            "query": 32,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 33,
+            "column": 43,
+            "command": "(check-sat)",
+            "condition": 33,
+            "family": {
+              "binder": "i",
+              "index": 32
+            },
+            "line": 5,
+            "ns": 13993177,
+            "phase": "ensures",
+            "query": 33,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 34,
+            "column": 43,
+            "command": "(check-sat)",
+            "condition": 34,
+            "family": {
+              "binder": "i",
+              "index": 33
+            },
+            "line": 5,
+            "ns": 18450052,
+            "phase": "ensures",
+            "query": 34,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 35,
+            "column": 43,
+            "command": "(check-sat)",
+            "condition": 35,
+            "family": {
+              "binder": "i",
+              "index": 34
+            },
+            "line": 5,
+            "ns": 14967135,
+            "phase": "ensures",
+            "query": 35,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 36,
+            "column": 43,
+            "command": "(check-sat)",
+            "condition": 36,
+            "family": {
+              "binder": "i",
+              "index": 35
+            },
+            "line": 5,
+            "ns": 14352500,
+            "phase": "ensures",
+            "query": 36,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 37,
+            "column": 43,
+            "command": "(check-sat)",
+            "condition": 37,
+            "family": {
+              "binder": "i",
+              "index": 36
+            },
+            "line": 5,
+            "ns": 13253437,
+            "phase": "ensures",
+            "query": 37,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 38,
+            "column": 43,
+            "command": "(check-sat)",
+            "condition": 38,
+            "family": {
+              "binder": "i",
+              "index": 37
+            },
+            "line": 5,
+            "ns": 13639948,
+            "phase": "ensures",
+            "query": 38,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 39,
+            "column": 43,
+            "command": "(check-sat)",
+            "condition": 39,
+            "family": {
+              "binder": "i",
+              "index": 38
+            },
+            "line": 5,
+            "ns": 13786094,
+            "phase": "ensures",
+            "query": 39,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 40,
+            "column": 43,
+            "command": "(check-sat)",
+            "condition": 40,
+            "family": {
+              "binder": "i",
+              "index": 39
+            },
+            "line": 5,
+            "ns": 14974167,
+            "phase": "ensures",
+            "query": 40,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 41,
+            "column": 43,
+            "command": "(check-sat)",
+            "condition": 41,
+            "family": {
+              "binder": "i",
+              "index": 40
+            },
+            "line": 5,
+            "ns": 13242552,
+            "phase": "ensures",
+            "query": 41,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 42,
+            "column": 43,
+            "command": "(check-sat)",
+            "condition": 42,
+            "family": {
+              "binder": "i",
+              "index": 41
+            },
+            "line": 5,
+            "ns": 14662240,
+            "phase": "ensures",
+            "query": 42,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 43,
+            "column": 43,
+            "command": "(check-sat)",
+            "condition": 43,
+            "family": {
+              "binder": "i",
+              "index": 42
+            },
+            "line": 5,
+            "ns": 12909948,
+            "phase": "ensures",
+            "query": 43,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 44,
+            "column": 43,
+            "command": "(check-sat)",
+            "condition": 44,
+            "family": {
+              "binder": "i",
+              "index": 43
+            },
+            "line": 5,
+            "ns": 12947656,
+            "phase": "ensures",
+            "query": 44,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 45,
+            "column": 43,
+            "command": "(check-sat)",
+            "condition": 45,
+            "family": {
+              "binder": "i",
+              "index": 44
+            },
+            "line": 5,
+            "ns": 13965729,
+            "phase": "ensures",
+            "query": 45,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 46,
+            "column": 43,
+            "command": "(check-sat)",
+            "condition": 46,
+            "family": {
+              "binder": "i",
+              "index": 45
+            },
+            "line": 5,
+            "ns": 13858697,
+            "phase": "ensures",
+            "query": 46,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 47,
+            "column": 43,
+            "command": "(check-sat)",
+            "condition": 47,
+            "family": {
+              "binder": "i",
+              "index": 46
+            },
+            "line": 5,
+            "ns": 14432969,
+            "phase": "ensures",
+            "query": 47,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 48,
+            "column": 43,
+            "command": "(check-sat)",
+            "condition": 48,
+            "family": {
+              "binder": "i",
+              "index": 47
+            },
+            "line": 5,
+            "ns": 13911875,
+            "phase": "ensures",
+            "query": 48,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 49,
+            "column": 43,
+            "command": "(check-sat)",
+            "condition": 49,
+            "family": {
+              "binder": "i",
+              "index": 48
+            },
+            "line": 5,
+            "ns": 14221667,
+            "phase": "ensures",
+            "query": 49,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 50,
+            "column": 43,
+            "command": "(check-sat)",
+            "condition": 50,
+            "family": {
+              "binder": "i",
+              "index": 49
+            },
+            "line": 5,
+            "ns": 15268594,
+            "phase": "ensures",
+            "query": 50,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 51,
+            "column": 43,
+            "command": "(check-sat)",
+            "condition": 51,
+            "family": {
+              "binder": "i",
+              "index": 50
+            },
+            "line": 5,
+            "ns": 17133594,
+            "phase": "ensures",
+            "query": 51,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 52,
+            "column": 43,
+            "command": "(check-sat)",
+            "condition": 52,
+            "family": {
+              "binder": "i",
+              "index": 51
+            },
+            "line": 5,
+            "ns": 14110157,
+            "phase": "ensures",
+            "query": 52,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 53,
+            "column": 43,
+            "command": "(check-sat)",
+            "condition": 53,
+            "family": {
+              "binder": "i",
+              "index": 52
+            },
+            "line": 5,
+            "ns": 13625104,
+            "phase": "ensures",
+            "query": 53,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 54,
+            "column": 43,
+            "command": "(check-sat)",
+            "condition": 54,
+            "family": {
+              "binder": "i",
+              "index": 53
+            },
+            "line": 5,
+            "ns": 13767813,
+            "phase": "ensures",
+            "query": 54,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 55,
+            "column": 43,
+            "command": "(check-sat)",
+            "condition": 55,
+            "family": {
+              "binder": "i",
+              "index": 54
+            },
+            "line": 5,
+            "ns": 13542344,
+            "phase": "ensures",
+            "query": 55,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 56,
+            "column": 43,
+            "command": "(check-sat)",
+            "condition": 56,
+            "family": {
+              "binder": "i",
+              "index": 55
+            },
+            "line": 5,
+            "ns": 16604166,
+            "phase": "ensures",
+            "query": 56,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 57,
+            "column": 43,
+            "command": "(check-sat)",
+            "condition": 57,
+            "family": {
+              "binder": "i",
+              "index": 56
+            },
+            "line": 5,
+            "ns": 13600573,
+            "phase": "ensures",
+            "query": 57,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 58,
+            "column": 43,
+            "command": "(check-sat)",
+            "condition": 58,
+            "family": {
+              "binder": "i",
+              "index": 57
+            },
+            "line": 5,
+            "ns": 13899011,
+            "phase": "ensures",
+            "query": 58,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 59,
+            "column": 43,
+            "command": "(check-sat)",
+            "condition": 59,
+            "family": {
+              "binder": "i",
+              "index": 58
+            },
+            "line": 5,
+            "ns": 15704219,
+            "phase": "ensures",
+            "query": 59,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 60,
+            "column": 43,
+            "command": "(check-sat)",
+            "condition": 60,
+            "family": {
+              "binder": "i",
+              "index": 59
+            },
+            "line": 5,
+            "ns": 14146354,
+            "phase": "ensures",
+            "query": 60,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 61,
+            "column": 43,
+            "command": "(check-sat)",
+            "condition": 61,
+            "family": {
+              "binder": "i",
+              "index": 60
+            },
+            "line": 5,
+            "ns": 14645937,
+            "phase": "ensures",
+            "query": 61,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 62,
+            "column": 43,
+            "command": "(check-sat)",
+            "condition": 62,
+            "family": {
+              "binder": "i",
+              "index": 61
+            },
+            "line": 5,
+            "ns": 14920469,
+            "phase": "ensures",
+            "query": 62,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 63,
+            "column": 43,
+            "command": "(check-sat)",
+            "condition": 63,
+            "family": {
+              "binder": "i",
+              "index": 62
+            },
+            "line": 5,
+            "ns": 15052343,
+            "phase": "ensures",
+            "query": 63,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 64,
+            "column": 43,
+            "command": "(check-sat)",
+            "condition": 64,
+            "family": {
+              "binder": "i",
+              "index": 63
+            },
+            "line": 5,
+            "ns": 14041875,
+            "phase": "ensures",
+            "query": 64,
+            "status": "unsat"
+          }
+        ],
+        "claims": 64,
+        "definitions_bytes": 37470,
+        "pass_number": 1,
+        "procedure": "mos_diff",
+        "query_sha256": "986784f4b1c3d86ceca8f483ae6afc3c93f053cb6f7d837e8ae48861eb214b54",
+        "reused": false,
+        "solver_ns": 1031582708,
+        "strategy": "(check-sat)",
+        "target": "aarch64",
+        "timeout_ms": 5000,
+        "z3": "4.13.3.0"
+      },
+      {
+        "checks": [
+          {
+            "bytes": 114,
+            "claim": 1,
+            "column": 36,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 1,
+            "line": 16,
+            "ns": 156254271,
+            "phase": "ensures",
+            "query": 1,
+            "status": "unsat"
+          },
+          {
+            "bytes": 114,
+            "claim": 2,
+            "column": 22,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 2,
+            "line": 17,
+            "ns": 170545104,
+            "phase": "ensures",
+            "query": 2,
+            "status": "unsat"
+          },
+          {
+            "bytes": 114,
+            "claim": 3,
+            "column": 21,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 3,
+            "line": 18,
+            "ns": 223113490,
+            "phase": "ensures",
+            "query": 3,
+            "status": "unsat"
+          },
+          {
+            "bytes": 114,
+            "claim": 4,
+            "column": 21,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 4,
+            "line": 19,
+            "ns": 302747187,
+            "phase": "ensures",
+            "query": 4,
+            "status": "unsat"
+          },
+          {
+            "bytes": 114,
+            "claim": 5,
+            "column": 38,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 5,
+            "family": {
+              "binder": "j",
+              "index": 0
+            },
+            "line": 20,
+            "ns": 190193490,
+            "phase": "ensures",
+            "query": 5,
+            "status": "unsat"
+          },
+          {
+            "bytes": 114,
+            "claim": 6,
+            "column": 38,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 6,
+            "family": {
+              "binder": "j",
+              "index": 1
+            },
+            "line": 20,
+            "ns": 180814740,
+            "phase": "ensures",
+            "query": 6,
+            "status": "unsat"
+          },
+          {
+            "bytes": 114,
+            "claim": 7,
+            "column": 38,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 7,
+            "family": {
+              "binder": "j",
+              "index": 2
+            },
+            "line": 20,
+            "ns": 233468072,
+            "phase": "ensures",
+            "query": 7,
+            "status": "unsat"
+          },
+          {
+            "bytes": 114,
+            "claim": 8,
+            "column": 38,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 8,
+            "family": {
+              "binder": "j",
+              "index": 3
+            },
+            "line": 20,
+            "ns": 245999115,
+            "phase": "ensures",
+            "query": 8,
+            "status": "unsat"
+          },
+          {
+            "bytes": 114,
+            "claim": 9,
+            "column": 38,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 9,
+            "family": {
+              "binder": "k",
+              "index": 0
+            },
+            "line": 21,
+            "ns": 208263437,
+            "phase": "ensures",
+            "query": 9,
+            "status": "unsat"
+          },
+          {
+            "bytes": 114,
+            "claim": 10,
+            "column": 38,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 10,
+            "family": {
+              "binder": "k",
+              "index": 1
+            },
+            "line": 21,
+            "ns": 241627135,
+            "phase": "ensures",
+            "query": 10,
+            "status": "unsat"
+          },
+          {
+            "bytes": 115,
+            "claim": 11,
+            "column": 38,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 11,
+            "family": {
+              "binder": "k",
+              "index": 2
+            },
+            "line": 21,
+            "ns": 219469895,
+            "phase": "ensures",
+            "query": 11,
+            "status": "unsat"
+          },
+          {
+            "bytes": 115,
+            "claim": 12,
+            "column": 38,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 12,
+            "family": {
+              "binder": "k",
+              "index": 3
+            },
+            "line": 21,
+            "ns": 206176666,
+            "phase": "ensures",
+            "query": 12,
+            "status": "unsat"
+          },
+          {
+            "bytes": 115,
+            "claim": 13,
+            "column": 38,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 13,
+            "family": {
+              "binder": "k",
+              "index": 4
+            },
+            "line": 21,
+            "ns": 196735365,
+            "phase": "ensures",
+            "query": 13,
+            "status": "unsat"
+          },
+          {
+            "bytes": 115,
+            "claim": 14,
+            "column": 38,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 14,
+            "family": {
+              "binder": "k",
+              "index": 5
+            },
+            "line": 21,
+            "ns": 234801042,
+            "phase": "ensures",
+            "query": 14,
+            "status": "unsat"
+          },
+          {
+            "bytes": 115,
+            "claim": 15,
+            "column": 38,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 15,
+            "family": {
+              "binder": "k",
+              "index": 6
+            },
+            "line": 21,
+            "ns": 196632552,
+            "phase": "ensures",
+            "query": 15,
+            "status": "unsat"
+          },
+          {
+            "bytes": 115,
+            "claim": 16,
+            "column": 38,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 16,
+            "family": {
+              "binder": "k",
+              "index": 7
+            },
+            "line": 21,
+            "ns": 223731927,
+            "phase": "ensures",
+            "query": 16,
+            "status": "unsat"
+          },
+          {
+            "bytes": 115,
+            "claim": 17,
+            "column": 38,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 17,
+            "family": {
+              "binder": "k",
+              "index": 8
+            },
+            "line": 21,
+            "ns": 234822396,
+            "phase": "ensures",
+            "query": 17,
+            "status": "unsat"
+          },
+          {
+            "bytes": 115,
+            "claim": 18,
+            "column": 38,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 18,
+            "family": {
+              "binder": "k",
+              "index": 9
+            },
+            "line": 21,
+            "ns": 197055156,
+            "phase": "ensures",
+            "query": 18,
+            "status": "unsat"
+          },
+          {
+            "bytes": 115,
+            "claim": 19,
+            "column": 38,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 19,
+            "family": {
+              "binder": "k",
+              "index": 10
+            },
+            "line": 21,
+            "ns": 253341406,
+            "phase": "ensures",
+            "query": 19,
+            "status": "unsat"
+          },
+          {
+            "bytes": 115,
+            "claim": 20,
+            "column": 38,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 20,
+            "family": {
+              "binder": "k",
+              "index": 11
+            },
+            "line": 21,
+            "ns": 204800209,
+            "phase": "ensures",
+            "query": 20,
+            "status": "unsat"
+          },
+          {
+            "bytes": 115,
+            "claim": 21,
+            "column": 38,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 21,
+            "family": {
+              "binder": "k",
+              "index": 12
+            },
+            "line": 21,
+            "ns": 186970364,
+            "phase": "ensures",
+            "query": 21,
+            "status": "unsat"
+          },
+          {
+            "bytes": 115,
+            "claim": 22,
+            "column": 38,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 22,
+            "family": {
+              "binder": "k",
+              "index": 13
+            },
+            "line": 21,
+            "ns": 202296719,
+            "phase": "ensures",
+            "query": 22,
+            "status": "unsat"
+          },
+          {
+            "bytes": 115,
+            "claim": 23,
+            "column": 38,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 23,
+            "family": {
+              "binder": "k",
+              "index": 14
+            },
+            "line": 21,
+            "ns": 208648542,
+            "phase": "ensures",
+            "query": 23,
+            "status": "unsat"
+          },
+          {
+            "bytes": 115,
+            "claim": 24,
+            "column": 38,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 24,
+            "family": {
+              "binder": "k",
+              "index": 15
+            },
+            "line": 21,
+            "ns": 205643177,
+            "phase": "ensures",
+            "query": 24,
+            "status": "unsat"
+          },
+          {
+            "bytes": 115,
+            "claim": 25,
+            "column": 38,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 25,
+            "family": {
+              "binder": "k",
+              "index": 16
+            },
+            "line": 21,
+            "ns": 186488645,
+            "phase": "ensures",
+            "query": 25,
+            "status": "unsat"
+          },
+          {
+            "bytes": 115,
+            "claim": 26,
+            "column": 38,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 26,
+            "family": {
+              "binder": "k",
+              "index": 17
+            },
+            "line": 21,
+            "ns": 199933385,
+            "phase": "ensures",
+            "query": 26,
+            "status": "unsat"
+          },
+          {
+            "bytes": 115,
+            "claim": 27,
+            "column": 38,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 27,
+            "family": {
+              "binder": "k",
+              "index": 18
+            },
+            "line": 21,
+            "ns": 232897500,
+            "phase": "ensures",
+            "query": 27,
+            "status": "unsat"
+          },
+          {
+            "bytes": 115,
+            "claim": 28,
+            "column": 38,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 28,
+            "family": {
+              "binder": "k",
+              "index": 19
+            },
+            "line": 21,
+            "ns": 228556250,
+            "phase": "ensures",
+            "query": 28,
+            "status": "unsat"
+          },
+          {
+            "bytes": 115,
+            "claim": 29,
+            "column": 38,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 29,
+            "family": {
+              "binder": "k",
+              "index": 20
+            },
+            "line": 21,
+            "ns": 191000312,
+            "phase": "ensures",
+            "query": 29,
+            "status": "unsat"
+          },
+          {
+            "bytes": 115,
+            "claim": 30,
+            "column": 38,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 30,
+            "family": {
+              "binder": "k",
+              "index": 21
+            },
+            "line": 21,
+            "ns": 200993073,
+            "phase": "ensures",
+            "query": 30,
+            "status": "unsat"
+          },
+          {
+            "bytes": 115,
+            "claim": 31,
+            "column": 38,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 31,
+            "family": {
+              "binder": "k",
+              "index": 22
+            },
+            "line": 21,
+            "ns": 193415208,
+            "phase": "ensures",
+            "query": 31,
+            "status": "unsat"
+          },
+          {
+            "bytes": 115,
+            "claim": 32,
+            "column": 38,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 32,
+            "family": {
+              "binder": "k",
+              "index": 23
+            },
+            "line": 21,
+            "ns": 236673593,
+            "phase": "ensures",
+            "query": 32,
+            "status": "unsat"
+          },
+          {
+            "bytes": 115,
+            "claim": 33,
+            "column": 38,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 33,
+            "family": {
+              "binder": "k",
+              "index": 24
+            },
+            "line": 21,
+            "ns": 200564062,
+            "phase": "ensures",
+            "query": 33,
+            "status": "unsat"
+          },
+          {
+            "bytes": 115,
+            "claim": 34,
+            "column": 38,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 34,
+            "family": {
+              "binder": "k",
+              "index": 25
+            },
+            "line": 21,
+            "ns": 201578385,
+            "phase": "ensures",
+            "query": 34,
+            "status": "unsat"
+          },
+          {
+            "bytes": 115,
+            "claim": 35,
+            "column": 38,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 35,
+            "family": {
+              "binder": "k",
+              "index": 26
+            },
+            "line": 21,
+            "ns": 217554532,
+            "phase": "ensures",
+            "query": 35,
+            "status": "unsat"
+          },
+          {
+            "bytes": 115,
+            "claim": 36,
+            "column": 38,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 36,
+            "family": {
+              "binder": "k",
+              "index": 27
+            },
+            "line": 21,
+            "ns": 189006667,
+            "phase": "ensures",
+            "query": 36,
+            "status": "unsat"
+          },
+          {
+            "bytes": 115,
+            "claim": 37,
+            "column": 38,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 37,
+            "family": {
+              "binder": "k",
+              "index": 28
+            },
+            "line": 21,
+            "ns": 226996771,
+            "phase": "ensures",
+            "query": 37,
+            "status": "unsat"
+          },
+          {
+            "bytes": 115,
+            "claim": 38,
+            "column": 38,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 38,
+            "family": {
+              "binder": "k",
+              "index": 29
+            },
+            "line": 21,
+            "ns": 197745625,
+            "phase": "ensures",
+            "query": 38,
+            "status": "unsat"
+          },
+          {
+            "bytes": 115,
+            "claim": 39,
+            "column": 38,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 39,
+            "family": {
+              "binder": "k",
+              "index": 30
+            },
+            "line": 21,
+            "ns": 201212760,
+            "phase": "ensures",
+            "query": 39,
+            "status": "unsat"
+          },
+          {
+            "bytes": 115,
+            "claim": 40,
+            "column": 38,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 40,
+            "family": {
+              "binder": "k",
+              "index": 31
+            },
+            "line": 21,
+            "ns": 223563802,
+            "phase": "ensures",
+            "query": 40,
+            "status": "unsat"
+          },
+          {
+            "bytes": 115,
+            "claim": 41,
+            "column": 38,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 41,
+            "family": {
+              "binder": "k",
+              "index": 32
+            },
+            "line": 21,
+            "ns": 197708645,
+            "phase": "ensures",
+            "query": 41,
+            "status": "unsat"
+          },
+          {
+            "bytes": 115,
+            "claim": 42,
+            "column": 38,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 42,
+            "family": {
+              "binder": "k",
+              "index": 33
+            },
+            "line": 21,
+            "ns": 205590417,
+            "phase": "ensures",
+            "query": 42,
+            "status": "unsat"
+          },
+          {
+            "bytes": 115,
+            "claim": 43,
+            "column": 38,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 43,
+            "family": {
+              "binder": "k",
+              "index": 34
+            },
+            "line": 21,
+            "ns": 215085677,
+            "phase": "ensures",
+            "query": 43,
+            "status": "unsat"
+          },
+          {
+            "bytes": 115,
+            "claim": 44,
+            "column": 38,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 44,
+            "family": {
+              "binder": "k",
+              "index": 35
+            },
+            "line": 21,
+            "ns": 220381615,
+            "phase": "ensures",
+            "query": 44,
+            "status": "unsat"
+          },
+          {
+            "bytes": 115,
+            "claim": 45,
+            "column": 38,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 45,
+            "family": {
+              "binder": "k",
+              "index": 36
+            },
+            "line": 21,
+            "ns": 127459583,
+            "phase": "ensures",
+            "query": 45,
+            "status": "unsat"
+          },
+          {
+            "bytes": 115,
+            "claim": 46,
+            "column": 38,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 46,
+            "family": {
+              "binder": "k",
+              "index": 37
+            },
+            "line": 21,
+            "ns": 219368750,
+            "phase": "ensures",
+            "query": 46,
+            "status": "unsat"
+          },
+          {
+            "bytes": 115,
+            "claim": 47,
+            "column": 38,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 47,
+            "family": {
+              "binder": "k",
+              "index": 38
+            },
+            "line": 21,
+            "ns": 209988594,
+            "phase": "ensures",
+            "query": 47,
+            "status": "unsat"
+          },
+          {
+            "bytes": 115,
+            "claim": 48,
+            "column": 38,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 48,
+            "family": {
+              "binder": "k",
+              "index": 39
+            },
+            "line": 21,
+            "ns": 253332968,
+            "phase": "ensures",
+            "query": 48,
+            "status": "unsat"
+          },
+          {
+            "bytes": 115,
+            "claim": 49,
+            "column": 38,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 49,
+            "family": {
+              "binder": "k",
+              "index": 40
+            },
+            "line": 21,
+            "ns": 211064896,
+            "phase": "ensures",
+            "query": 49,
+            "status": "unsat"
+          },
+          {
+            "bytes": 115,
+            "claim": 50,
+            "column": 38,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 50,
+            "family": {
+              "binder": "k",
+              "index": 41
+            },
+            "line": 21,
+            "ns": 195612760,
+            "phase": "ensures",
+            "query": 50,
+            "status": "unsat"
+          },
+          {
+            "bytes": 115,
+            "claim": 51,
+            "column": 38,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 51,
+            "family": {
+              "binder": "k",
+              "index": 42
+            },
+            "line": 21,
+            "ns": 190990677,
+            "phase": "ensures",
+            "query": 51,
+            "status": "unsat"
+          },
+          {
+            "bytes": 115,
+            "claim": 52,
+            "column": 38,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 52,
+            "family": {
+              "binder": "k",
+              "index": 43
+            },
+            "line": 21,
+            "ns": 207173281,
+            "phase": "ensures",
+            "query": 52,
+            "status": "unsat"
+          },
+          {
+            "bytes": 115,
+            "claim": 53,
+            "column": 38,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 53,
+            "family": {
+              "binder": "k",
+              "index": 44
+            },
+            "line": 21,
+            "ns": 206262969,
+            "phase": "ensures",
+            "query": 53,
+            "status": "unsat"
+          },
+          {
+            "bytes": 115,
+            "claim": 54,
+            "column": 38,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 54,
+            "family": {
+              "binder": "k",
+              "index": 45
+            },
+            "line": 21,
+            "ns": 165500469,
+            "phase": "ensures",
+            "query": 54,
+            "status": "unsat"
+          },
+          {
+            "bytes": 115,
+            "claim": 55,
+            "column": 38,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 55,
+            "family": {
+              "binder": "k",
+              "index": 46
+            },
+            "line": 21,
+            "ns": 200397812,
+            "phase": "ensures",
+            "query": 55,
+            "status": "unsat"
+          },
+          {
+            "bytes": 115,
+            "claim": 56,
+            "column": 38,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 56,
+            "family": {
+              "binder": "k",
+              "index": 47
+            },
+            "line": 21,
+            "ns": 195201250,
+            "phase": "ensures",
+            "query": 56,
+            "status": "unsat"
+          },
+          {
+            "bytes": 115,
+            "claim": 57,
+            "column": 38,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 57,
+            "family": {
+              "binder": "k",
+              "index": 48
+            },
+            "line": 21,
+            "ns": 238303854,
+            "phase": "ensures",
+            "query": 57,
+            "status": "unsat"
+          },
+          {
+            "bytes": 115,
+            "claim": 58,
+            "column": 38,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 58,
+            "family": {
+              "binder": "k",
+              "index": 49
+            },
+            "line": 21,
+            "ns": 217960157,
+            "phase": "ensures",
+            "query": 58,
+            "status": "unsat"
+          },
+          {
+            "bytes": 115,
+            "claim": 59,
+            "column": 38,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 59,
+            "family": {
+              "binder": "k",
+              "index": 50
+            },
+            "line": 21,
+            "ns": 219437916,
+            "phase": "ensures",
+            "query": 59,
+            "status": "unsat"
+          },
+          {
+            "bytes": 115,
+            "claim": 60,
+            "column": 38,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 60,
+            "family": {
+              "binder": "k",
+              "index": 51
+            },
+            "line": 21,
+            "ns": 196088854,
+            "phase": "ensures",
+            "query": 60,
+            "status": "unsat"
+          },
+          {
+            "bytes": 115,
+            "claim": 61,
+            "column": 38,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 61,
+            "family": {
+              "binder": "k",
+              "index": 52
+            },
+            "line": 21,
+            "ns": 233049740,
+            "phase": "ensures",
+            "query": 61,
+            "status": "unsat"
+          },
+          {
+            "bytes": 115,
+            "claim": 62,
+            "column": 38,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 62,
+            "family": {
+              "binder": "k",
+              "index": 53
+            },
+            "line": 21,
+            "ns": 257357604,
+            "phase": "ensures",
+            "query": 62,
+            "status": "unsat"
+          },
+          {
+            "bytes": 115,
+            "claim": 63,
+            "column": 38,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 63,
+            "family": {
+              "binder": "k",
+              "index": 54
+            },
+            "line": 21,
+            "ns": 211235677,
+            "phase": "ensures",
+            "query": 63,
+            "status": "unsat"
+          },
+          {
+            "bytes": 115,
+            "claim": 64,
+            "column": 38,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 64,
+            "family": {
+              "binder": "k",
+              "index": 55
+            },
+            "line": 21,
+            "ns": 198791667,
+            "phase": "ensures",
+            "query": 64,
+            "status": "unsat"
+          },
+          {
+            "bytes": 115,
+            "claim": 65,
+            "column": 38,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 65,
+            "family": {
+              "binder": "k",
+              "index": 56
+            },
+            "line": 21,
+            "ns": 212312969,
+            "phase": "ensures",
+            "query": 65,
+            "status": "unsat"
+          },
+          {
+            "bytes": 115,
+            "claim": 66,
+            "column": 38,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 66,
+            "family": {
+              "binder": "k",
+              "index": 57
+            },
+            "line": 21,
+            "ns": 214319583,
+            "phase": "ensures",
+            "query": 66,
+            "status": "unsat"
+          },
+          {
+            "bytes": 115,
+            "claim": 67,
+            "column": 38,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 67,
+            "family": {
+              "binder": "k",
+              "index": 58
+            },
+            "line": 21,
+            "ns": 211893854,
+            "phase": "ensures",
+            "query": 67,
+            "status": "unsat"
+          },
+          {
+            "bytes": 115,
+            "claim": 68,
+            "column": 38,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 68,
+            "family": {
+              "binder": "k",
+              "index": 59
+            },
+            "line": 21,
+            "ns": 204295729,
+            "phase": "ensures",
+            "query": 68,
+            "status": "unsat"
+          },
+          {
+            "bytes": 115,
+            "claim": 69,
+            "column": 38,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 69,
+            "family": {
+              "binder": "k",
+              "index": 60
+            },
+            "line": 21,
+            "ns": 224142448,
+            "phase": "ensures",
+            "query": 69,
+            "status": "unsat"
+          },
+          {
+            "bytes": 115,
+            "claim": 70,
+            "column": 38,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 70,
+            "family": {
+              "binder": "k",
+              "index": 61
+            },
+            "line": 21,
+            "ns": 199988906,
+            "phase": "ensures",
+            "query": 70,
+            "status": "unsat"
+          },
+          {
+            "bytes": 115,
+            "claim": 71,
+            "column": 38,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 71,
+            "family": {
+              "binder": "k",
+              "index": 62
+            },
+            "line": 21,
+            "ns": 234520782,
+            "phase": "ensures",
+            "query": 71,
+            "status": "unsat"
+          },
+          {
+            "bytes": 115,
+            "claim": 72,
+            "column": 38,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 72,
+            "family": {
+              "binder": "k",
+              "index": 63
+            },
+            "line": 21,
+            "ns": 251836094,
+            "phase": "ensures",
+            "query": 72,
+            "status": "unsat"
+          },
+          {
+            "bytes": 115,
+            "claim": 73,
+            "column": 25,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 73,
+            "family": {
+              "binder": "i",
+              "index": 0
+            },
+            "line": 23,
+            "ns": 191536719,
+            "phase": "ensures",
+            "query": 73,
+            "status": "unsat"
+          },
+          {
+            "bytes": 115,
+            "claim": 74,
+            "column": 25,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 74,
+            "family": {
+              "binder": "i",
+              "index": 1
+            },
+            "line": 23,
+            "ns": 286764375,
+            "phase": "ensures",
+            "query": 74,
+            "status": "unsat"
+          },
+          {
+            "bytes": 115,
+            "claim": 75,
+            "column": 25,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 75,
+            "family": {
+              "binder": "i",
+              "index": 2
+            },
+            "line": 23,
+            "ns": 281943177,
+            "phase": "ensures",
+            "query": 75,
+            "status": "unsat"
+          },
+          {
+            "bytes": 115,
+            "claim": 76,
+            "column": 25,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 76,
+            "family": {
+              "binder": "i",
+              "index": 3
+            },
+            "line": 23,
+            "ns": 294062031,
+            "phase": "ensures",
+            "query": 76,
+            "status": "unsat"
+          },
+          {
+            "bytes": 115,
+            "claim": 77,
+            "column": 25,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 77,
+            "family": {
+              "binder": "i",
+              "index": 4
+            },
+            "line": 23,
+            "ns": 258922396,
+            "phase": "ensures",
+            "query": 77,
+            "status": "unsat"
+          },
+          {
+            "bytes": 115,
+            "claim": 78,
+            "column": 25,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 78,
+            "family": {
+              "binder": "i",
+              "index": 5
+            },
+            "line": 23,
+            "ns": 303528854,
+            "phase": "ensures",
+            "query": 78,
+            "status": "unsat"
+          },
+          {
+            "bytes": 115,
+            "claim": 79,
+            "column": 25,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 79,
+            "family": {
+              "binder": "i",
+              "index": 6
+            },
+            "line": 23,
+            "ns": 242509010,
+            "phase": "ensures",
+            "query": 79,
+            "status": "unsat"
+          },
+          {
+            "bytes": 115,
+            "claim": 80,
+            "column": 25,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 80,
+            "family": {
+              "binder": "i",
+              "index": 7
+            },
+            "line": 23,
+            "ns": 270845886,
+            "phase": "ensures",
+            "query": 80,
+            "status": "unsat"
+          },
+          {
+            "bytes": 115,
+            "claim": 81,
+            "column": 25,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 81,
+            "family": {
+              "binder": "i",
+              "index": 8
+            },
+            "line": 23,
+            "ns": 252319479,
+            "phase": "ensures",
+            "query": 81,
+            "status": "unsat"
+          },
+          {
+            "bytes": 115,
+            "claim": 82,
+            "column": 25,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 82,
+            "family": {
+              "binder": "i",
+              "index": 9
+            },
+            "line": 23,
+            "ns": 243755052,
+            "phase": "ensures",
+            "query": 82,
+            "status": "unsat"
+          },
+          {
+            "bytes": 115,
+            "claim": 83,
+            "column": 25,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 83,
+            "family": {
+              "binder": "i",
+              "index": 10
+            },
+            "line": 23,
+            "ns": 267994636,
+            "phase": "ensures",
+            "query": 83,
+            "status": "unsat"
+          },
+          {
+            "bytes": 115,
+            "claim": 84,
+            "column": 25,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 84,
+            "family": {
+              "binder": "i",
+              "index": 11
+            },
+            "line": 23,
+            "ns": 254830468,
+            "phase": "ensures",
+            "query": 84,
+            "status": "unsat"
+          },
+          {
+            "bytes": 115,
+            "claim": 85,
+            "column": 25,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 85,
+            "family": {
+              "binder": "i",
+              "index": 12
+            },
+            "line": 23,
+            "ns": 273920261,
+            "phase": "ensures",
+            "query": 85,
+            "status": "unsat"
+          },
+          {
+            "bytes": 115,
+            "claim": 86,
+            "column": 25,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 86,
+            "family": {
+              "binder": "i",
+              "index": 13
+            },
+            "line": 23,
+            "ns": 236250781,
+            "phase": "ensures",
+            "query": 86,
+            "status": "unsat"
+          },
+          {
+            "bytes": 115,
+            "claim": 87,
+            "column": 25,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 87,
+            "family": {
+              "binder": "i",
+              "index": 14
+            },
+            "line": 23,
+            "ns": 316142187,
+            "phase": "ensures",
+            "query": 87,
+            "status": "unsat"
+          },
+          {
+            "bytes": 115,
+            "claim": 88,
+            "column": 25,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 88,
+            "family": {
+              "binder": "i",
+              "index": 15
+            },
+            "line": 23,
+            "ns": 274038125,
+            "phase": "ensures",
+            "query": 88,
+            "status": "unsat"
+          },
+          {
+            "bytes": 115,
+            "claim": 89,
+            "column": 25,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 89,
+            "family": {
+              "binder": "i",
+              "index": 16
+            },
+            "line": 23,
+            "ns": 276891771,
+            "phase": "ensures",
+            "query": 89,
+            "status": "unsat"
+          },
+          {
+            "bytes": 115,
+            "claim": 90,
+            "column": 25,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 90,
+            "family": {
+              "binder": "i",
+              "index": 17
+            },
+            "line": 23,
+            "ns": 264512083,
+            "phase": "ensures",
+            "query": 90,
+            "status": "unsat"
+          },
+          {
+            "bytes": 115,
+            "claim": 91,
+            "column": 25,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 91,
+            "family": {
+              "binder": "i",
+              "index": 18
+            },
+            "line": 23,
+            "ns": 256523489,
+            "phase": "ensures",
+            "query": 91,
+            "status": "unsat"
+          },
+          {
+            "bytes": 115,
+            "claim": 92,
+            "column": 25,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 92,
+            "family": {
+              "binder": "i",
+              "index": 19
+            },
+            "line": 23,
+            "ns": 266519375,
+            "phase": "ensures",
+            "query": 92,
+            "status": "unsat"
+          },
+          {
+            "bytes": 115,
+            "claim": 93,
+            "column": 25,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 93,
+            "family": {
+              "binder": "i",
+              "index": 20
+            },
+            "line": 23,
+            "ns": 238245416,
+            "phase": "ensures",
+            "query": 93,
+            "status": "unsat"
+          },
+          {
+            "bytes": 115,
+            "claim": 94,
+            "column": 25,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 94,
+            "family": {
+              "binder": "i",
+              "index": 21
+            },
+            "line": 23,
+            "ns": 249693333,
+            "phase": "ensures",
+            "query": 94,
+            "status": "unsat"
+          },
+          {
+            "bytes": 115,
+            "claim": 95,
+            "column": 25,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 95,
+            "family": {
+              "binder": "i",
+              "index": 22
+            },
+            "line": 23,
+            "ns": 295759843,
+            "phase": "ensures",
+            "query": 95,
+            "status": "unsat"
+          },
+          {
+            "bytes": 115,
+            "claim": 96,
+            "column": 25,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 96,
+            "family": {
+              "binder": "i",
+              "index": 23
+            },
+            "line": 23,
+            "ns": 261420312,
+            "phase": "ensures",
+            "query": 96,
+            "status": "unsat"
+          },
+          {
+            "bytes": 115,
+            "claim": 97,
+            "column": 25,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 97,
+            "family": {
+              "binder": "i",
+              "index": 24
+            },
+            "line": 23,
+            "ns": 278906354,
+            "phase": "ensures",
+            "query": 97,
+            "status": "unsat"
+          },
+          {
+            "bytes": 115,
+            "claim": 98,
+            "column": 25,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 98,
+            "family": {
+              "binder": "i",
+              "index": 25
+            },
+            "line": 23,
+            "ns": 254878854,
+            "phase": "ensures",
+            "query": 98,
+            "status": "unsat"
+          },
+          {
+            "bytes": 115,
+            "claim": 99,
+            "column": 25,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 99,
+            "family": {
+              "binder": "i",
+              "index": 26
+            },
+            "line": 23,
+            "ns": 261820573,
+            "phase": "ensures",
+            "query": 99,
+            "status": "unsat"
+          },
+          {
+            "bytes": 115,
+            "claim": 100,
+            "column": 25,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 100,
+            "family": {
+              "binder": "i",
+              "index": 27
+            },
+            "line": 23,
+            "ns": 254416771,
+            "phase": "ensures",
+            "query": 100,
+            "status": "unsat"
+          },
+          {
+            "bytes": 116,
+            "claim": 101,
+            "column": 25,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 101,
+            "family": {
+              "binder": "i",
+              "index": 28
+            },
+            "line": 23,
+            "ns": 301427447,
+            "phase": "ensures",
+            "query": 101,
+            "status": "unsat"
+          },
+          {
+            "bytes": 116,
+            "claim": 102,
+            "column": 25,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 102,
+            "family": {
+              "binder": "i",
+              "index": 29
+            },
+            "line": 23,
+            "ns": 241469114,
+            "phase": "ensures",
+            "query": 102,
+            "status": "unsat"
+          },
+          {
+            "bytes": 116,
+            "claim": 103,
+            "column": 25,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 103,
+            "family": {
+              "binder": "i",
+              "index": 30
+            },
+            "line": 23,
+            "ns": 298431302,
+            "phase": "ensures",
+            "query": 103,
+            "status": "unsat"
+          },
+          {
+            "bytes": 116,
+            "claim": 104,
+            "column": 25,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 104,
+            "family": {
+              "binder": "i",
+              "index": 31
+            },
+            "line": 23,
+            "ns": 290385000,
+            "phase": "ensures",
+            "query": 104,
+            "status": "unsat"
+          },
+          {
+            "bytes": 116,
+            "claim": 105,
+            "column": 25,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 105,
+            "family": {
+              "binder": "j",
+              "index": 0
+            },
+            "line": 27,
+            "ns": 303577396,
+            "phase": "ensures",
+            "query": 105,
+            "status": "unsat"
+          },
+          {
+            "bytes": 116,
+            "claim": 106,
+            "column": 25,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 106,
+            "family": {
+              "binder": "j",
+              "index": 1
+            },
+            "line": 27,
+            "ns": 310846094,
+            "phase": "ensures",
+            "query": 106,
+            "status": "unsat"
+          },
+          {
+            "bytes": 116,
+            "claim": 107,
+            "column": 25,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 107,
+            "family": {
+              "binder": "j",
+              "index": 2
+            },
+            "line": 27,
+            "ns": 257750886,
+            "phase": "ensures",
+            "query": 107,
+            "status": "unsat"
+          },
+          {
+            "bytes": 116,
+            "claim": 108,
+            "column": 25,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 108,
+            "family": {
+              "binder": "j",
+              "index": 3
+            },
+            "line": 27,
+            "ns": 308362344,
+            "phase": "ensures",
+            "query": 108,
+            "status": "unsat"
+          },
+          {
+            "bytes": 116,
+            "claim": 109,
+            "column": 25,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 109,
+            "family": {
+              "binder": "j",
+              "index": 4
+            },
+            "line": 27,
+            "ns": 345562760,
+            "phase": "ensures",
+            "query": 109,
+            "status": "unsat"
+          },
+          {
+            "bytes": 116,
+            "claim": 110,
+            "column": 25,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 110,
+            "family": {
+              "binder": "j",
+              "index": 5
+            },
+            "line": 27,
+            "ns": 248745469,
+            "phase": "ensures",
+            "query": 110,
+            "status": "unsat"
+          },
+          {
+            "bytes": 116,
+            "claim": 111,
+            "column": 25,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 111,
+            "family": {
+              "binder": "j",
+              "index": 6
+            },
+            "line": 27,
+            "ns": 327373021,
+            "phase": "ensures",
+            "query": 111,
+            "status": "unsat"
+          },
+          {
+            "bytes": 116,
+            "claim": 112,
+            "column": 25,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 112,
+            "family": {
+              "binder": "j",
+              "index": 7
+            },
+            "line": 27,
+            "ns": 307044167,
+            "phase": "ensures",
+            "query": 112,
+            "status": "unsat"
+          },
+          {
+            "bytes": 116,
+            "claim": 113,
+            "column": 25,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 113,
+            "family": {
+              "binder": "j",
+              "index": 8
+            },
+            "line": 27,
+            "ns": 323270520,
+            "phase": "ensures",
+            "query": 113,
+            "status": "unsat"
+          },
+          {
+            "bytes": 116,
+            "claim": 114,
+            "column": 25,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 114,
+            "family": {
+              "binder": "j",
+              "index": 9
+            },
+            "line": 27,
+            "ns": 304643333,
+            "phase": "ensures",
+            "query": 114,
+            "status": "unsat"
+          },
+          {
+            "bytes": 116,
+            "claim": 115,
+            "column": 25,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 115,
+            "family": {
+              "binder": "j",
+              "index": 10
+            },
+            "line": 27,
+            "ns": 273976302,
+            "phase": "ensures",
+            "query": 115,
+            "status": "unsat"
+          },
+          {
+            "bytes": 116,
+            "claim": 116,
+            "column": 25,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 116,
+            "family": {
+              "binder": "j",
+              "index": 11
+            },
+            "line": 27,
+            "ns": 328671823,
+            "phase": "ensures",
+            "query": 116,
+            "status": "unsat"
+          },
+          {
+            "bytes": 116,
+            "claim": 117,
+            "column": 25,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 117,
+            "family": {
+              "binder": "j",
+              "index": 12
+            },
+            "line": 27,
+            "ns": 290303959,
+            "phase": "ensures",
+            "query": 117,
+            "status": "unsat"
+          },
+          {
+            "bytes": 116,
+            "claim": 118,
+            "column": 25,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 118,
+            "family": {
+              "binder": "j",
+              "index": 13
+            },
+            "line": 27,
+            "ns": 288130989,
+            "phase": "ensures",
+            "query": 118,
+            "status": "unsat"
+          },
+          {
+            "bytes": 116,
+            "claim": 119,
+            "column": 25,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 119,
+            "family": {
+              "binder": "j",
+              "index": 14
+            },
+            "line": 27,
+            "ns": 279724792,
+            "phase": "ensures",
+            "query": 119,
+            "status": "unsat"
+          },
+          {
+            "bytes": 116,
+            "claim": 120,
+            "column": 25,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 120,
+            "family": {
+              "binder": "j",
+              "index": 15
+            },
+            "line": 27,
+            "ns": 275041979,
+            "phase": "ensures",
+            "query": 120,
+            "status": "unsat"
+          },
+          {
+            "bytes": 116,
+            "claim": 121,
+            "column": 25,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 121,
+            "family": {
+              "binder": "j",
+              "index": 16
+            },
+            "line": 27,
+            "ns": 334246562,
+            "phase": "ensures",
+            "query": 121,
+            "status": "unsat"
+          },
+          {
+            "bytes": 116,
+            "claim": 122,
+            "column": 25,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 122,
+            "family": {
+              "binder": "j",
+              "index": 17
+            },
+            "line": 27,
+            "ns": 295508906,
+            "phase": "ensures",
+            "query": 122,
+            "status": "unsat"
+          },
+          {
+            "bytes": 116,
+            "claim": 123,
+            "column": 25,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 123,
+            "family": {
+              "binder": "j",
+              "index": 18
+            },
+            "line": 27,
+            "ns": 288309374,
+            "phase": "ensures",
+            "query": 123,
+            "status": "unsat"
+          },
+          {
+            "bytes": 116,
+            "claim": 124,
+            "column": 25,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 124,
+            "family": {
+              "binder": "j",
+              "index": 19
+            },
+            "line": 27,
+            "ns": 256473281,
+            "phase": "ensures",
+            "query": 124,
+            "status": "unsat"
+          },
+          {
+            "bytes": 116,
+            "claim": 125,
+            "column": 25,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 125,
+            "family": {
+              "binder": "j",
+              "index": 20
+            },
+            "line": 27,
+            "ns": 276264427,
+            "phase": "ensures",
+            "query": 125,
+            "status": "unsat"
+          },
+          {
+            "bytes": 116,
+            "claim": 126,
+            "column": 25,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 126,
+            "family": {
+              "binder": "j",
+              "index": 21
+            },
+            "line": 27,
+            "ns": 241791822,
+            "phase": "ensures",
+            "query": 126,
+            "status": "unsat"
+          },
+          {
+            "bytes": 116,
+            "claim": 127,
+            "column": 25,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 127,
+            "family": {
+              "binder": "j",
+              "index": 22
+            },
+            "line": 27,
+            "ns": 240058437,
+            "phase": "ensures",
+            "query": 127,
+            "status": "unsat"
+          },
+          {
+            "bytes": 116,
+            "claim": 128,
+            "column": 25,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 128,
+            "family": {
+              "binder": "j",
+              "index": 23
+            },
+            "line": 27,
+            "ns": 260706770,
+            "phase": "ensures",
+            "query": 128,
+            "status": "unsat"
+          },
+          {
+            "bytes": 116,
+            "claim": 129,
+            "column": 25,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 129,
+            "family": {
+              "binder": "j",
+              "index": 24
+            },
+            "line": 27,
+            "ns": 249803802,
+            "phase": "ensures",
+            "query": 129,
+            "status": "unsat"
+          },
+          {
+            "bytes": 116,
+            "claim": 130,
+            "column": 25,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 130,
+            "family": {
+              "binder": "j",
+              "index": 25
+            },
+            "line": 27,
+            "ns": 265901042,
+            "phase": "ensures",
+            "query": 130,
+            "status": "unsat"
+          },
+          {
+            "bytes": 116,
+            "claim": 131,
+            "column": 25,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 131,
+            "family": {
+              "binder": "j",
+              "index": 26
+            },
+            "line": 27,
+            "ns": 264623125,
+            "phase": "ensures",
+            "query": 131,
+            "status": "unsat"
+          },
+          {
+            "bytes": 116,
+            "claim": 132,
+            "column": 25,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 132,
+            "family": {
+              "binder": "j",
+              "index": 27
+            },
+            "line": 27,
+            "ns": 294574479,
+            "phase": "ensures",
+            "query": 132,
+            "status": "unsat"
+          },
+          {
+            "bytes": 116,
+            "claim": 133,
+            "column": 25,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 133,
+            "family": {
+              "binder": "j",
+              "index": 28
+            },
+            "line": 27,
+            "ns": 258715312,
+            "phase": "ensures",
+            "query": 133,
+            "status": "unsat"
+          },
+          {
+            "bytes": 116,
+            "claim": 134,
+            "column": 25,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 134,
+            "family": {
+              "binder": "j",
+              "index": 29
+            },
+            "line": 27,
+            "ns": 261980208,
+            "phase": "ensures",
+            "query": 134,
+            "status": "unsat"
+          },
+          {
+            "bytes": 116,
+            "claim": 135,
+            "column": 25,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 135,
+            "family": {
+              "binder": "j",
+              "index": 30
+            },
+            "line": 27,
+            "ns": 240630729,
+            "phase": "ensures",
+            "query": 135,
+            "status": "unsat"
+          },
+          {
+            "bytes": 116,
+            "claim": 136,
+            "column": 25,
+            "command": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+            "condition": 136,
+            "family": {
+              "binder": "j",
+              "index": 31
+            },
+            "line": 27,
+            "ns": 290747396,
+            "phase": "ensures",
+            "query": 136,
+            "status": "unsat"
+          }
+        ],
+        "claims": 136,
+        "definitions_bytes": 705778,
+        "pass_number": 2,
+        "procedure": "mos_pack",
+        "query_sha256": "8e1a587877986696955f891c48374630292c333e7b5e713b76adfa4d61788778",
+        "reused": false,
+        "solver_ns": 32913008321,
+        "strategy": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+        "target": "aarch64",
+        "timeout_ms": 5000,
+        "z3": "4.13.3.0"
+      },
+      {
+        "checks": [
+          {
+            "bytes": 42,
+            "claim": 1,
+            "column": 16,
+            "command": "(check-sat)",
+            "condition": 1,
+            "line": 67,
+            "ns": 466875,
+            "phase": "ensures",
+            "query": 1,
+            "status": "unsat"
+          },
+          {
+            "bytes": 42,
+            "claim": 2,
+            "column": 51,
+            "command": "(check-sat)",
+            "condition": 2,
+            "family": {
+              "binder": "i",
+              "index": 0
+            },
+            "line": 69,
+            "ns": 3463125,
+            "phase": "ensures",
+            "query": 2,
+            "status": "unsat"
+          },
+          {
+            "bytes": 42,
+            "claim": 3,
+            "column": 51,
+            "command": "(check-sat)",
+            "condition": 3,
+            "family": {
+              "binder": "i",
+              "index": 1
+            },
+            "line": 69,
+            "ns": 3449427,
+            "phase": "ensures",
+            "query": 3,
+            "status": "unsat"
+          },
+          {
+            "bytes": 42,
+            "claim": 4,
+            "column": 51,
+            "command": "(check-sat)",
+            "condition": 4,
+            "family": {
+              "binder": "i",
+              "index": 2
+            },
+            "line": 69,
+            "ns": 3687031,
+            "phase": "ensures",
+            "query": 4,
+            "status": "unsat"
+          },
+          {
+            "bytes": 42,
+            "claim": 5,
+            "column": 51,
+            "command": "(check-sat)",
+            "condition": 5,
+            "family": {
+              "binder": "i",
+              "index": 3
+            },
+            "line": 69,
+            "ns": 3695938,
+            "phase": "ensures",
+            "query": 5,
+            "status": "unsat"
+          },
+          {
+            "bytes": 42,
+            "claim": 6,
+            "column": 51,
+            "command": "(check-sat)",
+            "condition": 6,
+            "family": {
+              "binder": "i",
+              "index": 4
+            },
+            "line": 69,
+            "ns": 3718125,
+            "phase": "ensures",
+            "query": 6,
+            "status": "unsat"
+          },
+          {
+            "bytes": 42,
+            "claim": 7,
+            "column": 51,
+            "command": "(check-sat)",
+            "condition": 7,
+            "family": {
+              "binder": "i",
+              "index": 5
+            },
+            "line": 69,
+            "ns": 3808229,
+            "phase": "ensures",
+            "query": 7,
+            "status": "unsat"
+          },
+          {
+            "bytes": 42,
+            "claim": 8,
+            "column": 51,
+            "command": "(check-sat)",
+            "condition": 8,
+            "family": {
+              "binder": "i",
+              "index": 6
+            },
+            "line": 69,
+            "ns": 3611823,
+            "phase": "ensures",
+            "query": 8,
+            "status": "unsat"
+          },
+          {
+            "bytes": 42,
+            "claim": 9,
+            "column": 51,
+            "command": "(check-sat)",
+            "condition": 9,
+            "family": {
+              "binder": "i",
+              "index": 7
+            },
+            "line": 69,
+            "ns": 5488333,
+            "phase": "ensures",
+            "query": 9,
+            "status": "unsat"
+          },
+          {
+            "bytes": 42,
+            "claim": 10,
+            "column": 51,
+            "command": "(check-sat)",
+            "condition": 10,
+            "family": {
+              "binder": "i",
+              "index": 8
+            },
+            "line": 69,
+            "ns": 3749115,
+            "phase": "ensures",
+            "query": 10,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 11,
+            "column": 51,
+            "command": "(check-sat)",
+            "condition": 11,
+            "family": {
+              "binder": "i",
+              "index": 9
+            },
+            "line": 69,
+            "ns": 3549219,
+            "phase": "ensures",
+            "query": 11,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 12,
+            "column": 51,
+            "command": "(check-sat)",
+            "condition": 12,
+            "family": {
+              "binder": "i",
+              "index": 10
+            },
+            "line": 69,
+            "ns": 3628907,
+            "phase": "ensures",
+            "query": 12,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 13,
+            "column": 51,
+            "command": "(check-sat)",
+            "condition": 13,
+            "family": {
+              "binder": "i",
+              "index": 11
+            },
+            "line": 69,
+            "ns": 3796458,
+            "phase": "ensures",
+            "query": 13,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 14,
+            "column": 51,
+            "command": "(check-sat)",
+            "condition": 14,
+            "family": {
+              "binder": "i",
+              "index": 12
+            },
+            "line": 69,
+            "ns": 3795937,
+            "phase": "ensures",
+            "query": 14,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 15,
+            "column": 51,
+            "command": "(check-sat)",
+            "condition": 15,
+            "family": {
+              "binder": "i",
+              "index": 13
+            },
+            "line": 69,
+            "ns": 3631094,
+            "phase": "ensures",
+            "query": 15,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 16,
+            "column": 51,
+            "command": "(check-sat)",
+            "condition": 16,
+            "family": {
+              "binder": "i",
+              "index": 14
+            },
+            "line": 69,
+            "ns": 3834531,
+            "phase": "ensures",
+            "query": 16,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 17,
+            "column": 51,
+            "command": "(check-sat)",
+            "condition": 17,
+            "family": {
+              "binder": "i",
+              "index": 15
+            },
+            "line": 69,
+            "ns": 3824532,
+            "phase": "ensures",
+            "query": 17,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 18,
+            "column": 51,
+            "command": "(check-sat)",
+            "condition": 18,
+            "family": {
+              "binder": "i",
+              "index": 16
+            },
+            "line": 69,
+            "ns": 3821666,
+            "phase": "ensures",
+            "query": 18,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 19,
+            "column": 51,
+            "command": "(check-sat)",
+            "condition": 19,
+            "family": {
+              "binder": "i",
+              "index": 17
+            },
+            "line": 69,
+            "ns": 3748541,
+            "phase": "ensures",
+            "query": 19,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 20,
+            "column": 51,
+            "command": "(check-sat)",
+            "condition": 20,
+            "family": {
+              "binder": "i",
+              "index": 18
+            },
+            "line": 69,
+            "ns": 3491459,
+            "phase": "ensures",
+            "query": 20,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 21,
+            "column": 51,
+            "command": "(check-sat)",
+            "condition": 21,
+            "family": {
+              "binder": "i",
+              "index": 19
+            },
+            "line": 69,
+            "ns": 3488073,
+            "phase": "ensures",
+            "query": 21,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 22,
+            "column": 51,
+            "command": "(check-sat)",
+            "condition": 22,
+            "family": {
+              "binder": "i",
+              "index": 20
+            },
+            "line": 69,
+            "ns": 5076823,
+            "phase": "ensures",
+            "query": 22,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 23,
+            "column": 51,
+            "command": "(check-sat)",
+            "condition": 23,
+            "family": {
+              "binder": "i",
+              "index": 21
+            },
+            "line": 69,
+            "ns": 3677916,
+            "phase": "ensures",
+            "query": 23,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 24,
+            "column": 51,
+            "command": "(check-sat)",
+            "condition": 24,
+            "family": {
+              "binder": "i",
+              "index": 22
+            },
+            "line": 69,
+            "ns": 3863698,
+            "phase": "ensures",
+            "query": 24,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 25,
+            "column": 51,
+            "command": "(check-sat)",
+            "condition": 25,
+            "family": {
+              "binder": "i",
+              "index": 23
+            },
+            "line": 69,
+            "ns": 3857292,
+            "phase": "ensures",
+            "query": 25,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 26,
+            "column": 51,
+            "command": "(check-sat)",
+            "condition": 26,
+            "family": {
+              "binder": "i",
+              "index": 24
+            },
+            "line": 69,
+            "ns": 5234583,
+            "phase": "ensures",
+            "query": 26,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 27,
+            "column": 51,
+            "command": "(check-sat)",
+            "condition": 27,
+            "family": {
+              "binder": "i",
+              "index": 25
+            },
+            "line": 69,
+            "ns": 3479323,
+            "phase": "ensures",
+            "query": 27,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 28,
+            "column": 51,
+            "command": "(check-sat)",
+            "condition": 28,
+            "family": {
+              "binder": "i",
+              "index": 26
+            },
+            "line": 69,
+            "ns": 3609167,
+            "phase": "ensures",
+            "query": 28,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 29,
+            "column": 51,
+            "command": "(check-sat)",
+            "condition": 29,
+            "family": {
+              "binder": "i",
+              "index": 27
+            },
+            "line": 69,
+            "ns": 3645677,
+            "phase": "ensures",
+            "query": 29,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 30,
+            "column": 51,
+            "command": "(check-sat)",
+            "condition": 30,
+            "family": {
+              "binder": "i",
+              "index": 28
+            },
+            "line": 69,
+            "ns": 3729427,
+            "phase": "ensures",
+            "query": 30,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 31,
+            "column": 51,
+            "command": "(check-sat)",
+            "condition": 31,
+            "family": {
+              "binder": "i",
+              "index": 29
+            },
+            "line": 69,
+            "ns": 3506302,
+            "phase": "ensures",
+            "query": 31,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 32,
+            "column": 51,
+            "command": "(check-sat)",
+            "condition": 32,
+            "family": {
+              "binder": "i",
+              "index": 30
+            },
+            "line": 69,
+            "ns": 3576250,
+            "phase": "ensures",
+            "query": 32,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 33,
+            "column": 51,
+            "command": "(check-sat)",
+            "condition": 33,
+            "family": {
+              "binder": "i",
+              "index": 31
+            },
+            "line": 69,
+            "ns": 3595937,
+            "phase": "ensures",
+            "query": 33,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 34,
+            "column": 56,
+            "command": "(check-sat)",
+            "condition": 34,
+            "family": {
+              "binder": "j",
+              "index": 0
+            },
+            "line": 73,
+            "ns": 4900260,
+            "phase": "ensures",
+            "query": 34,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 35,
+            "column": 56,
+            "command": "(check-sat)",
+            "condition": 35,
+            "family": {
+              "binder": "j",
+              "index": 1
+            },
+            "line": 73,
+            "ns": 3550781,
+            "phase": "ensures",
+            "query": 35,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 36,
+            "column": 56,
+            "command": "(check-sat)",
+            "condition": 36,
+            "family": {
+              "binder": "j",
+              "index": 2
+            },
+            "line": 73,
+            "ns": 3514896,
+            "phase": "ensures",
+            "query": 36,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 37,
+            "column": 56,
+            "command": "(check-sat)",
+            "condition": 37,
+            "family": {
+              "binder": "j",
+              "index": 3
+            },
+            "line": 73,
+            "ns": 3595052,
+            "phase": "ensures",
+            "query": 37,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 38,
+            "column": 56,
+            "command": "(check-sat)",
+            "condition": 38,
+            "family": {
+              "binder": "j",
+              "index": 4
+            },
+            "line": 73,
+            "ns": 3586927,
+            "phase": "ensures",
+            "query": 38,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 39,
+            "column": 56,
+            "command": "(check-sat)",
+            "condition": 39,
+            "family": {
+              "binder": "j",
+              "index": 5
+            },
+            "line": 73,
+            "ns": 3792031,
+            "phase": "ensures",
+            "query": 39,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 40,
+            "column": 56,
+            "command": "(check-sat)",
+            "condition": 40,
+            "family": {
+              "binder": "j",
+              "index": 6
+            },
+            "line": 73,
+            "ns": 3657344,
+            "phase": "ensures",
+            "query": 40,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 41,
+            "column": 56,
+            "command": "(check-sat)",
+            "condition": 41,
+            "family": {
+              "binder": "j",
+              "index": 7
+            },
+            "line": 73,
+            "ns": 3574948,
+            "phase": "ensures",
+            "query": 41,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 42,
+            "column": 56,
+            "command": "(check-sat)",
+            "condition": 42,
+            "family": {
+              "binder": "j",
+              "index": 8
+            },
+            "line": 73,
+            "ns": 3615729,
+            "phase": "ensures",
+            "query": 42,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 43,
+            "column": 56,
+            "command": "(check-sat)",
+            "condition": 43,
+            "family": {
+              "binder": "j",
+              "index": 9
+            },
+            "line": 73,
+            "ns": 3961041,
+            "phase": "ensures",
+            "query": 43,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 44,
+            "column": 56,
+            "command": "(check-sat)",
+            "condition": 44,
+            "family": {
+              "binder": "j",
+              "index": 10
+            },
+            "line": 73,
+            "ns": 3676041,
+            "phase": "ensures",
+            "query": 44,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 45,
+            "column": 56,
+            "command": "(check-sat)",
+            "condition": 45,
+            "family": {
+              "binder": "j",
+              "index": 11
+            },
+            "line": 73,
+            "ns": 3471562,
+            "phase": "ensures",
+            "query": 45,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 46,
+            "column": 56,
+            "command": "(check-sat)",
+            "condition": 46,
+            "family": {
+              "binder": "j",
+              "index": 12
+            },
+            "line": 73,
+            "ns": 3341355,
+            "phase": "ensures",
+            "query": 46,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 47,
+            "column": 56,
+            "command": "(check-sat)",
+            "condition": 47,
+            "family": {
+              "binder": "j",
+              "index": 13
+            },
+            "line": 73,
+            "ns": 3428177,
+            "phase": "ensures",
+            "query": 47,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 48,
+            "column": 56,
+            "command": "(check-sat)",
+            "condition": 48,
+            "family": {
+              "binder": "j",
+              "index": 14
+            },
+            "line": 73,
+            "ns": 3769844,
+            "phase": "ensures",
+            "query": 48,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 49,
+            "column": 56,
+            "command": "(check-sat)",
+            "condition": 49,
+            "family": {
+              "binder": "j",
+              "index": 15
+            },
+            "line": 73,
+            "ns": 4672136,
+            "phase": "ensures",
+            "query": 49,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 50,
+            "column": 56,
+            "command": "(check-sat)",
+            "condition": 50,
+            "family": {
+              "binder": "j",
+              "index": 16
+            },
+            "line": 73,
+            "ns": 3711094,
+            "phase": "ensures",
+            "query": 50,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 51,
+            "column": 56,
+            "command": "(check-sat)",
+            "condition": 51,
+            "family": {
+              "binder": "j",
+              "index": 17
+            },
+            "line": 73,
+            "ns": 5436250,
+            "phase": "ensures",
+            "query": 51,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 52,
+            "column": 56,
+            "command": "(check-sat)",
+            "condition": 52,
+            "family": {
+              "binder": "j",
+              "index": 18
+            },
+            "line": 73,
+            "ns": 3818073,
+            "phase": "ensures",
+            "query": 52,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 53,
+            "column": 56,
+            "command": "(check-sat)",
+            "condition": 53,
+            "family": {
+              "binder": "j",
+              "index": 19
+            },
+            "line": 73,
+            "ns": 3806250,
+            "phase": "ensures",
+            "query": 53,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 54,
+            "column": 56,
+            "command": "(check-sat)",
+            "condition": 54,
+            "family": {
+              "binder": "j",
+              "index": 20
+            },
+            "line": 73,
+            "ns": 3678698,
+            "phase": "ensures",
+            "query": 54,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 55,
+            "column": 56,
+            "command": "(check-sat)",
+            "condition": 55,
+            "family": {
+              "binder": "j",
+              "index": 21
+            },
+            "line": 73,
+            "ns": 3891198,
+            "phase": "ensures",
+            "query": 55,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 56,
+            "column": 56,
+            "command": "(check-sat)",
+            "condition": 56,
+            "family": {
+              "binder": "j",
+              "index": 22
+            },
+            "line": 73,
+            "ns": 3933698,
+            "phase": "ensures",
+            "query": 56,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 57,
+            "column": 56,
+            "command": "(check-sat)",
+            "condition": 57,
+            "family": {
+              "binder": "j",
+              "index": 23
+            },
+            "line": 73,
+            "ns": 3676250,
+            "phase": "ensures",
+            "query": 57,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 58,
+            "column": 56,
+            "command": "(check-sat)",
+            "condition": 58,
+            "family": {
+              "binder": "j",
+              "index": 24
+            },
+            "line": 73,
+            "ns": 3417343,
+            "phase": "ensures",
+            "query": 58,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 59,
+            "column": 56,
+            "command": "(check-sat)",
+            "condition": 59,
+            "family": {
+              "binder": "j",
+              "index": 25
+            },
+            "line": 73,
+            "ns": 3628803,
+            "phase": "ensures",
+            "query": 59,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 60,
+            "column": 56,
+            "command": "(check-sat)",
+            "condition": 60,
+            "family": {
+              "binder": "j",
+              "index": 26
+            },
+            "line": 73,
+            "ns": 4135105,
+            "phase": "ensures",
+            "query": 60,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 61,
+            "column": 56,
+            "command": "(check-sat)",
+            "condition": 61,
+            "family": {
+              "binder": "j",
+              "index": 27
+            },
+            "line": 73,
+            "ns": 3838021,
+            "phase": "ensures",
+            "query": 61,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 62,
+            "column": 56,
+            "command": "(check-sat)",
+            "condition": 62,
+            "family": {
+              "binder": "j",
+              "index": 28
+            },
+            "line": 73,
+            "ns": 3696458,
+            "phase": "ensures",
+            "query": 62,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 63,
+            "column": 56,
+            "command": "(check-sat)",
+            "condition": 63,
+            "family": {
+              "binder": "j",
+              "index": 29
+            },
+            "line": 73,
+            "ns": 3633594,
+            "phase": "ensures",
+            "query": 63,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 64,
+            "column": 56,
+            "command": "(check-sat)",
+            "condition": 64,
+            "family": {
+              "binder": "j",
+              "index": 30
+            },
+            "line": 73,
+            "ns": 3619167,
+            "phase": "ensures",
+            "query": 64,
+            "status": "unsat"
+          },
+          {
+            "bytes": 43,
+            "claim": 65,
+            "column": 56,
+            "command": "(check-sat)",
+            "condition": 65,
+            "family": {
+              "binder": "j",
+              "index": 31
+            },
+            "line": 73,
+            "ns": 3529270,
+            "phase": "ensures",
+            "query": 65,
+            "status": "unsat"
+          }
+        ],
+        "claims": 65,
+        "definitions_bytes": 80366,
+        "pass_number": 3,
+        "procedure": "mos_paint",
+        "query_sha256": "62b436dc1923be9bcefc2979c30aae34ba60aee4a5cb1b31960e2d559549fb0e",
+        "reused": false,
+        "solver_ns": 268738281,
+        "strategy": "(check-sat)",
+        "target": "aarch64",
+        "timeout_ms": 5000,
+        "z3": "4.13.3.0"
+      },
+      {
+        "checks": [],
+        "claims": 64,
+        "definitions_bytes": 37470,
+        "from_pass": 1,
+        "pass_number": 4,
+        "procedure": "mos_diff",
+        "query_sha256": "986784f4b1c3d86ceca8f483ae6afc3c93f053cb6f7d837e8ae48861eb214b54",
+        "reused": true,
+        "solver_ns": 0,
+        "strategy": "(check-sat)",
+        "target": "aarch64",
+        "timeout_ms": 5000,
+        "z3": "4.13.3.0"
+      },
+      {
+        "checks": [],
+        "claims": 136,
+        "definitions_bytes": 705778,
+        "from_pass": 2,
+        "pass_number": 5,
+        "procedure": "mos_pack",
+        "query_sha256": "8e1a587877986696955f891c48374630292c333e7b5e713b76adfa4d61788778",
+        "reused": true,
+        "solver_ns": 0,
+        "strategy": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+        "target": "aarch64",
+        "timeout_ms": 5000,
+        "z3": "4.13.3.0"
+      },
+      {
+        "checks": [],
+        "claims": 65,
+        "definitions_bytes": 80366,
+        "from_pass": 3,
+        "pass_number": 6,
+        "procedure": "mos_paint",
+        "query_sha256": "62b436dc1923be9bcefc2979c30aae34ba60aee4a5cb1b31960e2d559549fb0e",
+        "reused": true,
+        "solver_ns": 0,
+        "strategy": "(check-sat)",
+        "target": "aarch64",
+        "timeout_ms": 5000,
+        "z3": "4.13.3.0"
+      },
+      {
+        "checks": [],
+        "claims": 64,
+        "definitions_bytes": 37470,
+        "from_pass": 1,
+        "pass_number": 7,
+        "procedure": "mos_diff",
+        "query_sha256": "986784f4b1c3d86ceca8f483ae6afc3c93f053cb6f7d837e8ae48861eb214b54",
+        "reused": true,
+        "solver_ns": 0,
+        "strategy": "(check-sat)",
+        "target": "x86_64",
+        "timeout_ms": 5000,
+        "z3": "4.13.3.0"
+      },
+      {
+        "checks": [],
+        "claims": 136,
+        "definitions_bytes": 705778,
+        "from_pass": 2,
+        "pass_number": 8,
+        "procedure": "mos_pack",
+        "query_sha256": "8e1a587877986696955f891c48374630292c333e7b5e713b76adfa4d61788778",
+        "reused": true,
+        "solver_ns": 0,
+        "strategy": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+        "target": "x86_64",
+        "timeout_ms": 5000,
+        "z3": "4.13.3.0"
+      },
+      {
+        "checks": [],
+        "claims": 65,
+        "definitions_bytes": 80366,
+        "from_pass": 3,
+        "pass_number": 9,
+        "procedure": "mos_paint",
+        "query_sha256": "62b436dc1923be9bcefc2979c30aae34ba60aee4a5cb1b31960e2d559549fb0e",
+        "reused": true,
+        "solver_ns": 0,
+        "strategy": "(check-sat)",
+        "target": "x86_64",
+        "timeout_ms": 5000,
+        "z3": "4.13.3.0"
+      },
+      {
+        "checks": [],
+        "claims": 64,
+        "definitions_bytes": 37470,
+        "from_pass": 1,
+        "pass_number": 10,
+        "procedure": "mos_diff",
+        "query_sha256": "986784f4b1c3d86ceca8f483ae6afc3c93f053cb6f7d837e8ae48861eb214b54",
+        "reused": true,
+        "solver_ns": 0,
+        "strategy": "(check-sat)",
+        "target": "x86_64",
+        "timeout_ms": 5000,
+        "z3": "4.13.3.0"
+      },
+      {
+        "checks": [],
+        "claims": 136,
+        "definitions_bytes": 705778,
+        "from_pass": 2,
+        "pass_number": 11,
+        "procedure": "mos_pack",
+        "query_sha256": "8e1a587877986696955f891c48374630292c333e7b5e713b76adfa4d61788778",
+        "reused": true,
+        "solver_ns": 0,
+        "strategy": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+        "target": "x86_64",
+        "timeout_ms": 5000,
+        "z3": "4.13.3.0"
+      },
+      {
+        "checks": [],
+        "claims": 65,
+        "definitions_bytes": 80366,
+        "from_pass": 3,
+        "pass_number": 12,
+        "procedure": "mos_paint",
+        "query_sha256": "62b436dc1923be9bcefc2979c30aae34ba60aee4a5cb1b31960e2d559549fb0e",
+        "reused": true,
+        "solver_ns": 0,
+        "strategy": "(check-sat)",
+        "target": "x86_64",
+        "timeout_ms": 5000,
+        "z3": "4.13.3.0"
+      },
+      {
+        "checks": [],
+        "claims": 64,
+        "definitions_bytes": 37470,
+        "from_pass": 1,
+        "pass_number": 13,
+        "procedure": "mos_diff",
+        "query_sha256": "986784f4b1c3d86ceca8f483ae6afc3c93f053cb6f7d837e8ae48861eb214b54",
+        "reused": true,
+        "solver_ns": 0,
+        "strategy": "(check-sat)",
+        "target": "riscv64",
+        "timeout_ms": 5000,
+        "z3": "4.13.3.0"
+      },
+      {
+        "checks": [],
+        "claims": 136,
+        "definitions_bytes": 705778,
+        "from_pass": 2,
+        "pass_number": 14,
+        "procedure": "mos_pack",
+        "query_sha256": "8e1a587877986696955f891c48374630292c333e7b5e713b76adfa4d61788778",
+        "reused": true,
+        "solver_ns": 0,
+        "strategy": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+        "target": "riscv64",
+        "timeout_ms": 5000,
+        "z3": "4.13.3.0"
+      },
+      {
+        "checks": [],
+        "claims": 65,
+        "definitions_bytes": 80366,
+        "from_pass": 3,
+        "pass_number": 15,
+        "procedure": "mos_paint",
+        "query_sha256": "62b436dc1923be9bcefc2979c30aae34ba60aee4a5cb1b31960e2d559549fb0e",
+        "reused": true,
+        "solver_ns": 0,
+        "strategy": "(check-sat)",
+        "target": "riscv64",
+        "timeout_ms": 5000,
+        "z3": "4.13.3.0"
+      },
+      {
+        "checks": [],
+        "claims": 64,
+        "definitions_bytes": 37470,
+        "from_pass": 1,
+        "pass_number": 16,
+        "procedure": "mos_diff",
+        "query_sha256": "986784f4b1c3d86ceca8f483ae6afc3c93f053cb6f7d837e8ae48861eb214b54",
+        "reused": true,
+        "solver_ns": 0,
+        "strategy": "(check-sat)",
+        "target": "riscv64",
+        "timeout_ms": 5000,
+        "z3": "4.13.3.0"
+      },
+      {
+        "checks": [],
+        "claims": 136,
+        "definitions_bytes": 705778,
+        "from_pass": 2,
+        "pass_number": 17,
+        "procedure": "mos_pack",
+        "query_sha256": "8e1a587877986696955f891c48374630292c333e7b5e713b76adfa4d61788778",
+        "reused": true,
+        "solver_ns": 0,
+        "strategy": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+        "target": "riscv64",
+        "timeout_ms": 5000,
+        "z3": "4.13.3.0"
+      },
+      {
+        "checks": [],
+        "claims": 65,
+        "definitions_bytes": 80366,
+        "from_pass": 3,
+        "pass_number": 18,
+        "procedure": "mos_paint",
+        "query_sha256": "62b436dc1923be9bcefc2979c30aae34ba60aee4a5cb1b31960e2d559549fb0e",
+        "reused": true,
+        "solver_ns": 0,
+        "strategy": "(check-sat)",
+        "target": "riscv64",
+        "timeout_ms": 5000,
+        "z3": "4.13.3.0"
+      },
+      {
+        "checks": [],
+        "claims": 64,
+        "definitions_bytes": 37470,
+        "from_pass": 1,
+        "pass_number": 19,
+        "procedure": "mos_diff",
+        "query_sha256": "986784f4b1c3d86ceca8f483ae6afc3c93f053cb6f7d837e8ae48861eb214b54",
+        "reused": true,
+        "solver_ns": 0,
+        "strategy": "(check-sat)",
+        "target": "wasm32",
+        "timeout_ms": 5000,
+        "z3": "4.13.3.0"
+      },
+      {
+        "checks": [],
+        "claims": 136,
+        "definitions_bytes": 705778,
+        "from_pass": 2,
+        "pass_number": 20,
+        "procedure": "mos_pack",
+        "query_sha256": "8e1a587877986696955f891c48374630292c333e7b5e713b76adfa4d61788778",
+        "reused": true,
+        "solver_ns": 0,
+        "strategy": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+        "target": "wasm32",
+        "timeout_ms": 5000,
+        "z3": "4.13.3.0"
+      },
+      {
+        "checks": [],
+        "claims": 65,
+        "definitions_bytes": 80366,
+        "from_pass": 3,
+        "pass_number": 21,
+        "procedure": "mos_paint",
+        "query_sha256": "62b436dc1923be9bcefc2979c30aae34ba60aee4a5cb1b31960e2d559549fb0e",
+        "reused": true,
+        "solver_ns": 0,
+        "strategy": "(check-sat)",
+        "target": "wasm32",
+        "timeout_ms": 5000,
+        "z3": "4.13.3.0"
+      },
+      {
+        "checks": [],
+        "claims": 64,
+        "definitions_bytes": 37470,
+        "from_pass": 1,
+        "pass_number": 22,
+        "procedure": "mos_diff",
+        "query_sha256": "986784f4b1c3d86ceca8f483ae6afc3c93f053cb6f7d837e8ae48861eb214b54",
+        "reused": true,
+        "solver_ns": 0,
+        "strategy": "(check-sat)",
+        "target": "wasm32",
+        "timeout_ms": 5000,
+        "z3": "4.13.3.0"
+      },
+      {
+        "checks": [],
+        "claims": 136,
+        "definitions_bytes": 705778,
+        "from_pass": 2,
+        "pass_number": 23,
+        "procedure": "mos_pack",
+        "query_sha256": "8e1a587877986696955f891c48374630292c333e7b5e713b76adfa4d61788778",
+        "reused": true,
+        "solver_ns": 0,
+        "strategy": "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+        "target": "wasm32",
+        "timeout_ms": 5000,
+        "z3": "4.13.3.0"
+      },
+      {
+        "checks": [],
+        "claims": 65,
+        "definitions_bytes": 80366,
+        "from_pass": 3,
+        "pass_number": 24,
+        "procedure": "mos_paint",
+        "query_sha256": "62b436dc1923be9bcefc2979c30aae34ba60aee4a5cb1b31960e2d559549fb0e",
+        "reused": true,
+        "solver_ns": 0,
+        "strategy": "(check-sat)",
+        "target": "wasm32",
+        "timeout_ms": 5000,
+        "z3": "4.13.3.0"
+      }
+    ],
+    "proofs": [
+      {
+        "bytes": 40788,
+        "conditions": 64,
+        "exits": 1,
+        "logic": "QF_BV",
+        "procedure": "mos_diff",
+        "query_sha256": "986784f4b1c3d86ceca8f483ae6afc3c93f053cb6f7d837e8ae48861eb214b54",
+        "status": "proved"
+      },
+      {
+        "bytes": 722668,
+        "conditions": 136,
+        "exits": 66,
+        "logic": "QF_BV",
+        "procedure": "mos_pack",
+        "query_sha256": "8e1a587877986696955f891c48374630292c333e7b5e713b76adfa4d61788778",
+        "status": "proved"
+      },
+      {
+        "bytes": 83736,
+        "conditions": 65,
+        "exits": 1,
+        "logic": "QF_BV",
+        "procedure": "mos_paint",
+        "query_sha256": "62b436dc1923be9bcefc2979c30aae34ba60aee4a5cb1b31960e2d559549fb0e",
+        "status": "proved"
+      }
+    ],
+    "queries": 265,
+    "reused": 21,
+    "solver_ns": 34213329310,
+    "version": 1
+  },
+  "session_sha256": "55c291e8c8552490d659f42bd421726da7e344a2088227be6ff9fe3550b518e0",
+  "shared_cpu": 6,
+  "source_sha256": "b899d95a8d787a954ce5507bdbd932c86df40e8c628c3227c5b1b3f8b516ee4f",
+  "version": 1
+}

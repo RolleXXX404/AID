@@ -53,6 +53,9 @@ def main():
     parser.add_argument('--module',type=Path,action='append',default=[],metavar='FILE',
                         help='prepend this explicit module source in command-line order, repeatable')
     parser.add_argument('--target', choices=TARGETS, default='aarch64')
+    parser.add_argument('--also-target', choices=TARGETS, action='append',default=[],
+                        help='build additional targets in one checked proof session')
+    parser.add_argument('--profile', action='store_true',help='include per-query solver timings in prove JSON')
     simd_choices = ('auto', *SIMD_FEATURES)
     parser.add_argument('--simd', nargs='?', const='auto', choices=simd_choices,
                         help='opt into userspace SIMD for the target (automatic vectorization at O2/O3)')
@@ -92,6 +95,11 @@ def main():
         if value == '--simd' and (i+1 == len(argv) or argv[i+1] not in simd_choices):
             argv[i] = '--simd=auto'
     args = parser.parse_args(argv)
+    if args.also_target and args.action!='build':
+        parser.error('--also-target requires build')
+    if args.profile and (args.action!='prove' or args.format=='smt2'):
+        parser.error('--profile requires prove with JSON output')
+    requested_simd=args.simd
     if args.dump_unknown and args.action in ('batch', 'explain'):
         parser.error('--dump-unknown requires an individual source action')
     if args.loops is not None or args.loop_at:
@@ -190,8 +198,18 @@ def main():
             else:
                 sys.stdout.buffer.write(data.encode())
             return
-        m, verified = compile_with_proofs(source, args.target, fuse_guards=args.fuse_guards,
-                                          keep_going=args.keep_going,loops=args.loops)
+        if args.also_target:
+            from proof_profile import build_many
+            build_many(source, original, args, requested_simd)
+            print(f'OK: {args.out / "report.json"}')
+            return
+        if args.profile:
+            from proof_profile import Session
+            with Session(reuse=False) as session:
+                m,verified=compile_with_proofs(source,args.target,fuse_guards=args.fuse_guards)
+        else:
+            m, verified = compile_with_proofs(source, args.target, fuse_guards=args.fuse_guards,
+                                              keep_going=args.keep_going,loops=args.loops)
         if args.proc:
             args.proc=m.resolve(args.proc)
         if args.action == 'build':
@@ -211,7 +229,9 @@ def main():
             proofs = [p for p in verified if not args.proc or p.procedure == args.proc]
             if not proofs:
                 raise ValueError('no matching procedure with postconditions')
-            if args.format == 'smt2':
+            if args.profile:
+                data=(json.dumps(session.report(m,proofs,sources),indent=2)+'\n').encode()
+            elif args.format == 'smt2':
                 if len(proofs) != 1:
                     raise ValueError('select one procedure with --proc for SMT-LIB export')
                 data = proofs[0].query.encode('ascii')

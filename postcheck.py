@@ -7,12 +7,16 @@ keeps sequential diamonds linear in the graph even when their paths multiply.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from contextvars import ContextVar
 from hashlib import sha256
 
 from flow import Branch, Checked, Compute, Finish, Jump, Phi, ScalarPhi, Stage
 import solver_bridge
 from flow import Store,LoanRef
 from syntax import MAX_DEPTH, AidError, Domain, Note, OUTCOMES
+
+# No session is active during ordinary single-target compilation.
+_active_session = ContextVar('aid_proof_session', default=None)
 
 OPERATORS = {
     '+': 'bvadd',
@@ -861,7 +865,11 @@ class Obligations:
             *(f'd{i}' for i in range(count)),
         ]
         try:
-            failure = solver_bridge.solve(program, count, names)
+            session = _active_session.get()
+            if session is None:
+                failure = solver_bridge.solve(program, count, names)
+            else:
+                failure = session.check(self, program, count, names)
         except solver_bridge.Infeasible:
             at.fail('E75', 'no input satisfies the function requirements')
         except solver_bridge.Unknown as exc:
