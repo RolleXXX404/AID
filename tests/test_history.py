@@ -305,7 +305,9 @@ def history_cases():
         'E72',
     )
     yield RETRY.replace('let current = acquire(ready);', 'let current:u32=1;'), 'E72'
-    yield RETRY.replace('observed(ready, 2) == 0', 'observed(ready, 3) == 0'), 'E72'
+    yield RETRY.replace('observed(ready, i - 1) == 0', 'observed(ready, i) == 0'), 'E72'
+    explicit = (ROOT / 'verification/lab/RetryEnumerated.aid').read_text(encoding='ascii')
+    yield explicit.replace('observed(ready, 2) == 0', 'observed(ready, 3) == 0'), 'E72'
     yield program('reads(s)==0', 'return 0;', effects=''), 'OK'
     yield program('observed(s,0)==0', 'return 0;', effects=''), 'E72'
     yield program('reads(s)==0 || observed(s,0)==0', 'return 0;', effects=''), 'OK'

@@ -1,0 +1,8 @@
+PASS 20 claims, 5 family elements, 12 identical build pairs O0-O3
+PASS 6912 independent first-valid traces, outcomes={0: 6630, 1: 27, 2: 255}
+PASS all 11 skipped-prefix controls, 22 concrete replays, same E72 family and position
+PASS ready unroll 4 -> 5 full other budget, old list accepted, family E72 i=4, (303,902) -> (101, 902)
+PASS ready counter 4 -> 5 full other budget, old list accepted, family E72 i=4, (303,902) -> (101, 902)
+PASS route unroll 3 -> 4 full other budget, old list accepted, family E72 i=3, (303,902) -> (303, 901)
+PASS route counter 3 -> 4 full other budget, old list accepted, family E72 i=3, (303,902) -> (303, 901)
+exit 0

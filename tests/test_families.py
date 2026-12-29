@@ -102,6 +102,15 @@ def family_cases():
 
 
 class FamilyTests(unittest.TestCase):
+    def test_many_ordered_selections_bound_only_preprocessing(self):
+        import solver_bridge as solver
+
+        marker = '; aid: event order\n'
+        element = '(ite a b c)\n'
+        self.assertEqual(solver.check_command(element * 64), '(check-sat)')
+        self.assertEqual(solver.check_command(marker + element * 63), solver.check_command(marker))
+        self.assertEqual(solver.check_command(marker + element * 64), solver.BOUNDED_CONTEXT)
+
     def test_examples(self):
         for i, (src, code) in enumerate(family_cases()):
             with self.subTest(case=i):

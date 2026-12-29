@@ -43,7 +43,8 @@ def workloads():
         sources(*(f'contracts/{n}' for n in ('bounds', 'cq', 'fanout', 'relay', 'sq'))),
     )
     yield 'calls', 'check', sources('systems/calls')
-    yield 'retry', 'check', sources('systems/retry')
+    # Keep identical inputs even on baselines predating all.
+    yield 'retry', 'check', [(ROOT/'verification/lab/RetryEnumerated.aid').read_text(encoding='ascii')]
     yield (
         'helper256',
         'check',
@@ -217,12 +218,14 @@ def main():
     sys.path[:0] = [str(ROOT), str(ROOT / 'tests')]
     from verification.bench_build import git
     from verification.bench_cli import extract
+    from verification.vector.baseline import BEFORE_ADVICE
     import solver_bridge
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--pairs', type=int, default=24)
     parser.add_argument('--cpu', type=int)
     parser.add_argument('--rust', action='store_true')
+    parser.add_argument('--advice', action='store_true', help='compare with e69ea0f before the three feedback reports')
     parser.add_argument('--output', type=Path, required=True)
     opt = parser.parse_args()
     if opt.pairs < 20 or opt.pairs % 2:
@@ -232,7 +235,7 @@ def main():
     revision = git('rev-parse', 'HEAD')
     report = dict(
         utc=datetime.now(timezone.utc).isoformat(),
-        revisions=[BASE, revision],
+        revisions=[BEFORE_ADVICE if opt.advice else BASE, revision],
         machine=platform.machine(),
         python=platform.python_version(),
         libz3=solver_bridge.version(),

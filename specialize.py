@@ -6,7 +6,7 @@ Parse and check it again. The original source must pass independently.
 from __future__ import annotations
 
 from check import compile_source
-from syntax import AidError, IDENT, Node, Token, lex, normalize_source, number
+from syntax import AidError, IDENT, Node, Token, body_open, lex, normalize_source, number
 
 
 def binding(text):
@@ -113,7 +113,7 @@ def specialize(source, parameter, value, *, proc=None, target='aarch64'):
             raise ValueError(f'specialized name already exists: {symbol}')
         params = ', '.join(_declaration(n, t) for n, t in original.params if n.s != parameter)
         close = next(t for t in tokens[start:end] if t.s == ')')
-        brace = next(t for t in tokens[start:end] if t.s == '{')
+        brace = tokens[body_open(tokens,start)]
         output = source[position(close):position(brace)+1]
         alias = None
         if original.ensures:

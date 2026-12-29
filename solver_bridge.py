@@ -159,7 +159,9 @@ def check_command(program):
             and (large or program.count('(or ') >= _PRODUCT_OR_COUNT)
         ):
             return PRODUCT_JOINS
-        if large:
+        # A dense event history can be expensive well before either expanded
+        # path counter exceeds 1024. Bound preprocessing, not the proof.
+        if large or ('; aid: event order\n' in program and program.count('(ite ') >= 64):
             return BOUNDED_CONTEXT
         return '(check-sat-using (then ctx-simplify solve-eqs qfbv))'
     if '; aid: symbolic product\n' in program:

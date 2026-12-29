@@ -20,6 +20,16 @@ SIMPLE = 'proc f(x:u32,n:u32)->u32 uses[]{return x +% n;}'
 
 
 class SpecializationTests(unittest.TestCase):
+    def test_header_templates_are_not_executable_source(self):
+        text = (
+            'proc f(a:loan view<u32,2>, x:u32)->u32 uses[read(a)]'
+            ' ensures [all i in 0..2 { a[i]==x => result==x }] {return x;}'
+        )
+        specialized = specialize(text, 'x', 9, proc='f')
+        proc = compile_source(specialized)
+        self.assertEqual(len(proc.exports['f__x_9'].ensures), 2)
+        self.assertEqual(run(proc, 'f__x_9', [[9, 8]])['result'], 9)
+
     def test_bindings_and_limits(self):
         for text, value in (('n=8', 8), ('n=0xff_ff', 65535), ('n=0', 0)):
             self.assertEqual(binding(text), ('n', value))

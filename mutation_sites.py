@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from hashlib import sha256
 import re
 
-from syntax import IDENT, lex, number
+from syntax import IDENT, body_open, lex, number
 
 INVERT = {'==': '!=', '!=': '==', '<': '>=', '>=': '<', '>': '<=', '<=': '>'}
 BOUNDARY = {'<': '<=', '<=': '<', '>': '>=', '>=': '>'}
@@ -55,16 +55,7 @@ class Body:
         start = next(
             i for i, t in enumerate(tokens) if (t.line, t.col) == (self.proc.name.line, self.proc.name.col)
         )
-        # Family templates have braces inside the ensures list. Never treat
-        # a contract as executable source, even when it contains comparisons.
-        brackets = 0
-        for head in range(start, len(tokens)):
-            word = tokens[head].s
-            brackets += (word == '[') - (word == ']')
-            if not brackets and word == '{':
-                break
-        else:
-            raise ValueError('missing procedure body')
+        head = body_open(tokens, start)
         self.opening = self.offset(tokens[head])
         self.contract_start = next(
             (

@@ -248,6 +248,20 @@ MAX_CALL_DEPTH = 32
 MAX_CALLS = 65_536
 
 
+def body_open(tokens, start):
+    """Find an executable procedure body in an already parsed token sequence.
+
+    An all template also has braces, but only inside a contract list.
+    """
+    brackets = 0
+    for i in range(start, len(tokens)):
+        word = tokens[i].s
+        brackets += (word == '[') - (word == ']')
+        if not brackets and word == '{':
+            return i
+    raise ValueError('missing procedure body')
+
+
 def normalize_source(source: str) -> str:
     """Use the same line endings for parsing, positions and source identity."""
     return source.replace('\r\n', '\n').replace('\r', '\n')

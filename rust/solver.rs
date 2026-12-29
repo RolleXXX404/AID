@@ -176,7 +176,10 @@ pub(crate) fn check_command(program: &str) -> &'static str {
         {
             return PRODUCT_JOINS;
         }
-        if large {
+        if large
+            || (program.contains("; aid: event order\n")
+                && program.matches("(ite ").take(64).count() == 64)
+        {
             return BOUNDED_CONTEXT;
         }
         "(check-sat-using (then ctx-simplify solve-eqs qfbv))"
@@ -470,6 +473,17 @@ mod tests {
             );
         }
         assert_eq!(check_command(QUERY), "(check-sat)");
+    }
+
+    #[test]
+    fn dense_order_bounds_preprocessing_only() {
+        let marker = "; aid: event order\n";
+        let choice = "(ite a b c)\n";
+        let below = format!("{marker}{}", choice.repeat(63));
+        assert_eq!(check_command(&below), check_command(marker));
+        let at = below + choice;
+        assert_eq!(check_command(&at), BOUNDED_CONTEXT);
+        assert_eq!(check_command(&choice.repeat(64)), "(check-sat)");
     }
 
     #[test]
