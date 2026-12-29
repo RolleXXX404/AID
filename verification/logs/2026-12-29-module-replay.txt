@@ -1,0 +1,38 @@
+UTC 2026-12-29T03:28:35Z
+AID Language a20662ee76854c639fb019a3ef670c0b9f0227d5, clean local clone
+$ cargo build --offline --locked --release --bin aidc-rs
+   Compiling aidc v0.1.0 (<project>)
+    Finished `release` profile [optimized] target(s) in 17.15s
+$ python3 -B verification/module_mutations.py --rust
+PASS limit-literal: 9 replays {'static_rejected': 1, 'contract_rejected': 0, 'different': 8, 'equivalent': 0, 'UNKNOWN': 0}
+PASS limit-root: 9 replays {'static_rejected': 1, 'contract_rejected': 0, 'different': 8, 'equivalent': 0, 'UNKNOWN': 0}
+PASS limit-qualified: 9 replays {'static_rejected': 1, 'contract_rejected': 0, 'different': 8, 'equivalent': 0, 'UNKNOWN': 0}
+PASS limit-alias: 9 replays {'static_rejected': 1, 'contract_rejected': 0, 'different': 8, 'equivalent': 0, 'UNKNOWN': 0}
+PASS limit-private: 9 replays {'static_rejected': 1, 'contract_rejected': 0, 'different': 8, 'equivalent': 0, 'UNKNOWN': 0}
+PASS boundary-literal: 3 replays {'static_rejected': 0, 'contract_rejected': 0, 'different': 3, 'equivalent': 0, 'UNKNOWN': 0}
+PASS boundary-root: 3 replays {'static_rejected': 0, 'contract_rejected': 0, 'different': 3, 'equivalent': 0, 'UNKNOWN': 0}
+PASS boundary-qualified: 3 replays {'static_rejected': 0, 'contract_rejected': 0, 'different': 3, 'equivalent': 0, 'UNKNOWN': 0}
+PASS boundary-alias: 3 replays {'static_rejected': 0, 'contract_rejected': 0, 'different': 3, 'equivalent': 0, 'UNKNOWN': 0}
+PASS boundary-private: 3 replays {'static_rejected': 0, 'contract_rejected': 0, 'different': 3, 'equivalent': 0, 'UNKNOWN': 0}
+PASS finish-literal: 4 replays {'static_rejected': 3, 'contract_rejected': 0, 'different': 1, 'equivalent': 0, 'UNKNOWN': 0}
+PASS finish-root: 4 replays {'static_rejected': 3, 'contract_rejected': 0, 'different': 1, 'equivalent': 0, 'UNKNOWN': 0}
+PASS finish-qualified: 4 replays {'static_rejected': 3, 'contract_rejected': 0, 'different': 1, 'equivalent': 0, 'UNKNOWN': 0}
+PASS finish-alias: 4 replays {'static_rejected': 3, 'contract_rejected': 0, 'different': 1, 'equivalent': 0, 'UNKNOWN': 0}
+PASS finish-private: 4 replays {'static_rejected': 3, 'contract_rejected': 0, 'different': 1, 'equivalent': 0, 'UNKNOWN': 0}
+PASS call-private: 1 replays {'static_rejected': 0, 'contract_rejected': 1, 'different': 0, 'equivalent': 0, 'UNKNOWN': 0}
+PASS call-qualified: 1 replays {'static_rejected': 0, 'contract_rejected': 1, 'different': 0, 'equivalent': 0, 'UNKNOWN': 0}
+PASS call-alias: 1 replays {'static_rejected': 0, 'contract_rejected': 1, 'different': 0, 'equivalent': 0, 'UNKNOWN': 0}
+PASS call-imported: 1 replays {'static_rejected': 0, 'contract_rejected': 1, 'different': 0, 'equivalent': 0, 'UNKNOWN': 0}
+PASS call-signals: 1 replays {'static_rejected': 0, 'contract_rejected': 1, 'different': 0, 'equivalent': 0, 'UNKNOWN': 0}
+PASS two-file CLI: 2 aliased limits and 1 aliased E76
+$ python3 -B -  # Replay CLI evidence in verification/logs and compare the entire FrameGate site list
+PASS 2026-12-28-framegate-full.json 83 {'different': 38, 'static_rejected': 28, 'contract_rejected': 17}
+PASS 2026-12-28-framegate-history-full.json 83 {'contract_rejected': 55, 'static_rejected': 28}
+PASS 2026-12-28-framegate-history.json 7 {'contract_rejected': 7}
+PASS 2026-12-28-framegate.json 7 {'different': 7}
+PASS 2026-12-29-module-alias-e76.json 1 {'contract_rejected': 1}
+PASS 2026-12-29-module-boundary.json 3 {'different': 3}
+PASS 2026-12-29-module-e76.json 1 {'contract_rejected': 1}
+PASS 2026-12-29-module-finish.json 4 {'static_rejected': 3, 'different': 1}
+PASS 2026-12-29-module-limit.json 9 {'different': 8, 'static_rejected': 1}
+UTC 2026-12-29T03:42:06Z, exit 0

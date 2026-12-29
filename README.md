@@ -8,6 +8,7 @@
   <a href="docs/systems.md">Системный код</a> ·
   <a href="AID-Language-0.1.md">Ядро 0.1</a> ·
   <a href="examples/">Примеры</a> ·
+  <a href="docs/contracts-report.md">Отчёт по контрактам</a> ·
   <a href="TESTS.md">Испытания</a> ·
   <a href="ROADMAP.md">План развития</a>
 </p>
@@ -131,4 +132,4 @@ python3 -B verification/aid_core.py ../aid-core --live --modular --smp 1
 
 Для второй команды нужны [локальная копия AID Core и инструменты](docs/aid-core.md#подготовка). Флаг [`--modular`](docs/live.md#модульный-клиент) выбирает фиксированную раскладку, владение и проверенный опрос CQ при N = 8. Проект находится на стадии прототипа. Испытания на физической плате и DMA остаются открытыми.
 
-[Полный отчёт с AID Core](verification/logs/2026-12-29-contracts-full.md) · [Гонка отмены в QEMU](verification/logs/2026-12-29-notification-mixed.txt) · [Методика SQ/CQ](docs/live.md) · [Все режимы проверки](docs/testing.md) · [Журнал результатов](TESTS.md) · [Знак проекта](docs/brand/)
+[Полный отчёт с AID Core](verification/logs/2026-12-29-modules-full.md) · [Гонка отмены в QEMU](verification/logs/2026-12-29-notification-mixed.txt) · [Методика SQ/CQ](docs/live.md) · [Все режимы проверки](docs/testing.md) · [Журнал результатов](TESTS.md) · [Знак проекта](docs/brand/)

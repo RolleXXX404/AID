@@ -1,0 +1,28 @@
+UTC 2026-12-29T03:46:10Z
+AID Language a39979493461ffa06e031a9d444e8e3457716100, clean local clone
+$ cargo build --offline --locked --release --bin aidc-rs
+   Compiling aidc v0.1.0 (<project>)
+    Finished `release` profile [optimized] target(s) in 26.17s
+$ python3 -B verification/frame_gate.py --rust --all-sites -o frame-run
+PASS FrameGate buffer: different, replay verified
+PASS FrameGate plane: different, replay verified
+PASS FrameGate short-buffer: different, replay verified
+PASS FrameGate short-plane: different, replay verified
+PASS FrameGate wrong-cause: different, replay verified
+PASS FrameGate extra-ready: different, replay verified
+PASS FrameGate early-route: different, replay verified
+FrameGate full complete: {'static_rejected': 28, 'contract_rejected': 17, 'different': 38, 'equivalent': 0, 'UNKNOWN': 0}
+PASS FrameGateHistory buffer: contract_rejected, replay verified
+PASS FrameGateHistory plane: contract_rejected, replay verified
+PASS FrameGateHistory short-buffer: contract_rejected, replay verified
+PASS FrameGateHistory short-plane: contract_rejected, replay verified
+PASS FrameGateHistory wrong-cause: contract_rejected, replay verified
+PASS FrameGateHistory extra-ready: contract_rejected, replay verified
+PASS FrameGateHistory early-route: contract_rejected, replay verified
+FrameGateHistory full complete: {'static_rejected': 28, 'contract_rejected': 55, 'different': 0, 'equivalent': 0, 'UNKNOWN': 0}
+PASS 14 CLI replays, 7 distinct changes and 7 contract rejections
+PASS FrameGate.json 7 identical cases apart from timing
+PASS FrameGate-full.json 83 identical cases apart from timing
+PASS FrameGateHistory.json 7 identical cases apart from timing
+PASS FrameGateHistory-full.json 83 identical cases apart from timing
+UTC 2026-12-29T03:52:09Z, exit 0

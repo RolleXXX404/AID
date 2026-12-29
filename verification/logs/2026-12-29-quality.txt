@@ -1,0 +1,203 @@
+UTC 2026-12-29T03:13:12Z
+AID Language aae9cc24d812196d852776d38698b4a08b3cd2ae, clean local clone
+$ cargo fmt --all -- --check
+$ rustfmt --edition 2024 --check verification/research/notification_probe.rs verification/core/live.rs verification/core/build.rs
+$ cargo clippy --offline --locked --all-targets --all-features -- -D warnings
+    Checking aidc v0.1.0 (<project>)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 4.33s
+$ cargo test --offline --locked --release --all-features
+   Compiling aidc v0.1.0 (<project>)
+    Finished `release` profile [optimized] target(s) in 22.42s
+     Running unittests rust/lib.rs (target/release/build/aidc/f32e328c42d7116a/out/aidc-f32e328c42d7116a)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests rust/main.rs (target/release/build/aidc/bcbe98b640ae90b8/out/aidc_rs-bcbe98b640ae90b8)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/frontend.rs (target/release/build/aidc/c0b88fc016481abb/out/frontend-c0b88fc016481abb)
+
+running 38 tests
+test all_64_fields_are_required ... ok
+test bounded_range_and_mutable_joins ... ok
+test constants_are_checked_and_enums_remain_nominal ... ok
+test contracts_reject_invalid_types_before_solving ... ok
+test deeply_nested_contracts_and_constants_are_diagnostics ... ok
+test distinct_module_names_and_private_implementation ... ok
+test evaluation_order_survives_wire_packing ... ok
+test diagnostic_span_notes_and_spelling_are_public ... ok
+test every_limit_in_both_word_sizes ... ok
+test exhaustive_and_lazy_when ... ok
+test explicit_offsets_and_address_domains ... ok
+test fuse_only_three_matching_guards ... ok
+test history_operators_require_a_postcondition_and_a_signal ... ok
+test ipc_and_wire_use_the_frozen_decoder ... ok
+test join_intersects_read_sets_and_excludes_retained_arm ... ok
+test joins_keep_only_dominating_names_and_live_ranges ... ok
+test joins_merge_values_without_merging_slot_identity ... ok
+test keep_going_collects_independent_errors_only ... ok
+test lexical_positions_and_literal_limits ... ok
+test move_and_borrows_preserve_identity ... ok
+test nested_and_checked_joins_have_real_predecessors ... ok
+test nested_block_and_expression_budgets_are_independent ... ok
+test no_write_before_cancel_and_release_last ... ok
+test nested_input_limits_are_diagnostics ... ok
+test only_fully_observed_receipts_can_be_consumed ... ok
+test ordinary_bounds_handle_min_and_max ... ok
+test private_functions_and_non_recursive_calls ... ok
+test retry_edges_are_original_predicates ... ok
+test retry_requires_a_limit_and_an_explicit_failure_path ... ok
+test rv64_uses_signed_extension_for_calls_only ... ok
+test slots_and_signals_are_not_wasm_values ... ok
+test terminal_when_fallback_uses_the_same_ir_as_a_guard ... ok
+test two_independent_field_masks_and_phis ... ok
+test value_class_evidence_is_path_local ... ok
+test typed_record_dispatch_and_release_order ... ok
+test wire_rejects_bad_layout_and_truncation ... ok
+test wrong_resource_paths ... ok
+test cli_preserves_existing_files_on_failure ... ok
+
+test result: ok. 38 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+
+   Doc-tests aidc
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+$ cargo build --offline --locked --example check_corpus
+   Compiling aidc v0.1.0 (<project>)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 11.99s
+$ cargo build --offline --locked --release --bin aidc-rs --example check_corpus
+   Compiling aidc v0.1.0 (<project>)
+    Finished `release` profile [optimized] target(s) in 19.27s
+$ python3 -B verification/reproducible.py --protocol
+PASS bounds.aid aarch64 O2: 13 identical files in both builds
+PASS cq.aid aarch64 O2: 13 identical files in both builds
+PASS fanout.aid aarch64 O2: 13 identical files in both builds
+PASS relay.aid aarch64 O2: 13 identical files in both builds
+PASS sq.aid aarch64 O2: 13 identical files in both builds
+PASS submission.aid aarch64 O2: 13 identical files in both builds
+PASS ack.aid aarch64 O2: 13 identical files in both builds
+PASS observe.aid aarch64 O2: 14 identical files in both builds
+PASS retry.aid aarch64 O2: 14 identical files in both builds
+PASS bounds.aid riscv64 O2: 13 identical files in both builds
+PASS cq.aid riscv64 O2: 13 identical files in both builds
+PASS fanout.aid riscv64 O2: 13 identical files in both builds
+PASS relay.aid riscv64 O2: 13 identical files in both builds
+PASS sq.aid riscv64 O2: 13 identical files in both builds
+PASS submission.aid riscv64 O2: 13 identical files in both builds
+PASS ack.aid riscv64 O2: 13 identical files in both builds
+PASS observe.aid riscv64 O2: 14 identical files in both builds
+PASS retry.aid riscv64 O2: 14 identical files in both builds
+PASS bounds.aid x86_64 O2: 13 identical files in both builds
+PASS cq.aid x86_64 O2: 13 identical files in both builds
+PASS fanout.aid x86_64 O2: 13 identical files in both builds
+PASS relay.aid x86_64 O2: 13 identical files in both builds
+PASS sq.aid x86_64 O2: 13 identical files in both builds
+PASS submission.aid x86_64 O2: 13 identical files in both builds
+PASS ack.aid x86_64 O2: 13 identical files in both builds
+PASS observe.aid x86_64 O2: 14 identical files in both builds
+PASS retry.aid x86_64 O2: 14 identical files in both builds
+PASS bounds.aid wasm32 O2: 10 identical files in both builds
+PASS protocol_wasm.aid wasm32 O2: 10 identical files in both builds
+$ python3 -B verification/audit_matrix.py
+PASS aarch64: 76 ELF objects, definition and imports agree with GNU nm
+PASS riscv64: 76 ELF objects, definition and imports agree with GNU nm
+PASS x86_64: 76 ELF objects, definition and imports agree with GNU nm
+$ python3 -B verification/target_order.py
+PASS mixed targets: seed=11 workers=3 bundles=804
+PASS mixed targets: seed=12 workers=1 bundles=804
+PASS mixed targets: seed=13 workers=3 bundles=804
+PASS mixed targets: seed=14 workers=1 bundles=804
+PASS mixed targets: seed=15 workers=3 bundles=804
+PASS mixed targets: seed=16 workers=1 bundles=804
+$ python3 -B verification/observations.py --rust --mutations
+PASS retry legacy fixture: 6 cases, {'OK': 1, 'E30': 1, 'E33': 1, 'E35': 1, 'E72': 2}
+PASS debug: 6 cases, 1 identical IR, 5 identical codes and positions (4 error codes)
+PASS release: 6 cases, 1 identical IR, 5 identical codes and positions (4 error codes)
+PASS retry observations: 140 cases, {'OK': 54, 'E72': 54, 'E71': 10, 'E76': 1, 'E70': 11, 'E75': 2, 'E02': 4, 'E03': 4}
+PASS debug: 140 cases, 54 identical IR, 86 identical codes and positions (7 error codes)
+PASS release: 140 cases, 54 identical IR, 86 identical codes and positions (7 error codes)
+PASS Python observations: replayed E72 ready=[0] and a,b,a, checked absent index, full u64 and E76 call prefix
+PASS Rust observations: replayed E72 ready=[0] and a,b,a, checked absent index, full u64 and E76 call prefix
+PASS observations: 74 claims replayed in 2 encodings, including a 256-attempt history
+PASS observations aarch64: 10 interfaces unchanged, 40 identical IR, assembly and ELF pairs with and without ensures
+PASS observations riscv64: 10 interfaces unchanged, 40 identical IR, assembly and ELF pairs with and without ensures
+PASS observations x86_64: 10 interfaces unchanged, 40 identical IR, assembly and ELF pairs with and without ensures
+PASS retry token mutations: 6323 cases from 12 sources
+PASS debug: 6323 cases, 71 identical IR, 6252 identical codes and positions (29 error codes)
+PASS release: 6323 cases, 71 identical IR, 6252 identical codes and positions (29 error codes)
+$ python3 -B verification/module_mutations.py --rust
+PASS limit-literal: 9 replays {'static_rejected': 1, 'contract_rejected': 0, 'different': 8, 'equivalent': 0, 'UNKNOWN': 0}
+PASS limit-root: 9 replays {'static_rejected': 1, 'contract_rejected': 0, 'different': 8, 'equivalent': 0, 'UNKNOWN': 0}
+PASS limit-qualified: 9 replays {'static_rejected': 1, 'contract_rejected': 0, 'different': 8, 'equivalent': 0, 'UNKNOWN': 0}
+PASS limit-alias: 9 replays {'static_rejected': 1, 'contract_rejected': 0, 'different': 8, 'equivalent': 0, 'UNKNOWN': 0}
+PASS limit-private: 9 replays {'static_rejected': 1, 'contract_rejected': 0, 'different': 8, 'equivalent': 0, 'UNKNOWN': 0}
+PASS call-private: 1 replays {'static_rejected': 0, 'contract_rejected': 1, 'different': 0, 'equivalent': 0, 'UNKNOWN': 0}
+PASS call-qualified: 1 replays {'static_rejected': 0, 'contract_rejected': 1, 'different': 0, 'equivalent': 0, 'UNKNOWN': 0}
+PASS call-alias: 1 replays {'static_rejected': 0, 'contract_rejected': 1, 'different': 0, 'equivalent': 0, 'UNKNOWN': 0}
+PASS call-imported: 1 replays {'static_rejected': 0, 'contract_rejected': 1, 'different': 0, 'equivalent': 0, 'UNKNOWN': 0}
+PASS call-signals: 1 replays {'static_rejected': 0, 'contract_rejected': 1, 'different': 0, 'equivalent': 0, 'UNKNOWN': 0}
+PASS two-file CLI: 2 aliased limits and 1 aliased E76
+$ python3 -B verification/research/test_protocol_guest.py -v
+test_guest_event_controls (__main__.GuestTests.test_guest_event_controls) ... ok
+test_published_runs (__main__.GuestTests.test_published_runs) ... ok
+test_race_mask_and_rounds (__main__.GuestTests.test_race_mask_and_rounds) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.049s
+
+OK
+$ python3 -B verification/research/test_ipc_model.py -v
+test_cancel_every_matching_request (__main__.ModelTests.test_cancel_every_matching_request) ... ok
+test_cancel_races_and_recheck (__main__.ModelTests.test_cancel_races_and_recheck) ... ok
+test_cannot_pass_by_truncating_control (__main__.ModelTests.test_cannot_pass_by_truncating_control) ... ok
+test_coalescence_keeps_sources_only_in_proof (__main__.ModelTests.test_coalescence_keeps_sources_only_in_proof) ... ok
+test_conservation (__main__.ModelTests.test_conservation) ... ok
+test_controls (__main__.ModelTests.test_controls) ... ok
+test_exact_status_and_wrap (__main__.ModelTests.test_exact_status_and_wrap) ... ok
+test_graph_coverage (__main__.ModelTests.test_graph_coverage) ... ok
+test_incomplete_is_unknown (__main__.ModelTests.test_incomplete_is_unknown) ... ok
+test_no_ghost_in_accept (__main__.ModelTests.test_no_ghost_in_accept) ... ok
+test_replay_does_not_trust_artifacts_or_traces (__main__.ModelTests.test_replay_does_not_trust_artifacts_or_traces) ... ok
+
+----------------------------------------------------------------------
+Ran 11 tests in 1.833s
+
+OK
+$ python3 -B verification/research/test_memory_model.py -v
+test_exact_inputs (__main__.MemoryTests.test_exact_inputs) ... ok
+test_exact_snapshot_and_harness (__main__.MemoryTests.test_exact_snapshot_and_harness) ... ok
+test_linked_instruction_sequence (__main__.MemoryTests.test_linked_instruction_sequence) ... ok
+test_missing_or_changed_herd_results (__main__.MemoryTests.test_missing_or_changed_herd_results) ... ok
+test_native_counts_require_modeled_states (__main__.MemoryTests.test_native_counts_require_modeled_states) ... ok
+test_native_elf_sample_accounting (__main__.MemoryTests.test_native_elf_sample_accounting) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 1.585s
+
+OK
+$ python3 -B verification/research/protocol_totals.py verification/logs/2026-12-29-notification-matrix.txt verification/logs/2026-12-29-notification-mixed.txt
+2026-12-29-notification-matrix.txt {"boots": [{"cancel": 63, "cpus": 1, "level": "A0", "signal": 1}, {"cancel": 63, "cpus": 2, "level": "A0", "signal": 1}, {"cancel": 63, "cpus": 4, "level": "A0", "signal": 1}, {"cancel": 63, "cpus": 8, "level": "A0", "signal": 1}, {"cancel": 63, "cpus": 12, "level": "A0", "signal": 1}, {"cancel": 63, "cpus": 12, "level": "A2", "signal": 1}], "cq": 31566, "live": {"boots": 6, "cancel": 108, "cq": 31074, "exhausted": 21, "fixed": true, "full": 108, "modular": true, "probes": [7, 7, 7, 6, 6, 6], "ready": 18, "retain": 222, "reverse": 12, "rings": 54, "seeded": false, "sq": 31074, "stream": 24576, "wake": [1, 1, 7, 30, 9, 6]}, "policy": "immediate", "protocol_cq": 492, "protocol_rings": 42, "protocol_sq": 492, "race": {"announced": {"cancel": 0, "signal": 0}, "controls": {"cancel": 6, "signal": 6}, "immediate": {"cancel": 372, "signal": 0}}, "sq": 31566}
+2026-12-29-notification-mixed.txt {"boots": [{"cancel": 32, "cpus": 1, "level": "A0", "signal": 32}, {"cancel": 53, "cpus": 2, "level": "A0", "signal": 11}, {"cancel": 48, "cpus": 4, "level": "A0", "signal": 16}, {"cancel": 50, "cpus": 8, "level": "A0", "signal": 14}, {"cancel": 43, "cpus": 12, "level": "A0", "signal": 21}, {"cancel": 47, "cpus": 12, "level": "A2", "signal": 17}], "cq": 31566, "live": {"boots": 6, "cancel": 108, "cq": 31074, "exhausted": 24, "fixed": true, "full": 108, "modular": true, "probes": [7, 7, 7, 7, 7, 7], "ready": 18, "retain": 222, "reverse": 12, "rings": 54, "seeded": false, "sq": 31074, "stream": 24576, "wake": [2, 3, 23, 15, 5, 9]}, "policy": "mixed", "protocol_cq": 492, "protocol_rings": 42, "protocol_sq": 492, "race": {"announced": {"cancel": 87, "signal": 99}, "controls": {"cancel": 6, "signal": 6}, "immediate": {"cancel": 180, "signal": 6}}, "sq": 31566}
+$ python3 -B verification/guest_totals.py verification/logs/2026-12-29-contracts-full.md verification/logs/2026-12-29-current-rollover.txt
+2026-12-29-contracts-full.md {'seeded': False, 'fixed': True, 'modular': True, 'boots': 6, 'rings': 54, 'sq': 31074, 'cq': 31074, 'cancel': 108, 'retain': 222, 'full': 108, 'reverse': 12, 'stream': 24576, 'probes': [7, 7, 7, 7, 7, 7], 'ready': 18, 'exhausted': 24, 'wake': [20, 4, 5, 38, 35, 17]}
+2026-12-29-current-rollover.txt {'seeded': True, 'fixed': True, 'modular': True, 'boots': 6, 'rings': 54, 'sq': 31074, 'cq': 31074, 'cancel': 108, 'retain': 222, 'full': 108, 'reverse': 12, 'stream': 24576, 'probes': [7, 7, 7, 6, 7, 7], 'ready': 18, 'exhausted': 23, 'wake': [17, 8, 8, 29, 11, 3]}
+$ python3 -B verification/doccheck.py
+PASS wasm32 O2 ipc_extra, bits 16..31: 65536 cases; invalid=57826, short=30, extended=7680
+PASS README examples: consume, retain, retry, exhaustion, E38, E91 and SVG assets
+PASS protocol guides: clamp proof, forward, dispatch declarations, relay and fanout releases
+PASS systems guides: layout, function, loop, casts and lazy when
+PASS module and ownership guides: two files, borrow, drop, snapshots and overflow
+PASS do-when-exhausted guide: first, last and exhausted traces
+PASS history guide: unchanged sample IR and inverted ready=[0] witness
+PASS 918 local documentation links, wire, CFG, flow and JSON examples
+PASS 6 procedures, E32, assembly excerpt, 15 chapters, HTML anchors, JS syntax
+Embedded Wasm SHA-256: d1200e7f5423425f7dc22c366408aa4d702afb20790f6e946d72448abe8cfc2c
+UTC 2026-12-29T03:20:57Z, exit 0

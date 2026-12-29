@@ -1,0 +1,118 @@
+{
+  "format": "aid.mutations",
+  "version": 1,
+  "source": "module hw {\n    fn identity(n:u32)->u32 = 0;\n    fn bounded(n:u32)->u32 requires [n<4] = n;\n    pub proc f(x:u32)->u32 uses [] {\n        let y=identity(x);\n        guard y<4 else return 0;\n        return bounded(y);\n    }\n}\n",
+  "source_sha256": "34c3a97ebf7823ffc24d53fad82296a32389fef126b380e8830e95b3f432355a",
+  "procedure": "hw::f",
+  "model": "shared input words and per-signal histories, ordered memory events, final cells and dispositions",
+  "header_sha256": "26d3c9c2c74104f8018862243ee1869e5bf8410701ebafa6a2b6e0905d97eefa",
+  "target": "aarch64",
+  "frontends": {
+    "python": {
+      "status": "accepted",
+      "proof_bytes": 1913,
+      "queries": 3,
+      "ir_sha256": "0b54788bf139619bd327ee9de153958af7108222a98524ffbf193bc0c669bc13"
+    },
+    "rust": {
+      "status": "accepted",
+      "ir_sha256": "0b54788bf139619bd327ee9de153958af7108222a98524ffbf193bc0c669bc13"
+    }
+  },
+  "options": {
+    "operators": [
+      "invert"
+    ],
+    "max_mutants": 128,
+    "budget_ms": 120000,
+    "comparison_timeout_ms": 5000
+  },
+  "truncated": false,
+  "status": "UNKNOWN",
+  "reason": "unresolved mutations",
+  "timings": {
+    "measured": 1,
+    "median_ms": 396.795886,
+    "p95_ms": 396.795886
+  },
+  "counts": {
+    "static_rejected": 0,
+    "contract_rejected": 0,
+    "different": 0,
+    "equivalent": 0,
+    "UNKNOWN": 1
+  },
+  "elapsed_ns": 397086094,
+  "mutations": [
+    {
+      "id": "M0001",
+      "operator": "invert",
+      "edits": [
+        {
+          "start": {
+            "line": 6,
+            "column": 16
+          },
+          "end": {
+            "line": 6,
+            "column": 17
+          },
+          "original": "<",
+          "replacement": ">="
+        }
+      ],
+      "mutant_sha256": "151d1272ea428c84a81eaf615b97d4686c5791e1279d3934f954de62358b4eb1",
+      "frontends": {
+        "python": {
+          "status": "rejected",
+          "code": "E76",
+          "line": 7,
+          "column": 16,
+          "message": "hw::bounded requirement 1 is false on a reachable call",
+          "counterexample": {
+            "condition": 1,
+            "cause": "false",
+            "inputs": {
+              "x": "0"
+            },
+            "arguments": {
+              "n": "16"
+            },
+            "callee": "hw::bounded",
+            "requirement_line": 3
+          }
+        },
+        "rust": {
+          "status": "rejected",
+          "code": "E76",
+          "line": 7,
+          "column": 16,
+          "message": "hw::bounded requirement 1 is false on a reachable call",
+          "counterexample": {
+            "condition": 1,
+            "cause": "false",
+            "inputs": {
+              "x": "0"
+            },
+            "callee": "hw::bounded",
+            "requirement_line": 3,
+            "arguments": {
+              "n": "16"
+            }
+          }
+        }
+      },
+      "classification": "UNKNOWN",
+      "reason": "the failed clause did not reproduce with concrete helper results",
+      "elapsed_ns": 396795886
+    }
+  ],
+  "files": [
+    {
+      "name": "abstract.aid",
+      "first_line": 1,
+      "last_line": 10,
+      "sha256": "34c3a97ebf7823ffc24d53fad82296a32389fef126b380e8830e95b3f432355a"
+    }
+  ]
+}

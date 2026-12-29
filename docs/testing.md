@@ -12,6 +12,14 @@ python3 -B verify.py --portable --report build/portable.md
 
 ## Режимы и зависимости
 
+При повторении на рабочем хосте с локальным комплектом в `build/host-tools` можно добавить исполняемые файлы только в окружение текущего терминала. Этот каталог исключён из Git. В чистом клоне используйте установленные на хосте инструменты из таблицы.
+
+```bash
+if test -d build/host-tools/bin; then
+    (cd build/host-tools && sha256sum --quiet -c SHA256SUMS) && export PATH="$PWD/build/host-tools/bin:$PATH"
+fi
+```
+
 | Вариант | Что выполняется | Дополнительно к Python |
 |---|---|---|
 | `--portable` | Быстрый прогон без генерации машинного кода | Ничего |

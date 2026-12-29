@@ -1,0 +1,483 @@
+UTC 2026-12-29T03:38:50Z
+AID Language 47009b69682c6e8a3d4622af23436cc3be8f8a21, clean local clone
+$ cargo build --offline --locked --release --bin aidc-rs
+   Compiling aidc v0.1.0 (<project>)
+    Finished `release` profile [optimized] target(s) in 15.74s
+$ python3 -B -m unittest discover -s tests -v
+test_cli_json_does_not_load_llvm (test_abi.AbiTests.test_cli_json_does_not_load_llvm) ... ok
+test_contract_retains_full_u64 (test_abi.AbiTests.test_contract_retains_full_u64) ... ok
+test_expanded_slot_in_middle (test_abi.AbiTests.test_expanded_slot_in_middle) ... ok
+test_other_native_profiles (test_abi.AbiTests.test_other_native_profiles) ... ok
+test_pointer_qualifiers (test_abi.AbiTests.test_pointer_qualifiers) ... ok
+test_reject_c_conflict (test_abi.AbiTests.test_reject_c_conflict) ... ok
+test_rust_alias_keeps_link_name (test_abi.AbiTests.test_rust_alias_keeps_link_name) ... ok
+test_wire_ranges_and_wasm_pointer (test_abi.AbiTests.test_wire_ranges_and_wasm_pointer) ... ok
+test_zero_arguments (test_abi.AbiTests.test_zero_arguments) ... ok
+test_every_event_is_required (test_aid_core.GuestReports.test_every_event_is_required) ... ok
+test_inconsistent_granule_or_cpu (test_aid_core.GuestReports.test_inconsistent_granule_or_cpu) ... ok
+test_success (test_aid_core.GuestReports.test_success) ... ok
+test_uefi_requires_firmware_handoff_and_acpi (test_aid_core.GuestReports.test_uefi_requires_firmware_handoff_and_acpi) ... ok
+test_wrong_machine_or_timeout (test_aid_core.GuestReports.test_wrong_machine_or_timeout) ... ok
+test_wrong_order_or_duplicate (test_aid_core.GuestReports.test_wrong_order_or_duplicate) ... ok
+test_wrong_origin (test_aid_core.GuestReports.test_wrong_origin) ... ok
+test_boot_package (test_aid_core.IntegrationInputs.test_boot_package) ... ok
+test_incompatible_ffi_rejected (test_aid_core.IntegrationInputs.test_incompatible_ffi_rejected) ... ok
+test_known_instructions_and_negative_control (test_aid_core.IntegrationInputs.test_known_instructions_and_negative_control) ... ok
+test_overlay_requires_expected_source (test_aid_core.IntegrationInputs.test_overlay_requires_expected_source) ... ok
+test_wrong_target (test_aid_core.IntegrationInputs.test_wrong_target) ... ok
+test_empty_external_report_cannot_hide_a_reference (test_audit.AuditTests.test_empty_external_report_cannot_hide_a_reference) ... ok
+test_exact_native_profiles_retain_the_import_check (test_audit.AuditTests.test_exact_native_profiles_retain_the_import_check) ... ok
+test_strong_and_weak_imports_are_never_closed (test_audit.AuditTests.test_strong_and_weak_imports_are_never_closed) ... ok
+test_tool_error_and_truncated_headers_fail (test_audit.AuditTests.test_tool_error_and_truncated_headers_fail) ... ok
+test_unknown_definitions_use_both_nm_checks (test_audit.AuditTests.test_unknown_definitions_use_both_nm_checks) ... ok
+test_nested_phi_is_valid_for_all_native_profiles (test_backend.JoinBackendTests.test_nested_phi_is_valid_for_all_native_profiles) ... ok
+test_no_spurious_phi_for_identical_values (test_backend.JoinBackendTests.test_no_spurious_phi_for_identical_values) ... ok
+test_scalar_join_for_wasm (test_backend.JoinBackendTests.test_scalar_join_for_wasm) ... ok
+test_atomic_lowering (test_backend.TestLLVMBackend.test_atomic_lowering) ... ok
+test_bad_arguments (test_backend.TestLLVMBackend.test_bad_arguments) ... ok
+test_invalid_ir (test_backend.TestLLVMBackend.test_invalid_ir) ... ok
+test_ir_and_objects (test_backend.TestLLVMBackend.test_ir_and_objects) ... ok
+test_native_pic (test_backend.TestLLVMBackend.test_native_pic) ... ok
+test_o2_constant_folding (test_backend.TestLLVMBackend.test_o2_constant_folding) ... ok
+test_pic_is_elf_only (test_backend.TestLLVMBackend.test_pic_is_elf_only) ... ok
+test_relocation_free_wasm_fixture (test_backend.TestLLVMBackend.test_relocation_free_wasm_fixture) ... ok
+test_wasm_atomic_rejected (test_backend.TestLLVMBackend.test_wasm_atomic_rejected) ... ok
+test_counterexamples_preserve_exact_order (test_before.OrderTests.test_counterexamples_preserve_exact_order) ... ok
+test_decisions (test_before.OrderTests.test_decisions) ... ok
+test_order_is_verified_again_after_cfg_mutation (test_before.OrderTests.test_order_is_verified_again_after_cfg_mutation) ... ok
+test_sc_control (test_before.OrderTests.test_sc_control) ... ok
+test_bad_sections_and_bad_instructions (test_build.BuildTests.test_bad_sections_and_bad_instructions) ... ok
+test_c_name_conflict_does_not_discard_elf (test_build.BuildTests.test_c_name_conflict_does_not_discard_elf) ... ok
+test_cli_preserves_input_bytes (test_build.BuildTests.test_cli_preserves_input_bytes) ... ok
+test_failed_checks_leave_no_partial_output (test_build.BuildTests.test_failed_checks_leave_no_partial_output) ... ok
+test_native_reports_match_checked_ir_and_actual_object (test_build.BuildTests.test_native_reports_match_checked_ir_and_actual_object) ... ok
+test_output_is_reproducible_in_other_directories (test_build.BuildTests.test_output_is_reproducible_in_other_directories) ... ok
+test_unknown_is_not_zero_stack (test_build.BuildTests.test_unknown_is_not_zero_stack) ... ok
+test_wasm_is_relocatable_and_not_a_native_audit (test_build.BuildTests.test_wasm_is_relocatable_and_not_a_native_audit) ... ok
+test_flow_filter (test_cli.CliTests.test_flow_filter) ... ok
+test_json_is_for_errors (test_cli.CliTests.test_json_is_for_errors) ... ok
+test_no_output_clobber_on_error (test_cli.CliTests.test_no_output_clobber_on_error) ... ok
+test_reject_source_alias (test_cli.CliTests.test_reject_source_alias) ... ok
+test_collection_does_not_create_partial_module (test_cli.CollectDiagnosticTests.test_collection_does_not_create_partial_module) ... ok
+test_deep_input_has_a_structured_diagnostic (test_cli.CollectDiagnosticTests.test_deep_input_has_a_structured_diagnostic) ... ok
+test_json_is_always_a_list_and_the_previous_output_survives (test_cli.CollectDiagnosticTests.test_json_is_always_a_list_and_the_previous_output_survives) ... ok
+test_already_staged (test_cli.DiagnosticTests.test_already_staged) ... ok
+test_false_branch_and_reversed_comparison (test_cli.DiagnosticTests.test_false_branch_and_reversed_comparison) ... ok
+test_incomplete_block_after_let_points_to_opening_statement (test_cli.DiagnosticTests.test_incomplete_block_after_let_points_to_opening_statement) ... ok
+test_missing_token_at_eof (test_cli.DiagnosticTests.test_missing_token_at_eof) ... ok
+test_overflow_path (test_cli.DiagnosticTests.test_overflow_path) ... ok
+test_path_does_not_include_sibling (test_cli.DiagnosticTests.test_path_does_not_include_sibling) ... ok
+test_text_source_and_caret (test_cli.DiagnosticTests.test_text_source_and_caret) ... ok
+test_wrapping_loses_bound (test_cli.DiagnosticTests.test_wrapping_loses_bound) ... ok
+test_exact_spelling_span_and_unique_edit (test_cli.ProtocolDiagnosticTests.test_exact_spelling_span_and_unique_edit) ... ok
+test_help_catalog_and_public_command (test_cli.ProtocolDiagnosticTests.test_help_catalog_and_public_command) ... ok
+test_named_fields_and_order_positions (test_cli.ProtocolDiagnosticTests.test_named_fields_and_order_positions) ... ok
+test_variants_and_nominal_type_notes (test_cli.ProtocolDiagnosticTests.test_variants_and_nominal_type_notes) ... ok
+test_acquire_requires_effect (test_core.Negative.test_acquire_requires_effect) ... ok
+test_ambiguous_status (test_core.Negative.test_ambiguous_status) ... ok
+test_bad_index (test_core.Negative.test_bad_index) ... ok
+test_bad_status (test_core.Negative.test_bad_status) ... ok
+test_bool_guard (test_core.Negative.test_bool_guard) ... ok
+test_bool_return (test_core.Negative.test_bool_return) ... ok
+test_branch_leak (test_core.Negative.test_branch_leak) ... ok
+test_call (test_core.Negative.test_call) ... ok
+test_double_terminal (test_core.Negative.test_double_terminal) ... ok
+test_duplicate_fn (test_core.Negative.test_duplicate_fn) ... ok
+test_effect_on_scalar (test_core.Negative.test_effect_on_scalar) ... ok
+test_empty (test_core.Negative.test_empty) ... ok
+test_fake_success (test_core.Negative.test_fake_success) ... ok
+test_false_refinement (test_core.Negative.test_false_refinement) ... ok
+test_hidden_failure (test_core.Negative.test_hidden_failure) ... ok
+test_implicit_destruction (test_core.Negative.test_implicit_destruction) ... ok
+test_integer_as_bool (test_core.Negative.test_integer_as_bool) ... ok
+test_junk_character (test_core.Negative.test_junk_character) ... ok
+test_lost_branch (test_core.Negative.test_lost_branch) ... ok
+test_missing_contract (test_core.Negative.test_missing_contract) ... ok
+test_missing_end (test_core.Negative.test_missing_end) ... ok
+test_missing_field (test_core.Negative.test_missing_field) ... ok
+test_mix_widths (test_core.Negative.test_mix_widths) ... ok
+test_no_read_effect (test_core.Negative.test_no_read_effect) ... ok
+test_off_by_one (test_core.Negative.test_off_by_one) ... ok
+test_out_of_range (test_core.Negative.test_out_of_range) ... ok
+test_overflow (test_core.Negative.test_overflow) ... ok
+test_overflow_constant (test_core.Negative.test_overflow_constant) ... ok
+test_same_effects (test_core.Negative.test_same_effects) ... ok
+test_shadowing (test_core.Negative.test_shadowing) ... ok
+test_shift_const (test_core.Negative.test_shift_const) ... ok
+test_shift_input (test_core.Negative.test_shift_input) ... ok
+test_slot_as_view (test_core.Negative.test_slot_as_view) ... ok
+test_slot_copy (test_core.Negative.test_slot_copy) ... ok
+test_too_wide (test_core.Negative.test_too_wide) ... ok
+test_twice (test_core.Negative.test_twice) ... ok
+test_two_slots (test_core.Negative.test_two_slots) ... ok
+test_underflow (test_core.Negative.test_underflow) ... ok
+test_unknown_effect (test_core.Negative.test_unknown_effect) ... ok
+test_unknown_identifier (test_core.Negative.test_unknown_identifier) ... ok
+test_zero_width (test_core.Negative.test_zero_width) ... ok
+test_acquire (test_core.Positive.test_acquire) ... ok
+test_checked_ops (test_core.Positive.test_checked_ops) ... ok
+test_ipc_edges (test_core.Positive.test_ipc_edges) ... ok
+test_ipc_frozen_ir (test_core.Positive.test_ipc_frozen_ir) ... ok
+test_other_edge (test_core.Positive.test_other_edge) ... ok
+test_precedence_and_wrap (test_core.Positive.test_precedence_and_wrap) ... ok
+test_read (test_core.Positive.test_read) ... ok
+test_reject_bad_model_inputs (test_core.Positive.test_reject_bad_model_inputs) ... ok
+test_ring_bytes (test_core.Positive.test_ring_bytes) ... ok
+test_shift_range (test_core.Positive.test_shift_range) ... ok
+test_stage_and_cancel (test_core.Positive.test_stage_and_cancel) ... ok
+test_status_not_zero (test_core.Positive.test_status_not_zero) ... ok
+test_cancel_after_acquire (test_core.Profiles.test_cancel_after_acquire) ... ok
+test_context (test_core.Profiles.test_context) ... ok
+test_reserved_symbol (test_core.Profiles.test_reserved_symbol) ... ok
+test_wasm_check (test_core.Profiles.test_wasm_check) ... ok
+test_artifacts_match_every_standalone_emitter (test_emit_bundle.SharedBackendTests.test_artifacts_match_every_standalone_emitter) ... ok
+test_clone_failure_does_not_publish_partial_artifacts (test_emit_bundle.SharedBackendTests.test_clone_failure_does_not_publish_partial_artifacts) ... ok
+test_llvm_rejects_bad_inputs_before_clone (test_emit_bundle.SharedBackendTests.test_llvm_rejects_bad_inputs_before_clone) ... ok
+test_optimize_once_and_verify_before_emission (test_emit_bundle.SharedBackendTests.test_optimize_once_and_verify_before_emission) ... ok
+test_parallel_consumers_and_pic (test_emit_bundle.SharedBackendTests.test_parallel_consumers_and_pic) ... ok
+test_wasm_does_not_change_native_dispatch_or_add_relocations (test_emit_bundle.SharedBackendTests.test_wasm_does_not_change_native_dispatch_or_add_relocations) ... ok
+test_cancel_code (test_flow.FlowTests.test_cancel_code) ... ok
+test_check_does_not_render_ir (test_flow.FlowTests.test_check_does_not_render_ir) ... ok
+test_checked_value_not_on_failure_edge (test_flow.FlowTests.test_checked_value_not_on_failure_edge) ... ok
+test_cycle_or_join (test_flow.FlowTests.test_cycle_or_join) ... ok
+test_index_guard_recomputed (test_flow.FlowTests.test_index_guard_recomputed) ... ok
+test_live_slot_return (test_flow.FlowTests.test_live_slot_return) ... ok
+test_lost_field (test_flow.FlowTests.test_lost_field) ... ok
+test_missing_effect_and_wasm (test_flow.FlowTests.test_missing_effect_and_wasm) ... ok
+test_no_definition_twice (test_flow.FlowTests.test_no_definition_twice) ... ok
+test_orphan_or_duplicate_block (test_flow.FlowTests.test_orphan_or_duplicate_block) ... ok
+test_pack_width_and_overlap (test_flow.FlowTests.test_pack_width_and_overlap) ... ok
+test_publish_code (test_flow.FlowTests.test_publish_code) ... ok
+test_repeated_field (test_flow.FlowTests.test_repeated_field) ... ok
+test_reverify_before_lowering (test_flow.FlowTests.test_reverify_before_lowering) ... ok
+test_shift_range_recomputed (test_flow.FlowTests.test_shift_range_recomputed) ... ok
+test_unproven_arithmetic_after_swapped_edges (test_flow.FlowTests.test_unproven_arithmetic_after_swapped_edges) ... ok
+test_checked_specialization_and_incremental (test_functions.CallTests.test_checked_specialization_and_incremental) ... ok
+test_concrete_execution_and_internal_linkage (test_functions.CallTests.test_concrete_execution_and_internal_linkage) ... ok
+test_failing_helper_does_not_authorize_an_assumption (test_functions.CallTests.test_failing_helper_does_not_authorize_an_assumption) ... ok
+test_invalid_call_has_no_result (test_functions.CallTests.test_invalid_call_has_no_result) ... ok
+test_proof_program_and_bundle (test_functions.CallTests.test_proof_program_and_bundle) ... ok
+test_recheck_graph_before_lowering (test_functions.CallTests.test_recheck_graph_before_lowering) ... ok
+test_requirements_and_call_shapes (test_functions.CallTests.test_requirements_and_call_shapes) ... ok
+test_all_supported_limits (test_fusion.GuardTests.test_all_supported_limits) ... ok
+test_cannot_optimize_an_invalid_source (test_fusion.GuardTests.test_cannot_optimize_an_invalid_source) ... ok
+test_graph_contraction_and_reference (test_fusion.GuardTests.test_graph_contraction_and_reference) ... ok
+test_linear_exits_cannot_be_folded (test_fusion.GuardTests.test_linear_exits_cannot_be_folded) ... ok
+test_trailing_acquire_is_still_conditional (test_fusion.GuardTests.test_trailing_acquire_is_still_conditional) ... ok
+test_unmatched_and_effectful_guards_are_preserved (test_fusion.GuardTests.test_unmatched_and_effectful_guards_are_preserved) ... ok
+test_invalid_fused_type_or_bound (test_fusion.GuardValidationTests.test_invalid_fused_type_or_bound) ... ok
+test_typed_but_changed_failure_or_continuation_is_rejected (test_fusion.GuardValidationTests.test_typed_but_changed_failure_or_continuation_is_rejected) ... ok
+test_typed_but_changed_limit_is_rejected (test_fusion.GuardValidationTests.test_typed_but_changed_limit_is_rejected) ... ok
+test_fixed_offset_and_single_acquire_are_both_checked (test_guard_machine.MachineTests.test_fixed_offset_and_single_acquire_are_both_checked) ... ok
+test_malformed_machine_access (test_guard_machine.MachineTests.test_malformed_machine_access) ... ok
+test_semantic_mask_and_carry_mutations (test_guard_machine.MachineTests.test_semantic_mask_and_carry_mutations) ... ok
+test_session_and_report_use_selected_guard_mode (test_guard_machine.MachineTests.test_session_and_report_use_selected_guard_mode) ... ok
+test_signature_and_load_predicate (test_guard_machine.MachineTests.test_signature_and_load_predicate) ... ok
+test_dynamic_ranks_on_paths (test_history.HistoryTests.test_dynamic_ranks_on_paths) ... ok
+test_equal_ir_cache_cannot_bypass_a_claim (test_history.HistoryTests.test_equal_ir_cache_cannot_bypass_a_claim) ... ok
+test_examples (test_history.HistoryTests.test_examples) ... ok
+test_explicit_and_implicit_last_index_agree (test_history.HistoryTests.test_explicit_and_implicit_last_index_agree) ... ok
+test_interleaved_signal_histories (test_history.HistoryTests.test_interleaved_signal_histories) ... ok
+test_malformed_acquire_flags_fail_closed (test_history.HistoryTests.test_malformed_acquire_flags_fail_closed) ... ok
+test_metadata_specialization_and_no_runtime_checks (test_history.HistoryTests.test_metadata_specialization_and_no_runtime_checks) ... ok
+test_original_gap_and_replay (test_history.HistoryTests.test_original_gap_and_replay) ... ok
+test_precondition_witness_stops_at_the_call (test_history.HistoryTests.test_precondition_witness_stops_at_the_call) ... ok
+test_replay_exact_path_and_signal_order (test_history.HistoryTests.test_replay_exact_path_and_signal_order) ... ok
+test_undefined_index_respects_laziness (test_history.HistoryTests.test_undefined_index_respects_laziness) ... ok
+test_validation_cannot_rely_on_an_old_proof (test_history.HistoryTests.test_validation_cannot_rely_on_an_old_proof) ... ok
+test_batch_jsonl (test_incremental.ReuseTests.test_batch_jsonl) ... ok
+test_cli_batch_matches_individual_object (test_incremental.ReuseTests.test_cli_batch_matches_individual_object) ... ok
+test_edit_regenerate_and_revert (test_incremental.ReuseTests.test_edit_regenerate_and_revert) ... ok
+test_invalid_flags_do_not_alias_hits (test_incremental.ReuseTests.test_invalid_flags_do_not_alias_hits) ... ok
+test_lru_pressure_and_clear (test_incremental.ReuseTests.test_lru_pressure_and_clear) ... ok
+test_no_cache_commit_on_error_and_closed_audit_every_time (test_incremental.ReuseTests.test_no_cache_commit_on_error_and_closed_audit_every_time) ... ok
+test_no_reuse_across_target_opt_or_relocation (test_incremental.ReuseTests.test_no_reuse_across_target_opt_or_relocation) ... ok
+test_no_skipped_source_checks_or_stale_objects (test_incremental.ReuseTests.test_no_skipped_source_checks_or_stale_objects) ... ok
+test_parallel_requests (test_incremental.ReuseTests.test_parallel_requests) ... ok
+test_bad_phi_and_limit_in_graph (test_iterations.IterationTests.test_bad_phi_and_limit_in_graph) ... ok
+test_bound_is_evaluated_once (test_iterations.IterationTests.test_bound_is_evaluated_once) ... ok
+test_controls (test_iterations.IterationTests.test_controls) ... ok
+test_fixed_and_nested (test_iterations.IterationTests.test_fixed_and_nested) ... ok
+test_prefix_and_model_trace (test_iterations.IterationTests.test_prefix_and_model_trace) ... ok
+test_branch_local_scalar_cannot_escape_through_rewritten_graph (test_joins.GraphJoinTests.test_branch_local_scalar_cannot_escape_through_rewritten_graph) ... ok
+test_field_masks_and_jumps_recomputed (test_joins.GraphJoinTests.test_field_masks_and_jumps_recomputed) ... ok
+test_malformed_phi (test_joins.GraphJoinTests.test_malformed_phi) ... ok
+test_missing_repeated_or_misplaced_phi (test_joins.GraphJoinTests.test_missing_repeated_or_misplaced_phi) ... ok
+test_shift_range_not_taken_from_one_arm (test_joins.GraphJoinTests.test_shift_range_not_taken_from_one_arm) ... ok
+test_both_terminal_reject_following_code (test_joins.JoinTests.test_both_terminal_reject_following_code) ... ok
+test_branch_local_names_expire (test_joins.JoinTests.test_branch_local_names_expire) ... ok
+test_checked_success_has_its_own_predecessor (test_joins.JoinTests.test_checked_success_has_its_own_predecessor) ... ok
+test_diamond_and_release (test_joins.JoinTests.test_diamond_and_release) ... ok
+test_duplicate_after_join_and_incomplete_publish (test_joins.JoinTests.test_duplicate_after_join_and_incomplete_publish) ... ok
+test_early_publish_and_cancel_do_not_rejoin (test_joins.JoinTests.test_early_publish_and_cancel_do_not_rejoin) ... ok
+test_nested_diamonds_keep_lexical_state (test_joins.JoinTests.test_nested_diamonds_keep_lexical_state) ... ok
+test_no_guard_or_checked_failure_fallthrough (test_joins.JoinTests.test_no_guard_or_checked_failure_fallthrough) ... ok
+test_notify_example (test_joins.JoinTests.test_notify_example) ... ok
+test_ranges_join_by_hull_and_keep_the_only_live_edge (test_joins.JoinTests.test_ranges_join_by_hull_and_keep_the_only_live_edge) ... ok
+test_sequential_joins_do_not_duplicate_reads_or_lose_fields (test_joins.JoinTests.test_sequential_joins_do_not_duplicate_reads_or_lose_fields) ... ok
+test_slot_identity_and_mask_must_agree_even_before_cancel (test_joins.JoinTests.test_slot_identity_and_mask_must_agree_even_before_cancel) ... ok
+test_exact_trace_shapes (test_linear_ir.LinearIRTests.test_exact_trace_shapes) ... ok
+test_original_pair (test_linear_ir.LinearIRTests.test_original_pair) ... ok
+test_phi_uses_predecessor_labels_not_textual_order (test_linear_ir.LinearIRTests.test_phi_uses_predecessor_labels_not_textual_order) ... ok
+test_reject_wrong_edges_or_instructions (test_linear_ir.LinearIRTests.test_reject_wrong_edges_or_instructions) ... ok
+test_reject_wrong_receipt_access (test_linear_ir.LinearIRTests.test_reject_wrong_receipt_access) ... ok
+test_well_typed_semantic_errors_have_witnesses (test_linear_ir.LinearIRTests.test_well_typed_semantic_errors_have_witnesses) ... ok
+test_adapter_refuses_to_edit_a_git_checkout (test_live.LiveBuildTests.test_adapter_refuses_to_edit_a_git_checkout) ... ok
+test_fixed_functions_are_separate_and_checked (test_live.LiveBuildTests.test_fixed_functions_are_separate_and_checked) ... PASS typed live SQ/CQ: 14 postconditions, 64/32-byte records, reviewed AArch64 code
+ok
+test_guest_has_only_client_functions (test_live.LiveBuildTests.test_guest_has_only_client_functions) ... PASS typed live SQ/CQ: 14 postconditions, 64/32-byte records, reviewed AArch64 code
+ok
+test_modular_client_uses_only_reviewed_specializations (test_live.LiveBuildTests.test_modular_client_uses_only_reviewed_specializations) ... PASS typed live SQ/CQ: 14 postconditions, 64/32-byte records, reviewed AArch64 code
+PASS modular live SQ/CQ: 14 ring and 9 observation postconditions, fixed 64/32-byte records, reviewed AArch64 code and exact CQ distance and acquire count
+PASS modular live SQ/CQ: 14 ring and 9 observation postconditions, fixed 64/32-byte records, reviewed AArch64 code and exact CQ distance and acquire count
+ok
+test_require_the_typed_layout_and_all_clauses (test_live.LiveBuildTests.test_require_the_typed_layout_and_all_clauses) ... ok
+test_weaker_observer_contract_cannot_enter_the_guest (test_live.LiveBuildTests.test_weaker_observer_contract_cannot_enter_the_guest) ... ok
+test_cleanup_required (test_live.LiveReportTests.test_cleanup_required) ... ok
+test_each_event_is_required (test_live.LiveReportTests.test_each_event_is_required) ... ok
+test_modular_poll_counts_both_paths_and_preserves_order (test_live.LiveReportTests.test_modular_poll_counts_both_paths_and_preserves_order) ... ok
+test_require_exact_fixed_abi_marker_before_the_eight_entry_result (test_live.LiveReportTests.test_require_exact_fixed_abi_marker_before_the_eight_entry_result) ... ok
+test_seeded_and_zero_origin_runs_are_distinct (test_live.LiveReportTests.test_seeded_and_zero_origin_runs_are_distinct) ... ok
+test_short_stream_or_bad_accounting (test_live.LiveReportTests.test_short_stream_or_bad_accounting) ... ok
+test_summary (test_live.LiveReportTests.test_summary) ... ok
+test_wrong_origin_reordered_duplicate_or_guest_failure (test_live.LiveReportTests.test_wrong_origin_reordered_duplicate_or_guest_failure) ... ok
+test_bad_head_requires_three_completed_rings_and_exact_failure (test_live.NegativeLiveTests.test_bad_head_requires_three_completed_rings_and_exact_failure) ... ok
+test_only_exact_guest_failure_counts_as_control (test_live.NegativeLiveTests.test_only_exact_guest_failure_counts_as_control) ... ok
+test_distance_and_count_with_wrap (test_modular_client.ClientTests.test_distance_and_count_with_wrap) ... ok
+test_observer_contract_does_not_permit_an_inverted_test_or_an_inconsistent_ring (test_modular_client.ClientTests.test_observer_contract_does_not_permit_an_inverted_test_or_an_inconsistent_ring) ... ok
+test_terminal_when_fallback_preserves_control_and_effects (test_modular_client.ClientTests.test_terminal_when_fallback_preserves_control_and_effects) ... ok
+test_bad_graph_resolution_or_swapped_phi (test_multiple.MultipleTests.test_bad_graph_resolution_or_swapped_phi) ... ok
+test_checked_failure_and_multiple_early_exits (test_multiple.MultipleTests.test_checked_failure_and_multiple_early_exits) ... ok
+test_declaration_and_disposition_failures (test_multiple.MultipleTests.test_declaration_and_disposition_failures) ... ok
+test_explicit_partial_outcome (test_multiple.MultipleTests.test_explicit_partial_outcome) ... ok
+test_receipt_reads_are_per_endpoint (test_multiple.MultipleTests.test_receipt_reads_are_per_endpoint) ... ok
+test_release_order_and_unmodified_error (test_multiple.MultipleTests.test_release_order_and_unmodified_error) ... ok
+test_shared_rows_rejected (test_multiple.MultipleTests.test_shared_rows_rejected) ... ok
+test_two_slots_same_index_different_widths (test_multiple.MultipleTests.test_two_slots_same_index_different_widths) ... ok
+test_acquire_swap_and_proof_order (test_mutation.MutationTests.test_acquire_swap_and_proof_order) ... ok
+test_budgets_and_missing_plan_do_not_succeed (test_mutation.MutationTests.test_budgets_and_missing_plan_do_not_succeed) ... ok
+test_cli_writes_new_files_and_replays (test_mutation.MutationTests.test_cli_writes_new_files_and_replays) ... ok
+test_comments_are_not_mutation_sites (test_mutation.MutationTests.test_comments_are_not_mutation_sites) ... ok
+test_comparison_agrees_with_a_finite_oracle (test_mutation.MutationTests.test_comparison_agrees_with_a_finite_oracle) ... ok
+test_data_writes_and_discarded_inputs (test_mutation.MutationTests.test_data_writes_and_discarded_inputs) ... ok
+test_different_signals_use_the_same_inputs (test_mutation.MutationTests.test_different_signals_use_the_same_inputs) ... ok
+test_equivalent_requires_unsat_and_a_nonempty_domain (test_mutation.MutationTests.test_equivalent_requires_unsat_and_a_nonempty_domain) ... ok
+test_helpers_and_preconditions_are_independent (test_mutation.MutationTests.test_helpers_and_preconditions_are_independent) ... ok
+test_incomplete_solver_cannot_authorize_a_replay (test_mutation.MutationTests.test_incomplete_solver_cannot_authorize_a_replay) ... ok
+test_limitations_must_not_look_like_equivalence (test_mutation.MutationTests.test_limitations_must_not_look_like_equivalence) ... ok
+test_only_body_and_correlated_selections (test_mutation.MutationTests.test_only_body_and_correlated_selections) ... ok
+test_static_rejection_and_contract_failure_are_distinct (test_mutation.MutationTests.test_static_rejection_and_contract_failure_are_distinct) ... ok
+test_witness_tampering_is_rejected (test_mutation.MutationTests.test_witness_tampering_is_rejected) ... ok
+test_call_after_an_abstract_return_is_still_inconclusive (test_mutation_calls.CallTests.test_call_after_an_abstract_return_is_still_inconclusive) ... ok
+test_completed_helpers_before_a_violation (test_mutation_calls.CallTests.test_completed_helpers_before_a_violation) ... ok
+test_expansion_budget_and_ambiguous_source_remain_unknown (test_mutation_calls.CallTests.test_expansion_budget_and_ambiguous_source_remain_unknown) ... ok
+test_interpreter_disagreement_never_confirms_a_failure (test_mutation_calls.CallTests.test_interpreter_disagreement_never_confirms_a_failure) ... ok
+test_leaf_name_is_insufficient_and_coordinates_matter (test_mutation_calls.CallTests.test_leaf_name_is_insufficient_and_coordinates_matter) ... ok
+test_requirements_by_definition (test_mutation_calls.CallTests.test_requirements_by_definition) ... ok
+test_skip_inactive_previous_call (test_mutation_calls.CallTests.test_skip_inactive_previous_call) ... ok
+test_comparison_and_finish_share_name_resolution (test_mutation_limits.LimitTests.test_comparison_and_finish_share_name_resolution) ... ok
+test_complete_generator_for_five_spellings (test_mutation_limits.LimitTests.test_complete_generator_for_five_spellings) ... ok
+test_finish_requires_a_whole_numeric_result (test_mutation_limits.LimitTests.test_finish_requires_a_whole_numeric_result) ... ok
+test_full_scan_and_replay_qualified (test_mutation_limits.LimitTests.test_full_scan_and_replay_qualified) ... ok
+test_namespace_beats_root_spelling (test_mutation_limits.LimitTests.test_namespace_beats_root_spelling) ... ok
+test_nested_path_and_multiline_reference (test_mutation_limits.LimitTests.test_nested_path_and_multiline_reference) ... ok
+test_nominal_constants_are_not_integer_mutations (test_mutation_limits.LimitTests.test_nominal_constants_are_not_integer_mutations) ... ok
+test_out_of_range_mutants_are_checked_not_clamped (test_mutation_limits.LimitTests.test_out_of_range_mutants_are_checked_not_clamped) ... ok
+test_prefix_retry_and_dynamic_for (test_mutation_limits.LimitTests.test_prefix_retry_and_dynamic_for) ... ok
+test_cli_files_and_protected_paths (test_namespaces.NamespaceTests.test_cli_files_and_protected_paths) ... ok
+test_closed_multifile_build_and_specialization (test_namespaces.NamespaceTests.test_closed_multifile_build_and_specialization) ... ok
+test_distinct_linkage_and_visibility (test_namespaces.NamespaceTests.test_distinct_linkage_and_visibility) ... ok
+test_namespace_matrix (test_namespaces.NamespaceTests.test_namespace_matrix) ... ok
+test_check_values_status_actions_and_early_writes (test_ordered_a64.MachineTraceTests.test_check_values_status_actions_and_early_writes) ... ok
+test_require_exact_instruction_semantics_and_abi_inputs (test_ordered_a64.MachineTraceTests.test_require_exact_instruction_semantics_and_abi_inputs) ... ok
+test_alias_guard_and_abi (test_ownership.OwnershipTests.test_alias_guard_and_abi) ... ok
+test_controls (test_ownership.OwnershipTests.test_controls) ... ok
+test_erased_borrowing_matches_direct_access (test_ownership.OwnershipTests.test_erased_borrowing_matches_direct_access) ... ok
+test_graph_replays_moves_drops_and_exclusivity (test_ownership.OwnershipTests.test_graph_replays_moves_drops_and_exclusivity) ... ok
+test_loans_observe_the_state_at_the_call (test_ownership.OwnershipTests.test_loans_observe_the_state_at_the_call) ... ok
+test_update_snapshots_and_no_writes_on_failure (test_ownership.OwnershipTests.test_update_snapshots_and_no_writes_on_failure) ... ok
+test_all_commands_block_before_output (test_postconditions.ContractTests.test_all_commands_block_before_output) ... ok
+test_arithmetic_range_is_an_obligation (test_postconditions.ContractTests.test_arithmetic_range_is_an_obligation) ... ok
+test_batch_and_cache_never_skip_proofs (test_postconditions.ContractTests.test_batch_and_cache_never_skip_proofs) ... ok
+test_cancelled_output_is_undefined_and_short_circuited (test_postconditions.ContractTests.test_cancelled_output_is_undefined_and_short_circuited) ... ok
+test_command_proofs_and_bundle (test_postconditions.ContractTests.test_command_proofs_and_bundle) ... ok
+test_no_runtime_or_abi_cost (test_postconditions.ContractTests.test_no_runtime_or_abi_cost) ... ok
+test_phi_and_multiple_dispositions (test_postconditions.ContractTests.test_phi_and_multiple_dispositions) ... ok
+test_report_for_fused_guards_is_for_the_final_graph (test_postconditions.ContractTests.test_report_for_fused_guards_is_for_the_final_graph) ... ok
+test_reports_use_the_verified_query_without_repeating_the_solver (test_postconditions.ContractTests.test_reports_use_the_verified_query_without_repeating_the_solver) ... ok
+test_revalidate_graph_before_lowering (test_postconditions.ContractTests.test_revalidate_graph_before_lowering) ... ok
+test_row_snapshot_and_domain (test_postconditions.ContractTests.test_row_snapshot_and_domain) ... ok
+test_snapshots_and_exits (test_postconditions.ContractTests.test_snapshots_and_exits) ... ok
+test_solver_failures_are_fatal_even_after_success (test_postconditions.ContractTests.test_solver_failures_are_fatal_even_after_success) ... ok
+test_specialization_preserves_typed_clauses (test_postconditions.ContractTests.test_specialization_preserves_typed_clauses) ... ok
+test_structural_errors_and_ghost_reads (test_postconditions.ContractTests.test_structural_errors_and_ghost_reads) ... ok
+test_symbolic_acquires_are_fresh (test_postconditions.ContractTests.test_symbolic_acquires_are_fresh) ... ok
+test_three_resources_follow_each_declared_order (test_postconditions.ContractTests.test_three_resources_follow_each_declared_order) ... ok
+test_wrong_value_has_replayable_counterexample (test_postconditions.ContractTests.test_wrong_value_has_replayable_counterexample) ... ok
+test_difference_and_borrow_are_separate_sorts (test_proof.ProofTranslation.test_difference_and_borrow_are_separate_sorts) ... ok
+test_no_access_to_sibling_definitions (test_proof.ProofTranslation.test_no_access_to_sibling_definitions) ... ok
+test_no_silent_assumption_about_other_widths (test_proof.ProofTranslation.test_no_silent_assumption_about_other_widths) ... ok
+test_packing_requires_constant_in_range_shifts (test_proof.ProofTranslation.test_packing_requires_constant_in_range_shifts) ... ok
+test_pointer_is_only_a_load_source (test_proof.ProofTranslation.test_pointer_is_only_a_load_source) ... ok
+test_strict_decoder (test_proof.ProofTranslation.test_strict_decoder) ... ok
+test_bad_mode_must_cancel (test_publication.NotifyPublicationTests.test_bad_mode_must_cancel) ... ok
+test_joined_notify_machine_paths (test_publication.NotifyPublicationTests.test_joined_notify_machine_paths) ... ok
+test_wait_must_clear_mask (test_publication.NotifyPublicationTests.test_wait_must_clear_mask) ... ok
+test_cq_source_must_be_disjoint_and_complete (test_publication.PublicationTests.test_cq_source_must_be_disjoint_and_complete) ... ok
+test_early_release_or_non_atomic_store (test_publication.PublicationTests.test_early_release_or_non_atomic_store) ... ok
+test_reject_unknown_branch_and_extra_code (test_publication.PublicationTests.test_reject_unknown_branch_and_extra_code) ... ok
+test_stack_and_all_paths (test_publication.PublicationTests.test_stack_and_all_paths) ... ok
+test_stack_spill_and_return (test_publication.PublicationTests.test_stack_spill_and_return) ... ok
+test_store_before_guard_would_touch_cancelled_row (test_publication.PublicationTests.test_store_before_guard_would_touch_cancelled_row) ... ok
+test_transient_store_on_cancel (test_publication.PublicationTests.test_transient_store_on_cancel) ... ok
+test_wrong_ticket_and_wrong_value (test_publication.PublicationTests.test_wrong_ticket_and_wrong_value) ... ok
+test_no_head_release_on_mismatch (test_publication.ReceiptPublicationTests.test_no_head_release_on_mismatch) ... ok
+test_sixteen_equality_patterns (test_publication.ReceiptPublicationTests.test_sixteen_equality_patterns) ... ok
+test_wrong_expected_word_and_wrong_head (test_publication.ReceiptPublicationTests.test_wrong_expected_word_and_wrong_head) ... ok
+test_all_capacities_and_wrap (test_queue.QueueTests.test_all_capacities_and_wrap) ... ok
+test_completion_publication_order (test_queue.QueueTests.test_completion_publication_order) ... ok
+test_distance_is_not_an_unbounded_reservation (test_queue.QueueTests.test_distance_is_not_an_unbounded_reservation) ... ok
+test_invalid_capacity_never_reads_head (test_queue.QueueTests.test_invalid_capacity_never_reads_head) ... ok
+test_removed_completion_field (test_queue.QueueTests.test_removed_completion_field) ... ok
+test_wakeup_only_observes_low_bit (test_queue.QueueTests.test_wakeup_only_observes_low_bit) ... ok
+test_negative_controls (test_queue.WakeupOrderTests.test_negative_controls) ... ok
+test_ordered (test_queue.WakeupOrderTests.test_ordered) ... ok
+test_abi (test_receipt.ReceiptTests.test_abi) ... ok
+test_contextual_identifiers (test_receipt.ReceiptTests.test_contextual_identifiers) ... ok
+test_exact_cqe_or_retain_without_advancing (test_receipt.ReceiptTests.test_exact_cqe_or_retain_without_advancing) ... ok
+test_graph_rechecks_receipt_independently (test_receipt.ReceiptTests.test_graph_rechecks_receipt_independently) ... ok
+test_index_must_name_one_word_to_count (test_receipt.ReceiptTests.test_index_must_name_one_word_to_count) ... ok
+test_intersection_on_live_edges (test_receipt.ReceiptTests.test_intersection_on_live_edges) ... ok
+test_linear_exits_and_permissions (test_receipt.ReceiptTests.test_linear_exits_and_permissions) ... ok
+test_model_rejects_bad_snapshots (test_receipt.ReceiptTests.test_model_rejects_bad_snapshots) ... ok
+test_retained_arm_excluded_from_required_reads (test_receipt.ReceiptTests.test_retained_arm_excluded_from_required_reads) ... ok
+test_closed_arithmetic_errors (test_records.TypeTests.test_closed_arithmetic_errors) ... ok
+test_constants_in_types_and_expressions (test_records.TypeTests.test_constants_in_types_and_expressions) ... ok
+test_empty_or_malformed_domains_do_not_enter_graph_proofs (test_records.TypeTests.test_empty_or_malformed_domains_do_not_enter_graph_proofs) ... ok
+test_graph_cannot_change_types_or_layout (test_records.TypeTests.test_graph_cannot_change_types_or_layout) ... ok
+test_invalid_module_declarations (test_records.TypeTests.test_invalid_module_declarations) ... ok
+test_layout_and_padding (test_records.TypeTests.test_layout_and_padding) ... ok
+test_model_and_retry (test_records.TypeTests.test_model_and_retry) ... ok
+test_named_view_and_bad_field (test_records.TypeTests.test_named_view_and_bad_field) ... ok
+test_nominal_domain_cannot_be_forged (test_records.TypeTests.test_nominal_domain_cannot_be_forged) ... ok
+test_nominal_tags_and_explicit_extraction (test_records.TypeTests.test_nominal_tags_and_explicit_extraction) ... ok
+test_specialization_checks_declarations_and_nominal_values (test_records.TypeTests.test_specialization_checks_declarations_and_nominal_values) ... ok
+test_capture_handles_failure_and_preserves_old_file (test_report.ReportTests.test_capture_handles_failure_and_preserves_old_file) ... ok
+test_failure_after_ir (test_report.ReportTests.test_failure_after_ir) ... ok
+test_history_evidence_keeps_corpus_names_and_source_pairs (test_report.ReportTests.test_history_evidence_keeps_corpus_names_and_source_pairs) ... ok
+test_includes_both_fusion_limit_series (test_report.ReportTests.test_includes_both_fusion_limit_series) ... ok
+test_known_paths_are_shortened (test_report.ReportTests.test_known_paths_are_shortened) ... ok
+test_live_totals_come_from_clean_guest_checks (test_report.ReportTests.test_live_totals_come_from_clean_guest_checks) ... ok
+test_missing_git_does_not_assume_an_unversioned_directory (test_report.ReportTests.test_missing_git_does_not_assume_an_unversioned_directory) ... ok
+test_postconditions_are_counted_separately (test_report.ReportTests.test_postconditions_are_counted_separately) ... ok
+test_summary_is_based_on_recorded_events (test_report.ReportTests.test_summary_is_based_on_recorded_events) ... ok
+test_untrusted_output_stays_in_code_block (test_report.ReportTests.test_untrusted_output_stays_in_code_block) ... ok
+test_all_ready_paths (test_retry.RetryTests.test_all_ready_paths) ... ok
+test_attempt_semantics_and_report (test_retry.RetryTests.test_attempt_semantics_and_report) ... ok
+test_controls (test_retry.RetryTests.test_controls) ... ok
+test_early_return_stops_observations (test_retry.RetryTests.test_early_return_stops_observations) ... ok
+test_examples (test_retry_facts.RetryEdges.test_examples) ... ok
+test_graph_rechecks_each_test (test_retry_facts.RetryEdges.test_graph_rechecks_each_test) ... ok
+test_graph_rechecks_version_and_store (test_retry_facts.RetryEdges.test_graph_rechecks_version_and_store) ... ok
+test_independent_observations (test_retry_facts.RetryEdges.test_independent_observations) ... ok
+test_normal_and_exhausted (test_retry_facts.RetryEdges.test_normal_and_exhausted) ... ok
+test_sample_checked_addition (test_retry_facts.RetryEdges.test_sample_checked_addition) ... ok
+test_all_reviews_are_accounted_for (test_reviewed.ReviewTests.test_all_reviews_are_accounted_for) ... ok
+test_contract_weakening_is_not_a_reviewed_build (test_reviewed.ReviewTests.test_contract_weakening_is_not_a_reviewed_build) ... ok
+test_drift_in_each_artifact_and_in_audit_is_rejected (test_reviewed.ReviewTests.test_drift_in_each_artifact_and_in_audit_is_rejected) ... ok
+test_even_a_comment_changes_the_review_without_changing_machine_code (test_reviewed.ReviewTests.test_even_a_comment_changes_the_review_without_changing_machine_code) ... ok
+test_flags_and_mutation_do_not_leave_a_bundle (test_reviewed.ReviewTests.test_flags_and_mutation_do_not_leave_a_bundle) ... ok
+test_record_stack_measurements_distinguish_incoming_arguments (test_reviewed.ReviewTests.test_record_stack_measurements_distinguish_incoming_arguments) ... ok
+test_rejected_object_cannot_replace_previous_file (test_reviewed.ReviewTests.test_rejected_object_cannot_replace_previous_file) ... ok
+test_checkout_is_refused_before_any_source_change (test_rollover.RolloverTests.test_checkout_is_refused_before_any_source_change) ... ok
+test_drift_during_run_is_detected_and_restored (test_rollover.RolloverTests.test_drift_during_run_is_detected_and_restored) ... ok
+test_failed_boot_restores_both_files (test_rollover.RolloverTests.test_failed_boot_restores_both_files) ... ok
+test_only_initialization_and_client_opt_in_are_inserted (test_rollover.RolloverTests.test_only_initialization_and_client_opt_in_are_inserted) ... ok
+test_wrong_version_and_duplicate_markers_fail_closed (test_rollover.RolloverTests.test_wrong_version_and_duplicate_markers_fail_closed) ... ok
+test_bindings_and_limits (test_specialize.SpecializationTests.test_bindings_and_limits) ... ok
+test_cannot_mask_an_invalid_source_or_collide (test_specialize.SpecializationTests.test_cannot_mask_an_invalid_source_or_collide) ... ok
+test_cli_writes_new_source_only (test_specialize.SpecializationTests.test_cli_writes_new_source_only) ... ok
+test_every_capacity_and_arithmetic_edge (test_specialize.SpecializationTests.test_every_capacity_and_arithmetic_edge) ... ok
+test_linear_arguments_stay_live (test_specialize.SpecializationTests.test_linear_arguments_stay_live) ... ok
+test_name_and_effects_are_preserved (test_specialize.SpecializationTests.test_name_and_effects_are_preserved) ... ok
+test_reject_edited_body_or_binding (test_specialize.SpecializationTests.test_reject_edited_body_or_binding) ... ok
+test_address_spaces_and_overflow (test_system_layout.SystemLayoutTests.test_address_spaces_and_overflow) ... ok
+test_declared_layout_rules (test_system_layout.SystemLayoutTests.test_declared_layout_rules) ... ok
+test_fixed_record_abi (test_system_layout.SystemLayoutTests.test_fixed_record_abi) ... ok
+test_independent_layout_recheck (test_system_layout.SystemLayoutTests.test_independent_layout_recheck) ... ok
+test_invalid_space_in_graph (test_system_layout.SystemLayoutTests.test_invalid_space_in_graph) ... ok
+test_maximum_padding_and_name_collision (test_system_layout.SystemLayoutTests.test_maximum_padding_and_name_collision) ... ok
+test_provenance_cannot_be_forged (test_system_layout.SystemLayoutTests.test_provenance_cannot_be_forged) ... ok
+test_boundary_and_abi (test_values.ValueClassTests.test_boundary_and_abi) ... ok
+test_controls (test_values.ValueClassTests.test_controls) ... ok
+test_input_validation (test_values.ValueClassTests.test_input_validation) ... ok
+test_smart_cast_and_refusal (test_values.ValueClassTests.test_smart_cast_and_refusal) ... ok
+test_wrong_test_edge_cannot_license_a_cast (test_values.ValueClassTests.test_wrong_test_edge_cannot_license_a_cast) ... ok
+test_controls (test_when.WhenTests.test_controls) ... ok
+test_lazy_evaluation_and_single_subject (test_when.WhenTests.test_lazy_evaluation_and_single_subject) ... ok
+test_numerical_and_resource_outcomes (test_when.WhenTests.test_numerical_and_resource_outcomes) ... ok
+test_subjectless_and_exhaustive (test_when.WhenTests.test_subjectless_and_exhaustive) ... ok
+test_checked_field_bounds (test_wire.WireTests.test_checked_field_bounds) ... ok
+test_contextual_wire (test_wire.WireTests.test_contextual_wire) ... ok
+test_exact_concept_example (test_wire.WireTests.test_exact_concept_example) ... ok
+test_full_width_and_repeated_reserved (test_wire.WireTests.test_full_width_and_repeated_reserved) ... ok
+test_invalid_access_and_pack (test_wire.WireTests.test_invalid_access_and_pack) ... ok
+test_invalid_layouts (test_wire.WireTests.test_invalid_layouts) ... ok
+test_out_of_range_parameters (test_wire.WireTests.test_out_of_range_parameters) ... ok
+test_reference_roundtrip (test_wire.WireTests.test_reference_roundtrip) ... ok
+test_reserved_zeroes_refine_bound (test_wire.WireTests.test_reserved_zeroes_refine_bound) ... ok
+test_source_order_and_reserved_bits (test_wire.WireTests.test_source_order_and_reserved_bits) ... ok
+
+----------------------------------------------------------------------
+Ran 418 tests in 104.306s
+
+OK
+$ python3 -B verification/module_mutations.py --rust
+PASS limit-literal: 9 replays {'static_rejected': 1, 'contract_rejected': 0, 'different': 8, 'equivalent': 0, 'UNKNOWN': 0}
+PASS limit-root: 9 replays {'static_rejected': 1, 'contract_rejected': 0, 'different': 8, 'equivalent': 0, 'UNKNOWN': 0}
+PASS limit-qualified: 9 replays {'static_rejected': 1, 'contract_rejected': 0, 'different': 8, 'equivalent': 0, 'UNKNOWN': 0}
+PASS limit-alias: 9 replays {'static_rejected': 1, 'contract_rejected': 0, 'different': 8, 'equivalent': 0, 'UNKNOWN': 0}
+PASS limit-private: 9 replays {'static_rejected': 1, 'contract_rejected': 0, 'different': 8, 'equivalent': 0, 'UNKNOWN': 0}
+PASS boundary-literal: 3 replays {'static_rejected': 0, 'contract_rejected': 0, 'different': 3, 'equivalent': 0, 'UNKNOWN': 0}
+PASS boundary-root: 3 replays {'static_rejected': 0, 'contract_rejected': 0, 'different': 3, 'equivalent': 0, 'UNKNOWN': 0}
+PASS boundary-qualified: 3 replays {'static_rejected': 0, 'contract_rejected': 0, 'different': 3, 'equivalent': 0, 'UNKNOWN': 0}
+PASS boundary-alias: 3 replays {'static_rejected': 0, 'contract_rejected': 0, 'different': 3, 'equivalent': 0, 'UNKNOWN': 0}
+PASS boundary-private: 3 replays {'static_rejected': 0, 'contract_rejected': 0, 'different': 3, 'equivalent': 0, 'UNKNOWN': 0}
+PASS finish-literal: 4 replays {'static_rejected': 3, 'contract_rejected': 0, 'different': 1, 'equivalent': 0, 'UNKNOWN': 0}
+PASS finish-root: 4 replays {'static_rejected': 3, 'contract_rejected': 0, 'different': 1, 'equivalent': 0, 'UNKNOWN': 0}
+PASS finish-qualified: 4 replays {'static_rejected': 3, 'contract_rejected': 0, 'different': 1, 'equivalent': 0, 'UNKNOWN': 0}
+PASS finish-alias: 4 replays {'static_rejected': 3, 'contract_rejected': 0, 'different': 1, 'equivalent': 0, 'UNKNOWN': 0}
+PASS finish-private: 4 replays {'static_rejected': 3, 'contract_rejected': 0, 'different': 1, 'equivalent': 0, 'UNKNOWN': 0}
+PASS call-private: 1 replays {'static_rejected': 0, 'contract_rejected': 1, 'different': 0, 'equivalent': 0, 'UNKNOWN': 0}
+PASS call-qualified: 1 replays {'static_rejected': 0, 'contract_rejected': 1, 'different': 0, 'equivalent': 0, 'UNKNOWN': 0}
+PASS call-alias: 1 replays {'static_rejected': 0, 'contract_rejected': 1, 'different': 0, 'equivalent': 0, 'UNKNOWN': 0}
+PASS call-imported: 1 replays {'static_rejected': 0, 'contract_rejected': 1, 'different': 0, 'equivalent': 0, 'UNKNOWN': 0}
+PASS call-signals: 1 replays {'static_rejected': 0, 'contract_rejected': 1, 'different': 0, 'equivalent': 0, 'UNKNOWN': 0}
+PASS chain-prior: 1 replays {'static_rejected': 0, 'contract_rejected': 1, 'different': 0, 'equivalent': 0, 'UNKNOWN': 0}
+PASS chain-wide: 1 replays {'static_rejected': 0, 'contract_rejected': 1, 'different': 0, 'equivalent': 0, 'UNKNOWN': 0}
+PASS chain-nested: 1 replays {'static_rejected': 0, 'contract_rejected': 1, 'different': 0, 'equivalent': 0, 'UNKNOWN': 0}
+PASS chain-same-name: 1 replays {'static_rejected': 0, 'contract_rejected': 1, 'different': 0, 'equivalent': 0, 'UNKNOWN': 0}
+PASS chain-post: 1 replays {'static_rejected': 0, 'contract_rejected': 1, 'different': 0, 'equivalent': 0, 'UNKNOWN': 0}
+PASS chain-signal: 1 replays {'static_rejected': 0, 'contract_rejected': 1, 'different': 0, 'equivalent': 0, 'UNKNOWN': 0}
+PASS abstract helper control: E76 remains UNKNOWN without a real witness
+PASS two-file CLI: 2 aliased limits and 1 aliased E76
+$ python3 -B verification/doccheck.py
+PASS wasm32 O2 ipc_extra, bits 16..31: 65536 cases; invalid=57826, short=30, extended=7680
+PASS README examples: consume, retain, retry, exhaustion, E38, E91 and SVG assets
+PASS protocol guides: clamp proof, forward, dispatch declarations, relay and fanout releases
+PASS systems guides: layout, function, loop, casts and lazy when
+PASS module and ownership guides: two files, borrow, drop, snapshots and overflow
+PASS do-when-exhausted guide: first, last and exhausted traces
+PASS history guide: unchanged sample IR and inverted ready=[0] witness
+PASS 928 local documentation links, wire, CFG, flow and JSON examples
+PASS 6 procedures, E32, assembly excerpt, 15 chapters, HTML anchors, JS syntax
+Embedded Wasm SHA-256: d1200e7f5423425f7dc22c366408aa4d702afb20790f6e946d72448abe8cfc2c
+$ python3 -B aidc.py replay verification/logs/2026-12-29-module-*.json --case <each case> --rust
+PASS 2026-12-29-module-alias-e76.json 1
+PASS 2026-12-29-module-boundary.json 3
+PASS 2026-12-29-module-e76.json 1
+PASS 2026-12-29-module-finish.json 4
+PASS 2026-12-29-module-limit.json 9
+PASS 2026-12-29-module-prefix.json 1
+PASS verified stored module cases 19
+UTC 2026-12-29T03:41:18Z, exit 0
