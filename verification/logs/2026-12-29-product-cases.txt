@@ -1,0 +1,87 @@
+PASS initial reader: both encoders and replay sample, distill
+PASS initial step: both encoders and replay step, reaches
+PASS initial distill: both encoders and replay distill
+PASS shipped trace: both encoders and replay layout_ok, locate, arity, row_ok, valid_window
+PASS shipped segments: both encoders and replay judge, step
+PASS shipped share: both encoders and replay reaches
+PASS shipped reader: both encoders and replay sample, width_for, distill
+PASS sample: 7776 histories, same IR, outcomes {'0': 518, '1': 6, '2': 3108, '3': 1554, '4': 2590}
+PASS early exit allowed by both: 1296 traces, 780 results, 86 missed publications, rejected by clauses 16 and 26
+PASS debug: 40 cases, 13 identical IR, 27 identical codes and positions (6 error codes)
+PASS release: 40 cases, 13 identical IR, 27 identical codes and positions (6 error codes)
+PASS Scope controls 18 plus eight sample rejections and Wasm exclusion
+PASS weave: 76 queries, independent encoders and replay
+PASS image: 34 queries, independent encoders and replay
+PASS host file: 14 matching requests and replies, 24 sectors, two failed barriers, 12 lost write replies and intact sentinels
+PASS machine: 30 queries, independent encoders and replay
+PASS deliver: 1875 interpreter traces, counts [156, 1250, 1, 468]
+PASS relay: 16 queries, independent encoders and replay
+PASS debug: 24 cases, 4 identical IR, 20 identical codes and positions (6 error codes)
+PASS release: 24 cases, 4 identical IR, 20 identical codes and positions (6 error codes)
+PASS debug: 12 cases, 7 identical IR, 5 identical codes and positions (1 error codes)
+PASS release: 12 cases, 7 identical IR, 5 identical codes and positions (1 error codes)
+PASS dispatch: 6 orders allowed, 5 differ, only RPO passes the two explicit priorities
+PASS 12 identical IR, assembly and object pairs
+PASS debug: 4 cases, 2 identical IR, 2 identical codes and positions (1 error codes)
+PASS release: 4 cases, 2 identical IR, 2 identical codes and positions (1 error codes)
+PASS scanline: one or four claims, both mask mutations rejected and replayed
+PASS 16 identical IR, assembly and object pairs
+PASS 16 identical IR, assembly and object pairs
+PASS debug: 8 cases, 3 identical IR, 5 identical codes and positions (1 error codes)
+PASS release: 8 cases, 3 identical IR, 5 identical codes and positions (1 error codes)
+PASS debug: 8 cases, 4 identical IR, 4 identical codes and positions (1 error codes)
+PASS release: 8 cases, 4 identical IR, 4 identical codes and positions (1 error codes)
+PASS debug: 8 cases, 4 identical IR, 4 identical codes and positions (1 error codes)
+PASS release: 8 cases, 4 identical IR, 4 identical codes and positions (1 error codes)
+PASS debug: 8 cases, 4 identical IR, 4 identical codes and positions (1 error codes)
+PASS release: 8 cases, 4 identical IR, 4 identical codes and positions (1 error codes)
+PASS debug: 8 cases, 4 identical IR, 4 identical codes and positions (1 error codes)
+PASS release: 8 cases, 4 identical IR, 4 identical codes and positions (1 error codes)
+PASS debug: 8 cases, 4 identical IR, 4 identical codes and positions (1 error codes)
+PASS release: 8 cases, 4 identical IR, 4 identical codes and positions (1 error codes)
+PASS debug: 8 cases, 4 identical IR, 4 identical codes and positions (1 error codes)
+PASS release: 8 cases, 4 identical IR, 4 identical codes and positions (1 error codes)
+PASS debug: 8 cases, 4 identical IR, 4 identical codes and positions (1 error codes)
+PASS release: 8 cases, 4 identical IR, 4 identical codes and positions (1 error codes)
+PASS debug: 8 cases, 4 identical IR, 4 identical codes and positions (1 error codes)
+PASS release: 8 cases, 4 identical IR, 4 identical codes and positions (1 error codes)
+PASS debug: 8 cases, 4 identical IR, 4 identical codes and positions (1 error codes)
+PASS release: 8 cases, 4 identical IR, 4 identical codes and positions (1 error codes)
+PASS debug: 8 cases, 4 identical IR, 4 identical codes and positions (1 error codes)
+PASS release: 8 cases, 4 identical IR, 4 identical codes and positions (1 error codes)
+PASS debug: 8 cases, 4 identical IR, 4 identical codes and positions (1 error codes)
+PASS release: 8 cases, 4 identical IR, 4 identical codes and positions (1 error codes)
+PASS debug: 8 cases, 4 identical IR, 4 identical codes and positions (1 error codes)
+PASS release: 8 cases, 4 identical IR, 4 identical codes and positions (1 error codes)
+PASS debug: 8 cases, 4 identical IR, 4 identical codes and positions (1 error codes)
+PASS release: 8 cases, 4 identical IR, 4 identical codes and positions (1 error codes)
+PASS debug: 8 cases, 4 identical IR, 4 identical codes and positions (1 error codes)
+PASS release: 8 cases, 4 identical IR, 4 identical codes and positions (1 error codes)
+PASS debug: 8 cases, 3 identical IR, 5 identical codes and positions (1 error codes)
+PASS release: 8 cases, 3 identical IR, 5 identical codes and positions (1 error codes)
+PASS convert16: 2/64 versus 64/64 rejected, every accepted difference replayed
+PASS release: 20 cases, 8 identical IR, 12 identical codes and positions (3 error codes)
+PASS release: 20 cases, 3 identical IR, 17 identical codes and positions (3 error codes)
+PASS release: 20 cases, 7 identical IR, 13 identical codes and positions (3 error codes)
+PASS release: 20 cases, 2 identical IR, 18 identical codes and positions (3 error codes)
+PASS release: 20 cases, 7 identical IR, 13 identical codes and positions (4 error codes)
+PASS release: 20 cases, 5 identical IR, 15 identical codes and positions (3 error codes)
+PASS release: 20 cases, 4 identical IR, 16 identical codes and positions (4 error codes)
+PASS release: 20 cases, 8 identical IR, 12 identical codes and positions (3 error codes)
+PASS release: 20 cases, 1 identical IR, 19 identical codes and positions (3 error codes)
+PASS release: 20 cases, 9 identical IR, 11 identical codes and positions (2 error codes)
+PASS release: 20 cases, 0 identical IR, 20 identical codes and positions (2 error codes)
+PASS release: 20 cases, 8 identical IR, 12 identical codes and positions (3 error codes)
+PASS release: 20 cases, 2 identical IR, 18 identical codes and positions (3 error codes)
+PASS release: 20 cases, 9 identical IR, 11 identical codes and positions (2 error codes)
+PASS release: 20 cases, 8 identical IR, 12 identical codes and positions (2 error codes)
+PASS release: 20 cases, 5 identical IR, 15 identical codes and positions (3 error codes)
+PASS release: 20 cases, 9 identical IR, 11 identical codes and positions (2 error codes)
+PASS release: 20 cases, 10 identical IR, 10 identical codes and positions (1 error codes)
+PASS release: 20 cases, 6 identical IR, 14 identical codes and positions (2 error codes)
+PASS release: 20 cases, 5 identical IR, 15 identical codes and positions (2 error codes)
+PASS 200 paired edits: {'different': 116, 'changed_returns': 42, 'refusal_to_ready': 10, 'contract_rejected': 116, 'static_rejected': 168}
+PASS 2304 ticket histories, order, writes, releases and cursors {0: 85, 1: 1536, 2: 3, 3: 510, 4: 170}
+PASS 18 mutations, same codes and positions, both frontends {'E32': 1, 'E38': 1, 'E61': 1, 'E72': 15}
+exit 0
+exit 0

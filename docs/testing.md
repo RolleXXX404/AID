@@ -122,6 +122,28 @@ do
 done
 ```
 
+Чтобы повторить независимую проверку всех файлов SMT‑LIB из семи каталогов примеров, можно выполнить следующую команду. При LLVM 19.1.7 для AArch64 O3 с NEON получено 676 ответов `unsat`. Повторяющиеся скрипты, например после выбора базы, посчитаны оба раза. В `clear` ожидается переход на базу с указанием причины в `checked.rejected`.
+
+```bash
+python3 -B - <<'PY'
+from pathlib import Path
+import subprocess
+from verification.research.matrix.compiler import build
+
+count = 0
+for path in sorted(Path('verification/research/matrix/cases').glob('*.aid')):
+    checked, files = build(path.read_text(), target='aarch64', profile='neon', opt=3)
+    print(path.stem, checked.decision, checked.rejected or '')
+    for name, script in files.items():
+        if name.endswith('.smt2'):
+            answers = subprocess.check_output(['z3', '-in', '-smt2'], input=script, timeout=60).split()
+            if not answers or answers != [b'unsat'] * script.count(b'(check-sat'):
+                raise SystemExit(f'{path.name} {name} {answers}')
+            count += len(answers)
+print('UNSAT', count)
+PY
+```
+
 Проверка границ страниц требует Linux с `mmap` и `mprotect`. Цель для исполняемого теста соответствует хосту. Проверка минимума произведений использует фиксированный экспорт для AArch64. У неё число исторических повторов задаётся отдельно. Эти повторы необязательны и не влияют на допуск.
 
 ```bash
@@ -286,6 +308,17 @@ python3 -B -m verification.lumen.display ../AID-Lumen-1.0 --aid-core ../aid-core
 python3 -B -m verification.lumen.contracts ../AID-Lumen-1.0
 python3 -B -m verification.lumen.checks ../AID-Lumen-1.0 --cross --ubsan --json "$work/all.json"
 python3 -B -m verification.lumen.bench ../AID-Lumen-1.0 --cpu "$CPU" --json "$work/frame.json"
+```
+
+После изменений в выборе тактики Z3 можно перепроверить локальные копии внешних примеров вместе. Для двух вариантов `check_corpus` нужны сборки debug и release.
+
+```bash
+cargo build --offline --locked --example check_corpus
+cargo build --offline --locked --release --example check_corpus --example matrix-spec --bin aidc-rs --features research-matrix
+python3 -B verification/aid_scope.py ../AID-Scope
+python3 -B verification/aid_ark.py ../AID-Ark-1.0
+python3 -B verification/vesper.py ../Vesper --rust --reports
+python3 -B -m verification.lumen.contracts ../AID-Lumen-1.0
 ```
 
 ## Ограниченные свойства истории
