@@ -122,6 +122,17 @@ do
 done
 ```
 
+Проверка границ страниц требует Linux с `mmap` и `mprotect`. Цель для исполняемого теста соответствует хосту. Проверка минимума произведений использует фиксированный экспорт для AArch64. У неё число исторических повторов задаётся отдельно. Эти повторы необязательны и не влияют на допуск.
+
+```bash
+python3 -B -m verification.research.matrix.boundaries
+python3 -B -m verification.research.matrix.mutations
+CPU=6
+work=$(mktemp -d)
+taskset -c "$CPU" python3 -B -m verification.research.matrix.products \
+    --previous 2 --json "$work/products.json"
+```
+
 Для [замера матричных вычислений](matrix-performance.md) на Linux задайте доступное ядро `CPU`. Используйте `cc`, GNU `objcopy` и свободный процессор. Сравнение в исходных измерениях выполнено при `CPU=6`. Повторный запуск требует нового имени каждого JSON.
 
 ```bash

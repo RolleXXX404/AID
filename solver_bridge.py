@@ -70,12 +70,16 @@ PRODUCT_CHECK = (
     '(check-sat-using (then simplify propagate-values solve-eqs (using-params smt :phase_selection 0)))'
 )
 BOUNDED_CONTEXT = '(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))'
+# Simplify reconverging Boolean paths before bit-blasting word products.
+# This tactic is selected before the first check. It never retries UNKNOWN.
+PRODUCT_JOINS = '(check-sat-using (then (using-params simplify :elim-and true) aig qfbv))'
 CHAIN_CHECK = (
     '(check-sat-using (then simplify solve-eqs elim-uncnstr simplify '
     '(using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))'
 )
 _SYMBOL = re.compile(r'[A-Za-z0-9_]+')
 _PRODUCT_DEPTH = 16
+_PRODUCT_OR_COUNT = 32
 
 
 def definitions(program):
@@ -138,8 +142,19 @@ def check_command(program):
         return '(check-sat-using qfbv)'
     # Contextual simplification propagates the selected branch into nested
     # scalar phis before bit-blasting word-sized sums. Keep QF_BV and timeout.
-    if '; aid: scalar joins\n' in program or '; aid: event order\n' in program:
-        if large_context(program):
+    scalar = '; aid: scalar joins\n' in program
+    if scalar or '; aid: event order\n' in program:
+        large = large_context(program)
+        # A long sequence of independent joins can also be costly even
+        # when explicit sharing has avoided an exponential expansion.
+        if (
+            scalar
+            and '(bvmul ' in program
+            and '; aid: symbolic product\n' not in program
+            and (large or program.count('(or ') >= _PRODUCT_OR_COUNT)
+        ):
+            return PRODUCT_JOINS
+        if large:
             return BOUNDED_CONTEXT
         return '(check-sat-using (then ctx-simplify solve-eqs qfbv))'
     if '; aid: symbolic product\n' in program:

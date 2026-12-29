@@ -221,6 +221,58 @@ class SpecificationTests(unittest.TestCase):
 
 
 class ValidationTests(unittest.TestCase):
+    def test_minimum_of_products_keeps_exact_status_and_word_claims(self):
+        example = read('matmul').replace('sum(k:', 'min(k:')
+        check = compile_matrix(example, profile='neon', opt=3, strict=True)
+        self.assertIn(solver_bridge.PRODUCT_JOINS, check.baseline.before.script)
+        args = dict(
+            a=[[i + 1 for i in range(4)] for _ in range(4)],
+            b=[[15, 14, 13, 12], [4, 5, 6, 7], [1, 1, 1, 1], [9, 9, 9, 9]],
+            product=[[42] * 4 for _ in range(4)],
+        )
+        self.assertEqual(execute(check, args)['outputs']['product'], [[3] * 4] * 4)
+        args['a'][0][3] = 256
+        refused = execute(check, args)
+        self.assertEqual((refused['result'], refused['stores']), (1, 0))
+
+    def test_inconclusive_aid_frontends_block_base_before_any_emission(self):
+        from syntax import Token
+        from verification.frontend import InconclusiveRustProof
+
+        for name, method, failure in [
+            ('python', 'compile_with_proofs', AidError(Token('guard', 1, 1), 'E74', 'inconclusive')),
+            ('rust', 'checked_ir', InconclusiveRustProof('Rust E74: unknown')),
+        ]:
+            with (
+                patch.object(compiler, method, side_effect=failure),
+                patch.object(compiler, 'generate') as emit,
+                self.assertRaisesRegex(Rejected, 'M13') as error,
+            ):
+                build(ORIGINAL, profile='neon', opt=3)
+            self.assertEqual(error.exception.detail, dict(frontend=name, diagnostic='E74'))
+            emit.assert_not_called()
+
+    def test_rust_unknown_requires_a_structured_refusal_without_code(self):
+        from verification.frontend import InconclusiveRustProof, checked_ir
+
+        text = lower(specialize(ORIGINAL).law, 'serial')
+        module = compile_source(text)
+        refused = b'{"code":"E74","message":"unknown"}'
+        for out, err, kind in [
+            (b'', refused, InconclusiveRustProof),
+            (b'partial IR', refused, RuntimeError),
+            (b'', b'ordinary E74 text', RuntimeError),
+            (b'', b'{"code":"E72"}', RuntimeError),
+        ]:
+            response = subprocess.CompletedProcess([], 1, out, err)
+            with (
+                patch('verification.frontend.subprocess.run', return_value=response) as invoke,
+                self.assertRaises(RuntimeError) as failed,
+            ):
+                checked_ir(text, module, True)
+            self.assertIs(type(failed.exception), kind)
+            invoke.assert_called_once()
+
     def test_unused_poison_lane_stays_poison_across_integer_arithmetic(self):
         source = (
             'matrix copy<A=1>(x:loan view<u32,A>, y:edit view<u32,A>) ->u32 '

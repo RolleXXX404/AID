@@ -415,6 +415,7 @@ class Interpreter:
                     joined = self.q.define(1, f'(or {" ".join(edges.values())})')
                     split = self.splits.get(frozenset(edges.values())) if len(edges) == 2 else None
                     if split:
+                        self.q.reconverged = True
                         # The exact two complementary SSA edge identities
                         # survived the arms. Verify coverage before sharing
                         # the parent predicate and using its condition in phi.

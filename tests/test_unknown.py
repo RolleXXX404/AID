@@ -11,9 +11,9 @@ from unittest.mock import MagicMock, patch
 import aidc
 from check import compile_source
 from diagnostics import diagnostic
-from solver_bridge import BOUNDED_CONTEXT, CHAIN_CHECK
+from solver_bridge import BOUNDED_CONTEXT, CHAIN_CHECK, PRODUCT_JOINS
 from syntax import AidError
-from test_iterations import LAST_BIT, shared_selections
+from test_iterations import LAST_BIT, MIN_PRODUCT, shared_selections
 from test_products import word_chain
 
 SIX = (
@@ -63,6 +63,14 @@ class Case:
 
 
 def cases():
+    yield Case(
+        MIN_PRODUCT,
+        1,
+        '<=',
+        dict(procedure='floor_word', phase='ensures', query=1, claim=1, condition=1),
+        'unknown',
+        strategy=PRODUCT_JOINS,
+    )
     yield Case(
         LAST_BIT,
         1,

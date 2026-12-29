@@ -1,0 +1,11 @@
+clear.aid 175 accepted 5 same codes and positions 170
+elementwise.aid 475 accepted 7 same codes and positions 468
+extrema.aid 639 accepted 6 same codes and positions 633
+matmul.aid 515 accepted 6 same codes and positions 509
+minimum.aid 339 accepted 3 same codes and positions 336
+transform.aid 455 accepted 6 same codes and positions 449
+transpose.aid 303 accepted 2 same codes and positions 301
+PASS 2901 edited programs {'E02': 87, 'M01': 2141, 'M02': 186, 'M03': 12, 'M05': 290, 'M06': 134, 'M07': 4, 'M08': 12, 'accepted': 35}
+PASS 35 distinct accepted laws, corpus digest f62c0642295cd422734a3bdf037cc621f6f9309b3e193cf95bd4d1abf5c050e4
+PASS admitted laws {'verified-baseline': 7, 'full-axis': 22, 'short-axes': 6} interpreter comparisons 210
+exit 0

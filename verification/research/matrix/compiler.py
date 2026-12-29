@@ -9,7 +9,8 @@ from tempfile import TemporaryDirectory
 from aidllvm import emit, resolve_simd
 from bundle import generate
 from check import compile_with_proofs
-from verification.frontend import checked_ir
+from syntax import AidError
+from verification.frontend import InconclusiveRustProof, checked_ir
 
 from .agreement import Rejected, agree
 from .ir import Interpreter
@@ -93,8 +94,15 @@ class Checked:
 
 def attempt(spec, target, schedule, opt, profile, *, first_group=0):
     text = lower(spec.law, schedule, first_group=first_group)
-    module, _ = compile_with_proofs(text, target)
-    raw = checked_ir(text, module, True, simd=profile)
+    try:
+        module, _ = compile_with_proofs(text, target)
+        raw = checked_ir(text, module, True, simd=profile)
+    except InconclusiveRustProof as ex:
+        raise Rejected('M13', str(ex), frontend='rust', diagnostic='E74') from ex
+    except AidError as ex:
+        if ex.code != 'E74':
+            raise
+        raise Rejected('M13', str(ex), frontend='python', diagnostic='E74') from ex
     before = Interpreter(spec, target).check(raw)
     # Optimize into textual IR first. No object is emitted by the experiment
     # until both this IR and the baseline have passed translation validation.

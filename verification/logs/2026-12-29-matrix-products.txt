@@ -1,0 +1,4 @@
+python identical obligations 80620 -> 80587 bytes, sum of three checks median 15.463 ms p95 16.027 ms
+rust identical obligations 34142 -> 34109 bytes, sum of three checks median 17.561 ms p95 18.604 ms
+PASS 48 joins, Python and Rust status checks, scalar and NEON translation, exact outputs
+exit 0

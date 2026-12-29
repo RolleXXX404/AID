@@ -76,8 +76,13 @@ pub(crate) const PRODUCT_CHECK: &str = "(check-sat-using (then simplify propagat
 
 const BOUNDED_CONTEXT: &str =
     "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))";
+// Simplify the Boolean structure before multiplication is bit-blasted.
+// As with the other strategies, make a single choice before solving.
+const PRODUCT_JOINS: &str =
+    "(check-sat-using (then (using-params simplify :elim-and true) aig qfbv))";
 
 const PRODUCT_DEPTH: usize = 16;
+const PRODUCT_OR_COUNT: usize = 32;
 const CHAIN_CHECK: &str = concat!(
     "(check-sat-using (then simplify solve-eqs elim-uncnstr simplify ",
     "(using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
@@ -157,8 +162,17 @@ pub(crate) fn check_command(program: &str) -> &'static str {
     {
         return "(check-sat-using qfbv)";
     }
-    if program.contains("; aid: scalar joins\n") || program.contains("; aid: event order\n") {
-        if large_context(program) {
+    let scalar = program.contains("; aid: scalar joins\n");
+    if scalar || program.contains("; aid: event order\n") {
+        let large = large_context(program);
+        if scalar
+            && program.contains("(bvmul ")
+            && !program.contains("; aid: symbolic product\n")
+            && (large || program.matches("(or ").take(PRODUCT_OR_COUNT).count() == PRODUCT_OR_COUNT)
+        {
+            return PRODUCT_JOINS;
+        }
+        if large {
             return BOUNDED_CONTEXT;
         }
         "(check-sat-using (then ctx-simplify solve-eqs qfbv))"
@@ -490,6 +504,32 @@ mod tests {
             assert_eq!(check_command(&program), BOUNDED_CONTEXT);
             assert_eq!(queries(&program, 3).matches(BOUNDED_CONTEXT).count(), 3);
         }
+    }
+
+    #[test]
+    fn product_predicates_with_shared_or_independent_joins() {
+        let marker = "; aid: scalar joins\n";
+        let product = "(define-fun p () (_ BitVec 32) (bvmul x x))\n";
+        let mut query = format!("{marker}{product}");
+        for n in 0..32 {
+            assert_ne!(check_command(&query), PRODUCT_JOINS);
+            query.push_str(&format!("(define-fun v{n} () Bool (or a b))\n"));
+        }
+        assert_eq!(check_command(&query), PRODUCT_JOINS);
+        assert_eq!(queries(&query, 3).matches(PRODUCT_JOINS).count(), 3);
+        for alt in [
+            query.replace(product, ""),
+            query.replace(marker, ""),
+            format!("{query}; aid: symbolic product\n"),
+            format!("{query}; aid: indexed history\n"),
+        ] {
+            assert_ne!(check_command(&alt), PRODUCT_JOINS);
+        }
+        let mut nested = format!("{marker}{product}(define-fun b0 () Bool (or a b))\n");
+        for n in 0..11 {
+            nested.push_str(&format!("(define-fun b{} () Bool (or b{n} b{n}))\n", n + 1));
+        }
+        assert_eq!(check_command(&nested), PRODUCT_JOINS);
     }
 
     #[test]

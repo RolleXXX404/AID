@@ -34,9 +34,16 @@ LAST_BIT = (
     '(x & 4194303)==0 => result==0, (x & 2097152)!=0 => result==22]'
     '{let mut last:u32=0; for i in 0..22 {if (x & (1 << i))!=0 {last=i+1;}} return last;}'
 )
+MIN_PRODUCT = (
+    'proc floor_word(x:u32,a:loan view<u32,16>)->u32 uses[read(a)] ensures [result<=9] '
+    '{let mut low:u32=10;for i in 0..16 {let p=(x & 3)*(a[i] & 3);if p<low {low=p;}}return low;}'
+)
 
 
 def loop_cases():
+    yield MIN_PRODUCT, 'OK'
+    yield MIN_PRODUCT.replace('result<=9', 'result<=8'), 'E72'
+    yield MIN_PRODUCT.replace('result<=9', 'result-10==0'), 'E72'
     yield shared_selections(), 'OK'
     yield shared_selections().replace('<=12', '<=11'), 'E72'
     yield LAST_BIT, 'OK'
@@ -141,6 +148,38 @@ def loop_cases():
 
 
 class IterationTests(unittest.TestCase):
+    def test_product_joins_keep_definedness_and_replay_both_kinds_of_rejection(self):
+        module, (proof,) = compile_with_proofs(MIN_PRODUCT)
+        self.assertIn(solver_bridge.PRODUCT_JOINS, proof.query)
+        self.assertIn('(set-option :timeout 5000)', proof.query)
+        self.assertEqual(proof.query.count('(assert (not claim0))'), 1)
+        for condition, cause in [('result<=8', 'false'), ('result-10==0', 'undefined')]:
+            with self.assertRaises(AidError) as failed:
+                compile_source(MIN_PRODUCT.replace('result<=9', condition))
+            self.assertEqual(failed.exception.code, 'E72')
+            model = failed.exception.counterexample
+            self.assertEqual(model['cause'], cause)
+            inputs = model['inputs']
+            args = [int(inputs['x']), [int(inputs[f'a[{i}]']) for i in range(16)]]
+            actual = run(module, 'floor_word', args)['result']
+            self.assertEqual(actual, int(model['result']))
+            self.assertTrue(actual > 8 if cause == 'false' else actual < 10)
+
+    def test_product_strategy_distinguishes_independent_joins_and_other_proof_classes(self):
+        marker = '; aid: scalar joins\n'
+        product = '(define-fun y () (_ BitVec 32) (bvmul x x))\n'
+        disjoint = ''.join(f'(define-fun u{i} () Bool (or f g))\n' for i in range(32))
+        query = marker + product + disjoint
+        self.assertEqual(solver_bridge.check_command(query), solver_bridge.PRODUCT_JOINS)
+        for other in [
+            query.replace('(or f g)', 'f', 1),
+            query.replace(marker, ''),
+            query.replace(product, ''),
+            query + '; aid: symbolic product\n',
+            query + '; aid: indexed history\n',
+        ]:
+            self.assertNotEqual(solver_bridge.check_command(other), solver_bridge.PRODUCT_JOINS)
+
     def test_reconverging_paths_preserve_values_and_definedness(self):
         module, (proof,) = compile_with_proofs(LAST_BIT)
         self.assertEqual(proof.query.count(solver_bridge.BOUNDED_CONTEXT), 3)

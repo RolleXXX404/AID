@@ -62,6 +62,7 @@ class Obligations:
         self.writes = defaultdict(list)
         self.returns = []
         self.safety = []
+        self.reconverged = False
         self.claims = []
         for i, v in enumerate(spec.law.views.values()):
             for j in range(v.size):
@@ -148,6 +149,10 @@ class Obligations:
             )
         if self.writes:
             raise Rejected('M11', 'store outside the result domain')
+        # Complementary edges guarded by products need Boolean simplification.
+        # Keep the ordinary strategy for e.g. comparisons of unmodified inputs.
+        if self.reconverged and any('(bvmul ' in line for line in self.lines):
+            self.lines.append('; aid: scalar joins')
         return '\n'.join(self.lines) + '\n'
 
     def prove(self):
