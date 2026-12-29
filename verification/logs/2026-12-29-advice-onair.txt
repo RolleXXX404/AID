@@ -1,0 +1,16 @@
+PASS supplied concrete pair: 8388608 twice, miswire gives 8388608 and 10485760
+PASS original layout bus independent
+PASS original layout no-mute different
+PASS original layout unrestricted-pcm different
+PASS original layout wrong-gain different
+PASS one_tick {'UNKNOWN': 6} vs {'independent': 6}, medians ns 5065144868.0 and 60796275.5
+PASS initial {'UNKNOWN': 6} vs {'independent': 6}, medians ns 5241883592.0 and 212666458.5
+PASS zero {'UNKNOWN': 6} vs {'independent': 6}, medians ns 5201056560.5 and 42698620.0
+PASS bad_full {'UNKNOWN': 6} vs {'different': 6}, medians ns 5244948540.0 and 208315260.5
+PASS column {'independent': 6} vs {'independent': 6}, medians ns 144519218.0 and 29707031.0
+PASS miswire {'different': 6} vs {'different': 6}, medians ns 17059557.0 and 14678385.5
+PASS reserve {'independent': 6} vs {'independent': 6}, medians ns 3673268540.0 and 70646068.0
+PASS transient {'different': 6} vs {'different': 6}, medians ns 365383906.0 and 73137578.0
+PASS pair {'independent': 6} vs {'independent': 6}, medians ns 16717865.0 and 14099740.0
+PASS route {'different': 6} vs {'different': 6}, medians ns 14698099.5 and 14997760.0
+exit 0

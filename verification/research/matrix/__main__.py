@@ -151,6 +151,12 @@ def main():
             else:
                 print(json.dumps(check.summary(), indent=2))
         elif args.action == 'build':
+            if choice.profile:
+                details = json.loads((args.out / 'matrix.json').read_text('utf-8'))['vectorization']
+                print(
+                    f'Math vector operations={details["math_ir_operations"]}, object={details["object_status"]}',
+                    file=sys.stderr,
+                )
             print(args.out / 'matrix.json')
         else:
             print(

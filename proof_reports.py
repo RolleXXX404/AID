@@ -48,13 +48,61 @@ def outcomes(source, *, proc=None, target='aarch64', rust=False, codes=(), signa
 
 
 def independent(
-    source, *, secret, local=(), proc=None, target='aarch64', rust=False, timeout=5000, export=None
+    source,
+    *,
+    secret,
+    local=(),
+    proc=None,
+    target='aarch64',
+    rust=False,
+    timeout=5000,
+    export=None,
+    public_words=(),
+    assume=(),
+    strategy='default',
+    matrix=False,
 ):
     from independence import analyze
 
     source = normalize_source(source)
-    module, name, frontends = prepare(source, proc, target, rust)
-    result = analyze(source, module, name, secret=secret, local=local, timeout=timeout, export=export)
+    if matrix:
+        from verification.research.matrix.compiler import compile_matrix
+        from verification.research.matrix.agreement import Rejected
+
+        try:
+            program = compile_matrix(source, target=target, schedule='tile', strict=True)
+        except Rejected as ex:
+            if ex.code == 'M13':
+                raise Inconclusive(str(ex)) from ex
+            raise
+        name = program.spec.law.name
+        if proc and proc != name:
+            raise ValueError('the matrix name differs from --proc')
+        module = program.selected.module
+        frontends = {
+            key: dict(status='accepted', ir_sha256=digest(program.selected.raw))
+            for key in ('python', 'rust')
+        }
+    else:
+        module, name, frontends = prepare(source, proc, target, rust)
+    result = analyze(
+        source,
+        module,
+        name,
+        secret=secret,
+        local=local,
+        timeout=timeout,
+        export=export,
+        public_words=public_words,
+        assume=assume,
+        strategy=strategy,
+    )
+    if matrix:
+        result['matrix'] = dict(
+            schedule=program.selected.schedule,
+            law_sha256=digest(program.spec.canonical()),
+            lowered_sha256=digest(program.selected.source),
+        )
     result['frontends'] = frontends
     return result
 
@@ -71,6 +119,8 @@ def code(text):
 def summary(report):
     print(report['procedure'], report['status'])
     if report['format'] == 'aid.independence':
+        for attempt in report.get('runs', []):
+            print(attempt['relation']['mode'], attempt['status'])
         if 'witness' in report:
             print('Different observations:', ', '.join(report['witness']['differences']))
         if report.get('reason'):
@@ -123,6 +173,24 @@ def main(argv):
         )
     else:
         parser.add_argument(
+            '--matrix', action='store_true', help='check a matrix through its verified tile lowering'
+        )
+        parser.add_argument(
+            '--strategy',
+            choices=('default', 'simplify', 'compare'),
+            default='default',
+            help='select the relation tactic before solving, or compare both independently',
+        )
+        parser.add_argument(
+            '--assume', action='append', default=[], help='restrict an input in both runs, e.g. x[3,7]<=255'
+        )
+        parser.add_argument(
+            '--public',
+            action='append',
+            default=[],
+            help='observe only these cells of one writable view, e.g. dst[3,7]',
+        )
+        parser.add_argument(
             '--secret',
             action='append',
             required=True,
@@ -153,6 +221,8 @@ def main(argv):
                 source, **common, codes=args.code, signals=args.signal, budget_ms=args.budget_ms
             )
         else:
+            if args.matrix and args.module:
+                raise ValueError('the matrix profile accepts one matrix source')
             if args.smt2 and args.out and args.smt2.resolve() == args.out.resolve():
                 raise ValueError('choose separate files for the query and report')
             export = (lambda text: save(args.smt2, text)) if args.smt2 else None
@@ -161,6 +231,10 @@ def main(argv):
                 **common,
                 secret=args.secret,
                 local=args.local,
+                public_words=args.public,
+                assume=args.assume,
+                strategy=args.strategy,
+                matrix=args.matrix,
                 timeout=args.timeout_ms,
                 export=export,
             )
@@ -174,7 +248,7 @@ def main(argv):
                 summary(report)
         else:
             sys.stdout.write(data)
-        return {'UNKNOWN': 2, 'different': 1}.get(report['status'], 0)
+        return {'UNKNOWN': 2, 'different': 1, 'conflict': 3}.get(report['status'], 0)
     except (
         ValueError,
         RuntimeError,

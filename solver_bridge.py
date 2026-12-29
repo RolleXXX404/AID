@@ -5,6 +5,7 @@ from __future__ import annotations
 import ctypes as C
 import re
 import sys
+from time import perf_counter_ns
 
 TIMEOUT_MS = 5000
 
@@ -178,9 +179,17 @@ def version():
     return lib.Z3_get_full_version().decode('ascii')
 
 
-def solve(program, count, names):
+def strategy(program, mode='default'):
+    if mode == 'default':
+        return check_command(program)
+    if mode == 'simplify':
+        return '(check-sat-using (then simplify solve-eqs simplify qfbv))'
+    raise SolverError('unsupported solver strategy')
+
+
+def solve(program, count, names, *, mode='default', timings=None):
     """Check all obligations in source order. No positive result on solver errors."""
-    return _check(program, range(count), names)
+    return _check(program, range(count), names, mode=mode, timings=timings)
 
 
 def replay_claim(program, index, names):
@@ -188,7 +197,7 @@ def replay_claim(program, index, names):
     return _check(program, range(index, index + 1), names)
 
 
-def _check(program, indices, names):
+def _check(program, indices, names, *, mode='default', timings=None):
     if (
         not indices
         or indices.start < 0
@@ -245,27 +254,57 @@ def _check(program, indices, names):
         reason = match[1] if match and match[1] != 'no reason given' else None
         return Unknown(index, reason)
 
+    def timed(text, phase, command, index=None):
+        begin = perf_counter_ns()
+        try:
+            answer = request(text)
+        except SolverError:
+            timings.append(dict(phase=phase, status='error', ns=perf_counter_ns() - begin, command=command))
+            raise
+        info = dict(
+            phase=phase,
+            command=command,
+            ns=perf_counter_ns() - begin,
+            bytes=len(text),
+            status=answer if answer in ('sat', 'unsat', 'unknown') else 'invalid',
+        )
+        if index is not None:
+            info['claim'] = index + 1
+        timings.append(info)
+        return answer
+
     try:
         lib.Z3_set_error_handler(ctx, handler)
-        initial = request(program)
+        initial = (
+            timed(program, 'entry', next(line for line in program.splitlines() if '(check-sat' in line))
+            if timings is not None and '(check-sat' in program
+            else request(program)
+        )
         if '(check-sat' in program:
             if initial == 'unsat':
                 raise Infeasible('unsatisfiable precondition')
             if initial == 'unknown':
-                raise unknown(None)
+                why = unknown(None)
+                if timings is not None and why.reason:
+                    timings[-1]['reason_unknown'] = why.reason
+                raise why
             if initial != 'sat':
                 raise SolverError('inconclusive entry feasibility check')
         elif initial:
             raise SolverError('unexpected solver output before assertions')
         # The tactic depends on the program, not on the current assertion.
-        check = check_command(program)
+        check = strategy(program, mode)
         for index in indices:
-            status = request(f'(push 1) (assert (not claim{index})) {check}')
+            command = f'(push 1) (assert (not claim{index})) {check}'
+            status = timed(command, 'claim', check, index) if timings is not None else request(command)
             if status == 'sat':
                 model = request(f'(get-value ({" ".join(names)}))')
                 return index, decode_model(program, names, model)
             if status == 'unknown':
-                raise unknown(index)
+                why = unknown(index)
+                if timings is not None and why.reason:
+                    timings[-1]['reason_unknown'] = why.reason
+                raise why
             if status != 'unsat':
                 raise SolverError(f'inconclusive postcondition check: {status!r}')
             if request('(pop 1)'):

@@ -274,6 +274,16 @@ def _artifacts(checked, *, require_simd=False):
     # matrix artifact, including the formulas that justified this selection.
     files.pop('SHA256SUMS')
     meta = checked.summary()
+    # Packed checks for an input guard are not evidence of vector arithmetic
+    # contributing to a stored Math word. Keep both observations side by side.
+    machine = ordinary.get('simd', {}).get('functions', {}).get(checked.spec.law.name, {})
+    meta['vectorization'] = dict(
+        profile=impl.profile,
+        math_ir_operations=impl.vector_ops,
+        object_status=machine.get('status'),
+        packed_opcodes=machine.get('packed_opcodes'),
+        math_and_object=bool(impl.vector_ops and machine.get('status') == 'packed'),
+    )
     root = Path(__file__).resolve().parent
     components = (
         '__init__.py',

@@ -1,0 +1,8 @@
+// Negative control. The first public write is observable even when replaced.
+proc relay(source: loan view<u32,2>, cue: loan view<u32,2>, air: edit view<u32,2>) -> u32
+    uses [read(source), read(cue), read(air), write(air)]
+    ensures [result == 2, all i in 0..2 { air[i] == source[i] }] {
+    air[0] = cue[0];
+    for k in 0..2 { air[k] = source[k]; }
+    return 2;
+}

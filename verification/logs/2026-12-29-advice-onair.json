@@ -1,0 +1,3010 @@
+{
+  "cases": {
+    "bad_full": {
+      "default": {
+        "bytes": 92438,
+        "counts": {
+          "UNKNOWN": 6
+        },
+        "samples": [
+          {
+            "answer": "UNKNOWN",
+            "checks": [
+              {
+                "bytes": 92387,
+                "command": "(check-sat)",
+                "ns": 10589166,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 42,
+                "claim": 1,
+                "command": "(check-sat)",
+                "ns": 5005873696,
+                "phase": "claim",
+                "reason_unknown": "timeout",
+                "status": "unknown"
+              }
+            ],
+            "solver_ns": 5212804112
+          },
+          {
+            "answer": "UNKNOWN",
+            "checks": [
+              {
+                "bytes": 92387,
+                "command": "(check-sat)",
+                "ns": 10599531,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 42,
+                "claim": 1,
+                "command": "(check-sat)",
+                "ns": 5014312186,
+                "phase": "claim",
+                "reason_unknown": "timeout",
+                "status": "unknown"
+              }
+            ],
+            "solver_ns": 5220725259
+          },
+          {
+            "answer": "UNKNOWN",
+            "checks": [
+              {
+                "bytes": 92387,
+                "command": "(check-sat)",
+                "ns": 10614427,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 42,
+                "claim": 1,
+                "command": "(check-sat)",
+                "ns": 5005765727,
+                "phase": "claim",
+                "reason_unknown": "timeout",
+                "status": "unknown"
+              }
+            ],
+            "solver_ns": 5263887446
+          },
+          {
+            "answer": "UNKNOWN",
+            "checks": [
+              {
+                "bytes": 92387,
+                "command": "(check-sat)",
+                "ns": 10949011,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 42,
+                "claim": 1,
+                "command": "(check-sat)",
+                "ns": 5005752551,
+                "phase": "claim",
+                "reason_unknown": "timeout",
+                "status": "unknown"
+              }
+            ],
+            "solver_ns": 5242800519
+          },
+          {
+            "answer": "UNKNOWN",
+            "checks": [
+              {
+                "bytes": 92387,
+                "command": "(check-sat)",
+                "ns": 10935521,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 42,
+                "claim": 1,
+                "command": "(check-sat)",
+                "ns": 5005462342,
+                "phase": "claim",
+                "reason_unknown": "timeout",
+                "status": "unknown"
+              }
+            ],
+            "solver_ns": 5247096561
+          },
+          {
+            "answer": "UNKNOWN",
+            "checks": [
+              {
+                "bytes": 92387,
+                "command": "(check-sat)",
+                "ns": 10776615,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 42,
+                "claim": 1,
+                "command": "(check-sat)",
+                "ns": 5016708280,
+                "phase": "claim",
+                "reason_unknown": "timeout",
+                "status": "unknown"
+              }
+            ],
+            "solver_ns": 5316155415
+          }
+        ],
+        "sha256": "fd77ae336c2f9a49533fb26082b2d236a673460a3c6e565f3fb938dad79aceb4",
+        "wall_ns": {
+          "median": 5244948540.0,
+          "p95": 5316155415
+        },
+        "z3": "4.13.3.0"
+      },
+      "simplify": {
+        "bytes": 92484,
+        "counts": {
+          "different": 6
+        },
+        "samples": [
+          {
+            "answer": "different",
+            "checks": [
+              {
+                "bytes": 92387,
+                "command": "(check-sat)",
+                "ns": 10611771,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 88,
+                "claim": 1,
+                "command": "(check-sat-using (then simplify solve-eqs simplify qfbv))",
+                "ns": 174245261,
+                "phase": "claim",
+                "status": "sat"
+              }
+            ],
+            "solver_ns": 196421875
+          },
+          {
+            "answer": "different",
+            "checks": [
+              {
+                "bytes": 92387,
+                "command": "(check-sat)",
+                "ns": 10458333,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 88,
+                "claim": 1,
+                "command": "(check-sat-using (then simplify solve-eqs simplify qfbv))",
+                "ns": 181619688,
+                "phase": "claim",
+                "status": "sat"
+              }
+            ],
+            "solver_ns": 203705364
+          },
+          {
+            "answer": "different",
+            "checks": [
+              {
+                "bytes": 92387,
+                "command": "(check-sat)",
+                "ns": 11343594,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 88,
+                "claim": 1,
+                "command": "(check-sat-using (then simplify solve-eqs simplify qfbv))",
+                "ns": 194918385,
+                "phase": "claim",
+                "status": "sat"
+              }
+            ],
+            "solver_ns": 219495104
+          },
+          {
+            "answer": "different",
+            "checks": [
+              {
+                "bytes": 92387,
+                "command": "(check-sat)",
+                "ns": 11372500,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 88,
+                "claim": 1,
+                "command": "(check-sat-using (then simplify solve-eqs simplify qfbv))",
+                "ns": 184035937,
+                "phase": "claim",
+                "status": "sat"
+              }
+            ],
+            "solver_ns": 208387813
+          },
+          {
+            "answer": "different",
+            "checks": [
+              {
+                "bytes": 92387,
+                "command": "(check-sat)",
+                "ns": 11679115,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 88,
+                "claim": 1,
+                "command": "(check-sat-using (then simplify solve-eqs simplify qfbv))",
+                "ns": 188964114,
+                "phase": "claim",
+                "status": "sat"
+              }
+            ],
+            "solver_ns": 212966093
+          },
+          {
+            "answer": "different",
+            "checks": [
+              {
+                "bytes": 92387,
+                "command": "(check-sat)",
+                "ns": 11403490,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 88,
+                "claim": 1,
+                "command": "(check-sat-using (then simplify solve-eqs simplify qfbv))",
+                "ns": 184415416,
+                "phase": "claim",
+                "status": "sat"
+              }
+            ],
+            "solver_ns": 208242708
+          }
+        ],
+        "sha256": "fc0a9f3729538f859509ab346453435818b0f9b4a8b96c927d4690409c502ae4",
+        "wall_ns": {
+          "median": 208315260.5,
+          "p95": 219495104
+        },
+        "z3": "4.13.3.0"
+      }
+    },
+    "column": {
+      "default": {
+        "bytes": 4264,
+        "counts": {
+          "independent": 6
+        },
+        "samples": [
+          {
+            "answer": "independent",
+            "checks": [
+              {
+                "bytes": 4213,
+                "command": "(check-sat)",
+                "ns": 3819271,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 42,
+                "claim": 1,
+                "command": "(check-sat)",
+                "ns": 117611615,
+                "phase": "claim",
+                "status": "unsat"
+              }
+            ],
+            "solver_ns": 134213854
+          },
+          {
+            "answer": "independent",
+            "checks": [
+              {
+                "bytes": 4213,
+                "command": "(check-sat)",
+                "ns": 3213125,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 42,
+                "claim": 1,
+                "command": "(check-sat)",
+                "ns": 115489218,
+                "phase": "claim",
+                "status": "unsat"
+              }
+            ],
+            "solver_ns": 132424895
+          },
+          {
+            "answer": "independent",
+            "checks": [
+              {
+                "bytes": 4213,
+                "command": "(check-sat)",
+                "ns": 3375260,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 42,
+                "claim": 1,
+                "command": "(check-sat)",
+                "ns": 131213334,
+                "phase": "claim",
+                "status": "unsat"
+              }
+            ],
+            "solver_ns": 150136927
+          },
+          {
+            "answer": "independent",
+            "checks": [
+              {
+                "bytes": 4213,
+                "command": "(check-sat)",
+                "ns": 3666093,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 42,
+                "claim": 1,
+                "command": "(check-sat)",
+                "ns": 128132760,
+                "phase": "claim",
+                "status": "unsat"
+              }
+            ],
+            "solver_ns": 146389114
+          },
+          {
+            "answer": "independent",
+            "checks": [
+              {
+                "bytes": 4213,
+                "command": "(check-sat)",
+                "ns": 3778333,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 42,
+                "claim": 1,
+                "command": "(check-sat)",
+                "ns": 129536093,
+                "phase": "claim",
+                "status": "unsat"
+              }
+            ],
+            "solver_ns": 147233073
+          },
+          {
+            "answer": "independent",
+            "checks": [
+              {
+                "bytes": 4213,
+                "command": "(check-sat)",
+                "ns": 3233542,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 42,
+                "claim": 1,
+                "command": "(check-sat)",
+                "ns": 125494375,
+                "phase": "claim",
+                "status": "unsat"
+              }
+            ],
+            "solver_ns": 142649322
+          }
+        ],
+        "sha256": "ea49a44485cda6b0d433aea0985de9e73adc414e9644798434d936a740b39bc2",
+        "wall_ns": {
+          "median": 144519218.0,
+          "p95": 150136927
+        },
+        "z3": "4.13.3.0"
+      },
+      "simplify": {
+        "bytes": 4310,
+        "counts": {
+          "independent": 6
+        },
+        "samples": [
+          {
+            "answer": "independent",
+            "checks": [
+              {
+                "bytes": 4213,
+                "command": "(check-sat)",
+                "ns": 3042604,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 88,
+                "claim": 1,
+                "command": "(check-sat-using (then simplify solve-eqs simplify qfbv))",
+                "ns": 18542448,
+                "phase": "claim",
+                "status": "unsat"
+              }
+            ],
+            "solver_ns": 27230104
+          },
+          {
+            "answer": "independent",
+            "checks": [
+              {
+                "bytes": 4213,
+                "command": "(check-sat)",
+                "ns": 3148437,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 88,
+                "claim": 1,
+                "command": "(check-sat-using (then simplify solve-eqs simplify qfbv))",
+                "ns": 18914636,
+                "phase": "claim",
+                "status": "unsat"
+              }
+            ],
+            "solver_ns": 28180312
+          },
+          {
+            "answer": "independent",
+            "checks": [
+              {
+                "bytes": 4213,
+                "command": "(check-sat)",
+                "ns": 3587656,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 88,
+                "claim": 1,
+                "command": "(check-sat-using (then simplify solve-eqs simplify qfbv))",
+                "ns": 20373386,
+                "phase": "claim",
+                "status": "unsat"
+              }
+            ],
+            "solver_ns": 31102240
+          },
+          {
+            "answer": "independent",
+            "checks": [
+              {
+                "bytes": 4213,
+                "command": "(check-sat)",
+                "ns": 3651563,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 88,
+                "claim": 1,
+                "command": "(check-sat-using (then simplify solve-eqs simplify qfbv))",
+                "ns": 20375625,
+                "phase": "claim",
+                "status": "unsat"
+              }
+            ],
+            "solver_ns": 30719740
+          },
+          {
+            "answer": "independent",
+            "checks": [
+              {
+                "bytes": 4213,
+                "command": "(check-sat)",
+                "ns": 3567031,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 88,
+                "claim": 1,
+                "command": "(check-sat-using (then simplify solve-eqs simplify qfbv))",
+                "ns": 20209427,
+                "phase": "claim",
+                "status": "unsat"
+              }
+            ],
+            "solver_ns": 29890104
+          },
+          {
+            "answer": "independent",
+            "checks": [
+              {
+                "bytes": 4213,
+                "command": "(check-sat)",
+                "ns": 3218855,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 88,
+                "claim": 1,
+                "command": "(check-sat-using (then simplify solve-eqs simplify qfbv))",
+                "ns": 20611771,
+                "phase": "claim",
+                "status": "unsat"
+              }
+            ],
+            "solver_ns": 29523958
+          }
+        ],
+        "sha256": "798a0f9a3c24dcdd628a8df7662659dde4b450b475cc110239b911290e943c9e",
+        "wall_ns": {
+          "median": 29707031.0,
+          "p95": 31102240
+        },
+        "z3": "4.13.3.0"
+      }
+    },
+    "initial": {
+      "default": {
+        "bytes": 92438,
+        "counts": {
+          "UNKNOWN": 6
+        },
+        "samples": [
+          {
+            "answer": "UNKNOWN",
+            "checks": [
+              {
+                "bytes": 92387,
+                "command": "(check-sat)",
+                "ns": 10852604,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 42,
+                "claim": 1,
+                "command": "(check-sat)",
+                "ns": 5016062342,
+                "phase": "claim",
+                "reason_unknown": "timeout",
+                "status": "unknown"
+              }
+            ],
+            "solver_ns": 5252150571
+          },
+          {
+            "answer": "UNKNOWN",
+            "checks": [
+              {
+                "bytes": 92387,
+                "command": "(check-sat)",
+                "ns": 10239636,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 42,
+                "claim": 1,
+                "command": "(check-sat)",
+                "ns": 5005546561,
+                "phase": "claim",
+                "reason_unknown": "timeout",
+                "status": "unknown"
+              }
+            ],
+            "solver_ns": 5277524581
+          },
+          {
+            "answer": "UNKNOWN",
+            "checks": [
+              {
+                "bytes": 92387,
+                "command": "(check-sat)",
+                "ns": 11239636,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 42,
+                "claim": 1,
+                "command": "(check-sat)",
+                "ns": 5005975259,
+                "phase": "claim",
+                "reason_unknown": "timeout",
+                "status": "unknown"
+              }
+            ],
+            "solver_ns": 5207869009
+          },
+          {
+            "answer": "UNKNOWN",
+            "checks": [
+              {
+                "bytes": 92387,
+                "command": "(check-sat)",
+                "ns": 12120053,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 42,
+                "claim": 1,
+                "command": "(check-sat)",
+                "ns": 5005768591,
+                "phase": "claim",
+                "reason_unknown": "timeout",
+                "status": "unknown"
+              }
+            ],
+            "solver_ns": 5215529634
+          },
+          {
+            "answer": "UNKNOWN",
+            "checks": [
+              {
+                "bytes": 92387,
+                "command": "(check-sat)",
+                "ns": 10356198,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 42,
+                "claim": 1,
+                "command": "(check-sat)",
+                "ns": 5005441874,
+                "phase": "claim",
+                "reason_unknown": "timeout",
+                "status": "unknown"
+              }
+            ],
+            "solver_ns": 5231616613
+          },
+          {
+            "answer": "UNKNOWN",
+            "checks": [
+              {
+                "bytes": 92387,
+                "command": "(check-sat)",
+                "ns": 9342761,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 42,
+                "claim": 1,
+                "command": "(check-sat)",
+                "ns": 5004658592,
+                "phase": "claim",
+                "reason_unknown": "timeout",
+                "status": "unknown"
+              }
+            ],
+            "solver_ns": 5265340519
+          }
+        ],
+        "sha256": "7f1ff0f6a0c33206169c9f420830beaf4622d44fd31c3509e580c7c1f1992218",
+        "wall_ns": {
+          "median": 5241883592.0,
+          "p95": 5277524581
+        },
+        "z3": "4.13.3.0"
+      },
+      "simplify": {
+        "bytes": 92484,
+        "counts": {
+          "independent": 6
+        },
+        "samples": [
+          {
+            "answer": "independent",
+            "checks": [
+              {
+                "bytes": 92387,
+                "command": "(check-sat)",
+                "ns": 13496979,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 88,
+                "claim": 1,
+                "command": "(check-sat-using (then simplify solve-eqs simplify qfbv))",
+                "ns": 196342031,
+                "phase": "claim",
+                "status": "unsat"
+              }
+            ],
+            "solver_ns": 218038125
+          },
+          {
+            "answer": "independent",
+            "checks": [
+              {
+                "bytes": 92387,
+                "command": "(check-sat)",
+                "ns": 13005729,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 88,
+                "claim": 1,
+                "command": "(check-sat-using (then simplify solve-eqs simplify qfbv))",
+                "ns": 193915469,
+                "phase": "claim",
+                "status": "unsat"
+              }
+            ],
+            "solver_ns": 215649167
+          },
+          {
+            "answer": "independent",
+            "checks": [
+              {
+                "bytes": 92387,
+                "command": "(check-sat)",
+                "ns": 10536302,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 88,
+                "claim": 1,
+                "command": "(check-sat-using (then simplify solve-eqs simplify qfbv))",
+                "ns": 193553906,
+                "phase": "claim",
+                "status": "unsat"
+              }
+            ],
+            "solver_ns": 213506198
+          },
+          {
+            "answer": "independent",
+            "checks": [
+              {
+                "bytes": 92387,
+                "command": "(check-sat)",
+                "ns": 10860469,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 88,
+                "claim": 1,
+                "command": "(check-sat-using (then simplify solve-eqs simplify qfbv))",
+                "ns": 191577969,
+                "phase": "claim",
+                "status": "unsat"
+              }
+            ],
+            "solver_ns": 211826719
+          },
+          {
+            "answer": "independent",
+            "checks": [
+              {
+                "bytes": 92387,
+                "command": "(check-sat)",
+                "ns": 9545261,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 88,
+                "claim": 1,
+                "command": "(check-sat-using (then simplify solve-eqs simplify qfbv))",
+                "ns": 170778750,
+                "phase": "claim",
+                "status": "unsat"
+              }
+            ],
+            "solver_ns": 188203594
+          },
+          {
+            "answer": "independent",
+            "checks": [
+              {
+                "bytes": 92387,
+                "command": "(check-sat)",
+                "ns": 9412083,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 88,
+                "claim": 1,
+                "command": "(check-sat-using (then simplify solve-eqs simplify qfbv))",
+                "ns": 166819531,
+                "phase": "claim",
+                "status": "unsat"
+              }
+            ],
+            "solver_ns": 185310886
+          }
+        ],
+        "sha256": "ecaceaf35d4d2c4182f90e110e4792d7ea0d7281bc6da22dbca2ad12f862952c",
+        "wall_ns": {
+          "median": 212666458.5,
+          "p95": 218038125
+        },
+        "z3": "4.13.3.0"
+      }
+    },
+    "miswire": {
+      "default": {
+        "bytes": 4276,
+        "counts": {
+          "different": 6
+        },
+        "samples": [
+          {
+            "answer": "different",
+            "checks": [
+              {
+                "bytes": 4225,
+                "command": "(check-sat)",
+                "ns": 3494010,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 42,
+                "claim": 1,
+                "command": "(check-sat)",
+                "ns": 8447864,
+                "phase": "claim",
+                "status": "sat"
+              }
+            ],
+            "solver_ns": 21127604
+          },
+          {
+            "answer": "different",
+            "checks": [
+              {
+                "bytes": 4225,
+                "command": "(check-sat)",
+                "ns": 3664166,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 42,
+                "claim": 1,
+                "command": "(check-sat)",
+                "ns": 5790625,
+                "phase": "claim",
+                "status": "sat"
+              }
+            ],
+            "solver_ns": 16588177
+          },
+          {
+            "answer": "different",
+            "checks": [
+              {
+                "bytes": 4225,
+                "command": "(check-sat)",
+                "ns": 3604844,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 42,
+                "claim": 1,
+                "command": "(check-sat)",
+                "ns": 5754115,
+                "phase": "claim",
+                "status": "sat"
+              }
+            ],
+            "solver_ns": 17279010
+          },
+          {
+            "answer": "different",
+            "checks": [
+              {
+                "bytes": 4225,
+                "command": "(check-sat)",
+                "ns": 3373125,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 42,
+                "claim": 1,
+                "command": "(check-sat)",
+                "ns": 5537968,
+                "phase": "claim",
+                "status": "sat"
+              }
+            ],
+            "solver_ns": 16840104
+          },
+          {
+            "answer": "different",
+            "checks": [
+              {
+                "bytes": 4225,
+                "command": "(check-sat)",
+                "ns": 3533073,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 42,
+                "claim": 1,
+                "command": "(check-sat)",
+                "ns": 5426510,
+                "phase": "claim",
+                "status": "sat"
+              }
+            ],
+            "solver_ns": 16501563
+          },
+          {
+            "answer": "different",
+            "checks": [
+              {
+                "bytes": 4225,
+                "command": "(check-sat)",
+                "ns": 4115261,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 42,
+                "claim": 1,
+                "command": "(check-sat)",
+                "ns": 5739166,
+                "phase": "claim",
+                "status": "sat"
+              }
+            ],
+            "solver_ns": 17891354
+          }
+        ],
+        "sha256": "9599098d71e8341912c0d692230be6276eed07bd70550b3930cc7d44f3f4f795",
+        "wall_ns": {
+          "median": 17059557.0,
+          "p95": 21127604
+        },
+        "z3": "4.13.3.0"
+      },
+      "simplify": {
+        "bytes": 4322,
+        "counts": {
+          "different": 6
+        },
+        "samples": [
+          {
+            "answer": "different",
+            "checks": [
+              {
+                "bytes": 4225,
+                "command": "(check-sat)",
+                "ns": 3545416,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 88,
+                "claim": 1,
+                "command": "(check-sat-using (then simplify solve-eqs simplify qfbv))",
+                "ns": 4232292,
+                "phase": "claim",
+                "status": "sat"
+              }
+            ],
+            "solver_ns": 13952188
+          },
+          {
+            "answer": "different",
+            "checks": [
+              {
+                "bytes": 4225,
+                "command": "(check-sat)",
+                "ns": 3258073,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 88,
+                "claim": 1,
+                "command": "(check-sat-using (then simplify solve-eqs simplify qfbv))",
+                "ns": 4601979,
+                "phase": "claim",
+                "status": "sat"
+              }
+            ],
+            "solver_ns": 14519375
+          },
+          {
+            "answer": "different",
+            "checks": [
+              {
+                "bytes": 4225,
+                "command": "(check-sat)",
+                "ns": 3716771,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 88,
+                "claim": 1,
+                "command": "(check-sat-using (then simplify solve-eqs simplify qfbv))",
+                "ns": 5157656,
+                "phase": "claim",
+                "status": "sat"
+              }
+            ],
+            "solver_ns": 15849687
+          },
+          {
+            "answer": "different",
+            "checks": [
+              {
+                "bytes": 4225,
+                "command": "(check-sat)",
+                "ns": 3817656,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 88,
+                "claim": 1,
+                "command": "(check-sat-using (then simplify solve-eqs simplify qfbv))",
+                "ns": 4324063,
+                "phase": "claim",
+                "status": "sat"
+              }
+            ],
+            "solver_ns": 14837396
+          },
+          {
+            "answer": "different",
+            "checks": [
+              {
+                "bytes": 4225,
+                "command": "(check-sat)",
+                "ns": 3486406,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 88,
+                "claim": 1,
+                "command": "(check-sat-using (then simplify solve-eqs simplify qfbv))",
+                "ns": 4249219,
+                "phase": "claim",
+                "status": "sat"
+              }
+            ],
+            "solver_ns": 14419531
+          },
+          {
+            "answer": "different",
+            "checks": [
+              {
+                "bytes": 4225,
+                "command": "(check-sat)",
+                "ns": 3658750,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 88,
+                "claim": 1,
+                "command": "(check-sat-using (then simplify solve-eqs simplify qfbv))",
+                "ns": 4606458,
+                "phase": "claim",
+                "status": "sat"
+              }
+            ],
+            "solver_ns": 15076511
+          }
+        ],
+        "sha256": "6574b202e043fff895722e6cad1f1a9dccbe27c3f3426e9194e8a774d25cdab3",
+        "wall_ns": {
+          "median": 14678385.5,
+          "p95": 15849687
+        },
+        "z3": "4.13.3.0"
+      }
+    },
+    "one_tick": {
+      "default": {
+        "bytes": 44081,
+        "counts": {
+          "UNKNOWN": 6
+        },
+        "samples": [
+          {
+            "answer": "UNKNOWN",
+            "checks": [
+              {
+                "bytes": 44030,
+                "command": "(check-sat)",
+                "ns": 6427135,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 42,
+                "claim": 1,
+                "command": "(check-sat)",
+                "ns": 5006121664,
+                "phase": "claim",
+                "reason_unknown": "timeout",
+                "status": "unknown"
+              }
+            ],
+            "solver_ns": 5063104946
+          },
+          {
+            "answer": "UNKNOWN",
+            "checks": [
+              {
+                "bytes": 44030,
+                "command": "(check-sat)",
+                "ns": 6225104,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 42,
+                "claim": 1,
+                "command": "(check-sat)",
+                "ns": 5003593852,
+                "phase": "claim",
+                "reason_unknown": "timeout",
+                "status": "unknown"
+              }
+            ],
+            "solver_ns": 5115558123
+          },
+          {
+            "answer": "UNKNOWN",
+            "checks": [
+              {
+                "bytes": 44030,
+                "command": "(check-sat)",
+                "ns": 10404167,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 42,
+                "claim": 1,
+                "command": "(check-sat)",
+                "ns": 5006021925,
+                "phase": "claim",
+                "reason_unknown": "timeout",
+                "status": "unknown"
+              }
+            ],
+            "solver_ns": 5080444373
+          },
+          {
+            "answer": "UNKNOWN",
+            "checks": [
+              {
+                "bytes": 44030,
+                "command": "(check-sat)",
+                "ns": 9426667,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 42,
+                "claim": 1,
+                "command": "(check-sat)",
+                "ns": 5004113852,
+                "phase": "claim",
+                "reason_unknown": "timeout",
+                "status": "unknown"
+              }
+            ],
+            "solver_ns": 5066062394
+          },
+          {
+            "answer": "UNKNOWN",
+            "checks": [
+              {
+                "bytes": 44030,
+                "command": "(check-sat)",
+                "ns": 6345312,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 42,
+                "claim": 1,
+                "command": "(check-sat)",
+                "ns": 5006534946,
+                "phase": "claim",
+                "reason_unknown": "timeout",
+                "status": "unknown"
+              }
+            ],
+            "solver_ns": 5061714737
+          },
+          {
+            "answer": "UNKNOWN",
+            "checks": [
+              {
+                "bytes": 44030,
+                "command": "(check-sat)",
+                "ns": 6317135,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 42,
+                "claim": 1,
+                "command": "(check-sat)",
+                "ns": 5005946717,
+                "phase": "claim",
+                "reason_unknown": "timeout",
+                "status": "unknown"
+              }
+            ],
+            "solver_ns": 5064227342
+          }
+        ],
+        "sha256": "079d35edc732406e25e7a1f58bd753bdff5987f0a7781e1cb8036654ec71cf28",
+        "wall_ns": {
+          "median": 5065144868.0,
+          "p95": 5115558123
+        },
+        "z3": "4.13.3.0"
+      },
+      "simplify": {
+        "bytes": 44127,
+        "counts": {
+          "independent": 6
+        },
+        "samples": [
+          {
+            "answer": "independent",
+            "checks": [
+              {
+                "bytes": 44030,
+                "command": "(check-sat)",
+                "ns": 6288333,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 88,
+                "claim": 1,
+                "command": "(check-sat-using (then simplify solve-eqs simplify qfbv))",
+                "ns": 47877917,
+                "phase": "claim",
+                "status": "unsat"
+              }
+            ],
+            "solver_ns": 60540781
+          },
+          {
+            "answer": "independent",
+            "checks": [
+              {
+                "bytes": 44030,
+                "command": "(check-sat)",
+                "ns": 6266875,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 88,
+                "claim": 1,
+                "command": "(check-sat-using (then simplify solve-eqs simplify qfbv))",
+                "ns": 48062448,
+                "phase": "claim",
+                "status": "unsat"
+              }
+            ],
+            "solver_ns": 60698541
+          },
+          {
+            "answer": "independent",
+            "checks": [
+              {
+                "bytes": 44030,
+                "command": "(check-sat)",
+                "ns": 8181771,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 88,
+                "claim": 1,
+                "command": "(check-sat-using (then simplify solve-eqs simplify qfbv))",
+                "ns": 68977657,
+                "phase": "claim",
+                "status": "unsat"
+              }
+            ],
+            "solver_ns": 92529583
+          },
+          {
+            "answer": "independent",
+            "checks": [
+              {
+                "bytes": 44030,
+                "command": "(check-sat)",
+                "ns": 14303490,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 88,
+                "claim": 1,
+                "command": "(check-sat-using (then simplify solve-eqs simplify qfbv))",
+                "ns": 63889636,
+                "phase": "claim",
+                "status": "unsat"
+              }
+            ],
+            "solver_ns": 86965573
+          },
+          {
+            "answer": "independent",
+            "checks": [
+              {
+                "bytes": 44030,
+                "command": "(check-sat)",
+                "ns": 6268385,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 88,
+                "claim": 1,
+                "command": "(check-sat-using (then simplify solve-eqs simplify qfbv))",
+                "ns": 47623178,
+                "phase": "claim",
+                "status": "unsat"
+              }
+            ],
+            "solver_ns": 60313594
+          },
+          {
+            "answer": "independent",
+            "checks": [
+              {
+                "bytes": 44030,
+                "command": "(check-sat)",
+                "ns": 6190365,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 88,
+                "claim": 1,
+                "command": "(check-sat-using (then simplify solve-eqs simplify qfbv))",
+                "ns": 47178229,
+                "phase": "claim",
+                "status": "unsat"
+              }
+            ],
+            "solver_ns": 60894010
+          }
+        ],
+        "sha256": "cd53223b24d71008b71a6c3b76974f170cd5c433f218ccab6a793c00dafca3c6",
+        "wall_ns": {
+          "median": 60796275.5,
+          "p95": 92529583
+        },
+        "z3": "4.13.3.0"
+      }
+    },
+    "pair": {
+      "default": {
+        "bytes": 8979,
+        "counts": {
+          "independent": 6
+        },
+        "samples": [
+          {
+            "answer": "independent",
+            "checks": [
+              {
+                "bytes": 8928,
+                "command": "(check-sat)",
+                "ns": 3462291,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 42,
+                "claim": 1,
+                "command": "(check-sat)",
+                "ns": 5993646,
+                "phase": "claim",
+                "status": "unsat"
+              }
+            ],
+            "solver_ns": 21507604
+          },
+          {
+            "answer": "independent",
+            "checks": [
+              {
+                "bytes": 8928,
+                "command": "(check-sat)",
+                "ns": 4235833,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 42,
+                "claim": 1,
+                "command": "(check-sat)",
+                "ns": 5496562,
+                "phase": "claim",
+                "status": "unsat"
+              }
+            ],
+            "solver_ns": 17014583
+          },
+          {
+            "answer": "independent",
+            "checks": [
+              {
+                "bytes": 8928,
+                "command": "(check-sat)",
+                "ns": 4874219,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 42,
+                "claim": 1,
+                "command": "(check-sat)",
+                "ns": 5021823,
+                "phase": "claim",
+                "status": "unsat"
+              }
+            ],
+            "solver_ns": 16758438
+          },
+          {
+            "answer": "independent",
+            "checks": [
+              {
+                "bytes": 8928,
+                "command": "(check-sat)",
+                "ns": 3548646,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 42,
+                "claim": 1,
+                "command": "(check-sat)",
+                "ns": 6122188,
+                "phase": "claim",
+                "status": "unsat"
+              }
+            ],
+            "solver_ns": 16677292
+          },
+          {
+            "answer": "independent",
+            "checks": [
+              {
+                "bytes": 8928,
+                "command": "(check-sat)",
+                "ns": 3275729,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 42,
+                "claim": 1,
+                "command": "(check-sat)",
+                "ns": 5142500,
+                "phase": "claim",
+                "status": "unsat"
+              }
+            ],
+            "solver_ns": 15918489
+          },
+          {
+            "answer": "independent",
+            "checks": [
+              {
+                "bytes": 8928,
+                "command": "(check-sat)",
+                "ns": 3331875,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 42,
+                "claim": 1,
+                "command": "(check-sat)",
+                "ns": 5368802,
+                "phase": "claim",
+                "status": "unsat"
+              }
+            ],
+            "solver_ns": 13815573
+          }
+        ],
+        "sha256": "1d2b3e311c6841ce836e2a0d3b935ae00d243c70cc89459930cff8967ceb0c1f",
+        "wall_ns": {
+          "median": 16717865.0,
+          "p95": 21507604
+        },
+        "z3": "4.13.3.0"
+      },
+      "simplify": {
+        "bytes": 9025,
+        "counts": {
+          "independent": 6
+        },
+        "samples": [
+          {
+            "answer": "independent",
+            "checks": [
+              {
+                "bytes": 8928,
+                "command": "(check-sat)",
+                "ns": 5105260,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 88,
+                "claim": 1,
+                "command": "(check-sat-using (then simplify solve-eqs simplify qfbv))",
+                "ns": 2662553,
+                "phase": "claim",
+                "status": "unsat"
+              }
+            ],
+            "solver_ns": 14359740
+          },
+          {
+            "answer": "independent",
+            "checks": [
+              {
+                "bytes": 8928,
+                "command": "(check-sat)",
+                "ns": 4850521,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 88,
+                "claim": 1,
+                "command": "(check-sat-using (then simplify solve-eqs simplify qfbv))",
+                "ns": 2438698,
+                "phase": "claim",
+                "status": "unsat"
+              }
+            ],
+            "solver_ns": 15195625
+          },
+          {
+            "answer": "independent",
+            "checks": [
+              {
+                "bytes": 8928,
+                "command": "(check-sat)",
+                "ns": 3018229,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 88,
+                "claim": 1,
+                "command": "(check-sat-using (then simplify solve-eqs simplify qfbv))",
+                "ns": 2490469,
+                "phase": "claim",
+                "status": "unsat"
+              }
+            ],
+            "solver_ns": 14339792
+          },
+          {
+            "answer": "independent",
+            "checks": [
+              {
+                "bytes": 8928,
+                "command": "(check-sat)",
+                "ns": 2910313,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 88,
+                "claim": 1,
+                "command": "(check-sat-using (then simplify solve-eqs simplify qfbv))",
+                "ns": 3293750,
+                "phase": "claim",
+                "status": "unsat"
+              }
+            ],
+            "solver_ns": 13859688
+          },
+          {
+            "answer": "independent",
+            "checks": [
+              {
+                "bytes": 8928,
+                "command": "(check-sat)",
+                "ns": 3791407,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 88,
+                "claim": 1,
+                "command": "(check-sat-using (then simplify solve-eqs simplify qfbv))",
+                "ns": 1932239,
+                "phase": "claim",
+                "status": "unsat"
+              }
+            ],
+            "solver_ns": 11373229
+          },
+          {
+            "answer": "independent",
+            "checks": [
+              {
+                "bytes": 8928,
+                "command": "(check-sat)",
+                "ns": 3182604,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 88,
+                "claim": 1,
+                "command": "(check-sat-using (then simplify solve-eqs simplify qfbv))",
+                "ns": 2269323,
+                "phase": "claim",
+                "status": "unsat"
+              }
+            ],
+            "solver_ns": 13042344
+          }
+        ],
+        "sha256": "a826ebdd0258412e575df3803f6fa2c54012326df178a47488678efc17afc4c1",
+        "wall_ns": {
+          "median": 14099740.0,
+          "p95": 15195625
+        },
+        "z3": "4.13.3.0"
+      }
+    },
+    "reserve": {
+      "default": {
+        "bytes": 70905,
+        "counts": {
+          "independent": 6
+        },
+        "samples": [
+          {
+            "answer": "independent",
+            "checks": [
+              {
+                "bytes": 70854,
+                "command": "(check-sat)",
+                "ns": 9700365,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 42,
+                "claim": 1,
+                "command": "(check-sat)",
+                "ns": 3659304426,
+                "phase": "claim",
+                "status": "unsat"
+              }
+            ],
+            "solver_ns": 3699417342
+          },
+          {
+            "answer": "independent",
+            "checks": [
+              {
+                "bytes": 70854,
+                "command": "(check-sat)",
+                "ns": 10590052,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 42,
+                "claim": 1,
+                "command": "(check-sat)",
+                "ns": 3839114374,
+                "phase": "claim",
+                "status": "unsat"
+              }
+            ],
+            "solver_ns": 3882419842
+          },
+          {
+            "answer": "independent",
+            "checks": [
+              {
+                "bytes": 70854,
+                "command": "(check-sat)",
+                "ns": 11654167,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 42,
+                "claim": 1,
+                "command": "(check-sat)",
+                "ns": 3588819739,
+                "phase": "claim",
+                "status": "unsat"
+              }
+            ],
+            "solver_ns": 3632860363
+          },
+          {
+            "answer": "independent",
+            "checks": [
+              {
+                "bytes": 70854,
+                "command": "(check-sat)",
+                "ns": 11539687,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 42,
+                "claim": 1,
+                "command": "(check-sat)",
+                "ns": 3604306822,
+                "phase": "claim",
+                "status": "unsat"
+              }
+            ],
+            "solver_ns": 3647090831
+          },
+          {
+            "answer": "independent",
+            "checks": [
+              {
+                "bytes": 70854,
+                "command": "(check-sat)",
+                "ns": 17276771,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 42,
+                "claim": 1,
+                "command": "(check-sat)",
+                "ns": 3922435571,
+                "phase": "claim",
+                "status": "unsat"
+              }
+            ],
+            "solver_ns": 3966442446
+          },
+          {
+            "answer": "independent",
+            "checks": [
+              {
+                "bytes": 70854,
+                "command": "(check-sat)",
+                "ns": 8635000,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 42,
+                "claim": 1,
+                "command": "(check-sat)",
+                "ns": 3600072603,
+                "phase": "claim",
+                "status": "unsat"
+              }
+            ],
+            "solver_ns": 3647119738
+          }
+        ],
+        "sha256": "79cbbe7997b0f2ddbd01bf5a533f9e30080bbeb29ec11a73d87f1c2be915958f",
+        "wall_ns": {
+          "median": 3673268540.0,
+          "p95": 3966442446
+        },
+        "z3": "4.13.3.0"
+      },
+      "simplify": {
+        "bytes": 70951,
+        "counts": {
+          "independent": 6
+        },
+        "samples": [
+          {
+            "answer": "independent",
+            "checks": [
+              {
+                "bytes": 70854,
+                "command": "(check-sat)",
+                "ns": 10428386,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 88,
+                "claim": 1,
+                "command": "(check-sat-using (then simplify solve-eqs simplify qfbv))",
+                "ns": 48317552,
+                "phase": "claim",
+                "status": "unsat"
+              }
+            ],
+            "solver_ns": 68862709
+          },
+          {
+            "answer": "independent",
+            "checks": [
+              {
+                "bytes": 70854,
+                "command": "(check-sat)",
+                "ns": 13259948,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 88,
+                "claim": 1,
+                "command": "(check-sat-using (then simplify solve-eqs simplify qfbv))",
+                "ns": 49103593,
+                "phase": "claim",
+                "status": "unsat"
+              }
+            ],
+            "solver_ns": 72429427
+          },
+          {
+            "answer": "independent",
+            "checks": [
+              {
+                "bytes": 70854,
+                "command": "(check-sat)",
+                "ns": 10724791,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 88,
+                "claim": 1,
+                "command": "(check-sat-using (then simplify solve-eqs simplify qfbv))",
+                "ns": 56062604,
+                "phase": "claim",
+                "status": "unsat"
+              }
+            ],
+            "solver_ns": 77160729
+          },
+          {
+            "answer": "independent",
+            "checks": [
+              {
+                "bytes": 70854,
+                "command": "(check-sat)",
+                "ns": 11777813,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 88,
+                "claim": 1,
+                "command": "(check-sat-using (then simplify solve-eqs simplify qfbv))",
+                "ns": 56220625,
+                "phase": "claim",
+                "status": "unsat"
+              }
+            ],
+            "solver_ns": 77766303
+          },
+          {
+            "answer": "independent",
+            "checks": [
+              {
+                "bytes": 70854,
+                "command": "(check-sat)",
+                "ns": 8097239,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 88,
+                "claim": 1,
+                "command": "(check-sat-using (then simplify solve-eqs simplify qfbv))",
+                "ns": 38176667,
+                "phase": "claim",
+                "status": "unsat"
+              }
+            ],
+            "solver_ns": 54830573
+          },
+          {
+            "answer": "independent",
+            "checks": [
+              {
+                "bytes": 70854,
+                "command": "(check-sat)",
+                "ns": 7759063,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 88,
+                "claim": 1,
+                "command": "(check-sat-using (then simplify solve-eqs simplify qfbv))",
+                "ns": 38968073,
+                "phase": "claim",
+                "status": "unsat"
+              }
+            ],
+            "solver_ns": 54956614
+          }
+        ],
+        "sha256": "3e792e32f6263bdbc75f41e987460e6df7eebc3b1276b8e7651063272f9b63fa",
+        "wall_ns": {
+          "median": 70646068.0,
+          "p95": 77766303
+        },
+        "z3": "4.13.3.0"
+      }
+    },
+    "route": {
+      "default": {
+        "bytes": 8979,
+        "counts": {
+          "different": 6
+        },
+        "samples": [
+          {
+            "answer": "different",
+            "checks": [
+              {
+                "bytes": 8928,
+                "command": "(check-sat)",
+                "ns": 3202396,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 42,
+                "claim": 1,
+                "command": "(check-sat)",
+                "ns": 3552709,
+                "phase": "claim",
+                "status": "sat"
+              }
+            ],
+            "solver_ns": 13751719
+          },
+          {
+            "answer": "different",
+            "checks": [
+              {
+                "bytes": 8928,
+                "command": "(check-sat)",
+                "ns": 2773021,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 42,
+                "claim": 1,
+                "command": "(check-sat)",
+                "ns": 4371302,
+                "phase": "claim",
+                "status": "sat"
+              }
+            ],
+            "solver_ns": 16195937
+          },
+          {
+            "answer": "different",
+            "checks": [
+              {
+                "bytes": 8928,
+                "command": "(check-sat)",
+                "ns": 3929427,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 42,
+                "claim": 1,
+                "command": "(check-sat)",
+                "ns": 3738646,
+                "phase": "claim",
+                "status": "sat"
+              }
+            ],
+            "solver_ns": 14357292
+          },
+          {
+            "answer": "different",
+            "checks": [
+              {
+                "bytes": 8928,
+                "command": "(check-sat)",
+                "ns": 4559011,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 42,
+                "claim": 1,
+                "command": "(check-sat)",
+                "ns": 3259636,
+                "phase": "claim",
+                "status": "sat"
+              }
+            ],
+            "solver_ns": 15336770
+          },
+          {
+            "answer": "different",
+            "checks": [
+              {
+                "bytes": 8928,
+                "command": "(check-sat)",
+                "ns": 3548958,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 42,
+                "claim": 1,
+                "command": "(check-sat)",
+                "ns": 3477552,
+                "phase": "claim",
+                "status": "sat"
+              }
+            ],
+            "solver_ns": 15038907
+          },
+          {
+            "answer": "different",
+            "checks": [
+              {
+                "bytes": 8928,
+                "command": "(check-sat)",
+                "ns": 4287917,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 42,
+                "claim": 1,
+                "command": "(check-sat)",
+                "ns": 3797448,
+                "phase": "claim",
+                "status": "sat"
+              }
+            ],
+            "solver_ns": 14303385
+          }
+        ],
+        "sha256": "51976d49cc7f9297e9d9892ec2b0b7ffc5bddc7b45cbf3fb5f25d164889233b6",
+        "wall_ns": {
+          "median": 14698099.5,
+          "p95": 16195937
+        },
+        "z3": "4.13.3.0"
+      },
+      "simplify": {
+        "bytes": 9025,
+        "counts": {
+          "different": 6
+        },
+        "samples": [
+          {
+            "answer": "different",
+            "checks": [
+              {
+                "bytes": 8928,
+                "command": "(check-sat)",
+                "ns": 3237656,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 88,
+                "claim": 1,
+                "command": "(check-sat-using (then simplify solve-eqs simplify qfbv))",
+                "ns": 4028021,
+                "phase": "claim",
+                "status": "sat"
+              }
+            ],
+            "solver_ns": 16887916
+          },
+          {
+            "answer": "different",
+            "checks": [
+              {
+                "bytes": 8928,
+                "command": "(check-sat)",
+                "ns": 4413698,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 88,
+                "claim": 1,
+                "command": "(check-sat-using (then simplify solve-eqs simplify qfbv))",
+                "ns": 3532344,
+                "phase": "claim",
+                "status": "sat"
+              }
+            ],
+            "solver_ns": 15626562
+          },
+          {
+            "answer": "different",
+            "checks": [
+              {
+                "bytes": 8928,
+                "command": "(check-sat)",
+                "ns": 3107656,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 88,
+                "claim": 1,
+                "command": "(check-sat-using (then simplify solve-eqs simplify qfbv))",
+                "ns": 2831823,
+                "phase": "claim",
+                "status": "sat"
+              }
+            ],
+            "solver_ns": 11935364
+          },
+          {
+            "answer": "different",
+            "checks": [
+              {
+                "bytes": 8928,
+                "command": "(check-sat)",
+                "ns": 3621823,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 88,
+                "claim": 1,
+                "command": "(check-sat-using (then simplify solve-eqs simplify qfbv))",
+                "ns": 4792656,
+                "phase": "claim",
+                "status": "sat"
+              }
+            ],
+            "solver_ns": 17278125
+          },
+          {
+            "answer": "different",
+            "checks": [
+              {
+                "bytes": 8928,
+                "command": "(check-sat)",
+                "ns": 4024584,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 88,
+                "claim": 1,
+                "command": "(check-sat-using (then simplify solve-eqs simplify qfbv))",
+                "ns": 3900573,
+                "phase": "claim",
+                "status": "sat"
+              }
+            ],
+            "solver_ns": 14368958
+          },
+          {
+            "answer": "different",
+            "checks": [
+              {
+                "bytes": 8928,
+                "command": "(check-sat)",
+                "ns": 4116719,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 88,
+                "claim": 1,
+                "command": "(check-sat-using (then simplify solve-eqs simplify qfbv))",
+                "ns": 2940468,
+                "phase": "claim",
+                "status": "sat"
+              }
+            ],
+            "solver_ns": 13737187
+          }
+        ],
+        "sha256": "487603943b74b2932fe487278dfc02b520bbd960d5bb46d64ccf320f29213a67",
+        "wall_ns": {
+          "median": 14997760.0,
+          "p95": 17278125
+        },
+        "z3": "4.13.3.0"
+      }
+    },
+    "transient": {
+      "default": {
+        "bytes": 72141,
+        "counts": {
+          "different": 6
+        },
+        "samples": [
+          {
+            "answer": "different",
+            "checks": [
+              {
+                "bytes": 72090,
+                "command": "(check-sat)",
+                "ns": 7870521,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 42,
+                "claim": 1,
+                "command": "(check-sat)",
+                "ns": 190218802,
+                "phase": "claim",
+                "status": "sat"
+              }
+            ],
+            "solver_ns": 223212031
+          },
+          {
+            "answer": "different",
+            "checks": [
+              {
+                "bytes": 72090,
+                "command": "(check-sat)",
+                "ns": 10598802,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 42,
+                "claim": 1,
+                "command": "(check-sat)",
+                "ns": 238376042,
+                "phase": "claim",
+                "status": "sat"
+              }
+            ],
+            "solver_ns": 284173490
+          },
+          {
+            "answer": "different",
+            "checks": [
+              {
+                "bytes": 72090,
+                "command": "(check-sat)",
+                "ns": 9957135,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 42,
+                "claim": 1,
+                "command": "(check-sat)",
+                "ns": 367066302,
+                "phase": "claim",
+                "status": "sat"
+              }
+            ],
+            "solver_ns": 413207396
+          },
+          {
+            "answer": "different",
+            "checks": [
+              {
+                "bytes": 72090,
+                "command": "(check-sat)",
+                "ns": 13572917,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 42,
+                "claim": 1,
+                "command": "(check-sat)",
+                "ns": 317513542,
+                "phase": "claim",
+                "status": "sat"
+              }
+            ],
+            "solver_ns": 370542500
+          },
+          {
+            "answer": "different",
+            "checks": [
+              {
+                "bytes": 72090,
+                "command": "(check-sat)",
+                "ns": 14774687,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 42,
+                "claim": 1,
+                "command": "(check-sat)",
+                "ns": 314427552,
+                "phase": "claim",
+                "status": "sat"
+              }
+            ],
+            "solver_ns": 373046875
+          },
+          {
+            "answer": "different",
+            "checks": [
+              {
+                "bytes": 72090,
+                "command": "(check-sat)",
+                "ns": 12015260,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 42,
+                "claim": 1,
+                "command": "(check-sat)",
+                "ns": 305029219,
+                "phase": "claim",
+                "status": "sat"
+              }
+            ],
+            "solver_ns": 360225312
+          }
+        ],
+        "sha256": "8196b77fa781c54f0e76ed09b9d92382a034dd4b98e9ee4312b1dd2c004037ac",
+        "wall_ns": {
+          "median": 365383906.0,
+          "p95": 413207396
+        },
+        "z3": "4.13.3.0"
+      },
+      "simplify": {
+        "bytes": 72187,
+        "counts": {
+          "different": 6
+        },
+        "samples": [
+          {
+            "answer": "different",
+            "checks": [
+              {
+                "bytes": 72090,
+                "command": "(check-sat)",
+                "ns": 9295781,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 88,
+                "claim": 1,
+                "command": "(check-sat-using (then simplify solve-eqs simplify qfbv))",
+                "ns": 45051875,
+                "phase": "claim",
+                "status": "sat"
+              }
+            ],
+            "solver_ns": 64462552
+          },
+          {
+            "answer": "different",
+            "checks": [
+              {
+                "bytes": 72090,
+                "command": "(check-sat)",
+                "ns": 9663750,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 88,
+                "claim": 1,
+                "command": "(check-sat-using (then simplify solve-eqs simplify qfbv))",
+                "ns": 44572239,
+                "phase": "claim",
+                "status": "sat"
+              }
+            ],
+            "solver_ns": 65185990
+          },
+          {
+            "answer": "different",
+            "checks": [
+              {
+                "bytes": 72090,
+                "command": "(check-sat)",
+                "ns": 10335052,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 88,
+                "claim": 1,
+                "command": "(check-sat-using (then simplify solve-eqs simplify qfbv))",
+                "ns": 50244375,
+                "phase": "claim",
+                "status": "sat"
+              }
+            ],
+            "solver_ns": 76586250
+          },
+          {
+            "answer": "different",
+            "checks": [
+              {
+                "bytes": 72090,
+                "command": "(check-sat)",
+                "ns": 10310260,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 88,
+                "claim": 1,
+                "command": "(check-sat-using (then simplify solve-eqs simplify qfbv))",
+                "ns": 45330729,
+                "phase": "claim",
+                "status": "sat"
+              }
+            ],
+            "solver_ns": 69688906
+          },
+          {
+            "answer": "different",
+            "checks": [
+              {
+                "bytes": 72090,
+                "command": "(check-sat)",
+                "ns": 18500104,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 88,
+                "claim": 1,
+                "command": "(check-sat-using (then simplify solve-eqs simplify qfbv))",
+                "ns": 248822031,
+                "phase": "claim",
+                "status": "sat"
+              }
+            ],
+            "solver_ns": 298621250
+          },
+          {
+            "answer": "different",
+            "checks": [
+              {
+                "bytes": 72090,
+                "command": "(check-sat)",
+                "ns": 62137291,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 88,
+                "claim": 1,
+                "command": "(check-sat-using (then simplify solve-eqs simplify qfbv))",
+                "ns": 248370624,
+                "phase": "claim",
+                "status": "sat"
+              }
+            ],
+            "solver_ns": 369959010
+          }
+        ],
+        "sha256": "5e7c1f83c8fd01894c76fcef0fc75d1cc51bd23a7185e33ac2bc4a00f1088348",
+        "wall_ns": {
+          "median": 73137578.0,
+          "p95": 369959010
+        },
+        "z3": "4.13.3.0"
+      }
+    },
+    "zero": {
+      "default": {
+        "bytes": 92478,
+        "counts": {
+          "UNKNOWN": 6
+        },
+        "samples": [
+          {
+            "answer": "UNKNOWN",
+            "checks": [
+              {
+                "bytes": 92427,
+                "command": "(check-sat)",
+                "ns": 10995313,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 42,
+                "claim": 1,
+                "command": "(check-sat)",
+                "ns": 5012580259,
+                "phase": "claim",
+                "reason_unknown": "timeout",
+                "status": "unknown"
+              }
+            ],
+            "solver_ns": 5228516665
+          },
+          {
+            "answer": "UNKNOWN",
+            "checks": [
+              {
+                "bytes": 92427,
+                "command": "(check-sat)",
+                "ns": 10265469,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 42,
+                "claim": 1,
+                "command": "(check-sat)",
+                "ns": 5004711508,
+                "phase": "claim",
+                "reason_unknown": "timeout",
+                "status": "unknown"
+              }
+            ],
+            "solver_ns": 5276335206
+          },
+          {
+            "answer": "UNKNOWN",
+            "checks": [
+              {
+                "bytes": 92427,
+                "command": "(check-sat)",
+                "ns": 12815417,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 42,
+                "claim": 1,
+                "command": "(check-sat)",
+                "ns": 5012530728,
+                "phase": "claim",
+                "reason_unknown": "timeout",
+                "status": "unknown"
+              }
+            ],
+            "solver_ns": 5204360883
+          },
+          {
+            "answer": "UNKNOWN",
+            "checks": [
+              {
+                "bytes": 92427,
+                "command": "(check-sat)",
+                "ns": 10745677,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 42,
+                "claim": 1,
+                "command": "(check-sat)",
+                "ns": 5005946404,
+                "phase": "claim",
+                "reason_unknown": "timeout",
+                "status": "unknown"
+              }
+            ],
+            "solver_ns": 5197752238
+          },
+          {
+            "answer": "UNKNOWN",
+            "checks": [
+              {
+                "bytes": 92427,
+                "command": "(check-sat)",
+                "ns": 12235104,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 42,
+                "claim": 1,
+                "command": "(check-sat)",
+                "ns": 5005911925,
+                "phase": "claim",
+                "reason_unknown": "timeout",
+                "status": "unknown"
+              }
+            ],
+            "solver_ns": 5187638696
+          },
+          {
+            "answer": "UNKNOWN",
+            "checks": [
+              {
+                "bytes": 92427,
+                "command": "(check-sat)",
+                "ns": 11044115,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 42,
+                "claim": 1,
+                "command": "(check-sat)",
+                "ns": 5012950935,
+                "phase": "claim",
+                "reason_unknown": "timeout",
+                "status": "unknown"
+              }
+            ],
+            "solver_ns": 5187484842
+          }
+        ],
+        "sha256": "1d9ef119b5c881e409a6bcccb213601431ec1d172e7052848206faf96e464392",
+        "wall_ns": {
+          "median": 5201056560.5,
+          "p95": 5276335206
+        },
+        "z3": "4.13.3.0"
+      },
+      "simplify": {
+        "bytes": 92524,
+        "counts": {
+          "independent": 6
+        },
+        "samples": [
+          {
+            "answer": "independent",
+            "checks": [
+              {
+                "bytes": 92427,
+                "command": "(check-sat)",
+                "ns": 10240990,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 88,
+                "claim": 1,
+                "command": "(check-sat-using (then simplify solve-eqs simplify qfbv))",
+                "ns": 24234323,
+                "phase": "claim",
+                "status": "unsat"
+              }
+            ],
+            "solver_ns": 46208385
+          },
+          {
+            "answer": "independent",
+            "checks": [
+              {
+                "bytes": 92427,
+                "command": "(check-sat)",
+                "ns": 10755573,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 88,
+                "claim": 1,
+                "command": "(check-sat-using (then simplify solve-eqs simplify qfbv))",
+                "ns": 22999115,
+                "phase": "claim",
+                "status": "unsat"
+              }
+            ],
+            "solver_ns": 43515364
+          },
+          {
+            "answer": "independent",
+            "checks": [
+              {
+                "bytes": 92427,
+                "command": "(check-sat)",
+                "ns": 10738021,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 88,
+                "claim": 1,
+                "command": "(check-sat-using (then simplify solve-eqs simplify qfbv))",
+                "ns": 21442708,
+                "phase": "claim",
+                "status": "unsat"
+              }
+            ],
+            "solver_ns": 40770312
+          },
+          {
+            "answer": "independent",
+            "checks": [
+              {
+                "bytes": 92427,
+                "command": "(check-sat)",
+                "ns": 10910885,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 88,
+                "claim": 1,
+                "command": "(check-sat-using (then simplify solve-eqs simplify qfbv))",
+                "ns": 22326041,
+                "phase": "claim",
+                "status": "unsat"
+              }
+            ],
+            "solver_ns": 41968750
+          },
+          {
+            "answer": "independent",
+            "checks": [
+              {
+                "bytes": 92427,
+                "command": "(check-sat)",
+                "ns": 10733333,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 88,
+                "claim": 1,
+                "command": "(check-sat-using (then simplify solve-eqs simplify qfbv))",
+                "ns": 23185417,
+                "phase": "claim",
+                "status": "unsat"
+              }
+            ],
+            "solver_ns": 42673386
+          },
+          {
+            "answer": "independent",
+            "checks": [
+              {
+                "bytes": 92427,
+                "command": "(check-sat)",
+                "ns": 11500000,
+                "phase": "entry",
+                "status": "sat"
+              },
+              {
+                "bytes": 88,
+                "claim": 1,
+                "command": "(check-sat-using (then simplify solve-eqs simplify qfbv))",
+                "ns": 22367916,
+                "phase": "claim",
+                "status": "unsat"
+              }
+            ],
+            "solver_ns": 42723854
+          }
+        ],
+        "sha256": "95e30323437bbb1d2c8c3b18a7c4a5efa05df3d91c62f446ca7c87cdfdb8e123",
+        "wall_ns": {
+          "median": 42698620.0,
+          "p95": 46208385
+        },
+        "z3": "4.13.3.0"
+      }
+    }
+  },
+  "matrix": {
+    "bus": {
+      "assumptions": [
+        "gain[15]==0",
+        "pcm<=65535"
+      ],
+      "relation": {
+        "bytes": 90434,
+        "checks": [
+          {
+            "bytes": 90337,
+            "command": "(check-sat)",
+            "ns": 14560365,
+            "phase": "entry",
+            "status": "sat"
+          },
+          {
+            "bytes": 88,
+            "claim": 1,
+            "command": "(check-sat-using (then simplify solve-eqs simplify qfbv))",
+            "ns": 32233854,
+            "phase": "claim",
+            "status": "unsat"
+          }
+        ],
+        "event_sites": 52,
+        "logic": "QF_BV",
+        "mode": "simplify",
+        "queries": 2,
+        "sha256": "c7c1511b59316ffcf77ab1b3a15ed4b026272e66a37450bb5438e37bb34421c4",
+        "solver_ns": 57075260,
+        "strategy": "(check-sat-using (then simplify solve-eqs simplify qfbv))",
+        "timeout_ms": 5000,
+        "z3": "4.13.3.0"
+      },
+      "source_sha256": "db5b7c92e7ab5a768f65185c4bafeb355e49b5af41d95cec73b28a05e508b258",
+      "status": "independent"
+    },
+    "no-mute": {
+      "assumptions": [
+        "pcm<=65535"
+      ],
+      "differences": [
+        "objects",
+        "events"
+      ],
+      "relation": {
+        "bytes": 90370,
+        "checks": [
+          {
+            "bytes": 90273,
+            "command": "(check-sat)",
+            "ns": 13700000,
+            "phase": "entry",
+            "status": "sat"
+          },
+          {
+            "bytes": 88,
+            "claim": 1,
+            "command": "(check-sat-using (then simplify solve-eqs simplify qfbv))",
+            "ns": 713529167,
+            "phase": "claim",
+            "status": "sat"
+          }
+        ],
+        "event_sites": 52,
+        "logic": "QF_BV",
+        "mode": "simplify",
+        "queries": 2,
+        "sha256": "9a547e0ed60026575b4326e517fed81792fd54892df39baab0ee812fe0695d1a",
+        "solver_ns": 739372968,
+        "strategy": "(check-sat-using (then simplify solve-eqs simplify qfbv))",
+        "timeout_ms": 5000,
+        "z3": "4.13.3.0"
+      },
+      "source_sha256": "db5b7c92e7ab5a768f65185c4bafeb355e49b5af41d95cec73b28a05e508b258",
+      "status": "different"
+    },
+    "unrestricted-pcm": {
+      "assumptions": [
+        "gain[15]==0"
+      ],
+      "differences": [
+        "result",
+        "events"
+      ],
+      "relation": {
+        "bytes": 89174,
+        "checks": [
+          {
+            "bytes": 89077,
+            "command": "(check-sat)",
+            "ns": 10651979,
+            "phase": "entry",
+            "status": "sat"
+          },
+          {
+            "bytes": 88,
+            "claim": 1,
+            "command": "(check-sat-using (then simplify solve-eqs simplify qfbv))",
+            "ns": 1679364947,
+            "phase": "claim",
+            "status": "sat"
+          }
+        ],
+        "event_sites": 52,
+        "logic": "QF_BV",
+        "mode": "simplify",
+        "queries": 2,
+        "sha256": "6e5664d987616a23f6ec1a33780a5de817be153c586217f9db118397c48be71f",
+        "solver_ns": 1702233489,
+        "strategy": "(check-sat-using (then simplify solve-eqs simplify qfbv))",
+        "timeout_ms": 5000,
+        "z3": "4.13.3.0"
+      },
+      "source_sha256": "db5b7c92e7ab5a768f65185c4bafeb355e49b5af41d95cec73b28a05e508b258",
+      "status": "different"
+    },
+    "wrong-gain": {
+      "assumptions": [
+        "gain[15]==0",
+        "pcm<=65535"
+      ],
+      "differences": [
+        "objects",
+        "events"
+      ],
+      "relation": {
+        "bytes": 104130,
+        "checks": [
+          {
+            "bytes": 104033,
+            "command": "(check-sat)",
+            "ns": 15882188,
+            "phase": "entry",
+            "status": "sat"
+          },
+          {
+            "bytes": 88,
+            "claim": 1,
+            "command": "(check-sat-using (then simplify solve-eqs simplify qfbv))",
+            "ns": 28587448,
+            "phase": "claim",
+            "status": "sat"
+          }
+        ],
+        "event_sites": 52,
+        "logic": "QF_BV",
+        "mode": "simplify",
+        "queries": 2,
+        "sha256": "ee6648ffe61f736ca2c3bfbfba256e738968c7c80b55a7c8ce8f42cef9bc6fd0",
+        "solver_ns": 58124739,
+        "strategy": "(check-sat-using (then simplify solve-eqs simplify qfbv))",
+        "timeout_ms": 5000,
+        "z3": "4.13.3.0"
+      },
+      "source_sha256": "3bb4daa3ea1f9e655f835436897750c5ac3ff1a1c691009d3076bd72a18de6dc",
+      "status": "different"
+    }
+  },
+  "queries": 2,
+  "timeout_ms": 5000
+}

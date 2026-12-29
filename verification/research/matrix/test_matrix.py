@@ -466,6 +466,10 @@ entry:
         _, again = build(read('matmul'), **args)
         self.assertEqual(files, again)
         self.assertGreater(a.selected.vector_ops, 0)
+        vectorization = json.loads(files['matrix.json'])['vectorization']
+        self.assertEqual(vectorization['math_ir_operations'], a.selected.vector_ops)
+        self.assertEqual(vectorization['object_status'], 'packed')
+        self.assertTrue(vectorization['math_and_object'])
         self.assertIn('target_feature = "neon"', files['binding.rs'].decode())
         self.assertIn('target_os = "linux"', files['binding.rs'].decode())
         self.assertIn('target_endian = "little"', files['binding.rs'].decode())

@@ -278,7 +278,7 @@ class ReplayObligations(Obligations):
 
 
 class Side:
-    def __init__(self, module, name, prefix, *, local=()):
+    def __init__(self, module, name, prefix, *, local=(), hidden=()):
         proc = module.exports[name]
         graph = module.graphs[name]
         self.prefix = prefix
@@ -297,6 +297,8 @@ class Side:
                 self.outputs.append(self.p.outcome(action, key))
             if ty.kind == 'slot' or (ty.writable and key not in local):
                 for i in range(ty.size):
+                    if (key, i) in hidden:
+                        continue
                     width = ty.element(i).width
                     paths = []
                     for on, exit, fields in self.p.exits:
