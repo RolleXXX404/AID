@@ -94,6 +94,50 @@ def negative(result):
         raise ValueError(f'accepted damaged {fault} record')
 
 
+def objects(standard):
+    machine = read('a64')
+    execution = read('targets')
+    records = {}
+    tallies = {'native': 0, 'node': 0, 'qemu': 0, 'rust_controls': 0}
+    for row in execution['rows']:
+        for key, value in row['executions'].items():
+            require(key in tallies and integer(value), 'unexpected execution')
+            tallies[key] += value
+        for name, value in row['results'].items():
+            key = (row['target'], row['profile'], row['level'], name)
+            require(key not in records and integer(value['queries']), 'invalid verified object record')
+            records[key] = value['sha256']
+    require(execution['builds'] == len(records) == 216, 'incomplete code matrix')
+    require(
+        tallies == execution['summary'] == dict(native=8, node=8, qemu=36, rust_controls=3), 'bad totals'
+    )
+    require(execution['calls_per_run'] == 7169, 'different executable corpus')
+    expected = {
+        ('aarch64', profile, opt, name)
+        for name in KERNELS
+        for opt in range(4)
+        for profile in (None, 'neon')
+    }
+    for row in machine['results']:
+        key = ('aarch64', row['profile'], row['opt'], row['name'])
+        require(
+            key in expected and row['object_sha256'] == records[key], 'machine proof for a different object'
+        )
+        expected.remove(key)
+        require(row['proof']['status'] == 'unsat', 'inconclusive object replay')
+        if row['opt'] >= 2:
+            mode = 'tile' if row['name'] == 'matmul' else 'serial'
+            if row['profile']:
+                mode += '_simd'
+            image = standard[row['opt']]['code'][row['name']][mode]
+            require(
+                image['sha256'] == records[key] and image['instructions'] == row['instructions'],
+                'measurement and object proof differ',
+            )
+    require(not expected and len(machine['controls']) == 8, 'missing A64 case')
+    print('PASS 216 builds, 16 AArch64 symbol digests, eight exact timing controls')
+
+
 def main():
     blocks = proofs = 0
     standard = {}
@@ -115,6 +159,7 @@ def main():
         standard[level] = row
         print('PASS', name, b, 'paired blocks and', p, 'proof batches')
     negative(standard[3])
+    objects(standard)
     cases = read('shapes')
     require([item['extent'] for item in cases] == list(range(1, 9)), 'missing extent')
     for item in cases:

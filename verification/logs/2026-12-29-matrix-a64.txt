@@ -1,0 +1,18 @@
+PASS transform-base-O0 157 instructions 4 UNSAT 6592 bytes
+PASS transform-neon-O0 145 instructions 4 UNSAT 6592 bytes
+PASS transform-base-O1 51 instructions 4 UNSAT 5632 bytes
+PASS transform-neon-O1 51 instructions 4 UNSAT 5632 bytes
+PASS transform-base-O2 51 instructions 4 UNSAT 5632 bytes
+PASS transform-neon-O2 51 instructions 4 UNSAT 5632 bytes
+PASS transform-base-O3 51 instructions 4 UNSAT 5632 bytes
+PASS transform-neon-O3 51 instructions 4 UNSAT 5632 bytes
+PASS matmul-base-O0 703 instructions 17 UNSAT 27029 bytes
+PASS matmul-neon-O0 671 instructions 17 UNSAT 27029 bytes
+PASS matmul-base-O1 225 instructions 17 UNSAT 23103 bytes
+PASS matmul-neon-O1 225 instructions 17 UNSAT 23103 bytes
+PASS matmul-base-O2 209 instructions 17 UNSAT 23103 bytes
+PASS matmul-neon-O2 47 instructions 17 UNSAT 31152 bytes
+PASS matmul-base-O3 209 instructions 17 UNSAT 23103 bytes
+PASS matmul-neon-O3 47 instructions 17 UNSAT 31152 bytes
+PASS 16 ELF symbols, 168 UNSAT, 6 changed listings SAT, 2 out-of-bounds stores rejected
+exit 0

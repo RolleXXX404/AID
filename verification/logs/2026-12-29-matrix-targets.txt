@@ -1,0 +1,39 @@
+PASS aarch64 default O0 {'native': 1, 'qemu': 1} packed arithmetic -
+PASS aarch64 default O1 {'native': 1, 'qemu': 1} packed arithmetic -
+PASS aarch64 default O2 {'native': 1, 'qemu': 1} packed arithmetic -
+PASS aarch64 default O3 {'native': 1, 'qemu': 1} packed arithmetic -
+PASS aarch64 neon O0 {'native': 1, 'qemu': 1} packed arithmetic -
+PASS aarch64 neon O1 {'native': 1, 'qemu': 1} packed arithmetic -
+PASS aarch64 neon O2 {'native': 1, 'qemu': 1} packed arithmetic matmul,elementwise,minimum
+PASS aarch64 neon O3 {'native': 1, 'qemu': 1, 'rust_controls': 3} packed arithmetic matmul,elementwise,minimum
+PASS riscv64 default O0 {'qemu': 1} packed arithmetic -
+PASS riscv64 default O1 {'qemu': 1} packed arithmetic -
+PASS riscv64 default O2 {'qemu': 1} packed arithmetic -
+PASS riscv64 default O3 {'qemu': 1} packed arithmetic -
+PASS riscv64 rvv O0 {'qemu': 3} packed arithmetic -
+PASS riscv64 rvv O1 {'qemu': 3} packed arithmetic -
+PASS riscv64 rvv O2 {'qemu': 3} packed arithmetic elementwise,minimum
+PASS riscv64 rvv O3 {'qemu': 3} packed arithmetic elementwise,minimum
+PASS x86_64 default O0 {'qemu': 1} packed arithmetic -
+PASS x86_64 default O1 {'qemu': 1} packed arithmetic -
+PASS x86_64 default O2 {'qemu': 1} packed arithmetic -
+PASS x86_64 default O3 {'qemu': 1} packed arithmetic -
+PASS x86_64 sse2 O0 {'qemu': 1} packed arithmetic -
+PASS x86_64 sse2 O1 {'qemu': 1} packed arithmetic -
+PASS x86_64 sse2 O2 {'qemu': 1} packed arithmetic minimum
+PASS x86_64 sse2 O3 {'qemu': 1} packed arithmetic minimum
+PASS x86_64 avx2 O0 {'qemu': 1} packed arithmetic -
+PASS x86_64 avx2 O1 {'qemu': 1} packed arithmetic -
+PASS x86_64 avx2 O2 {'qemu': 1} packed arithmetic matmul,elementwise,minimum
+PASS x86_64 avx2 O3 {'qemu': 1} packed arithmetic matmul,elementwise,minimum
+PASS wasm32 default O0 {'node': 1} packed arithmetic -
+PASS wasm32 default O1 {'node': 1} packed arithmetic -
+PASS wasm32 default O2 {'node': 1} packed arithmetic -
+PASS wasm32 default O3 {'node': 1} packed arithmetic -
+PASS wasm32 simd128 O0 {'node': 1} packed arithmetic -
+PASS wasm32 simd128 O1 {'node': 1} packed arithmetic -
+PASS wasm32 simd128 O2 {'node': 1} packed arithmetic elementwise,minimum
+PASS wasm32 simd128 O3 {'node': 1} packed arithmetic elementwise,minimum
+PASS 216 verified builds, equal raw/target/assembly/object pairs without proofs
+PASS 372788 differential calls {'native': 8, 'qemu': 36, 'rust_controls': 3, 'node': 8}
+exit 0
