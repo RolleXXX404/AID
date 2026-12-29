@@ -46,6 +46,8 @@ class BuildTests(unittest.TestCase):
                 module = compile_source(source)
                 self.assertIsNotNone(module._input)
                 walk(module._input, set())
+                if any(p.loops or p.retries for p in module.procs.values()):
+                    walk(compile_source(source,loops='keep')._input,set())
 
     def test_build_rejects_mixed_inputs_before_llvm(self):
         source = 'proc f(x:u32)->u32 uses[]{return x;}'

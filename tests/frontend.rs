@@ -928,3 +928,65 @@ fn local_loop_selection_and_retry_labels() {
         assert!(output.stdout.is_empty());
     }
 }
+
+#[test]
+fn dynamic_groups_capture_once_and_retry_each_observation() {
+    use aidc::{CodegenOptions, LoopPolicy, compile_with_options};
+    let src = "proc f(s:signal<u64>,a:loan view<u32,32>)->u32 uses[acquire(s),read(a)]{
+        let mut x:u32=0;
+        for i in 3..acquire(s) limit 32{x+%=a[i];}else return 99;
+        return x;
+    }
+    proc g(s:signal<u32>)->u32 uses[acquire(s)]{
+        let mut n:u32=0;
+        do limit 11 {n=acquire(s);} when n>6 exhausted return n;
+        return n+1;
+    }";
+    let options = CodegenOptions {
+        loops: LoopPolicy::Unroll4,
+        ..Default::default()
+    };
+    let raw = compile_with_options(src, Target::Aarch64, options.clone())
+        .unwrap()
+        .llvm_ir();
+    assert_eq!(raw.matches("load atomic i64").count(), 1);
+    assert_eq!(raw.matches("load atomic i32").count(), 7);
+    assert_eq!(raw.matches("load i32,").count(), 5);
+    assert_eq!(raw.matches("!llvm.loop !").count(), 3);
+    assert!(raw.contains("select i1"));
+    assert!(raw.contains("llvm.loop.vectorize.enable"));
+    assert!(
+        raw.lines()
+            .any(|line| line.contains("phi i32") && line.matches('[').count() == 7)
+    );
+    let bad = src.replace("return n+1;", "return acquire(s)+1;");
+    assert_eq!(
+        compile_with_options(&bad, Target::Aarch64, options)
+            .err()
+            .unwrap()
+            .code,
+        "E16"
+    );
+}
+
+#[test]
+fn compiler_constants_and_staged_fields_keep_their_own_copies() {
+    use aidc::{CodegenOptions, LoopPolicy, compile_with_options};
+    let src = "proc extract(a:u32)->u32 uses[]{
+        let mut x:u32=0;
+        for i in 0..16 {x+%=bits(a,i,4);} return x;
+    }
+    proc store_all(q:slot<u32,16>)->u32 uses[publish(q) on 0]{
+        for i in 0..16 {stage q[i]=i;}publish q->0;
+    }";
+    let options = CodegenOptions {
+        loops: LoopPolicy::Keep,
+        ..Default::default()
+    };
+    let raw = compile_with_options(src, Target::Aarch64, options)
+        .unwrap()
+        .llvm_ir();
+    assert_eq!(raw, compile(src, Target::Aarch64).unwrap().llvm_ir());
+    assert_eq!(raw.matches("store i32").count(), 16);
+    assert_eq!(raw.matches("store atomic").count(), 1);
+}

@@ -841,12 +841,14 @@ class Checker:
         join = f'b{self.label}'
         current = env.fork()
         for body, test, condition in attempts:
+            if self.trace is not None:
+                self.trace.attempt(self, st, len(paths), current)
             step = self.block(current, body, st.t, fallthrough=True)
             if step is None:
                 test.fail('E34', 'unreachable retry condition')
             value = self.value(step, condition, 1)
-            if self.trace is not None and not paths:
-                self.trace.test(self, st, step, value.ref)
+            if self.trace is not None:
+                self.trace.test(self, st, len(paths), step, value.ref)
             again, stop = self.labels()
             self.terminate(Branch(test, value.ref, again, stop))
             for truth, label in ((False, stop), (True, again)):

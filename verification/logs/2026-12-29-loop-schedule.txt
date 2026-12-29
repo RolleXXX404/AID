@@ -1,0 +1,3 @@
+PASS groups (1, 2, 4, 8, 16): 17 UNSAT, 5 mutated boundaries SAT, 10299 bytes, median 125.608 ms, p95 714.897 ms
+PASS 56 loop IR variants, 7336 executions of static and dynamic u64 ranges, 8 bad increments rejected
+exit 0

@@ -63,7 +63,7 @@ pub fn render(module: &Module<'_>, fuse_guards: bool) -> String {
     if module.options.loops == LoopPolicy::Expand && module.options.loop_at.is_empty() {
         ir
     } else {
-        loops::metadata(ir)
+        loops::metadata(ir, module.options.simd)
     }
 }
 
@@ -612,8 +612,11 @@ impl<'s> Writer<'_, 's> {
                     staged,
                     ..
                 } => {
-                    if !staged && Self::retain_variable(self.policy(stmt), attempts.len()) {
-                        self.retry_loop(&mut state, attempts, failure)?;
+                    if !staged
+                        && let Some(factor) =
+                            self.policy(stmt).group(attempts.len(), loops::Form::Retry)
+                    {
+                        self.retry_loop(&mut state, attempts, failure, factor)?;
                         continue;
                     }
                     self.labels += 1;

@@ -1,0 +1,38 @@
+48 functions, 3072 interpreter rows, source=3a100c08dfc0115456491fe615771df6968a8c4a61c4b77387c49e1f418d568e
+PASS neon O2 expand, executions=2, raw=690765 bytes
+PASS neon O2 auto, executions=2, raw=162892 bytes
+PASS neon O2 keep, executions=2, raw=51601 bytes
+PASS neon O2 2, executions=2, raw=103630 bytes
+PASS neon O2 4, executions=2, raw=153616 bytes
+PASS neon O2 8, executions=2, raw=239142 bytes
+PASS neon O2 16, executions=2, raw=377285 bytes
+PASS rvv O2 expand, executions=3, raw=690765 bytes
+PASS rvv O2 auto, executions=3, raw=128677 bytes
+PASS rvv O2 keep, executions=3, raw=51601 bytes
+PASS rvv O2 2, executions=3, raw=103630 bytes
+PASS rvv O2 4, executions=3, raw=153616 bytes
+PASS rvv O2 8, executions=3, raw=239142 bytes
+PASS rvv O2 16, executions=3, raw=377285 bytes
+PASS sse2 O2 expand, executions=1, raw=690765 bytes
+PASS sse2 O2 auto, executions=1, raw=128677 bytes
+PASS sse2 O2 keep, executions=1, raw=51601 bytes
+PASS sse2 O2 2, executions=1, raw=103630 bytes
+PASS sse2 O2 4, executions=1, raw=153616 bytes
+PASS sse2 O2 8, executions=1, raw=239142 bytes
+PASS sse2 O2 16, executions=1, raw=377285 bytes
+PASS avx2 O2 expand, executions=1, raw=690765 bytes
+PASS avx2 O2 auto, executions=1, raw=128677 bytes
+PASS avx2 O2 keep, executions=1, raw=51601 bytes
+PASS avx2 O2 2, executions=1, raw=103630 bytes
+PASS avx2 O2 4, executions=1, raw=153616 bytes
+PASS avx2 O2 8, executions=1, raw=239142 bytes
+PASS avx2 O2 16, executions=1, raw=377285 bytes
+PASS simd128 O2 expand, executions=1, raw=690765 bytes
+PASS simd128 O2 auto, executions=1, raw=128677 bytes
+PASS simd128 O2 keep, executions=1, raw=51601 bytes
+PASS simd128 O2 2, executions=1, raw=103630 bytes
+PASS simd128 O2 4, executions=1, raw=153616 bytes
+PASS simd128 O2 8, executions=1, raw=239142 bytes
+PASS simd128 O2 16, executions=1, raw=377285 bytes
+PASS 172032 machine results match interpreter
+exit 0

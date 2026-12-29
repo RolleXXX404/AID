@@ -31,6 +31,57 @@ impl FromStr for LoopPolicy {
     }
 }
 
+impl LoopPolicy {
+    pub(super) fn group(self, n: usize, form: Form) -> Option<usize> {
+        let k = match self {
+            Self::Expand => return None,
+            Self::Auto => {
+                if n <= if matches!(form, Form::Fixed | Form::Vector) {
+                    16
+                } else {
+                    4
+                } {
+                    return None;
+                }
+                let mut factor = match form {
+                    Form::Dynamic(true) | Form::Vector => 1,
+                    Form::Dynamic(false) => 8,
+                    Form::Fixed | Form::Retry => 16,
+                };
+                while factor > 1 {
+                    let tail = match form {
+                        Form::Dynamic(_) => 1,
+                        _ => n % factor,
+                    };
+                    if factor + tail <= n / 3 {
+                        break;
+                    }
+                    factor /= 2;
+                }
+                return Some(factor);
+            }
+            Self::Keep => 1,
+            Self::Unroll2 => 2,
+            Self::Unroll4 => 4,
+            Self::Unroll8 => 8,
+            Self::Unroll16 => 16,
+        };
+        (n >= 2 * k).then_some(k)
+    }
+}
+
+pub(super) enum Form {
+    Fixed,
+    Vector,
+    Dynamic(bool),
+    Retry,
+}
+
+enum End<'a> {
+    Fixed(u64),
+    Dynamic(&'a str),
+}
+
 const EDGE: &str = ", !llvm.loop !AID";
 
 pub(crate) fn unmatched(program: &Program<'_>, options: &CodegenOptions) -> Option<(usize, usize)> {
@@ -66,11 +117,12 @@ pub(crate) fn unmatched(program: &Program<'_>, options: &CodegenOptions) -> Opti
     missing.into_keys().next()
 }
 
-pub(super) fn metadata(ir: String) -> String {
+pub(super) fn metadata(ir: String, simd: bool) -> String {
     if !ir.contains(EDGE) {
         return ir;
     }
-    let mut ids = 0;
+    let first = if simd { 1 } else { 2 };
+    let mut ids = first - 1;
     let mut out = String::with_capacity(ir.len());
     for line in ir.lines() {
         if let Some(prefix) = line.strip_suffix(EDGE) {
@@ -82,8 +134,12 @@ pub(super) fn metadata(ir: String) -> String {
         }
     }
     out.push_str("\n!0 = !{!\"llvm.loop.unroll.disable\"}\n");
-    for id in 1..=ids {
-        out.push_str(&format!("!{id} = distinct !{{!{id}, !0}}\n"));
+    if !simd {
+        out.push_str("!1 = !{!\"llvm.loop.vectorize.enable\", i1 false}\n");
+    }
+    let options = if simd { "!0" } else { "!0, !1" };
+    for id in first..=ids {
+        out.push_str(&format!("!{id} = distinct !{{!{id}, {options}}}\n"));
     }
     out
 }
@@ -166,14 +222,6 @@ impl<'s> Writer<'_, 's> {
             .unwrap_or(options.loops)
     }
 
-    pub(super) fn retain_variable(mode: LoopPolicy, n: usize) -> bool {
-        match mode {
-            LoopPolicy::Expand => false,
-            LoopPolicy::Auto => n > 4,
-            _ => n > 1,
-        }
-    }
-
     pub(super) fn factor(
         &self,
         mode: LoopPolicy,
@@ -191,20 +239,15 @@ impl<'s> Writer<'_, 's> {
             let Stmt::If(_, first, _) = &body[2].kind else {
                 return None;
             };
-            return (Self::retain_variable(mode, n) && continues(first)).then_some(1);
+            let vector = self.module.options.simd && self.protected_calls.is_none();
+            return mode
+                .group(n, Form::Dynamic(vector))
+                .filter(|_| continues(first));
         }
-        let factor = match mode {
-            LoopPolicy::Expand => return None,
-            LoopPolicy::Auto => {
-                return (n > if self.module.options.simd { 16 } else { 8 }).then_some(1);
-            }
-            LoopPolicy::Keep => 1,
-            LoopPolicy::Unroll2 => 2,
-            LoopPolicy::Unroll4 => 4,
-            LoopPolicy::Unroll8 => 8,
-            LoopPolicy::Unroll16 => 16,
-        };
-        (n >= 2 * factor).then_some(factor)
+        let vector = self.module.options.simd
+            && self.module.target != crate::Target::Aarch64
+            && self.protected_calls.is_none();
+        mode.group(n, if vector { Form::Vector } else { Form::Fixed })
     }
 
     fn label(&mut self) -> usize {
@@ -221,7 +264,7 @@ impl<'s> Writer<'_, 's> {
         state: &mut State<'s>,
         header: usize,
         latch: usize,
-        start: u64,
+        start: &str,
     ) -> Frame<'s> {
         let from = if self.current == 0 {
             "entry".into()
@@ -311,13 +354,76 @@ impl<'s> Writer<'_, 's> {
         } else {
             (None, body)
         };
-        let main = iterations.len() / factor * factor;
+        let start = site.start.to_string();
+        if let Some(stop) = limit {
+            let mut first = start;
+            let mut offset = 0;
+            if factor > 1 {
+                // Clamp before subtraction. An empty range can start above n.
+                let middle = if site.start == 0 {
+                    self.fresh(format!("and i64 {stop}, -{factor}"))
+                } else {
+                    let short = self.fresh(format!("icmp ult i64 {stop}, {first}"));
+                    let top = self.fresh(format!("select i1 {short}, i64 {first}, i64 {stop}"));
+                    let span = self.fresh(format!("sub i64 {top}, {first}"));
+                    let tail = self.fresh(format!("and i64 {span}, {}", factor - 1));
+                    self.fresh(format!("sub i64 {top}, {tail}"))
+                };
+                live = self.chunk(
+                    live,
+                    site,
+                    &iterations[..factor],
+                    &first,
+                    End::Dynamic(&middle),
+                )?;
+                first = middle;
+                offset = factor;
+            }
+            // Reuse a distinct verified copy for the remaining scalar steps.
+            let cleanup = Induction {
+                start: site.start + offset as u64,
+                ..site
+            };
+            live = self.chunk(
+                live,
+                cleanup,
+                &iterations[offset..offset + 1],
+                &first,
+                End::Dynamic(&stop),
+            )?;
+        } else {
+            let main = iterations.len() / factor * factor;
+            live = self.chunk(
+                live,
+                site,
+                &iterations[..factor],
+                &start,
+                End::Fixed(site.start + main as u64),
+            )?;
+            if main < iterations.len() {
+                live = self.block(live, &iterations[main..])?;
+            }
+        }
+        for key in state.mutable.keys() {
+            state.scalars.insert(key, live.scalars[key].clone());
+        }
+        Some(())
+    }
+
+    fn chunk(
+        &mut self,
+        mut live: State<'s>,
+        site: Induction<'s>,
+        steps: &[Statement<'s>],
+        start: &str,
+        stop: End<'_>,
+    ) -> Option<State<'s>> {
         let header = self.label();
         let first = site.dynamic.then(|| self.label());
         let latch = self.label();
         let exit = self.label();
-        let frame = self.open_loop(&mut live, header, latch, site.start);
-        if let (Some(bound), Some(id)) = (limit, first) {
+        let frame = self.open_loop(&mut live, header, latch, start);
+        if let (End::Dynamic(bound), Some(id)) = (&stop, first) {
             self.lines.push(format!(
                 "  %lb{header}.more = icmp ult i64 %lb{header}.i, {bound}"
             ));
@@ -326,7 +432,7 @@ impl<'s> Writer<'_, 's> {
             ));
             self.mark(id);
         }
-        for (lane, step) in iterations.iter().take(factor).enumerate() {
+        for (lane, step) in steps.iter().enumerate() {
             let block = if site.dynamic {
                 let Stmt::If(_, yes, _) = &step.kind else {
                     unreachable!()
@@ -350,14 +456,45 @@ impl<'s> Writer<'_, 's> {
         }
         self.close_loop(&mut live, frame, site.dynamic);
         self.jump(latch);
-        let bound = (!site.dynamic).then_some((site.start + main as u64, exit));
-        self.backedge(header, latch, factor, bound);
+        self.backedge(
+            header,
+            latch,
+            steps.len(),
+            match stop {
+                End::Fixed(end) => Some((end, exit)),
+                End::Dynamic(_) => None,
+            },
+        );
         self.mark(exit);
-        if main < iterations.len() {
-            live = self.block(live, &iterations[main..])?;
-        }
-        for key in state.mutable.keys() {
-            state.scalars.insert(key, live.scalars[key].clone());
+        Some(live)
+    }
+
+    fn attempts(
+        &mut self,
+        state: &mut State<'s>,
+        steps: &[Attempt<'s>],
+        last: usize,
+        done: usize,
+        incoming: &mut Vec<(usize, State<'s>)>,
+    ) -> Option<()> {
+        for (i, step) in steps.iter().enumerate() {
+            let after = self.block(state.clone(), &step.body)?;
+            let condition = self.value(&after, step.condition);
+            for key in state.mutable.keys() {
+                state.scalars.insert(key, after.scalars[key].clone());
+            }
+            incoming.push((self.current, state.clone()));
+            let target = if i + 1 == steps.len() {
+                last
+            } else {
+                self.label()
+            };
+            self.lines.push(format!(
+                "  br i1 {condition}, label %b{target}, label %b{done}"
+            ));
+            if target != last {
+                self.mark(target);
+            }
         }
         Some(())
     }
@@ -367,22 +504,42 @@ impl<'s> Writer<'_, 's> {
         state: &mut State<'s>,
         attempts: &[Attempt<'s>],
         failure: &[Statement<'s>],
+        factor: usize,
     ) -> Option<()> {
+        let main = attempts.len() / factor * factor;
         let (header, latch, fail, exit) = (self.label(), self.label(), self.label(), self.label());
-        let frame = self.open_loop(state, header, latch, 0);
-        let after = self.block(state.clone(), &attempts[0].body)?;
-        let condition = self.value(&after, attempts[0].condition);
-        self.lines.push(format!(
-            "  br i1 {condition}, label %b{latch}, label %b{exit}"
-        ));
-        for key in state.mutable.keys() {
-            state.scalars.insert(key, after.scalars[key].clone());
-        }
+        let mut incoming = Vec::new();
+        let entry = state.clone();
+        let frame = self.open_loop(state, header, latch, "0");
+        self.attempts(state, &attempts[..factor], latch, exit, &mut incoming)?;
         self.close_loop(state, frame, false);
-        self.backedge(header, latch, 1, Some((attempts.len() as u64, fail)));
+        let tail = if main < attempts.len() {
+            self.label()
+        } else {
+            fail
+        };
+        self.backedge(header, latch, factor, Some((main as u64, tail)));
+        if tail != fail {
+            self.mark(tail);
+            self.attempts(state, &attempts[main..], fail, exit, &mut incoming)?;
+        }
         self.mark(fail);
         self.block(state.clone(), failure);
         self.mark(exit);
+        for (i, (&key, &width)) in entry.mutable.iter().enumerate() {
+            let phi = format!("%lb{header}.m{i}");
+            let initial = &entry.scalars[key];
+            let terms: Vec<_> = incoming
+                .iter()
+                .map(|(label, end)| (*label, end.scalars[key].as_str()))
+                .collect();
+            let result = if terms.iter().all(|(_, v)| v == initial || v == &phi) {
+                initial.clone()
+            } else {
+                self.phi(width, &terms)
+            };
+            state.scalars.insert(key, result);
+        }
         Some(())
     }
 }

@@ -11,6 +11,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, replace
 import re
 from types import MappingProxyType
+from typing import NamedTuple
 
 from aidopt import fuse_guards
 from flow import Branch, Checked, Compute, Graph, Jump, Ref
@@ -84,7 +85,7 @@ def policy(mode):
     return mode
 
 
-def decision(site, kind, mode, simd, live):
+def decision(site, kind, mode, simd, target, live):
     size = site.stop - site.start
     if size < 2:
         return 0, 'zero-or-one'
@@ -95,25 +96,41 @@ def decision(site, kind, mode, simd, live):
     if mode == 'expand':
         return 0, 'explicit'
     if mode == 'auto':
-        limit = (16 if simd else 8) if kind == 'fixed' else 4
-        return (0, 'short') if size <= limit else (1, 'large')
-    if mode == 'keep' or kind != 'fixed':
+        if size <= (16 if kind == 'fixed' else 4):
+            return 0, 'short'
+        # A long group followed by independent loop vectorization can
+        # consume the entire trip count on wider or scalable targets.
+        if simd and (kind == 'dynamic' or (kind == 'fixed' and target != 'aarch64')):
+            return 1, 'vectorizer'
+        # Bound local duplication. A grouped dynamic loop needs a single
+        # cleanup body, whereas fixed ranges and polls peel the exact tail.
+        for factor in (8, 4, 2) if kind == 'dynamic' else (16, 8, 4, 2):
+            tail = 1 if kind == 'dynamic' else size % factor
+            if 3 * (factor + tail) <= size:
+                return factor, 'bounded-group'
+        return 1, 'single'
+    if mode == 'keep':
         return 1, 'keep'
     factor = int(mode)
     return (factor, 'partial') if size >= 2 * factor else (0, 'short')
 
 
-def metadata(ir):
+def metadata(ir, simd):
     """Use one distinct loop ID per backedge, in final declaration order."""
     if BACKEDGE not in ir:
         return ir
     lines = ir.splitlines()
     tags = ['!0 = !{!"llvm.loop.unroll.disable"}']
+    if not simd:
+        # A stock x86 target can otherwise version the loop on a runtime
+        # pointer-distance check, even when the SIMD profile was not selected.
+        tags.append('!1 = !{!"llvm.loop.vectorize.enable", i1 false}')
+    options = '!0' if simd else '!0, !1'
     for i, line in enumerate(lines):
         if line.endswith(BACKEDGE):
             n = len(tags)
             lines[i] = line.removesuffix(BACKEDGE) + f', !llvm.loop !{n}'
-            tags.append(f'!{n} = distinct !{{!{n}, !0}}')
+            tags.append(f'!{n} = distinct !{{!{n}, {options}}}')
     return '\n'.join([*lines, '', *tags, ''])
 
 
@@ -132,7 +149,8 @@ class Layout:
     graph: Graph
     before: Mapping[int, Point]
     after: Mapping[int, Point]
-    tests: Mapping[int, tuple[Point, Ref]]
+    attempts: Mapping[tuple[int, int], Point]
+    tests: Mapping[tuple[int, int], tuple[Point, Ref]]
     failures: Mapping[int, tuple[Point, str]]
     literals: Mapping[int, tuple[Ref, str]]
     stores: Mapping[int, str]
@@ -149,6 +167,7 @@ class Trace:
         self.watch = {}
         self.before = {}
         self.after = {}
+        self.attempts = {}
         self.tests = {}
         self.failures = {}
         self.literals = {}
@@ -180,10 +199,10 @@ class Trace:
                     0 <= count <= 256 and len(steps) == max(count, 1), 'range and proof copies disagree'
                 )
                 if count:
-                    # Dynamic loops only need the first checked body. For
-                    # fixed ranges the largest group is 16 and its tail <16.
+                    # Dynamic loops need one additional body for cleanup.
+                    # Static ranges read at most 16 steps plus a tail <16.
                     for j, part in enumerate(steps):
-                        if (j > 0 and site.dynamic) or (16 <= j < count - 15):
+                        if j >= 17 and (site.dynamic or j < count - 15):
                             continue
                         if site.dynamic:
                             self.watch[id(part)] = body[0].args[0].s
@@ -201,8 +220,13 @@ class Trace:
         if id(st) in self.watch:
             self.after[id(st)] = self.mark(c, env)
 
-    def test(self, c, st, env, ref):
-        self.tests[id(st)] = (self.mark(c, env), ref)
+    def attempt(self, c, st, i, env):
+        if i < 16 or i >= st.loop.stop - 15:
+            self.attempts[id(st), i] = self.mark(c, env)
+
+    def test(self, c, st, i, env, ref):
+        if (id(st), i) in self.attempts:
+            self.tests[id(st), i] = (self.mark(c, env), ref)
 
     def failure(self, c, st, env, join):
         self.failures[id(st)] = (self.mark(c, env), join)
@@ -241,6 +265,7 @@ class Trace:
             graph,
             MappingProxyType(before),
             MappingProxyType(after),
+            MappingProxyType({key: positions[id(m)] for key, m in self.attempts.items()}),
             lock(self.tests),
             lock(self.failures),
             MappingProxyType(self.literals.copy()),
@@ -273,6 +298,15 @@ class Counter:
             yield f'  {self.name} = add i64 %l{self.header}.i, {self.lane}'
         if self.used32:
             yield f'  {self.name}.word = trunc i64 {self.name} to i32'
+
+
+class Frame(NamedTuple):
+    first: int
+    predecessor: str
+    refs: Mapping[str, Ref]
+    initial: dict[str, str]
+    pending: dict[tuple[str, int], Ref]
+    start: int | str
 
 
 class LoopEmitter(Emitter):
@@ -386,7 +420,9 @@ class LoopEmitter(Emitter):
             if site.stop > site.start:
                 live &= trace.after[id(scopes[0])].names is not None
         effective = self.overrides.get((st.t.line, st.t.col), self.mode)
-        factor, reason = decision(site, kind, effective, self.simd, live)
+        factor, reason = decision(
+            site, kind, effective, self.simd and not self.protected, self.target, live
+        )
         count = site.stop - site.start
         if self.report is not None:
             self.report.append(
@@ -401,7 +437,8 @@ class LoopEmitter(Emitter):
                     strategy='expanded' if not factor else 'kept' if factor == 1 else 'partial',
                     reason=reason,
                     factor=factor or None,
-                    tail=count % factor if factor else 0,
+                    tail=None if site.dynamic and factor > 1 else count % factor if factor else 0,
+                    cleanup=site.dynamic and factor > 1,
                 )
             )
         if not factor:
@@ -410,7 +447,7 @@ class LoopEmitter(Emitter):
                 self.label(trace.failures[id(st)][1])
             return False
         if kind == 'retry':
-            self.retry(st, entry, finish)
+            self.retry(st, entry, finish, factor)
         else:
             head = trace.before[id(steps[0])]
             self.emit(entry.position + 1, head.position)
@@ -433,7 +470,7 @@ class LoopEmitter(Emitter):
         self.lines += [''] * (1 + len(initial))
         for i, ref in enumerate(head.names.values()):
             self.values[ref.key] = f'%l{header}.m{i}'
-        return first, pre, head.names, initial, saved, start
+        return Frame(first, pre, head.names, initial, saved, start)
 
     def close(self, frame, after, header, latch, *, dynamic=False):
         first, pre, refs, initial, saved, start = frame
@@ -459,68 +496,130 @@ class LoopEmitter(Emitter):
             self.values[ref.key] = value
 
     def counted(self, name, site, head, scopes, factor, finish):
-        trace = self.trace
-        bound = head.limit
-        if site.dynamic:
-            stop = self.ref(bound)
-            if bound.width == 32:
-                stop = self.fresh(f'zext i32 {stop} to i64')
-        count = site.stop - site.start
-        main = count - count % factor
+        start = site.start
+        count = site.stop - start
+        if not site.dynamic:
+            main = count - count % factor
+            outgoing = self.chunk(name, head, scopes[:factor], start, start, start + main, False)
+            if main < count:
+                tail = self.trace.before[id(scopes[main])]
+                self.bind(tail, outgoing)
+                self.emit(tail.position + 1, finish.position)
+            else:
+                self.bind(finish, outgoing)
+            return
+        stop = self.ref(head.limit)
+        if head.limit.width == 32:
+            stop = self.fresh(f'zext i32 {stop} to i64')
+        copy_base = start
+        if factor > 1:
+            # Compute the maximal complete prefix without n-start wrapping
+            # when the dynamic bound is less than the first index.
+            if start:
+                short = self.fresh(f'icmp ult i64 {stop}, {start}')
+                top = self.fresh(f'select i1 {short}, i64 {start}, i64 {stop}')
+                distance = self.fresh(f'sub i64 {top}, {start}')
+                leftover = self.fresh(f'and i64 {distance}, {factor - 1}')
+                end = self.fresh(f'sub i64 {top}, {leftover}')
+            else:
+                end = self.fresh(f'and i64 {stop}, -{factor}')
+            outgoing = self.chunk(name, head, scopes[:factor], start, copy_base, end, True)
+            head = self.trace.before[id(scopes[factor])]
+            self.bind(head, outgoing)
+            copy_base += factor
+            scopes = scopes[factor:]
+            start = end
+        # A separate checked copy for the final 0..K-1 scalar iterations.
+        self.bind(finish, self.chunk(name, head, scopes[:1], start, copy_base, stop, True))
+
+    def chunk(self, name, head, scopes, start, copy_base, stop, dynamic):
         header = self.new_label()
-        body = self.new_label() if site.dynamic else None
+        body = self.new_label() if dynamic else None
         latch, exit_ = self.new_label(), self.new_label()
-        frame = self.open(head, header, site.start)
-        if site.dynamic:
+        frame = self.open(head, header, start)
+        if dynamic:
             self.ins(f'%l{header}.more = icmp ult i64 %l{header}.i, {stop}')
             self.branch(f'%l{header}.more', body, exit_)
             self.mark(body)
-        for lane, scope in enumerate(scopes[:factor]):
-            before = trace.before[id(scope)]
-            after = trace.after[id(scope)]
-            counter = Counter(header, lane, site.start)
+        for lane, scope in enumerate(scopes):
+            before = self.trace.before[id(scope)]
+            if dynamic and lane:
+                # The original DAG merged the skipped alternative here.
+                # This lane executes only inside a complete group.
+                previous = self.trace.after[id(scopes[lane - 1])]
+                self.bind(before, {n: self.ref(previous.names[n]) for n in head.names})
+            after = self.trace.after[id(scope)]
+            counter = Counter(header, lane, copy_base)
             self.indices[name] = counter
             pos = len(self.lines)
             self.emit(before.position + 1, after.position)
             self.lines[pos:pos] = counter.definitions()
             del self.indices[name]
-        outgoing = self.close(frame, after, header, latch, dynamic=site.dynamic)
+        outgoing = self.close(frame, after, header, latch, dynamic=dynamic)
         self.jump(latch)
         self.mark(latch)
-        self.ins(f'%l{header}.next = add i64 %l{header}.i, {factor}')
-        if site.dynamic:
+        self.ins(f'%l{header}.next = add i64 %l{header}.i, {len(scopes)}')
+        if dynamic:
             self.ins(f'br label %{header}' + BACKEDGE)
         else:
-            self.ins(f'%l{header}.more = icmp ult i64 %l{header}.next, {site.start + main}')
+            self.ins(f'%l{header}.more = icmp ult i64 %l{header}.next, {stop}')
             self.ins(f'br i1 %l{header}.more, label %{header}, label %{exit_}' + BACKEDGE)
         self.mark(exit_)
-        if main < count:
-            # Peel the exact last copies, with their original constant indices.
-            tail = trace.before[id(scopes[main])]
-            self.bind(tail, outgoing)
-            self.emit(tail.position + 1, finish.position)
-        else:
-            self.bind(finish, outgoing)
+        return outgoing
 
-    def retry(self, st, entry, finish):
-        tested, condition = self.trace.tests[id(st)]
+    def retry(self, st, entry, finish, factor):
         failed, join = self.trace.failures[id(st)]
+        count = st.loop.stop
+        main = count - count % factor
         header, latch, failure, done = [self.new_label() for _ in range(4)]
+        incoming = []
         frame = self.open(entry, header, 0)
-        self.emit(entry.position + 1, tested.position)
-        self.branch(self.ref(condition), latch, done)
+
+        def group(start, end, last, values=None):
+            for i in range(start, end):
+                begin = self.trace.attempts[id(st), i]
+                tested, cond = self.trace.tests[id(st), i]
+                if values is not None:
+                    self.bind(begin, values)
+                self.emit(begin.position + 1, tested.position)
+                values = {n: self.ref(tested.names[n]) for n in entry.names}
+                incoming.append((self.current, values))
+                target = last if i + 1 == end else self.new_label()
+                self.branch(self.ref(cond), target, done)
+                if i + 1 < end:
+                    self.mark(target)
+            return tested, values
+
+        tested, _ = group(0, factor, latch)
         outgoing = self.close(frame, tested, header, latch)
         self.mark(latch)
-        self.ins(f'%l{header}.next = add i64 %l{header}.i, 1')
-        self.ins(f'%l{header}.more = icmp ult i64 %l{header}.next, {st.loop.stop}')
-        self.ins(f'br i1 %l{header}.more, label %{header}, label %{failure}' + BACKEDGE)
+        self.ins(f'%l{header}.next = add i64 %l{header}.i, {factor}')
+        self.ins(f'%l{header}.more = icmp ult i64 %l{header}.next, {main}')
+        tail = self.new_label() if main < count else failure
+        self.ins(f'br i1 %l{header}.more, label %{header}, label %{tail}' + BACKEDGE)
+        if main < count:
+            self.mark(tail)
+            _, outgoing = group(main, count, failure, outgoing)
         self.mark(failure)
-        initial = self.pending.copy()
+        pending = self.pending.copy()
         self.bind(failed, outgoing)
         self.emit(failed.position + 1, self.trace.entries[join])
-        self.pending = initial
+        self.pending = pending
         self.mark(done)
-        self.bind(finish, outgoing)
+        # The false edge from each when has its own post-body values.
+        # An unchanged carrier must still refer to the entry definition.
+        result = {}
+        for i, (name, ref) in enumerate(entry.names.items()):
+            old = frame.initial[name]
+            choices = [(label, vals[name]) for label, vals in incoming]
+            if all(v in (old, f'%l{header}.m{i}') for _, v in choices):
+                result[name] = old
+            elif all(v == choices[0][1] for _, v in choices):
+                result[name] = choices[0][1]
+            else:
+                terms = ', '.join(f'[ {v}, %{label} ]' for label, v in choices)
+                result[name] = self.fresh(f'phi i{ref.width} {terms}')
+        self.bind(finish, result)
 
     def function(self, graph):
         self.header(graph)
@@ -573,6 +672,7 @@ def report(module, mode, decisions, counts, required):
     from collections import Counter
 
     planned = Counter(row['symbol'] for row in decisions if row['factor'])
+    planned.update(row['symbol'] for row in decisions if row['cleanup'])
     raw, optimized = counts['raw'], counts['target']
     require(set(raw) == {proc.symbol for proc in module.procs.values()}, 'unexpected loop audit symbols')
     require(all(planned[k] == raw[k] for k in raw), 'loop schedule and LLVM backedges disagree')

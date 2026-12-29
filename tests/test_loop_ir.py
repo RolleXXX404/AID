@@ -93,6 +93,65 @@ class LoopLowering(unittest.TestCase):
         self.assertIn('!llvm.loop', ref.llvm_ir(loops='keep'))
         self.assertEqual(ref.llvm_ir(loops='16'), ref.ir)
 
+    def test_x86_uses_no_runtime_disambiguation_in_update31(self):
+        module = compile_source(UPDATE, 'x86_64', loops='keep')
+        for simd in (None, 'sse2', 'avx2'):
+            raw = module.llvm_ir(simd=bool(simd))
+            self.assertEqual('llvm.loop.vectorize.enable' in raw, simd is None)
+            for level in (2, 3):
+                products = emit_bundle(raw, 'x86_64', level, simd=simd)
+                self.assertNotIn(b'ptrtoint', products['ir'])
+                self.assertNotIn(b'diff.check', products['ir'])
+                self.assertEqual(b' x i32>' in products['ir'], simd is not None)
+
+    def test_auto_leaves_room_for_wide_vectorizers_and_checks_actual_edges(self):
+        src = 'proc sum64(' + ARRAYS.split('proc sum64(', 1)[1].split('// Nested', 1)[0]
+        for target, profile in (('x86_64', 'avx2'), ('wasm32', 'simd128')):
+            with self.subTest(target=target):
+                _, report = generate_loop(src, 'auto', target=target, simd=profile, require_loop=['sum64'])
+                [choice] = report['loops']['decisions']
+                self.assertEqual((choice['factor'], choice['reason']), (1, 'vectorizer'))
+                # This explicit 16-way group can be consumed by LLVM's vectorizer.
+                # The gate must follow actual LLVM output even on a different patch release.
+                _, info = generate_loop(src, '16', target=target, simd=profile)
+                self.assertEqual(info['loops']['backedges']['raw']['sum64'], 1)
+                if not info['loops']['backedges']['target']['sum64']:
+                    with self.assertRaisesRegex(ValueError, 'raw 1, target 0'):
+                        generate_loop(src, '16', target=target, simd=profile, require_loop=['sum64'])
+
+    def test_auto_budgets_body_copies_and_never_uses_an_extra_iteration(self):
+        from loopir import decision
+        from syntax import LoopSite
+
+        for n in range(257):
+            for kind in ('fixed', 'dynamic', 'retry'):
+                for simd in (False, True):
+                    grouped, reason = decision(
+                        LoopSite(0, n, kind == 'dynamic', None), kind, 'auto', simd, 'aarch64', True
+                    )
+                    self.assertIn(grouped, (0, 1, 2, 4, 8, 16))
+                    if n <= (16 if kind == 'fixed' else 4):
+                        self.assertEqual(grouped, 0)
+                    else:
+                        self.assertGreater(grouped, 0)
+                    if grouped > 1:
+                        self.assertEqual(reason, 'bounded-group')
+                        self.assertLessEqual(3 * (grouped + (1 if kind == 'dynamic' else n % grouped)), n)
+
+    def test_staged_field_keeps_its_old_value_on_nested_retry_and_early_finish(self):
+        text = """proc report(q:slot<u32,1>,s:signal<u32>,seed:u32)->u32
+            uses[publish(q) on 0,acquire(s)]
+            ensures[published(q),q[0]==seed,reads(s)>=1,reads(s)<=11]{
+            let mut t=seed;
+            stage q[0]=t;
+            do limit 11 {t=acquire(s);if t==2{publish q->0;}} when t==1 exhausted publish q->0;
+            publish q->0;}"""
+        files, _ = generate_loop(text, '4', level=0)
+        raw = files['raw.ll'].decode()
+        self.assertEqual(raw.count('load atomic'), 7)
+        self.assertEqual(raw.count('store i32 %p2, ptr'), 9)
+        self.assertEqual(raw.count('store atomic'), 9)
+
     def test_decisions_per_keyword_and_selector_errors(self):
         selected = Selection.parse('keep', ['2:5=expand', '3:5=4'])
         m = compile_source(MIXED, loops=selected)
@@ -190,10 +249,13 @@ class LoopLowering(unittest.TestCase):
     def test_retry_normal_exhausted_and_early_publication(self):
         files, report = generate_loop(PROTOCOL, '4', level=2, require_loop=['sample256', 'poll_count'])
         raw = files['raw.ll'].decode()
-        self.assertEqual(body(raw, 'sample256').count('load atomic'), 1)
+        single = compile_source(PROTOCOL, loops='keep').ir
+        self.assertEqual(body(single, 'sample256').count('load atomic'), 1)
+        self.assertEqual(body(single, 'route').count('load atomic'), 2)
+        self.assertEqual(body(raw, 'sample256').count('load atomic'), 4)
         self.assertIn('icmp ult i64 %lb1.next, 256', body(raw, 'sample256'))
         self.assertEqual(body(raw, 'poll_count').count('load atomic'), 1)
-        self.assertEqual(body(raw, 'route').count('load atomic'), 2)
+        self.assertEqual(body(raw, 'route').count('load atomic'), 6)
         self.assertEqual(body(raw, 'snapshot').count('store i32 %p1, ptr'), 8)
         self.assertNotIn('store i32 %lb', body(raw, 'snapshot'))
         self.assertEqual(body(raw, 'inspect').count('load volatile i32'), 4)
@@ -202,6 +264,30 @@ class LoopLowering(unittest.TestCase):
         for key in ('@before', '@observed', '@reads', 'alloca'):
             self.assertNotIn(key, raw)
         self.assertNotIn(b'@observed', files['target.ll'])
+
+    def test_dynamic_groups_and_scalar_cleanup(self):
+        module = compile_source(ARRAYS, loops='4')
+        for factor in (2, 4, 8, 16):
+            prefix = body(module.llvm_ir(loops=str(factor)), 'prefix64')
+            self.assertEqual(prefix.count('load i32'), factor + 1)
+            self.assertEqual(prefix.count('!llvm.loop !'), 2)
+            self.assertIn('select i1', prefix)
+            self.assertNotIn('trunc i64', prefix)
+        _, info = generate_loop(ARRAYS, '4')
+        self.assertEqual(info['loops']['backedges']['raw']['prefix64'], 2)
+        row = next(r for r in info['loops']['decisions'] if r['symbol'] == 'prefix64')
+        self.assertTrue(row['cleanup'])
+        self.assertIsNone(row['tail'])
+
+    def test_retry_group_keeps_normal_and_exhausted_versions(self):
+        text = SAMPLE.replace('limit 4', 'limit 11').replace('exhausted return 7;', 'exhausted return x;')
+        raw = compile_source(text, loops='4').ir
+        self.assertEqual(raw.count('load atomic'), 7)
+        self.assertEqual(raw.count('icmp ugt i32'), 7)
+        self.assertIn('icmp ult i64 %lb1.next, 8', raw)
+        merge = next(line for line in raw.splitlines() if ' = phi i32 ' in line and line.count('[') == 7)
+        self.assertEqual(merge.count('%b'), 7)
+        emit_bundle(raw, 'aarch64', 0)
 
     def test_protected_capture_and_retry_facts(self):
         module = compile_source(SAMPLE, loops='keep')
@@ -248,6 +334,15 @@ class LoopLowering(unittest.TestCase):
             m.llvm_ir(loops='4')
         with self.assertRaisesRegex(ValueError, 'changed'):
             generate(m, MIXED.encode(), 2, True)
+        changed = compile_source(MIXED, loops='keep')
+        p = changed.procs['work']
+        original = p.body[0]
+        wrong = replace(original, loop=replace(original.loop, start=1, stop=5))
+        changed.procs['work'] = replace(p, body=(wrong, *p.body[1:]))
+        with self.assertRaisesRegex(InvalidGraph, 'changed'):
+            _ = changed.ir
+        with self.assertRaisesRegex(ValueError, 'changed'):
+            generate(changed, MIXED.encode(), 2, True)
 
     def test_prefix_fusion_and_namespace_positions(self):
         for fuse in (False, True):

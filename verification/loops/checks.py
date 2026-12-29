@@ -117,7 +117,8 @@ def prove_unchanged(m, bare, text, stripped, profile, mode, rust):
     require('!llvm.loop' in raw and 'alloca' not in raw, 'missing loop or unexpected stack storage')
     if m.target != 'wasm32':
         section = raw.split('@sample256(', 1)[1].split('}', 1)[0]
-        require(section.count('load atomic i32') == 1, 'repeated or lost retry observation')
+        copies = int(mode) if mode.isdecimal() else (16 if mode == 'auto' else 1)
+        require(section.count('load atomic i32') == copies, 'repeated or lost retry observation')
         section = raw.split('@poll_count(', 1)[1].split('}', 1)[0]
         require(section.count('load atomic i64') == 1, 'bound must be captured once')
     return raw, other

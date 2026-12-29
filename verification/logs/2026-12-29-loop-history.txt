@@ -1,0 +1,16 @@
+model {'try_offer': 16}
+PASS AArch64 keep O1-O3 ['try_offer']
+PASS AArch64 2 O1-O3 ['try_offer']
+PASS AArch64 4 O1-O3 ['try_offer']
+PASS AArch64 8 O1-O3 ['try_offer']
+PASS AArch64 16 O1-O3 ['try_offer']
+PASS AArch64 auto O1-O3 ['try_offer']
+model {'sample256': 1793, 'poll_count': 38, 'route': 55, 'nested_poll': 118}
+PASS AArch64 keep O1-O3 ['sample256', 'poll_count', 'route', 'nested_poll']
+PASS AArch64 2 O1-O3 ['sample256', 'poll_count', 'route', 'nested_poll']
+PASS AArch64 4 O1-O3 ['sample256', 'poll_count', 'route', 'nested_poll']
+PASS AArch64 8 O1-O3 ['sample256', 'poll_count', 'route', 'nested_poll']
+PASS AArch64 16 O1-O3 ['sample256', 'poll_count', 'route', 'nested_poll']
+PASS AArch64 auto O1-O3 ['sample256', 'poll_count', 'route', 'nested_poll']
+PASS 90 symbols, 22 distinct listings, 9848 trace comparisons, 5 negative controls
+exit 0

@@ -275,5 +275,5 @@ def emit_with_proofs(procs: dict[str, Procedure], graphs: dict[str, Graph], targ
     ir='\n\n'.join(sorted(decls) + body) + '\n'
     if loops!='expand':
         from loopir import metadata
-        ir=metadata(ir)
+        ir=metadata(ir,simd)
     return ir, proofs

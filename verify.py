@@ -90,6 +90,10 @@ def main(args):
         step('verification/wasm.py', *frontend)
         step('-m', 'verification.vector.checks', *frontend,
              *(['--cross'] if args.cross else []), timeout=600)
+        step('-m', 'verification.loops.schedule', *frontend, timeout=300)
+        step('-m', 'verification.loops.history', *frontend, timeout=300)
+        step('-m', 'verification.loops.checks', *frontend,
+             *(['--cross'] if args.cross else []), timeout=600)
         step('verification/objects.py')
         step('verification/doccheck.py')
         if args.cross:

@@ -43,10 +43,16 @@ fi
 cargo build --offline --locked --release --bin aidc-rs
 cargo test --offline --locked --test frontend loop
 PYTHONPATH=tests python3 -B -m unittest test_loop_ir
+python3 -B -m verification.loops.schedule --rust
+python3 -B -m verification.loops.history --rust
 python3 -B -m verification.loops.checks --rust --cross --matrix
+python3 -B -m verification.loops.sweep
+python3 -B -m verification.vector.baseline --loops
 ```
 
 Для [данных](../verification/loops/arrays.aid) и [протоколов](../verification/loops/protocol.aid) используются эталонные скалярные вычисления на C, проверки курсоров и соседних слов. В Wasm дополнительно проверяется край линейной памяти. Тайминги эмулятора не используются для оценки производительности.
+
+`schedule` проверяет арифметику и порядок индексов вплоть до верхнего края `u64`. `history` анализирует символы из настоящего объекта AArch64 и отвергает непокрытые инструкции. Оба стенда и малая матрица входят в обычный `verify.py`. Дополнительный `sweep` выполняет все семь режимов на сгенерированных программах с несколькими изменяемыми переменными и ранними выходами. Для `baseline --loops` нужна локальная история Git с `3c68d58`. Сверяются все примеры той ревизии со штатными флагами и явными профилями SIMD на O0–O3.
 
 ## Векторные вычисления
 
