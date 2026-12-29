@@ -523,9 +523,9 @@ impl<'s> Writer<'_, 's> {
                     ..
                 } => {
                     if let Some(site) = index
-                        && let Some(factor) = self.factor(self.policy(stmt), *site, body)
+                        && let Some(plan) = self.loop_plan(self.policy(stmt), *site, body)
                     {
-                        self.counted(&mut state, *site, body, factor)?;
+                        self.counted(&mut state, *site, body, plan)?;
                         continue;
                     }
                     if !discard {

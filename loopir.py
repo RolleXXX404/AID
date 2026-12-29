@@ -21,6 +21,7 @@ from syntax import LoopSite, Node, Procedure
 
 POLICIES = ('expand', 'auto', 'keep', '2', '4', '8', '16')
 BACKEDGE = ', !llvm.loop !AID'
+VECTOR_EDGE = BACKEDGE + '.vector'
 
 
 @dataclass(frozen=True, slots=True)
@@ -85,7 +86,53 @@ def policy(mode):
     return mode
 
 
-def decision(site, kind, mode, simd, target, live):
+def short_mask(proc, index, step, count):
+    """Cost hint for short Wasm reductions. No change to operations or bounds."""
+    if count not in (8, 12, 16):
+        return False
+    body = step.args[1]
+    if not 1 <= len(body) <= 2:
+        return False
+    params = {name.s: ty for name, ty in proc.params}
+    updates, offsets = set(), set()
+    view = None
+    for inst in body:
+        if inst.op != 'assign':
+            return False
+        dest, expr = inst.args
+        if dest.s in updates or expr.op not in ('|', '&', '^'):
+            return False
+        updates.add(dest.s)
+        old, item = expr.args
+        if old.op != 'name' or old.t.s != dest.s:
+            return False
+        # A second indexed operand is a different cost case for SLP.
+        if item.op == '^':
+            item, scalar = item.args
+            ty = params.get(scalar.t.s)
+            if scalar.op != 'name' or ty is None or ty.kind != 'int':
+                return False
+        ty = params.get(item.t.s)
+        if item.op != 'index' or ty is None or ty.kind != 'view' or ty.width != 32:
+            return False
+        if view is not None and view != item.t.s:
+            return False
+        view = item.t.s
+        sub, = item.args
+        offset = 0
+        if sub.op == '+':
+            sub, amount = sub.args
+            if amount.op != 'lit' or amount.loop is not None:
+                return False
+            offset = amount.args[0]
+        if sub.op != 'lit' or sub.loop != index:
+            return False
+        offsets.add(offset)
+    # One eight-word pass alone did not amortize horizontal reduction.
+    return offsets == ({0, 8} if count == 8 else {0})
+
+
+def decision(site, kind, mode, simd, target, live, *, mask=False):
     size = site.stop - site.start
     if size < 2:
         return 0, 'zero-or-one'
@@ -96,6 +143,8 @@ def decision(site, kind, mode, simd, target, live):
     if mode == 'expand':
         return 0, 'explicit'
     if mode == 'auto':
+        if mask and kind == 'fixed' and simd and target == 'wasm32':
+            return 1, 'vector-reduction'
         if size <= (16 if kind == 'fixed' else 4):
             return 0, 'short'
         # A long group followed by independent loop vectorization can
@@ -121,16 +170,27 @@ def metadata(ir, simd):
         return ir
     lines = ir.splitlines()
     tags = ['!0 = !{!"llvm.loop.unroll.disable"}']
-    if not simd:
+    if VECTOR_EDGE in ir:
+        require(simd, 'expected SIMD for a vector follow-up')
+        # Disable scalar unrolling. Only the result of a successful
+        # vectorization gets the request to unroll the remaining groups.
+        tags.extend([
+            '!1 = !{!"llvm.loop.unroll.full"}',
+            '!2 = !{!"llvm.loop.isvectorized", i32 1}',
+            '!3 = !{!"llvm.loop.vectorize.followup_vectorized", !1, !2}',
+        ])
+    elif not simd:
         # A stock x86 target can otherwise version the loop on a runtime
         # pointer-distance check, even when the SIMD profile was not selected.
         tags.append('!1 = !{!"llvm.loop.vectorize.enable", i1 false}')
     options = '!0' if simd else '!0, !1'
     for i, line in enumerate(lines):
-        if line.endswith(BACKEDGE):
+        edge = VECTOR_EDGE if line.endswith(VECTOR_EDGE) else BACKEDGE
+        if line.endswith(edge):
             n = len(tags)
-            lines[i] = line.removesuffix(BACKEDGE) + f', !llvm.loop !{n}'
-            tags.append(f'!{n} = distinct !{{!{n}, {options}}}')
+            lines[i] = line.removesuffix(edge) + f', !llvm.loop !{n}'
+            props = '!0, !3' if edge == VECTOR_EDGE else options
+            tags.append(f'!{n} = distinct !{{!{n}, {props}}}')
     return '\n'.join([*lines, '', *tags, ''])
 
 
@@ -420,10 +480,15 @@ class LoopEmitter(Emitter):
             if site.stop > site.start:
                 live &= trace.after[id(scopes[0])].names is not None
         effective = self.overrides.get((st.t.line, st.t.col), self.mode)
-        factor, reason = decision(
-            site, kind, effective, self.simd and not self.protected, self.target, live
-        )
         count = site.stop - site.start
+        mask = (
+            effective == 'auto' and kind == 'fixed' and self.target == 'wasm32'
+            and self.simd and not self.protected and count >= 8
+            and short_mask(self.proc, index.s, scopes[0], count)
+        )
+        factor, reason = decision(
+            site, kind, effective, self.simd and not self.protected, self.target, live, mask=mask
+        )
         if self.report is not None:
             self.report.append(
                 dict(
@@ -451,7 +516,7 @@ class LoopEmitter(Emitter):
         else:
             head = trace.before[id(steps[0])]
             self.emit(entry.position + 1, head.position)
-            self.counted(index.s, site, head, scopes, factor, finish)
+            self.counted(index.s, site, head, scopes, factor, finish, mask)
         return True
 
     def open(self, head, header, start):
@@ -495,12 +560,13 @@ class LoopEmitter(Emitter):
             require(type(ref.key) is str, 'expected SSA binding on loop exit')
             self.values[ref.key] = value
 
-    def counted(self, name, site, head, scopes, factor, finish):
+    def counted(self, name, site, head, scopes, factor, finish, mask):
         start = site.start
         count = site.stop - start
         if not site.dynamic:
             main = count - count % factor
-            outgoing = self.chunk(name, head, scopes[:factor], start, start, start + main, False)
+            edge = VECTOR_EDGE if mask else BACKEDGE
+            outgoing = self.chunk(name, head, scopes[:factor], start, start, start + main, False, edge)
             if main < count:
                 tail = self.trace.before[id(scopes[main])]
                 self.bind(tail, outgoing)
@@ -532,7 +598,7 @@ class LoopEmitter(Emitter):
         # A separate checked copy for the final 0..K-1 scalar iterations.
         self.bind(finish, self.chunk(name, head, scopes[:1], start, copy_base, stop, True))
 
-    def chunk(self, name, head, scopes, start, copy_base, stop, dynamic):
+    def chunk(self, name, head, scopes, start, copy_base, stop, dynamic, edge=BACKEDGE):
         header = self.new_label()
         body = self.new_label() if dynamic else None
         latch, exit_ = self.new_label(), self.new_label()
@@ -563,7 +629,7 @@ class LoopEmitter(Emitter):
             self.ins(f'br label %{header}' + BACKEDGE)
         else:
             self.ins(f'%l{header}.more = icmp ult i64 %l{header}.next, {stop}')
-            self.ins(f'br i1 %l{header}.more, label %{header}, label %{exit_}' + BACKEDGE)
+            self.ins(f'br i1 %l{header}.more, label %{header}, label %{exit_}' + edge)
         self.mark(exit_)
         return outgoing
 

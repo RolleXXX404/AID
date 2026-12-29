@@ -1,0 +1,11 @@
+block O3 SIMD128 vector instructions expand=20 auto=20 keep=10 2=0 4=0 8=12 16=20
+color O3 SIMD128 vector instructions expand=0 auto=17 keep=10 2=28 4=29 8=0 16=0
+color-halves O3 SIMD128 vector instructions expand=0 auto=21 keep=18 2=33 4=0 8=0 16=0
+color-and-or O3 SIMD128 vector instructions expand=0 auto=20 keep=15 2=33 4=32 8=0 16=0
+PASS 4 straight-line linked Wasm bodies, exact masks UNSAT and 4 OR to XOR controls SAT
+block ns/call expand=18.675 auto=18.656 keep=19.445 2=26.854 4=24.823 8=18.775 16=18.656
+color ns/call expand=27.392 auto=24.376 keep=25.340 2=32.758 4=29.597 8=28.408 16=27.455
+color-halves ns/call expand=27.339 auto=24.275 keep=25.059 2=30.038 4=28.599 8=27.444 16=27.265
+color-and-or ns/call expand=28.156 auto=25.529 keep=26.334 2=33.441 4=30.132 8=28.978 16=27.753
+PASS 8192 inputs for each of 28 modules, exact masks and read-only views
+exit 0

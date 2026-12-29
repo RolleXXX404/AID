@@ -1,6 +1,9 @@
 //! Emit cyclic IR from a fully checked, bounded AST. Proofs retain all copies.
 use super::{Attempt, Induction, State, Statement, Stmt, Writer};
-use crate::{CodegenOptions, ast::Program};
+use crate::{
+    CodegenOptions,
+    ast::{Expr, Kind, Program},
+};
 use std::str::FromStr;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
@@ -78,11 +81,23 @@ pub(super) enum Form {
 }
 
 enum End<'a> {
-    Fixed(u64),
+    Fixed(u64, &'static str),
     Dynamic(&'a str),
 }
 
 const EDGE: &str = ", !llvm.loop !AID";
+const VECTOR_EDGE: &str = ", !llvm.loop !AID.vector";
+
+pub(super) struct Plan {
+    factor: usize,
+    edge: &'static str,
+}
+
+impl Plan {
+    fn regular(factor: usize) -> Self {
+        Self { factor, edge: EDGE }
+    }
+}
 
 pub(crate) fn unmatched(program: &Program<'_>, options: &CodegenOptions) -> Option<(usize, usize)> {
     if options.loop_at.is_empty() {
@@ -121,11 +136,22 @@ pub(super) fn metadata(ir: String, simd: bool) -> String {
     if !ir.contains(EDGE) {
         return ir;
     }
-    let first = if simd { 1 } else { 2 };
+    let follow = ir.contains(VECTOR_EDGE);
+    assert!(!follow || simd);
+    let first = if follow {
+        4
+    } else if simd {
+        1
+    } else {
+        2
+    };
     let mut ids = first - 1;
     let mut out = String::with_capacity(ir.len());
     for line in ir.lines() {
-        if let Some(prefix) = line.strip_suffix(EDGE) {
+        if let Some(prefix) = line
+            .strip_suffix(VECTOR_EDGE)
+            .or_else(|| line.strip_suffix(EDGE))
+        {
             ids += 1;
             out.push_str(&format!("{prefix}, !llvm.loop !{ids}\n"));
         } else {
@@ -134,12 +160,24 @@ pub(super) fn metadata(ir: String, simd: bool) -> String {
         }
     }
     out.push_str("\n!0 = !{!\"llvm.loop.unroll.disable\"}\n");
-    if !simd {
+    if follow {
+        out.push_str("!1 = !{!\"llvm.loop.unroll.full\"}\n");
+        out.push_str("!2 = !{!\"llvm.loop.isvectorized\", i32 1}\n");
+        out.push_str("!3 = !{!\"llvm.loop.vectorize.followup_vectorized\", !1, !2}\n");
+    } else if !simd {
         out.push_str("!1 = !{!\"llvm.loop.vectorize.enable\", i1 false}\n");
     }
     let options = if simd { "!0" } else { "!0, !1" };
-    for id in first..=ids {
-        out.push_str(&format!("!{id} = distinct !{{!{id}, {options}}}\n"));
+    let edges = ir
+        .lines()
+        .filter(|l| l.ends_with(EDGE) || l.ends_with(VECTOR_EDGE));
+    for (id, line) in (first..=ids).zip(edges) {
+        let attrs = if line.ends_with(VECTOR_EDGE) {
+            "!0, !3"
+        } else {
+            options
+        };
+        out.push_str(&format!("!{id} = distinct !{{!{id}, {attrs}}}\n"));
     }
     out
 }
@@ -222,12 +260,86 @@ impl<'s> Writer<'_, 's> {
             .unwrap_or(options.loops)
     }
 
-    pub(super) fn factor(
+    // This is a scheduling hint only. The original verified assignments,
+    // memory operations, induction and trip count use the ordinary lowering.
+    fn mask_step(&self, site: Induction<'s>, iterations: &[Statement<'s>]) -> Option<()> {
+        let Stmt::Scope { body, .. } = &iterations.first()?.kind else {
+            return None;
+        };
+        if !(1..=2).contains(&body.len()) {
+            return None;
+        }
+        let expr = &self.module.program.exprs;
+        let parameter = |s: &str| {
+            self.proc
+                .params
+                .iter()
+                .find(|(t, _)| t.text == s)
+                .map(|p| p.1)
+        };
+        let mut dest = None;
+        let mut view = None;
+        let mut offsets = std::collections::BTreeSet::new();
+        for stmt in body {
+            let Stmt::Assign(id, value) = stmt.kind else {
+                return None;
+            };
+            let Expr::Binary(x, y) = expr[value].kind else {
+                return None;
+            };
+            if dest.replace(id.text) == Some(id.text)
+                || !matches!(expr[value].at.text, "|" | "&" | "^")
+                || !matches!(expr[x].kind, Expr::Name)
+                || expr[x].at.text != id.text
+            {
+                return None;
+            }
+            let item = match expr[y].kind {
+                Expr::Binary(a, b)
+                    if expr[y].at.text == "^"
+                        && matches!(expr[b].kind, Expr::Name)
+                        && parameter(expr[b].at.text)?.kind == Kind::Int =>
+                {
+                    a
+                }
+                _ => y,
+            };
+            let Expr::Index(sub) = expr[item].kind else {
+                return None;
+            };
+            let name = expr[item].at.text;
+            let ty = parameter(name)?;
+            if ty.kind != Kind::View || ty.width != 32 || view.is_some_and(|v| v != name) {
+                return None;
+            }
+            view = Some(name);
+            let (index, offset) = match expr[sub].kind {
+                Expr::Binary(i, k) if expr[sub].at.text == "+" && expr[k].induction.is_none() => {
+                    let Expr::Literal(n) = expr[k].kind else {
+                        return None;
+                    };
+                    (i, n)
+                }
+                _ => (sub, 0),
+            };
+            if !matches!(expr[index].kind, Expr::Literal(_))
+                || expr[index].induction != Some(site.index.text)
+            {
+                return None;
+            }
+            offsets.insert(offset);
+        }
+        // Eight steps only pay off when folding the two halves of a row.
+        let expected: &[u64] = if iterations.len() == 8 { &[0, 8] } else { &[0] };
+        offsets.iter().eq(expected).then_some(())
+    }
+
+    pub(super) fn loop_plan(
         &self,
         mode: LoopPolicy,
         site: Induction<'s>,
         body: &[Statement<'s>],
-    ) -> Option<usize> {
+    ) -> Option<Plan> {
         if mode == LoopPolicy::Expand || site.expandable_only {
             return None;
         }
@@ -242,12 +354,25 @@ impl<'s> Writer<'_, 's> {
             let vector = self.module.options.simd && self.protected_calls.is_none();
             return mode
                 .group(n, Form::Dynamic(vector))
-                .filter(|_| continues(first));
+                .filter(|_| continues(first))
+                .map(Plan::regular);
         }
         let vector = self.module.options.simd
             && self.module.target != crate::Target::Aarch64
             && self.protected_calls.is_none();
+        if vector
+            && self.module.target == crate::Target::Wasm32
+            && mode == LoopPolicy::Auto
+            && matches!(n, 8 | 12 | 16)
+            && self.mask_step(site, body).is_some()
+        {
+            return Some(Plan {
+                factor: 1,
+                edge: VECTOR_EDGE,
+            });
+        }
         mode.group(n, if vector { Form::Vector } else { Form::Fixed })
+            .map(Plan::regular)
     }
 
     fn label(&mut self) -> usize {
@@ -316,17 +441,23 @@ impl<'s> Writer<'_, 's> {
         }
     }
 
-    fn backedge(&mut self, header: usize, latch: usize, step: usize, stop: Option<(u64, usize)>) {
+    fn backedge(
+        &mut self,
+        header: usize,
+        latch: usize,
+        step: usize,
+        stop: Option<(u64, usize, &str)>,
+    ) {
         self.mark(latch);
         self.lines.push(format!(
             "  %lb{header}.next = add i64 %lb{header}.i, {step}"
         ));
-        if let Some((end, exit)) = stop {
+        if let Some((end, exit, edge)) = stop {
             self.lines.push(format!(
                 "  %lb{header}.more = icmp ult i64 %lb{header}.next, {end}"
             ));
             self.lines.push(format!(
-                "  br i1 %lb{header}.more, label %b{header}, label %b{exit}{EDGE}"
+                "  br i1 %lb{header}.more, label %b{header}, label %b{exit}{edge}"
             ));
         } else {
             self.lines.push(format!("  br label %b{header}{EDGE}"));
@@ -338,8 +469,9 @@ impl<'s> Writer<'_, 's> {
         state: &mut State<'s>,
         site: Induction<'s>,
         body: &[Statement<'s>],
-        factor: usize,
+        plan: Plan,
     ) -> Option<()> {
+        let factor = plan.factor;
         let mut live = state.clone();
         let (limit, iterations) = if site.dynamic {
             let Stmt::Let { name, value, .. } = body[0].kind else {
@@ -398,7 +530,7 @@ impl<'s> Writer<'_, 's> {
                 site,
                 &iterations[..factor],
                 &start,
-                End::Fixed(site.start + main as u64),
+                End::Fixed(site.start + main as u64, plan.edge),
             )?;
             if main < iterations.len() {
                 live = self.block(live, &iterations[main..])?;
@@ -461,7 +593,7 @@ impl<'s> Writer<'_, 's> {
             latch,
             steps.len(),
             match stop {
-                End::Fixed(end) => Some((end, exit)),
+                End::Fixed(end, edge) => Some((end, exit, edge)),
                 End::Dynamic(_) => None,
             },
         );
@@ -518,7 +650,7 @@ impl<'s> Writer<'_, 's> {
         } else {
             fail
         };
-        self.backedge(header, latch, factor, Some((main as u64, tail)));
+        self.backedge(header, latch, factor, Some((main as u64, tail, EDGE)));
         if tail != fail {
             self.mark(tail);
             self.attempts(state, &attempts[main..], fail, exit, &mut incoming)?;
