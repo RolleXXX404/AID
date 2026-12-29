@@ -11,7 +11,9 @@ from unittest.mock import MagicMock, patch
 import aidc
 from check import compile_source
 from diagnostics import diagnostic
+from solver_bridge import BOUNDED_CONTEXT
 from syntax import AidError
+from test_iterations import shared_selections
 
 SIX = (
     'proc sample(x:u32)->u32 uses[] ensures [\n'
@@ -48,6 +50,7 @@ class Case:
     proof: dict
     reply: str
     library: str = ''
+    strategy: str = '(check-sat)'
 
     @property
     def column(self):
@@ -55,6 +58,14 @@ class Case:
 
 
 def cases():
+    yield Case(
+        shared_selections(),
+        1,
+        '<=',
+        dict(procedure='f', phase='ensures', query=1, claim=1, condition=1),
+        'unknown',
+        strategy=BOUNDED_CONTEXT,
+    )
     yield Case(
         SIX,
         7,
@@ -108,7 +119,7 @@ def check_location(case, data, reason=None):
         case.column + len(case.operator),
     ):
         raise AssertionError(data)
-    expected = dict(case.proof, status='unknown', strategy='(check-sat)', timeout_ms=5000)
+    expected = dict(case.proof, status='unknown', strategy=case.strategy, timeout_ms=5000)
     if reason is not None:
         expected['reason_unknown'] = reason
     if data['proof'] != expected:
@@ -171,7 +182,7 @@ class UnknownTests(unittest.TestCase):
                 self.assertEqual(calls.count(b'(get-info :reason-unknown)'), 1)
 
     def test_missing_reason_never_moves_the_location_or_creates_a_witness(self):
-        case = next(cases())
+        case = next(c for c in cases() if c.source == SIX)
         for reply in (b'', b'(:reason-unknown "")', b'(error "not supported")'):
             with patch('solver_bridge.C.CDLL', return_value=adapter(case, reply)):
                 with self.assertRaises(AidError) as failed:
@@ -185,7 +196,7 @@ class UnknownTests(unittest.TestCase):
     def test_batch_continues_after_unknown_without_producing_an_object(self):
         from incremental import batch
 
-        case = next(cases())
+        case = next(c for c in cases() if c.source == SIX)
         lines = [
             json.dumps(text).encode() for text in (case.source, 'proc g(x:u32)->u32 uses[]{return x+1;}')
         ]

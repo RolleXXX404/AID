@@ -69,6 +69,30 @@ def decode_model(program, names, model):
 PRODUCT_CHECK = (
     '(check-sat-using (then simplify propagate-values solve-eqs (using-params smt :phase_selection 0)))'
 )
+BOUNDED_CONTEXT = '(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))'
+_SYMBOL = re.compile(r'[A-Za-z0-9_]+')
+
+
+def large_context(program):
+    """Estimate repeated visits to selections without expanding the shared DAG.
+
+    The encoder writes each definition on one line after its dependencies.
+    This is only a tactic hint. All obligations, including definedness, stay
+    in the solver input, and no search result is inferred from this count.
+    """
+    weights = {}
+    for line in program.splitlines():
+        if not line.startswith('(define-fun '):
+            continue
+        name, _, body = line.removeprefix('(define-fun ').partition(' ')
+        weight = 0
+        for symbol in _SYMBOL.findall(body):
+            weight += 1 if symbol == 'ite' else weights.get(symbol, 0)
+            if weight > 1024:
+                return True
+        if weight:
+            weights[name] = weight
+    return False
 
 
 def check_command(program):
@@ -78,6 +102,8 @@ def check_command(program):
     # Contextual simplification propagates the selected branch into nested
     # scalar phis before bit-blasting word-sized sums. Keep QF_BV and timeout.
     if '; aid: scalar joins\n' in program or '; aid: event order\n' in program:
+        if large_context(program):
+            return BOUNDED_CONTEXT
         return '(check-sat-using (then ctx-simplify solve-eqs qfbv))'
     if '; aid: symbolic product\n' in program:
         return PRODUCT_CHECK

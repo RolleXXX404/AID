@@ -5,10 +5,11 @@ from pathlib import Path
 import unittest
 
 from abi import describe
-from check import compile_source
+from check import compile_source, compile_with_proofs
 from flow import Graph, ScalarPhi, Ref
 from flowcheck import InvalidGraph, verify_graph
 from model import run
+import solver_bridge
 from syntax import AidError
 
 EXAMPLES = Path(__file__).resolve().parents[1] / 'examples/systems'
@@ -21,7 +22,16 @@ DYNAMIC = (
 CAPTURE = 'proc f(s:signal<u32>)->u32 uses[acquire(s)]{let mut x:u32=0; for i in 0..acquire(s) limit 4 {x += 1;} else return 9; return x;}'
 
 
+def shared_selections(count=12):
+    return (
+        f'proc f(x:u32)->u32 uses[] ensures [result<={count}]'
+        f'{{let mut n:u32=0; for i in 0..{count} {{if (x & 1)==0 {{n+=1;}}}}return n;}}'
+    )
+
+
 def loop_cases():
+    yield shared_selections(), 'OK'
+    yield shared_selections().replace('<=12', '<=11'), 'E72'
     # Literal, named and unrolled indices must select the current version of
     # the cell. Even a statically small index with effects still executes.
     for width in (32, 64):
@@ -121,6 +131,30 @@ def loop_cases():
 
 
 class IterationTests(unittest.TestCase):
+    def test_bounded_context_keeps_the_claim_and_counterexample(self):
+        source = shared_selections()
+        module, (proof,) = compile_with_proofs(source)
+        self.assertIn(solver_bridge.BOUNDED_CONTEXT, proof.query)
+        self.assertIn('(set-option :timeout 5000)', proof.query)
+        self.assertEqual(proof.query.count('(assert (not claim0))'), 1)
+        self.assertEqual(module.ir, compile_source(source.replace('ensures [result<=12]', '')).ir)
+        with self.assertRaises(AidError) as failed:
+            compile_source(source.replace('<=12', '<=11'))
+        self.assertEqual(failed.exception.code, 'E72')
+        witness = failed.exception.counterexample
+        self.assertEqual(witness['cause'], 'false')
+        self.assertEqual(run(module, 'f', [int(witness['inputs']['x'])])['result'], 12)
+
+    def test_context_weight_counts_repeated_use_only_for_contextual_queries(self):
+        term = '(define-fun a0 () Bool (ite true false true))\n'
+        for i in range(10):
+            term += f'(define-fun a{i + 1} () Bool (or a{i} a{i}))\n'
+        for marker in ('; aid: scalar joins\n', '; aid: event order\n'):
+            self.assertEqual(solver_bridge.check_command(marker + term), solver_bridge.check_command(marker))
+            over = term + '(define-fun a11 () Bool (and a0 a10))\n'
+            self.assertEqual(solver_bridge.check_command(marker + over), solver_bridge.BOUNDED_CONTEXT)
+            self.assertEqual(solver_bridge.check_command(over), '(check-sat)')
+
     def test_controls(self):
         for i, (src, status) in enumerate(loop_cases()):
             with self.subTest(case=i):

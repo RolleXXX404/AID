@@ -74,12 +74,48 @@ fn invoke(tool: &str, args: &[&str], input: &str) -> io::Result<String> {
 // about the value of a product or any of its operands is introduced.
 pub(crate) const PRODUCT_CHECK: &str = "(check-sat-using (then simplify propagate-values solve-eqs (using-params smt :phase_selection 0)))";
 
+const BOUNDED_CONTEXT: &str =
+    "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))";
+
+// Each line defines one term over earlier names. Count the occurrences of
+// ite that a context-sensitive traversal might visit after inlining. Never
+// build the expanded tree. Only a preprocessing strategy depends on this.
+fn large_context(program: &str) -> bool {
+    let mut weights = BTreeMap::new();
+    for line in program.lines() {
+        let Some((name, body)) = line
+            .strip_prefix("(define-fun ")
+            .and_then(|s| s.split_once(' '))
+        else {
+            continue;
+        };
+        let mut weight = 0u32;
+        for symbol in body.split(|c: char| !c.is_ascii_alphanumeric() && c != '_') {
+            if symbol == "ite" {
+                weight += 1;
+            } else if let Some(count) = weights.get(symbol) {
+                weight += *count;
+            }
+            if weight > 1024 {
+                return true;
+            }
+        }
+        if weight != 0 {
+            weights.insert(name, weight);
+        }
+    }
+    false
+}
+
 pub(crate) fn check_command(program: &str) -> &'static str {
     #[cfg(feature = "research-prefix")]
     if program.contains("; aid: external prefix experiment\n") {
         return "(check-sat-using qfbv)";
     }
     if program.contains("; aid: scalar joins\n") || program.contains("; aid: event order\n") {
+        if large_context(program) {
+            return BOUNDED_CONTEXT;
+        }
         "(check-sat-using (then ctx-simplify solve-eqs qfbv))"
     } else if program.contains("; aid: symbolic product\n") {
         PRODUCT_CHECK
@@ -369,6 +405,25 @@ mod tests {
             );
         }
         assert_eq!(check_command(QUERY), "(check-sat)");
+    }
+
+    #[test]
+    fn contextual_cost_counts_repeated_references_without_expanding_the_term() {
+        let mut term = String::from("(define-fun a0 () Bool (ite true false true))\n");
+        for i in 0..10 {
+            term.push_str(&format!("(define-fun a{} () Bool (or a{i} a{i}))\n", i + 1));
+        }
+        let over = format!("{term}(define-fun a11 () Bool (and a0 a10))\n");
+        for marker in ["; aid: scalar joins\n", "; aid: event order\n"] {
+            assert_eq!(
+                check_command(&format!("{marker}{term}")),
+                check_command(marker)
+            );
+            let program = format!("{marker}{over}");
+            assert_eq!(check_command(&program), BOUNDED_CONTEXT);
+            assert_eq!(queries(&program, 3).matches(BOUNDED_CONTEXT).count(), 3);
+        }
+        assert_eq!(check_command(&over), "(check-sat)");
     }
 
     #[test]
