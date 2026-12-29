@@ -39,6 +39,25 @@ def replay(solver, query, count, entry):
         solver.Z3_del_context(ctx)
 
 
+def check_index_selection(solver):
+    """Compare the old selector with direct reads for arbitrary current cells."""
+    for word in (32, 64):
+        for width in (32, 64):
+            bits = f'(_ BitVec {word})'
+            lines = ['(set-logic QF_BV)', '(set-option :timeout 5000)']
+            term = f'(_ bv0 {word})'
+            for i in range(64):
+                lines.append(f'(declare-const cell{i} {bits})')
+                term = f'(ite (= k (_ bv{i} {width})) cell{i} {term})'
+                lines.append(f'(define-fun select{i} ((k (_ BitVec {width}))) {bits} {term})')
+                differences = ' '.join(
+                    f'(distinct (select{i} (_ bv{k} {width})) cell{k})' for k in range(i + 1)
+                )
+                lines.append(f'(push 1) (assert (or {differences})) (check-sat) (pop 1)')
+            replay(solver, '\n'.join(lines) + '\n', 64, False)
+    print('PASS indexed reads: 256 UNSAT checks covering 8320 index, extent and width combinations')
+
+
 def cases():
     yield from call_cases()
     yield from loop_cases()
@@ -87,6 +106,8 @@ def main():
         check_files([RUST])
         print('PASS Rust multi-file source locations and protected dependencies',flush=True)
     solver = z3_api()
+    if args.rust:
+        check_index_selection(solver)
     for path in sorted(EXAMPLES.glob('*.aid')):
         module, proofs = compile_with_proofs(path.read_text(encoding='ascii'))
         if args.rust and proofs:

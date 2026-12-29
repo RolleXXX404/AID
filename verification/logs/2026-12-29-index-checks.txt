@@ -1,0 +1,49 @@
+AID 6d6af054539a6b0d3cc8c25d36b45168fbb75885, Linux aarch64, Python 3.13.5
+$ python3 -B verification/system_contracts.py --rust
+PASS system programs: 581 cases, {'E79': 9, 'OK': 171, 'E70': 16, 'E24': 8, 'E76': 15, 'E16': 5, 'E75': 5, 'E72': 32, 'E77': 9, 'E78': 4, 'E13': 7, 'E12': 5, 'E71': 1, 'E55': 11, 'E38': 5, 'E80': 3, 'E83': 2, 'E82': 4, 'E11': 3, 'E81': 1, 'E32': 1, 'E35': 2, 'E37': 2, 'E02': 2, 'E91': 16, 'E93': 2, 'E92': 14, 'E10': 1, 'E31': 1, 'E30': 2, 'E86': 6, 'E85': 3, 'E87': 5, 'E84': 3, 'E89': 1, 'E21': 2, 'E95': 110, 'E94': 14, 'E96': 5, 'E97': 2, 'E98': 3, 'E61': 2, 'E99': 5, 'E36': 1, 'E33': 1, 'E90': 54, 'E58': 2, 'E57': 2, 'E56': 1}
+PASS debug: 581 cases, 171 identical IR, 410 identical codes and positions (48 error codes)
+PASS release: 581 cases, 171 identical IR, 410 identical codes and positions (48 error codes)
+PASS Rust multi-file source locations and protected dependencies
+PASS indexed reads: 256 UNSAT checks covering 8320 index, extent and width combinations
+PASS system proof replay accept_cqe: 7 claims, 0 call checks, 2 encodings
+PASS system proof replay make_span: 2 claims, 0 call checks, 2 encodings
+PASS system proof replay span_bytes: 2 claims, 0 call checks, 2 encodings
+PASS system proof replay successor: 1 claims, 0 call checks, 2 encodings
+PASS system proof replay next_pair: 3 claims, 2 call checks, 2 encodings
+PASS system proof replay bump_checked: 3 claims, 1 call checks, 2 encodings
+PASS system proof replay length: 2 claims, 0 call checks, 2 encodings
+PASS system proof replay append_one: 5 claims, 2 call checks, 2 encodings
+PASS system proof replay sum_prefix: 5 claims, 0 call checks, 2 encodings
+PASS system proof replay copy_words: 3 claims, 0 call checks, 2 encodings
+PASS system proof replay aidm_3_net_2_rx_5_scale: 2 claims, 0 call checks, 2 encodings
+PASS system proof replay aidm_3_net_2_rx_6_offset: 1 claims, 0 call checks, 2 encodings
+PASS system proof replay aidm_3_net_2_tx_6_offset: 1 claims, 0 call checks, 2 encodings
+PASS system proof replay ring_position: 3 claims, 0 call checks, 2 encodings
+PASS system proof replay aidm_4_ring_6_cursor_8_distance: 1 claims, 0 call checks, 2 encodings
+PASS system proof replay observe_cq: 9 claims, 0 call checks, 2 encodings
+PASS system proof replay advance: 6 claims, 0 call checks, 2 encodings
+PASS system proof replay relay_counter: 3 claims, 0 call checks, 2 encodings
+PASS system proof replay update_row: 3 claims, 0 call checks, 2 encodings
+PASS system proof replay try_offer: 6 claims, 0 call checks, 2 encodings
+PASS system proof replay attempts: 3 claims, 0 call checks, 2 encodings
+PASS system proof replay post_notify: 7 claims, 0 call checks, 2 encodings
+PASS system proof replay slot_number: 1 claims, 0 call checks, 2 encodings
+PASS system proof replay lane_or_first: 2 claims, 0 call checks, 2 encodings
+PASS system proof replay pick: 2 claims, 0 call checks, 2 encodings
+PASS system proof replay lane_index: 2 claims, 0 call checks, 2 encodings
+PASS system proof replay known_channel: 2 claims, 0 call checks, 2 encodings
+PASS system proof replay classify_word: 4 claims, 0 call checks, 2 encodings
+PASS system proof replay command: 3 claims, 0 call checks, 2 encodings
+$ python3 -B verification/research/test_prefix_parity.py
+........
+----------------------------------------------------------------------
+Ran 8 tests in 64.447s
+
+OK
+$ python3 -B verification/research/test_bounded_all.py
+......
+----------------------------------------------------------------------
+Ran 6 tests in 16.420s
+
+OK
+exit 0
