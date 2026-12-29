@@ -1,0 +1,11 @@
+PASS try_offer: 8 paired probes, 8 replayed models, extrema=[{'ready': (1, 4)}, {'ready': (4, 4)}]
+PASS io::get: 8 paired probes, 6 replayed models, extrema=[{'a': (1, 1), 'b': (0, 2)}, {'a': (1, 1), 'b': (2, 2)}, None]
+PASS sample: 16 paired probes, 14 replayed models, extrema=[{'meta': (2, 5), 'data': (1, 1)}, {'meta': (4, 4), 'data': (0, 0)}, {'meta': (2, 5), 'data': (1, 1)}]
+PASS 243 confirmation histories
+PASS full: 4 paired probes, 4 replayed models, extrema=[{}, None, {}]
+PASS deliver: 15 paired probes, 16 replayed models, extrema=[{'ready': (1, 4)}, {'ready': (0, 0)}, {'ready': (4, 4)}, {'ready': (1, 4)}]
+PASS deliver: 13 paired probes, 6 replayed models, extrema=[{'ready': (1, 1)}, {'ready': (0, 0)}, None, {'ready': (1, 1)}]
+PASS deliver: 9 paired probes, 4 replayed models, extrema=[None, {'ready': (0, 0)}, {'ready': (4, 4)}, None]
+PASS deliver: 12 paired probes, 10 replayed models, extrema=[None, {'ready': (0, 0)}, {'ready': (4, 4)}, {'ready': (1, 4)}]
+PASS Ark: 4 x 1875 histories, 8 exact traces, three E72 controls on the unchanged contract
+exit 0

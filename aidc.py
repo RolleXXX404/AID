@@ -39,12 +39,15 @@ def dump_unknown(errors, path):
 
 
 def main():
+    if len(sys.argv) > 1 and sys.argv[1] == 'outcomes':
+        from proof_reports import main as report
+        sys.exit(report(sys.argv[1:]))
     if len(sys.argv) > 1 and sys.argv[1] in ('verify','replay'):
         from semantic_verify import main as verify
         sys.exit(verify(sys.argv[1:]))
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('action', choices=('check', 'run', 'flow', 'abi', 'raw', 'ir', 'asm', 'obj',
-                                          'build', 'batch', 'specialize', 'prove', 'explain', 'verify', 'replay'))
+                                          'build', 'batch', 'specialize', 'prove', 'explain', 'verify', 'replay', 'outcomes'))
     parser.add_argument('source', type=Path, help='AID source, JSONL / - for batch, or error code for explain')
     parser.add_argument('--module',type=Path,action='append',default=[],metavar='FILE',
                         help='prepend this explicit module source in command-line order, repeatable')
