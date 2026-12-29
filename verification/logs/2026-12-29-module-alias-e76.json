@@ -1,0 +1,161 @@
+{
+  "format": "aid.mutations",
+  "version": 1,
+  "source": "module hw {pub const TRIES: u32=4; pub fn s(n:u32)->u32 requires [n<4]=n;}\nuse hw::TRIES as N; use hw::s as convert;\nproc f(x:u32)->u32 uses[] { guard x<4 else return 0; return convert(x); }\nproc poll(s:signal<u32>)->u32 uses[acquire(s)] { do {let v=acquire(s);} when v==0 limit N exhausted return 0; return 1; }",
+  "source_sha256": "436746522f6331a6f0a551a05faa38ceb1ea6e4823451d4a198f454eabdea129",
+  "procedure": "f",
+  "model": "shared input words and per-signal histories, ordered memory events, final cells and dispositions",
+  "header_sha256": "f6a5ff6b385c8a2c1140b3fe801dc5b3987644aada024a3c0ffebf009cb57825",
+  "target": "aarch64",
+  "frontends": {
+    "python": {
+      "status": "accepted",
+      "proof_bytes": 1808,
+      "queries": 3,
+      "ir_sha256": "fbd3a1709e5d91745620f0b16fdb770be102b439b337d46daf92ddd3086eef79"
+    },
+    "rust": {
+      "status": "accepted",
+      "ir_sha256": "fbd3a1709e5d91745620f0b16fdb770be102b439b337d46daf92ddd3086eef79"
+    }
+  },
+  "options": {
+    "operators": [
+      "invert"
+    ],
+    "max_mutants": 128,
+    "budget_ms": 120000,
+    "comparison_timeout_ms": 5000
+  },
+  "truncated": false,
+  "status": "complete",
+  "reason": null,
+  "timings": {
+    "measured": 1,
+    "median_ms": 319.004896,
+    "p95_ms": 319.004896
+  },
+  "counts": {
+    "static_rejected": 0,
+    "contract_rejected": 1,
+    "different": 0,
+    "equivalent": 0,
+    "UNKNOWN": 0
+  },
+  "elapsed_ns": 319363698,
+  "mutations": [
+    {
+      "id": "M0001",
+      "operator": "invert",
+      "edits": [
+        {
+          "start": {
+            "line": 3,
+            "column": 36
+          },
+          "end": {
+            "line": 3,
+            "column": 37
+          },
+          "original": "<",
+          "replacement": ">="
+        }
+      ],
+      "mutant_sha256": "e05b12c0b041772bf28833a4efbc3ac858cec6076a5406d67682e958594647cc",
+      "frontends": {
+        "python": {
+          "status": "rejected",
+          "code": "E76",
+          "line": 3,
+          "column": 62,
+          "message": "hw::s requirement 1 is false on a reachable call",
+          "counterexample": {
+            "condition": 1,
+            "cause": "false",
+            "inputs": {
+              "x": "16"
+            },
+            "arguments": {
+              "n": "16"
+            },
+            "callee": "hw::s",
+            "requirement_line": 1
+          }
+        },
+        "rust": {
+          "status": "rejected",
+          "code": "E76",
+          "line": 3,
+          "column": 62,
+          "message": "hw::s requirement 1 is false on a reachable call",
+          "counterexample": {
+            "condition": 1,
+            "cause": "false",
+            "inputs": {
+              "x": "4"
+            },
+            "callee": "hw::s",
+            "requirement_line": 1,
+            "arguments": {
+              "n": "4"
+            }
+          }
+        }
+      },
+      "classification": "contract_rejected",
+      "counterexamples": {
+        "python": {
+          "input": [
+            16
+          ],
+          "failed_call": "hw::s",
+          "arguments": {
+            "n": "16"
+          },
+          "acquire_order": [],
+          "recheck": {
+            "logic": "QF_BV",
+            "condition": 1,
+            "cause": "false",
+            "bytes": 1160,
+            "queries": 1,
+            "sha256": "1b505a1c303b804d5e740084d8b3889dccb77c812d77c76632d0b1c8fa02aeb1"
+          }
+        },
+        "rust": {
+          "input": [
+            4
+          ],
+          "failed_call": "hw::s",
+          "arguments": {
+            "n": "4"
+          },
+          "acquire_order": [],
+          "recheck": {
+            "logic": "QF_BV",
+            "condition": 1,
+            "cause": "false",
+            "bytes": 1159,
+            "queries": 1,
+            "sha256": "67f03dd0a73a607e5d168ce7191b813aaadda44cf398985eaa179a1317ad2a98"
+          }
+        }
+      },
+      "elapsed_ns": 319004896
+    }
+  ],
+  "files": [
+    {
+      "name": "hw.aid",
+      "first_line": 1,
+      "last_line": 1,
+      "sha256": "b0947a45181745717610c1fbafb27bde3814b8cff9585688f73503637f5bb919"
+    },
+    {
+      "name": "caller.aid",
+      "first_line": 2,
+      "last_line": 4,
+      "sha256": "4487bbcf0409204ccad65dc47eab1de10545c755c3efb133e1e3349de34f0f76"
+    }
+  ]
+}

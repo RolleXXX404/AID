@@ -12,7 +12,9 @@ sys.path[:0] = [str(ROOT), str(ROOT / 'tests')]
 
 from objectinfo import require
 from semantic_verify import analyze, replay
+from test_mutation_calls import callers
 from test_mutation_limits import limits
+from verification.frame_gate import command
 
 
 def record(directory, label, report, rust):
@@ -57,6 +59,79 @@ def check_limits(directory, rust):
         record(directory, 'limit-' + label, report, rust)
 
 
+def check_calls(directory, rust):
+    for label, source, proc, callee, condition in callers():
+        report = analyze(source, proc=proc, operators=['invert'], rust=rust)
+        require(
+            report['status'] == 'complete' and report['counts']['contract_rejected'] == 1,
+            f'{label}: lost E76',
+        )
+        (item,) = report['mutations']
+        for frontend, diag in item['frontends'].items():
+            data = item['counterexamples'][frontend]
+            require(
+                diag['code'] == 'E76'
+                and data['failed_call'] == callee
+                and data['recheck']['condition'] == condition
+                and int(data['arguments']['n']) >= 4
+                and data['acquire_order'] == (['a'] if label == 'signals' else []),
+                f'{frontend}: imprecise E76 for {label}',
+            )
+        record(directory, 'call-' + label, report, rust)
+
+
+def check_files(directory, rust):
+    flags = ['--rust'] if rust else []
+    with tempfile.TemporaryDirectory(prefix='aid-module-files-') as name:
+        lib = Path(name) / 'hw.aid'
+        src = Path(name) / 'caller.aid'
+        lib.write_text(
+            'module hw {pub const TRIES: u32=4; pub fn s(n:u32)->u32 requires [n<4]=n;}', encoding='ascii'
+        )
+        src.write_text(
+            'use hw::TRIES as N; use hw::s as convert;\n'
+            'proc f(x:u32)->u32 uses[] { guard x<4 else return 0; return convert(x); }\n'
+            'proc poll(s:signal<u32>)->u32 uses[acquire(s)] { do {let v=acquire(s);} '
+            'when v==0 limit N exhausted return 0; return 1; }',
+            encoding='ascii',
+        )
+        for proc, operator, count in [('f', 'invert', 1), ('poll', 'limit', 2)]:
+            path = directory / f'files-{operator}.json'
+            command(
+                'verify',
+                src,
+                '--module',
+                lib,
+                '--mutate',
+                '--proc',
+                proc,
+                '--operator',
+                operator,
+                *flags,
+                '-o',
+                path,
+            )
+            report = json.loads(path.read_text(encoding='utf-8'))
+            require(
+                report['status'] == 'complete' and len(report['mutations']) == count,
+                'incomplete file analysis',
+            )
+            require(
+                [entry['name'] for entry in report['files']] == ['hw.aid', 'caller.aid'], 'wrong file map'
+            )
+            for item in report['mutations']:
+                result = json.loads(command('replay', path, '--case', item['id'], *flags))
+                require(result['verified'], 'failed multi-file CLI replay')
+                if operator == 'limit':
+                    require(
+                        item['edits'][0]['original'] == 'N' and item['classification'] == 'different',
+                        'wrong alias span',
+                    )
+                else:
+                    require(result['counterexamples']['python']['failed_call'] == 'hw::s', 'lost origin')
+    print('PASS two-file CLI: 2 aliased limits and 1 aliased E76', flush=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--rust', action='store_true')
@@ -67,6 +142,8 @@ def main():
         if args.output:
             directory.mkdir()
         check_limits(directory, args.rust)
+        check_calls(directory, args.rust)
+        check_files(directory, args.rust)
 
 
 if __name__ == '__main__':

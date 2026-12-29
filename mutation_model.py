@@ -402,19 +402,23 @@ def confirm_violation(source, module, name, error, args):
 
     example = error.counterexample
     parsed = Parser(source)
-    proc = next(p for p in parsed.module() if p.name.s == name)
-    helpers = {k: v for k, v in module.procs.items() if v.internal}
+    procedures = parsed.module()
+    proc = next(p for p in procedures if p.name.s == name)
+    helpers = {p.name.s: p for p in procedures if p.internal}
     graph = Checker(proc, {}, module.target, helpers).function()
     Verifier(proc, module.target, helpers).verify(graph)
     ob = Obligations(proc, graph, helpers)
     if error.code == 'E76':
+        # Both front ends expose the fully qualified source name. The
+        # symbolic call refers to the linked function, even for an alias.
         found = [
             (i, call)
             for i, call in enumerate(ob.calls)
             if call[0].line == error.token.line
             and call[0].col == error.token.col
             and call[3] == example['condition']
-            and call[1].name.s == example['callee']
+            and call[2].t.line == example['requirement_line']
+            and module.source_name(call[1].name.s) == example['callee']
         ]
         if len(found) != 1 or found[0][1][4][0] != 1:
             raise Inconclusive('cannot pin the failed call unambiguously')
