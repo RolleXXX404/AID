@@ -36,6 +36,7 @@ pub struct Counterexample {
 
 #[derive(Debug)]
 pub struct InconclusiveProof {
+    pub(crate) unproved_program: String,
     pub family: Option<(String, u64)>,
     pub procedure: String,
     pub phase: &'static str,
@@ -61,6 +62,17 @@ fn family_json(family: &Option<(String, u64)>) -> String {
 }
 
 impl InconclusiveProof {
+    /// The original context through the first UNKNOWN, including any entry check.
+    /// This is deliberately separate from the verified proof snapshots.
+    pub fn diagnostic_smt2(&self) -> String {
+        let body = crate::solver::queries(&self.unproved_program, self.claim.unwrap_or(0));
+        format!(
+            "; AID UNKNOWN diagnostic only. This file authorizes no build.\n\
+             ; procedure {} phase {} query {} timeout_ms {}\n{}",
+            self.procedure, self.phase, self.query, self.timeout_ms, body
+        )
+    }
+
     fn json(&self) -> String {
         let mut out = format!(
             r#"{{"status":"unknown","procedure":{},"phase":{},"query":{},"strategy":{},"timeout_ms":{}"#,

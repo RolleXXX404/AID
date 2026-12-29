@@ -1137,9 +1137,10 @@ impl<'a, 's> Proof<'a, 's> {
         (self.obligations.len() + self.proc.ensures.len()).max(1)
     }
 
-    fn unknown(&self, index: Option<usize>, reason: Option<String>) -> Box<crate::Diagnostic> {
+    fn unknown(self, index: Option<usize>, reason: Option<String>) -> Box<crate::Diagnostic> {
         let proc = self.proc;
         let mut info = crate::InconclusiveProof {
+            unproved_program: String::new(),
             family: None,
             procedure: proc.name.text.to_owned(),
             phase: "entry",
@@ -1223,6 +1224,7 @@ impl<'a, 's> Proof<'a, 's> {
                 );
             }
         }
+        info.unproved_program = self.smt;
         err.proof = Some(Box::new(info));
         err
     }
@@ -1531,11 +1533,14 @@ pub fn verify<'s>(
         .chain(["ret".into(), "site".into(), "coverage".into()])
         .chain((0..count).map(|i| format!("d{i}")))
         .collect();
-    let result = solver::solve(&proof.smt, count, &names).map_err(|why| match why {
-        solver::Failure::Infeasible => origin.error("E75", "unsatisfiable precondition"),
-        solver::Failure::Unknown { index, reason } => proof.unknown(index, reason),
-        solver::Failure::Error(message) => origin.error("E74", message),
-    })?;
+    let result = match solver::solve(&proof.smt, count, &names) {
+        Ok(result) => result,
+        Err(solver::Failure::Infeasible) => {
+            return Err(origin.error("E75", "unsatisfiable precondition"));
+        }
+        Err(solver::Failure::Unknown { index, reason }) => return Err(proof.unknown(index, reason)),
+        Err(solver::Failure::Error(message)) => return Err(origin.error("E74", message)),
+    };
     if let Some((index, model)) = result {
         let requirement = proof.obligations.get(index);
         let number = if let Some(r) = requirement {

@@ -12,6 +12,7 @@ use aidc::{CodegenOptions, LoopPolicy, Target, check_all, compile_with_options, 
 const HELP: &str = "aidc-rs (experimental AID Language front end)
 Usage: aidc-rs <check|raw|prove> FILE [--target aarch64|riscv64|x86_64|wasm32] [-o FILE]
               [--module FILE ...] [--diagnostic-format text|json] [--no-guard-fusion]
+              [--dump-unknown NEW_FILE]
        aidc-rs explain ERROR_CODE
   check   Validate the source and print its procedure names [--keep-going]
   raw     Emit textual IR before LLVM optimization [--simd[=auto|neon|sse2|avx2|rvv|simd128]]
@@ -40,6 +41,7 @@ struct Options {
     modules: Vec<PathBuf>,
     target: Target,
     output: Option<PathBuf>,
+    dump_unknown: Option<PathBuf>,
 }
 
 fn options() -> Result<Option<Options>, String> {
@@ -73,6 +75,7 @@ fn options() -> Result<Option<Options>, String> {
     let mut input = None;
     let mut modules = Vec::new();
     let mut output = None;
+    let mut dump_unknown = None;
     let mut fuse_guards = true;
     let mut simd = None;
     let mut loops = LoopPolicy::Expand;
@@ -89,6 +92,12 @@ fn options() -> Result<Option<Options>, String> {
             }
             Some(s) if s.starts_with("--module=") => modules.push(PathBuf::from(&s[9..])),
             Some("--keep-going") if action == Action::Check => keep_going = true,
+            Some("--dump-unknown") => {
+                dump_unknown = Some(PathBuf::from(args.next().ok_or("missing diagnostic path")?));
+            }
+            Some(s) if s.starts_with("--dump-unknown=") => {
+                dump_unknown = Some(PathBuf::from(&s["--dump-unknown=".len()..]));
+            }
             Some(s) if s == "--diagnostic-format" || s.starts_with("--diagnostic-format=") => {
                 let value = s
                     .strip_prefix("--diagnostic-format=")
@@ -208,6 +217,7 @@ fn options() -> Result<Option<Options>, String> {
         modules,
         target,
         output,
+        dump_unknown,
     }))
 }
 
@@ -222,9 +232,54 @@ fn same_file(input: &Path, output: &Path) -> bool {
     input == output || matches!((input.canonicalize(),output.canonicalize()),(Ok(a),Ok(b)) if a==b)
 }
 
+fn dump_unknown(errors: &mut [aidc::Diagnostic], path: Option<&Path>) {
+    let Some(path) = path else { return };
+    for error in errors {
+        let Some(proof) = &error.proof else { continue };
+        let mut create = fs::OpenOptions::new();
+        create.write(true).create_new(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            create.mode(0o600);
+        }
+        if let Err(why) = create
+            .open(path)
+            .and_then(|mut file| file.write_all(proof.diagnostic_smt2().as_bytes()))
+        {
+            error.notes.push(aidc::Note {
+                line: error.line,
+                column: error.column,
+                end_column: error.end_column,
+                message: format!(
+                    "cannot write UNKNOWN diagnostic to {}: {why}",
+                    path.display()
+                ),
+            });
+        }
+        break;
+    }
+}
+
 fn execute(options: Options) -> Result<(), String> {
     let path = options.input.display();
     let stdin = options.input == Path::new("-");
+    if let (Some(out), Some(dump)) = (&options.output, &options.dump_unknown) {
+        let parent = |p: &Path| {
+            p.parent()
+                .filter(|d| !d.as_os_str().is_empty())
+                .unwrap_or_else(|| Path::new("."))
+                .canonicalize()
+        };
+        if same_file(out, dump)
+            || (out.file_name() == dump.file_name()
+                && matches!((parent(out), parent(dump)), (Ok(a),Ok(b)) if a == b))
+        {
+            return Err(
+                "the UNKNOWN diagnostic and compilation output must have different paths".into(),
+            );
+        }
+    }
     if let Some(out) = &options.output
         && ((!stdin && same_file(&options.input, out))
             || options.modules.iter().any(|p| same_file(p, out)))
@@ -264,7 +319,8 @@ fn execute(options: Options) -> Result<(), String> {
         }
     };
     let module = if options.keep_going {
-        check_all(&text, options.target).map_err(|errors| {
+        check_all(&text, options.target).map_err(|mut errors| {
+            dump_unknown(&mut errors, options.dump_unknown.as_deref());
             let items = errors.iter().map(diagnostics).collect::<Vec<_>>();
             if options.json_diagnostics {
                 format!("[{}]", items.join(", "))
@@ -282,7 +338,13 @@ fn execute(options: Options) -> Result<(), String> {
                 loop_at: options.loop_at,
             },
         )
-        .map_err(|e| diagnostics(&e))?
+        .map_err(|mut e| {
+            dump_unknown(
+                std::slice::from_mut(&mut *e),
+                options.dump_unknown.as_deref(),
+            );
+            diagnostics(&e)
+        })?
     };
     let result = if options.action == Action::Raw {
         if options.fuse_guards {

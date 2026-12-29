@@ -836,6 +836,9 @@ class Obligations:
         )
         error = AidError(token, 'E74', message, notes)
         error.proof = details
+        # Retain exactly the original definitions on UNKNOWN. A CLI export
+        # reconstructs only the solver command prefix, without a second solve.
+        error.unproved_program = program
         return error
 
     def check(self) -> VerifiedPostconditions:

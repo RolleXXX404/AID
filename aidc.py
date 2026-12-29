@@ -3,6 +3,7 @@
 import argparse
 from pathlib import Path
 import json
+import os
 import sys
 from abi import interface
 from check import ModuleErrors, compile_with_proofs
@@ -10,7 +11,31 @@ from aidllvm import SIMD_FEATURES, TARGETS, emit, resolve_simd
 from model import run
 from flow import render
 from diagnostics import diagnostic, HELP
-from syntax import AidError, normalize_source
+from syntax import AidError, Note, normalize_source
+
+
+def dump_unknown(errors, path):
+    """Write one failed query prefix, never a proof or a compilation output."""
+    if path is None:
+        return
+    for error in errors:
+        if error.code != 'E74' or not hasattr(error, 'unproved_program'):
+            continue
+        from postcheck import Obligations
+
+        info = error.proof
+        header = (
+            '; AID UNKNOWN diagnostic only. This file authorizes no build.\n'
+            f"; procedure {info['procedure']} phase {info['phase']} query {info['query']} "
+            f"timeout_ms {info['timeout_ms']}\n"
+        )
+        try:
+            data = header + Obligations.queries(error.unproved_program, info.get('claim', 0))
+            with open(path, 'x', encoding='ascii', opener=lambda p, flags: os.open(p, flags, 0o600)) as stream:
+                stream.write(data)
+        except OSError as exc:
+            error.notes += (Note(error.token, f'cannot write UNKNOWN diagnostic to {path}: {exc}'),)
+        return
 
 
 def main():
@@ -51,6 +76,8 @@ def main():
     parser.add_argument('--reviewed', action='store_true', help='require an exact reviewed O2 ELF build, implies --closed')
     parser.add_argument('--diagnostic-format', choices=('text', 'json'), default='text',
                         help='format for source diagnostics on stderr')
+    parser.add_argument('--dump-unknown', type=Path, metavar='NEW_FILE',
+                        help='save the first inconclusive solver query with its context, only on UNKNOWN')
     parser.add_argument('--keep-going', action='store_true',
                         help='check independent procedures after an error, one diagnostic per procedure')
     # Keep a bare --simd from consuming the source filename.
@@ -61,6 +88,8 @@ def main():
         if value == '--simd' and (i+1 == len(argv) or argv[i+1] not in simd_choices):
             argv[i] = '--simd=auto'
     args = parser.parse_args(argv)
+    if args.dump_unknown and args.action in ('batch', 'explain'):
+        parser.error('--dump-unknown requires an individual source action')
     if args.loops is not None or args.loop_at:
         from loopir import policy,Selection
         try:
@@ -134,6 +163,8 @@ def main():
         parser.error('run requires --proc NAME')
     try:
         paths=[*args.module,args.source]
+        if args.dump_unknown and args.out and args.dump_unknown.resolve() == args.out.resolve():
+            parser.error('the UNKNOWN diagnostic and compilation output must have different paths')
         if args.out and any(path.resolve() == args.out.resolve()
                          or (args.out.exists() and path.samefile(args.out)) for path in paths):
             parser.error('refusing to overwrite the input source')
@@ -211,9 +242,11 @@ def main():
         else:
             sys.stdout.buffer.write(data)
     except ModuleErrors as exc:
+        dump_unknown(exc.errors, args.dump_unknown)
         items = [diagnostic(args.source,source,e,args.diagnostic_format,sources) for e in exc.errors]
         sys.exit('['+', '.join(items)+']' if args.diagnostic_format=='json' else '\n\n'.join(items))
     except AidError as exc:
+        dump_unknown([exc], args.dump_unknown)
         sys.exit(diagnostic(args.source, source, exc, args.diagnostic_format,sources))
     except RecursionError:
         sys.exit(f'{args.source}: source nesting too deep for this prototype')

@@ -27,6 +27,7 @@ from verification.frontend import OUT, RUST
 from verification.proof import require, z3_api
 from verification.rust_frontend import Corpus, token_changes
 from test_unknown import cases as unknown_cases, check_location
+from test_unknown_export import validate_dump
 
 CONTRACTS = ROOT / 'examples/contracts'
 
@@ -341,11 +342,13 @@ def check_unknown_locations():
     with tempfile.TemporaryDirectory(prefix='aid-proof-phase-') as tmp:
         root = Path(tmp)
         main, lib, out = root / 'main.aid', root / 'lib.aid', root / 'out.ll'
+        dump = root / 'unknown.smt2'
+        prefixes = {}
         for bridge in (False, True):
             tool = root / ('python3' if bridge else 'z3')
-            for case in unknown_cases():
+            for case_number, case in enumerate(unknown_cases()):
                 main.write_text(case.source, encoding='ascii')
-                args = ['raw', main, '--diagnostic-format=json', '-o', out]
+                args = ['raw', main, '--diagnostic-format=json', '-o', out, '--dump-unknown', dump]
                 if case.library:
                     lib.write_text(case.library, encoding='ascii')
                     args += ['--module', lib]
@@ -365,9 +368,24 @@ def check_unknown_locations():
                 data = json.loads(rust(*args, expected=1, env=dict(os.environ, PATH=tmp)))
                 check_location(case, data, 'timeout' if bridge else None)
                 require(data['file'] == str(main) and not out.exists(), 'wrong file or IR on UNKNOWN')
+                program = validate_dump(dump, case, data['proof'])
+                if not bridge:
+                    prefixes[case_number] = program
+                else:
+                    require(program == prefixes[case_number], 'different UNKNOWN transcript')
+                    if not case.library:
+                        verified = rust('prove', main, '--format=smt2')
+                        require(verified.startswith(program), 'unproved export changed the solver prefix')
+                if case.proof.get('family'):
+                    saved = dump.read_bytes()
+                    other = json.loads(rust(*args, expected=1, env=dict(os.environ, PATH=tmp)))
+                    require(other['code'] == 'E74' and 'cannot write UNKNOWN' in other['notes'][-1]['message'],
+                            'missing write error or lost UNKNOWN')
+                    require(saved == dump.read_bytes() and not out.exists(), 'replaced an existing file')
+                dump.unlink()
                 count += 1
             tool.unlink()
-    print(f'PASS Rust E74: {count} precise diagnostics, no IR', flush=True)
+    print(f'PASS Rust E74: {count} precise diagnostics, exact query prefixes, no IR', flush=True)
 
 
 def check_product_witnesses():

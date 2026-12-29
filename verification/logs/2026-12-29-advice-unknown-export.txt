@@ -1,0 +1,2 @@
+PASS Rust E74: 24 precise diagnostics, exact query prefixes, no IR
+exit 0
