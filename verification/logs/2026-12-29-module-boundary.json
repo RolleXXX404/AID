@@ -1,0 +1,405 @@
+{
+  "format": "aid.mutations",
+  "version": 1,
+  "source": "module board::hw {pub const MAX_READY:u32=6;}\nproc sample(s: signal<u32>) -> u32 uses [acquire(s)] {\n    let mut x: u32 = 0;\n    do { x = acquire(s); } when x > board::hw::MAX_READY limit 4 exhausted return 7;\n    return x + 1;\n}\n",
+  "source_sha256": "efaa5ae4a1c2b92e2c15c267934a29f5de3e2ca6096a802f635ccdb2944ed333",
+  "procedure": "sample",
+  "model": "shared input words and per-signal histories, ordered memory events, final cells and dispositions",
+  "header_sha256": "cfae0317f224da98de571c66f4975cc7a5d6b32bfe8a909b6bf72a19b7a434ce",
+  "target": "aarch64",
+  "frontends": {
+    "python": {
+      "status": "accepted",
+      "proof_bytes": 0,
+      "queries": 0,
+      "ir_sha256": "b5d35928608a968724014a11b1e183eb7bcf497a62c09cfead96cab22ebde595"
+    },
+    "rust": {
+      "status": "accepted",
+      "ir_sha256": "b5d35928608a968724014a11b1e183eb7bcf497a62c09cfead96cab22ebde595"
+    }
+  },
+  "options": {
+    "operators": [
+      "boundary"
+    ],
+    "max_mutants": 128,
+    "budget_ms": 120000,
+    "comparison_timeout_ms": 5000
+  },
+  "truncated": false,
+  "status": "complete",
+  "reason": null,
+  "timings": {
+    "measured": 3,
+    "median_ms": 41.39099,
+    "p95_ms": 44.579114
+  },
+  "counts": {
+    "static_rejected": 0,
+    "contract_rejected": 0,
+    "different": 3,
+    "equivalent": 0,
+    "UNKNOWN": 0
+  },
+  "elapsed_ns": 122587500,
+  "mutations": [
+    {
+      "id": "M0001",
+      "operator": "boundary",
+      "edits": [
+        {
+          "start": {
+            "line": 4,
+            "column": 35
+          },
+          "end": {
+            "line": 4,
+            "column": 36
+          },
+          "original": ">",
+          "replacement": ">="
+        }
+      ],
+      "mutant_sha256": "79bc9f4989648980a115dc5d8ac0aa34c2903c0edc5d8916ef3d49cbd5a690af",
+      "frontends": {
+        "python": {
+          "status": "accepted",
+          "proof_bytes": 0,
+          "queries": 0,
+          "ir_sha256": "6652d5688b18a411ebf42974aecf73e85b3cdb4af922b3b0e8d57061d3ef0f3b"
+        },
+        "rust": {
+          "status": "accepted",
+          "ir_sha256": "6652d5688b18a411ebf42974aecf73e85b3cdb4af922b3b0e8d57061d3ef0f3b"
+        }
+      },
+      "classification": "different",
+      "relation": {
+        "logic": "QF_BV",
+        "bytes": 9279,
+        "queries": 2,
+        "sha256": "0a4bc54d67ce3a3307057b7ceedba0172eda6448eca36935a2f12bb1dd0707b1",
+        "event_sites": [
+          4,
+          4
+        ]
+      },
+      "witness": {
+        "input": [
+          {
+            "reads": [
+              6,
+              1019366766,
+              4246103374,
+              2
+            ]
+          }
+        ],
+        "original": {
+          "result": 7,
+          "slots": {},
+          "events": [
+            [
+              "acquire",
+              "s"
+            ]
+          ],
+          "actions": [],
+          "cursors": {},
+          "observations": {
+            "s": [
+              6
+            ]
+          },
+          "acquire_order": [
+            "s"
+          ]
+        },
+        "mutant": {
+          "result": 3,
+          "slots": {},
+          "events": [
+            [
+              "acquire",
+              "s"
+            ],
+            [
+              "acquire",
+              "s"
+            ],
+            [
+              "acquire",
+              "s"
+            ],
+            [
+              "acquire",
+              "s"
+            ]
+          ],
+          "actions": [],
+          "cursors": {},
+          "observations": {
+            "s": [
+              6,
+              1019366766,
+              4246103374,
+              2
+            ]
+          },
+          "acquire_order": [
+            "s",
+            "s",
+            "s",
+            "s"
+          ]
+        },
+        "changed": [
+          "acquire_order",
+          "events",
+          "observations",
+          "result"
+        ]
+      },
+      "elapsed_ns": 44579114
+    },
+    {
+      "id": "M0002",
+      "operator": "boundary",
+      "edits": [
+        {
+          "start": {
+            "line": 4,
+            "column": 37
+          },
+          "end": {
+            "line": 4,
+            "column": 57
+          },
+          "original": "board::hw::MAX_READY",
+          "replacement": "5"
+        }
+      ],
+      "mutant_sha256": "604ee5c68f4dde6d5b3a8849dff11c638399c6cd85071b41e599ab0cfabcf054",
+      "frontends": {
+        "python": {
+          "status": "accepted",
+          "proof_bytes": 0,
+          "queries": 0,
+          "ir_sha256": "075ca00bcc9aa96c022063bb88b5be30c253d7c39786fdf149781bc0a43d1670"
+        },
+        "rust": {
+          "status": "accepted",
+          "ir_sha256": "075ca00bcc9aa96c022063bb88b5be30c253d7c39786fdf149781bc0a43d1670"
+        }
+      },
+      "classification": "different",
+      "relation": {
+        "logic": "QF_BV",
+        "bytes": 9279,
+        "queries": 2,
+        "sha256": "178c9b84083ceb8c889ecb9a506cff0833722fdcf37061586de0378b03f78a26",
+        "event_sites": [
+          4,
+          4
+        ]
+      },
+      "witness": {
+        "input": [
+          {
+            "reads": [
+              6,
+              1019819368,
+              2855794440,
+              3
+            ]
+          }
+        ],
+        "original": {
+          "result": 7,
+          "slots": {},
+          "events": [
+            [
+              "acquire",
+              "s"
+            ]
+          ],
+          "actions": [],
+          "cursors": {},
+          "observations": {
+            "s": [
+              6
+            ]
+          },
+          "acquire_order": [
+            "s"
+          ]
+        },
+        "mutant": {
+          "result": 4,
+          "slots": {},
+          "events": [
+            [
+              "acquire",
+              "s"
+            ],
+            [
+              "acquire",
+              "s"
+            ],
+            [
+              "acquire",
+              "s"
+            ],
+            [
+              "acquire",
+              "s"
+            ]
+          ],
+          "actions": [],
+          "cursors": {},
+          "observations": {
+            "s": [
+              6,
+              1019819368,
+              2855794440,
+              3
+            ]
+          },
+          "acquire_order": [
+            "s",
+            "s",
+            "s",
+            "s"
+          ]
+        },
+        "changed": [
+          "acquire_order",
+          "events",
+          "observations",
+          "result"
+        ]
+      },
+      "elapsed_ns": 41390990
+    },
+    {
+      "id": "M0003",
+      "operator": "boundary",
+      "edits": [
+        {
+          "start": {
+            "line": 4,
+            "column": 37
+          },
+          "end": {
+            "line": 4,
+            "column": 57
+          },
+          "original": "board::hw::MAX_READY",
+          "replacement": "7"
+        }
+      ],
+      "mutant_sha256": "78c25d059ab463681bfa53fb2edbfc0652d32c4908170c93ec23bda3de8eb13f",
+      "frontends": {
+        "python": {
+          "status": "accepted",
+          "proof_bytes": 0,
+          "queries": 0,
+          "ir_sha256": "b1f197327f665ce33a28c4efcd1bcef31268364457aee9176d795d71b97dd4f9"
+        },
+        "rust": {
+          "status": "accepted",
+          "ir_sha256": "b1f197327f665ce33a28c4efcd1bcef31268364457aee9176d795d71b97dd4f9"
+        }
+      },
+      "classification": "different",
+      "relation": {
+        "logic": "QF_BV",
+        "bytes": 9279,
+        "queries": 2,
+        "sha256": "764e7590a899b33a8da89b5cf0ae12d751551611aa35971ec09373e08899764f",
+        "event_sites": [
+          4,
+          4
+        ]
+      },
+      "witness": {
+        "input": [
+          {
+            "reads": [
+              7,
+              4140219279,
+              1878927927,
+              3
+            ]
+          }
+        ],
+        "original": {
+          "result": 4,
+          "slots": {},
+          "events": [
+            [
+              "acquire",
+              "s"
+            ],
+            [
+              "acquire",
+              "s"
+            ],
+            [
+              "acquire",
+              "s"
+            ],
+            [
+              "acquire",
+              "s"
+            ]
+          ],
+          "actions": [],
+          "cursors": {},
+          "observations": {
+            "s": [
+              7,
+              4140219279,
+              1878927927,
+              3
+            ]
+          },
+          "acquire_order": [
+            "s",
+            "s",
+            "s",
+            "s"
+          ]
+        },
+        "mutant": {
+          "result": 8,
+          "slots": {},
+          "events": [
+            [
+              "acquire",
+              "s"
+            ]
+          ],
+          "actions": [],
+          "cursors": {},
+          "observations": {
+            "s": [
+              7
+            ]
+          },
+          "acquire_order": [
+            "s"
+          ]
+        },
+        "changed": [
+          "acquire_order",
+          "events",
+          "observations",
+          "result"
+        ]
+      },
+      "elapsed_ns": 36220000
+    }
+  ]
+}

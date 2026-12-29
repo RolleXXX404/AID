@@ -13,7 +13,7 @@ sys.path[:0] = [str(ROOT), str(ROOT / 'tests')]
 from objectinfo import require
 from semantic_verify import analyze, replay
 from test_mutation_calls import callers
-from test_mutation_limits import limits
+from test_mutation_limits import integer_uses, limits
 from verification.frame_gate import command
 
 
@@ -80,6 +80,22 @@ def check_calls(directory, rust):
         record(directory, 'call-' + label, report, rust)
 
 
+def check_integer_uses(directory, rust):
+    expected = {}
+    for kind, label, src, operand in integer_uses():
+        report = analyze(src, operators=[kind], rust=rust)
+        items = report['mutations']
+        require(
+            report['status'] == 'complete' and len(items) == (3 if kind == 'boundary' else 4),
+            f'missing {kind} change for {label}',
+        )
+        actual = [edit['replacement'] for m in items for edit in m['edits'] if edit['original'] == operand]
+        require(actual == (['5', '7'] if kind == 'boundary' else ['1']), 'wrong constant alternatives')
+        decisions = [m['classification'] for m in items]
+        require(decisions == expected.setdefault(kind, decisions), 'inconsistent integer decisions')
+        record(directory, kind + '-' + label, report, rust)
+
+
 def check_files(directory, rust):
     flags = ['--rust'] if rust else []
     with tempfile.TemporaryDirectory(prefix='aid-module-files-') as name:
@@ -142,6 +158,7 @@ def main():
         if args.output:
             directory.mkdir()
         check_limits(directory, args.rust)
+        check_integer_uses(directory, args.rust)
         check_calls(directory, args.rust)
         check_files(directory, args.rust)
 

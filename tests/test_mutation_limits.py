@@ -25,6 +25,34 @@ def limits():
     yield 'private', 'module hw { const TRIES: u32 = 4;\npub ' + sample('TRIES') + '}\n', 'TRIES'
 
 
+def integer_uses():
+    finish = (
+        'proc submit(a:slot<u32,1>,b:receipt<u32,1>)->u32 '
+        'uses[publish(a) on 0,read(b),consume(b) on 0] ordered[a,b]{'
+        'stage a[0]=b[0];finish[publish a,consume b]->CODE;}'
+    )
+    for kind, token, template, value in (
+        ('boundary', 'MAX_READY', SAMPLE.replace('x > 6', 'x > CODE'), '6'),
+        ('finish', 'OK', finish, '0'),
+    ):
+        base = f'const {token}:u32={value};'
+        library = 'module board::hw {pub ' + base + '}\n'
+        path = f'board::hw::{token}'
+        for label, prelude, operand in (
+            ('literal', '', value),
+            ('root', base + '\n', token),
+            ('qualified', library, path),
+            ('alias', library + f'use {path} as N;\n', 'N'),
+            ('private', 'module inner {' + base + '\npub ', token),
+        ):
+            yield (
+                kind,
+                label,
+                prelude + template.replace('CODE', operand) + ('}' if label == 'private' else ''),
+                operand,
+            )
+
+
 def body(src, name=None):
     module = compile_source(src)
     return Body(src, module, module.resolve(name) if name else next(iter(module.exports)))
@@ -54,6 +82,34 @@ class LimitTests(unittest.TestCase):
             with self.subTest(case=label):
                 b = self.assert_limits(src, arg, [3, 5])
                 self.assertEqual(len(list(b.generate())), 9)
+
+    def test_comparison_and_finish_share_name_resolution(self):
+        for kind, label, src, operand in integer_uses():
+            with self.subTest(kind=kind, case=label):
+                b = body(src)
+                sites = list(b.generate([kind]))
+                self.assertEqual(len(sites), 3 if kind == 'boundary' else 4)
+                changes = [(v, e) for v in sites for e in b.describe(v) if e['original'] == operand]
+                self.assertEqual(
+                    [e['replacement'] for _, e in changes], ['5', '7'] if kind == 'boundary' else ['1']
+                )
+                for variant, _ in changes:
+                    changed = b.apply(variant)
+                    self.assertTrue(changed.startswith(src[: b.start]))
+                    self.assertTrue(changed.endswith(src[b.end :]))
+                    compile_source(changed)
+
+    def test_finish_requires_a_whole_numeric_result(self):
+        src = next(s for kind, label, s, _ in integer_uses() if kind == 'finish' and label == 'qualified')
+        b = body(src.replace('->board::hw::OK;', '->board::hw::OK + 0;'))
+        self.assertEqual(len(list(b.generate(['finish']))), 3)
+
+    def test_nominal_constants_are_not_integer_mutations(self):
+        src = (
+            'module hw {pub enum Mode:u32 {On=1; Off=0;} pub const ON:Mode=Mode.On;}'
+            'proc same(m:hw::Mode)->u32 uses[]{if m==hw::ON {return 1;} return 0;}'
+        )
+        self.assertEqual(list(body(src).generate(['boundary'])), [])
 
     def test_namespace_beats_root_spelling(self):
         first = 'module hw { const TRIES: u32 = 4;\npub ' + sample('TRIES') + '}\n'

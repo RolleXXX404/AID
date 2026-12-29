@@ -1,0 +1,391 @@
+{
+  "format": "aid.mutations",
+  "version": 1,
+  "source": "module board::hw {pub const OK:u32=0;}\nproc submit(a:slot<u32,1>,b:receipt<u32,1>)->u32 uses[publish(a) on 0,read(b),consume(b) on 0] ordered[a,b]{stage a[0]=b[0];finish[publish a,consume b]->board::hw::OK;}",
+  "source_sha256": "a0ed9b4ba26a234c9738ddb6dbfe4c73a8568f325dcdfaab954ce1ae49adfd95",
+  "procedure": "submit",
+  "model": "shared input words and per-signal histories, ordered memory events, final cells and dispositions",
+  "header_sha256": "f92a9063c2d5eaaa0f82b885e8d364fc9525ee5067154ca88a9519d2150d4308",
+  "target": "aarch64",
+  "frontends": {
+    "python": {
+      "status": "accepted",
+      "proof_bytes": 0,
+      "queries": 0,
+      "ir_sha256": "399aa58e7ae1c06b0684e1f0e85f2aa44d12cf2929ae73822efc87548bcd0208"
+    },
+    "rust": {
+      "status": "accepted",
+      "ir_sha256": "399aa58e7ae1c06b0684e1f0e85f2aa44d12cf2929ae73822efc87548bcd0208"
+    }
+  },
+  "options": {
+    "operators": [
+      "finish"
+    ],
+    "max_mutants": 128,
+    "budget_ms": 120000,
+    "comparison_timeout_ms": 5000
+  },
+  "truncated": false,
+  "status": "complete",
+  "reason": null,
+  "timings": {
+    "measured": 4,
+    "median_ms": 12.3708595,
+    "p95_ms": 31.11875
+  },
+  "counts": {
+    "static_rejected": 3,
+    "contract_rejected": 0,
+    "different": 1,
+    "equivalent": 0,
+    "UNKNOWN": 0
+  },
+  "elapsed_ns": 65236302,
+  "mutations": [
+    {
+      "id": "M0001",
+      "operator": "finish",
+      "edits": [
+        {
+          "start": {
+            "line": 2,
+            "column": 132
+          },
+          "end": {
+            "line": 2,
+            "column": 139
+          },
+          "original": "publish",
+          "replacement": "cancel"
+        }
+      ],
+      "mutant_sha256": "84aa1f765483d7954fb2f41852f5285a46844d907dbdc904150e156eeb40f7ae",
+      "frontends": {
+        "python": {
+          "status": "rejected",
+          "code": "E33",
+          "line": 2,
+          "column": 132,
+          "message": "cancel range 0..0 includes publish code 0"
+        },
+        "rust": {
+          "status": "rejected",
+          "code": "E33",
+          "line": 2,
+          "column": 132,
+          "message": "refusal may report success 0"
+        }
+      },
+      "classification": "static_rejected",
+      "elapsed_ns": 11798698
+    },
+    {
+      "id": "M0002",
+      "operator": "finish",
+      "edits": [
+        {
+          "start": {
+            "line": 2,
+            "column": 142
+          },
+          "end": {
+            "line": 2,
+            "column": 149
+          },
+          "original": "consume",
+          "replacement": "retain"
+        }
+      ],
+      "mutant_sha256": "34f8f088e15d9752dbf73af67a85d5030215e7ff37e3174c69af7677fed445e3",
+      "frontends": {
+        "python": {
+          "status": "rejected",
+          "code": "E33",
+          "line": 2,
+          "column": 142,
+          "message": "retain range 0..0 includes consume code 0"
+        },
+        "rust": {
+          "status": "rejected",
+          "code": "E33",
+          "line": 2,
+          "column": 142,
+          "message": "refusal may report success 0"
+        }
+      },
+      "classification": "static_rejected",
+      "elapsed_ns": 12943021
+    },
+    {
+      "id": "M0003",
+      "operator": "finish",
+      "edits": [
+        {
+          "start": {
+            "line": 2,
+            "column": 132
+          },
+          "end": {
+            "line": 2,
+            "column": 139
+          },
+          "original": "publish",
+          "replacement": "cancel"
+        },
+        {
+          "start": {
+            "line": 2,
+            "column": 142
+          },
+          "end": {
+            "line": 2,
+            "column": 149
+          },
+          "original": "consume",
+          "replacement": "retain"
+        }
+      ],
+      "mutant_sha256": "b00ac4135f5863524adcf7b7359021321bf9220bf6689fdcd860c67edb92fd5d",
+      "frontends": {
+        "python": {
+          "status": "rejected",
+          "code": "E33",
+          "line": 2,
+          "column": 132,
+          "message": "cancel range 0..0 includes publish code 0"
+        },
+        "rust": {
+          "status": "rejected",
+          "code": "E33",
+          "line": 2,
+          "column": 132,
+          "message": "refusal may report success 0"
+        }
+      },
+      "classification": "static_rejected",
+      "elapsed_ns": 8891094
+    },
+    {
+      "id": "M0004",
+      "operator": "finish",
+      "edits": [
+        {
+          "start": {
+            "line": 2,
+            "column": 132
+          },
+          "end": {
+            "line": 2,
+            "column": 139
+          },
+          "original": "publish",
+          "replacement": "cancel"
+        },
+        {
+          "start": {
+            "line": 2,
+            "column": 142
+          },
+          "end": {
+            "line": 2,
+            "column": 149
+          },
+          "original": "consume",
+          "replacement": "retain"
+        },
+        {
+          "start": {
+            "line": 2,
+            "column": 154
+          },
+          "end": {
+            "line": 2,
+            "column": 167
+          },
+          "original": "board::hw::OK",
+          "replacement": "1"
+        }
+      ],
+      "mutant_sha256": "a96a3794858dba090cbc55a482dca29d62fa1ad4cf491611dd7eda8a247e33c7",
+      "frontends": {
+        "python": {
+          "status": "accepted",
+          "proof_bytes": 0,
+          "queries": 0,
+          "ir_sha256": "32ff8e678ab52fce5dbf5d794bbc53dfb67b40b988f8a91d4000dab47efd009a"
+        },
+        "rust": {
+          "status": "accepted",
+          "ir_sha256": "32ff8e678ab52fce5dbf5d794bbc53dfb67b40b988f8a91d4000dab47efd009a"
+        }
+      },
+      "classification": "different",
+      "relation": {
+        "logic": "QF_BV",
+        "bytes": 2845,
+        "queries": 2,
+        "sha256": "ffc4aab8f589433a50e19605ddb5a629682cf8ba375945974997e9cd8475e7de",
+        "event_sites": [
+          4,
+          3
+        ]
+      },
+      "witness": {
+        "input": [
+          {
+            "row": [
+              0
+            ],
+            "tail": 4294967295,
+            "next": 0
+          },
+          {
+            "row": [
+              0
+            ],
+            "head": 4294967295,
+            "next": 0
+          }
+        ],
+        "original": {
+          "result": 0,
+          "slots": {
+            "a": {
+              "row": [
+                0
+              ],
+              "tail": 0,
+              "next": 0
+            }
+          },
+          "events": [
+            [
+              "read",
+              "b",
+              0
+            ],
+            [
+              "write",
+              "a",
+              0
+            ],
+            [
+              "release",
+              "a",
+              0
+            ],
+            [
+              "release",
+              "b",
+              0
+            ]
+          ],
+          "receipts": {
+            "b": {
+              "row": [
+                0
+              ],
+              "head": 0,
+              "next": 0
+            }
+          },
+          "actions": [
+            {
+              "action": "publish",
+              "resource": "a"
+            },
+            {
+              "action": "consume",
+              "resource": "b"
+            }
+          ],
+          "cursors": {
+            "a": {
+              "cursor": "tail",
+              "initial": 4294967295,
+              "final": 0
+            },
+            "b": {
+              "cursor": "head",
+              "initial": 4294967295,
+              "final": 0
+            }
+          },
+          "observations": {},
+          "acquire_order": []
+        },
+        "mutant": {
+          "result": 1,
+          "slots": {
+            "a": {
+              "row": [
+                0
+              ],
+              "tail": 4294967295,
+              "next": 0
+            }
+          },
+          "events": [
+            [
+              "read",
+              "b",
+              0
+            ],
+            [
+              "cancel",
+              "a"
+            ],
+            [
+              "retain",
+              "b"
+            ]
+          ],
+          "receipts": {
+            "b": {
+              "row": [
+                0
+              ],
+              "head": 4294967295,
+              "next": 0
+            }
+          },
+          "actions": [
+            {
+              "action": "cancel",
+              "resource": "a"
+            },
+            {
+              "action": "retain",
+              "resource": "b"
+            }
+          ],
+          "cursors": {
+            "a": {
+              "cursor": "tail",
+              "initial": 4294967295,
+              "final": 4294967295
+            },
+            "b": {
+              "cursor": "head",
+              "initial": 4294967295,
+              "final": 4294967295
+            }
+          },
+          "observations": {},
+          "acquire_order": []
+        },
+        "changed": [
+          "actions",
+          "cursors",
+          "events",
+          "receipts",
+          "result",
+          "slots"
+        ]
+      },
+      "elapsed_ns": 31118750
+    }
+  ]
+}

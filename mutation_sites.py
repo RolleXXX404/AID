@@ -154,7 +154,7 @@ class Body:
         i, j = self.contract_start, self.opening
         return changed[:i] + re.sub(r'[^\n]', ' ', changed[i:j]) + changed[j:]
 
-    def limit_operand(self, i):
+    def integer_operand(self, i):
         arg = self.tokens[i]
         if arg.s[0].isdigit():
             return i, number(arg)
@@ -202,17 +202,13 @@ class Body:
                 yield one('invert', start, i, alternate)
             if op in BOUNDARY:
                 yield one('boundary', i, i, BOUNDARY[op])
-            if op in INVERT and following and following[0].isdigit():
-                current = number(self.tokens[i + 1])
-                for edge in (current - 1, current + 1):
-                    if 0 <= edge < 1 << 64:
-                        yield one('boundary', i + 1, i + 1, str(edge))
-            if op == 'limit' and following:
-                end, value = self.limit_operand(i + 1)
+            if (op in INVERT or op == 'limit') and following:
+                end, value = self.integer_operand(i + 1)
                 if value is not None:
+                    kind = 'limit' if op == 'limit' else 'boundary'
                     for alt in (value - 1, value + 1):
                         if 0 <= alt <= 2**64 - 1:
-                            yield one('limit', i + 1, end, str(alt))
+                            yield one(kind, i + 1, end, str(alt))
             if op in ('return', '->') and self.variants:
                 # The last component of an error/enum variant is sufficient
                 # even for a qualified type. Leave the domain untouched.
@@ -236,11 +232,13 @@ class Body:
                     for alt in self.variants:
                         if alt != w[j - 1]:
                             yield Candidate('finish', (*toggles, self.span(j - 1, j - 1, alt)))
-                if toggles and j == end + 3 and w[end + 2][0].isdigit() and not self.proc.returns:
-                    codes = {code for _, _, code in self.proc.effects if code is not None}
-                    for code in sorted(codes | {0, 1}):
-                        if code != number(self.tokens[end + 2]):
-                            yield Candidate('finish', (*toggles, self.span(end + 2, end + 2, str(code))))
+                if toggles and j is not None and not self.proc.returns:
+                    last, value = self.integer_operand(end + 2)
+                    if value is not None and last + 1 == j:
+                        codes = {code for _, _, code in self.proc.effects if code is not None}
+                        for code in sorted(codes | {0, 1}):
+                            if code != value:
+                                yield Candidate('finish', (*toggles, self.span(end + 2, last, str(code))))
             if op in DECISIONS and prev in ('{', ';', '}', 'else', 'exhausted', '->'):
                 yield one('finish', i, i, DECISIONS[op])
             if op == 'stage':
