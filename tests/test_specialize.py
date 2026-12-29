@@ -5,30 +5,38 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from abi import describe
 from check import compile_source
 from model import run
 from specialize import _verify, binding, specialize
-from syntax import AidError
+from syntax import AidError, Parser, body_open, lex
 
 ROOT = Path(__file__).resolve().parents[1]
 ACCESS = (ROOT / 'examples/rings/access.aid').read_text(encoding='utf-8')
 NOTIFY = (ROOT / 'examples/notify.aid').read_text(encoding='utf-8')
 RECEIPT = (ROOT / 'examples/completion.aid').read_text(encoding='utf-8')
 SIMPLE = 'proc f(x:u32,n:u32)->u32 uses[]{return x +% n;}'
+TEMPLATE = (
+    'proc f(a:loan view<u32,2>, x:u32)->u32 uses[read(a)]'
+    ' ensures [all i in 0..2 { a[i]==x => result==x }] {return x;}'
+)
 
 
 class SpecializationTests(unittest.TestCase):
     def test_header_templates_are_not_executable_source(self):
-        text = (
-            'proc f(a:loan view<u32,2>, x:u32)->u32 uses[read(a)]'
-            ' ensures [all i in 0..2 { a[i]==x => result==x }] {return x;}'
-        )
-        specialized = specialize(text, 'x', 9, proc='f')
-        proc = compile_source(specialized)
-        self.assertEqual(len(proc.exports['f__x_9'].ensures), 2)
-        self.assertEqual(run(proc, 'f__x_9', [[9, 8]])['result'], 9)
+        proc, = Parser(TEMPLATE).module()
+        self.assertEqual(proc.families, {1: ('i', 0), 2: ('i', 1)})
+        tokens = list(lex(TEMPLATE))
+        start = body_open(tokens, 0)
+        self.assertEqual([t.s for t in tokens[start:start+5]], ['{', 'return', 'x', ';', '}'])
+        # A portable check must work with no libz3 installed. The full
+        # end-to-end specialization of this template lives in test_families.
+        with patch('solver_bridge.C.CDLL', side_effect=OSError('no solver')):
+            with self.assertRaises(AidError) as failed:
+                specialize(TEMPLATE, 'x', 9, proc='f')
+        self.assertEqual(failed.exception.code, 'E74')
 
     def test_bindings_and_limits(self):
         for text, value in (('n=8', 8), ('n=0xff_ff', 65535), ('n=0', 0)):

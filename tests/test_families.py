@@ -7,8 +7,10 @@ from check import compile_source, compile_with_proofs
 from model import run
 from mutation_sites import Body
 from postcheck import render_clause
+from specialize import specialize
 from syntax import AidError, Parser
 from test_history import without_contracts
+from test_specialize import TEMPLATE
 
 FIXTURES = Path(__file__).resolve().parents[1] / 'verification/families'
 COPY = (FIXTURES / 'copy.aid').read_text('ascii')
@@ -102,6 +104,16 @@ def family_cases():
 
 
 class FamilyTests(unittest.TestCase):
+    def test_specialization_proves_original_and_both_expanded_clauses(self):
+        specialized = specialize(TEMPLATE, 'x', 9, proc='f')
+        proc, proofs = compile_with_proofs(specialized)
+        self.assertEqual(len(proc.exports['f__x_9'].ensures), 2)
+        self.assertEqual([proof.conditions for proof in proofs], [2])
+        self.assertEqual(run(proc, 'f__x_9', [[9, 8]])['result'], 9)
+        # The selected x=9 cannot be used to hide a false source claim.
+        with self.assertRaisesRegex(AidError, 'E72'):
+            specialize(TEMPLATE.replace('result==x', 'result==9'), 'x', 9, proc='f')
+
     def test_many_ordered_selections_bound_only_preprocessing(self):
         import solver_bridge as solver
 
