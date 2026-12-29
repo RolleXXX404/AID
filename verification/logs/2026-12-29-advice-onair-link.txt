@@ -1,0 +1,13 @@
+PASS 5 QF_BV links: weighted sample, accumulation, distributivity, budget and rounding
+PASS arm.accepted_plan: 49 claims, quantize: 34 claims, 4 padding edits and 8 replays
+PASS aarch64 neon Math=32 object=packed
+PASS riscv64 rvv Math=0 object=registers
+PASS x86_64 sse2 Math=0 object=packed
+PASS x86_64 avx2 Math=16 object=packed
+PASS wasm32 simd128 Math=0 object=packed
+PASS 3 compile-time controls: pad, gain, scratch before quantization
+O0 PASS 4096 full mixes, 4096 rejected PCM blocks, 5 plan error statuses
+O1 PASS 4096 full mixes, 4096 rejected PCM blocks, 5 plan error statuses
+O2 PASS 4096 full mixes, 4096 rejected PCM blocks, 5 plan error statuses
+O3 PASS 4096 full mixes, 4096 rejected PCM blocks, 5 plan error statuses
+exit 0

@@ -1,0 +1,130 @@
+{
+  "host": "aarch64",
+  "lemmas": {
+    "accumulate": {
+      "bytes": 424,
+      "ns": 45668438,
+      "sha256": "1cfa8244af2e24773d8ae3e9d034cc3f94c2e9ddb38a9d308f880720fd95490c"
+    },
+    "bus.bounded_words": {
+      "bytes": 394,
+      "ns": 37578125,
+      "sha256": "6473bcc275ac586ce3aa4538e266846f73aa4cc6027d5e2f99cd7865ff5ebf92"
+    },
+    "distribute": {
+      "bytes": 802,
+      "ns": 1927657,
+      "sha256": "6226d2fd3ab9f8cd5db52536e5ccd3c240d958d8037832c4d992a759227acf69"
+    },
+    "quantize.output": {
+      "bytes": 255,
+      "ns": 10533490,
+      "sha256": "4fe1d5befb9ed7db4a0da5cf33de8cc03e22b4d6b1a59c477af5c0792caefc56"
+    },
+    "weighted-word": {
+      "bytes": 416,
+      "ns": 109290156,
+      "sha256": "6868efa83befd802730da1388ede9e4725e602dd113a66059b47ed56bce48dbd"
+    }
+  },
+  "links": {
+    "plan": {
+      "claims": [
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        22,
+        26,
+        27,
+        28,
+        29
+      ],
+      "name": "arm.accepted_plan",
+      "proof": "2c2e7e3844d29090ffeb82eacaa2e5077a7098e0df19005b36679f810f4dc7c5",
+      "words": 20
+    },
+    "quantize": {
+      "claims": [
+        34
+      ],
+      "proof": "a365e0dce7852cce8065d8ab92e822343db573e4169a2864e9072d75ec9711f0",
+      "requires": "bus.bounded_words"
+    },
+    "wide": {
+      "maximum": 16776960,
+      "name": "bus.bounded_words",
+      "requires": "arm.accepted_plan",
+      "words": 16
+    }
+  },
+  "simd": {
+    "avx2": {
+      "math_and_object": true,
+      "math_ir_operations": 16,
+      "object_status": "packed",
+      "packed_opcodes": {
+        "vpaddd": 8,
+        "vpcmpeqd": 5,
+        "vpmaxud": 5,
+        "vpmulld": 8,
+        "vpshufd": 8
+      },
+      "profile": "avx2"
+    },
+    "neon": {
+      "math_and_object": true,
+      "math_ir_operations": 32,
+      "object_status": "packed",
+      "packed_opcodes": {
+        "add": 4,
+        "cmhi": 9,
+        "mla": 12,
+        "mul": 4,
+        "umaxv": 3,
+        "uzp1": 6
+      },
+      "profile": "neon"
+    },
+    "rvv": {
+      "math_and_object": false,
+      "math_ir_operations": 0,
+      "object_status": "registers",
+      "packed_opcodes": {},
+      "profile": "rvv"
+    },
+    "simd128": {
+      "math_and_object": false,
+      "math_ir_operations": 0,
+      "object_status": "packed",
+      "packed_opcodes": {
+        "i32x4.gt_u": 9,
+        "v128.and": 8
+      },
+      "profile": "simd128"
+    },
+    "sse2": {
+      "math_and_object": false,
+      "math_ir_operations": 0,
+      "object_status": "packed",
+      "packed_opcodes": {
+        "pcmpgtd": 8,
+        "pshufd": 24,
+        "pxor": 8
+      },
+      "profile": "sse2"
+    }
+  }
+}
