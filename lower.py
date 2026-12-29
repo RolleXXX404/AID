@@ -164,6 +164,28 @@ class Emitter:
         args = ', '.join(f'[ {value}, %{label} ]' for label, value in values)
         return self.fresh(f'phi i{inst.result.width} {args}')
 
+    def store_index(self, inst):
+        return inst.index
+
+    def instruction(self, inst, pending):
+        if isinstance(inst,Change):
+            return
+        if isinstance(inst,Store):
+            ty,ptr=self.resources[inst.resource]
+            member=ty.element(inst.index)
+            base,offset=(8,member.offset) if ty.record else (ty.width,self.store_index(inst))
+            cell=self.fresh(f'getelementptr i{base}, ptr {ptr}, i32 {offset}')
+            self.ins(f'store {self.typed(inst.value)}, ptr {cell}, align {member.width//8}')
+        elif isinstance(inst, ScalarPhi):
+            self.values[inst.result.key]=self.phi(inst)
+        elif isinstance(inst, Phi):
+            self.values[inst.result.key] = self.phi(inst)
+            pending[inst.slot, inst.index] = inst.result
+        elif isinstance(inst, Stage):
+            pending[inst.slot, inst.index] = inst.value
+        else:
+            self.values[inst.result.key] = self.compute(inst)
+
     def function(self, graph: Graph):
         self.header(graph)
         staged = {'entry': {}}
@@ -175,23 +197,7 @@ class Emitter:
                 key, value = extracts.pop(block.label)
                 self.values[key] = self.fresh(value)
             for inst in block.instructions:
-                if isinstance(inst,Change):
-                    continue
-                if isinstance(inst,Store):
-                    ty,ptr=self.resources[inst.resource]
-                    member=ty.element(inst.index)
-                    base,offset=(8,member.offset) if ty.record else (ty.width,inst.index)
-                    cell=self.fresh(f'getelementptr i{base}, ptr {ptr}, i32 {offset}')
-                    self.ins(f'store {self.typed(inst.value)}, ptr {cell}, align {member.width//8}')
-                elif isinstance(inst, ScalarPhi):
-                    self.values[inst.result.key]=self.phi(inst)
-                elif isinstance(inst, Phi):
-                    self.values[inst.result.key] = self.phi(inst)
-                    pending[inst.slot, inst.index] = inst.result
-                elif isinstance(inst, Stage):
-                    pending[inst.slot, inst.index] = inst.value
-                else:
-                    self.values[inst.result.key] = self.compute(inst)
+                self.instruction(inst,pending)
             end = block.end
             if isinstance(end, Jump):
                 # The verifier requires an explicit Phi for each differing field.
@@ -210,8 +216,9 @@ class Emitter:
         return '\n'.join(self.lines)
 
 
-def emit_ir(procs: dict[str, Procedure], graphs: dict[str, Graph], target: str, *, simd=False) -> str:
-    ir, _ = emit_with_proofs(procs, graphs, target, simd=simd)
+def emit_ir(procs: dict[str, Procedure], graphs: dict[str, Graph], target: str, *,
+            simd=False,loops='expand',layouts=None) -> str:
+    ir, _ = emit_with_proofs(procs, graphs, target, simd=simd,loops=loops,layouts=layouts)
     return ir
 
 
@@ -226,10 +233,14 @@ def protected_closure(units, roots):
     return protected
 
 
-def emit_with_proofs(procs: dict[str, Procedure], graphs: dict[str, Graph], target: str, *, simd=False):
+def emit_with_proofs(procs: dict[str, Procedure], graphs: dict[str, Graph], target: str, *,
+                     simd=False, loops='expand', loop_report=None,layouts=None):
     """Recheck the complete module before constructing any LLVM functions."""
     if type(simd) is not bool:
         raise ValueError('simd must be boolean when lowering to raw IR')
+    if loops!='expand' or type(loops) is not str:
+        from loopir import policy
+        policy(loops)
     require(type(procs) is dict and type(graphs) is dict and procs and procs.keys() == graphs.keys(),
             'expected a graph for each procedure and no other graphs')
     units = tuple((name, p, graphs[name]) for name, p in procs.items())
@@ -243,12 +254,26 @@ def emit_with_proofs(procs: dict[str, Procedure], graphs: dict[str, Graph], targ
         if p.internal:
             functions[name] = verified
     decls = set()
+    if type(loops) is not str:
+        loops.validate(procs.values())
     protected = set()
     if simd:
         roots = [u.procedure.name.s for u in checked if any(
             ty.kind in ('signal', 'slot', 'receipt') for _, ty in u.procedure.params)]
         protected = protected_closure([(u.procedure.name.s, u.graph) for u in checked], roots)
-    body = [Emitter(unit.procedure, decls, unit.target, simd=simd,
-                    protected=unit.procedure.name.s in protected).function(unit.graph) for unit in checked]
+    body = []
+    for unit in checked:
+        p=unit.procedure
+        if loops!='expand' and (p.loops or p.retries):
+            from loopir import lower_loops
+            text=lower_loops(unit,functions,decls,simd,p.name.s in protected,loops,loop_report,
+                             layouts.get(p.name.s) if layouts else None)
+        else:
+            text=Emitter(p,decls,unit.target,simd=simd,protected=p.name.s in protected).function(unit.graph)
+        body.append(text)
     proofs = tuple(unit.proof for unit in checked if unit.proof is not None)
-    return '\n\n'.join(sorted(decls) + body) + '\n', proofs
+    ir='\n\n'.join(sorted(decls) + body) + '\n'
+    if loops!='expand':
+        from loopir import metadata
+        ir=metadata(ir)
+    return ir, proofs

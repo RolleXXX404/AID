@@ -847,3 +847,84 @@ fn simd_raw_profiles_match_the_target() {
         assert!(output.stdout.is_empty());
     }
 }
+
+#[test]
+fn compact_loops_keep_every_proof_and_peel_the_exact_tail() {
+    use aidc::{CodegenOptions, LoopPolicy, compile_with_options};
+    let text = include_str!("../examples/systems/loop_policy.aid");
+    for target in [
+        Target::Aarch64,
+        Target::Riscv64,
+        Target::X86_64,
+        Target::Wasm32,
+    ] {
+        let options = CodegenOptions {
+            loops: LoopPolicy::Unroll4,
+            ..Default::default()
+        };
+        let baseline = compile(text, target).unwrap();
+        let grouped = compile_with_options(text, target, options.clone()).unwrap();
+        assert_eq!(
+            baseline.postconditions_smt2().unwrap(),
+            grouped.postconditions_smt2().unwrap()
+        );
+        let ir = grouped.llvm_ir();
+        assert_eq!(ir.matches("load i32").count(), 7);
+        assert_eq!(ir.matches("store i32").count(), 7);
+        assert!(ir.contains("add i64 %lb1.i, 4"));
+        assert!(ir.contains("icmp ult i64 %lb1.next, 29"));
+        assert_eq!(ir.matches("!llvm.loop !").count(), 1);
+        assert!(!ir.contains("alloca"));
+        assert_eq!(ir, grouped.llvm_ir_unfused());
+        for (original, mutated, code) in [
+            ("1..32", "1..33", "E24"),
+            ("out[30] ==", "out[30] !=", "E72"),
+        ] {
+            let bad = text.replace(original, mutated);
+            assert_eq!(
+                compile_with_options(&bad, target, options.clone())
+                    .err()
+                    .unwrap()
+                    .code,
+                code
+            );
+        }
+    }
+}
+
+#[test]
+fn local_loop_selection_and_retry_labels() {
+    use aidc::{CodegenOptions, LoopPolicy, compile_with_options};
+    let src = "proc f(s:signal<u32>,d:edit view<u32,32>)->u32 uses[acquire(s),read(d),write(d)]{
+    for i in 0..4{store d[i]=i;}
+    for j in 4..32{store d[j]=j;}
+    do limit 12 { let x=acquire(s); } when x==0 exhausted return 9;
+    return d[31];}";
+    let mut options = CodegenOptions::default();
+    options.loop_at.insert((3, 5), LoopPolicy::Unroll4);
+    options.loop_at.insert((4, 5), LoopPolicy::Keep);
+    let ir = compile_with_options(src, Target::Aarch64, options.clone())
+        .unwrap()
+        .llvm_ir();
+    assert_eq!(ir.matches("store i32").count(), 8);
+    assert_eq!(ir.matches("load atomic").count(), 1);
+    assert_eq!(ir.matches("!llvm.loop !").count(), 2);
+    assert_eq!(ir.matches("distinct !{").count(), 2);
+    assert!(ir.contains("b6:\n  ret i32 9"));
+    options.loop_at.insert((4, 6), LoopPolicy::Keep);
+    assert!(compile_with_options(src, Target::Aarch64, options).is_err());
+    let compiler = Path::new(env!("CARGO_BIN_EXE_aidc-rs"));
+    for flags in [
+        &["--loops=bad"][..],
+        &["--loop-at=1:1=4"][..],
+        &["--loop-at=15:5=keep", "--loop-at=15:5=4"][..],
+    ] {
+        let output = Command::new(compiler)
+            .args(["raw", "examples/systems/simd.aid"])
+            .args(flags)
+            .output()
+            .unwrap();
+        assert!(!output.status.success());
+        assert!(output.stdout.is_empty());
+    }
+}

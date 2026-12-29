@@ -96,6 +96,7 @@ pub fn mask(bits: u8) -> u64 {
 pub struct Expression<'s> {
     pub at: Token<'s>,
     pub kind: Expr<'s>,
+    pub induction: Option<&'s str>,
 }
 
 pub struct Binding<'s> {
@@ -149,10 +150,18 @@ pub struct Attempt<'s> {
     pub condition: Id,
 }
 
+#[derive(Clone, Copy)]
+pub struct Induction<'s> {
+    pub index: Token<'s>,
+    pub start: u64,
+    pub dynamic: bool,
+    pub expandable_only: bool,
+}
+
 pub enum Stmt<'s> {
     Move(Token<'s>, Token<'s>),
     Drop(Token<'s>),
-    Store(Token<'s>, u64, Id),
+    Store(Token<'s>, u64, Id, Option<&'s str>),
     Let {
         mutable: bool,
         name: Token<'s>,
@@ -162,13 +171,14 @@ pub enum Stmt<'s> {
     Assign(Token<'s>, Id),
     Scope {
         borrow: Option<Box<(Token<'s>, Token<'s>)>>,
-        index: Option<Token<'s>>,
+        index: Option<Induction<'s>>,
         body: Block<'s>,
         discard: bool,
     },
     Limit(Token<'s>, u64),
     Retry {
         attempts: Vec<Attempt<'s>>,
+        staged: bool,
         exhausted: Token<'s>,
         failure: Block<'s>,
     },

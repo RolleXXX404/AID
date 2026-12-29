@@ -53,10 +53,20 @@ class Note:
 
 
 @dataclass(frozen=True, slots=True)
+class LoopSite:
+    """Source of the finite proof copies. A missing index denotes do/when."""
+    start: int
+    stop: int
+    dynamic: bool
+    barrier: str | None
+
+
+@dataclass(frozen=True, slots=True)
 class Node:
     t: Token
     op: str
     args: tuple = ()
+    loop: LoopSite | str | None = None  # range, or the source index of a literal / store
 
 
 @dataclass(frozen=True, slots=True)
@@ -283,6 +293,8 @@ class Parser:
         self.returns = None
         self.in_post = False
         self.indices = {}
+        self.static_indices = set()
+        self.stage_count = 0
         self.loop_budget = 4096
         self.expanded_tokens = 0
         self.loops = []
@@ -325,9 +337,11 @@ class Parser:
             return domain.width, domain
         return self.width(), None
 
-    def nat(self):
+    def nat(self, *, store=False):
         token = self.take()
         if token.s in self.indices:
+            if not store:
+                self.static_indices.add(token.s)
             return self.indices[token.s]
         const = self.constants.get(token.s)
         if const is None:
@@ -710,6 +724,8 @@ class Parser:
             stop=self.nat()
         elif end.op=='lit':
             stop=end.args[0]
+            if end.loop is not None:
+                self.static_indices.add(end.loop)
         elif end.op=='const' and not end.args[0].domain:
             stop=end.args[0].value
         else:
@@ -726,6 +742,7 @@ class Parser:
         marker, saved = self.cur,self.stream
         limit=Token(f'$limit{len(self.indices)}',token.line,token.col)
         iterations=[]
+        stages=self.stage_count
         for i in range(start, start+max(count,1)):
             self.cur=marker
             self.stream,saved=tee(saved)
@@ -737,6 +754,9 @@ class Parser:
                 test=Node(Token('>',token.line,token.col),'>',(Node(limit,'name'),Node(token,'lit',(i,))))
                 iteration=Node(token,'if',(test,(iteration,),()))
             iterations.append(iteration)
+        barrier = 'stage' if self.stage_count != stages else (
+            'static-index' if index.s in self.static_indices else None)
+        self.static_indices.discard(index.s)
         prefix=[]
         if dynamic:
             prefix.append(Node(token,'let',(limit,end,None)))
@@ -746,7 +766,8 @@ class Parser:
                 prefix.append(Node(token,'guard',(test,self.failure(depth))))
             else:
                 prefix.append(Node(token,'limit',(limit,stop)))
-        return Node(token,'scope',(index,(*prefix, *iterations),False))
+        return Node(token,'scope',(index,(*prefix, *iterations),False),
+                    LoopSite(start,stop,dynamic,barrier))
 
     def retry(self, token, depth):
         if self.retry_depth + len(self.indices) >= 8:
@@ -760,6 +781,7 @@ class Parser:
         # Keep each test next to the body whose locals it can inspect.
         # No synthetic scalar or replay of the condition on either edge.
         attempts = []
+        stages=self.stage_count
         while True:
             self.cur = marker
             self.stream, saved = tee(saved)
@@ -785,7 +807,8 @@ class Parser:
         if self.cur.s != 'exhausted':
             self.cur.fail('E99', 'expected exhausted with a terminating failure path')
         failed = self.take()
-        return Node(token, 'retry', (tuple(attempts), failed, self.failure(depth)))
+        site=LoopSite(0,limit,False,'stage' if self.stage_count!=stages else None)
+        return Node(token, 'retry', (tuple(attempts), failed, self.failure(depth)),site)
 
     def alias(self,source,dest):
         root=self.aliases.get(source.s,source.s)
@@ -802,6 +825,7 @@ class Parser:
             self.cur.fail('E90', 'block nesting limit exceeded')
         t = self.take()
         op = t.s
+        store_index = None
         if op=='do' and self.cur.s in ('{','limit'):
             return self.retry(t, depth)
         if op in ('loan','edit') and IDENT.fullmatch(self.cur.s):
@@ -872,15 +896,19 @@ class Parser:
                 i = self.member(slot)
             else:
                 self.indexed(slot)
-                i = self.nat()
+                if op=='store' and self.cur.s in self.indices:
+                    store_index=self.cur.s
+                i = self.nat(store=op=='store')
                 self.take(']')
+            if op=='stage':
+                self.stage_count+=1
             update=None
             if op=='store' and self.cur.s in ('+','-','*','+%','-%','*%','&','|','^','<<','>>'):
                 update=self.take()
             self.take('=')
             rhs=self.expr()
             if update:
-                lhs=Node(slot,'member',(i,)) if member else Node(slot,'index',(Node(slot,'lit',(i,)),))
+                lhs=Node(slot,'member',(i,)) if member else Node(slot,'index',(Node(slot,'lit',(i,),store_index),))
                 rhs=Node(update,update.s,(lhs,rhs))
             args = (slot,i,rhs)
         elif op in ('publish', 'cancel', 'consume', 'retain'):
@@ -910,7 +938,7 @@ class Parser:
         else:
             t.fail('E02', f'unexpected statement {op!r}')
         self.take(';')
-        return Node(t, op, args)
+        return Node(t, op, args, store_index)
 
     def wire_expr(self, layout, depth):
         wire = self.wires.get(layout.s)
@@ -987,7 +1015,7 @@ class Parser:
                 from choices import choice
                 n=choice(self,name,True,depth)
             elif name.s in self.indices:
-                n=Node(name,'lit',(self.indices[name.s],))
+                n=Node(name,'lit',(self.indices[name.s],),name.s)
             elif self.in_post and name.s == 'result':
                 if self.in_pre:
                     name.fail('E75','result is unavailable before the call')

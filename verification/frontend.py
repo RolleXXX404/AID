@@ -7,8 +7,9 @@ OUT = ROOT / 'target'
 RUST = OUT / 'release/aidc-rs'
 
 
-def checked_ir(source, module, rust, *, fuse_guards=True, simd=None):
-    reference = module.ir if simd is None else module.llvm_ir(simd=True)
+def checked_ir(source, module, rust, *, fuse_guards=True, simd=None, loops=None):
+    loops=module.loop_policy if loops is None else loops
+    reference = module.llvm_ir(simd=simd is not None, loops=loops)
     if not rust:
         return reference
     if not RUST.is_file():
@@ -16,6 +17,8 @@ def checked_ir(source, module, rust, *, fuse_guards=True, simd=None):
     options = [] if fuse_guards else ['--no-guard-fusion']
     if simd is not None:
         options.append('--simd=' + simd)
+    if loops!='expand':
+        options.extend(['--loops='+loops] if type(loops) is str else loops.arguments())
     proc = subprocess.run([RUST, 'raw', '-', '--target', module.target, *options],
                           input=source.encode(), capture_output=True, timeout=30)
     if proc.returncode:

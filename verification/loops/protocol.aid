@@ -1,0 +1,64 @@
+// The staged word denotes x *before* the first loop iteration, including
+// the publish path that exits from the middle of a partially unrolled group.
+proc snapshot(q: slot<u32,1>, initial: u32, stop: u32) -> u32 uses [publish(q) on 0]
+    ensures [published(q), q[0] == initial, result == 0] {
+    let mut x = initial;
+    stage q[0] = x;
+    for i in 0..23 {
+        x +%= i;
+        if x == stop { publish q -> 0; }
+    }
+    publish q -> 0;
+}
+
+proc inspect(c: receipt<u32,16>, tag: u32) -> u32 uses [read(c), consume(c) on 0] {
+    let mut value: u32 = 0;
+    for i in 0..16 { value ^= c[i]; }
+    guard value == tag else { retain c -> 1; }
+    consume c -> 0;
+}
+
+proc sample256(s: signal<u32>) -> u32 uses [acquire(s)] {
+    let mut x: u32 = 0;
+    do { x = acquire(s); } when x > 6 limit 256 exhausted return 7;
+    return x + 1;
+}
+
+proc poll_count(s: signal<u64>, a: loan view<u32,32>) -> u32 uses [acquire(s), read(a)]
+    ensures [reads(s) == 1, observed(s,0) > 32 => result == 99] {
+    let mut total: u32 = 0;
+    for i in 0..acquire(s) limit 32 { total +%= a[i]; } else return 99;
+    return total;
+}
+
+proc route(ready: signal<u32>, path: signal<u32>) -> u32
+    uses [acquire(ready), acquire(path)]
+    ensures [
+        reads(ready) >= 1 && reads(ready) <= 9,
+        reads(path) <= 1,
+        reads(path) == 1 => before(ready, reads(ready)-1, path, 0)
+                              && result == observed(path,0),
+        reads(path) == 0 => reads(ready) == 9 && result == 17
+    ] {
+    do limit 9 {
+        let r = acquire(ready);
+    } when r == 0 exhausted return 17;
+    return acquire(path);
+}
+
+// Two independent histories. Different return bits distinguish the two
+// exhausted edges from an early return and an ordinary exit.
+proc nested_poll(a: signal<u32>, b: signal<u32>) -> u32
+    uses [acquire(a), acquire(b)] {
+    let mut count: u32 = 0;
+    let mut v: u32 = 0;
+    do limit 3 {
+        do limit 3 {
+            count += 1;
+            v = acquire(a);
+            if v == 0xffff_ffff { return count; }
+        } when v == 0 exhausted return count | 16;
+        v = acquire(b);
+    } when v == 0 exhausted return count | 64;
+    return count | 128;
+}

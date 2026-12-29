@@ -3,6 +3,7 @@
 from __future__ import annotations
 from dataclasses import dataclass, field, replace
 from hashlib import sha256
+from types import MappingProxyType
 from ownership import Rights
 from flow import Store, Change, LoanRef
 
@@ -100,12 +101,15 @@ class _BuildInput:
     target: str
     package: object | None
     tables: tuple[tuple[str, tuple[tuple[str, object], ...]], ...]
+    loops: object
+    layouts: MappingProxyType
 
     @classmethod
-    def capture(cls, module, source):
+    def capture(cls, module, source, loops, layouts):
         names = ('procs', 'graphs', 'wires', 'constants', 'domains', 'records')
         tables = tuple((name, tuple(getattr(module, name).items())) for name in names)
-        return cls(sha256(source.encode('utf-8')).digest(), module.target, module.package, tables)
+        return cls(sha256(source.encode('utf-8')).digest(), module.target, module.package, tables,
+                   loops,MappingProxyType(layouts))
 
 
 @dataclass
@@ -149,7 +153,31 @@ class Module:
                 raise ValueError(f'{key} changed after checking')
             tables[key] = table
         # Expression widths belong to the AST interpreter only.
-        return Module(**tables, widths={}, target=original.target, package=original.package)
+        detached=Module(**tables, widths={}, target=original.target, package=original.package)
+        detached._input=original
+        return detached
+
+    @property
+    def loop_policy(self):
+        return self._input.loops if self._input is not None else 'expand'
+
+    def loop_layouts(self, mode):
+        if type(mode) is str and mode=='expand':
+            return None
+        from loopir import policy
+        policy(mode)
+        original=self._input
+        if original is None or original.target!=self.target:
+            raise InvalidGraph('compact loop lowering requires the original checked module')
+        # A caller editing source nodes or replacing a graph cannot attach
+        # provenance from another source, even if its integer literals match.
+        for key,entries in original.tables:
+            if key in ('procs','graphs'):
+                current=getattr(self,key)
+                if type(current) is not dict or len(current)!=len(entries) or any(
+                        current.get(name) is not value for name,value in entries):
+                    raise InvalidGraph(f'{key} changed before compact loop lowering')
+        return original.layouts
 
     def resolve(self, name):
         return self.package.resolve(name) if self.package else name
@@ -164,9 +192,11 @@ class Module:
     def ir(self):
         return self.llvm_ir()
 
-    def llvm_ir(self, *, simd=False):
+    def llvm_ir(self, *, simd=False, loops=None):
         """Recheck the graph before exposing any opt-in alias information."""
-        return emit_ir(self.procs, self.graphs, self.target, simd=simd)
+        mode=self.loop_policy if loops is None else loops
+        return emit_ir(self.procs, self.graphs, self.target, simd=simd, loops=mode,
+                       layouts=self.loop_layouts(mode))
 
     @property
     def exports(self):
@@ -294,6 +324,7 @@ class Checker:
         self.instructions = []
         self.tmp = self.label = 0
         self.value_depth = 0
+        self.trace = None
 
     def fresh(self, width, domain=None):
         self.tmp += 1
@@ -412,6 +443,8 @@ class Checker:
         if expected is not None and v.w != width:
             n.t.fail('E12', f'type mismatch: expected {width} bits, got {v.w}')
         self.widths[id(n)] = v.w
+        if self.trace is not None and n.op == 'lit' and n.loop is not None:
+            self.trace.literal(n, v.ref)
         return v
 
     def choice(self,env,n,expected):
@@ -812,6 +845,8 @@ class Checker:
             if step is None:
                 test.fail('E34', 'unreachable retry condition')
             value = self.value(step, condition, 1)
+            if self.trace is not None and not paths:
+                self.trace.test(self, st, step, value.ref)
             again, stop = self.labels()
             self.terminate(Branch(test, value.ref, again, stop))
             for truth, label in ((False, stop), (True, again)):
@@ -825,6 +860,8 @@ class Checker:
                 else:
                     paths[label] = edge
                     self.terminate(Jump(test, join))
+        if self.trace is not None:
+            self.trace.failure(self, st, current, join)
         self.block(current, failure, exhausted)
         self.current = join
         return self.merge(env, paths, st.t)
@@ -855,6 +892,8 @@ class Checker:
             if done:
                 st.t.fail('E34', 'statement after terminal operation')
             op, args = st.op, st.args
+            if self.trace is not None:
+                self.trace.start(self, st, env)
             if op in ('move','drop','borrow'):
                 source=args[0]
                 dest=args[1].s if op!='drop' else None
@@ -935,6 +974,8 @@ class Checker:
                 val=self.value(env,rhs,field.domain or field.width)
                 env.invalidate(self.p, root)
                 self.instructions.append(Store(st.t,root,i,val.ref,name.s))
+                if self.trace is not None and st.loop is not None:
+                    self.trace.store(st, self.instructions[-1])
             elif op == 'stage':
                 slot, i, rhs = args
                 root=env.rights.check(self.p,slot,slot.s,'stage')
@@ -969,6 +1010,8 @@ class Checker:
             else:
                 self.finish(env, st)
                 done = True
+            if self.trace is not None:
+                self.trace.end(self, st, None if done else env)
         if not done:
             if fallthrough:
                 return env
@@ -984,13 +1027,13 @@ class ModuleErrors(ValueError):
 
 
 def compile_source(source: str, target: str = 'aarch64', *, fuse_guards: bool = True,
-                   keep_going: bool = False) -> Module:
-    module, _ = compile_with_proofs(source, target, fuse_guards=fuse_guards, keep_going=keep_going)
+                   keep_going: bool = False,loops='expand') -> Module:
+    module, _ = compile_with_proofs(source, target, fuse_guards=fuse_guards, keep_going=keep_going,loops=loops)
     return module
 
 
 def compile_with_proofs(source: str, target: str = 'aarch64', *, fuse_guards: bool = True,
-                        keep_going: bool = False):
+                        keep_going: bool = False,loops='expand'):
     """Check all procedures and return proof snapshots for exactly this pass."""
     if type(fuse_guards) is not bool:
         raise ValueError('fuse_guards must be a boolean')
@@ -998,6 +1041,10 @@ def compile_with_proofs(source: str, target: str = 'aarch64', *, fuse_guards: bo
         raise ValueError('keep_going must be a boolean')
     if target not in ('aarch64', 'riscv64', 'x86_64', 'wasm32'):
         raise ValueError(f'unknown target {target!r}')
+    layouts={}
+    if type(loops) is not str or loops!='expand':
+        from loopir import Trace,policy
+        policy(loops)
     source = normalize_source(source)
     procs, widths, graphs, proofs, functions = {}, {}, {}, [], {}
     parser = None
@@ -1020,6 +1067,8 @@ def compile_with_proofs(source: str, target: str = 'aarch64', *, fuse_guards: bo
                             notes=[Note(procs[p.name.s].name,'first declaration')])
             procs[p.name.s] = p
             checker = Checker(p, widths, target, functions)
+            if loops!='expand' and (p.loops or p.retries):
+                checker.trace=Trace()
             graph = checker.function()
             verified = verify_graph(p, graph, target, functions)
             if fuse_guards:
@@ -1029,6 +1078,8 @@ def compile_with_proofs(source: str, target: str = 'aarch64', *, fuse_guards: bo
             if checker.budget != verified.budget:
                 raise InvalidGraph(f'{p.name.s}: source and CFG call budgets differ')
             graphs[p.name.s] = verified.graph
+            if checker.trace is not None:
+                layouts[p.name.s]=checker.trace.freeze(p,verified.graph)
             if p.internal:
                 functions[p.name.s] = verified
             if verified.proof is not None:
@@ -1046,7 +1097,9 @@ def compile_with_proofs(source: str, target: str = 'aarch64', *, fuse_guards: bo
             errors.append(error)
     if errors:
         raise ModuleErrors(errors)
+    if type(loops) is not str:
+        loops.validate(procs.values())
     module = Module(procs, widths, parser.wires, graphs, target,
                     parser.constants, parser.domains, parser.records,parser.package)
-    module._input = _BuildInput.capture(module, source)
+    module._input = _BuildInput.capture(module, source,loops,layouts)
     return module, tuple(proofs)

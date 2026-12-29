@@ -24,7 +24,12 @@ impl<'s> Parser<'s> {
             self.nat()?
         } else {
             match self.exprs[end].kind {
-                Expr::Literal(v) => v,
+                Expr::Literal(v) => {
+                    if let Some(parent) = self.exprs[end].induction {
+                        self.static_indices.insert(parent);
+                    }
+                    v
+                }
                 Expr::Constant(v, ty) if ty.domain.is_none() => v,
                 _ => return Err(at.error("E80", "dynamic upper bound requires limit N")),
             }
@@ -47,6 +52,7 @@ impl<'s> Parser<'s> {
         let marker = self.current;
         let saved = self.lexer.clone();
         let mut iterations = Vec::new();
+        let stages = self.stage_count;
         for j in 0..count.max(1) {
             self.current = marker;
             self.lexer = saved.clone();
@@ -73,6 +79,8 @@ impl<'s> Parser<'s> {
                 iterations.push(scope);
             }
         }
+        let specialized = self.static_indices.remove(index.text);
+        let expandable_only = specialized || self.stage_count != stages;
         let mut body = Vec::new();
         if dynamic {
             body.push(Statement {
@@ -95,7 +103,12 @@ impl<'s> Parser<'s> {
         body.extend(iterations);
         Ok(Stmt::Scope {
             borrow: None,
-            index: Some(index),
+            index: Some(Induction {
+                index,
+                start,
+                dynamic,
+                expandable_only,
+            }),
             body,
             discard: false,
         })
@@ -116,6 +129,7 @@ impl<'s> Parser<'s> {
         let marker = self.current;
         let saved = self.lexer.clone();
         let mut attempts = Vec::new();
+        let stages = self.stage_count;
         let mut continuation = None;
         loop {
             self.current = marker;
@@ -155,6 +169,7 @@ impl<'s> Parser<'s> {
         }
         Ok(Stmt::Retry {
             attempts,
+            staged: self.stage_count != stages,
             exhausted: self.take()?,
             failure: self.failure(depth)?,
         })

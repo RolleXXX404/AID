@@ -74,6 +74,8 @@ struct Parser<'s> {
     in_pre: bool,
     exprs: Vec<Expression<'s>>,
     indices: BTreeMap<&'s str, u64>,
+    static_indices: BTreeSet<&'s str>,
+    stage_count: usize,
     remaining: usize,
     expanded: usize,
     when_depth: usize,
@@ -98,6 +100,8 @@ pub fn parse(mut lexer: Lexer<'_>) -> Result<Program<'_>> {
         in_pre: false,
         exprs: Vec::new(),
         indices: BTreeMap::new(),
+        static_indices: BTreeSet::new(),
+        stage_count: 0,
         remaining: 4096,
         expanded: 0,
         when_depth: 0,
@@ -579,11 +583,19 @@ impl<'s> Parser<'s> {
                     at
                 };
                 let member = self.current.text == ".";
+                let mut induction = None;
                 let index = if member {
                     self.member(slot)?
                 } else {
                     self.indexed(slot)?;
-                    let key = self.nat()?;
+                    let key = if at.text != "stage" && self.indices.contains_key(self.current.text)
+                    {
+                        let name = self.take()?.text;
+                        induction = Some(name);
+                        self.indices[name]
+                    } else {
+                        self.nat()?
+                    };
                     self.expect("]")?;
                     key
                 };
@@ -603,15 +615,17 @@ impl<'s> Parser<'s> {
                         self.push(slot, Expr::Member(index))
                     } else {
                         let k = self.push(slot, Expr::Literal(index));
+                        self.exprs[k].induction = induction;
                         self.push(slot, Expr::Index(k))
                     };
                     value = self.push(operator, Expr::Binary(lhs, value));
                 }
                 self.expect(";")?;
                 if at.text == "stage" {
+                    self.stage_count += 1;
                     Stmt::Stage { slot, index, value }
                 } else {
-                    Stmt::Store(slot, index, value)
+                    Stmt::Store(slot, index, value, induction)
                 }
             }
             "publish" | "cancel" | "consume" | "retain" => {
@@ -670,7 +684,11 @@ impl<'s> Parser<'s> {
 
     fn push(&mut self, at: Token<'s>, kind: Expr<'s>) -> Id {
         let id = self.exprs.len();
-        self.exprs.push(Expression { at, kind });
+        self.exprs.push(Expression {
+            at,
+            kind,
+            induction: None,
+        });
         id
     }
 
@@ -785,7 +803,9 @@ impl<'s> Parser<'s> {
                     }
                     self.when_expression(name, depth)?
                 } else if let Some(&v) = self.indices.get(name.text) {
-                    self.push(name, Expr::Literal(v))
+                    let id = self.push(name, Expr::Literal(v));
+                    self.exprs[id].induction = Some(name.text);
+                    id
                 } else if self.in_post && name.text == "result" {
                     if self.in_pre {
                         return Err(name.error("E75", "result is unavailable before the call"));

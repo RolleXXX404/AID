@@ -1,0 +1,76 @@
+// The bound is a u64. It is captured once even though the body updates n.
+proc prefix64(a: loan view<u32,64>, count: u64) -> u32 uses [read(a)] {
+    let mut total: u32 = 0;
+    let mut n = count;
+    for i in 3..n limit 64 {
+        total +%= a[i];
+        n = 0;
+    } else return 99;
+    return total;
+}
+
+proc scan64(a: loan view<u32,64>, key: u32) -> u32 uses [read(a)] {
+    let mut t = key;
+    for i in 1..64 {
+        t = (t *% 5) ^ a[i];
+    }
+    return t;
+}
+
+proc sum64(a: loan view<u32,64>, key: u32) -> u32 uses [read(a)] {
+    let mut total: u32 = 0;
+    for i in 0..64 {
+        total +%= a[i] ^ key;
+    }
+    return total;
+}
+
+// Nested ranges, transient borrows and two simultaneously live words.
+proc nested(v: edit view<u32,17>, cut: u32) -> u32 uses [read(v), write(v)] {
+    let mut x: u32 = 0;
+    let mut y: u32 = 7;
+    for i in 0..17 {
+        for j in 1..6 {
+            let tmp = x;
+            if (v[i] & j) == 0 { x = y +% i; } else { x +%= j; }
+            y = tmp ^ (i +% j);
+        }
+        edit v as words {
+            words[i] +%= x;
+        }
+        if i == cut { return y; }
+    }
+    return x ^ y;
+}
+
+// Neither bound nor result may be narrowed to u32.
+proc high_indices(seed: u64) -> u64 uses [] {
+    let mut x = seed;
+    for i in 0xffff_ffff_ffff_ffee..0xffff_ffff_ffff_ffff {
+        x = (x << 1) ^ i;
+    }
+    return x;
+}
+
+// A triangular bound needs a different inner shape in each outer copy.
+proc triangle(key: u32) -> u32 uses [] {
+    let mut t = key;
+    for i in 1..10 {
+        for j in 0..i {
+            t = (t +% j) ^ i;
+        }
+    }
+    return t;
+}
+
+proc stop_early(data: loan view<u32,19>, x: u32) -> u32 uses [read(data)] {
+    let mut total = x;
+    for i in 0..19 {
+        let v = add_checked(total, data[i]) else return i;
+        total = when (v & 3) {
+            0 -> v >> 1;
+            else -> v;
+        };
+    }
+    return total;
+}

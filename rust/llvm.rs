@@ -1,4 +1,7 @@
 //! Emit textual LLVM IR from a checked module. No calls to the LLVM library.
+mod loops;
+pub use loops::LoopPolicy;
+pub(crate) use loops::unmatched;
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::ast::*;
@@ -21,6 +24,7 @@ struct Writer<'a, 's> {
     temp: usize,
     labels: usize,
     current: usize,
+    counters: BTreeMap<&'s str, loops::Counter>,
 }
 
 pub fn render(module: &Module<'_>, fuse_guards: bool) -> String {
@@ -30,7 +34,7 @@ pub fn render(module: &Module<'_>, fuse_guards: bool) -> String {
     // Calls can only name earlier declarations. A reverse pass through the
     // independently checked source marks helpers reached from protocol code.
     for proc in module.program.procs.iter().rev() {
-        let block = module.simd
+        let block = module.options.simd
             && (protected.contains(proc.name.text)
                 || proc
                     .params
@@ -46,15 +50,21 @@ pub fn render(module: &Module<'_>, fuse_guards: bool) -> String {
             temp: 0,
             labels: 0,
             current: 0,
+            counters: BTreeMap::new(),
         };
         bodies.push(writer.function(proc, fuse_guards));
     }
-    declarations
+    let ir = declarations
         .into_iter()
         .chain(bodies.into_iter().rev())
         .collect::<Vec<_>>()
         .join("\n\n")
-        + "\n"
+        + "\n";
+    if module.options.loops == LoopPolicy::Expand && module.options.loop_at.is_empty() {
+        ir
+    } else {
+        loops::metadata(ir)
+    }
 }
 
 fn opcode(op: &str) -> &'static str {
@@ -141,7 +151,7 @@ impl<'s> Writer<'_, 's> {
         let mut params = Vec::new();
         let mut state = State::default();
         let signext = self.module.target == Target::Riscv64;
-        let data = self.module.simd && self.protected_calls.is_none();
+        let data = self.module.options.simd && self.protected_calls.is_none();
         let mut attribute = "";
         for (i, (name, ty)) in proc.params.iter().enumerate() {
             if ty.kind == Kind::Int {
@@ -319,7 +329,8 @@ impl<'s> Writer<'_, 's> {
             }
             Expr::Outcome(_) | Expr::Not(_) => unreachable!("postcondition in executable code"),
             Expr::Name => state.scalars[node.at.text].clone(),
-            Expr::Literal(k) | Expr::Constant(k, _) => k.to_string(),
+            Expr::Literal(k) => self.induction(node.induction, *k, w),
+            Expr::Constant(k, _) => k.to_string(),
             Expr::Code(inner) | Expr::Wrap(inner, _) | Expr::Unbox(inner) => {
                 self.value(state, *inner)
             }
@@ -488,7 +499,7 @@ impl<'s> Writer<'_, 's> {
         for stmt in body {
             match &stmt.kind {
                 Stmt::Move(..) | Stmt::Drop(..) => {}
-                Stmt::Store(name, index, value) => {
+                Stmt::Store(name, index, value, induction) => {
                     let (p, ty) = self.resources[self.proc.root(name.text)];
                     let w = ty.element(&self.module.program.records, *index).width;
                     let (unit, offset) = ty.record.map_or((w, *index as usize), |id| {
@@ -498,13 +509,25 @@ impl<'s> Writer<'_, 's> {
                         )
                     });
                     let v = self.value(&state, *value);
+                    let offset = self.induction(*induction, offset as u64, 32);
                     let cell =
                         self.fresh(format!("getelementptr i{unit}, ptr %p{p}, i32 {offset}"));
                     self.lines
                         .push(format!("  store i{w} {v}, ptr {cell}, align {}", w / 8));
                 }
                 Stmt::Limit(..) => {}
-                Stmt::Scope { body, discard, .. } => {
+                Stmt::Scope {
+                    body,
+                    index,
+                    discard,
+                    ..
+                } => {
+                    if let Some(site) = index
+                        && let Some(factor) = self.factor(self.policy(stmt), *site, body)
+                    {
+                        self.counted(&mut state, *site, body, factor)?;
+                        continue;
+                    }
                     if !discard {
                         let end = self.block(state.clone(), body)?;
                         state.staged = end.staged;
@@ -584,8 +607,15 @@ impl<'s> Writer<'_, 's> {
                     self.merge(&mut state, &incoming);
                 }
                 Stmt::Retry {
-                    attempts, failure, ..
+                    attempts,
+                    failure,
+                    staged,
+                    ..
                 } => {
+                    if !staged && Self::retain_variable(self.policy(stmt), attempts.len()) {
+                        self.retry_loop(&mut state, attempts, failure)?;
+                        continue;
+                    }
                     self.labels += 1;
                     let join = self.labels;
                     let mut current = state.clone();

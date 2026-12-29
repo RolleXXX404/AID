@@ -20,7 +20,7 @@ TOTAL = {ADD, SUB, MUL, SHL, LSHR, AND, OR, XOR, ICMP}
 def bind_api(bind):
     ptr, num, text = C.c_void_p, C.c_uint, C.c_char_p
     array = C.POINTER(ptr)
-    for name in ('GetParam', 'GetSuccessor', 'GetIncomingBlock', 'GetIncomingValue'):
+    for name in ('GetParam', 'GetIncomingBlock', 'GetIncomingValue'):
         bind(name, ptr, ptr, num)
     for name in (
         'GetCondition',
@@ -42,7 +42,6 @@ def bind_api(bind):
         'GetLinkage',
         'CountIncoming',
         'GetAlignment',
-        'GetNumSuccessors',
         'GetICmpPredicate',
         'GetIntTypeWidth',
         'GetNUW',

@@ -36,6 +36,7 @@ impl<'s> Parser<'s> {
     pub(super) fn nat(&mut self) -> Result<u64> {
         let t = self.take()?;
         if let Some(&i) = self.indices.get(t.text) {
+            self.static_indices.insert(t.text);
             Ok(i)
         } else if let Some(&(value, ty)) = self.constants.get(t.text) {
             if ty.domain.is_some() {

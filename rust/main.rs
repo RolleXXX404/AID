@@ -1,4 +1,5 @@
 //! CLI for the independent front end. The output is textual, never a native executable.
+use std::collections::BTreeMap;
 use std::env;
 use std::ffi::OsStr;
 use std::fs;
@@ -6,7 +7,7 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use aidc::{Target, check_all, compile, compile_for_simd, explain};
+use aidc::{CodegenOptions, LoopPolicy, Target, check_all, compile_with_options, explain};
 
 const HELP: &str = "aidc-rs (experimental AID Language front end)
 Usage: aidc-rs <check|raw|prove> FILE [--target aarch64|riscv64|x86_64|wasm32] [-o FILE]
@@ -14,6 +15,7 @@ Usage: aidc-rs <check|raw|prove> FILE [--target aarch64|riscv64|x86_64|wasm32] [
        aidc-rs explain ERROR_CODE
   check   Validate the source and print its procedure names [--keep-going]
   raw     Emit textual IR before LLVM optimization [--simd[=auto|neon|sse2|avx2|rvv|simd128]]
+          [--loops expand|auto|keep|2|4|8|16] [--loop-at LINE:COLUMN=POLICY ...]
   prove   Check contracts and print a summary [--proc NAME] [--format json|smt2]
 Use - as FILE to read standard input. The default target is aarch64.";
 
@@ -32,6 +34,8 @@ struct Options {
     proc: Option<String>,
     fuse_guards: bool,
     simd: bool,
+    loops: LoopPolicy,
+    loop_at: BTreeMap<(usize, usize), LoopPolicy>,
     input: PathBuf,
     modules: Vec<PathBuf>,
     target: Target,
@@ -71,6 +75,8 @@ fn options() -> Result<Option<Options>, String> {
     let mut output = None;
     let mut fuse_guards = true;
     let mut simd = None;
+    let mut loops = LoopPolicy::Expand;
+    let mut loop_at = BTreeMap::new();
     let mut json_diagnostics = false;
     let mut keep_going = false;
     let mut smt2 = false;
@@ -118,6 +124,36 @@ fn options() -> Result<Option<Options>, String> {
                 proc = Some(s[7..].to_string())
             }
             Some("--no-guard-fusion") => fuse_guards = false,
+            Some(s)
+                if action == Action::Raw && (s == "--loop-at" || s.starts_with("--loop-at=")) =>
+            {
+                let error = "expected --loop-at LINE:COLUMN=POLICY";
+                let option = s
+                    .strip_prefix("--loop-at=")
+                    .map(String::from)
+                    .or_else(|| args.next()?.into_string().ok())
+                    .ok_or(error)?;
+                let (location, name) = option.split_once('=').ok_or(error)?;
+                let (line, col) = location.split_once(':').ok_or(error)?;
+                let coordinate = |part: &str| {
+                    if part.starts_with('0') || !part.bytes().all(|c| c.is_ascii_digit()) {
+                        return Err(error);
+                    }
+                    part.parse::<usize>().map_err(|_| error)
+                };
+                let key = (coordinate(line)?, coordinate(col)?);
+                if loop_at.insert(key, name.parse()?).is_some() {
+                    return Err(format!("duplicate loop override at {location}"));
+                }
+            }
+            Some(s) if action == Action::Raw && (s == "--loops" || s.starts_with("--loops=")) => {
+                let name = s
+                    .strip_prefix("--loops=")
+                    .map(String::from)
+                    .or_else(|| args.next()?.into_string().ok())
+                    .ok_or("missing loop policy")?;
+                loops = name.parse()?;
+            }
             Some(s) if action == Action::Raw && (s == "--simd" || s.starts_with("--simd=")) => {
                 let value = if let Some(name) = s.strip_prefix("--simd=") {
                     name.to_owned()
@@ -166,6 +202,8 @@ fn options() -> Result<Option<Options>, String> {
         proc,
         fuse_guards,
         simd: simd.is_some(),
+        loops,
+        loop_at,
         input: input.ok_or("missing source path")?,
         modules,
         target,
@@ -234,10 +272,17 @@ fn execute(options: Options) -> Result<(), String> {
                 items.join("\n\n")
             }
         })?
-    } else if options.simd {
-        compile_for_simd(&text, options.target).map_err(|e| diagnostics(&e))?
     } else {
-        compile(&text, options.target).map_err(|e| diagnostics(&e))?
+        compile_with_options(
+            &text,
+            options.target,
+            CodegenOptions {
+                simd: options.simd,
+                loops: options.loops,
+                loop_at: options.loop_at,
+            },
+        )
+        .map_err(|e| diagnostics(&e))?
     };
     let result = if options.action == Action::Raw {
         if options.fuse_guards {

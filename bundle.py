@@ -83,7 +83,7 @@ def match_review(report, files):
 
 
 def generate(module, source: bytes, opt: int, require_closed: bool, *,
-             reviewed=False, simd=None, require_simd=(), keep_scalar=()):
+             reviewed=False, simd=None, require_simd=(), keep_scalar=(),loops=None,require_loop=()):
     try:
         module = module.for_build(source)
     except ValueError as exc:
@@ -92,11 +92,16 @@ def generate(module, source: bytes, opt: int, require_closed: bool, *,
         raise
     target = module.target
     selected = resolve_simd(target, simd)
+    loops=module.loop_policy if loops is None else loops
     if require_simd and selected is None:
         raise ValueError('--require-simd requires --simd')
     if keep_scalar and selected is None:
         raise ValueError('--keep-scalar requires --simd')
+    if require_loop and loops=='expand':
+        raise ValueError('--require-loop needs a compact loop policy')
     if reviewed:
+        if loops!='expand':
+            raise ValueError('--reviewed requires expanded loops')
         if selected is not None:
             raise ValueError('--reviewed cannot be combined with --simd')
         if target == 'wasm32' or opt != 2:
@@ -106,6 +111,15 @@ def generate(module, source: bytes, opt: int, require_closed: bool, *,
         raise ValueError('--closed requires an ELF target')
     inspect_code = None
     compiler_files = COMPILER_FILES
+    backend={}
+    loop_report=None
+    if type(loops) is not str or loops!='expand':
+        import loopir
+        loopir.policy(loops)
+        compiler_files+=('loopir.py',)
+        loop_report=[]
+        backend['loop_counts']={}
+        required_loops=loopir.requirements(module,require_loop)
     if selected is not None:
         import simd as vector
         compiler_files += ('simd.py', 'reductions.py')
@@ -115,12 +129,12 @@ def generate(module, source: bytes, opt: int, require_closed: bool, *,
             if name in decoded:
                 raise ValueError(f'duplicate object code for {name}')
             decoded[name] = vector.machine_evidence(target, assembly)
-    ir, proofs = emit_with_proofs(module.procs, module.graphs, target, simd=selected is not None)
-    if selected is None:
-        products = emit_bundle(ir, target, opt)
-    else:
+    ir, proofs = emit_with_proofs(module.procs, module.graphs, target, simd=selected is not None,
+                                 loops=loops,loop_report=loop_report,layouts=module.loop_layouts(loops))
+    if selected is not None:
         requested, kept = vector.policy(module, require_simd, keep_scalar)
-        products = emit_bundle(ir, target, opt, simd=selected, keep_scalar=kept)
+        backend.update(simd=selected,keep_scalar=kept)
+    products = emit_bundle(ir, target, opt, **backend)
     obj = products['obj']
     flows = [render(p, module.graphs[name]) for name, p in module.procs.items()]
     files = {
@@ -171,6 +185,8 @@ def generate(module, source: bytes, opt: int, require_closed: bool, *,
         except CNameError as error:
             report['c_header_error'] = str(error)
 
+    if loop_report is not None:
+        report['loops']=loopir.report(module,loops,loop_report,backend['loop_counts'],required_loops)
     if selected is not None:
         report['simd'] = vector.report(module, selected, opt, ir, products['ir'].decode('utf-8'),
                                        decoded, requested, kept)
@@ -187,6 +203,11 @@ def link_notes(report):
     """Report dependencies in the emitted object. The source alone cannot predict them."""
     target = report['target']['name']
     profile = f"{target} O{report['optimization']}"
+    if 'loops' in report:
+        info=report['loops']
+        edges=info['backedges']
+        yield (f"{profile} {info['policy']} loops: reachable backedges "
+               f"raw={sum(edges['raw'].values())}, target={sum(edges['target'].values())}")
     if 'simd' in report:
         info = report['simd']
         packed = [row['name'] for row in info['functions'].values() if row['status'] == 'packed']
@@ -209,12 +230,13 @@ def link_notes(report):
 
 
 def build(module, source: bytes, target_dir: Path, opt: int, require_closed: bool, *,
-          reviewed=False, simd=None, require_simd=(), keep_scalar=()):
+          reviewed=False, simd=None, require_simd=(), keep_scalar=(),loops=None,require_loop=()):
     """Publish only after all emission and checks have succeeded."""
     if target_dir.exists() or target_dir.is_symlink():
         raise ValueError(f'output already exists: {target_dir}. Choose a new build directory')
     files, report = generate(module, source, opt, require_closed, reviewed=reviewed,
-                             simd=simd, require_simd=require_simd, keep_scalar=keep_scalar)
+                             simd=simd, require_simd=require_simd, keep_scalar=keep_scalar,
+                             loops=loops,require_loop=require_loop)
     target_dir.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(prefix='.aid-build-', dir=target_dir.parent) as tmp:
         path = Path(tmp)

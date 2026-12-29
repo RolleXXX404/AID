@@ -23,7 +23,7 @@ def collect(out):
     for target in ('aarch64', 'riscv64', 'x86_64', 'wasm32'):
         counts = Counter()
         for path in sorted(Path('examples').rglob('*.aid')):
-            if path == Path('examples/systems/simd.aid'):
+            if path in (Path('examples/systems/simd.aid'), Path('examples/systems/loop_policy.aid')):
                 continue
             text = path.read_text(encoding='utf-8')
             if path == Path('examples/modules/main.aid'):

@@ -1089,7 +1089,7 @@ impl<'s> Checker<'_, 's> {
                     .change(self.proc, &self.resources, *name, None, "drop")?;
                 state.invalidate(self.proc, name.text);
             }
-            Stmt::Store(name, index, value) => {
+            Stmt::Store(name, index, value, _) => {
                 let name = state.rights.access(self.proc, *name, "write")?;
                 let ty = *self
                     .resources
@@ -1360,7 +1360,7 @@ impl<'s> Checker<'_, 's> {
                     discard,
                 } => {
                     if let Some(key) = index {
-                        self.fresh(&state, *key)?;
+                        self.fresh(&state, key.index)?;
                     }
                     let old = (self.obligations, self.depth, self.work);
                     let mut child = state.clone();
@@ -1393,6 +1393,7 @@ impl<'s> Checker<'_, 's> {
                     attempts,
                     exhausted,
                     failure,
+                    ..
                 } => {
                     self.retry(&mut state, at, attempts, *exhausted, failure)?;
                 }

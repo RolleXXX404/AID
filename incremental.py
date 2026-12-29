@@ -39,7 +39,7 @@ class ObjectSession:
             self._bytes = 0
 
     def compile(self, source: str, target='aarch64', opt=2, *, pic=False, closed=False,
-                fuse_guards=True, simd=None) -> Product:
+                fuse_guards=True, simd=None, loops='expand') -> Product:
         # Validate flags even on hits. In Python False and 0 compare equal.
         if type(source) is not str or type(target) is not str:
             raise ValueError('expected a source string and target name')
@@ -50,11 +50,11 @@ class ObjectSession:
         if target == 'wasm32' and (pic or closed):
             raise ValueError('pic and closed require an ELF target')
         selected = aidllvm.resolve_simd(target, simd)
-        module = compile_source(source, target, fuse_guards=fuse_guards)
-        ir = module.llvm_ir(simd=selected is not None)  # Rechecks the entire graph, even on hits.
+        module = compile_source(source, target, fuse_guards=fuse_guards,loops=loops)
+        ir = module.llvm_ir(simd=selected is not None,loops=loops)  # Recheck even on hits.
         # Compare the full IR, never a caller-provided digest or a pathname.
         # The loaded LLVM instance and compiler code are fixed for this process.
-        key = (ir, target, aidllvm.target_profile(target, selected), opt, pic, selected)
+        key = (ir, target, aidllvm.target_profile(target, selected), opt, pic, selected, loops)
         with self._lock:
             item = self._items.get(key)
             if item is None:
@@ -81,10 +81,13 @@ class ObjectSession:
         self._bytes += size
 
 
-def batch(lines, output, target, opt, closed, *, fuse_guards=True, simd=None):
+def batch(lines, output, target, opt, closed, *, fuse_guards=True, simd=None, loops='expand'):
     """JSON Lines: one UTF-8 encoded JSON source string in, one result out."""
     session = ObjectSession()
     selected = aidllvm.resolve_simd(target, simd)
+    if type(loops) is not str or loops!='expand':
+        from loopir import policy
+        policy(loops)
     failed = False
     count = 0
     for count, raw in enumerate(lines, 1):
@@ -94,7 +97,7 @@ def batch(lines, output, target, opt, closed, *, fuse_guards=True, simd=None):
                 raise ValueError('expected a JSON string containing AID source')
             source.encode('utf-8')  # Reject lone surrogate escapes.
             product = session.compile(source, target, opt, closed=closed, fuse_guards=fuse_guards,
-                                      simd=selected)
+                                      simd=selected,loops=loops)
         except AidError as ex:
             error = json.loads(diagnostic(f'input-{count}', source, ex, 'json'))
             result = dict(ok=False, error=error)
@@ -106,6 +109,8 @@ def batch(lines, output, target, opt, closed, *, fuse_guards=True, simd=None):
                           object_base64=base64.b64encode(product.data).decode('ascii'))
         if selected is not None:
             result.update(simd=selected, target=target)
+        if loops!='expand':
+            result.update(loops=loops if type(loops) is str else loops.arguments())
         failed |= not result['ok']
         print(json.dumps(dict(request=count, **result)), file=output, flush=True)
     if not count:

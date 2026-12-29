@@ -14,6 +14,7 @@ mod solver;
 pub use post::prefix_experiment;
 
 pub use diagnostic::{CallFailure, Counterexample, Diagnostic, InconclusiveProof, Note, explain};
+pub use llvm::LoopPolicy;
 use std::str::FromStr;
 
 const MAX_DEPTH: usize = 128;
@@ -54,7 +55,15 @@ struct Core<'s> {
     program: ast::Program<'s>,
     widths: Vec<u8>,
     target: Target,
-    simd: bool,
+    options: CodegenOptions,
+}
+
+#[derive(Clone, Default, Debug)]
+pub struct CodegenOptions {
+    pub simd: bool,
+    pub loops: LoopPolicy,
+    /// One-based locations of for/do keywords in the combined source.
+    pub loop_at: std::collections::BTreeMap<(usize, usize), LoopPolicy>,
 }
 
 enum Body<'s> {
@@ -63,28 +72,43 @@ enum Body<'s> {
 }
 
 pub fn compile(source: &str, target: Target) -> Result<Module<'_>> {
-    compile_inner(source, target, false, false)
-        .map_err(|mut items| Box::new(items.pop().expect("nonempty diagnostics")))
+    compile_with_options(source, target, CodegenOptions::default())
 }
 
 /// Request the checked alias and protocol attributes for the SIMD backend.
 /// The IR is still scalar and all original proof obligations are mandatory.
 pub fn compile_for_simd(source: &str, target: Target) -> Result<Module<'_>> {
-    compile_inner(source, target, false, true)
+    compile_with_options(
+        source,
+        target,
+        CodegenOptions {
+            simd: true,
+            ..Default::default()
+        },
+    )
+}
+
+/// Choose the representation after checking every finite proof copy.
+pub fn compile_with_options(
+    source: &str,
+    target: Target,
+    options: CodegenOptions,
+) -> Result<Module<'_>> {
+    compile_inner(source, target, false, options)
         .map_err(|mut items| Box::new(items.pop().expect("nonempty diagnostics")))
 }
 
 /// Check independent procedures in source order. Parse errors stop the pass.
 /// A partially checked module is never returned, even in this mode.
 pub fn check_all(source: &str, target: Target) -> std::result::Result<Module<'_>, Vec<Diagnostic>> {
-    compile_inner(source, target, true, false)
+    compile_inner(source, target, true, CodegenOptions::default())
 }
 
 fn compile_inner(
     source: &str,
     target: Target,
     keep_going: bool,
-    simd: bool,
+    options: CodegenOptions,
 ) -> std::result::Result<Module<'_>, Vec<Diagnostic>> {
     let first = lexer::Lexer::new(source)
         .next_token()
@@ -95,7 +119,7 @@ fn compile_inner(
             lexer::Lexer::prepared(&package.words),
             target,
             keep_going,
-            simd,
+            options,
         )
         .map_err(|mut errors| {
             for e in &mut errors {
@@ -121,7 +145,7 @@ fn compile_inner(
             proofs: compiled.proofs,
         })
     } else {
-        compile_unit(lexer::Lexer::new(source), target, keep_going, simd)
+        compile_unit(lexer::Lexer::new(source), target, keep_going, options)
     }
 }
 
@@ -129,10 +153,17 @@ fn compile_unit(
     lex: lexer::Lexer<'_>,
     target: Target,
     keep_going: bool,
-    simd: bool,
+    options: CodegenOptions,
 ) -> std::result::Result<Module<'_>, Vec<Diagnostic>> {
     let program = parser::parse(lex).map_err(|e| vec![*e])?;
     let check::Verified { widths, proofs } = check::verify(&program, target, keep_going)?;
+    if let Some((line, col)) = llvm::unmatched(&program, &options) {
+        return Err(vec![
+            *program.procs[0]
+                .name
+                .error("E80", format!("no loop at {line}:{col}")),
+        ]);
+    }
     let symbols = program
         .procs
         .iter()
@@ -148,7 +179,7 @@ fn compile_unit(
             program,
             widths,
             target,
-            simd,
+            options,
         }),
         symbols,
         proofs,

@@ -31,6 +31,12 @@ def main():
                         help='require packed arithmetic in the IR and object of PROC (build --simd)')
     parser.add_argument('--keep-scalar', action='append', metavar='PROC', default=[],
                         help='exclude PROC and its helpers from vectorization (build --simd)')
+    parser.add_argument('--loops',metavar='POLICY',
+                        help='loop lowering: expand (default), auto, keep or a fixed unroll factor 2/4/8/16')
+    parser.add_argument('--loop-at',action='append',default=[],metavar='LINE:COLUMN=POLICY',
+                        help='override the loop at this source keyword (repeatable)')
+    parser.add_argument('--require-loop',action='append',metavar='PROC',default=[],
+                        help='require a reachable backedge in both raw and target IR (build --loops)')
     parser.add_argument('-O', type=int, choices=range(4), default=2)
     parser.add_argument('--no-guard-fusion', action='store_false', dest='fuse_guards',
                         help='retain the original three capacity guards in the checked graph')
@@ -53,6 +59,24 @@ def main():
         if value == '--simd' and (i+1 == len(argv) or argv[i+1] not in simd_choices):
             argv[i] = '--simd=auto'
     args = parser.parse_args(argv)
+    if args.loops is not None or args.loop_at:
+        from loopir import policy,Selection
+        try:
+            if args.loops is None:
+                args.loops='expand'
+            policy(args.loops)
+            if args.loop_at:
+                args.loops=Selection.parse(args.loops,args.loop_at)
+        except ValueError as exc:
+            parser.error(str(exc))
+        if args.action not in ('raw','ir','asm','obj','build','batch'):
+            parser.error('--loops requires raw, ir, asm, obj, build or batch')
+        if args.reviewed and args.loops!='expand':
+            parser.error('--reviewed requires expanded loops')
+    else:
+        args.loops='expand'
+    if args.require_loop and (args.action!='build' or args.loops=='expand'):
+        parser.error('--require-loop requires build --loops with a compact policy')
     if args.require_simd and (args.action != 'build' or not args.simd):
         parser.error('--require-simd requires build --simd')
     if args.keep_scalar and (args.action != 'build' or not args.simd):
@@ -92,10 +116,10 @@ def main():
         try:
             if args.source == Path('-'):
                 sys.exit(batch(sys.stdin.buffer, sys.stdout, args.target, args.O, args.closed,
-                               fuse_guards=args.fuse_guards, simd=args.simd))
+                               fuse_guards=args.fuse_guards, simd=args.simd, loops=args.loops))
             with args.source.open('rb') as lines:
                 sys.exit(batch(lines, sys.stdout, args.target, args.O, args.closed,
-                               fuse_guards=args.fuse_guards, simd=args.simd))
+                               fuse_guards=args.fuse_guards, simd=args.simd, loops=args.loops))
         except (OSError, RuntimeError, ValueError) as exc:
             sys.exit(f'{args.source}: {exc}')
     if args.action == 'build' and not args.out:
@@ -128,13 +152,14 @@ def main():
                 sys.stdout.buffer.write(data.encode())
             return
         m, verified = compile_with_proofs(source, args.target, fuse_guards=args.fuse_guards,
-                                          keep_going=args.keep_going)
+                                          keep_going=args.keep_going,loops=args.loops)
         if args.proc:
             args.proc=m.resolve(args.proc)
         if args.action == 'build':
             from bundle import build, link_notes
             report = build(m, original, args.out, args.O, args.closed, reviewed=args.reviewed,
-                           simd=args.simd, require_simd=args.require_simd, keep_scalar=args.keep_scalar)
+                           simd=args.simd, require_simd=args.require_simd, keep_scalar=args.keep_scalar,
+                           loops=args.loops,require_loop=args.require_loop)
             if 'c_header_error' in report:
                 print(f"warning: {report['c_header_error']}", file=sys.stderr)
             for note in link_notes(report):
@@ -166,13 +191,13 @@ def main():
                 graphs=[m.package.display(text) for text in graphs]
             data = ('\n\n'.join(graphs) + '\n').encode()
         elif args.action == 'raw':
-            data = m.llvm_ir(simd=args.simd is not None).encode()
+            data = m.llvm_ir(simd=args.simd is not None, loops=args.loops).encode()
         elif args.reviewed:
             from bundle import generate
             files, _ = generate(m, original, args.O, True, reviewed=True)
             data = files['module.o']
         else:
-            data = emit(m.llvm_ir(simd=args.simd is not None), args.target, args.action, args.O,
+            data = emit(m.llvm_ir(simd=args.simd is not None,loops=args.loops), args.target, args.action, args.O,
                         simd=args.simd)
         if args.closed and not args.reviewed:
             from audit import closed

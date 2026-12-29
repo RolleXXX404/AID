@@ -162,9 +162,51 @@ def _library():
 
 
 @cache
+def _initialize_cfg(lib):
+    bind = _binder(lib)
+    ptr, num = C.c_void_p, C.c_uint
+    bind("GetSuccessor",ptr,ptr,num)
+    bind("GetNumSuccessors",num,ptr)
+    bind("GetBasicBlockTerminator",ptr,ptr)
+    bind("GetValueName2",ptr,ptr,C.POINTER(C.c_size_t))
+
+
+def _backedges(lib,module):
+    """Count DFS backedges from each entry on the actual verified LLVM CFG."""
+    counts={}
+    fn=lib.LLVMGetFirstFunction(module)
+    while fn:
+        entry=lib.LLVMGetFirstBasicBlock(fn)
+        if entry:
+            length=C.c_size_t()
+            name=lib.LLVMGetValueName2(fn,C.byref(length))
+            key=C.string_at(name,length.value).decode('utf-8')
+            seen,active=set(),set()
+            edges=0
+            stack=[(entry,False)]
+            while stack:
+                block,leaving=stack.pop()
+                if leaving:
+                    active.remove(block)
+                elif block in active:
+                    edges+=1
+                elif block not in seen:
+                    seen.add(block)
+                    active.add(block)
+                    stack.append((block,True))
+                    term=lib.LLVMGetBasicBlockTerminator(block)
+                    for i in reversed(range(lib.LLVMGetNumSuccessors(term))):
+                        stack.append((lib.LLVMGetSuccessor(term,i),False))
+            counts[key]=edges
+        fn=lib.LLVMGetNextFunction(fn)
+    return counts
+
+
+@cache
 def _initialize_simd(lib):
     # Bind the extra API under _LOCK, only for the optional userspace profile.
     from reductions import bind_api
+    _initialize_cfg(lib)
     bind = _binder(lib)
     ptr, text, num, size = C.c_void_p, C.c_char_p, C.c_int, C.c_size_t
     bind("PassBuilderOptionsSetSLPVectorization", None, ptr, num)
@@ -265,16 +307,18 @@ def emit(ir: str, target: str, kind: str = "asm", opt: int = 2, *,
 
 
 def emit_bundle(ir: str, target: str, opt: int = 2, *, pic: bool = False,
-                simd: str | None = None, keep_scalar=()) -> dict[str, bytes]:
+                simd: str | None = None, keep_scalar=(), loop_counts=None) -> dict[str, bytes]:
     """Produce all three views of one verified, optimized module."""
     with _target_scope(target):
-        return _outputs(ir, target, ("ir", "asm", "obj"), opt, pic, simd, keep_scalar)
+        return _outputs(ir, target, ("ir", "asm", "obj"), opt, pic, simd, keep_scalar, loop_counts)
 
 
-def _outputs(ir, target, kinds, opt, pic, simd, keep_scalar=()):
+def _outputs(ir, target, kinds, opt, pic, simd, keep_scalar=(), loop_counts=None):
     if not isinstance(ir, str) or not ir.strip() or "\0" in ir:
         raise ValueError("Expected non-empty textual IR without NUL characters")
     profile = target_profile(target, simd)
+    if loop_counts is not None and (type(loop_counts) is not dict or loop_counts):
+        raise ValueError('loop_counts must be an empty dictionary')
     if (type(keep_scalar) is not tuple or
             not all(type(name) is str and name and name.isascii() and '\0' not in name
                     for name in keep_scalar) or (keep_scalar and simd is None)):
@@ -289,6 +333,8 @@ def _outputs(ir, target, kinds, opt, pic, simd, keep_scalar=()):
     with _LOCK:
         lib = _library()
         _initialize(profile.backend)
+        if loop_counts is not None:
+            _initialize_cfg(lib)
         if simd is not None:
             _initialize_simd(lib)
 
@@ -345,6 +391,8 @@ def _outputs(ir, target, kinds, opt, pic, simd, keep_scalar=()):
             check(lib.LLVMVerifyModule(module, 2, C.byref(error)), error, "verification")
 
         verify(mod)
+        if loop_counts is not None:
+            initial_edges=_backedges(lib,mod)
         if keep_scalar:
             _keep_scalar(lib, context, mod, keep_scalar)
             verify(mod)
@@ -371,6 +419,8 @@ def _outputs(ir, target, kinds, opt, pic, simd, keep_scalar=()):
             if simd is not None:
                 _check_effects(lib, mod, target, simd)
 
+        if loop_counts is not None:
+            final_edges=_backedges(lib,mod)
         results = {}
         if "ir" in kinds:
             content = lib.LLVMPrintModuleToString(mod)
@@ -397,6 +447,8 @@ def _outputs(ir, target, kinds, opt, pic, simd, keep_scalar=()):
             if not output.value:
                 raise RuntimeError("LLVM failed to return an output buffer")
             results[kind] = C.string_at(lib.LLVMGetBufferStart(output), lib.LLVMGetBufferSize(output))
+        if loop_counts is not None:
+            loop_counts.update(raw=initial_edges,target=final_edges)
         return results
 
 

@@ -1,0 +1,44 @@
+// 31 updates. Word zero is a header and must be preserved.
+// With --loops 4 the last three updates follow seven groups of four.
+proc update31(out: edit view<u32,32>, data: loan view<u32,32>, tag: u32) -> u32
+    uses [read(out), write(out), read(data)]
+    ensures [
+        result == 31,
+        out[0] == old(out[0]),
+        out[1] == ((data[1] +% 1) ^ tag),
+        out[2] == ((data[2] +% 2) ^ tag),
+        out[3] == ((data[3] +% 3) ^ tag),
+        out[4] == ((data[4] +% 4) ^ tag),
+        out[5] == ((data[5] +% 5) ^ tag),
+        out[6] == ((data[6] +% 6) ^ tag),
+        out[7] == ((data[7] +% 7) ^ tag),
+        out[8] == ((data[8] +% 8) ^ tag),
+        out[9] == ((data[9] +% 9) ^ tag),
+        out[10] == ((data[10] +% 10) ^ tag),
+        out[11] == ((data[11] +% 11) ^ tag),
+        out[12] == ((data[12] +% 12) ^ tag),
+        out[13] == ((data[13] +% 13) ^ tag),
+        out[14] == ((data[14] +% 14) ^ tag),
+        out[15] == ((data[15] +% 15) ^ tag),
+        out[16] == ((data[16] +% 16) ^ tag),
+        out[17] == ((data[17] +% 17) ^ tag),
+        out[18] == ((data[18] +% 18) ^ tag),
+        out[19] == ((data[19] +% 19) ^ tag),
+        out[20] == ((data[20] +% 20) ^ tag),
+        out[21] == ((data[21] +% 21) ^ tag),
+        out[22] == ((data[22] +% 22) ^ tag),
+        out[23] == ((data[23] +% 23) ^ tag),
+        out[24] == ((data[24] +% 24) ^ tag),
+        out[25] == ((data[25] +% 25) ^ tag),
+        out[26] == ((data[26] +% 26) ^ tag),
+        out[27] == ((data[27] +% 27) ^ tag),
+        out[28] == ((data[28] +% 28) ^ tag),
+        out[29] == ((data[29] +% 29) ^ tag),
+        out[30] == ((data[30] +% 30) ^ tag),
+        out[31] == ((data[31] +% 31) ^ tag)
+    ] {
+    for i in 1..32 {
+        store out[i] = (data[i] +% i) ^ tag;
+    }
+    return 31;
+}

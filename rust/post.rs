@@ -636,7 +636,7 @@ impl<'a, 's> Proof<'a, 's> {
         for stmt in body {
             match &stmt.kind {
                 Stmt::Move(..) | Stmt::Drop(..) => {}
-                Stmt::Store(name, index, value) => {
+                Stmt::Store(name, index, value, _) => {
                     let v = self.program_value(&mut state, *value);
                     state.memory.insert((self.proc.root(name.text), *index), v);
                 }
