@@ -1,0 +1,21 @@
+PASS 8240 inputs, status distribution {0: 4978, 1: 256, 2: 3006}
+PASS 234 source calls including write counts on failures
+PASS 72 UNSAT identities, 77285 bytes, 4 SAT controls, replay_ns={'median': 1884439740.0, 'p95': 2122907026}
+PASS aarch64 expand O0-O3, both raw IRs identical, no runtime dependency
+PASS aarch64 keep O0-O3, both raw IRs identical, no runtime dependency
+PASS aarch64 auto O0-O3, both raw IRs identical, no runtime dependency
+PASS aarch64 4 O0-O3, both raw IRs identical, no runtime dependency
+PASS riscv64 expand O0-O3, both raw IRs identical, no runtime dependency
+PASS riscv64 keep O0-O3, both raw IRs identical, no runtime dependency
+PASS riscv64 auto O0-O3, both raw IRs identical, no runtime dependency
+PASS riscv64 4 O0-O3, both raw IRs identical, no runtime dependency
+PASS x86_64 expand O0-O3, both raw IRs identical, no runtime dependency
+PASS x86_64 keep O0-O3, both raw IRs identical, no runtime dependency
+PASS x86_64 auto O0-O3, both raw IRs identical, no runtime dependency
+PASS x86_64 4 O0-O3, both raw IRs identical, no runtime dependency
+PASS wasm32 expand O0-O3, both raw IRs identical, no runtime dependency
+PASS wasm32 keep O0-O3, both raw IRs identical, no runtime dependency
+PASS wasm32 auto O0-O3, both raw IRs identical, no runtime dependency
+PASS wasm32 4 O0-O3, both raw IRs identical, no runtime dependency
+PASS 64 builds, 16 host, 48 QEMU, 16 Node, 1318400 target calls
+exit 0

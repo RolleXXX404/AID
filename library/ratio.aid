@@ -1,0 +1,51 @@
+// Unsigned 64 x 64 -> 128, followed by division rounded towards zero.
+// Both input words can be maximal. No wider ABI, division intrinsic or heap.
+module ratio {
+    pub error Status: u32 { Ok=0; ZeroDivisor=1; Overflow=2; }
+    const MASK: u64 = 0xffff_ffff;
+
+    // Product in base 2^32. Propagate carries before adding the high limbs.
+    pub fn high(a: u64, b: u64) -> u64
+        ensures [a == 0 || b == 0 => result == 0] {
+        let al = a & MASK;
+        let ah = a >> 32;
+        let bl = b & MASK;
+        let bh = b >> 32;
+        let t = ah * bl + ((al * bl) >> 32);
+        let u = al * bh + (t & MASK);
+        return ah * bh + (t >> 32) + (u >> 32);
+    }
+
+    // The precondition excludes both zero and an unrepresentable quotient.
+    pub fn quotient(upper: u64, lower: u64, divisor: u64) -> u64
+        requires [upper < divisor]
+        ensures [upper == 0 && lower == 0 => result == 0] {
+        let mut rem = upper;
+        let mut digits = lower;
+        for i in 0..64 {
+            // partial is the low word. Bit 64 also forces a subtraction.
+            let partial = (rem << 1) | (digits >> 63);
+            let mut take = rem >> 63;
+            if partial >= divisor { take = 1; }
+            rem = partial -% (divisor * take);
+            digits = (digits << 1) | take;
+        }
+        return digits;
+    }
+
+    pub proc muldiv(out: edit view<u64,1>, a: u64, b: u64, divisor: u64) -> Status
+        uses [read(out), write(out)]
+        ensures [
+            divisor == 0 => result == Status.ZeroDivisor,
+            result == Status.ZeroDivisor => divisor == 0,
+            result != Status.Ok => out[0] == old(out[0]),
+            divisor != 0 && (a == 0 || b == 0) => result == Status.Ok && out[0] == 0
+        ] {
+        guard divisor != 0 else return Status.ZeroDivisor;
+        let upper = high(a,b);
+        guard upper < divisor else return Status.Overflow;
+        let q = quotient(upper,a *% b,divisor);
+        out[0] = q;
+        return Status.Ok;
+    }
+}

@@ -1,0 +1,18 @@
+// A caller using the same two pure functions with a fixed factor.
+use ratio::high;
+use ratio::quotient;
+use ratio::Status;
+
+proc nanoseconds(out: edit view<u64,1>, ticks: u64, freq: u64) -> Status
+    uses [read(out), write(out)]
+    ensures [
+        result != Status.Ok => out[0] == old(out[0]),
+        freq == 0 => result == Status.ZeroDivisor,
+        freq != 0 && ticks == 0 => result == Status.Ok && out[0] == 0
+    ] {
+    guard freq != 0 else return Status.ZeroDivisor;
+    let top = high(ticks,1_000_000_000);
+    guard top < freq else return Status.Overflow;
+    out[0] = quotient(top,ticks *% 1_000_000_000,freq);
+    return Status.Ok;
+}
