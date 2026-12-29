@@ -1,0 +1,73 @@
+AID Language d316434caa6c078c178ee8db3cfd6283c712f732, clean local clone
+test_cancel_every_matching_request (__main__.ModelTests.test_cancel_every_matching_request) ... ok
+test_cancel_races_and_recheck (__main__.ModelTests.test_cancel_races_and_recheck) ... ok
+test_cannot_pass_by_truncating_control (__main__.ModelTests.test_cannot_pass_by_truncating_control) ... ok
+test_coalescence_keeps_sources_only_in_proof (__main__.ModelTests.test_coalescence_keeps_sources_only_in_proof) ... ok
+test_conservation (__main__.ModelTests.test_conservation) ... ok
+test_controls (__main__.ModelTests.test_controls) ... ok
+test_exact_status_and_wrap (__main__.ModelTests.test_exact_status_and_wrap) ... ok
+test_graph_coverage (__main__.ModelTests.test_graph_coverage) ... ok
+test_incomplete_is_unknown (__main__.ModelTests.test_incomplete_is_unknown) ... ok
+test_legacy_replay_preserves_only_the_old_policy (__main__.ModelTests.test_legacy_replay_preserves_only_the_old_policy) ... ok
+test_no_blind_drain_and_full_reclamation (__main__.ModelTests.test_no_blind_drain_and_full_reclamation) ... ok
+test_no_ghost_in_accept (__main__.ModelTests.test_no_ghost_in_accept) ... ok
+test_old_schedule_only_changes_the_replacement_target (__main__.ModelTests.test_old_schedule_only_changes_the_replacement_target) ... ok
+test_premature_close_and_lost_bit_are_rejected (__main__.ModelTests.test_premature_close_and_lost_bit_are_rejected) ... ok
+test_replay_does_not_trust_artifacts_or_traces (__main__.ModelTests.test_replay_does_not_trust_artifacts_or_traces) ... ok
+test_reuse_mutant_fails_before_ack (__main__.ModelTests.test_reuse_mutant_fails_before_ack) ... ok
+
+----------------------------------------------------------------------
+Ran 16 tests in 4.954s
+
+OK
+test_guest_event_controls (__main__.GuestTests.test_guest_event_controls) ... ok
+test_isolation_evidence_is_required_in_every_boot (__main__.GuestTests.test_isolation_evidence_is_required_in_every_boot) ... ok
+test_pinned_adapter_and_probe (__main__.GuestTests.test_pinned_adapter_and_probe) ... ok
+test_published_runs (__main__.GuestTests.test_published_runs) ... ok
+test_race_mask_and_rounds (__main__.GuestTests.test_race_mask_and_rounds) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 0.046s
+
+OK
+fresh          BOUNDED                        depth=25 states=2464 edges=6916 peak=208
+drained        BOUNDED                        depth=25 states=744 edges=1737 peak=68
+slot-tag       VIOLATION  stale_ack           depth=9 states=294 edges=615 peak=110
+shared-notify  BOUNDED                        depth=27 states=1699 edges=4450 peak=126
+unsafe-shared  VIOLATION  stale_signal        depth=20 states=875 edges=2051 peak=88
+duplicate      VIOLATION  double_completion   depth=7 states=145 edges=281 peak=61
+abandon        VIOLATION  lost_ownership      depth=4 states=25 edges=40 peak=13
+no-recheck     VIOLATION  orphan_waiter       depth=7 states=136 edges=268 peak=57
+cycle          VIOLATION  deadlock            depth=15 states=27 edges=37 peak=3
+Replayed all states, transitions, bounds and witnesses
+fresh          BOUNDED                        depth=25 states=2464 edges=6916 peak=208
+drained        BOUNDED                        depth=25 states=744 edges=1737 peak=68
+slot-tag       VIOLATION  stale_ack           depth=9 states=294 edges=615 peak=110
+shared-notify  BOUNDED                        depth=27 states=1699 edges=4450 peak=126
+unsafe-shared  VIOLATION  stale_signal        depth=20 states=875 edges=2051 peak=88
+duplicate      VIOLATION  double_completion   depth=7 states=145 edges=281 peak=61
+abandon        VIOLATION  lost_ownership      depth=4 states=25 edges=40 peak=13
+no-recheck     VIOLATION  orphan_waiter       depth=7 states=136 edges=268 peak=57
+cycle          VIOLATION  deadlock            depth=15 states=27 edges=37 peak=3
+ 1 client WAIT         {"req":1,"slot":0,"sqe":[29,4294967296,1,0,0,0,0,0]} SQ=0/1 CQ=0/0 examples/systems/submission.aid:18
+ 2 client WAIT         {"req":2,"slot":1,"sqe":[29,4294967297,2,0,0,0,0,0]} SQ=0/2 CQ=0/0 examples/systems/submission.aid:18
+ 3 poll   take         {"req":1} SQ=1/2 CQ=0/0 aid-core/kernel/nucleus/src/ring.rs:613
+ 4 poll   add          {"req":1} SQ=1/2 CQ=0/0 aid-core/kernel/nucleus/src/ring.rs:1108
+ 5 client CANCEL       {"count":1,"removed":[1],"tag":4294967296} SQ=1/2 CQ=0/1 aid-core/kernel/nucleus/src/ring.rs:1464
+ 6 client withdraw     {"req":1} SQ=1/2 CQ=0/1 aid-core/kernel/nucleus/src/notify.rs:370
+ 7 client ACK          {"accepted_as":1,"cqe":[4294967296,4294967285,0,0],"probes":[{"candidate":1,"expected":[4294967296,4294967285,0,0],"result":0}]} SQ=1/2 CQ=1/1 examples/systems/ack.aid:11
+ 8 client WAIT         {"req":3,"slot":0,"sqe":[29,8589934592,3,0,0,0,0,0]} SQ=1/3 CQ=1/1 examples/systems/submission.aid:18
+ 9 poll   enqueue      {"req":1} SQ=1/3 CQ=1/1 aid-core/kernel/nucleus/src/notify.rs:327
+10 poll   recheck      {"active":false,"req":1,"withdraw":true} SQ=1/3 CQ=1/1 aid-core/kernel/nucleus/src/ring.rs:1167
+11 poll   take         {"req":2} SQ=2/3 CQ=1/1 aid-core/kernel/nucleus/src/ring.rs:613
+12 poll   add          {"req":2} SQ=2/3 CQ=1/1 aid-core/kernel/nucleus/src/ring.rs:1108
+13 poll   enqueue      {"req":2} SQ=2/3 CQ=1/1 aid-core/kernel/nucleus/src/notify.rs:327
+14 poll   recheck      {"active":true,"req":2,"withdraw":false} SQ=2/3 CQ=1/1 aid-core/kernel/nucleus/src/ring.rs:1167
+15 poll   take         {"req":3} SQ=3/3 CQ=1/1 aid-core/kernel/nucleus/src/ring.rs:613
+16 poll   add          {"req":3} SQ=3/3 CQ=1/1 aid-core/kernel/nucleus/src/ring.rs:1108
+17 poll   enqueue      {"req":3} SQ=3/3 CQ=1/1 aid-core/kernel/nucleus/src/notify.rs:327
+18 peer   SIGNAL       {"for":1,"handle":1,"mask":1} SQ=3/3 CQ=1/1 aid-core/kernel/nucleus/src/notify.rs:275
+19 peer   SIGNAL       {"for":3,"handle":3,"mask":1} SQ=3/3 CQ=1/1 aid-core/kernel/nucleus/src/notify.rs:275
+20 peer   deliver      {"gone":false,"req":3,"sources":[3]} SQ=3/3 CQ=1/2 aid-core/kernel/nucleus/src/ring.rs:1335
+21 client ACK          {"accepted_as":3,"cqe":[8589934592,0,1,0],"probes":[{"candidate":3,"expected":[8589934592,0,1,0],"result":0}]} SQ=3/3 CQ=2/2 examples/systems/ack.aid:11
+exit 0
