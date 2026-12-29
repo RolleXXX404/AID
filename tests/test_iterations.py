@@ -22,6 +22,35 @@ CAPTURE = 'proc f(s:signal<u32>)->u32 uses[acquire(s)]{let mut x:u32=0; for i in
 
 
 def loop_cases():
+    # Literal, named and unrolled indices must select the current version of
+    # the cell. Even a statically small index with effects still executes.
+    for width in (32, 64):
+        fixed = (
+            f'const LAST:u64=63; proc f(a:loan view<u{width},64>)->u{width} uses[read(a)]'
+            'ensures [result==a[63]] {return a[LAST];}'
+        )
+        yield fixed, 'OK'
+        yield fixed.replace('return a[LAST]', 'return a[62]'), 'E72'
+        yield fixed.replace('LAST:u64=63', 'LAST:u64=4294967296'), 'E24'
+        edit = (
+            f'proc f(a:edit view<u{width},64>,x:u{width})->u{width} uses[read(a),write(a)]'
+            'ensures [result==x] {edit a as w {w[63]=x;} loan a as r {return r[63];}}'
+        )
+        yield edit, 'OK'
+        yield edit.replace('result==x', 'result==old(a[63])'), 'E72'
+        dynamic = (
+            f'proc f(a:view<u{width},64>,s:signal<u64>)->u{width} uses[read(a),acquire(s)] '
+            'ensures [reads(s)==1, result==a[0]] {return a[acquire(s)&0];}'
+        )
+        yield dynamic, 'OK'
+        yield dynamic.replace('&0', '&63'), 'E72'
+        yield dynamic.replace('&0', '&127'), 'E24'
+    row = (
+        'proc f(a:receipt<u32,64>)->u32 uses[read(a),consume(a) on 0] '
+        'ensures [consumed(a)] {for i in 0..64 {let x=a[i];} consume a->0;}'
+    )
+    yield row, 'OK'
+    yield row.replace('0..64', '0..63'), 'E38'
     yield FIXED, 'OK'
     yield DYNAMIC, 'OK'
     yield CAPTURE, 'OK'

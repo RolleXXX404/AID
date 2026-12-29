@@ -475,6 +475,12 @@ impl<'a, 's> Proof<'a, 's> {
             Expr::Member(k) => return self.read_cell(state, x.at.text, *k),
             Expr::Acquire(name) => return self.acquire(state, name.text, w),
             Expr::Index(index) => {
+                // The checker already proved the extent and the index type.
+                // These two leaves cannot read memory or produce events.
+                // Resolve through read_cell to retain edits and loan aliases.
+                if let Expr::Literal(k) | Expr::Constant(k, _) = self.program.exprs[*index].kind {
+                    return self.read_cell(state, x.at.text, k);
+                }
                 let sub = self.program_value(state, *index);
                 let mut value = bv(0, w);
                 for i in 0..self.params[self.proc.root(x.at.text)].1.count {
@@ -1534,4 +1540,66 @@ pub fn verify<'s>(
         count,
         query: solver::queries(&proof.smt, count),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{Target, check, lexer::Lexer, parser};
+
+    fn lower(source: &str) -> String {
+        let program = parser::parse(Lexer::new(source)).unwrap();
+        let checked = check::verify(&program, Target::Aarch64, false).unwrap();
+        assert!(checked.proofs.is_empty());
+        Proof::build(&program, &program.procs[0], &checked.widths)
+            .unwrap()
+            .smt
+    }
+
+    #[test]
+    fn known_indices_name_exactly_the_selected_word() {
+        for width in [32, 64] {
+            for size in 1..=64 {
+                for k in 0..size {
+                    for (decl, index) in [
+                        (String::new(), k.to_string()),
+                        (format!("const I:u32={k};"), "I".into()),
+                        (format!("const I:u64={k};"), "I".into()),
+                    ] {
+                        let query = lower(&format!(
+                            "{decl}proc f(a:view<u{width},{size}>)->u{width} uses[read(a)]{{return a[{index}];}}"
+                        ));
+                        assert_eq!(query.matches("(declare-const m0_").count(), 1);
+                        assert!(
+                            query.contains(&format!("(declare-const m0_{k} (_ BitVec {width}))"))
+                        );
+                        assert!(query.contains(&format!(
+                            "(define-fun ret () (_ BitVec {width}) (ite true m0_{k} (_ bv0 {width})))"
+                        )));
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn constant_reads_observe_the_latest_store_through_aliases() {
+        let query = lower(
+            "proc f(a:edit view<u32,64>,x:u32)->u32 uses[read(a),write(a)]{
+            edit a as w {w[63]=x;} loan a as r {return r[63];}}",
+        );
+        assert!(!query.contains("(declare-const m0_"));
+        assert!(query.contains("(define-fun ret () (_ BitVec 32) (ite true p1 (_ bv0 32)))"));
+    }
+
+    #[test]
+    fn dynamic_index_keeps_every_choice_and_one_observation() {
+        let query = lower(
+            "proc f(a:view<u32,64>,s:signal<u64>)->u32 uses[read(a),acquire(s)]{
+            return a[acquire(s)&63];}",
+        );
+        assert_eq!(query.matches("(declare-const m0_").count(), 64);
+        assert_eq!(query.matches("(define-fun live").count(), 1);
+        assert_eq!(query.matches("(ite (= ").count(), 64);
+    }
 }
