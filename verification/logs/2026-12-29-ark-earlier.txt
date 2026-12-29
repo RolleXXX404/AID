@@ -1,0 +1,23 @@
+Linux AArch64 at 5dfb601, Z3 4.13.3.0 with default check-sat, 5000 ms per query
+Direct x86_64 CLI/adapter results, showing case, status, position and query or IR hash
+inspect Python E74 12 32 query 3
+inspect Rust E74 12 32 query 3
+inspect-guard Python OK a95693b4c0354433666fbf069b1b132efcc3f7ed3b36edccd97086bdc2646c3a
+inspect-guard Rust OK a95693b4c0354433666fbf069b1b132efcc3f7ed3b36edccd97086bdc2646c3a
+catalogue Python E74 23 32 query 13
+catalogue Rust E74 23 32 query 13
+zero-fill Python OK aa1f5ec2e805fabb60985558c3557c01d5e311aed6bd3865651abdb916fbe3d8
+zero-fill Rust E74 23 32 query 13
+shifted Python E02 3 33 syntax
+shifted Rust E02 3 33 syntax
+Before strategy change: one omitted boundary at a time, replaying the old default command on unchanged definitions in z3 -in -smt2
+0 omits the last word, 1 omits the first word. Every run recorded UNKNOWN on claim 3, hence no usable witness.
+inspect-guard py 0 [b'unsat', b'unsat', b'unknown', b'unsat'] 5131.6
+inspect-guard py 1 [b'unsat', b'unsat', b'unknown', b'unsat'] 5119.9
+inspect-guard rs 0 [b'unsat', b'unsat', b'unknown', b'unsat'] 5124.7
+inspect-guard rs 1 [b'unsat', b'unsat', b'unknown', b'unsat'] 5142.8
+inspect py 0 [b'unsat', b'unsat', b'unknown', b'unsat'] 5120.8
+inspect py 1 [b'unsat', b'unsat', b'unknown', b'unsat'] 5077.2
+inspect rs 0 [b'unsat', b'unsat', b'unknown', b'unsat'] 5075.5
+inspect rs 1 [b'unsat', b'unsat', b'unknown', b'unsat'] 6183.4
+exit 0

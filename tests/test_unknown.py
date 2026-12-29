@@ -11,9 +11,10 @@ from unittest.mock import MagicMock, patch
 import aidc
 from check import compile_source
 from diagnostics import diagnostic
-from solver_bridge import BOUNDED_CONTEXT
+from solver_bridge import BOUNDED_CONTEXT, CHAIN_CHECK
 from syntax import AidError
 from test_iterations import shared_selections
+from test_products import word_chain
 
 SIX = (
     'proc sample(x:u32)->u32 uses[] ensures [\n'
@@ -62,6 +63,14 @@ class Case:
 
 
 def cases():
+    yield Case(
+        word_chain(64),
+        2,
+        '=>',
+        dict(procedure='scan', phase='ensures', query=1, claim=1, condition=1),
+        'unknown',
+        strategy=CHAIN_CHECK,
+    )
     yield Case(
         INDEXED,
         1,

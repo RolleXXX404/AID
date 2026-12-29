@@ -38,7 +38,39 @@ def differential_gain(*, split=False, wrong=False, contract=True):
         }}"""
 
 
+def word_chain(width, *, guards=False, skip=False):
+    check = 'guard data[i]==0 else return 1;' if guards else 'reserved |= data[i];'
+    return f"""proc scan(data:loan view<u{width},32>)->u32 uses[read(data)]
+    ensures [result==0 => data[0]==0 && data[30]==0] {{
+        let mut reserved:u{width}=0;
+        for i in 0..{30 if skip else 31} {{{check}}}
+        guard reserved==0 else return 1;
+        let mut state:u{width}=17;
+        for i in 0..31 {{state=(state +% data[i]) *% 259;}}
+        guard data[31]==state else return 2;
+        return 0;
+    }}"""
+
+
+def conditional_store(width, *, premature=False):
+    return f"""proc update(data:edit view<u{width},32>,mode:u{width})->u32 uses[read(data),write(data)]
+    ensures [result!=0 => data[31]==old(data[31])] {{
+        {'store data[31]=mode;' if premature else ''}
+        guard mode==1 else return 1;
+        let mut state:u{width}=3;
+        for i in 0..31 {{state=(state ^ data[i]) *% 259;}}
+        store data[31]=state;
+        return 0;
+    }}"""
+
+
 def product_cases():
+    for width in (32, 64):
+        for bad in (False, True):
+            status = 'E72' if bad else 'OK'
+            yield conditional_store(width, premature=bad), status
+            for guards in (False, True):
+                yield word_chain(width, guards=guards, skip=bad), status
     for split in (False, True):
         for wrong in (False, True):
             yield differential_gain(split=split, wrong=wrong), 'E72' if wrong else 'OK'
@@ -64,6 +96,50 @@ def product_cases():
 
 
 class ProductTests(TestCase):
+    def test_serial_and_parallel_depth(self):
+        serial = parallel = ''
+        for i in range(16):
+            self.assertEqual(solver_bridge.check_command(serial), '(check-sat)')
+            header = f'(define-fun y{i + 1} () (_ BitVec 32)'
+            serial += f'{header} (bvmul y{i} y{i}))\n'
+            parallel += f'{header} (bvmul y0 y0))\n'
+        self.assertEqual(solver_bridge.check_command(serial), solver_bridge.CHAIN_CHECK)
+        self.assertEqual(solver_bridge.check_command(parallel), '(check-sat)')
+        self.assertEqual(
+            solver_bridge.check_command(serial + '; aid: symbolic product\n'), solver_bridge.PRODUCT_CHECK
+        )
+
+    def test_serial_product_preserves_concrete_witnesses(self):
+        from mutation_model import arguments
+        from test_history import without_contracts
+
+        for width in (32, 64):
+            for good, bad in (
+                (word_chain(width), word_chain(width, skip=True)),
+                (word_chain(width, guards=True), word_chain(width, guards=True, skip=True)),
+                (conditional_store(width), conditional_store(width, premature=True)),
+            ):
+                checked, (proof,) = compile_with_proofs(good)
+                self.assertIn(solver_bridge.CHAIN_CHECK, proof.query)
+                self.assertIn('(set-option :timeout 5000)', proof.query)
+                self.assertEqual(checked.ir, compile_source(without_contracts(good)).ir)
+                with self.assertRaises(AidError) as failed:
+                    compile_source(bad)
+                self.assertEqual(failed.exception.code, 'E72')
+                witness = failed.exception.counterexample
+                self.assertEqual(witness['cause'], 'false')
+                module = compile_source(without_contracts(bad))
+                (name,) = module.exports
+                args = arguments(module.procs[name], witness['inputs'], {})
+                outcome = run(module, name, args)
+                self.assertEqual(outcome['result'], int(witness['result']))
+                if name == 'scan':
+                    self.assertEqual(outcome['result'], 0)
+                    self.assertNotEqual(args[0][30], 0)
+                else:
+                    self.assertNotEqual(outcome['result'], 0)
+                    self.assertNotEqual(outcome['objects']['data'][31], args[0][31])
+
     def test_fixed_point_has_the_same_executable_and_a_real_negative_control(self):
         for split in (False, True):
             m, (helper, proof) = compile_with_proofs(differential_gain(split=split))

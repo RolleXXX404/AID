@@ -77,20 +77,54 @@ pub(crate) const PRODUCT_CHECK: &str = "(check-sat-using (then simplify propagat
 const BOUNDED_CONTEXT: &str =
     "(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))";
 
+const PRODUCT_DEPTH: usize = 16;
+const CHAIN_CHECK: &str = concat!(
+    "(check-sat-using (then simplify solve-eqs elim-uncnstr simplify ",
+    "(using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+);
+
+fn definitions(program: &str) -> impl Iterator<Item = (&str, &str)> {
+    program
+        .lines()
+        .filter_map(|line| line.strip_prefix("(define-fun ")?.split_once(' '))
+}
+
+fn symbols(body: &str) -> impl Iterator<Item = &str> {
+    body.split(|c: char| !c.is_ascii_alphanumeric() && c != '_')
+}
+
+// Count dependent definitions with multiplication. Independent products
+// do not extend the same chain, even if a later definition combines them.
+fn long_product(program: &str) -> bool {
+    if program.matches("(bvmul ").take(PRODUCT_DEPTH).count() < PRODUCT_DEPTH {
+        return false;
+    }
+    let mut depth = BTreeMap::new();
+    for (name, body) in definitions(program) {
+        let parent = symbols(body)
+            .filter_map(|s| depth.get(s))
+            .copied()
+            .max()
+            .unwrap_or(0);
+        let value = parent + usize::from(body.contains("(bvmul "));
+        if value >= PRODUCT_DEPTH {
+            return true;
+        }
+        if value != 0 {
+            depth.insert(name, value);
+        }
+    }
+    false
+}
+
 // Each line defines one term over earlier names. Count the occurrences of
 // ite that a context-sensitive traversal might visit after inlining. Never
 // build the expanded tree. Only a preprocessing strategy depends on this.
 fn large_context(program: &str) -> bool {
     let mut weights = BTreeMap::new();
-    for line in program.lines() {
-        let Some((name, body)) = line
-            .strip_prefix("(define-fun ")
-            .and_then(|s| s.split_once(' '))
-        else {
-            continue;
-        };
+    for (name, body) in definitions(program) {
         let mut weight = 0u32;
-        for symbol in body.split(|c: char| !c.is_ascii_alphanumeric() && c != '_') {
+        for symbol in symbols(body) {
             if symbol == "ite" {
                 weight += 1;
             } else if let Some(count) = weights.get(symbol) {
@@ -124,6 +158,8 @@ pub(crate) fn check_command(program: &str) -> &'static str {
         "(check-sat-using (then ctx-simplify solve-eqs qfbv))"
     } else if program.contains("; aid: symbolic product\n") {
         PRODUCT_CHECK
+    } else if long_product(program) {
+        CHAIN_CHECK
     } else {
         "(check-sat)"
     }
@@ -442,6 +478,31 @@ mod tests {
         assert_eq!(
             check_command(&format!("{history}; aid: event order\n")),
             "(check-sat-using qfbv)"
+        );
+    }
+
+    #[test]
+    fn dependency_depth_does_not_count_parallel_products_or_repeated_operands() {
+        let mut serial = String::new();
+        let mut parallel = String::new();
+        for i in 0..16 {
+            assert_eq!(check_command(&serial), "(check-sat)");
+            let term = format!(
+                "(define-fun y{} () (_ BitVec 64) (bvmul y{i} y{i}))\n",
+                i + 1
+            );
+            serial.push_str(&term);
+            parallel.push_str(&term.replace(&format!("y{i} y{i}"), "y0 y0"));
+        }
+        assert_eq!(check_command(&serial), CHAIN_CHECK);
+        assert_eq!(check_command(&parallel), "(check-sat)");
+        assert_eq!(
+            check_command(&format!("{serial}; aid: symbolic product\n")),
+            PRODUCT_CHECK
+        );
+        assert_eq!(
+            check_command(&format!("{serial}; aid: scalar joins\n")),
+            check_command("; aid: scalar joins\n")
         );
     }
 

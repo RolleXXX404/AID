@@ -1,0 +1,1232 @@
+{
+  "base": "5dfb601daddb92413f2d2a9ce5b4abab0f9eb448",
+  "candidate": "chain of dependent wrapping products, depth >=16",
+  "cpu": [
+    6
+  ],
+  "target": "x86_64",
+  "machine": "aarch64",
+  "z3": "4.13.3.0",
+  "pairs": 24,
+  "warmup": 2,
+  "rows": [
+    {
+      "case": "inspect",
+      "frontend": "py",
+      "baseline": {
+        "profile": "default",
+        "total_bytes": 26449,
+        "sha256": "b66203aba711a915a37bfea18c2ec80882742efbcf76190f2e988678b57fa17e",
+        "inputs_bytes": 26245,
+        "queries": 4,
+        "claim": 3,
+        "answers": [
+          {
+            "index": 1,
+            "status": "unsat",
+            "ns": 4334583
+          },
+          {
+            "index": 2,
+            "status": "unsat",
+            "ns": 970313
+          },
+          {
+            "index": 3,
+            "status": "unknown",
+            "ns": 5042460363
+          }
+        ]
+      },
+      "candidate": {
+        "profile": "chain",
+        "total_bytes": 26901,
+        "sha256": "f5cd97d71711c54e5bca8ddcbc6785ccdcf924f51c052155a1754c7beb95a821",
+        "inputs_bytes": 26245,
+        "queries": 4,
+        "claim": 3,
+        "strategy": "(check-sat-using (then simplify solve-eqs elim-uncnstr simplify (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+        "median_ns": 31644296.5,
+        "p95_ns": 32868125,
+        "ns": [
+          30694636,
+          31791406,
+          31471354,
+          31988750,
+          32336094,
+          31721302,
+          32603958,
+          31830261,
+          32868125,
+          32330365,
+          33160261,
+          31481666,
+          30926459,
+          31027448,
+          31573021,
+          31667916,
+          31796719,
+          32088698,
+          31620677,
+          31138750,
+          31124843,
+          31276770,
+          31064636,
+          31262969
+        ],
+        "claims": [
+          {
+            "status": "unsat",
+            "index": 1,
+            "median_ns": 2345078.5,
+            "p95_ns": 2625052
+          },
+          {
+            "status": "unsat",
+            "index": 2,
+            "median_ns": 5003828.0,
+            "p95_ns": 5716041
+          },
+          {
+            "status": "unsat",
+            "index": 3,
+            "median_ns": 14544947.5,
+            "p95_ns": 15232656
+          },
+          {
+            "status": "unsat",
+            "index": 4,
+            "median_ns": 1624062.5,
+            "p95_ns": 1860261
+          }
+        ]
+      }
+    },
+    {
+      "case": "inspect",
+      "frontend": "rs",
+      "baseline": {
+        "profile": "default",
+        "total_bytes": 17047,
+        "sha256": "db4bab1362f6f55af7dfe42bac530205432666f1231fa63be6acc6d778fe9656",
+        "inputs_bytes": 16843,
+        "queries": 4,
+        "claim": 3,
+        "answers": [
+          {
+            "index": 1,
+            "status": "unsat",
+            "ns": 1278907
+          },
+          {
+            "index": 2,
+            "status": "unsat",
+            "ns": 926979
+          },
+          {
+            "index": 3,
+            "status": "unknown",
+            "ns": 5017387082
+          }
+        ]
+      },
+      "candidate": {
+        "profile": "chain",
+        "total_bytes": 17499,
+        "sha256": "3bbffe4bf5a28a4c613a98c6a17c72d82e87f05f7adfa01d7120007bc08c9450",
+        "inputs_bytes": 16843,
+        "queries": 4,
+        "claim": 3,
+        "strategy": "(check-sat-using (then simplify solve-eqs elim-uncnstr simplify (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+        "median_ns": 32928490.0,
+        "p95_ns": 34781406,
+        "ns": [
+          32453542,
+          34374531,
+          33130260,
+          32955730,
+          32739010,
+          33550157,
+          32901250,
+          33924896,
+          35426093,
+          34176198,
+          34781406,
+          32696667,
+          32592552,
+          32679011,
+          33337135,
+          32605781,
+          32639531,
+          33434167,
+          32429532,
+          32725157,
+          33058281,
+          33538385,
+          32597031,
+          32696042
+        ],
+        "claims": [
+          {
+            "status": "unsat",
+            "index": 1,
+            "median_ns": 5329792.0,
+            "p95_ns": 6248854
+          },
+          {
+            "status": "unsat",
+            "index": 2,
+            "median_ns": 4721797.0,
+            "p95_ns": 5431823
+          },
+          {
+            "status": "unsat",
+            "index": 3,
+            "median_ns": 14479609.5,
+            "p95_ns": 15035000
+          },
+          {
+            "status": "unsat",
+            "index": 4,
+            "median_ns": 1450755.5,
+            "p95_ns": 1574271
+          }
+        ]
+      }
+    },
+    {
+      "case": "inspect-guard",
+      "frontend": "py",
+      "baseline": {
+        "profile": "default",
+        "total_bytes": 37617,
+        "sha256": "717014cf315ff46282ed259006e30bc4338140ec1439bed77ed2007f082fa48d",
+        "inputs_bytes": 37413,
+        "queries": 4,
+        "claim": 3,
+        "answers": [
+          {
+            "index": 1,
+            "status": "unsat",
+            "ns": 4007500
+          },
+          {
+            "index": 2,
+            "status": "unsat",
+            "ns": 4935937
+          },
+          {
+            "index": 3,
+            "status": "unsat",
+            "ns": 12545834
+          },
+          {
+            "index": 4,
+            "status": "unsat",
+            "ns": 7279844
+          }
+        ],
+        "median_ns": 39307214.0,
+        "p95_ns": 44939740,
+        "ns": [
+          39529688,
+          43380573,
+          42156041,
+          44939740,
+          41732032,
+          38657552,
+          38737500,
+          38457812,
+          39422136,
+          38953438,
+          38058333,
+          38165313,
+          39856875,
+          39096927,
+          38115000,
+          39201459,
+          38016615,
+          42825781,
+          48292813,
+          38479792,
+          39584011,
+          39412969,
+          39067187,
+          41227396
+        ]
+      },
+      "candidate": {
+        "profile": "chain",
+        "total_bytes": 38069,
+        "sha256": "1235bb6ae4ba708de24950bd1a221940874a45633c68687b733ca5b7bfc44680",
+        "inputs_bytes": 37413,
+        "queries": 4,
+        "claim": 3,
+        "strategy": "(check-sat-using (then simplify solve-eqs elim-uncnstr simplify (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+        "median_ns": 92638125.0,
+        "p95_ns": 99636615,
+        "ns": [
+          97314271,
+          99861459,
+          97930989,
+          95991823,
+          91652187,
+          92305677,
+          99636615,
+          93172865,
+          92561094,
+          91309167,
+          91149948,
+          90836667,
+          90527813,
+          91768489,
+          91729792,
+          93482812,
+          92430990,
+          94557291,
+          92715156,
+          92310573,
+          91553959,
+          93117917,
+          92857552,
+          94586458
+        ],
+        "claims": [
+          {
+            "status": "unsat",
+            "index": 1,
+            "median_ns": 20171693.0,
+            "p95_ns": 21770000
+          },
+          {
+            "status": "unsat",
+            "index": 2,
+            "median_ns": 21868202.5,
+            "p95_ns": 23519844
+          },
+          {
+            "status": "unsat",
+            "index": 3,
+            "median_ns": 20943724.0,
+            "p95_ns": 23994740
+          },
+          {
+            "status": "unsat",
+            "index": 4,
+            "median_ns": 20123854.0,
+            "p95_ns": 20741198
+          }
+        ]
+      }
+    },
+    {
+      "case": "inspect-guard",
+      "frontend": "rs",
+      "baseline": {
+        "profile": "default",
+        "total_bytes": 27952,
+        "sha256": "677266ebab2ad3df2fbf117337d596038b5ba1200d1c9d5787c501b616070000",
+        "inputs_bytes": 27748,
+        "queries": 4,
+        "claim": 3,
+        "answers": [
+          {
+            "index": 1,
+            "status": "unsat",
+            "ns": 5505052
+          },
+          {
+            "index": 2,
+            "status": "unsat",
+            "ns": 12644219
+          },
+          {
+            "index": 3,
+            "status": "unsat",
+            "ns": 13354219
+          },
+          {
+            "index": 4,
+            "status": "unsat",
+            "ns": 12905156
+          }
+        ],
+        "median_ns": 52610677.0,
+        "p95_ns": 56638698,
+        "ns": [
+          52357917,
+          52764323,
+          56638698,
+          56937812,
+          54791146,
+          52706094,
+          54885260,
+          55735573,
+          51963229,
+          53697084,
+          55317761,
+          52142344,
+          51965833,
+          51412292,
+          52146355,
+          52416823,
+          52882031,
+          53393229,
+          52318073,
+          52832031,
+          51369583,
+          52001875,
+          50938437,
+          52515260
+        ]
+      },
+      "candidate": {
+        "profile": "chain",
+        "total_bytes": 28404,
+        "sha256": "c4067dd22f412b341fdf0c77f59fc4328182975ac5ecac165c5347144b2a4281",
+        "inputs_bytes": 27748,
+        "queries": 4,
+        "claim": 3,
+        "strategy": "(check-sat-using (then simplify solve-eqs elim-uncnstr simplify (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+        "median_ns": 93419583.0,
+        "p95_ns": 99931146,
+        "ns": [
+          92536250,
+          91836980,
+          96772864,
+          97930729,
+          96403437,
+          97694896,
+          95332917,
+          98677395,
+          97365937,
+          100283437,
+          99931146,
+          95558125,
+          90822500,
+          91902239,
+          94823958,
+          91853073,
+          92502761,
+          93292604,
+          92346198,
+          91572709,
+          91007188,
+          91176510,
+          91300416,
+          93546562
+        ],
+        "claims": [
+          {
+            "status": "unsat",
+            "index": 1,
+            "median_ns": 21968931.5,
+            "p95_ns": 23401979
+          },
+          {
+            "status": "unsat",
+            "index": 2,
+            "median_ns": 20553334.0,
+            "p95_ns": 23271354
+          },
+          {
+            "status": "unsat",
+            "index": 3,
+            "median_ns": 20257135.0,
+            "p95_ns": 21670156
+          },
+          {
+            "status": "unsat",
+            "index": 4,
+            "median_ns": 21969505.0,
+            "p95_ns": 24709688
+          }
+        ]
+      }
+    },
+    {
+      "case": "catalogue",
+      "frontend": "py",
+      "baseline": {
+        "profile": "default",
+        "total_bytes": 22615,
+        "sha256": "0d27af91994b36813496ade0480c66a2aa05c1d443a1689a76caf554d8397257",
+        "inputs_bytes": 21949,
+        "queries": 13,
+        "claim": 13,
+        "answers": [
+          {
+            "index": 1,
+            "status": "unsat",
+            "ns": 589636
+          },
+          {
+            "index": 2,
+            "status": "unsat",
+            "ns": 485833
+          },
+          {
+            "index": 3,
+            "status": "unsat",
+            "ns": 5429062
+          },
+          {
+            "index": 4,
+            "status": "unsat",
+            "ns": 6948959
+          },
+          {
+            "index": 5,
+            "status": "unsat",
+            "ns": 7327136
+          },
+          {
+            "index": 6,
+            "status": "unsat",
+            "ns": 6055417
+          },
+          {
+            "index": 7,
+            "status": "unsat",
+            "ns": 7166875
+          },
+          {
+            "index": 8,
+            "status": "unsat",
+            "ns": 6808490
+          },
+          {
+            "index": 9,
+            "status": "unsat",
+            "ns": 16266510
+          },
+          {
+            "index": 10,
+            "status": "unsat",
+            "ns": 6494688
+          },
+          {
+            "index": 11,
+            "status": "unsat",
+            "ns": 3399375
+          },
+          {
+            "index": 12,
+            "status": "unsat",
+            "ns": 2020416
+          },
+          {
+            "index": 13,
+            "status": "unknown",
+            "ns": 5024336821
+          }
+        ]
+      },
+      "candidate": {
+        "profile": "chain",
+        "total_bytes": 24084,
+        "sha256": "20608b57eeb06590e91f07ea47e7a71d80b3a8868034f683f0b67b737c870afa",
+        "inputs_bytes": 21949,
+        "queries": 13,
+        "claim": 13,
+        "strategy": "(check-sat-using (then simplify solve-eqs elim-uncnstr simplify (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+        "median_ns": 20393932.0,
+        "p95_ns": 21821770,
+        "ns": [
+          20621927,
+          21183489,
+          25613594,
+          20784844,
+          21191250,
+          21821770,
+          20414479,
+          20554271,
+          20373385,
+          21199479,
+          19647552,
+          20025729,
+          20026771,
+          19971302,
+          21664532,
+          19852708,
+          19763854,
+          19351146,
+          20473437,
+          20067031,
+          19913490,
+          19675208,
+          19909062,
+          20801667
+        ],
+        "claims": [
+          {
+            "status": "unsat",
+            "index": 1,
+            "median_ns": 912187.5,
+            "p95_ns": 1109114
+          },
+          {
+            "status": "unsat",
+            "index": 2,
+            "median_ns": 821380.0,
+            "p95_ns": 1043334
+          },
+          {
+            "status": "unsat",
+            "index": 3,
+            "median_ns": 1096745.0,
+            "p95_ns": 1276406
+          },
+          {
+            "status": "unsat",
+            "index": 4,
+            "median_ns": 896171.5,
+            "p95_ns": 1101511
+          },
+          {
+            "status": "unsat",
+            "index": 5,
+            "median_ns": 843568.0,
+            "p95_ns": 1127864
+          },
+          {
+            "status": "unsat",
+            "index": 6,
+            "median_ns": 820624.5,
+            "p95_ns": 1031042
+          },
+          {
+            "status": "unsat",
+            "index": 7,
+            "median_ns": 817109.0,
+            "p95_ns": 1033386
+          },
+          {
+            "status": "unsat",
+            "index": 8,
+            "median_ns": 863099.0,
+            "p95_ns": 1044219
+          },
+          {
+            "status": "unsat",
+            "index": 9,
+            "median_ns": 843047.5,
+            "p95_ns": 1104010
+          },
+          {
+            "status": "unsat",
+            "index": 10,
+            "median_ns": 845338.5,
+            "p95_ns": 959011
+          },
+          {
+            "status": "unsat",
+            "index": 11,
+            "median_ns": 821198.0,
+            "p95_ns": 1053802
+          },
+          {
+            "status": "unsat",
+            "index": 12,
+            "median_ns": 1040443.0,
+            "p95_ns": 1370677
+          },
+          {
+            "status": "unsat",
+            "index": 13,
+            "median_ns": 1563438.0,
+            "p95_ns": 1843854
+          }
+        ]
+      }
+    },
+    {
+      "case": "catalogue",
+      "frontend": "rs",
+      "baseline": {
+        "profile": "default",
+        "total_bytes": 17563,
+        "sha256": "97d151b402fa2293c700bebd5502626d9ddba6a154a34b2d6c2bc593d8a75fee",
+        "inputs_bytes": 16897,
+        "queries": 13,
+        "claim": 13,
+        "answers": [
+          {
+            "index": 1,
+            "status": "unsat",
+            "ns": 585104
+          },
+          {
+            "index": 2,
+            "status": "unsat",
+            "ns": 400364
+          },
+          {
+            "index": 3,
+            "status": "unsat",
+            "ns": 10136041
+          },
+          {
+            "index": 4,
+            "status": "unsat",
+            "ns": 6881875
+          },
+          {
+            "index": 5,
+            "status": "unsat",
+            "ns": 6930990
+          },
+          {
+            "index": 6,
+            "status": "unsat",
+            "ns": 6992396
+          },
+          {
+            "index": 7,
+            "status": "unsat",
+            "ns": 3625886
+          },
+          {
+            "index": 8,
+            "status": "unsat",
+            "ns": 6596146
+          },
+          {
+            "index": 9,
+            "status": "unsat",
+            "ns": 7599427
+          },
+          {
+            "index": 10,
+            "status": "unsat",
+            "ns": 15320105
+          },
+          {
+            "index": 11,
+            "status": "unsat",
+            "ns": 7624791
+          },
+          {
+            "index": 12,
+            "status": "unsat",
+            "ns": 2680365
+          },
+          {
+            "index": 13,
+            "status": "unknown",
+            "ns": 5022203332
+          }
+        ]
+      },
+      "candidate": {
+        "profile": "chain",
+        "total_bytes": 19032,
+        "sha256": "d300216427050267229d4d7ba9b14a4cbff0671eb767db1cd2860c24eaf5147d",
+        "inputs_bytes": 16897,
+        "queries": 13,
+        "claim": 13,
+        "strategy": "(check-sat-using (then simplify solve-eqs elim-uncnstr simplify (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+        "median_ns": 19527969.0,
+        "p95_ns": 20690833,
+        "ns": [
+          20315209,
+          19451980,
+          19300885,
+          18894739,
+          18946406,
+          18912865,
+          20255468,
+          20690833,
+          22303333,
+          19013021,
+          20347343,
+          20282031,
+          19920937,
+          18797239,
+          19114531,
+          18790104,
+          19966875,
+          19693073,
+          19961979,
+          19359480,
+          19089844,
+          19137656,
+          19979948,
+          19603958
+        ],
+        "claims": [
+          {
+            "status": "unsat",
+            "index": 1,
+            "median_ns": 930651.0,
+            "p95_ns": 1116407
+          },
+          {
+            "status": "unsat",
+            "index": 2,
+            "median_ns": 764088.5,
+            "p95_ns": 1059323
+          },
+          {
+            "status": "unsat",
+            "index": 3,
+            "median_ns": 1045312.5,
+            "p95_ns": 1159115
+          },
+          {
+            "status": "unsat",
+            "index": 4,
+            "median_ns": 811510.5,
+            "p95_ns": 1044062
+          },
+          {
+            "status": "unsat",
+            "index": 5,
+            "median_ns": 808359.0,
+            "p95_ns": 1105625
+          },
+          {
+            "status": "unsat",
+            "index": 6,
+            "median_ns": 790469.0,
+            "p95_ns": 996927
+          },
+          {
+            "status": "unsat",
+            "index": 7,
+            "median_ns": 786406.0,
+            "p95_ns": 1019688
+          },
+          {
+            "status": "unsat",
+            "index": 8,
+            "median_ns": 809870.0,
+            "p95_ns": 1113020
+          },
+          {
+            "status": "unsat",
+            "index": 9,
+            "median_ns": 801068.0,
+            "p95_ns": 1126771
+          },
+          {
+            "status": "unsat",
+            "index": 10,
+            "median_ns": 851171.5,
+            "p95_ns": 1100208
+          },
+          {
+            "status": "unsat",
+            "index": 11,
+            "median_ns": 820260.5,
+            "p95_ns": 1126979
+          },
+          {
+            "status": "unsat",
+            "index": 12,
+            "median_ns": 1010651.0,
+            "p95_ns": 1353593
+          },
+          {
+            "status": "unsat",
+            "index": 13,
+            "median_ns": 1541562.5,
+            "p95_ns": 1920625
+          }
+        ]
+      }
+    },
+    {
+      "case": "zero-fill",
+      "frontend": "py",
+      "baseline": {
+        "profile": "default",
+        "total_bytes": 22807,
+        "sha256": "4e160e5c9a14d47ef09600d544042c132d3fd8ffe2e1fc13a5c889c6d7c03c1a",
+        "inputs_bytes": 22141,
+        "queries": 13,
+        "claim": 13,
+        "answers": [
+          {
+            "index": 1,
+            "status": "unsat",
+            "ns": 600833
+          },
+          {
+            "index": 2,
+            "status": "unsat",
+            "ns": 505417
+          },
+          {
+            "index": 3,
+            "status": "unsat",
+            "ns": 5726041
+          },
+          {
+            "index": 4,
+            "status": "unsat",
+            "ns": 6591979
+          },
+          {
+            "index": 5,
+            "status": "unsat",
+            "ns": 6947396
+          },
+          {
+            "index": 6,
+            "status": "unsat",
+            "ns": 5879531
+          },
+          {
+            "index": 7,
+            "status": "unsat",
+            "ns": 6386042
+          },
+          {
+            "index": 8,
+            "status": "unsat",
+            "ns": 7320782
+          },
+          {
+            "index": 9,
+            "status": "unsat",
+            "ns": 15749636
+          },
+          {
+            "index": 10,
+            "status": "unsat",
+            "ns": 5904740
+          },
+          {
+            "index": 11,
+            "status": "unsat",
+            "ns": 2829635
+          },
+          {
+            "index": 12,
+            "status": "unsat",
+            "ns": 1258854
+          },
+          {
+            "index": 13,
+            "status": "unsat",
+            "ns": 1125463021
+          }
+        ]
+      },
+      "candidate": {
+        "profile": "chain",
+        "total_bytes": 24276,
+        "sha256": "b868974d55d63fa80fc2fc0bb53cc9d1c1fb4f3875e040c128dfed47612fa326",
+        "inputs_bytes": 22141,
+        "queries": 13,
+        "claim": 13,
+        "strategy": "(check-sat-using (then simplify solve-eqs elim-uncnstr simplify (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+        "median_ns": 19424167.0,
+        "p95_ns": 20742604,
+        "ns": [
+          19241459,
+          19533177,
+          21077291,
+          19696771,
+          19691875,
+          19196771,
+          19606823,
+          20558073,
+          19417136,
+          19306042,
+          19228645,
+          19142709,
+          20742604,
+          19431198,
+          19304896,
+          19265625,
+          19203073,
+          18922240,
+          19859271,
+          19898229,
+          19557291,
+          19700157,
+          19368958,
+          18823906
+        ],
+        "claims": [
+          {
+            "status": "unsat",
+            "index": 1,
+            "median_ns": 925624.5,
+            "p95_ns": 1121458
+          },
+          {
+            "status": "unsat",
+            "index": 2,
+            "median_ns": 782708.5,
+            "p95_ns": 954010
+          },
+          {
+            "status": "unsat",
+            "index": 3,
+            "median_ns": 1000286.5,
+            "p95_ns": 1154115
+          },
+          {
+            "status": "unsat",
+            "index": 4,
+            "median_ns": 850859.5,
+            "p95_ns": 1067865
+          },
+          {
+            "status": "unsat",
+            "index": 5,
+            "median_ns": 815416.5,
+            "p95_ns": 1146771
+          },
+          {
+            "status": "unsat",
+            "index": 6,
+            "median_ns": 776458.5,
+            "p95_ns": 956718
+          },
+          {
+            "status": "unsat",
+            "index": 7,
+            "median_ns": 807083.0,
+            "p95_ns": 1061146
+          },
+          {
+            "status": "unsat",
+            "index": 8,
+            "median_ns": 801979.0,
+            "p95_ns": 1035313
+          },
+          {
+            "status": "unsat",
+            "index": 9,
+            "median_ns": 784375.0,
+            "p95_ns": 975989
+          },
+          {
+            "status": "unsat",
+            "index": 10,
+            "median_ns": 797005.0,
+            "p95_ns": 942396
+          },
+          {
+            "status": "unsat",
+            "index": 11,
+            "median_ns": 785208.0,
+            "p95_ns": 1005885
+          },
+          {
+            "status": "unsat",
+            "index": 12,
+            "median_ns": 944896.0,
+            "p95_ns": 1200677
+          },
+          {
+            "status": "unsat",
+            "index": 13,
+            "median_ns": 1295026.0,
+            "p95_ns": 1523282
+          }
+        ]
+      }
+    },
+    {
+      "case": "zero-fill",
+      "frontend": "rs",
+      "baseline": {
+        "profile": "default",
+        "total_bytes": 17799,
+        "sha256": "5693fdc200cbfa4566768f08c9b73f184498cc3e4a470ac29bd936b01e959f8b",
+        "inputs_bytes": 17133,
+        "queries": 13,
+        "claim": 13,
+        "answers": [
+          {
+            "index": 1,
+            "status": "unsat",
+            "ns": 522447
+          },
+          {
+            "index": 2,
+            "status": "unsat",
+            "ns": 380156
+          },
+          {
+            "index": 3,
+            "status": "unsat",
+            "ns": 10141562
+          },
+          {
+            "index": 4,
+            "status": "unsat",
+            "ns": 10258646
+          },
+          {
+            "index": 5,
+            "status": "unsat",
+            "ns": 7175938
+          },
+          {
+            "index": 6,
+            "status": "unsat",
+            "ns": 15667812
+          },
+          {
+            "index": 7,
+            "status": "unsat",
+            "ns": 6589010
+          },
+          {
+            "index": 8,
+            "status": "unsat",
+            "ns": 15700990
+          },
+          {
+            "index": 9,
+            "status": "unsat",
+            "ns": 6190312
+          },
+          {
+            "index": 10,
+            "status": "unsat",
+            "ns": 7339792
+          },
+          {
+            "index": 11,
+            "status": "unsat",
+            "ns": 6239531
+          },
+          {
+            "index": 12,
+            "status": "unsat",
+            "ns": 1450052
+          },
+          {
+            "index": 13,
+            "status": "unsat",
+            "ns": 1303536770
+          }
+        ]
+      },
+      "candidate": {
+        "profile": "chain",
+        "total_bytes": 19268,
+        "sha256": "67692b36e6ba3604397a76ff23a6955052fbc58f23655f1b447cfc280f3bf8e1",
+        "inputs_bytes": 17133,
+        "queries": 13,
+        "claim": 13,
+        "strategy": "(check-sat-using (then simplify solve-eqs elim-uncnstr simplify (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
+        "median_ns": 18736276.0,
+        "p95_ns": 19751510,
+        "ns": [
+          18894375,
+          18641198,
+          18570313,
+          19218385,
+          19374323,
+          18709895,
+          18714948,
+          19217187,
+          18916666,
+          18469635,
+          18467291,
+          19751510,
+          18760833,
+          18828230,
+          18757604,
+          18626510,
+          18803750,
+          18596667,
+          19761719,
+          19359427,
+          18656354,
+          18610833,
+          18059010,
+          18703437
+        ],
+        "claims": [
+          {
+            "status": "unsat",
+            "index": 1,
+            "median_ns": 892161.0,
+            "p95_ns": 1087083
+          },
+          {
+            "status": "unsat",
+            "index": 2,
+            "median_ns": 759140.5,
+            "p95_ns": 1042240
+          },
+          {
+            "status": "unsat",
+            "index": 3,
+            "median_ns": 996901.5,
+            "p95_ns": 1222604
+          },
+          {
+            "status": "unsat",
+            "index": 4,
+            "median_ns": 814635.5,
+            "p95_ns": 1015104
+          },
+          {
+            "status": "unsat",
+            "index": 5,
+            "median_ns": 831901.0,
+            "p95_ns": 1032656
+          },
+          {
+            "status": "unsat",
+            "index": 6,
+            "median_ns": 794062.5,
+            "p95_ns": 1054739
+          },
+          {
+            "status": "unsat",
+            "index": 7,
+            "median_ns": 826406.0,
+            "p95_ns": 1011406
+          },
+          {
+            "status": "unsat",
+            "index": 8,
+            "median_ns": 792031.0,
+            "p95_ns": 1040000
+          },
+          {
+            "status": "unsat",
+            "index": 9,
+            "median_ns": 795781.0,
+            "p95_ns": 1024270
+          },
+          {
+            "status": "unsat",
+            "index": 10,
+            "median_ns": 808750.0,
+            "p95_ns": 1011927
+          },
+          {
+            "status": "unsat",
+            "index": 11,
+            "median_ns": 780781.0,
+            "p95_ns": 935521
+          },
+          {
+            "status": "unsat",
+            "index": 12,
+            "median_ns": 945338.5,
+            "p95_ns": 1238803
+          },
+          {
+            "status": "unsat",
+            "index": 13,
+            "median_ns": 1283802.5,
+            "p95_ns": 1561042
+          }
+        ]
+      }
+    }
+  ]
+}

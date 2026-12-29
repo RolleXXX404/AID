@@ -70,7 +70,35 @@ PRODUCT_CHECK = (
     '(check-sat-using (then simplify propagate-values solve-eqs (using-params smt :phase_selection 0)))'
 )
 BOUNDED_CONTEXT = '(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))'
+CHAIN_CHECK = (
+    '(check-sat-using (then simplify solve-eqs elim-uncnstr simplify '
+    '(using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))'
+)
 _SYMBOL = re.compile(r'[A-Za-z0-9_]+')
+_PRODUCT_DEPTH = 16
+
+
+def definitions(program):
+    """Names occur after their dependencies in generated SMT-LIB."""
+    for line in program.splitlines():
+        if line.startswith('(define-fun '):
+            name, _, body = line.removeprefix('(define-fun ').partition(' ')
+            yield name, body
+
+
+def long_product(program):
+    """Measure dependent definitions containing multiplication, not their total."""
+    if program.count('(bvmul ') < _PRODUCT_DEPTH:
+        return False
+    depth = {}
+    for name, body in definitions(program):
+        parents = (depth.get(s, 0) for s in _SYMBOL.findall(body))
+        value = max(parents, default=0) + int('(bvmul ' in body)
+        if value >= _PRODUCT_DEPTH:
+            return True
+        if value:
+            depth[name] = value
+    return False
 
 
 def large_context(program):
@@ -81,10 +109,7 @@ def large_context(program):
     in the solver input, and no search result is inferred from this count.
     """
     weights = {}
-    for line in program.splitlines():
-        if not line.startswith('(define-fun '):
-            continue
-        name, _, body = line.removeprefix('(define-fun ').partition(' ')
+    for name, body in definitions(program):
         weight = 0
         for symbol in _SYMBOL.findall(body):
             weight += 1 if symbol == 'ite' else weights.get(symbol, 0)
@@ -111,6 +136,8 @@ def check_command(program):
         return '(check-sat-using (then ctx-simplify solve-eqs qfbv))'
     if '; aid: symbolic product\n' in program:
         return PRODUCT_CHECK
+    if long_product(program):
+        return CHAIN_CHECK
     return '(check-sat)'
 
 
