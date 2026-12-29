@@ -74,12 +74,22 @@ class Ranges:
                 if (on, word) not in self.required:
                     self.required.add((on, word))
                     self.q.safety.append(implies(on, self.facts[word].contains(word, w)))
-        if op == 'mul':
+        if op in ('shl', 'lshr'):
+            if not re.fullmatch(rf'\(_ bv\d+ {w}\)', b) or right.high >= w:
+                return
+            shift = right.high
+            if op == 'shl':
+                lo, hi = left.low << shift, left.high << shift
+            else:
+                lo, hi = left.low >> shift, left.high >> shift
+        elif op == 'mul':
             lo, hi = left.low * right.low, left.high * right.high
         elif op == 'add':
             lo, hi = left.low + right.low, left.high + right.high
-        else:
+        elif op == 'sub':
             lo, hi = left.low - right.high, left.high - right.low
+        else:
+            raise ValueError(f'no interval transfer for {op}')
         # Unflagged machine arithmetic is modular. Crossing the unsigned
         # boundary gives a non-contiguous set, conservatively widened here.
         modulus = 1 << w

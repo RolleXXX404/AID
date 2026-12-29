@@ -48,10 +48,9 @@ def compile_all(work, target, level):
     return objects
 
 
-def execute(work, target, objects):
+def execute(work, target, objects, *, driver=HERE / 'fusion_cases.c'):
     cc = shutil.which('clang-19') or shutil.which('clang')
     require(cc, 'need clang')
-    driver = HERE / 'fusion_cases.c'
     if target == 'wasm32':
         run(work, cc, '--target=wasm32', *CFLAGS, *FREESTANDING, '-c', driver, '-o', 'driver.o')
         run(work, 'wasm-ld', '--no-entry', '--export=test_cases', 'driver.o', *objects, '-o', 'cases.wasm')

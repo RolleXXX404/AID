@@ -35,6 +35,55 @@ RESTORE = source('restore')
 
 
 class FusionTests(unittest.TestCase):
+    def test_constant_shift_then_bounded_add(self):
+        scale = 'matrix scale<L=3>(a:loan view<u32,L>,b:edit view<u32,L>)->u32 uses[read(a),write(b)]{guard max(a)<=255 else return 7; Math{b[j:L]=a[j]*2;} return 0;}'
+        add = 'matrix offset<L=3>(b:loan view<u32,L>,c:loan view<u32,L>,d:edit view<u32,L>)->u32 uses[read(b),read(c),write(d)]{guard max(c)<=255 && max(b)<=510 else return 8; Math{d[j:L]=min(255,c[j]+b[j]);}return 0;}'
+        for target in ('aarch64', 'x86_64'):
+            item = compile_matrix(scale, then=add, target=target, opt=3, strict=True)
+            self.assertIn('shl ', item.selected.target_ir)
+            self.assertTrue(any(label.startswith('transfer shl ') for label in item.selected.after.clauses))
+            self.assertEqual(
+                execute(item, dict(a=[7, 99, 255], c=[4, 5, 71], d=[11] * 3))['outputs']['d'],
+                [18, 203, 255],
+            )
+
+    def test_shift_range_retains_counter_and_flag_requirements(self):
+        item = compile_matrix(read('transpose'), opt=0, strict=True)
+        ir = item.selected.target_ir
+        for n in (32, 64):
+            for operation in (
+                f'shl nuw i{n} {1 << (n - 1)}, 1',
+                f'shl nsw i{n} {1 << (n - 2)}, 1',
+                f'shl i{n} 1, {n}',
+                f'lshr i{n} 1, {n}',
+            ):
+                mutated = ir.replace('entry:\n', f'entry:\n  %extra = {operation}\n', 1)
+                self.assertNotEqual(mutated, ir)
+                with (
+                    self.subTest(operation=operation),
+                    self.assertRaisesRegex(Rejected, 'M11: path does not establish'),
+                ):
+                    Interpreter(item.spec, 'aarch64').check(mutated)
+
+    def test_variable_shift_stays_conservative_and_wrapping_does_not_narrow(self):
+        from .ranges import Ranges, Fact
+        from .proof import Obligations, bv
+
+        q = Obligations(agree(read('transform')))
+        r = Ranges(q)
+        r.facts['x'] = Fact(0, 255, frozenset({'p0_0'}))
+        r.facts['s'] = Fact(1, 1)
+        r.transfer('true', 'shl', (), 32, 'x', 's', 'variable')
+        self.assertNotIn('variable', r.facts)
+        r.transfer('true', 'shl', (), 32, 'x', bv(26, 32), 'wrap')
+        self.assertNotIn('wrap', r.facts)
+        r.transfer('true', 'shl', (), 32, 'x', bv(1, 32), 'shifted')
+        self.assertEqual(r.facts['shifted'], Fact(0, 510, frozenset({'p0_0'})))
+        r.transfer('true', 'lshr', (), 32, 'shifted', bv(2, 32), 'shrunk')
+        self.assertEqual(r.facts['shrunk'], Fact(0, 127, frozenset({'p0_0'})))
+        r.transfer('true', 'add', ('nuw',), 32, 'shrunk', bv(1, 32), 'final')
+        self.assertTrue(q.safety and 'p0_0' in q.safety[-1])
+
     def test_roundtrip_removes_the_intermediate(self):
         value = read('transpose')
         base = source('identity')

@@ -1,0 +1,11 @@
+PASS M15: incorrect saturation or refusal code, both concrete replays
+PASS aarch64 x2 strict O0-O3, target claims=[11, 10, 10, 10], 4096 calls per binary
+PASS riscv64 x2 strict O0-O3, target claims=[11, 10, 10, 10], 4096 calls per binary
+PASS x86_64 x2 strict O0-O3, target claims=[11, 10, 10, 10], 4096 calls per binary
+PASS wasm32 x2 strict O0-O3, target claims=[11, 10, 10, 10], 4096 calls per binary
+PASS aarch64 x3 strict O0-O3, target claims=[11, 10, 10, 10], 4096 calls per binary
+PASS riscv64 x3 strict O0-O3, target claims=[11, 10, 10, 10], 4096 calls per binary
+PASS x86_64 x3 strict O0-O3, target claims=[11, 10, 10, 10], 4096 calls per binary
+PASS wasm32 x3 strict O0-O3, target claims=[11, 10, 10, 10], 4096 calls per binary
+PASS 32 objects, 8 host, 24 QEMU, 8 Node, 163840 calls including 122880 preserved refusals
+exit 0

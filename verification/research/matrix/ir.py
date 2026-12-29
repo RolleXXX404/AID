@@ -267,6 +267,10 @@ class Interpreter:
 
                 safe = equal(wide(result), f'(bv{op} {wide(a)} {wide(b)})')
             self.q.safety.append(implies(self.on, safe))
+        if op in ('shl', 'lshr'):
+            # The shift count and LLVM poison flags are still checked on
+            # this exact path. Propagate only the modular result interval.
+            self.ranges.transfer(self.on, op, (), w, a, b, result)
         return result
 
     def instruction(self, rhs):
