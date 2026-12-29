@@ -11,7 +11,7 @@ from tempfile import TemporaryDirectory
 
 from abi import CNameError, interface, target_info
 from aidllvm import emit_bundle, version
-from audit import imports
+from audit import check_imports, imports
 from flow import Compute, render
 from lower import emit_with_proofs
 from objectinfo import inspect_elf, inspect_wasm
@@ -132,8 +132,8 @@ def generate(module, source: bytes, opt: int, require_closed: bool, *, reviewed=
     else:
         references = json.loads((ROOT / 'reviewed.json').read_text(encoding='utf-8'))
         undefined = imports(obj)
-        if require_closed and undefined:
-            raise ValueError(f'unresolved symbols in object: {undefined}')
+        if require_closed:
+            check_imports(undefined, target=target, opt=opt)
         report['undefined_symbols'] = [line.split()[-1] for line in undefined.splitlines()]
         tools['nm'] = nm_version()
         meta, listing = inspect_elf(obj, target, references)
@@ -155,6 +155,27 @@ def generate(module, source: bytes, opt: int, require_closed: bool, *, reviewed=
     files['report.json'] = (json.dumps(report, indent=2, sort_keys=True) + '\n').encode()
     files['SHA256SUMS'] = ''.join(f'{digest(data)}  {name}\n' for name, data in sorted(files.items())).encode()
     return files, report
+
+
+def link_notes(report):
+    """Report dependencies in the emitted object. The source alone cannot predict them."""
+    target = report['target']['name']
+    profile = f"{target} O{report['optimization']}"
+    if target != 'wasm32':
+        if report['undefined_symbols']:
+            yield f"{profile} requires external symbols {', '.join(report['undefined_symbols'])}"
+        return
+    for item in report['object']['imports']:
+        if (item['kind'], item['module'], item['name']) != ('memory', 'env', '__linear_memory'):
+            name = json.dumps(f"{item['module']}.{item['name']}")
+            yield f"{profile} requires imported {item['kind']} {name}"
+    labels = {11: 'Data', 12: 'DataCount'}
+    data = [
+        f"{labels[s['id']]} (id={s['id']}, bytes={s['bytes']})"
+        for s in report['object']['sections'] if s['id'] in labels
+    ]
+    if data:
+        yield f"{profile} needs a linker that handles {', '.join(data)}"
 
 
 def build(module, source: bytes, target_dir: Path, opt: int, require_closed: bool, *, reviewed=False):

@@ -58,7 +58,11 @@ def imports(data):
         return undefined
 
 
-def closed(data):
-    symbols = imports(data)
+def check_imports(symbols, *, target=None, opt=None):
     if symbols:
-        raise ValueError(f'unresolved symbols in object: {symbols}')
+        where = f'{target} O{opt}: ' if target is not None and opt is not None else ''
+        raise ValueError(f'{where}unresolved symbols in object: {symbols}')
+
+
+def closed(data, *, target=None, opt=None):
+    check_imports(imports(data), target=target, opt=opt)

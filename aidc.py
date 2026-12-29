@@ -105,10 +105,12 @@ def main():
         if args.proc:
             args.proc=m.resolve(args.proc)
         if args.action == 'build':
-            from bundle import build
+            from bundle import build, link_notes
             report = build(m, original, args.out, args.O, args.closed, reviewed=args.reviewed)
             if 'c_header_error' in report:
                 print(f"warning: {report['c_header_error']}", file=sys.stderr)
+            for note in link_notes(report):
+                print(f'note: {note}', file=sys.stderr)
             print(f'OK: {args.out / "report.json"}')
             return
         if args.action == 'check':
@@ -145,7 +147,7 @@ def main():
             data = emit(m.ir, args.target, args.action, args.O)
         if args.closed and not args.reviewed:
             from audit import closed
-            closed(data)
+            closed(data, target=args.target, opt=args.O)
         if args.out:
             args.out.write_bytes(data)
         else:

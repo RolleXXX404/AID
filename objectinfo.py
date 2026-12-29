@@ -112,9 +112,65 @@ def uleb32(data, offset):
     raise ValueError('invalid Wasm section length')
 
 
+def wasm_imports(section):
+    """Decode LLVM's Wasm32 import vector within its own section bounds."""
+    pos = 0
+
+    def uint():
+        nonlocal pos
+        value, pos = uleb32(section, pos)
+        return value
+
+    def byte():
+        nonlocal pos
+        require(pos < len(section), 'truncated Wasm import')
+        pos += 1
+        return section[pos - 1]
+
+    def name():
+        nonlocal pos
+        length = uint()
+        require(length <= len(section) - pos, 'truncated Wasm import name')
+        start = pos
+        pos += length
+        return section[start:pos].decode('utf-8')
+
+    kinds = ('function', 'table', 'memory', 'global')
+    items = []
+    for _ in range(uint()):
+        module, field, kind = name(), name(), byte()
+        require(kind < len(kinds), 'unsupported Wasm import kind')
+        item = dict(module=module, name=field, kind=kinds[kind])
+        if kind == 0:
+            item['type_index'] = uint()
+        elif kind in (1, 2):
+            if kind == 1:
+                require(byte() in (0x70, 0x6f), 'unsupported Wasm table element type')
+            flags = byte()
+            require(flags in ((0, 1) if kind == 1 else (0, 1, 3)), 'unsupported Wasm32 limits')
+            minimum = uint()
+            maximum = uint() if flags & 1 else None
+            require(maximum is None or minimum <= maximum, 'invalid Wasm import limits')
+            if kind == 2:
+                require(minimum <= 65536 and (maximum is None or maximum <= 65536),
+                        'Wasm32 memory exceeds 4 GiB')
+                item.update(minimum_pages=minimum, maximum_pages=maximum, shared=bool(flags & 2))
+            else:
+                item.update(minimum=minimum, maximum=maximum)
+        else:
+            require(byte() in (0x7f, 0x7e, 0x7d, 0x7c, 0x7b, 0x70, 0x6f), 'unsupported Wasm global type')
+            mutable = byte()
+            require(mutable <= 1, 'invalid Wasm global mutability')
+            item['mutable'] = bool(mutable)
+        items.append(item)
+    require(pos == len(section), 'trailing bytes in Wasm imports')
+    return items
+
+
 def inspect_wasm(data):
     require(data[:8] == b'\0asm\1\0\0\0', 'expected a Wasm object')
     sections = []
+    imports = None
     pos = 8
     while pos < len(data):
         kind = data[pos]
@@ -123,9 +179,13 @@ def inspect_wasm(data):
         require(end <= len(data), 'truncated Wasm section')
         section = dict(id=kind, bytes=size)
         if kind == 0:
-            length, start = uleb32(data, pos)
-            require(start + length <= end, 'invalid custom section name')
-            section['name'] = data[start:start + length].decode('utf-8')
+            body = data[pos:end]
+            length, start = uleb32(body, 0)
+            require(start + length <= len(body), 'invalid custom section name')
+            section['name'] = body[start:start + length].decode('utf-8')
+        elif kind == 2:
+            require(imports is None, 'duplicate Wasm import section')
+            imports = wasm_imports(data[pos:end])
         sections.append(section)
         pos = end
-    return dict(sections=sections, functions=None)
+    return dict(sections=sections, functions=None, imports=imports or [])

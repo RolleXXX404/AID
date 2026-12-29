@@ -1,0 +1,52 @@
+Linux aarch64, cc (Debian 14.2.0-19) 14.2.0
+qemu-aarch64 version 10.0.13 (Debian 1:10.0.13+ds-0+deb13u1)
+Ark AArch64 O0, C adapter O2 linked statically
+Linux AArch64 host
+PASS 32 oracle banks, 65536 recipe decisions, 2048 header word flips
+PASS 14 failing positions, foreign/stale/unissued replies, geometry, RO, no FLUSH, overflow
+PASS 967680 complete reply orders (8! x 4!), duplicate after each step, exact request bytes
+PASS native SPSC relay: timeout, foreign, status error, commit and tail wrap
+QEMU user-mode AArch64, no kernel or virtual device
+PASS 32 oracle banks, 65536 recipe decisions, 2048 header word flips
+PASS 14 failing positions, foreign/stale/unissued replies, geometry, RO, no FLUSH, overflow
+PASS 967680 complete reply orders (8! x 4!), duplicate after each step, exact request bytes
+PASS native SPSC relay: timeout, foreign, status error, commit and tail wrap
+Ark AArch64 O1, C adapter O2 linked statically
+Linux AArch64 host
+PASS 32 oracle banks, 65536 recipe decisions, 2048 header word flips
+PASS 14 failing positions, foreign/stale/unissued replies, geometry, RO, no FLUSH, overflow
+PASS 967680 complete reply orders (8! x 4!), duplicate after each step, exact request bytes
+PASS native SPSC relay: timeout, foreign, status error, commit and tail wrap
+QEMU user-mode AArch64, no kernel or virtual device
+PASS 32 oracle banks, 65536 recipe decisions, 2048 header word flips
+PASS 14 failing positions, foreign/stale/unissued replies, geometry, RO, no FLUSH, overflow
+PASS 967680 complete reply orders (8! x 4!), duplicate after each step, exact request bytes
+PASS native SPSC relay: timeout, foreign, status error, commit and tail wrap
+Ark AArch64 O2, C adapter O2 linked statically
+Linux AArch64 host
+PASS 32 oracle banks, 65536 recipe decisions, 2048 header word flips
+PASS 14 failing positions, foreign/stale/unissued replies, geometry, RO, no FLUSH, overflow
+PASS 967680 complete reply orders (8! x 4!), duplicate after each step, exact request bytes
+PASS native SPSC relay: timeout, foreign, status error, commit and tail wrap
+QEMU user-mode AArch64, no kernel or virtual device
+PASS 32 oracle banks, 65536 recipe decisions, 2048 header word flips
+PASS 14 failing positions, foreign/stale/unissued replies, geometry, RO, no FLUSH, overflow
+PASS 967680 complete reply orders (8! x 4!), duplicate after each step, exact request bytes
+PASS native SPSC relay: timeout, foreign, status error, commit and tail wrap
+Ark AArch64 O3, C adapter O2 linked statically
+Linux AArch64 host
+PASS 32 oracle banks, 65536 recipe decisions, 2048 header word flips
+PASS 14 failing positions, foreign/stale/unissued replies, geometry, RO, no FLUSH, overflow
+PASS 967680 complete reply orders (8! x 4!), duplicate after each step, exact request bytes
+PASS native SPSC relay: timeout, foreign, status error, commit and tail wrap
+QEMU user-mode AArch64, no kernel or virtual device
+PASS 32 oracle banks, 65536 recipe decisions, 2048 header word flips
+PASS 14 failing positions, foreign/stale/unissued replies, geometry, RO, no FLUSH, overflow
+PASS 967680 complete reply orders (8! x 4!), duplicate after each step, exact request bytes
+PASS native SPSC relay: timeout, foreign, status error, commit and tail wrap
+Android AArch64, Clang 21 ASan+UBSan instrumented C harness, uninstrumented O3 AID objects
+PASS 32 oracle banks, 65536 recipe decisions, 2048 header word flips
+PASS 14 failing positions, foreign/stale/unissued replies, geometry, RO, no FLUSH, overflow
+PASS 967680 complete reply orders (8! x 4!), duplicate after each step, exact request bytes
+PASS native SPSC relay: timeout, foreign, status error, commit and tail wrap
+exit 0

@@ -61,7 +61,7 @@ class ObjectSession:
             else:
                 obj, _ = item
             if closed:
-                audit.closed(obj)
+                audit.closed(obj, target=target, opt=opt)
             if item is None:
                 self._insert(key, obj)
             else:

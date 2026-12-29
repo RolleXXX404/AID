@@ -1,0 +1,25 @@
+LLVM 19.1.7 Node v22.24.0
+PASS zero-fill aarch64 O0 2032 bytes [] []
+PASS zero-fill aarch64 O1 976 bytes ['memset'] ['aarch64 O1 requires external symbols memset']
+PASS zero-fill aarch64 O2 976 bytes ['memset'] ['aarch64 O2 requires external symbols memset']
+PASS zero-fill aarch64 O3 976 bytes ['memset'] ['aarch64 O3 requires external symbols memset']
+PASS zero-fill riscv64 O0 2592 bytes [] []
+PASS zero-fill riscv64 O1 1504 bytes ['memset'] ['riscv64 O1 requires external symbols memset']
+PASS zero-fill riscv64 O2 1504 bytes ['memset'] ['riscv64 O2 requires external symbols memset']
+PASS zero-fill riscv64 O3 1504 bytes ['memset'] ['riscv64 O3 requires external symbols memset']
+PASS zero-fill x86_64 O0 2784 bytes [] []
+PASS zero-fill x86_64 O1 936 bytes ['memset'] ['x86_64 O1 requires external symbols memset']
+PASS zero-fill x86_64 O2 936 bytes ['memset'] ['x86_64 O2 requires external symbols memset']
+PASS zero-fill x86_64 O3 936 bytes ['memset'] ['x86_64 O3 requires external symbols memset']
+PASS machine wasm32 O0 2683 bytes [('env', '__linear_memory')] [(1, 29), (2, 24), (3, 5), (10, 2412)] []
+PASS machine wasm32 O1 1196 bytes [('env', '__linear_memory')] [(1, 24), (2, 24), (3, 4), (12, 1), (10, 819), (11, 38)] ['wasm32 O1 needs a linker that handles DataCount (id=12, bytes=1), Data (id=11, bytes=38)']
+PASS machine wasm32 O2 1234 bytes [('env', '__linear_memory')] [(1, 24), (2, 24), (3, 4), (12, 1), (10, 765), (11, 67)] ['wasm32 O2 needs a linker that handles DataCount (id=12, bytes=1), Data (id=11, bytes=67)']
+PASS machine wasm32 O3 1234 bytes [('env', '__linear_memory')] [(1, 24), (2, 24), (3, 4), (12, 1), (10, 765), (11, 67)] ['wasm32 O3 needs a linker that handles DataCount (id=12, bytes=1), Data (id=11, bytes=67)']
+PASS relay wasm32 E07 both frontends
+PASS zero-fill wasm32 O0 5931 bytes [('env', '__linear_memory')] [(1, 10), (2, 24), (3, 2), (10, 5749)] []
+PASS zero-fill wasm32 O1 634 bytes [('env', '__linear_memory'), ('env', 'memset')] [(1, 17), (2, 37), (3, 2), (10, 406)] ['wasm32 O1 requires imported function "env.memset"']
+PASS zero-fill wasm32 O2 634 bytes [('env', '__linear_memory'), ('env', 'memset')] [(1, 17), (2, 37), (3, 2), (10, 406)] ['wasm32 O2 requires imported function "env.memset"']
+PASS zero-fill wasm32 O3 634 bytes [('env', '__linear_memory'), ('env', 'memset')] [(1, 17), (2, 37), (3, 2), (10, 406)] ['wasm32 O3 requires imported function "env.memset"']
+PASS 15 IR with Python and Rust against pins, 51 identical objects/asm/headers/Wasm, 60 generated objects on 4 targets O0-O3
+PASS 48 shipped ELF objects without imports and 8 raw Wasm import lists matching Node
+exit 0
