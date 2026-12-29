@@ -7,9 +7,11 @@ from unittest.mock import patch
 
 from mutation_model import Inconclusive
 from semantic_verify import analyze, replay
+from solver_bridge import SolverError, solve
 
 LAB = Path(__file__).resolve().parents[1] / 'verification/lab'
 PRIVATE = (LAB / 'ModuleCall.aid').read_text(encoding='ascii')
+LOOP = (LAB / 'LoopCall.aid').read_text(encoding='ascii')
 LIBRARY = """module board::hw {
     pub fn s(n:u32)->u32 requires [n==n, n<4]=n;
 }
@@ -77,6 +79,16 @@ def chains():
         'return bounded(y);', 'let z=bounded(y); let unused=acquire(later); return z;'
     )
     yield 'signal', signal, 'E76', ['hw::identity']
+
+
+def unrolled():
+    yield 'first', PRIVATE.replace('return s(x);', 'for i in 0..2 {let v=s(x);} return 0;'), 1, 2
+    yield 'second', LOOP, 2, 3
+    retry = PRIVATE.replace(
+        'return s(x);',
+        'let mut y:u32=0; do {let v=s(y);y=x;} when y>=4 limit 2 exhausted return 7; return y;',
+    )
+    yield 'retry', retry, 2, 2
 
 
 class CallTests(unittest.TestCase):
@@ -165,15 +177,60 @@ class CallTests(unittest.TestCase):
         with self.assertRaises(Inconclusive):
             replay(report, report['mutations'][0]['id'])
 
-    def test_expansion_budget_and_ambiguous_source_remain_unknown(self):
+    def test_expansion_budget_remains_unknown(self):
         with patch('mutation_model.MAX_HELPERS', 0):
             report = analyze(CHAIN, operators=['invert'])
             self.assertEqual(report['status'], 'UNKNOWN')
             self.assertIn('limit exceeded', report['mutations'][0]['reason'])
-        repeated = PRIVATE.replace('return s(x);', 'for i in 0..2 {let v=s(x);} return 0;')
-        report = analyze(repeated, operators=['invert'])
-        self.assertEqual(report['status'], 'UNKNOWN')
-        self.assertIn('unambiguously', report['mutations'][0]['reason'])
+
+    def test_unrolled_call_uses_the_actual_failed_obligation(self):
+        for label, source, index, total in unrolled():
+            with self.subTest(case=label):
+                report = analyze(source, operators=['invert'])
+                item = report['mutations'][0]
+                self.assertEqual(item['classification'], 'contract_rejected')
+                proof = replay(report, item['id'])['counterexamples']['python']
+                choice = proof['recheck']['expanded_call']
+                self.assertEqual(
+                    (choice['instance'], choice['instances'], choice['queries']), (index, total, index)
+                )
+                completed = proof['recheck'].get('completed_calls', [])
+                self.assertEqual(len(completed), index - 1)
+                self.assertTrue(all(call['result'] == '0' for call in completed))
+                self.assertGreaterEqual(int(proof['arguments']['n']), 4)
+                if label == 'second':
+                    self.assertEqual(proof['acquire_order'], ['first', 'probe', 'probe'])
+                item['counterexamples']['python']['recheck']['expanded_call']['instance'] = 3 - index
+                with self.assertRaises(ValueError):
+                    replay(report, item['id'])
+
+    def test_wrong_earlier_or_later_copy_is_not_a_witness(self):
+        def substitution(answer):
+            def control(program, n, names):
+                if names == ['coverage']:
+                    if isinstance(answer, Exception):
+                        raise answer
+                    return answer
+                return solve(program, n, names)
+
+            return control
+
+        first = next(unrolled())[1]
+        # The first copy of LOOP gets zero. Conversely, in first the first
+        # call already violates its contract, so a later copy is unreachable.
+        for source, bad in [
+            (LOOP, (0, {'coverage': 1})),
+            (first, (1, {'coverage': 1})),
+            (LOOP, None),
+            (LOOP, SolverError('unknown')),
+        ]:
+            with (
+                self.subTest(selection=bad),
+                patch('mutation_model.solver_bridge.solve', side_effect=substitution(bad)),
+            ):
+                report = analyze(source, operators=['invert'])
+                self.assertEqual(report['status'], 'UNKNOWN')
+                self.assertEqual(report['counts']['contract_rejected'], 0)
 
 
 if __name__ == '__main__':

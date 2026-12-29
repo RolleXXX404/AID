@@ -12,7 +12,7 @@ sys.path[:0] = [str(ROOT), str(ROOT / 'tests')]
 
 from objectinfo import require
 from semantic_verify import analyze, replay
-from test_mutation_calls import ABSTRACT, callers, chains
+from test_mutation_calls import ABSTRACT, callers, chains, unrolled
 from test_mutation_limits import integer_uses, limits
 from verification.frame_gate import command
 
@@ -126,6 +126,36 @@ def check_completed_calls(directory, rust):
     print('PASS abstract helper control: E76 remains UNKNOWN without a real witness', flush=True)
 
 
+def check_unrolled(directory, rust):
+    for label, src, index, total in unrolled():
+        report = analyze(src, operators=['invert'], rust=rust)
+        require(
+            report['status'] == 'complete' and report['counts']['contract_rejected'] == 1,
+            'missing unrolled E76',
+        )
+        item = report['mutations'][0]
+        for lang, diagnostic in item['frontends'].items():
+            proof = item['counterexamples'][lang]
+            selected = proof['recheck']['expanded_call']
+            require(
+                diagnostic['code'] == 'E76'
+                and selected['instance'] == index
+                and selected['instances'] == total,
+                f'{lang}: wrong unrolled call',
+            )
+            require(
+                len(proof['recheck'].get('completed_calls', [])) == index - 1
+                and int(proof['arguments']['n']) >= 4,
+                'wrong earlier calls or arguments',
+            )
+            if label == 'second':
+                require(
+                    proof['acquire_order'] == ['first', 'probe', 'probe'],
+                    'a later read entered the witness',
+                )
+        record(directory, 'loop-' + label, report, rust)
+
+
 def check_integer_uses(directory, rust):
     expected = {}
     for kind, label, src, operand in integer_uses():
@@ -207,6 +237,7 @@ def main():
         check_integer_uses(directory, args.rust)
         check_calls(directory, args.rust)
         check_completed_calls(directory, args.rust)
+        check_unrolled(directory, args.rust)
         check_files(directory, args.rust)
 
 

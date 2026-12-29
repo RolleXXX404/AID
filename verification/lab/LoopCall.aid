@@ -1,0 +1,16 @@
+module hw {
+    fn bounded(n: u32) -> u32 requires [n < 4] = n;
+
+    pub proc sample(first: signal<u32>, probe: signal<u32>) -> u32
+        uses [acquire(first), acquire(probe)] {
+        let x = acquire(first);
+        guard x < 4 else return 7;
+        let mut y: u32 = 0;
+        for i in 0..3 {
+            let word = acquire(probe);
+            let accepted = bounded(y);
+            y = x;
+        }
+        return y;
+    }
+}

@@ -90,11 +90,13 @@ def observable(out):
     return data
 
 
-def query_size(program, index):
+def query_size(program, index, *, first=None):
     """Canonical SMT-LIB including the failed-clause check, without get-value."""
+    check = solver_bridge.check_command(program)
+    start = index if first is None else first
     data = (
         program
-        + f'(push 1)\n(assert (not claim{index}))\n{solver_bridge.check_command(program)}\n(pop 1)\n'
+        + ''.join(f'(push 1)\n(assert (not claim{i}))\n{check}\n(pop 1)\n' for i in range(start, index + 1))
     ).encode('ascii')
     return dict(bytes=len(data), queries=data.count(b'(check-sat'), sha256=sha256(data).hexdigest())
 
@@ -236,6 +238,26 @@ class ReplayObligations(Obligations):
         result = super().call(inst, on, fields)
         self.sites.append((inst, on, result))
         return result
+
+    def select_call(self, candidates):
+        if not candidates:
+            raise Inconclusive('cannot match the failed call to its definition')
+        if len(candidates) == 1:
+            index, call = candidates[0]
+            return index, call, None
+        # Multiple static copies may share the same source span after a
+        # bounded loop expansion. Re-establish the first failing obligation
+        # in verifier order. Selection alone is never sufficient: the caller
+        # must still pin this exact copy, its arguments and its executed prefix.
+        program = self.program()
+        answer = solver_bridge.solve(program, candidates[-1][0] + 1, ['coverage'])
+        if answer is None or answer[1]['coverage'] != 1:
+            raise Inconclusive('cannot recover the failed call in the expanded graph')
+        for n, (index, call) in enumerate(candidates, 1):
+            if answer[0] == index:
+                marker = dict(instance=n, instances=len(candidates), **query_size(program, index, first=0))
+                return index, call, marker
+        raise Inconclusive('the first failed obligation belongs to a different call site')
 
     def bind_completed(self, module, end):
         if len(self.sites) != self.call_count or not 0 <= end <= self.call_count:
@@ -476,6 +498,7 @@ def confirm_violation(source, module, name, error, args):
     graph = Checker(proc, {}, module.target, helpers).function()
     Verifier(proc, module.target, helpers).verify(graph)
     ob = ReplayObligations(proc, graph, helpers)
+    selection = None
     if error.code == 'E76':
         # Both front ends expose the fully qualified source name. The
         # symbolic call refers to the linked function, even for an alias.
@@ -488,9 +511,7 @@ def confirm_violation(source, module, name, error, args):
             and call[2].t.line == example['requirement_line']
             and module.source_name(call[1].name.s) == example['callee']
         ]
-        if len(found) != 1:
-            raise Inconclusive('cannot pin the failed call unambiguously')
-        index, call = found[0]
+        index, call, selection = ob.select_call(found)
         limit = ob.call_reads[call[4][0]]
         end = call[4][0] - 1
     else:
@@ -564,4 +585,6 @@ def confirm_violation(source, module, name, error, args):
     )
     if completed:
         result['completed_calls'] = [row for c in completed if (row := c.replay(module, model)) is not None]
+    if selection is not None:
+        result['expanded_call'] = selection
     return result
