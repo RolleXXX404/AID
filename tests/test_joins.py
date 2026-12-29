@@ -2,6 +2,7 @@
 from dataclasses import replace
 from pathlib import Path
 import unittest
+from unittest.mock import patch
 
 from check import compile_source
 from flow import Graph, Jump, Phi, Ref, render
@@ -156,6 +157,8 @@ class GraphJoinTests(unittest.TestCase):
 
     def reject(self, graph):
         with self.assertRaises(InvalidGraph):
+            verify_graph(self.m.procs['f'], graph, self.m.target)
+        with patch('flowcheck.last_scalar_uses', return_value=None), self.assertRaises(InvalidGraph):
             verify_graph(self.m.procs['f'], graph, self.m.target)
 
     def test_malformed_phi(self):

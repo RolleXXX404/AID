@@ -78,6 +78,21 @@ class Frame:
             self.cells.copy(),
         )
 
+    def retire(self, last_use: dict[str, int], position: int):
+        """Forget only scalar facts with no possible downstream consumer."""
+        # Stable cells can be read again under a fresh SSA key. Their last
+        # definition is an implicit operand of remember(), even without a
+        # later direct use. Rights, staged fields and receipts always survive.
+        pinned = {cell.last for cell in self.cells.values() if cell.last is not None} if self.cells else ()
+        self.scalars = {
+            ref: interval for ref, interval in self.scalars.items()
+            if last_use.get(ref.key, -1) > position or ref in pinned
+        }
+        if self.bits:
+            self.bits = {ref: bits for ref, bits in self.bits.items() if ref in self.scalars}
+        if self.casts:
+            self.casts = {ref: cast for ref, cast in self.casts.items() if ref in self.scalars}
+
     def invalidate(self, resource, alias=None):
         self.cells = {
             key: data
@@ -295,6 +310,48 @@ def refine_inputs(entry, inputs, requires):
                 refine(entry, Compute(clause.t, clause.op, condition, tuple(pair)), True)
 
 
+def last_scalar_uses(graph: Graph) -> dict[str, int] | None:
+    """Conservative last use by block in a forward-only graph.
+
+    A nominal view and its word share one SSA key. A phi uses each
+    incoming value only on its predecessor edge. Refinement inspects the operands
+    of earlier comparisons and masks, so extend those lifetimes transitively.
+    """
+    if not any(isinstance(block.end, Jump) for block in graph.blocks):
+        return None
+    positions = {block.label: i for i, block in enumerate(graph.blocks)}
+    last = {}
+
+    def touch(ref, until):
+        if type(ref) is Ref and type(ref.key) is str and last.get(ref.key, -1) < until:
+            last[ref.key] = until
+
+    predicates = COMPARISONS | {'is', '!is', 'bounded_pow2', '&', 'bits'}
+    for i in range(len(graph.blocks) - 1, -1, -1):
+        block = graph.blocks[i]
+        end = block.end
+        if isinstance(end, Branch):
+            touch(end.condition, i)
+        elif isinstance(end, Checked):
+            touch(end.left, i)
+            touch(end.right, i)
+        elif isinstance(end, Finish):
+            touch(end.result, i)
+        for inst in reversed(block.instructions):
+            if isinstance(inst, Compute):
+                until = max(i, last.get(inst.result.key, i)) if inst.op in predicates else i
+                for operand in inst.args:
+                    touch(operand, until)
+            elif isinstance(inst, (Phi, ScalarPhi)):
+                for predecessor, operand in inst.incoming:
+                    # Preserve the input in the saved edge frame. Other arms
+                    # do not need to carry it all the way to the join.
+                    touch(operand, positions.get(predecessor, i) + 1)
+            elif isinstance(inst, (Store, Stage)):
+                touch(inst.value, i)
+    return last
+
+
 class Verifier:
     def __init__(self, proc: Procedure, target: str, functions=None):
         require(target in ('aarch64', 'riscv64', 'x86_64', 'wasm32'), 'unknown target')
@@ -382,6 +439,8 @@ class Verifier:
             if jump:
                 self.joins.add(label)
         require(self.current not in self.incoming[label], 'duplicate predecessor')
+        if self.last_use is not None:
+            frame.retire(self.last_use, self.position)
         self.incoming[label][self.current] = frame
 
     def enter(self, block, edges):
@@ -667,7 +726,9 @@ class Verifier:
 
     def verify(self, graph: Graph):
         self.shape.graph(graph)
-        for block in graph.blocks:
+        self.last_use = last_scalar_uses(graph)
+        for position, block in enumerate(graph.blocks):
+            self.position = position
             require(block.label in self.incoming, 'duplicate, unreachable or out-of-order block')
             self.current = block.label
             frame, offset = self.enter(block, self.incoming.pop(block.label))

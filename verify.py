@@ -11,7 +11,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parent
 PORTABLE = ('core', 'wire', 'queue', 'flow', 'joins', 'receipt', 'multiple', 'records', 'system_layout', 'fusion', 'specialize',
-            'proof', 'abi', 'cli', 'report', 'retry_facts')
+            'proof', 'abi', 'cli', 'report', 'retry_facts', 'liveness')
 
 
 def step(*args, timeout=120):
