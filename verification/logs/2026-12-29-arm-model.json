@@ -1,0 +1,347 @@
+{
+  "format": "aid.aarch64.litmus",
+  "version": 1,
+  "herd7": "7.58, Rev: exported",
+  "llvm": "19.1.7",
+  "frontends": [
+    "python",
+    "rust"
+  ],
+  "model": {
+    "name": "aarch64.cat",
+    "sha256": "645c6a73876d2a6aa5076bd61aca35c254a51b16d411205958834353fbae2738",
+    "library_sha256": "4d29127b1abae54926e0d6ac84574423de2630ccdc489d7c53a3e0bccacb05f2"
+  },
+  "artifacts": {
+    "SnapshotAB": {
+      "file": "verification/lab/Snapshot.aid",
+      "source_sha256": "844a77f2fb116412488a075327f7992e84b12e44c8586563cdf841ca75fb08ee",
+      "llvm_ir_sha256": "4ac47851a88dea4c37eb28ab89109b8efa8e9314fef8a70435c70c8759c4bdcd",
+      "symbol": "snapshot",
+      "profiles": {
+        "O1": {
+          "elf_sha256": "cb503b103970cf7012e77d08e5bf54c245c2113a047ecc5906a1ef2246de5c6e",
+          "symbol_sha256": "5dffbc029428d8dc504d234176d99932b05b1440c2b542e6eade9b83a189b27f",
+          "instructions": [
+            "ldar w8, [x0]",
+            "ldar w9, [x1]",
+            "cmp w8, #0",
+            "csel w0, wzr, w9, eq",
+            "ret"
+          ]
+        },
+        "O2": {
+          "elf_sha256": "cb503b103970cf7012e77d08e5bf54c245c2113a047ecc5906a1ef2246de5c6e",
+          "symbol_sha256": "5dffbc029428d8dc504d234176d99932b05b1440c2b542e6eade9b83a189b27f",
+          "instructions": [
+            "ldar w8, [x0]",
+            "ldar w9, [x1]",
+            "cmp w8, #0",
+            "csel w0, wzr, w9, eq",
+            "ret"
+          ]
+        },
+        "O3": {
+          "elf_sha256": "cb503b103970cf7012e77d08e5bf54c245c2113a047ecc5906a1ef2246de5c6e",
+          "symbol_sha256": "5dffbc029428d8dc504d234176d99932b05b1440c2b542e6eade9b83a189b27f",
+          "instructions": [
+            "ldar w8, [x0]",
+            "ldar w9, [x1]",
+            "cmp w8, #0",
+            "csel w0, wzr, w9, eq",
+            "ret"
+          ]
+        }
+      }
+    },
+    "SnapshotBA": {
+      "file": "verification/lab/OrderBA.aid",
+      "source_sha256": "9f3f580be23d79e940432b0031ade1e7c7d1ee88f8a80b29d742a45a6dc9c973",
+      "llvm_ir_sha256": "ebc9f27862137c80639acf8d0f45165395abb16b8d44e4a80a0249d97b88b687",
+      "symbol": "snapshot",
+      "profiles": {
+        "O1": {
+          "elf_sha256": "089a0d98ed8df02ad8bcc0cf3f5c27323e4d6d93cedd002cd2db436d136ee518",
+          "symbol_sha256": "f973a4ee4b1b2f463899b46dc9bae13f621284c577315aac7708e43a3f54e4be",
+          "instructions": [
+            "ldar w8, [x1]",
+            "ldar w9, [x0]",
+            "cmp w9, #0",
+            "csel w0, wzr, w8, eq",
+            "ret"
+          ]
+        },
+        "O2": {
+          "elf_sha256": "089a0d98ed8df02ad8bcc0cf3f5c27323e4d6d93cedd002cd2db436d136ee518",
+          "symbol_sha256": "f973a4ee4b1b2f463899b46dc9bae13f621284c577315aac7708e43a3f54e4be",
+          "instructions": [
+            "ldar w8, [x1]",
+            "ldar w9, [x0]",
+            "cmp w9, #0",
+            "csel w0, wzr, w8, eq",
+            "ret"
+          ]
+        },
+        "O3": {
+          "elf_sha256": "089a0d98ed8df02ad8bcc0cf3f5c27323e4d6d93cedd002cd2db436d136ee518",
+          "symbol_sha256": "f973a4ee4b1b2f463899b46dc9bae13f621284c577315aac7708e43a3f54e4be",
+          "instructions": [
+            "ldar w8, [x1]",
+            "ldar w9, [x0]",
+            "cmp w9, #0",
+            "csel w0, wzr, w8, eq",
+            "ret"
+          ]
+        }
+      }
+    },
+    "post_notify": {
+      "file": "examples/systems/submission.aid",
+      "line": 18,
+      "source_sha256": "a3751ac1e2a5c341a98e9fd82a28379021a1d61d8838d29c01167a32fc38af70",
+      "llvm_ir_sha256": "133ba2fced4b2a7aaabe840fee82280c8d743da57d9734c33e2d6346e56bdd3f",
+      "aarch64_o2_elf_sha256": "420c62b030fd5dea5367a6a7594eda58e4604ee7bb88a70fa922658241538d0b",
+      "symbol_sha256": "39ed3b2e61c077d462f69ec0a26a0f1190037731546e2e7b45b5af1f2efd7067",
+      "bytes": 80,
+      "instructions": [
+        "lsr x8, x4, #32",
+        "cbnz x8, #28",
+        "cbz w6, #32",
+        "cmp w6, #1",
+        "b.ne #56",
+        "mov x5, xzr",
+        "mov w8, #29",
+        "b #16",
+        "mov w0, #1",
+        "ret",
+        "mov w8, #28",
+        "stp x8, x3, [x0]",
+        "stp x4, x5, [x0, #16]",
+        "stp xzr, xzr, [x0, #32]",
+        "stp xzr, xzr, [x0, #48]",
+        "mov w0, wzr",
+        "stlr w2, [x1]",
+        "ret",
+        "mov w0, #2",
+        "ret"
+      ]
+    },
+    "accept_cqe": {
+      "file": "examples/systems/ack.aid",
+      "line": 11,
+      "source_sha256": "5d0802219b8f17cc57deeaa3137884f65023d3607b8439cccefda86f0b1b3ac5",
+      "llvm_ir_sha256": "0a1a754434c655c9c4c47d3a92aed12b6212f497df88c9afd4365c12281bd934",
+      "aarch64_o2_elf_sha256": "41d2075c9ad3b4c2405e3a96774a4d18d4e46093786a0fe797ba95add778f3f5",
+      "symbol_sha256": "c7b836b492c63e897dec6734775ca6854ac6f254f38dbf8697b34f50f8766f95",
+      "bytes": 92,
+      "instructions": [
+        "ldr x8, [x0]",
+        "cmp x8, x3",
+        "b.ne #52",
+        "ldr x8, [x0, #8]",
+        "cmp x8, x4",
+        "b.ne #48",
+        "ldr x8, [x0, #16]",
+        "cmp x8, x5",
+        "b.ne #44",
+        "ldr x8, [x0, #24]",
+        "cmp x8, x6",
+        "b.ne #40",
+        "mov w0, wzr",
+        "stlr w2, [x1]",
+        "ret",
+        "mov w0, #1",
+        "ret",
+        "mov w0, #2",
+        "ret",
+        "mov w0, #3",
+        "ret",
+        "mov w0, #4",
+        "ret"
+      ]
+    },
+    "distance": {
+      "file": "examples/memory.aid",
+      "source_sha256": "99866b13f87531e42c87f7267e1ecf3ef9d5e14b91ca764374ec39c075aadbb8",
+      "aarch64_o2_elf_sha256": "8ff2d3585c37243aca646f189ddd29aaa57276c6a45f2a49fda4b671f5c11389",
+      "instructions": [
+        "ldar w8, [x0]",
+        "sub w0, w8, w1",
+        "ret"
+      ]
+    }
+  },
+  "cases": {
+    "SnapshotAB": {
+      "file": "verification/research/litmus/AIDSnapshotAB.litmus",
+      "sha256": "e403e2f73f19a5dc8140518eaa3d6714979183c8ea4261a73e112c771a4ecb3f",
+      "outcome": "Never",
+      "condition": "exists (1:X8=1 /\\ 1:X9=0 /\\ 1:X0=0)",
+      "states": [
+        "1:X0=0; 1:X8=0; 1:X9=0;",
+        "1:X0=0; 1:X8=0; 1:X9=42;",
+        "1:X0=42; 1:X8=1; 1:X9=42;"
+      ],
+      "matching": [],
+      "positive": 0,
+      "negative": 3,
+      "herd_hash": "c7fbe71ab18354547c1b814bc6f2d5b6"
+    },
+    "SnapshotBA": {
+      "file": "verification/research/litmus/AIDSnapshotBA.litmus",
+      "sha256": "738650a3544e89f8189e5f477b2e1c6969f7e5772197532e9dc11cd24528bece",
+      "outcome": "Sometimes",
+      "condition": "exists (1:X9=1 /\\ 1:X8=0 /\\ 1:X0=0)",
+      "states": [
+        "1:X0=0; 1:X8=0; 1:X9=0;",
+        "1:X0=0; 1:X8=0; 1:X9=1;",
+        "1:X0=0; 1:X8=42; 1:X9=0;",
+        "1:X0=42; 1:X8=42; 1:X9=1;"
+      ],
+      "matching": [
+        "1:X0=0; 1:X8=0; 1:X9=1;"
+      ],
+      "positive": 1,
+      "negative": 3,
+      "herd_hash": "3a53125816695a45c7696c7d59c7acd2"
+    },
+    "Publish": {
+      "file": "verification/research/litmus/AIDPublish.litmus",
+      "sha256": "17776ad92c125d45cbda4ba82b98454175c9247df359a393232e4e02f6c48285",
+      "outcome": "Never",
+      "condition": "exists (1:X8=1 /\\ 1:X9=0)",
+      "states": [
+        "1:X8=0; 1:X9=0;",
+        "1:X8=0; 1:X9=42;",
+        "1:X8=1; 1:X9=42;"
+      ],
+      "matching": [],
+      "positive": 0,
+      "negative": 3,
+      "herd_hash": "aaaac60cd241c1b057b1f091eaa5abe6"
+    },
+    "Reclaim": {
+      "file": "verification/research/litmus/AIDReclaim.litmus",
+      "sha256": "e180473bb6f510882e376993de8a59c5951bc6d2ed5cf2aaa5810dc73005ff7b",
+      "outcome": "Never",
+      "condition": "exists (1:X9=1 /\\ 0:X8=2)",
+      "states": [
+        "0:X8=1; 1:X9=0;",
+        "0:X8=1; 1:X9=1;",
+        "0:X8=2; 1:X9=0;"
+      ],
+      "matching": [],
+      "positive": 0,
+      "negative": 3,
+      "herd_hash": "b39cf546736274795dfa6ebd72fb09fb"
+    },
+    "SnapshotNoAcquire": {
+      "file": "verification/research/litmus/AIDSnapshotNoAcquire.litmus",
+      "sha256": "6d6ea9f65136f76922c015c5b4f17421b5384da132084bca71d84ee0ba9573cf",
+      "outcome": "Sometimes",
+      "condition": "exists (1:X8=1 /\\ 1:X9=0 /\\ 1:X0=0)",
+      "states": [
+        "1:X0=0; 1:X8=0; 1:X9=0;",
+        "1:X0=0; 1:X8=0; 1:X9=42;",
+        "1:X0=0; 1:X8=1; 1:X9=0;",
+        "1:X0=42; 1:X8=1; 1:X9=42;"
+      ],
+      "matching": [
+        "1:X0=0; 1:X8=1; 1:X9=0;"
+      ],
+      "positive": 1,
+      "negative": 3,
+      "herd_hash": "59a9d9a96e25f60dc9b86b4ab16ebe59"
+    },
+    "SnapshotRelaxed": {
+      "file": "verification/research/litmus/AIDSnapshotRelaxed.litmus",
+      "sha256": "7e9ef3096f2a4a972619aa4e90d2033ed7a2b8258e256b0937361dc4a990e4de",
+      "outcome": "Sometimes",
+      "condition": "exists (1:X8=1 /\\ 1:X9=0 /\\ 1:X0=0)",
+      "states": [
+        "1:X0=0; 1:X8=0; 1:X9=0;",
+        "1:X0=0; 1:X8=0; 1:X9=42;",
+        "1:X0=0; 1:X8=1; 1:X9=0;",
+        "1:X0=42; 1:X8=1; 1:X9=42;"
+      ],
+      "matching": [
+        "1:X0=0; 1:X8=1; 1:X9=0;"
+      ],
+      "positive": 1,
+      "negative": 3,
+      "herd_hash": "ea86e02c4b45de744b68878719c17bd1"
+    },
+    "PublishNoAcquire": {
+      "file": "verification/research/litmus/AIDPublishNoAcquire.litmus",
+      "sha256": "83bf501eba9a4e8af0e1c29df09f89cb89ea946d0ac96bc68cb8a91a0108c701",
+      "outcome": "Sometimes",
+      "condition": "exists (1:X8=1 /\\ 1:X9=0)",
+      "states": [
+        "1:X8=0; 1:X9=0;",
+        "1:X8=0; 1:X9=42;",
+        "1:X8=1; 1:X9=0;",
+        "1:X8=1; 1:X9=42;"
+      ],
+      "matching": [
+        "1:X8=1; 1:X9=0;"
+      ],
+      "positive": 1,
+      "negative": 3,
+      "herd_hash": "7138735c7ca1ec22bb0c630ecd11a968"
+    },
+    "PublishRelaxed": {
+      "file": "verification/research/litmus/AIDPublishRelaxed.litmus",
+      "sha256": "3f623595771d7a1b2ca39a8a885c727738afcbbff012b50967e15cc4459339f6",
+      "outcome": "Sometimes",
+      "condition": "exists (1:X8=1 /\\ 1:X9=0)",
+      "states": [
+        "1:X8=0; 1:X9=0;",
+        "1:X8=0; 1:X9=42;",
+        "1:X8=1; 1:X9=0;",
+        "1:X8=1; 1:X9=42;"
+      ],
+      "matching": [
+        "1:X8=1; 1:X9=0;"
+      ],
+      "positive": 1,
+      "negative": 3,
+      "herd_hash": "4cd4da41b628582422159577ee93f6a8"
+    },
+    "ReclaimNoAcquire": {
+      "file": "verification/research/litmus/AIDReclaimNoAcquire.litmus",
+      "sha256": "d18778f0cf70e26915f017f868f0864b67eb5f24f3521f8da0def7d1e3f1b5d5",
+      "outcome": "Sometimes",
+      "condition": "exists (1:X9=1 /\\ 0:X8=2)",
+      "states": [
+        "0:X8=1; 1:X9=0;",
+        "0:X8=1; 1:X9=1;",
+        "0:X8=2; 1:X9=0;",
+        "0:X8=2; 1:X9=1;"
+      ],
+      "matching": [
+        "0:X8=2; 1:X9=1;"
+      ],
+      "positive": 1,
+      "negative": 3,
+      "herd_hash": "ad4740d1f431e3117ed92c28805ad370"
+    },
+    "ReclaimRelaxed": {
+      "file": "verification/research/litmus/AIDReclaimRelaxed.litmus",
+      "sha256": "e9a85184543a52c1fed33af1e44ba0854bcfad1290feca0e0a1d7c4fbda32b0e",
+      "outcome": "Sometimes",
+      "condition": "exists (1:X9=1 /\\ 0:X8=2)",
+      "states": [
+        "0:X8=1; 1:X9=0;",
+        "0:X8=1; 1:X9=1;",
+        "0:X8=2; 1:X9=0;",
+        "0:X8=2; 1:X9=1;"
+      ],
+      "matching": [
+        "0:X8=2; 1:X9=1;"
+      ],
+      "positive": 1,
+      "negative": 3,
+      "herd_hash": "132ec8fd9fcac9bd488e78f94acfa077"
+    }
+  }
+}

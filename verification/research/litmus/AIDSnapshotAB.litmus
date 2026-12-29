@@ -1,0 +1,12 @@
+AArch64 AIDSnapshotAB
+{
+  epoch=0; payload=0;
+  0:X0=payload; 0:X1=epoch;
+  1:X0=epoch; 1:X1=payload;
+}
+P0              | P1                  ;
+MOV W2,#42      | LDAR W8,[X0]        ;
+STR W2,[X0]     | LDAR W9,[X1]        ;
+MOV W3,#1       | CMP W8,#0           ;
+STLR W3,[X1]    | CSEL W0,WZR,W9,EQ   ;
+exists (1:X8=1 /\ 1:X9=0 /\ 1:X0=0)

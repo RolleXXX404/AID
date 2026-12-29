@@ -104,6 +104,17 @@ python3 -B verification/research/protocol_guest.py ../aid-core-current --rust --
 
 Это дополнительные гостевые программы. В стандартной матрице эти обмены не участвуют.
 
+## Модель памяти и нативный хост
+
+[Инструкции и протокол измерения](arm-memory.md) разделяют модель herd7, физическое исполнение коротких фрагментов litmus7 на доступном Linux AArch64 и нативные вызовы функций AID. Для последних двух команд подставьте номера двух доступных CPU своего AArch64-хоста.
+
+```bash
+python3 -B verification/research/test_memory_model.py -v
+python3 -B verification/research/memory_model.py --rust -o model.json
+taskset -c 4,5 python3 -B verification/research/litmus_native.py --rust --size 10000 --runs 100 -o litmus-host.json
+python3 -B verification/research/snapshot_host.py --rust --cpus 4 5 --iterations 1000000 --rounds 4 -o snapshot-host.json
+```
+
 ## Полная проверка
 
 [Подготовьте клон AID Core и инструменты](aid-core.md#подготовка). Если Rust установлен с помощью rustup, цели добавляются так

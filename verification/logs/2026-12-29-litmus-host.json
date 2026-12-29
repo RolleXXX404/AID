@@ -1,0 +1,499 @@
+{
+  "format": "aid.aarch64.host",
+  "version": 1,
+  "utc": "2026-12-29T01:54:01.702504+00:00",
+  "os": "Linux",
+  "machine": "aarch64",
+  "gcc": "14.2.0",
+  "litmus7": "7.58",
+  "herd7": "7.58, Rev: exported",
+  "command": [
+    "litmus7",
+    "-mach",
+    "aarch64",
+    "-gcc",
+    "gcc",
+    "-ccopts=-O2 -march=armv8-a",
+    "-s",
+    "10000",
+    "-r",
+    "100",
+    "-a",
+    "2",
+    "-o",
+    "out",
+    "AIDSnapshotAB.litmus",
+    "AIDSnapshotBA.litmus",
+    "AIDPublish.litmus",
+    "AIDReclaim.litmus",
+    "AIDSnapshotNoAcquire.litmus",
+    "AIDSnapshotRelaxed.litmus",
+    "AIDPublishNoAcquire.litmus",
+    "AIDPublishRelaxed.litmus",
+    "AIDReclaimNoAcquire.litmus",
+    "AIDReclaimRelaxed.litmus"
+  ],
+  "model": {
+    "name": "aarch64.cat",
+    "sha256": "645c6a73876d2a6aa5076bd61aca35c254a51b16d411205958834353fbae2738",
+    "library_sha256": "4d29127b1abae54926e0d6ac84574423de2630ccdc489d7c53a3e0bccacb05f2"
+  },
+  "snapshot_result_register": "W10",
+  "cases": {
+    "SnapshotAB": {
+      "source_sha256": "e403e2f73f19a5dc8140518eaa3d6714979183c8ea4261a73e112c771a4ecb3f",
+      "harness_input_sha256": "2c8cfaa0215fbac6f44f1b55f9d8fdec322fda3b7ab9a2397e8bb8e5a34e6728",
+      "exe_sha256": "b7f0181683b9adddcd91e139bed6cc587d5b8a96ea099b570155f1189e3a2342",
+      "herd_hash": "1a4e98eef894a5703f79a5950df55618",
+      "assembly": [
+        "#START _litmus_P1",
+        "\tldar w5,[x1]",
+        "\tldar w6,[x3]",
+        "\tcmp w5,#0",
+        "\tcsel w8,wzr,w6,eq",
+        "#START _litmus_P0",
+        "\tmov w9,#42",
+        "\tstr w9,[x1]",
+        "\tmov w8,#1",
+        "\tstlr w8,[x2]"
+      ],
+      "windows": {
+        "P0": {
+          "address": 24692,
+          "bytes": "49058052290000b92800805248fc9f88",
+          "registers": {
+            "2": "9",
+            "0": "1",
+            "3": "8",
+            "1": "2"
+          }
+        },
+        "P1": {
+          "address": 24436,
+          "bytes": "25fcdf8866fcdf88bf000071e803861a",
+          "registers": {
+            "8": "5",
+            "0": "1",
+            "9": "6",
+            "1": "3",
+            "10": "8"
+          }
+        }
+      },
+      "histogram": {
+        "1:X8=0; 1:X9=0; 1:X10=0;": 506701,
+        "1:X8=0; 1:X9=42; 1:X10=0;": 19139,
+        "1:X8=1; 1:X9=42; 1:X10=42;": 474160
+      },
+      "matching": 0,
+      "samples": 1000000
+    },
+    "SnapshotBA": {
+      "source_sha256": "738650a3544e89f8189e5f477b2e1c6969f7e5772197532e9dc11cd24528bece",
+      "harness_input_sha256": "b5e05c3938f92e2b254e2ba2ccb7747ceb272e93ca15cd31197dd3acdfcdaf7a",
+      "exe_sha256": "ce53656ee03d28a841b81959d81afe567329abe3f73f5e8566803e04422b82c6",
+      "herd_hash": "c76bcc55e922c73dbe7a881ad09c4b93",
+      "assembly": [
+        "#START _litmus_P1",
+        "\tldar w5,[x3]",
+        "\tldar w6,[x1]",
+        "\tcmp w6,#0",
+        "\tcsel w8,wzr,w5,eq",
+        "#START _litmus_P0",
+        "\tmov w9,#42",
+        "\tstr w9,[x1]",
+        "\tmov w8,#1",
+        "\tstlr w8,[x2]"
+      ],
+      "windows": {
+        "P0": {
+          "address": 24692,
+          "bytes": "49058052290000b92800805248fc9f88",
+          "registers": {
+            "2": "9",
+            "0": "1",
+            "3": "8",
+            "1": "2"
+          }
+        },
+        "P1": {
+          "address": 24436,
+          "bytes": "65fcdf8826fcdf88df000071e803851a",
+          "registers": {
+            "8": "5",
+            "1": "3",
+            "9": "6",
+            "0": "1",
+            "10": "8"
+          }
+        }
+      },
+      "histogram": {
+        "1:X8=0; 1:X9=0; 1:X10=0;": 516217,
+        "1:X8=42; 1:X9=0; 1:X10=0;": 2219,
+        "1:X8=0; 1:X9=1; 1:X10=0;": 683,
+        "1:X8=42; 1:X9=1; 1:X10=42;": 480881
+      },
+      "matching": 683,
+      "samples": 1000000
+    },
+    "Publish": {
+      "source_sha256": "17776ad92c125d45cbda4ba82b98454175c9247df359a393232e4e02f6c48285",
+      "harness_input_sha256": "17776ad92c125d45cbda4ba82b98454175c9247df359a393232e4e02f6c48285",
+      "exe_sha256": "2cc2692be3e7593a795a8b9da74ea4d334bdd254a36b01ca3e1d6bc1092fabc4",
+      "herd_hash": "aaaac60cd241c1b057b1f091eaa5abe6",
+      "assembly": [
+        "#START _litmus_P1",
+        "\tldar w7,[x1]",
+        "\tldr x8,[x2]",
+        "#START _litmus_P0",
+        "\tstr x9,[x1]",
+        "\tstlr w0,[x2]"
+      ],
+      "windows": {
+        "P0": {
+          "address": 24644,
+          "bytes": "290000f940fc9f88",
+          "registers": {
+            "3": "9",
+            "0": "1",
+            "2": "0",
+            "1": "2"
+          }
+        },
+        "P1": {
+          "address": 24404,
+          "bytes": "27fcdf88480040f9",
+          "registers": {
+            "8": "7",
+            "0": "1",
+            "9": "8",
+            "1": "2"
+          }
+        }
+      },
+      "histogram": {
+        "1:X8=0; 1:X9=0;": 575660,
+        "1:X8=0; 1:X9=42;": 69764,
+        "1:X8=1; 1:X9=42;": 354576
+      },
+      "matching": 0,
+      "samples": 1000000
+    },
+    "Reclaim": {
+      "source_sha256": "e180473bb6f510882e376993de8a59c5951bc6d2ed5cf2aaa5810dc73005ff7b",
+      "harness_input_sha256": "e180473bb6f510882e376993de8a59c5951bc6d2ed5cf2aaa5810dc73005ff7b",
+      "exe_sha256": "73e2d6f0d1559e46cf7b30d280878dd5ddf9a0b5cfcc9ebcc1604047343a09ab",
+      "herd_hash": "b39cf546736274795dfa6ebd72fb09fb",
+      "assembly": [
+        "#START _litmus_P0",
+        "\tldr x6,[x1]",
+        "\tstlr w7,[x2]",
+        "#START _litmus_P1",
+        "\tldar w6,[x1]",
+        "\tstr x9,[x2]"
+      ],
+      "windows": {
+        "P0": {
+          "address": 24404,
+          "bytes": "260040f947fc9f88",
+          "registers": {
+            "8": "6",
+            "0": "1",
+            "2": "7",
+            "1": "2"
+          }
+        },
+        "P1": {
+          "address": 24644,
+          "bytes": "26fcdf88490000f9",
+          "registers": {
+            "9": "6",
+            "0": "1",
+            "3": "9",
+            "1": "2"
+          }
+        }
+      },
+      "histogram": {
+        "0:X8=1; 1:X9=0;": 496327,
+        "0:X8=2; 1:X9=0;": 45276,
+        "0:X8=1; 1:X9=1;": 458397
+      },
+      "matching": 0,
+      "samples": 1000000
+    },
+    "SnapshotNoAcquire": {
+      "source_sha256": "6d6ea9f65136f76922c015c5b4f17421b5384da132084bca71d84ee0ba9573cf",
+      "harness_input_sha256": "0cee37ab185a06b7496d867e3931bbc3a53d00962881bebec58d901fcabb215a",
+      "exe_sha256": "09cff11567f815374f007e9685dc65e174d85f90fd1120684b4cd8ea969a2760",
+      "herd_hash": "923c5fabeaf51f129a69b43b8f6245ad",
+      "assembly": [
+        "#START _litmus_P1",
+        "\tldr w5,[x1]",
+        "\tldar w6,[x3]",
+        "\tcmp w5,#0",
+        "\tcsel w8,wzr,w6,eq",
+        "#START _litmus_P0",
+        "\tmov w9,#42",
+        "\tstr w9,[x1]",
+        "\tmov w8,#1",
+        "\tstlr w8,[x2]"
+      ],
+      "windows": {
+        "P0": {
+          "address": 24692,
+          "bytes": "49058052290000b92800805248fc9f88",
+          "registers": {
+            "2": "9",
+            "0": "1",
+            "3": "8",
+            "1": "2"
+          }
+        },
+        "P1": {
+          "address": 24436,
+          "bytes": "250040b966fcdf88bf000071e803861a",
+          "registers": {
+            "8": "5",
+            "0": "1",
+            "9": "6",
+            "1": "3",
+            "10": "8"
+          }
+        }
+      },
+      "histogram": {
+        "1:X8=0; 1:X9=0; 1:X10=0;": 513901,
+        "1:X8=1; 1:X9=0; 1:X10=0;": 689,
+        "1:X8=0; 1:X9=42; 1:X10=0;": 14532,
+        "1:X8=1; 1:X9=42; 1:X10=42;": 470878
+      },
+      "matching": 689,
+      "samples": 1000000
+    },
+    "SnapshotRelaxed": {
+      "source_sha256": "7e9ef3096f2a4a972619aa4e90d2033ed7a2b8258e256b0937361dc4a990e4de",
+      "harness_input_sha256": "553599bef77014c71f878b8ad9d54256bb1d6ff37832a4b5d1d87a8da1af529e",
+      "exe_sha256": "0751ca809723bc7dab892419ab42fd6f9f2fddc2df5ad5dc2d0208674668ff98",
+      "herd_hash": "bfad53302655acc3b55b23fd39c05fa6",
+      "assembly": [
+        "#START _litmus_P1",
+        "\tldar w5,[x1]",
+        "\tldar w6,[x3]",
+        "\tcmp w5,#0",
+        "\tcsel w8,wzr,w6,eq",
+        "#START _litmus_P0",
+        "\tmov w9,#42",
+        "\tstr w9,[x1]",
+        "\tmov w8,#1",
+        "\tstr w8,[x2]"
+      ],
+      "windows": {
+        "P0": {
+          "address": 24692,
+          "bytes": "49058052290000b928008052480000b9",
+          "registers": {
+            "2": "9",
+            "0": "1",
+            "3": "8",
+            "1": "2"
+          }
+        },
+        "P1": {
+          "address": 24436,
+          "bytes": "25fcdf8866fcdf88bf000071e803861a",
+          "registers": {
+            "8": "5",
+            "0": "1",
+            "9": "6",
+            "1": "3",
+            "10": "8"
+          }
+        }
+      },
+      "histogram": {
+        "1:X8=0; 1:X9=0; 1:X10=0;": 952272,
+        "1:X8=1; 1:X9=0; 1:X10=0;": 4962,
+        "1:X8=0; 1:X9=42; 1:X10=0;": 38504,
+        "1:X8=1; 1:X9=42; 1:X10=42;": 4262
+      },
+      "matching": 4962,
+      "samples": 1000000
+    },
+    "PublishNoAcquire": {
+      "source_sha256": "83bf501eba9a4e8af0e1c29df09f89cb89ea946d0ac96bc68cb8a91a0108c701",
+      "harness_input_sha256": "83bf501eba9a4e8af0e1c29df09f89cb89ea946d0ac96bc68cb8a91a0108c701",
+      "exe_sha256": "90c2e9916e5fe8b12e2b41904397f669c66d4ed1e52ec4822d0434b4d269a3ff",
+      "herd_hash": "7138735c7ca1ec22bb0c630ecd11a968",
+      "assembly": [
+        "#START _litmus_P1",
+        "\tldr w7,[x1]",
+        "\tldr x8,[x2]",
+        "#START _litmus_P0",
+        "\tstr x9,[x1]",
+        "\tstlr w0,[x2]"
+      ],
+      "windows": {
+        "P0": {
+          "address": 24644,
+          "bytes": "290000f940fc9f88",
+          "registers": {
+            "3": "9",
+            "0": "1",
+            "2": "0",
+            "1": "2"
+          }
+        },
+        "P1": {
+          "address": 24404,
+          "bytes": "270040b9480040f9",
+          "registers": {
+            "8": "7",
+            "0": "1",
+            "9": "8",
+            "1": "2"
+          }
+        }
+      },
+      "histogram": {
+        "1:X8=0; 1:X9=0;": 605443,
+        "1:X8=1; 1:X9=0;": 681,
+        "1:X8=0; 1:X9=42;": 27285,
+        "1:X8=1; 1:X9=42;": 366591
+      },
+      "matching": 681,
+      "samples": 1000000
+    },
+    "PublishRelaxed": {
+      "source_sha256": "3f623595771d7a1b2ca39a8a885c727738afcbbff012b50967e15cc4459339f6",
+      "harness_input_sha256": "3f623595771d7a1b2ca39a8a885c727738afcbbff012b50967e15cc4459339f6",
+      "exe_sha256": "456a3e1be7c8fc7c05f29ab841c779cac5a106d648f13c30461fcf457054288b",
+      "herd_hash": "4cd4da41b628582422159577ee93f6a8",
+      "assembly": [
+        "#START _litmus_P1",
+        "\tldar w7,[x1]",
+        "\tldr x8,[x2]",
+        "#START _litmus_P0",
+        "\tstr x9,[x1]",
+        "\tstr w0,[x2]"
+      ],
+      "windows": {
+        "P0": {
+          "address": 24644,
+          "bytes": "290000f9400000b9",
+          "registers": {
+            "3": "9",
+            "0": "1",
+            "2": "0",
+            "1": "2"
+          }
+        },
+        "P1": {
+          "address": 24404,
+          "bytes": "27fcdf88480040f9",
+          "registers": {
+            "8": "7",
+            "0": "1",
+            "9": "8",
+            "1": "2"
+          }
+        }
+      },
+      "histogram": {
+        "1:X8=0; 1:X9=0;": 921344,
+        "1:X8=1; 1:X9=0;": 7731,
+        "1:X8=0; 1:X9=42;": 66119,
+        "1:X8=1; 1:X9=42;": 4806
+      },
+      "matching": 7731,
+      "samples": 1000000
+    },
+    "ReclaimNoAcquire": {
+      "source_sha256": "d18778f0cf70e26915f017f868f0864b67eb5f24f3521f8da0def7d1e3f1b5d5",
+      "harness_input_sha256": "d18778f0cf70e26915f017f868f0864b67eb5f24f3521f8da0def7d1e3f1b5d5",
+      "exe_sha256": "89447e5bf2b0036aeb205e9adeec50be60104a6b1254697781ed9ecdd14a61dc",
+      "herd_hash": "ad4740d1f431e3117ed92c28805ad370",
+      "assembly": [
+        "#START _litmus_P0",
+        "\tldr x6,[x1]",
+        "\tstlr w7,[x2]",
+        "#START _litmus_P1",
+        "\tldr w6,[x1]",
+        "\tstr x9,[x2]"
+      ],
+      "windows": {
+        "P0": {
+          "address": 24404,
+          "bytes": "260040f947fc9f88",
+          "registers": {
+            "8": "6",
+            "0": "1",
+            "2": "7",
+            "1": "2"
+          }
+        },
+        "P1": {
+          "address": 24644,
+          "bytes": "260040b9490000f9",
+          "registers": {
+            "9": "6",
+            "0": "1",
+            "3": "9",
+            "1": "2"
+          }
+        }
+      },
+      "histogram": {
+        "0:X8=1; 1:X9=0;": 502895,
+        "0:X8=2; 1:X9=0;": 35676,
+        "0:X8=1; 1:X9=1;": 461429
+      },
+      "matching": 0,
+      "samples": 1000000
+    },
+    "ReclaimRelaxed": {
+      "source_sha256": "e9a85184543a52c1fed33af1e44ba0854bcfad1290feca0e0a1d7c4fbda32b0e",
+      "harness_input_sha256": "e9a85184543a52c1fed33af1e44ba0854bcfad1290feca0e0a1d7c4fbda32b0e",
+      "exe_sha256": "05b722e35a6098c04660de3297efddab26e459241230efeb0995c078c56a78f2",
+      "herd_hash": "132ec8fd9fcac9bd488e78f94acfa077",
+      "assembly": [
+        "#START _litmus_P0",
+        "\tldr x6,[x1]",
+        "\tstr w7,[x2]",
+        "#START _litmus_P1",
+        "\tldar w6,[x1]",
+        "\tstr x9,[x2]"
+      ],
+      "windows": {
+        "P0": {
+          "address": 24404,
+          "bytes": "260040f9470000b9",
+          "registers": {
+            "8": "6",
+            "0": "1",
+            "2": "7",
+            "1": "2"
+          }
+        },
+        "P1": {
+          "address": 24644,
+          "bytes": "26fcdf88490000f9",
+          "registers": {
+            "9": "6",
+            "0": "1",
+            "3": "9",
+            "1": "2"
+          }
+        }
+      },
+      "histogram": {
+        "0:X8=1; 1:X9=0;": 957927,
+        "0:X8=2; 1:X9=0;": 25757,
+        "0:X8=1; 1:X9=1;": 16316
+      },
+      "matching": 0,
+      "samples": 1000000
+    }
+  }
+}
