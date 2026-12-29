@@ -83,6 +83,12 @@ def match_review(report, files):
 
 
 def generate(module, source: bytes, opt: int, require_closed: bool, *, reviewed=False):
+    try:
+        module = module.for_build(source)
+    except ValueError as exc:
+        if reviewed:
+            raise ValueError(f'no unique reviewed build: {exc}') from exc
+        raise
     target = module.target
     if reviewed:
         if target == 'wasm32' or opt != 2:

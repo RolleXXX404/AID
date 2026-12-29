@@ -6,7 +6,7 @@ Parse and check it again. The original source must pass independently.
 from __future__ import annotations
 
 from check import compile_source
-from syntax import AidError, IDENT, Node, Token, lex, number
+from syntax import AidError, IDENT, Node, Token, lex, normalize_source, number
 
 
 def binding(text):
@@ -63,7 +63,7 @@ def _verify(original, clone, parameter, value, alias=None):
 
 def specialize(source, parameter, value, *, proc=None, target='aarch64'):
     """Emit one copy for every selected procedure declaring this parameter."""
-    source = source.replace('\r\n', '\n').replace('\r', '\n')
+    source = normalize_source(source)
     module = compile_source(source, target)
     if module.package:
         # A standalone specialization uses the already resolved, collision-free

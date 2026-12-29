@@ -6,7 +6,9 @@ and variant names belong to their record/domain, not the surrounding namespace.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass, replace
+from types import MappingProxyType
 from syntax import IDENT, KEYS, Token, Note
 
 ITEMS = {'fn', 'proc', 'record', 'struct', 'wire', 'value', 'const', 'enum', 'address', 'error'}
@@ -43,10 +45,10 @@ class Symbol:
         return '::'.join(self.path)
 
 
-@dataclass
+@dataclass(frozen=True)
 class Package:
-    tokens: list[Token]
-    symbols: dict[str, Symbol]
+    tokens: tuple[Token, ...]
+    symbols: Mapping[str, Symbol]
     scopes: tuple[str, ...]
 
     def resolve(self, name):
@@ -256,4 +258,5 @@ def link(tokens):
                 tok.fail('E86', 'a public signature cannot expose a private type')
             out.append(replace(tok, s=symbol.key, spelling=tok.s))
     flattened = [token for group in groups for token in group] + [eof]
-    return Package(flattened, {s.key: s for s in declared.values()}, tuple('::'.join(k) for k in scopes))
+    symbols = MappingProxyType({s.key: s for s in declared.values()})
+    return Package(tuple(flattened), symbols, tuple('::'.join(k) for k in scopes))

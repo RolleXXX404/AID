@@ -114,19 +114,20 @@ impl<'s> Lexer<'s> {
                 return Ok(at);
             };
             if self.rest.starts_with("//") {
-                let end = self.rest.find('\n').unwrap_or(self.rest.len());
+                let end = self.rest.find(['\r', '\n']).unwrap_or(self.rest.len());
                 self.column += self.rest[..end].chars().count();
                 self.rest = &self.rest[end..];
                 continue;
             }
             if matches!(first, b' ' | b'\t' | b'\r' | b'\n') {
-                if first == b'\n' {
+                if matches!(first, b'\r' | b'\n') {
                     self.line += 1;
                     self.column = 1;
                 } else {
                     self.column += 1;
                 }
-                self.rest = &self.rest[1..];
+                let len = if b.starts_with(b"\r\n") { 2 } else { 1 };
+                self.rest = &self.rest[len..];
                 continue;
             }
             let len = if first.is_ascii_alphabetic() || first == b'_' {

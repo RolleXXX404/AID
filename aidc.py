@@ -10,7 +10,7 @@ from aidllvm import TARGETS, emit
 from model import run
 from flow import render
 from diagnostics import diagnostic, HELP
-from syntax import AidError
+from syntax import AidError, normalize_source
 
 
 def main():
@@ -83,7 +83,7 @@ def main():
                          or (args.out.exists() and path.samefile(args.out)) for path in paths):
             parser.error('refusing to overwrite the input source')
         inputs=[path.read_bytes() for path in paths]
-        parts=[data.decode('utf-8').replace('\r\n','\n').replace('\r','\n') for data in inputs]
+        parts = [normalize_source(data.decode('utf-8')) for data in inputs]
         source='\n'.join(parts)
         original=source.encode('utf-8') if args.module else inputs[0]
         sources=None

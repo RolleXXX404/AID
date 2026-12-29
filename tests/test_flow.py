@@ -163,7 +163,7 @@ class FlowTests(unittest.TestCase):
             (2, replace(scalar, size=64)),
             (2, replace(scalar, width=32.0)),
         ):
-            params = p.params.copy()
+            params = list(p.params)
             params[index] = (params[index][0], bad)
             with self.subTest(ty=bad), self.assertRaises(InvalidGraph):
                 emit_ir({'f': replace(p, params=params)}, module.graphs, module.target)

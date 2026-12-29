@@ -1,5 +1,4 @@
 """Partial application keeps the source check, effects and a distinct ABI."""
-from copy import deepcopy
 from dataclasses import replace
 from pathlib import Path
 import subprocess
@@ -98,8 +97,7 @@ class SpecializationTests(unittest.TestCase):
         proc = compile_source(specialize(SIMPLE, 'n', 8)).procs['f__n_8']
         with self.assertRaisesRegex(ValueError, 'binding'):
             _verify(before, proc, 'n', 9)
-        copy = deepcopy(proc)
-        copy.body[-1] = replace(copy.body[-1], op='retain')
+        copy = replace(proc, body=(*proc.body[:-1], replace(proc.body[-1], op='retain')))
         with self.assertRaisesRegex(ValueError, 'changed'):
             _verify(before, copy, 'n', 8)
 

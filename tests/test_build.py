@@ -1,14 +1,16 @@
 """Integrity, reproducibility and failure behavior of build bundles."""
+from dataclasses import FrozenInstanceError, fields, is_dataclass, replace
 from hashlib import sha256
 import json
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
+from types import MappingProxyType
 import unittest
 from unittest.mock import patch
 
-from aidllvm import disassemble, version
+from aidllvm import disassemble, emit_bundle, version
 from bundle import build, generate
 from check import compile_source
 from objectinfo import inspect_elf, inspect_wasm
@@ -19,6 +21,108 @@ RING = (ROOT / 'examples/ring.aid').read_text(encoding='utf-8')
 
 
 class BuildTests(unittest.TestCase):
+    def test_build_inputs_only_share_immutable_definitions(self):
+        def walk(value, seen):
+            if type(value) in (str, bytes, int, bool, type(None)) or id(value) in seen:
+                return
+            seen.add(id(value))
+            if type(value) is tuple:
+                for item in value:
+                    walk(item, seen)
+            elif type(value) is MappingProxyType:
+                for key, item in value.items():
+                    walk(key, seen)
+                    walk(item, seen)
+            else:
+                self.assertTrue(is_dataclass(value) and type(value).__dataclass_params__.frozen, type(value))
+                for f in fields(value):
+                    walk(getattr(value, f.name), seen)
+
+        for path in sorted((ROOT / 'examples').rglob('*.aid')):
+            with self.subTest(path=path):
+                source = path.read_text(encoding='utf-8')
+                if path.parent.name == 'modules' and path.stem == 'main':
+                    source = path.with_name('math.aid').read_text(encoding='utf-8') + '\n' + source
+                module = compile_source(source)
+                self.assertIsNotNone(module._input)
+                walk(module._input, set())
+
+    def test_build_rejects_mixed_inputs_before_llvm(self):
+        source = 'proc f(x:u32)->u32 uses[]{return x;}'
+        other = source.replace('return x', 'return 8')
+        for target in ('aarch64', 'riscv64', 'x86_64', 'wasm32'):
+            with self.subTest(target=target), tempfile.TemporaryDirectory() as work:
+                module = compile_source(source, target)
+                path = Path(work) / 'mixed'
+                with patch('bundle.emit_bundle') as llvm:
+                    for data in (other.encode(), ('// new\n' + source).encode(), bytearray(source.encode())):
+                        with self.assertRaisesRegex(ValueError, 'source'):
+                            build(module, data, path, 2, False)
+                    module.graphs['f'] = compile_source(other, target).graphs['f']
+                    with self.assertRaisesRegex(ValueError, 'graphs changed'):
+                        build(module, source.encode(), path, 2, False)
+                    llvm.assert_not_called()
+                self.assertEqual(list(Path(work).iterdir()), [])
+
+    def test_build_rejects_metadata_drift_and_detached_copies(self):
+        source = (
+            'module codec {pub const N:u32=1;pub proc f(x:u32)->u32 uses[] '
+            'ensures [result==x]{return x;}}'
+        )
+        module = compile_source(source)
+        name, = module.procs
+        proc = module.procs[name]
+        with self.assertRaises(FrozenInstanceError):
+            proc.ensures = ()
+        with self.assertRaises(TypeError):
+            proc.aliases['new'] = 'x'
+        with self.assertRaises(TypeError):
+            module.package.symbols[name] = None
+        with self.assertRaises(TypeError):
+            proc.body[0] = None
+        with patch('bundle.emit_bundle') as llvm:
+            with self.assertRaisesRegex(ValueError, 'complete checked module'):
+                generate(replace(module), source.encode(), 2, True)
+            for key, value in (
+                ('procs', {name: replace(proc, ensures=())}),
+                ('target', 'riscv64'),
+                ('constants', {}),
+                ('package', None),
+            ):
+                with self.subTest(key=key), patch.object(module, key, value):
+                    with self.assertRaisesRegex(ValueError, 'changed after checking'):
+                        generate(module, source.encode(), 2, True)
+            llvm.assert_not_called()
+
+    def test_abi_flow_and_proofs_keep_the_same_input_during_emission(self):
+        source = 'proc f(x:u32)->u32 uses[] ensures [result==x]{return x;}'
+        module = compile_source(source)
+        expected = generate(module, source.encode(), 2, True)
+
+        def mutate_working_copy(ir, target, level):
+            # The backend gets the verified IR. Edits to the caller's tables
+            # cannot change what the rest of this build describes.
+            module.graphs.clear()
+            module.procs.clear()
+            module.target = 'wasm32'
+            return emit_bundle(ir, target, level)
+
+        with patch('bundle.emit_bundle', side_effect=mutate_working_copy):
+            self.assertEqual(generate(module, source.encode(), 2, True), expected)
+        with self.assertRaisesRegex(ValueError, 'changed after checking'):
+            generate(module, source.encode(), 2, True)
+
+    def test_normalized_line_endings_preserve_original_utf8(self):
+        source = '// проверка\n' + IPC
+        reference = compile_source(source)
+        for end in ('\n', '\r\n', '\r'):
+            text = source.replace('\n', end)
+            self.assertEqual(compile_source(text).ir, reference.ir)
+            files, report = generate(reference, text.encode(), 2, True)
+            self.assertEqual(files['source.aid'], text.encode())
+            self.assertEqual(report['files']['source.aid']['sha256'], sha256(text.encode()).hexdigest())
+            self.assertEqual(files['raw.ll'], reference.ir.encode())
+
     def test_native_reports_match_checked_ir_and_actual_object(self):
         for target in ('aarch64', 'riscv64', 'x86_64'):
             with self.subTest(target=target):

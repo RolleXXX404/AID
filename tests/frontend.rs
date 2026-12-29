@@ -18,6 +18,20 @@ fn error(src: &str, code: &str) {
 }
 
 #[test]
+fn library_line_endings_match_the_cli_for_comments_and_diagnostics() {
+    for ending in ["\n", "\r\n", "\r"] {
+        let decoder = format!("// проверка\n{IPC}").replace('\n', ending);
+        assert_eq!(
+            compile(&decoder, Target::Aarch64).unwrap().llvm_ir(),
+            FROZEN
+        );
+        let src = "// первая\n// вторая\n  @".replace('\n', ending);
+        let err = compile(&src, Target::Aarch64).err().unwrap();
+        assert_eq!((err.code, err.line, err.column), ("E01", 3, 3));
+    }
+}
+
+#[test]
 fn ipc_and_wire_use_the_frozen_decoder() {
     for target in [
         Target::Aarch64,

@@ -49,7 +49,6 @@ class ObjectSession:
             raise ValueError('pic and closed must be booleans')
         if target == 'wasm32' and (pic or closed):
             raise ValueError('pic and closed require an ELF target')
-        source = source.replace('\r\n', '\n').replace('\r', '\n')
         module = compile_source(source, target, fuse_guards=fuse_guards)
         ir = module.ir  # Includes independent graph verification before lowering.
         # Compare the full IR, never a caller-provided digest or a pathname.

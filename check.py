@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 from dataclasses import dataclass, field, replace
+from hashlib import sha256
 from ownership import Rights
 from flow import Store, Change, LoanRef
 
@@ -9,7 +10,7 @@ from flow import Block, Branch, Checked, Compute, Finish, Graph, Jump, Phi, Scal
 from aidopt import fuse_guards as optimize_prefix
 from flowcheck import verify_graph, verify_guard_fusion, call_budget, function_bounds
 from lower import emit_ir
-from syntax import AidError, Constant, Domain, Note, Parser, Procedure, Record, Token, Wire
+from syntax import AidError, Constant, Domain, Note, Parser, Procedure, Record, Token, Wire, normalize_source
 
 
 @dataclass(frozen=True)
@@ -92,6 +93,21 @@ class State:
         token.fail(code, message, notes=dict.fromkeys([*self.path, *origins, *notes]))
 
 
+@dataclass(frozen=True)
+class _BuildInput:
+    """Keep immutable definitions by identity. No IR or proof result is cached."""
+    digest: bytes
+    target: str
+    package: object | None
+    tables: tuple[tuple[str, tuple[tuple[str, object], ...]], ...]
+
+    @classmethod
+    def capture(cls, module, source):
+        names = ('procs', 'graphs', 'wires', 'constants', 'domains', 'records')
+        tables = tuple((name, tuple(getattr(module, name).items())) for name in names)
+        return cls(sha256(source.encode('utf-8')).digest(), module.target, module.package, tables)
+
+
 @dataclass
 class Module:
     procs: dict[str, Procedure]
@@ -103,6 +119,37 @@ class Module:
     domains: dict[str, Domain] = field(default_factory=dict)
     records: dict[str, Record] = field(default_factory=dict)
     package: object | None = None
+    _input: _BuildInput | None = field(default=None, init=False, repr=False, compare=False)
+
+    def for_build(self, source: bytes) -> Module:
+        """Only publish the exact unit checked together with this source.
+
+        Tables on the working module are replaceable for CFG experiments.
+        All artifacts must instead consume the same detached set of bindings.
+        """
+        original = self._input
+        if original is None:
+            raise ValueError('build requires a complete checked module')
+        if type(source) is not bytes:
+            raise ValueError('expected immutable source bytes')
+        text = normalize_source(source.decode('utf-8'))
+        if sha256(text.encode('utf-8')).digest() != original.digest:
+            raise ValueError('source does not match the checked module')
+        if self.target != original.target or self.package is not original.package:
+            raise ValueError('target or package changed after checking')
+        tables = {}
+        for key, entries in original.tables:
+            current = getattr(self, key)
+            table = dict(entries)
+            if (
+                type(current) is not dict
+                or tuple(current) != tuple(table)
+                or any(current.get(name) is not item for name, item in entries)
+            ):
+                raise ValueError(f'{key} changed after checking')
+            tables[key] = table
+        # Expression widths belong to the AST interpreter only.
+        return Module(**tables, widths={}, target=original.target, package=original.package)
 
     def resolve(self, name):
         return self.package.resolve(name) if self.package else name
@@ -934,6 +981,7 @@ def compile_with_proofs(source: str, target: str = 'aarch64', *, fuse_guards: bo
         raise ValueError('keep_going must be a boolean')
     if target not in ('aarch64', 'riscv64', 'x86_64', 'wasm32'):
         raise ValueError(f'unknown target {target!r}')
+    source = normalize_source(source)
     procs, widths, graphs, proofs, functions = {}, {}, {}, [], {}
     budgets={}
     parser = None
@@ -983,4 +1031,5 @@ def compile_with_proofs(source: str, target: str = 'aarch64', *, fuse_guards: bo
         raise ModuleErrors(errors)
     module = Module(procs, widths, parser.wires, graphs, target,
                     parser.constants, parser.domains, parser.records,parser.package)
+    module._input = _BuildInput.capture(module, source)
     return module, tuple(proofs)

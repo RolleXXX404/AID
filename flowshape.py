@@ -8,6 +8,8 @@ checks (dominance, ranges, effects, ownership) remain in flowcheck.
 
 from __future__ import annotations
 
+from types import MappingProxyType
+
 from flow import (
     Block,
     Branch,
@@ -198,7 +200,8 @@ def signature(proc):
         'invalid resolution order',
     )
     require(
-        type(proc.aliases) is dict and all(name(a) and name(b) for a, b in proc.aliases.items()),
+        type(proc.aliases) in (dict, MappingProxyType)
+        and all(name(a) and name(b) for a, b in proc.aliases.items()),
         'invalid resource alias',
     )
     for contracts in (proc.requires, proc.ensures):

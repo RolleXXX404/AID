@@ -154,10 +154,10 @@ def choice(p, at, expression):
         ):
             # The fallback has no continuation. Keep the successful arm in
             # the enclosing when scope, avoiding a single-predecessor join.
-            tail = [Node(start, 'guard', (test, tail)), *arm]
+            tail = (Node(start, 'guard', (test, tail)), *arm)
         else:
-            tail = [Node(start, 'if', (test, arm, tail))]
+            tail = (Node(start, 'if', (test, arm, tail)),)
     if expression:
         return Node(at, 'choice', (binder, subject, patterns.domain, tail))
-    body = [Node(at, 'let', (binder, subject, patterns.domain))] if binder else []
+    body = (Node(at, 'let', (binder, subject, patterns.domain)),) if binder else ()
     return Node(at, 'scope', (None, body + tail, False))

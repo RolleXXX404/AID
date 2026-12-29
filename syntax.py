@@ -1,8 +1,10 @@
 """Lexer and parser for AID Core 0.1 and declarative wire layouts."""
 from __future__ import annotations
+from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 from itertools import tee
 import re
+from types import MappingProxyType
 
 
 class AidError(ValueError):
@@ -191,20 +193,20 @@ class Wire:
         token.fail('E44', f'unknown or reserved field {self.name.s}.{token.s}')
 
 
-@dataclass
+@dataclass(frozen=True)
 class Procedure:
     name: Token
-    params: list
+    params: tuple[tuple[Token, Type], ...]
     result: int
-    effects: list
-    body: list
+    effects: tuple[tuple[Token, Token, int | None], ...]
+    body: tuple[Node, ...]
     order: tuple[Token, ...] | None = None
     returns: Domain | None = None
     ensures: tuple[Node, ...] = ()
     internal: bool = False
     requires: tuple[Node, ...] = ()
     loops: tuple = ()
-    aliases: dict[str,str] = field(default_factory=dict)
+    aliases: Mapping[str, str] = field(default_factory=lambda: MappingProxyType({}))
     retries: tuple = ()
 
     @property
@@ -220,6 +222,11 @@ CHECKED = {'add_checked', 'sub_checked', 'mul_checked','offset_checked','distanc
 KEYS = set('proc uses on guard else if let return stage publish cancel view slot signal read acquire bits u32 u64'.split()) | CHECKED
 LEX = re.compile(r'[ \t\r\n]+|//[^\n]*|[A-Za-z_][A-Za-z_0-9]*|0x[0-9a-fA-F](?:_?[0-9a-fA-F])*|[0-9](?:_?[0-9])*|::|->|==|!=|<=|>=|<<|>>|\.\.|=>|&&|\|\||[+*-]%|[][{}(),;.:=<>+*&|^!-]')
 IDENT = re.compile('[a-zA-Z_][a-zA-Z_0-9]*')
+
+
+def normalize_source(source: str) -> str:
+    """Use the same line endings for parsing, positions and source identity."""
+    return source.replace('\r\n', '\n').replace('\r', '\n')
 
 
 def lex(source):
@@ -658,12 +665,15 @@ class Parser:
             self.retries=[]
             if internal and self.cur.s == '=':
                 token = self.take()
-                body = [Node(token,'return',(self.expr(),))]
+                body = (Node(token,'return',(self.expr(),)),)
                 self.take(';')
             else:
                 body = self.block()
-            procs.append(Procedure(name,params,result,effects,body,order,
-                                   self.returns,tuple(posts),internal,tuple(pres),tuple(self.loops),self.aliases,tuple(self.retries)))
+            procs.append(Procedure(
+                name, tuple(params), result, tuple(effects), body, order, self.returns,
+                tuple(posts), internal, tuple(pres), tuple(self.loops),
+                MappingProxyType(self.aliases.copy()), tuple(self.retries),
+            ))
         if not procs:
             self.cur.fail('E02', 'empty module')
         return procs
@@ -674,11 +684,11 @@ class Parser:
         while self.cur.s != '}':
             body.append(self.statement())
         self.take('}')
-        return body
+        return tuple(body)
 
     def failure(self):
         if self.cur.s in ('return','cancel','publish','consume','retain','finish'):
-            return [self.statement()]
+            return (self.statement(),)
         return self.block()
 
     def loop(self, token):
@@ -718,7 +728,7 @@ class Parser:
             iteration=Node(token,'scope',(None,body,not count))
             if dynamic and count:
                 test=Node(Token('>',token.line,token.col),'>',(Node(limit,'name'),Node(token,'lit',(i,))))
-                iteration=Node(token,'if',(test,[iteration],[]))
+                iteration=Node(token,'if',(test,(iteration,),()))
             iterations.append(iteration)
         prefix=[]
         if dynamic:
@@ -729,7 +739,7 @@ class Parser:
                 prefix.append(Node(token,'guard',(test,self.failure())))
             else:
                 prefix.append(Node(token,'limit',(limit,stop)))
-        return Node(token,'scope',(index,prefix+iterations,False))
+        return Node(token,'scope',(index,(*prefix, *iterations),False))
 
     def retry(self, token):
         if self.retry_depth + len(self.indices) >= 8:
@@ -768,7 +778,7 @@ class Parser:
         if self.cur.s != 'exhausted':
             self.cur.fail('E99', 'expected exhausted with a terminating failure path')
         failed = self.take()
-        return Node(token, 'retry', (attempts, failed, self.failure()))
+        return Node(token, 'retry', (tuple(attempts), failed, self.failure()))
 
     def alias(self,source,dest):
         root=self.aliases.get(source.s,source.s)
@@ -838,10 +848,10 @@ class Parser:
         elif op == 'if':
             cond = self.expr()
             yes = self.block()
-            no=[]
+            no=()
             if self.cur.s=='else':
                 self.take()
-                no=[self.statement()] if self.cur.s=='if' else self.block()
+                no=(self.statement(),) if self.cur.s=='if' else self.block()
             return Node(t, op, (cond, yes, no))
         elif op in ('stage','store') or (op in self.params and op!='finish' and self.cur.s in ('.','[')):
             if op in ('stage','store'):
