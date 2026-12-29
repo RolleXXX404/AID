@@ -1,0 +1,406 @@
+{
+  "revisions": [
+    "e739e8db4c6c1b3dd412eb88c4b7a0d0fd92c43f",
+    "83dab7d88fec2348ce2db9cfdc3296d2a7792cb5"
+  ],
+  "rounds": 24,
+  "cpu": [
+    6
+  ],
+  "python": "3.13.5",
+  "machine": "aarch64",
+  "series": [
+    {
+      "start": [
+        0,
+        1
+      ],
+      "results": {
+        "seven": [
+          {
+            "ns": 12212734.0,
+            "minflt": 0.0,
+            "majflt": 0.0,
+            "cpu_ns": 12141900.0,
+            "queue_ns": 164791.5,
+            "schedules": 2.0
+          },
+          {
+            "ns": 12270130.5,
+            "minflt": 0.0,
+            "majflt": 0.0,
+            "cpu_ns": 12183619.5,
+            "queue_ns": 104062.5,
+            "schedules": 2.0
+          }
+        ],
+        "contracts": [
+          {
+            "ns": 99550989.5,
+            "minflt": 0.0,
+            "majflt": 0.0,
+            "cpu_ns": 96483676.0,
+            "queue_ns": 2331507.0,
+            "schedules": 187.0
+          },
+          {
+            "ns": 101424713.0,
+            "minflt": 0.0,
+            "majflt": 0.0,
+            "cpu_ns": 98202894.0,
+            "queue_ns": 2381324.0,
+            "schedules": 188.0
+          }
+        ],
+        "calls": [
+          {
+            "ns": 64056015.5,
+            "minflt": 0.0,
+            "majflt": 0.0,
+            "cpu_ns": 62658485.5,
+            "queue_ns": 917370.0,
+            "schedules": 49.0
+          },
+          {
+            "ns": 82290547.0,
+            "minflt": 12384.0,
+            "majflt": 0.0,
+            "cpu_ns": 78933624.0,
+            "queue_ns": 2143178.0,
+            "schedules": 68.0
+          }
+        ],
+        "retry": [
+          {
+            "ns": 36585599.0,
+            "minflt": 0.0,
+            "majflt": 0.0,
+            "cpu_ns": 35489582.0,
+            "queue_ns": 963101.0,
+            "schedules": 55.0
+          },
+          {
+            "ns": 48836536.0,
+            "minflt": 8256.0,
+            "majflt": 0.0,
+            "cpu_ns": 46612213.0,
+            "queue_ns": 1357969.0,
+            "schedules": 67.0
+          }
+        ],
+        "helper256": [
+          {
+            "ns": 30238437.5,
+            "minflt": 0.0,
+            "majflt": 0.0,
+            "cpu_ns": 29971796.5,
+            "queue_ns": 147084.0,
+            "schedules": 7.0
+          },
+          {
+            "ns": 26703932.5,
+            "minflt": 4128.0,
+            "majflt": 0.0,
+            "cpu_ns": 25933699.0,
+            "queue_ns": 383959.0,
+            "schedules": 14.0
+          }
+        ]
+      }
+    },
+    {
+      "start": [
+        1,
+        1
+      ],
+      "results": {
+        "seven": [
+          {
+            "ns": 12665364.5,
+            "minflt": 0.0,
+            "majflt": 0.0,
+            "cpu_ns": 12577891.0,
+            "queue_ns": 56432.5,
+            "schedules": 2.0
+          },
+          {
+            "ns": 12660364.5,
+            "minflt": 0.0,
+            "majflt": 0.0,
+            "cpu_ns": 12547240.5,
+            "queue_ns": 124322.5,
+            "schedules": 2.0
+          }
+        ],
+        "contracts": [
+          {
+            "ns": 103593750.0,
+            "minflt": 0.0,
+            "majflt": 0.0,
+            "cpu_ns": 100174420.0,
+            "queue_ns": 2482191.5,
+            "schedules": 187.0
+          },
+          {
+            "ns": 106901224.0,
+            "minflt": 0.0,
+            "majflt": 0.0,
+            "cpu_ns": 103353299.5,
+            "queue_ns": 2432554.0,
+            "schedules": 187.0
+          }
+        ],
+        "calls": [
+          {
+            "ns": 57278542.0,
+            "minflt": 0.0,
+            "majflt": 0.0,
+            "cpu_ns": 55930285.0,
+            "queue_ns": 836644.5,
+            "schedules": 50.0
+          },
+          {
+            "ns": 57683567.5,
+            "minflt": 0.0,
+            "majflt": 0.0,
+            "cpu_ns": 56446692.0,
+            "queue_ns": 911251.5,
+            "schedules": 49.5
+          }
+        ],
+        "retry": [
+          {
+            "ns": 35290885.5,
+            "minflt": 0.0,
+            "majflt": 0.0,
+            "cpu_ns": 34155284.0,
+            "queue_ns": 898594.5,
+            "schedules": 55.0
+          },
+          {
+            "ns": 35219661.0,
+            "minflt": 0.0,
+            "majflt": 0.0,
+            "cpu_ns": 34053386.0,
+            "queue_ns": 860183.0,
+            "schedules": 55.0
+          }
+        ],
+        "helper256": [
+          {
+            "ns": 20633098.5,
+            "minflt": 0.0,
+            "majflt": 0.0,
+            "cpu_ns": 20384246.0,
+            "queue_ns": 211119.5,
+            "schedules": 7.0
+          },
+          {
+            "ns": 20643906.0,
+            "minflt": 0.0,
+            "majflt": 0.0,
+            "cpu_ns": 20412419.5,
+            "queue_ns": 249975.0,
+            "schedules": 7.5
+          }
+        ]
+      }
+    },
+    {
+      "start": [
+        1,
+        0
+      ],
+      "results": {
+        "seven": [
+          {
+            "ns": 12237630.0,
+            "minflt": 0.0,
+            "majflt": 0.0,
+            "cpu_ns": 12169557.5,
+            "queue_ns": 74531.5,
+            "schedules": 2.0
+          },
+          {
+            "ns": 12303906.0,
+            "minflt": 0.0,
+            "majflt": 0.0,
+            "cpu_ns": 12233099.5,
+            "queue_ns": 179661.0,
+            "schedules": 2.0
+          }
+        ],
+        "contracts": [
+          {
+            "ns": 100170520.5,
+            "minflt": 0.0,
+            "majflt": 0.0,
+            "cpu_ns": 96957445.0,
+            "queue_ns": 2383201.0,
+            "schedules": 188.0
+          },
+          {
+            "ns": 99471301.5,
+            "minflt": 0.0,
+            "majflt": 0.0,
+            "cpu_ns": 96212263.0,
+            "queue_ns": 2311275.5,
+            "schedules": 186.0
+          }
+        ],
+        "calls": [
+          {
+            "ns": 56932135.0,
+            "minflt": 0.0,
+            "majflt": 0.0,
+            "cpu_ns": 55678204.0,
+            "queue_ns": 792344.5,
+            "schedules": 49.5
+          },
+          {
+            "ns": 56693593.5,
+            "minflt": 0.0,
+            "majflt": 0.0,
+            "cpu_ns": 55424999.0,
+            "queue_ns": 853024.0,
+            "schedules": 49.5
+          }
+        ],
+        "retry": [
+          {
+            "ns": 35156379.5,
+            "minflt": 0.0,
+            "majflt": 0.0,
+            "cpu_ns": 34071119.0,
+            "queue_ns": 953305.5,
+            "schedules": 55.0
+          },
+          {
+            "ns": 34765989.5,
+            "minflt": 0.0,
+            "majflt": 0.0,
+            "cpu_ns": 33674007.0,
+            "queue_ns": 839795.0,
+            "schedules": 55.0
+          }
+        ],
+        "helper256": [
+          {
+            "ns": 20579167.0,
+            "minflt": 0.0,
+            "majflt": 0.0,
+            "cpu_ns": 20289530.5,
+            "queue_ns": 176954.0,
+            "schedules": 7.5
+          },
+          {
+            "ns": 30352291.5,
+            "minflt": 0.0,
+            "majflt": 0.0,
+            "cpu_ns": 30012107.5,
+            "queue_ns": 241354.0,
+            "schedules": 8.0
+          }
+        ]
+      }
+    },
+    {
+      "start": [
+        0,
+        0
+      ],
+      "results": {
+        "seven": [
+          {
+            "ns": 12226797.0,
+            "minflt": 0.0,
+            "majflt": 0.0,
+            "cpu_ns": 12177813.0,
+            "queue_ns": 141874.5,
+            "schedules": 2.0
+          },
+          {
+            "ns": 12319922.0,
+            "minflt": 0.0,
+            "majflt": 0.0,
+            "cpu_ns": 12220781.0,
+            "queue_ns": 93332.5,
+            "schedules": 2.0
+          }
+        ],
+        "contracts": [
+          {
+            "ns": 102476744.5,
+            "minflt": 0.0,
+            "majflt": 0.0,
+            "cpu_ns": 99246037.0,
+            "queue_ns": 2366180.5,
+            "schedules": 187.0
+          },
+          {
+            "ns": 101342708.0,
+            "minflt": 0.0,
+            "majflt": 0.0,
+            "cpu_ns": 98131514.5,
+            "queue_ns": 2355578.5,
+            "schedules": 186.5
+          }
+        ],
+        "calls": [
+          {
+            "ns": 56984349.5,
+            "minflt": 0.0,
+            "majflt": 0.0,
+            "cpu_ns": 55695286.5,
+            "queue_ns": 898072.5,
+            "schedules": 50.0
+          },
+          {
+            "ns": 56862656.0,
+            "minflt": 0.0,
+            "majflt": 0.0,
+            "cpu_ns": 55588279.0,
+            "queue_ns": 852657.0,
+            "schedules": 49.0
+          }
+        ],
+        "retry": [
+          {
+            "ns": 34766745.0,
+            "minflt": 0.0,
+            "majflt": 0.0,
+            "cpu_ns": 33592112.0,
+            "queue_ns": 867529.0,
+            "schedules": 55.0
+          },
+          {
+            "ns": 34861380.0,
+            "minflt": 0.0,
+            "majflt": 0.0,
+            "cpu_ns": 33695940.5,
+            "queue_ns": 900337.0,
+            "schedules": 55.0
+          }
+        ],
+        "helper256": [
+          {
+            "ns": 31772995.0,
+            "minflt": 0.0,
+            "majflt": 0.0,
+            "cpu_ns": 31363100.0,
+            "queue_ns": 222735.0,
+            "schedules": 8.0
+          },
+          {
+            "ns": 31705078.0,
+            "minflt": 0.0,
+            "majflt": 0.0,
+            "cpu_ns": 31259742.0,
+            "queue_ns": 302266.0,
+            "schedules": 8.0
+          }
+        ]
+      }
+    }
+  ]
+}

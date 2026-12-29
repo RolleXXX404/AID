@@ -1,0 +1,32 @@
+Linux aarch64, AID 83dab7d88fec2348ce2db9cfdc3296d2a7792cb5, Python 3.13.5
+$ python3 -B verification/observations.py --rust --all-positions --mutations
+PASS retry legacy fixture: 6 cases, {'OK': 1, 'E30': 1, 'E33': 1, 'E35': 1, 'E72': 2}
+PASS debug: 6 cases, 1 identical IR, 5 identical codes and positions (4 error codes)
+PASS release: 6 cases, 1 identical IR, 5 identical codes and positions (4 error codes)
+PASS retry observations: 164 cases, {'OK': 62, 'E72': 70, 'E71': 10, 'E76': 1, 'E70': 11, 'E75': 2, 'E02': 4, 'E03': 4}
+PASS debug: 164 cases, 62 identical IR, 102 identical codes and positions (7 error codes)
+PASS release: 164 cases, 62 identical IR, 102 identical codes and positions (7 error codes)
+PASS Python prefix: alternate site at index 7, full-width out-of-bounds indices
+PASS Python observations: replayed E72 ready=[0] and a,b,a, checked absent index, full u64 and E76 call prefix
+PASS Rust prefix: alternate site at index 7, full-width out-of-bounds indices
+PASS Rust observations: replayed E72 ready=[0] and a,b,a, checked absent index, full u64 and E76 call prefix
+PASS observations: 92 claims replayed in 2 encodings, including a 256-attempt history
+PASS observations aarch64: 12 interfaces unchanged, 48 identical IR, assembly and ELF pairs with and without ensures
+PASS observations riscv64: 12 interfaces unchanged, 48 identical IR, assembly and ELF pairs with and without ensures
+PASS observations x86_64: 12 interfaces unchanged, 48 identical IR, assembly and ELF pairs with and without ensures
+PASS observations u32: 7 positions, 2 claims, [10776, 10753] bytes
+PASS observations u32: 8 positions, 2 claims, [6758, 7101] bytes
+PASS observations u32: 16 positions, 2 claims, [12753, 13360] bytes
+PASS observations u32: 32 positions, 3 claims, [25088, 26189] bytes
+PASS observations u32: 64 positions, 5 claims, [49853, 51897] bytes
+PASS observations u32: 256 positions, 17 claims, [202771, 210843] bytes
+PASS observations u64: 7 positions, 2 claims, [9306, 9283] bytes
+PASS observations u64: 8 positions, 2 claims, [6086, 6429] bytes
+PASS observations u64: 16 positions, 2 claims, [11409, 12016] bytes
+PASS observations u64: 32 positions, 3 claims, [22400, 23501] bytes
+PASS observations u64: 64 positions, 5 claims, [44477, 46521] bytes
+PASS observations u64: 256 positions, 17 claims, [181267, 189339] bytes
+PASS retry token mutations: 6323 cases from 12 sources
+PASS debug: 6323 cases, 71 identical IR, 6252 identical codes and positions (29 error codes)
+PASS release: 6323 cases, 71 identical IR, 6252 identical codes and positions (29 error codes)
+exit 0

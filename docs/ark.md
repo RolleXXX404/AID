@@ -140,12 +140,19 @@ python3 -B verification/research/ark_words.py "$work/ark"
 | `zero-fill`, Wasm32 | Только память | Память и `env.memset` | Память и `env.memset` |
 | `machine`, Wasm32 | Только память | Память, секции 12 и 11 размером 1 и 38 байт | Память, секции 12 и 11 размером 1 и 67 байт |
 
-Для всех восьми объектов Wasm двух примеров списки импортов независимо сверены с `WebAssembly.Module.imports` в Node.js. Для повторения можно использовать каталог `work` из раздела выше. Последняя команда намеренно завершается отказом.
+Для всех восьми объектов Wasm двух примеров списки импортов независимо сверены с `WebAssembly.Module.imports` в Node.js. Для повторения можно использовать каталог `work` из раздела выше. Для строгой сборки проверяем причину отказа и отсутствие выходного каталога.
 
 ```bash
 python3 -B aidc.py build "$work/ark/experiments/zero-fill.aid" --target x86_64 -O3 -o "$work/fill"
 python3 -B aidc.py build "$work/ark/aid/machine.aid" --target wasm32 -O3 -o "$work/machine"
-python3 -B aidc.py build "$work/ark/experiments/zero-fill.aid" --target x86_64 -O3 --closed -o "$work/strict"
+if python3 -B aidc.py build "$work/ark/experiments/zero-fill.aid" \
+    --target x86_64 -O3 --closed -o "$work/strict" 2>"$work/strict.log"
+then
+    echo "Неожиданный допуск внешней функции" >&2
+    exit 1
+fi
+grep -E 'x86_64 O3.*memset' "$work/strict.log"
+test ! -e "$work/strict"
 ```
 
 ### Повторение на хосте и в пользовательском QEMU

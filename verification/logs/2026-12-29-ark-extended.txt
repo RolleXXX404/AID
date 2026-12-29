@@ -1,0 +1,167 @@
+Linux aarch64 Python 3.13.5 AID 40ba75b851e99c8ee0376f47a76512c8ecf8c44f
+$ cargo fmt --all -- --check
+$ rustfmt --edition 2024 --check verification/research/notification_probe.rs verification/core/live.rs verification/core/build.rs
+$ cargo clippy --quiet --offline --locked --all-targets --all-features -- -D warnings
+$ cargo test --quiet --offline --locked --release --all-features
+
+running 11 tests
+...........
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 41 tests
+.........................................
+test result: ok. 41 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+
+running 7 tests
+.......
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+$ cargo build --quiet --offline --locked --example check_corpus --bin aidc-rs
+$ cargo build --quiet --offline --locked --release --example check_corpus --bin aidc-rs
+$ cargo build --quiet --offline --locked --release --example prefix-proof --features research-prefix
+$ python3 -B verification/research/test_prefix_parity.py
+........
+----------------------------------------------------------------------
+Ran 8 tests in 35.629s
+
+OK
+$ python3 -B verification/research/test_bounded_all.py
+......
+----------------------------------------------------------------------
+Ran 6 tests in 8.293s
+
+OK
+$ python3 -B verification/research/test_ipc_model.py
+................
+----------------------------------------------------------------------
+Ran 16 tests in 5.301s
+
+OK
+$ python3 -B verification/research/test_memory_model.py
+......
+----------------------------------------------------------------------
+Ran 6 tests in 1.541s
+
+OK
+$ python3 -B verification/research/test_protocol_guest.py
+.....
+----------------------------------------------------------------------
+Ran 5 tests in 0.055s
+
+OK
+$ python3 -B verification/reproducible.py --protocol
+PASS bounds.aid aarch64 O2: 13 identical files in both builds
+PASS cq.aid aarch64 O2: 13 identical files in both builds
+PASS fanout.aid aarch64 O2: 13 identical files in both builds
+PASS relay.aid aarch64 O2: 13 identical files in both builds
+PASS sq.aid aarch64 O2: 13 identical files in both builds
+PASS submission.aid aarch64 O2: 13 identical files in both builds
+PASS ack.aid aarch64 O2: 13 identical files in both builds
+PASS observe.aid aarch64 O2: 14 identical files in both builds
+PASS retry.aid aarch64 O2: 14 identical files in both builds
+PASS bounds.aid riscv64 O2: 13 identical files in both builds
+PASS cq.aid riscv64 O2: 13 identical files in both builds
+PASS fanout.aid riscv64 O2: 13 identical files in both builds
+PASS relay.aid riscv64 O2: 13 identical files in both builds
+PASS sq.aid riscv64 O2: 13 identical files in both builds
+PASS submission.aid riscv64 O2: 13 identical files in both builds
+PASS ack.aid riscv64 O2: 13 identical files in both builds
+PASS observe.aid riscv64 O2: 14 identical files in both builds
+PASS retry.aid riscv64 O2: 14 identical files in both builds
+PASS bounds.aid x86_64 O2: 13 identical files in both builds
+PASS cq.aid x86_64 O2: 13 identical files in both builds
+PASS fanout.aid x86_64 O2: 13 identical files in both builds
+PASS relay.aid x86_64 O2: 13 identical files in both builds
+PASS sq.aid x86_64 O2: 13 identical files in both builds
+PASS submission.aid x86_64 O2: 13 identical files in both builds
+PASS ack.aid x86_64 O2: 13 identical files in both builds
+PASS observe.aid x86_64 O2: 14 identical files in both builds
+PASS retry.aid x86_64 O2: 14 identical files in both builds
+PASS bounds.aid wasm32 O2: 10 identical files in both builds
+PASS protocol_wasm.aid wasm32 O2: 10 identical files in both builds
+$ python3 -B verification/audit_matrix.py
+PASS aarch64: 76 ELF objects, definition and imports agree with GNU nm
+PASS riscv64: 76 ELF objects, definition and imports agree with GNU nm
+PASS x86_64: 76 ELF objects, definition and imports agree with GNU nm
+$ python3 -B verification/target_order.py
+PASS mixed targets: seed=11 workers=3 bundles=804
+PASS mixed targets: seed=12 workers=1 bundles=804
+PASS mixed targets: seed=13 workers=3 bundles=804
+PASS mixed targets: seed=14 workers=1 bundles=804
+PASS mixed targets: seed=15 workers=3 bundles=804
+PASS mixed targets: seed=16 workers=1 bundles=804
+$ python3 -B verification/module_mutations.py --rust
+PASS limit-literal: 9 replays {'static_rejected': 1, 'contract_rejected': 0, 'different': 8, 'equivalent': 0, 'UNKNOWN': 0}
+PASS limit-root: 9 replays {'static_rejected': 1, 'contract_rejected': 0, 'different': 8, 'equivalent': 0, 'UNKNOWN': 0}
+PASS limit-qualified: 9 replays {'static_rejected': 1, 'contract_rejected': 0, 'different': 8, 'equivalent': 0, 'UNKNOWN': 0}
+PASS limit-alias: 9 replays {'static_rejected': 1, 'contract_rejected': 0, 'different': 8, 'equivalent': 0, 'UNKNOWN': 0}
+PASS limit-private: 9 replays {'static_rejected': 1, 'contract_rejected': 0, 'different': 8, 'equivalent': 0, 'UNKNOWN': 0}
+PASS boundary-literal: 3 replays {'static_rejected': 0, 'contract_rejected': 0, 'different': 3, 'equivalent': 0, 'UNKNOWN': 0}
+PASS boundary-root: 3 replays {'static_rejected': 0, 'contract_rejected': 0, 'different': 3, 'equivalent': 0, 'UNKNOWN': 0}
+PASS boundary-qualified: 3 replays {'static_rejected': 0, 'contract_rejected': 0, 'different': 3, 'equivalent': 0, 'UNKNOWN': 0}
+PASS boundary-alias: 3 replays {'static_rejected': 0, 'contract_rejected': 0, 'different': 3, 'equivalent': 0, 'UNKNOWN': 0}
+PASS boundary-private: 3 replays {'static_rejected': 0, 'contract_rejected': 0, 'different': 3, 'equivalent': 0, 'UNKNOWN': 0}
+PASS finish-literal: 4 replays {'static_rejected': 3, 'contract_rejected': 0, 'different': 1, 'equivalent': 0, 'UNKNOWN': 0}
+PASS finish-root: 4 replays {'static_rejected': 3, 'contract_rejected': 0, 'different': 1, 'equivalent': 0, 'UNKNOWN': 0}
+PASS finish-qualified: 4 replays {'static_rejected': 3, 'contract_rejected': 0, 'different': 1, 'equivalent': 0, 'UNKNOWN': 0}
+PASS finish-alias: 4 replays {'static_rejected': 3, 'contract_rejected': 0, 'different': 1, 'equivalent': 0, 'UNKNOWN': 0}
+PASS finish-private: 4 replays {'static_rejected': 3, 'contract_rejected': 0, 'different': 1, 'equivalent': 0, 'UNKNOWN': 0}
+PASS call-private: 1 replays {'static_rejected': 0, 'contract_rejected': 1, 'different': 0, 'equivalent': 0, 'UNKNOWN': 0}
+PASS call-qualified: 1 replays {'static_rejected': 0, 'contract_rejected': 1, 'different': 0, 'equivalent': 0, 'UNKNOWN': 0}
+PASS call-alias: 1 replays {'static_rejected': 0, 'contract_rejected': 1, 'different': 0, 'equivalent': 0, 'UNKNOWN': 0}
+PASS call-imported: 1 replays {'static_rejected': 0, 'contract_rejected': 1, 'different': 0, 'equivalent': 0, 'UNKNOWN': 0}
+PASS call-signals: 1 replays {'static_rejected': 0, 'contract_rejected': 1, 'different': 0, 'equivalent': 0, 'UNKNOWN': 0}
+PASS chain-prior: 1 replays {'static_rejected': 0, 'contract_rejected': 1, 'different': 0, 'equivalent': 0, 'UNKNOWN': 0}
+PASS chain-wide: 1 replays {'static_rejected': 0, 'contract_rejected': 1, 'different': 0, 'equivalent': 0, 'UNKNOWN': 0}
+PASS chain-nested: 1 replays {'static_rejected': 0, 'contract_rejected': 1, 'different': 0, 'equivalent': 0, 'UNKNOWN': 0}
+PASS chain-same-name: 1 replays {'static_rejected': 0, 'contract_rejected': 1, 'different': 0, 'equivalent': 0, 'UNKNOWN': 0}
+PASS chain-post: 1 replays {'static_rejected': 0, 'contract_rejected': 1, 'different': 0, 'equivalent': 0, 'UNKNOWN': 0}
+PASS chain-signal: 1 replays {'static_rejected': 0, 'contract_rejected': 1, 'different': 0, 'equivalent': 0, 'UNKNOWN': 0}
+PASS abstract helper control: E76 remains UNKNOWN without a real witness
+PASS loop-first: 1 replays {'static_rejected': 0, 'contract_rejected': 1, 'different': 0, 'equivalent': 0, 'UNKNOWN': 0}
+PASS loop-second: 1 replays {'static_rejected': 0, 'contract_rejected': 1, 'different': 0, 'equivalent': 0, 'UNKNOWN': 0}
+PASS loop-retry: 2 replays {'static_rejected': 0, 'contract_rejected': 1, 'different': 1, 'equivalent': 0, 'UNKNOWN': 0}
+PASS two-file CLI: 2 aliased limits and 1 aliased E76
+$ python3 -B verification/event_order.py --rust --all-limits
+PASS retry before: 63 cases, {'OK': 31, 'E72': 22, 'E70': 3, 'E71': 4, 'E02': 2, 'E75': 1}
+PASS debug: 63 cases, 31 identical IR, 32 identical codes and positions (5 error codes)
+PASS release: 63 cases, 31 identical IR, 32 identical codes and positions (5 error codes)
+PASS SC only OrderAB: 0/6 stale responses
+PASS SC only OrderBA: 1/6 stale responses
+PASS Python before: reversed and self false, early and disjoint undefined
+PASS Rust before: reversed and self false, early and disjoint undefined
+PASS A64 snapshot: exact LDAR operands, compare and result at O1-O3 for both bodies
+PASS before snapshot: 4 claims, 2 encodings, 12 identical LLVM and ELF pairs
+PASS before frame_gate: 20 claims, 2 encodings, 12 identical LLVM and ELF pairs
+PASS before aba: 10 claims, 2 encodings, 12 identical LLVM and ELF pairs
+PASS before split: 3 claims, 2 encodings, 12 identical LLVM and ELF pairs
+PASS before nested: 6 claims, 2 encodings, 12 identical LLVM and ELF pairs
+PASS before choose: 2 claims, 2 encodings, 12 identical LLVM and ELF pairs
+PASS before early: 3 claims, 2 encodings, 12 identical LLVM and ELF pairs
+PASS before bounded_1: 4 claims, 2 encodings, 12 identical LLVM and ELF pairs
+PASS before bounded_4: 4 claims, 2 encodings, 12 identical LLVM and ELF pairs
+PASS before bounded_16: 4 claims, 2 encodings, 12 identical LLVM and ELF pairs
+PASS before bounded_64: 4 claims, 2 encodings, 12 identical LLVM and ELF pairs
+PASS before bounded_256: 4 claims, 2 encodings, 12 identical LLVM and ELF pairs
+PASS before: 144 matching object pairs
+$ python3 -B verification/flow_liveness.py
+PASS test_retry_facts: {'sources': 81, 'accepted': 40, 'edits_rejected': 1220, 'edits_accepted': 58}
+PASS verification.retry_contracts: {'sources': 192, 'accepted': 8, 'edits_rejected': 32}
+PASS verification.system_contracts: {'sources': 595, 'accepted': 178, 'edits_accepted': 1036, 'edits_rejected': 639}
+PASS verification.postconditions: {'sources': 163, 'accepted': 49, 'edits_accepted': 142, 'edits_rejected': 302}
+PASS test_history: {'sources': 164, 'accepted': 62, 'edits_accepted': 669, 'edits_rejected': 417}
+PASS test_before: {'sources': 63, 'accepted': 31, 'edits_accepted': 708, 'edits_rejected': 389}
+PASS SSA retention: {'sources': 1258, 'accepted': 368, 'edits_rejected': 2999, 'edits_accepted': 2613}
+exit 0

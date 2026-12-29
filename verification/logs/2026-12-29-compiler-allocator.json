@@ -1,0 +1,254 @@
+{
+  "revision": "83dab7d88fec2348ce2db9cfdc3296d2a7792cb5",
+  "libc": "glibc 2.41",
+  "page_bytes": 4096,
+  "cores": [
+    6
+  ],
+  "python": "3.13.5",
+  "machine": "aarch64",
+  "rounds": 24,
+  "warmups": 4,
+  "rows": [
+    {
+      "mmap_threshold": null,
+      "trim_threshold": null,
+      "values": {
+        "create": {
+          "ns": 5734688.0,
+          "minor": 2048.0,
+          "major": 0.0,
+          "p95_ns": 5957448
+        },
+        "check": {
+          "ns": 1110755.0,
+          "minor": 0.0,
+          "major": 0.0,
+          "p95_ns": 1234375
+        },
+        "release": {
+          "ns": 1903749.5,
+          "minor": 0.0,
+          "major": 0.0,
+          "p95_ns": 2167604
+        },
+        "calls": {
+          "ns": 76199453.0,
+          "minor": 12384.0,
+          "major": 0.0,
+          "procedures": 3.0,
+          "queries": 9.0,
+          "p95_ns": 78052552
+        },
+        "retry": {
+          "ns": 50734948.0,
+          "minor": 10336.0,
+          "major": 0.0,
+          "procedures": 2.0,
+          "queries": 9.0,
+          "p95_ns": 52489114
+        }
+      }
+    },
+    {
+      "mmap_threshold": 131072,
+      "trim_threshold": 134217728,
+      "values": {
+        "create": {
+          "ns": 7909063.0,
+          "minor": 4162.0,
+          "major": 0.0,
+          "p95_ns": 8299375
+        },
+        "check": {
+          "ns": 1106432.5,
+          "minor": 0.0,
+          "major": 0.0,
+          "p95_ns": 1227032
+        },
+        "release": {
+          "ns": 1561771.0,
+          "minor": 0.0,
+          "major": 0.0,
+          "p95_ns": 1789532
+        },
+        "calls": {
+          "ns": 75067291.5,
+          "minor": 12486.0,
+          "major": 0.0,
+          "procedures": 3.0,
+          "queries": 9.0,
+          "p95_ns": 77238854
+        },
+        "retry": {
+          "ns": 53222812.5,
+          "minor": 12486.0,
+          "major": 0.0,
+          "procedures": 2.0,
+          "queries": 9.0,
+          "p95_ns": 55255208
+        }
+      }
+    },
+    {
+      "mmap_threshold": 67108864,
+      "trim_threshold": 134217728,
+      "values": {
+        "create": {
+          "ns": 3237448.0,
+          "minor": 0.0,
+          "major": 0.0,
+          "p95_ns": 3476198
+        },
+        "check": {
+          "ns": 1098437.5,
+          "minor": 0.0,
+          "major": 0.0,
+          "p95_ns": 1161667
+        },
+        "release": {
+          "ns": 245104.0,
+          "minor": 0.0,
+          "major": 0.0,
+          "p95_ns": 288490
+        },
+        "calls": {
+          "ns": 56247239.0,
+          "minor": 0.0,
+          "major": 0.0,
+          "procedures": 3.0,
+          "queries": 9.0,
+          "p95_ns": 56929896
+        },
+        "retry": {
+          "ns": 34849322.5,
+          "minor": 0.0,
+          "major": 0.0,
+          "procedures": 2.0,
+          "queries": 9.0,
+          "p95_ns": 37187916
+        }
+      }
+    },
+    {
+      "mmap_threshold": 67108864,
+      "trim_threshold": 134217728,
+      "values": {
+        "create": {
+          "ns": 3404192.5,
+          "minor": 0.0,
+          "major": 0.0,
+          "p95_ns": 3774375
+        },
+        "check": {
+          "ns": 1085885.0,
+          "minor": 0.0,
+          "major": 0.0,
+          "p95_ns": 1258594
+        },
+        "release": {
+          "ns": 240546.5,
+          "minor": 0.0,
+          "major": 0.0,
+          "p95_ns": 304427
+        },
+        "calls": {
+          "ns": 56902943.0,
+          "minor": 0.0,
+          "major": 0.0,
+          "procedures": 3.0,
+          "queries": 9.0,
+          "p95_ns": 59472135
+        },
+        "retry": {
+          "ns": 35360729.0,
+          "minor": 0.0,
+          "major": 0.0,
+          "procedures": 2.0,
+          "queries": 9.0,
+          "p95_ns": 37323750
+        }
+      }
+    },
+    {
+      "mmap_threshold": 131072,
+      "trim_threshold": 134217728,
+      "values": {
+        "create": {
+          "ns": 7906197.5,
+          "minor": 4162.0,
+          "major": 0.0,
+          "p95_ns": 8069063
+        },
+        "check": {
+          "ns": 1112917.0,
+          "minor": 0.0,
+          "major": 0.0,
+          "p95_ns": 1233802
+        },
+        "release": {
+          "ns": 1602838.5,
+          "minor": 0.0,
+          "major": 0.0,
+          "p95_ns": 1903541
+        },
+        "calls": {
+          "ns": 75273489.0,
+          "minor": 12486.0,
+          "major": 0.0,
+          "procedures": 3.0,
+          "queries": 9.0,
+          "p95_ns": 77332396
+        },
+        "retry": {
+          "ns": 52970443.0,
+          "minor": 12486.0,
+          "major": 0.0,
+          "procedures": 2.0,
+          "queries": 9.0,
+          "p95_ns": 54890365
+        }
+      }
+    },
+    {
+      "mmap_threshold": null,
+      "trim_threshold": null,
+      "values": {
+        "create": {
+          "ns": 5715156.0,
+          "minor": 2048.0,
+          "major": 0.0,
+          "p95_ns": 6249740
+        },
+        "check": {
+          "ns": 1113385.5,
+          "minor": 0.0,
+          "major": 0.0,
+          "p95_ns": 1227396
+        },
+        "release": {
+          "ns": 1903750.0,
+          "minor": 0.0,
+          "major": 0.0,
+          "p95_ns": 2183750
+        },
+        "calls": {
+          "ns": 76618880.0,
+          "minor": 12384.0,
+          "major": 0.0,
+          "procedures": 3.0,
+          "queries": 9.0,
+          "p95_ns": 79493177
+        },
+        "retry": {
+          "ns": 50992188.0,
+          "minor": 10336.0,
+          "major": 0.0,
+          "procedures": 2.0,
+          "queries": 9.0,
+          "p95_ns": 53454531
+        }
+      }
+    }
+  ]
+}
