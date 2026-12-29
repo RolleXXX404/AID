@@ -93,6 +93,25 @@
 
 Для произвольного шага во время вызова следующий вопрос — как перенести [условия займа окна](windows.md) в доказательство адресов после LLVM. У этого варианта пока нет публичного интерфейса `matrix`. Статический опыт использует только отдельные временные объекты.
 
+## В каких ревизиях искать изменения
+
+Сохранены отдельные отчёты [о повторении 409, 412 и 603 исторических тестов](../verification/logs/2026-12-29-advice-legacy.txt), [о неизменности 3 553 файлов](../verification/logs/2026-12-29-advice-confirmed-baseline.txt) и [о проверке матриц и окон](../verification/logs/2026-12-29-advice-laws.txt). При аварийном завершении использовался [отдельный гость Ark](ark-power.md). В [проверке отмены на AID Core](ipc-model.md#повторение-после-разбора-внешних-проектов) ядро запускалось по другому сценарию.
+
+| Область | Коммиты в AID |
+|---|---|
+| Запись со смещением и семейства условий | [`c1c888d`](https://github.com/RolleXXX404/AID/commit/c1c888d3d3454d14525041ec41f6b838366d0c33) · [`dbbb9dd`](https://github.com/RolleXXX404/AID/commit/dbbb9dd732d1c7f9152887010c6b834f9a21cbef) |
+| Вывод границ, имена циклов и общий список действий | [`bd7ff47`](https://github.com/RolleXXX404/AID/commit/bd7ff4713a3b9cd84521a04916dcb990e0a310b8) · [`bf51e5d`](https://github.com/RolleXXX404/AID/commit/bf51e5dc2d8a961a95ea4328d16ea57ff5bb62b0) |
+| Точный экспорт при `E74`, достижимость ответов | [`e4bd597`](https://github.com/RolleXXX404/AID/commit/e4bd59736c1ad1ab23957dcc06de81132753612f) · [`52feee2`](https://github.com/RolleXXX404/AID/commit/52feee2bcdb5176c8e0a7489b74ac453c4dceb09) |
+| Проверка двух запусков, проекции и выбор тактики | [`6de2b17`](https://github.com/RolleXXX404/AID/commit/6de2b1718615f2c9579ed2ffa4ffd752909d9877) · [`ec6fbe2`](https://github.com/RolleXXX404/AID/commit/ec6fbe223e148bb7148b04b51900e1a94d30e534) |
+| Состояние клиента Lumen и передача плана OnAir | [`c1c835b`](https://github.com/RolleXXX404/AID/commit/c1c835bacc77bd38a7a72be473e9b260b480c2b3) · [`d420c05`](https://github.com/RolleXXX404/AID/commit/d420c059844cc4039ee600debf76119facabfc04) |
+| Сравнение матриц с эталоном и слияние стадий | [`dad9274`](https://github.com/RolleXXX404/AID/commit/dad9274f32d7a65869e6d4f1e15a8268f45e7f5a) · [`03be9cd`](https://github.com/RolleXXX404/AID/commit/03be9cd39915f92316f08191128f328061fa3dff) |
+| Точное произведение с делением, границы сдвига в матрице | [`6b91d6e`](https://github.com/RolleXXX404/AID/commit/6b91d6e6599e367739231e0e000608c77012b5df) · [`dd06e04`](https://github.com/RolleXXX404/AID/commit/dd06e04ac15a335c5225b47a1158b1f7d532bce3) |
+| Проверка руководств, FrameGate и отдельные допуски `retry` | [`d178982`](https://github.com/RolleXXX404/AID/commit/d178982927f68e45f641457730d100bdb9ab7a1b) · [`6cae147`](https://github.com/RolleXXX404/AID/commit/6cae147af9c1fbd0164b9d6fe18fe7b703156ab3) · [`d316434`](https://github.com/RolleXXX404/AID/commit/d316434caa6c078c178ee8db3cfd6283c712f732) |
+| Профиль решателя, совместная сборка и измерения групп | [`a988287`](https://github.com/RolleXXX404/AID/commit/a98828719a18a0e56ed3ab168620d4459104f475) · [`6af359e`](https://github.com/RolleXXX404/AID/commit/6af359e8d1d4b896a067f0bae323eeb8aa56d686) · [`42a630f`](https://github.com/RolleXXX404/AID/commit/42a630f663e3129b6eebc307d536b0c2d501f787) |
+| Окна, измерения на кадрах и физическая адресация осей | [`7ff4349`](https://github.com/RolleXXX404/AID/commit/7ff43493741e68b027c15608fcbf1ce7493ac1cb) · [`70a3f81`](https://github.com/RolleXXX404/AID/commit/70a3f81760ed53a1fa97afcb934df5d25136060b) · [`b7515dd`](https://github.com/RolleXXX404/AID/commit/b7515dd04f6c88f7f91e9b7115dd3dd731d7377e) |
+| Виртуальный диск Ark и проверка гонки отмены | [`35fb8d2`](https://github.com/RolleXXX404/AID/commit/35fb8d230bde57b6afbc3199af4c8bee24e1001e) · [`3d39c39`](https://github.com/RolleXXX404/AID/commit/3d39c392654ec561a83101c929ede6f80746f688) |
+| Внешние проверки, инструменты Python и прежние системные наборы | [`e5cd211`](https://github.com/RolleXXX404/AID/commit/e5cd2118873831014b5e3aea713911a76adee795) · [`0f4202a`](https://github.com/RolleXXX404/AID/commit/0f4202adb5df644676f111b4710c15e528069cc5) · [`d236143`](https://github.com/RolleXXX404/AID/commit/d236143397b3b445ba71c30d7bfd4170ec6849f7) |
+
 ## Привязка к поставкам
 
 Хеши относятся к самим текстам рекомендаций. Хеши манифестов и отдельных входов проверяют соответствующие стенды. Памятки и архив экспертизы в репозиторий не переносятся.
