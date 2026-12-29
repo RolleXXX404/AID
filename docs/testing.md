@@ -114,9 +114,10 @@ python3 -B verification/research/ipc_model.py ../aid-core-current --rust \
 
 [Правила модели](ipc-model.md) включают три положительных сценария и шесть обязательных отказов. В `shared-notify` строка получает отдельный объект на каждое отменяемое ожидание. Отрицательный контроль `unsafe-shared` воспроизводит прежнюю ошибку. Команда `--replay` для исторического отчёта версии 1 сохраняет прежний смысл названий. Проверка не входит в стандартную сборку. При исчерпании бюджета возвращается код 2.
 
-Для [проверки шести порядков и двухпоточной гонки](ipc-model.md#исполнение-на-aid-core-в-qemu) в отдельном ядре выполните
+Для [проверки одиннадцати порядков и двухпоточной гонки](ipc-model.md#исполнение-на-aid-core-в-qemu) в отдельном ядре выполните
 
 ```bash
+cargo test --offline --locked --test one_shot
 python3 -B verification/research/test_protocol_guest.py -v
 python3 -B verification/research/protocol_guest.py ../aid-core-current --rust --smp 1 2 4 8 12 --uefi
 ```

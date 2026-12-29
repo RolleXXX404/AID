@@ -21,13 +21,23 @@ from verification.research.protocol_abi import DIGESTS, REVISION, Client, core_m
 
 PROBE = Path(__file__).with_name('notification_probe.rs')
 STAMP = 'de20cee4f379c35ffa2963a22aa9ae58bc5b94ab01545874a3288cbf2335218c'
-CASES = (
+LEGACY_CASES = (
     'slot-tag old=0 next=0 probe=0 third_taken=0',
     'unique-tag old=4294967296 next=8589934592 probe=1 third_taken=0',
     'shared-notify tag=8589934592 old_signal=1 new_signal=0 accepted=1',
     'fresh-notify old_signal=1 pending=0 new_signal=1 accepted=1',
     'drained old_signal=1 drained=1 pending=0 new_signal=1 accepted=1',
     'cancel-all matches=2 repeat=0 cancelled=2',
+)
+CASES = (
+    *LEGACY_CASES[:2],
+    'unsafe-shared old_signal=1 new_signal=0 accepted=1',
+    *LEGACY_CASES[3:],
+    'late-before old_signal=1 pending=0 new_signal=1 accepted_new=1',
+    'shared-notify old_signal=1 pending=0 new_signal=1 accepted_new=1',
+    'burst old_signal=3 pending=0 new_signal=1 accepted_new=1',
+    'silent old_signal=0 pending=0 new_signal=1 accepted_new=1',
+    'early-cancel early=0 cancel=1 old_signal=1 pending=0 new_signal=1 accepted_new=1',
 )
 
 
@@ -73,7 +83,7 @@ def check_race(log, smp):
     require(len(races) == 1, 'missing or duplicate race')
     match = re.fullmatch(
         r'@aid:user name=init text="AID race threads=2 peer_cpu=([0-9]+) trials=64 controls=2 '
-        r'announced=31 cancelled=([0-9]+) mask=([0-9]+) sq=64 cq=64 overflow=0"',
+        r'announced=31 late_pending=0 cancelled=([0-9]+) mask=([0-9]+) sq=64 cq=64 overflow=0"',
         races[0],
     )
     require(match is not None, 'incomplete race')
@@ -104,14 +114,17 @@ def boot(core, work, rust, runs):
     install_probe(core, obj, live)
     attach(core)
     print(f'EL0 probe SHA-256 {sha256(PROBE.read_bytes()).hexdigest()}', flush=True)
+    adapter = core / 'user/init/src/one_shot.rs'
+    print(f'One-shot adapter SHA-256 {sha256(adapter.read_bytes()).hexdigest()}', flush=True)
 
     def verify(report, profile, smp):
         for line in check_cases(report['data']['log']):
             print(line, flush=True)
         print(check_race(report['data']['log'], smp), flush=True)
         package = (core / 'target/aid/boot-release.pkg').read_bytes()
+        count = 3 * len(CASES) + 64
         print(
-            f'PASS P3 {profile.level} {smp} vCPU: 6 isolated schedules and 64 two-thread trials, SQ=82 CQ=82, '
+            f'PASS P3 {profile.level} {smp} vCPU: {len(CASES)} isolated schedules and 64 two-thread trials, SQ={count} CQ={count}, '
             f'init SHA-256 {sha256(extract_init(package)).hexdigest()}',
             flush=True,
         )

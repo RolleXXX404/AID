@@ -1,5 +1,6 @@
 """Controls for the separate EL0 notification schedules and thread race."""
 
+from hashlib import sha256
 from pathlib import Path
 import sys
 import unittest
@@ -7,11 +8,16 @@ import unittest
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
-from verification.research.protocol_guest import CASES, check_cases, check_race
-from verification.research.protocol_totals import verify
+from verification.research.protocol_guest import CASES, PROBE, check_cases, check_race
+from verification.research.protocol_totals import ADAPTER, PROBES, verify
 
 
 class GuestTests(unittest.TestCase):
+    def test_pinned_adapter_and_probe(self):
+        self.assertEqual(PROBES[sha256(PROBE.read_bytes()).hexdigest()], 'one-shot')
+        self.assertEqual(sha256((ROOT / 'verification/core/one_shot.rs').read_bytes()).hexdigest(), ADAPTER)
+        self.assertEqual(len(CASES), 11)
+
     def test_published_runs(self):
         for suffix, expected in [('matrix', (372, 0, 0, 0)), ('mixed', (180, 6, 87, 99))]:
             log = ROOT / f'verification/logs/2026-12-29-notification-{suffix}.txt'
@@ -57,6 +63,9 @@ class GuestTests(unittest.TestCase):
             valid[::-1],
             valid[:2] + valid[1:],
             [s.replace('new_signal=0', 'new_signal=1') for s in valid],
+            [s.replace('old_signal=3', 'old_signal=1') for s in valid],
+            [s.replace('pending=0', 'pending=1') for s in valid],
+            [s.replace('accepted_new=1', 'accepted_new=0') for s in valid],
             [s.replace('overflow=0', 'overflow=1') for s in valid],
         ):
             with self.assertRaises(ValueError):
@@ -68,7 +77,7 @@ class GuestTests(unittest.TestCase):
         valid.append('@aid:init exit=0')
         race = (
             '@aid:user name=init text="AID race threads=2 peer_cpu=1 trials=64 controls=2 '
-            'announced=31 cancelled=2 mask=10 sq=64 cq=64 overflow=0"'
+            'announced=31 late_pending=0 cancelled=2 mask=10 sq=64 cq=64 overflow=0"'
         )
         data = valid[:-1] + [race, valid[-1]]
         self.assertEqual(check_race(data, 4), race)
@@ -82,6 +91,7 @@ class GuestTests(unittest.TestCase):
             [s.replace('cancelled=2 mask', 'cancelled=1 mask') for s in data],
             [s.replace('trials=64', 'trials=63') for s in data],
             [s.replace('announced=31', 'announced=30') for s in data],
+            [s.replace('late_pending=0', 'late_pending=1') for s in data],
         ):
             with self.assertRaises(ValueError):
                 check_race(bad, 4)
