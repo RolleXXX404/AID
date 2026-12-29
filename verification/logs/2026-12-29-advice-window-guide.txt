@@ -1,0 +1,4 @@
+PASS aarch64: window CLI and documentation example
+PASS wasm32: window CLI and documentation example
+PASS no partial directory for an invalid edit window
+exit 0

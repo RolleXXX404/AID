@@ -1,0 +1,23 @@
+// An 8x8 window remains a 64-word logical loan for ordinary AID proofs.
+proc compare(left: loan view<u32,64>, right: loan view<u32,64>) -> u32
+    uses [read(left), read(right)]
+    ensures [all i in 0..64 { result == 0 => left[i] == right[i] }] {
+    let mut dirty: u32 = 0;
+    scan: for i in 0..64 { dirty |= left[i] ^ right[i]; }
+    return dirty;
+}
+
+proc sample(tile: loan view<u32,64>, dst: edit view<u32,64>) -> u32
+    uses [read(tile), read(dst), write(dst)]
+    ensures [all i in 0..64 { dst[i] == tile[i] }] {
+    for i in 0..64 { store dst[i] = tile[i]; }
+    return 0;
+}
+
+proc select_word(idx: u64, tile: loan view<u64,8>) -> u64
+    uses [read(tile)] ensures [
+        all i in 0..8 { idx == i => result == tile[i] }, idx >= 8 => result == 0
+    ] {
+    guard idx < 8 else return 0;
+    return tile[idx];
+}

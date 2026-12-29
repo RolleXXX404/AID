@@ -1,0 +1,26 @@
+PASS both frontends refused 20 invalid layouts
+PASS aarch64 O0 scalar loops=expand | 137 source claims, 10 address claims, 1024 pitched pairs, 2792 B object
+PASS aarch64 O1 scalar loops=keep | 137 source claims, 10 address claims, 1024 pitched pairs, 800 B object
+PASS aarch64 O2 scalar loops=4 | 137 source claims, 10 address claims, 1024 pitched pairs, 944 B object
+PASS aarch64 O3 scalar loops=auto | 137 source claims, 10 address claims, 1024 pitched pairs, 1120 B object
+PASS aarch64 O3 auto loops=mixed | 137 source claims, 10 address claims, 1024 pitched pairs, 1064 B object
+PASS riscv64 O0 scalar loops=expand | 137 source claims, 10 address claims, 1024 pitched pairs, 3104 B object
+PASS riscv64 O1 scalar loops=keep | 137 source claims, 10 address claims, 1024 pitched pairs, 1008 B object
+PASS riscv64 O2 scalar loops=4 | 137 source claims, 10 address claims, 1024 pitched pairs, 1168 B object
+PASS riscv64 O3 scalar loops=auto | 137 source claims, 10 address claims, 1024 pitched pairs, 1360 B object
+PASS riscv64 O3 auto loops=mixed | 137 source claims, 10 address claims, 1024 pitched pairs, 1432 B object
+PASS x86_64 O0 scalar loops=expand | 137 source claims, 10 address claims, 1024 pitched pairs, 6864 B object
+PASS x86_64 O1 scalar loops=keep | 137 source claims, 10 address claims, 1024 pitched pairs, 792 B object
+PASS x86_64 O2 scalar loops=4 | 137 source claims, 10 address claims, 1024 pitched pairs, 888 B object
+PASS x86_64 O3 scalar loops=auto | 137 source claims, 10 address claims, 1024 pitched pairs, 1000 B object
+PASS x86_64 O3 auto loops=mixed | 137 source claims, 10 address claims, 1024 pitched pairs, 1112 B object
+PASS wasm32 O0 scalar loops=expand | 137 source claims, 10 address claims, 1024 pitched pairs, 21484 B object
+PASS wasm32 O1 scalar loops=keep | 137 source claims, 10 address claims, 1024 pitched pairs, 509 B object
+PASS wasm32 O2 scalar loops=4 | 137 source claims, 10 address claims, 1024 pitched pairs, 635 B object
+PASS wasm32 O3 scalar loops=auto | 137 source claims, 10 address claims, 1024 pitched pairs, 983 B object
+PASS wasm32 O3 auto loops=mixed | 137 source claims, 10 address claims, 1024 pitched pairs, 975 B object
+PASS native Linux: 8 read-only rows between inaccessible pages, both edges checked
+PASS Rust and Node: 8400 geometries per binding and profile, 480 admitted by enumeration
+PASS 4 distinct address proof scripts replayed, {'objects': 20, 'QEMU': 17, 'native': 5, 'Node': 5}, native=aarch64
+PASS Rust 10 rejected geometries, 4 compile failures and Node 37 rejected calls with unchanged memory per profile
+exit 0

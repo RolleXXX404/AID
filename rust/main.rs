@@ -17,6 +17,7 @@ Usage: aidc-rs <check|raw|prove> FILE [--target aarch64|riscv64|x86_64|wasm32] [
   check   Validate the source and print its procedure names [--keep-going]
   raw     Emit textual IR before LLVM optimization [--simd[=auto|neon|sse2|avx2|rvv|simd128]]
           [--loops expand|auto|keep|2|4|8|16] [--loop-at LABEL=POLICY | LINE:COLUMN=POLICY ...]
+          [--window PROC.ARG=ROWSxCOLUMNS ...]
   prove   Check contracts and print a summary [--proc NAME] [--format json|smt2]
 Use - as FILE to read standard input. The default target is aarch64.";
 
@@ -38,6 +39,7 @@ struct Options {
     loops: LoopPolicy,
     loop_at: BTreeMap<(usize, usize), LoopPolicy>,
     named: BTreeMap<String, LoopPolicy>,
+    windows: Vec<String>,
     input: PathBuf,
     modules: Vec<PathBuf>,
     target: Target,
@@ -82,6 +84,7 @@ fn options() -> Result<Option<Options>, String> {
     let mut loops = LoopPolicy::Expand;
     let mut loop_at = BTreeMap::new();
     let mut named = BTreeMap::new();
+    let mut windows = Vec::new();
     let mut json_diagnostics = false;
     let mut keep_going = false;
     let mut smt2 = false;
@@ -135,6 +138,14 @@ fn options() -> Result<Option<Options>, String> {
                 proc = Some(s[7..].to_string())
             }
             Some("--no-guard-fusion") => fuse_guards = false,
+            Some(s) if action == Action::Raw && (s == "--window" || s.starts_with("--window=")) => {
+                windows.push(
+                    s.strip_prefix("--window=")
+                        .map(str::to_string)
+                        .or_else(|| args.next()?.into_string().ok())
+                        .ok_or("missing window specification")?,
+                );
+            }
             Some(s)
                 if action == Action::Raw && (s == "--loop-at" || s.starts_with("--loop-at=")) =>
             {
@@ -226,6 +237,7 @@ fn options() -> Result<Option<Options>, String> {
         loops,
         loop_at,
         named,
+        windows,
         input: input.ok_or("missing source path")?,
         modules,
         target,
@@ -361,7 +373,9 @@ fn execute(options: Options) -> Result<(), String> {
         })?
     };
     let result = if options.action == Action::Raw {
-        if options.fuse_guards {
+        if !options.windows.is_empty() {
+            module.window_ir(&options.windows, options.fuse_guards)?
+        } else if options.fuse_guards {
             module.llvm_ir()
         } else {
             module.llvm_ir_unfused()

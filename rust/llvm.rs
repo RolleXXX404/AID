@@ -1,5 +1,6 @@
 //! Emit textual LLVM IR from a checked module. No calls to the LLVM library.
 mod loops;
+mod windows;
 pub use loops::LoopPolicy;
 pub(crate) use loops::unmatched;
 use std::collections::{BTreeMap, BTreeSet};
@@ -25,9 +26,18 @@ struct Writer<'a, 's> {
     labels: usize,
     current: usize,
     counters: BTreeMap<&'s str, loops::Counter>,
+    windows: Option<&'a BTreeMap<usize, u8>>,
 }
 
 pub fn render(module: &Module<'_>, fuse_guards: bool) -> String {
+    render_with_layout(module, fuse_guards, &BTreeMap::new())
+}
+
+fn render_with_layout(
+    module: &Module<'_>,
+    fuse_guards: bool,
+    layout: &BTreeMap<String, BTreeMap<usize, u8>>,
+) -> String {
     let mut declarations = BTreeSet::new();
     let mut bodies = Vec::new();
     let mut protected = BTreeSet::new();
@@ -41,6 +51,7 @@ pub fn render(module: &Module<'_>, fuse_guards: bool) -> String {
                     .iter()
                     .any(|(_, ty)| matches!(ty.kind, Kind::Signal | Kind::Slot | Kind::Receipt)));
         let writer = Writer {
+            windows: layout.get(proc.name.text),
             proc,
             module,
             declarations: &mut declarations,
@@ -208,6 +219,14 @@ impl<'s> Writer<'_, 's> {
             " noimplicitfloat"
         } else {
             ""
+        };
+        let prefix = if let Some(windows) = self.windows {
+            for id in windows.keys() {
+                params.push(format!("i{} %pitch{id}", self.pointer_bits()));
+            }
+            "aid_window_"
+        } else {
+            prefix
         };
         self.lines.push(format!(
             "define {linkage}{ext}i{} @{prefix}{}({}){alignment}{scalar}{attribute} {{",
@@ -394,6 +413,11 @@ impl<'s> Writer<'_, 's> {
                 };
                 let idx = self.value(state, *index);
                 let iw = self.module.widths[*index];
+                let (iw, idx) = if let Some(&columns) = self.windows.and_then(|m| m.get(&p)) {
+                    self.pitched(p, columns, iw, idx)
+                } else {
+                    (iw, idx)
+                };
                 let ptr = self.fresh(format!("getelementptr i{w}, ptr %p{p}, i{iw} {idx}"));
                 self.fresh(format!("load {access}i{w}, ptr {ptr}, align {}", w / 8))
             }
