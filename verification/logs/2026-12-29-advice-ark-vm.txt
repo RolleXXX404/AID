@@ -1,0 +1,30 @@
+PASS Ark machine O2: both frontends, 30 claims, closed ELF
+PASS Ark image O2: both frontends, 34 claims, closed ELF
+PASS Ark weave O2: both frontends, 76 claims, closed ELF
+PASS Ark relay O2: both frontends, 16 claims, closed ELF
+PASS cut=0 phase=1 ACK=0 recoveries={41: 1}
+PASS cut=1 phase=1 ACK=0 recoveries={41: 2}
+PASS cut=2 phase=1 ACK=0 recoveries={41: 4}
+PASS cut=3 phase=1 ACK=0 recoveries={41: 8}
+PASS cut=4 phase=1 ACK=0 recoveries={41: 16}
+PASS cut=5 phase=1 ACK=0 recoveries={41: 32}
+PASS cut=6 phase=1 ACK=0 recoveries={41: 64}
+PASS cut=7 phase=1 ACK=0 recoveries={41: 128}
+PASS cut=8 phase=2 ACK=0 recoveries={41: 256}
+PASS cut=9 phase=3 ACK=0 recoveries={41: 1}
+PASS cut=10 phase=3 ACK=0 recoveries={42: 1, 41: 1}
+PASS cut=11 phase=3 ACK=0 recoveries={42: 3, 41: 1}
+PASS cut=12 phase=3 ACK=0 recoveries={42: 7, 41: 1}
+PASS cut=13 phase=4 ACK=0 recoveries={42: 15, 41: 1}
+PASS cut=14 phase=5 ACK=0 recoveries={42: 1}
+PASS cut=15 phase=5 ACK=1 recoveries={42: 1}
+PASS injected FLUSH 1 error, late success ignored, no ACK
+PASS injected FLUSH 2 error, late success ignored, no ACK
+CONTROL if the last FLUSH loses all four roots despite ACK, the reader gets 41
+PASS separate post-ACK control: 1 erased sectors {42: 12}
+PASS separate post-ACK control: 2 erased sectors {42: 66}
+PASS separate post-ACK control: 3 erased sectors {42: 220}
+PASS separate post-ACK control: 4 erased sectors {42: 480, 41: 15}
+PASS 18 writer boots, 1339 independent reader boots, all recovered payload bytes match
+PASS bounded model only: one outstanding I/O, whole sectors and truthful flush through ACK
+exit 0
