@@ -1,0 +1,16 @@
+PASS aarch64 auto 265 source claims + 8 address claims, Python and Rust IR equal
+PASS aarch64 4 265 source claims + 8 address claims, Python and Rust IR equal
+PASS aarch64 expand 265 source claims + 8 address claims, Python and Rust IR equal
+PASS aarch64 mixed 265 source claims + 8 address claims, Python and Rust IR equal
+PASS step 0 best medians (us) flat=expand/286.48 gather=expand/429.22 window=expand/303.02
+PASS step 8 best medians (us) flat=auto/286.56 gather=expand/463.62 window=expand/291.62
+PASS step 1 best medians (us) flat=expand/326.95 gather=mixed/677.16 window=auto/426.90
+PASS step 0 best medians (us) flat=auto/281.67 gather=expand/435.39 window=mixed/300.81
+PASS step 8 best medians (us) flat=mixed/287.45 gather=mixed/470.08 window=expand/304.82
+PASS step 1 best medians (us) flat=mixed/325.76 gather=mixed/672.68 window=auto/423.18
+PASS wasm32 auto 265 source claims + 8 address claims, Python and Rust IR equal
+PASS Node window: 0 changed tiles, 33554432 vs 0 copied bytes per frame pair, 2.32x
+PASS Node grid: 0 changed tiles, 33554432 vs 0 copied bytes per frame pair, 6.04x
+PASS Node window: 1024 changed tiles, 33554432 vs 0 copied bytes per frame pair, 2.29x
+PASS Node grid: 1024 changed tiles, 33554432 vs 0 copied bytes per frame pair, 5.85x
+exit 0
