@@ -162,7 +162,11 @@ class Module:
 
     @property
     def ir(self):
-        return emit_ir(self.procs, self.graphs, self.target)
+        return self.llvm_ir()
+
+    def llvm_ir(self, *, simd=False):
+        """Recheck the graph before exposing any opt-in alias information."""
+        return emit_ir(self.procs, self.graphs, self.target, simd=simd)
 
     @property
     def exports(self):

@@ -10,7 +10,7 @@ import subprocess
 from tempfile import TemporaryDirectory
 
 from abi import CNameError, interface, target_info
-from aidllvm import emit_bundle, version
+from aidllvm import emit_bundle, resolve_simd, version
 from audit import check_imports, imports
 from flow import Compute, render
 from lower import emit_with_proofs
@@ -82,7 +82,8 @@ def match_review(report, files):
     return dict(module=stem, sha256=fingerprint, registry_sha256=digest(raw))
 
 
-def generate(module, source: bytes, opt: int, require_closed: bool, *, reviewed=False):
+def generate(module, source: bytes, opt: int, require_closed: bool, *,
+             reviewed=False, simd=None, require_simd=(), keep_scalar=()):
     try:
         module = module.for_build(source)
     except ValueError as exc:
@@ -90,19 +91,41 @@ def generate(module, source: bytes, opt: int, require_closed: bool, *, reviewed=
             raise ValueError(f'no unique reviewed build: {exc}') from exc
         raise
     target = module.target
+    selected = resolve_simd(target, simd)
+    if require_simd and selected is None:
+        raise ValueError('--require-simd requires --simd')
+    if keep_scalar and selected is None:
+        raise ValueError('--keep-scalar requires --simd')
     if reviewed:
+        if selected is not None:
+            raise ValueError('--reviewed cannot be combined with --simd')
         if target == 'wasm32' or opt != 2:
             raise ValueError('--reviewed requires a native ELF target and O2')
         require_closed = True
     if require_closed and target == 'wasm32':
         raise ValueError('--closed requires an ELF target')
-    ir, proofs = emit_with_proofs(module.procs, module.graphs, module.target)
-    products = emit_bundle(ir, target, opt)
+    inspect_code = None
+    compiler_files = COMPILER_FILES
+    if selected is not None:
+        import simd as vector
+        compiler_files += ('simd.py', 'reductions.py')
+        decoded = {}
+
+        def inspect_code(name, assembly):
+            if name in decoded:
+                raise ValueError(f'duplicate object code for {name}')
+            decoded[name] = vector.machine_evidence(target, assembly)
+    ir, proofs = emit_with_proofs(module.procs, module.graphs, target, simd=selected is not None)
+    if selected is None:
+        products = emit_bundle(ir, target, opt)
+    else:
+        requested, kept = vector.policy(module, require_simd, keep_scalar)
+        products = emit_bundle(ir, target, opt, simd=selected, keep_scalar=kept)
     obj = products['obj']
     flows = [render(p, module.graphs[name]) for name, p in module.procs.items()]
     files = {
         'source.aid': source,
-        'abi.json': interface(module).encode(),
+        'abi.json': interface(module, simd=selected).encode(),
         'flow.txt': ('\n\n'.join(flows) + '\n').encode(),
         'raw.ll': ir.encode(),
         'target.ll': products['ir'],
@@ -110,9 +133,9 @@ def generate(module, source: bytes, opt: int, require_closed: bool, *, reviewed=
         'module.o': obj,
     }
     tools = dict(python=platform.python_version(), llvm=version())
-    report = dict(format='aid.build', version=1, target=target_info(target), optimization=opt,
+    report = dict(format='aid.build', version=1, target=target_info(target, simd=selected), optimization=opt,
                   tools=tools, require_closed=require_closed,
-                  compiler_sha256={f: digest((ROOT / f).read_bytes()) for f in COMPILER_FILES})
+                  compiler_sha256={f: digest((ROOT / f).read_bytes()) for f in compiler_files})
     report['guard_fusions'] = [
         dict(procedure=name, parameter=proc.params[int(test.args[0].key[1:])][0].s,
              width=test.args[0].width, maximum=test.args[1].key)
@@ -128,7 +151,7 @@ def generate(module, source: bytes, opt: int, require_closed: bool, *, reviewed=
             files[f'proof-{proof.procedure}.smt2'] = proof.query.encode('ascii')
     if target == 'wasm32':
         report['undefined_symbols'] = None
-        report['object'] = inspect_wasm(obj)
+        report['object'] = inspect_wasm(obj, simd=selected, inspect_code=inspect_code)
     else:
         references = json.loads((ROOT / 'reviewed.json').read_text(encoding='utf-8'))
         undefined = imports(obj)
@@ -136,7 +159,7 @@ def generate(module, source: bytes, opt: int, require_closed: bool, *, reviewed=
             check_imports(undefined, target=target, opt=opt)
         report['undefined_symbols'] = [line.split()[-1] for line in undefined.splitlines()]
         tools['nm'] = nm_version()
-        meta, listing = inspect_elf(obj, target, references)
+        meta, listing = inspect_elf(obj, target, references, simd=selected, inspect_code=inspect_code)
         exported = [s['name'] for s in meta['functions'] if s['global_symbol']]
         if sorted(exported) != sorted(module.exports):
             raise ValueError('ELF function exports disagree with checked module')
@@ -148,6 +171,9 @@ def generate(module, source: bytes, opt: int, require_closed: bool, *, reviewed=
         except CNameError as error:
             report['c_header_error'] = str(error)
 
+    if selected is not None:
+        report['simd'] = vector.report(module, selected, opt, ir, products['ir'].decode('utf-8'),
+                                       decoded, requested, kept)
     report['files'] = {name: dict(bytes=len(data), sha256=digest(data))
                        for name, data in files.items()}
     if reviewed:
@@ -161,6 +187,10 @@ def link_notes(report):
     """Report dependencies in the emitted object. The source alone cannot predict them."""
     target = report['target']['name']
     profile = f"{target} O{report['optimization']}"
+    if 'simd' in report:
+        info = report['simd']
+        packed = [row['name'] for row in info['functions'].values() if row['status'] == 'packed']
+        yield f"{profile} {info['profile']} confirmed SIMD in {', '.join(packed) if packed else 'no functions'}"
     if target != 'wasm32':
         if report['undefined_symbols']:
             yield f"{profile} requires external symbols {', '.join(report['undefined_symbols'])}"
@@ -178,11 +208,13 @@ def link_notes(report):
         yield f"{profile} needs a linker that handles {', '.join(data)}"
 
 
-def build(module, source: bytes, target_dir: Path, opt: int, require_closed: bool, *, reviewed=False):
+def build(module, source: bytes, target_dir: Path, opt: int, require_closed: bool, *,
+          reviewed=False, simd=None, require_simd=(), keep_scalar=()):
     """Publish only after all emission and checks have succeeded."""
     if target_dir.exists() or target_dir.is_symlink():
         raise ValueError(f'output already exists: {target_dir}. Choose a new build directory')
-    files, report = generate(module, source, opt, require_closed, reviewed=reviewed)
+    files, report = generate(module, source, opt, require_closed, reviewed=reviewed,
+                             simd=simd, require_simd=require_simd, keep_scalar=keep_scalar)
     target_dir.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(prefix='.aid-build-', dir=target_dir.parent) as tmp:
         path = Path(tmp)

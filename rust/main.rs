@@ -6,14 +6,14 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use aidc::{Target, check_all, compile, explain};
+use aidc::{Target, check_all, compile, compile_for_simd, explain};
 
 const HELP: &str = "aidc-rs (experimental AID Language front end)
 Usage: aidc-rs <check|raw|prove> FILE [--target aarch64|riscv64|x86_64|wasm32] [-o FILE]
               [--module FILE ...] [--diagnostic-format text|json] [--no-guard-fusion]
        aidc-rs explain ERROR_CODE
   check   Validate the source and print its procedure names [--keep-going]
-  raw     Emit textual IR before the LLVM optimization pipeline
+  raw     Emit textual IR before LLVM optimization [--simd[=auto|neon|sse2|avx2|rvv|simd128]]
   prove   Check contracts and print a summary [--proc NAME] [--format json|smt2]
 Use - as FILE to read standard input. The default target is aarch64.";
 
@@ -31,6 +31,7 @@ struct Options {
     smt2: bool,
     proc: Option<String>,
     fuse_guards: bool,
+    simd: bool,
     input: PathBuf,
     modules: Vec<PathBuf>,
     target: Target,
@@ -38,7 +39,7 @@ struct Options {
 }
 
 fn options() -> Result<Option<Options>, String> {
-    let mut args = env::args_os().skip(1);
+    let mut args = env::args_os().skip(1).peekable();
     let action = match args.next().as_deref().and_then(OsStr::to_str) {
         Some("-h" | "--help") => {
             println!("{HELP}");
@@ -69,6 +70,7 @@ fn options() -> Result<Option<Options>, String> {
     let mut modules = Vec::new();
     let mut output = None;
     let mut fuse_guards = true;
+    let mut simd = None;
     let mut json_diagnostics = false;
     let mut keep_going = false;
     let mut smt2 = false;
@@ -116,6 +118,21 @@ fn options() -> Result<Option<Options>, String> {
                 proc = Some(s[7..].to_string())
             }
             Some("--no-guard-fusion") => fuse_guards = false,
+            Some(s) if action == Action::Raw && (s == "--simd" || s.starts_with("--simd=")) => {
+                let value = if let Some(name) = s.strip_prefix("--simd=") {
+                    name.to_owned()
+                } else if let Some(arg) = args.next_if(|item| {
+                    matches!(
+                        item.to_str(),
+                        Some("auto" | "neon" | "sse2" | "avx2" | "rvv" | "simd128")
+                    )
+                }) {
+                    arg.into_string().unwrap()
+                } else {
+                    "auto".to_owned()
+                };
+                simd = Some(value);
+            }
             Some("-o" | "--out") => {
                 output = Some(PathBuf::from(args.next().ok_or("missing output path")?));
             }
@@ -129,6 +146,18 @@ fn options() -> Result<Option<Options>, String> {
             _ => return Err("expected one source path".into()),
         }
     }
+    if let Some(name) = &simd
+        && !matches!(
+            (target, name.as_str()),
+            (_, "auto")
+                | (Target::Aarch64, "neon")
+                | (Target::Riscv64, "rvv")
+                | (Target::X86_64, "sse2" | "avx2")
+                | (Target::Wasm32, "simd128")
+        )
+    {
+        return Err(format!("invalid SIMD profile {name} for this target"));
+    }
     Ok(Some(Options {
         action,
         json_diagnostics,
@@ -136,6 +165,7 @@ fn options() -> Result<Option<Options>, String> {
         smt2,
         proc,
         fuse_guards,
+        simd: simd.is_some(),
         input: input.ok_or("missing source path")?,
         modules,
         target,
@@ -204,6 +234,8 @@ fn execute(options: Options) -> Result<(), String> {
                 items.join("\n\n")
             }
         })?
+    } else if options.simd {
+        compile_for_simd(&text, options.target).map_err(|e| diagnostics(&e))?
     } else {
         compile(&text, options.target).map_err(|e| diagnostics(&e))?
     };

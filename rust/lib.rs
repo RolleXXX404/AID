@@ -54,6 +54,7 @@ struct Core<'s> {
     program: ast::Program<'s>,
     widths: Vec<u8>,
     target: Target,
+    simd: bool,
 }
 
 enum Body<'s> {
@@ -62,33 +63,46 @@ enum Body<'s> {
 }
 
 pub fn compile(source: &str, target: Target) -> Result<Module<'_>> {
-    compile_inner(source, target, false)
+    compile_inner(source, target, false, false)
+        .map_err(|mut items| Box::new(items.pop().expect("nonempty diagnostics")))
+}
+
+/// Request the checked alias and protocol attributes for the SIMD backend.
+/// The IR is still scalar and all original proof obligations are mandatory.
+pub fn compile_for_simd(source: &str, target: Target) -> Result<Module<'_>> {
+    compile_inner(source, target, false, true)
         .map_err(|mut items| Box::new(items.pop().expect("nonempty diagnostics")))
 }
 
 /// Check independent procedures in source order. Parse errors stop the pass.
 /// A partially checked module is never returned, even in this mode.
 pub fn check_all(source: &str, target: Target) -> std::result::Result<Module<'_>, Vec<Diagnostic>> {
-    compile_inner(source, target, true)
+    compile_inner(source, target, true, false)
 }
 
 fn compile_inner(
     source: &str,
     target: Target,
     keep_going: bool,
+    simd: bool,
 ) -> std::result::Result<Module<'_>, Vec<Diagnostic>> {
     let first = lexer::Lexer::new(source)
         .next_token()
         .map_err(|e| vec![*e])?;
     if matches!(first.text, "module" | "use") {
         let package = namespaces::link(source).map_err(|e| vec![*e])?;
-        let mut compiled = compile_unit(lexer::Lexer::prepared(&package.words), target, keep_going)
-            .map_err(|mut errors| {
-                for e in &mut errors {
-                    package.locate(e);
-                }
-                errors
-            })?;
+        let mut compiled = compile_unit(
+            lexer::Lexer::prepared(&package.words),
+            target,
+            keep_going,
+            simd,
+        )
+        .map_err(|mut errors| {
+            for e in &mut errors {
+                package.locate(e);
+            }
+            errors
+        })?;
         let normal = compiled.llvm_ir();
         let unfused = compiled.llvm_ir_unfused();
         for name in &mut compiled.symbols {
@@ -107,7 +121,7 @@ fn compile_inner(
             proofs: compiled.proofs,
         })
     } else {
-        compile_unit(lexer::Lexer::new(source), target, keep_going)
+        compile_unit(lexer::Lexer::new(source), target, keep_going, simd)
     }
 }
 
@@ -115,6 +129,7 @@ fn compile_unit(
     lex: lexer::Lexer<'_>,
     target: Target,
     keep_going: bool,
+    simd: bool,
 ) -> std::result::Result<Module<'_>, Vec<Diagnostic>> {
     let program = parser::parse(lex).map_err(|e| vec![*e])?;
     let check::Verified { widths, proofs } = check::verify(&program, target, keep_going)?;
@@ -133,6 +148,7 @@ fn compile_unit(
             program,
             widths,
             target,
+            simd,
         }),
         symbols,
         proofs,

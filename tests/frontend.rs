@@ -762,3 +762,88 @@ fn retry_requires_a_limit_and_an_explicit_failure_path() {
     );
     error(&source.replace("return 0;", "return sample;"), "E13");
 }
+
+#[test]
+fn simd_aliases_and_protected_protocol_calls_are_opt_in() {
+    use aidc::compile_for_simd;
+    let source = include_str!("../examples/systems/simd.aid");
+    for target in [
+        Target::Aarch64,
+        Target::Riscv64,
+        Target::X86_64,
+        Target::Wasm32,
+    ] {
+        let baseline = compile(source, target).unwrap();
+        let data = compile_for_simd(source, target).unwrap();
+        assert_eq!(
+            baseline.llvm_ir(),
+            data.llvm_ir().replace("ptr noalias", "ptr")
+        );
+        assert_eq!(data.llvm_ir().matches("ptr noalias").count(), 2);
+        assert!(
+            data.llvm_ir()
+                .contains("@mix8(ptr noalias %p0, ptr %p1, ptr %p2,")
+        );
+        let bad = source.replace("result == 8", "result == 9");
+        assert_eq!(compile_for_simd(&bad, target).err().unwrap().code, "E72");
+        let bad = source.replace("dst[i]", "dst[8]");
+        assert_eq!(compile_for_simd(&bad, target).err().unwrap().code, "E24");
+    }
+    let endpoint = "module bus {
+        fn bump(x:u32)->u32 = x +% 1;
+        fn helper(x:u32)->u32 = bump(x);
+        pub proc select(s:signal<u32>, d:edit view<u32,1>)->u32
+            uses[acquire(s),read(d),write(d)] {
+                d[0]=helper(acquire(s)); return 1;
+            }
+        pub proc scalar(x:u32)->u32 uses[]{return helper(x);}
+    }";
+    let module = compile_for_simd(endpoint, Target::Aarch64).unwrap();
+    let raw = module.llvm_ir();
+    assert_eq!(raw.matches("noimplicitfloat").count(), 3);
+    assert!(!raw.contains("noalias"));
+    assert_eq!(raw.matches("load atomic").count(), 1);
+    assert_eq!(raw, module.llvm_ir_unfused());
+}
+
+#[test]
+fn simd_raw_profiles_match_the_target() {
+    let compiler = Path::new(env!("CARGO_BIN_EXE_aidc-rs"));
+    for (target, profile) in [
+        ("x86_64", "avx2"),
+        ("x86_64", "sse2"),
+        ("riscv64", "rvv"),
+        ("wasm32", "simd128"),
+        ("aarch64", "neon"),
+    ] {
+        let output = Command::new(compiler)
+            .args([
+                "raw",
+                "--simd",
+                profile,
+                "examples/systems/simd.aid",
+                "--target",
+                target,
+            ])
+            .output()
+            .unwrap();
+        assert!(output.status.success());
+        assert!(
+            String::from_utf8(output.stdout)
+                .unwrap()
+                .contains("ptr noalias")
+        );
+    }
+    for (action, option) in [
+        ("raw", "--simd=avx2"),
+        ("raw", "--simd=host"),
+        ("check", "--simd"),
+    ] {
+        let output = Command::new(compiler)
+            .args([action, option, "examples/systems/simd.aid"])
+            .output()
+            .unwrap();
+        assert!(!output.status.success());
+        assert!(output.stdout.is_empty());
+    }
+}

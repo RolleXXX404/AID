@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from hashlib import sha256
 import json
 
-from aidllvm import TARGETS
+from aidllvm import TARGETS, target_profile
 from syntax import Domain, Procedure, Record
 
 FORMAT_VERSION = 1
@@ -43,8 +43,10 @@ class Argument:
     def atomic(self):
         return self.role in ('signal', 'tail', 'head')
 
-    def llvm(self, target):
+    def llvm(self, target, *, exclusive_views=False):
         ty = 'ptr' if self.indirect else f'i{self.width}'
+        if exclusive_views and self.role in ('edit', 'own'):
+            ty += ' noalias'
         if not self.indirect and extension(self.width, target):
             ty += ' signext'
         return f'{ty} %{self.name}'
@@ -96,8 +98,8 @@ def arguments(proc: Procedure):
             yield Argument(key, name.s, role, ty.width, ty.size, ty.record, ty.domain)
 
 
-def target_info(target):
-    profile = TARGETS[target]
+def target_info(target, *, simd=None):
+    profile = target_profile(target, simd)
     return dict(name=target, triple=profile.triple.decode(), cpu=profile.cpu.decode(),
                 features=profile.features.decode().split(',') if profile.features else [],
                 relocation='pic' if profile.reloc == 2 else 'static',
@@ -106,7 +108,7 @@ def target_info(target):
                 object_format='wasm' if target == 'wasm32' else 'elf64')
 
 
-def describe(module):
+def describe(module, *, simd=None):
     target = module.target
     supported = list(TARGETS)
     procedures = []
@@ -163,7 +165,7 @@ def describe(module):
                   fields=[dict(name=f.name.s, start=f.start, end=f.end, reserved=f.name.s == '_')
                           for f in w.fields])
              for w in module.wires.values()]
-    data = dict(format='aid.module', version=FORMAT_VERSION, target=target_info(target),
+    data = dict(format='aid.module', version=FORMAT_VERSION, target=target_info(target, simd=simd),
                 supported_targets=supported, procedures=procedures, wires=wires)
     if module.constants or module.domains or module.records or any(p.order or p.ensures for p in module.procs.values()):
         data['version'] = 2
@@ -472,9 +474,9 @@ def rust_declarations(module):
     return '\n'.join(lines) + '\n'
 
 
-def interface(module, style='json'):
+def interface(module, style='json', *, simd=None):
     if style == 'json':
-        return json.dumps(describe(module), indent=2, ensure_ascii=False) + '\n'
+        return json.dumps(describe(module, simd=simd), indent=2, ensure_ascii=False) + '\n'
     if module.target == 'wasm32':
         raise ValueError('wasm32 requires a guest interface, use --format json')
     if style == 'c':

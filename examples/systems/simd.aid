@@ -1,0 +1,38 @@
+// Word-aligned buffers. The two inputs may coincide. The output is exclusive.
+proc mix8(dst: edit view<u32,8>, a: loan view<u32,8>, b: loan view<u32,8>, mask: u32)
+    -> u32 uses [read(dst), write(dst), read(a), read(b)]
+    ensures [
+        result == 8,
+        dst[0] == ((a[0] +% b[0]) ^ mask),
+        dst[1] == ((a[1] +% b[1]) ^ mask),
+        dst[2] == ((a[2] +% b[2]) ^ mask),
+        dst[3] == ((a[3] +% b[3]) ^ mask),
+        dst[4] == ((a[4] +% b[4]) ^ mask),
+        dst[5] == ((a[5] +% b[5]) ^ mask),
+        dst[6] == ((a[6] +% b[6]) ^ mask),
+        dst[7] == ((a[7] +% b[7]) ^ mask)
+    ] {
+    for i in 0..8 {
+        store dst[i] = (a[i] +% b[i]) ^ mask;
+    }
+    return 8;
+}
+
+// In-place transform with a length that is not a multiple of the vector width.
+proc bias7(words: edit view<u64,7>, bias: u64) -> u32
+    uses [read(words), write(words)]
+    ensures [
+        result == 7,
+        words[0] == old(words[0]) +% bias,
+        words[1] == old(words[1]) +% bias,
+        words[2] == old(words[2]) +% bias,
+        words[3] == old(words[3]) +% bias,
+        words[4] == old(words[4]) +% bias,
+        words[5] == old(words[5]) +% bias,
+        words[6] == old(words[6]) +% bias
+    ] {
+    for i in 0..7 {
+        store words[i] = words[i] +% bias;
+    }
+    return 7;
+}

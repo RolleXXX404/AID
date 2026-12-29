@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import ctypes as C
 from contextlib import ExitStack, contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import cache
 import os
 from threading import Condition, Lock
@@ -29,6 +29,42 @@ TARGETS = {
     "x86_64": _Profile("X86", b"x86_64-unknown-linux-gnu", b"generic", b"", 2),  # PIC
     "wasm32": _Profile("WebAssembly", b"wasm32-unknown-unknown", b"generic", b""),
 }
+
+# Separate opt-in ISA contracts for userspace. Never mutate the shared base
+# profiles or infer target features from the machine running the compiler.
+SIMD_DEFAULTS = {
+    'aarch64': 'neon', 'riscv64': 'rvv', 'x86_64': 'sse2', 'wasm32': 'simd128',
+}
+SIMD_FEATURES = {
+    'neon': ('aarch64', b'+neon,+fp-armv8,-strict-align'),
+    # +v would also enable FP and select a different ELF calling convention.
+    'rvv': ('riscv64', b'+m,+a,+zve64x,+zvl128b'),
+    'sse2': ('x86_64', b'+sse2'),
+    'avx2': ('x86_64', b'+avx2'),
+    'simd128': ('wasm32', b'+simd128'),
+}
+
+
+def resolve_simd(target: str, simd: str | None) -> str | None:
+    if not isinstance(target, str) or target not in TARGETS:
+        raise ValueError(f"Unknown target {target!r}. Expected {', '.join(TARGETS)}")
+    if simd is None:
+        return None
+    if not isinstance(simd, str) or (simd != 'auto' and simd not in SIMD_FEATURES):
+        raise ValueError(f"Unknown SIMD profile {simd!r}")
+    name = SIMD_DEFAULTS[target] if simd == 'auto' else simd
+    owner, _ = SIMD_FEATURES[name]
+    if target != owner:
+        raise ValueError(f"SIMD profile {name} requires {owner}, got {target}")
+    return name
+
+
+def target_profile(target: str, simd: str | None = None) -> _Profile:
+    name = resolve_simd(target, simd)
+    base = TARGETS[target]
+    return base if name is None else replace(base, features=SIMD_FEATURES[name][1])
+
+
 _LOCK = Lock()
 _EMISSION = Condition()
 _native_users = 0
@@ -53,6 +89,18 @@ def _target_scope(target):
                 _EMISSION.notify_all()
 
 
+def _binder(lib):
+    def bind(name, result, *args):
+        try:
+            fn = getattr(lib, "LLVM" + name)
+        except AttributeError as ex:
+            raise RuntimeError(f"LLVM C API is missing LLVM{name}") from ex
+        fn.restype = result
+        fn.argtypes = args
+        return fn
+    return bind
+
+
 @cache
 def _library():
     names = (os.environ["AID_LIBLLVM"],) if "AID_LIBLLVM" in os.environ else (
@@ -71,15 +119,7 @@ def _library():
     ptr, text, num, size = C.c_void_p, C.c_char_p, C.c_int, C.c_size_t
     out = C.POINTER(ptr)
 
-    def bind(name, result, *args):
-        try:
-            fn = getattr(lib, "LLVM" + name)
-        except AttributeError as ex:
-            raise RuntimeError(f"LLVM C API is missing LLVM{name}") from ex
-        fn.restype = result
-        fn.argtypes = args
-        return fn
-
+    bind = _binder(lib)
     major, minor, patch = C.c_uint(), C.c_uint(), C.c_uint()
     bind("GetVersion", None, *([C.POINTER(C.c_uint)] * 3))(
         C.byref(major), C.byref(minor), C.byref(patch))
@@ -122,6 +162,29 @@ def _library():
 
 
 @cache
+def _initialize_simd(lib):
+    # Bind the extra API under _LOCK, only for the optional userspace profile.
+    from reductions import bind_api
+    bind = _binder(lib)
+    ptr, text, num, size = C.c_void_p, C.c_char_p, C.c_int, C.c_size_t
+    bind("PassBuilderOptionsSetSLPVectorization", None, ptr, num)
+    bind("PassBuilderOptionsSetLoopVectorization", None, ptr, num)
+    bind("GetVolatile", num, ptr)
+    bind("GetEnumAttributeKindForName", C.c_uint, text, size)
+    bind("GetEnumAttributeAtIndex", ptr, ptr, C.c_uint, C.c_uint)
+    bind("GetNamedFunction", ptr, ptr, text)
+    bind("CreateEnumAttribute", ptr, ptr, C.c_uint, C.c_uint64)
+    bind("AddAttributeAtIndex", None, ptr, C.c_uint, ptr)
+    bind("IsACallInst", ptr, ptr)
+    bind("GetCalledValue", ptr, ptr)
+    bind("IsAFunction", ptr, ptr)
+    bind("TypeOf", ptr, ptr)
+    bind("GetTypeKind", num, ptr)
+    bind("GetOperand", ptr, ptr, C.c_uint)
+    bind_api(bind)
+
+
+@cache
 def _initialize(backend: str):
     lib = _library()
     for part in ("TargetInfo", "Target", "TargetMC", "AsmPrinter", "AsmParser"):
@@ -133,40 +196,89 @@ def _initialize(backend: str):
         init()
 
 
-def _reject_wasm_atomics(lib, module):
-    """Catch atomic instructions *before* LLVM may lower or discard them."""
+def _keep_scalar(lib, context, module, names):
+    """Apply a build-specific scalar policy after parsing the shared raw IR."""
+    kind = lib.LLVMGetEnumAttributeKindForName(b'noimplicitfloat', len('noimplicitfloat'))
+    if not kind:
+        raise RuntimeError('LLVM lacks noimplicitfloat')
+    scalar = lib.LLVMCreateEnumAttribute(context, kind, 0)
+    for name in names:
+        fn = lib.LLVMGetNamedFunction(module, name.encode('ascii'))
+        if not fn or not lib.LLVMGetFirstBasicBlock(fn):
+            raise ValueError(f'no definition for scalar function {name}')
+        lib.LLVMAddAttributeAtIndex(fn, 0xffffffff, scalar)
+
+
+def _check_effects(lib, module, target, simd):
+    """Enforce the protocol boundary on actual instructions, including raw API inputs."""
+    if target != 'wasm32' and simd is None:
+        return
+
     def walk(first, following, parent):
         item = first(parent)
         while item:
             yield item
             item = following(item)
 
+    attribute = (lib.LLVMGetEnumAttributeKindForName(b'noimplicitfloat', len('noimplicitfloat'))
+                 if simd is not None else None)
+    if simd is not None and not attribute:
+        raise RuntimeError('LLVM lacks noimplicitfloat')
+
+    def protected(fn):
+        return lib.LLVMGetEnumAttributeAtIndex(fn, 0xffffffff, attribute)
+
+    def vector(value):
+        # LLVMVectorTypeKind and LLVMScalableVectorTypeKind in LLVM 19.
+        return lib.LLVMGetTypeKind(lib.LLVMTypeOf(value)) in (13, 17)
+
     for fn in walk(lib.LLVMGetFirstFunction, lib.LLVMGetNextFunction, module):
+        scalar = simd is not None and protected(fn)
         for bb in walk(lib.LLVMGetFirstBasicBlock, lib.LLVMGetNextBasicBlock, fn):
             for inst in walk(lib.LLVMGetFirstInstruction, lib.LLVMGetNextInstruction, bb):
-                mem = lib.LLVMIsALoadInst(inst) or lib.LLVMIsAStoreInst(inst)
-                if (lib.LLVMIsAAtomicCmpXchgInst(inst) or lib.LLVMIsAAtomicRMWInst(inst)
-                        or lib.LLVMIsAFenceInst(inst) or (mem and lib.LLVMGetOrdering(inst))):
+                store = lib.LLVMIsAStoreInst(inst)
+                mem = store or lib.LLVMIsALoadInst(inst)
+                atomic = (lib.LLVMIsAAtomicCmpXchgInst(inst) or lib.LLVMIsAAtomicRMWInst(inst)
+                          or lib.LLVMIsAFenceInst(inst) or (mem and lib.LLVMGetOrdering(inst)))
+                if target == 'wasm32' and atomic:
                     raise ValueError("wasm32 profile is single-threaded; atomic instructions are disabled")
+                if simd is None:
+                    continue
+                if (atomic or (mem and lib.LLVMGetVolatile(inst))) and not scalar:
+                    raise ValueError('SIMD requires protected protocol IR from llvm_ir(simd=True)')
+                if scalar:
+                    if vector(inst) or any(vector(lib.LLVMGetOperand(inst, i))
+                                           for i in range(lib.LLVMGetNumOperands(inst))):
+                        raise ValueError('vector instruction in a protected function')
+                    if lib.LLVMIsACallInst(inst):
+                        called = lib.LLVMGetCalledValue(inst)
+                        if not lib.LLVMIsAFunction(called) or (
+                                lib.LLVMGetFirstBasicBlock(called) and not protected(called)):
+                            raise ValueError('unprotected callee in a protocol function')
 
 
-def emit(ir: str, target: str, kind: str = "asm", opt: int = 2, *, pic: bool = False) -> bytes:
+def emit(ir: str, target: str, kind: str = "asm", opt: int = 2, *,
+         pic: bool = False, simd: str | None = None) -> bytes:
     """Parse IR, configure the target, verify and optionally optimize, then emit."""
     with _target_scope(target):
-        return _outputs(ir, target, (kind,), opt, pic)[kind]
+        return _outputs(ir, target, (kind,), opt, pic, simd)[kind]
 
 
-def emit_bundle(ir: str, target: str, opt: int = 2, *, pic: bool = False) -> dict[str, bytes]:
+def emit_bundle(ir: str, target: str, opt: int = 2, *, pic: bool = False,
+                simd: str | None = None, keep_scalar=()) -> dict[str, bytes]:
     """Produce all three views of one verified, optimized module."""
     with _target_scope(target):
-        return _outputs(ir, target, ("ir", "asm", "obj"), opt, pic)
+        return _outputs(ir, target, ("ir", "asm", "obj"), opt, pic, simd, keep_scalar)
 
 
-def _outputs(ir, target, kinds, opt, pic):
+def _outputs(ir, target, kinds, opt, pic, simd, keep_scalar=()):
     if not isinstance(ir, str) or not ir.strip() or "\0" in ir:
         raise ValueError("Expected non-empty textual IR without NUL characters")
-    if not isinstance(target, str) or target not in TARGETS:
-        raise ValueError(f"Unknown target {target!r}. Expected {', '.join(TARGETS)}")
+    profile = target_profile(target, simd)
+    if (type(keep_scalar) is not tuple or
+            not all(type(name) is str and name and name.isascii() and '\0' not in name
+                    for name in keep_scalar) or (keep_scalar and simd is None)):
+        raise ValueError('keep_scalar expects a tuple of function symbols in a SIMD profile')
     if any(kind not in ("ir", "asm", "obj") for kind in kinds):
         raise ValueError("Output kind must be ir, asm or obj")
     if type(opt) is not int or opt not in range(4):
@@ -174,10 +286,11 @@ def _outputs(ir, target, kinds, opt, pic):
     if type(pic) is not bool or (pic and target == "wasm32"):
         raise ValueError("pic must be a boolean and is only supported for ELF targets")
 
-    profile = TARGETS[target]
     with _LOCK:
         lib = _library()
         _initialize(profile.backend)
+        if simd is not None:
+            _initialize_simd(lib)
 
     def check(failed, message, step):
         # The verifier can return an allocated empty message on success.
@@ -232,11 +345,22 @@ def _outputs(ir, target, kinds, opt, pic):
             check(lib.LLVMVerifyModule(module, 2, C.byref(error)), error, "verification")
 
         verify(mod)
-        if target == "wasm32":
-            _reject_wasm_atomics(lib, mod)
+        if keep_scalar:
+            _keep_scalar(lib, context, mod, keep_scalar)
+            verify(mod)
+        _check_effects(lib, mod, target, simd)
+        if simd is not None and opt >= 2 and 'phi i' in ir:
+            from reductions import vectorize
+            if vectorize(lib, context, mod):
+                verify(mod)
         if opt:
             opts = lib.LLVMCreatePassBuilderOptions()
             cleanup.callback(lib.LLVMDisposePassBuilderOptions, opts)
+            if simd is not None and opt >= 2:
+                # AID fixed-count loops have already been expanded by the
+                # verifiers. SLP can combine their independent scalar lanes.
+                lib.LLVMPassBuilderOptionsSetSLPVectorization(opts, 1)
+                lib.LLVMPassBuilderOptionsSetLoopVectorization(opts, 1)
             pipeline = f"default<O{opt}>".encode("ascii")
             issue = lib.LLVMRunPasses(mod, pipeline, tm, opts)
             if issue:
@@ -244,6 +368,8 @@ def _outputs(ir, target, kinds, opt, pic):
                 cleanup.callback(lib.LLVMDisposeErrorMessage, msg)
                 raise RuntimeError("LLVM pass failure: " + C.string_at(msg).decode("utf-8", "replace"))
             verify(mod)
+            if simd is not None:
+                _check_effects(lib, mod, target, simd)
 
         results = {}
         if "ir" in kinds:
@@ -302,17 +428,25 @@ def _disassembler(backend):
     return lib
 
 
-def disassemble(code: bytes, target: str, address: int = 0):
+def disassemble(code: bytes, target: str, address: int = 0, *, simd: str | None = None):
     """Return (section address, instruction bytes, LLVM text) for one ELF symbol."""
     if target not in TARGETS or target == 'wasm32':
         raise ValueError('disassembly requires a native target')
-    profile = TARGETS[target]
+    return _decode(code, target_profile(target, simd), address)
+
+
+def wasm_instructions(body: bytes, *, simd: str):
+    """Decode a function's instructions only, after the Wasm locals prefix."""
+    return _decode(body, target_profile('wasm32', simd), 0)
+
+
+def _decode(code, profile, address):
     with _LOCK:
         lib = _disassembler(profile.backend)
     context = lib.LLVMCreateDisasmCPUFeatures(profile.triple, profile.cpu, profile.features,
                                               None, 0, None, None)
     if not context:
-        raise RuntimeError(f'cannot create {target} disassembler')
+        raise RuntimeError(f'cannot create {profile.backend} disassembler')
     try:
         buf = C.create_string_buffer(code)
         out = C.create_string_buffer(1024)
@@ -322,7 +456,7 @@ def disassemble(code: bytes, target: str, address: int = 0):
             size = lib.LLVMDisasmInstruction(context, C.byref(buf, pos), len(code) - pos,
                                              address + pos, out, len(out))
             if not 0 < size <= len(code) - pos:
-                raise RuntimeError(f'undecodable {target} instruction at {address + pos:#x}')
+                raise RuntimeError(f'undecodable {profile.backend} instruction at {address + pos:#x}')
             text = ' '.join(out.value.decode('utf-8').split())
             instructions.append((address + pos, code[pos:pos + size], text))
             pos += size

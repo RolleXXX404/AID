@@ -13,8 +13,9 @@ BIN = {'+': 'add', '-': 'sub', '*': 'mul', '&': 'and', '|': 'or', '^': 'xor',
 
 
 class Emitter:
-    def __init__(self, proc, decls, target):
+    def __init__(self, proc, decls, target, *, simd=False, protected=False):
         self.proc, self.decls, self.target = proc, decls, target
+        self.simd, self.protected = simd, protected
         self.resources = {}
         self.values = {}
         self.lines = []
@@ -36,7 +37,8 @@ class Emitter:
         return f'i{value.width} {self.ref(value)}'
 
     def header(self, graph):
-        params = [arg.llvm(self.target) for arg in arguments(self.proc)]
+        params = [arg.llvm(self.target, exclusive_views=self.simd and not self.protected)
+                  for arg in arguments(self.proc)]
         has_slot = False
         for i, (name, ty) in enumerate(self.proc.params):
             key = f'p{i}'
@@ -47,6 +49,8 @@ class Emitter:
                 has_slot |= ty.kind == 'slot'
         ext = 'signext ' if extension(self.proc.result, self.target) else ''
         attr = ' "no-builtins"' if has_slot else ''
+        if self.protected:
+            attr = ' noimplicitfloat' + attr
         # Bound code padding to the compact u32 capacity predicates on A64.
         if self.target == 'aarch64' and any(
                 isinstance(i, Compute) and i.op == 'bounded_pow2' and i.args[0].width == 32
@@ -206,13 +210,26 @@ class Emitter:
         return '\n'.join(self.lines)
 
 
-def emit_ir(procs: dict[str, Procedure], graphs: dict[str, Graph], target: str) -> str:
-    ir, _ = emit_with_proofs(procs, graphs, target)
+def emit_ir(procs: dict[str, Procedure], graphs: dict[str, Graph], target: str, *, simd=False) -> str:
+    ir, _ = emit_with_proofs(procs, graphs, target, simd=simd)
     return ir
 
 
-def emit_with_proofs(procs: dict[str, Procedure], graphs: dict[str, Graph], target: str):
+def protected_closure(units, roots):
+    # Each call refers only to an earlier declaration. Protect the entire
+    # transitive call graph of endpoints, even if a helper has other callers.
+    protected = set(roots)
+    for name, graph in reversed(units):
+        if name in protected:
+            protected.update(inst.resource for block in graph.blocks for inst in block.instructions
+                             if isinstance(inst, Compute) and inst.op == 'call')
+    return protected
+
+
+def emit_with_proofs(procs: dict[str, Procedure], graphs: dict[str, Graph], target: str, *, simd=False):
     """Recheck the complete module before constructing any LLVM functions."""
+    if type(simd) is not bool:
+        raise ValueError('simd must be boolean when lowering to raw IR')
     require(type(procs) is dict and type(graphs) is dict and procs and procs.keys() == graphs.keys(),
             'expected a graph for each procedure and no other graphs')
     units = tuple((name, p, graphs[name]) for name, p in procs.items())
@@ -226,6 +243,12 @@ def emit_with_proofs(procs: dict[str, Procedure], graphs: dict[str, Graph], targ
         if p.internal:
             functions[name] = verified
     decls = set()
-    body = [Emitter(unit.procedure, decls, unit.target).function(unit.graph) for unit in checked]
+    protected = set()
+    if simd:
+        roots = [u.procedure.name.s for u in checked if any(
+            ty.kind in ('signal', 'slot', 'receipt') for _, ty in u.procedure.params)]
+        protected = protected_closure([(u.procedure.name.s, u.graph) for u in checked], roots)
+    body = [Emitter(unit.procedure, decls, unit.target, simd=simd,
+                    protected=unit.procedure.name.s in protected).function(unit.graph) for unit in checked]
     proofs = tuple(unit.proof for unit in checked if unit.proof is not None)
     return '\n\n'.join(sorted(decls) + body) + '\n', proofs

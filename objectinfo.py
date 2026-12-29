@@ -74,7 +74,7 @@ def functions(data, sections):
             yield string_at(strings, name), info >> 4, index, value, code
 
 
-def inspect_elf(data, target, references):
+def inspect_elf(data, target, references, *, simd=None, inspect_code=None):
     sections = elf_sections(data, target)
     relocated = {s.info for s in sections if s.kind in (4, 9) and s.size}
     sizes = [dict(name=s.name, bytes=s.size, alignment=s.align, writable=bool(s.flags & 1),
@@ -82,9 +82,11 @@ def inspect_elf(data, target, references):
     symbols = []
     listing = []
     for name, binding, index, start, code in functions(data, sections):
-        assembly = disassemble(code, target, start)
+        assembly = disassemble(code, target, start, simd=simd)
+        if inspect_code is not None:
+            inspect_code(name, assembly)
         digest = sha256(code).hexdigest()
-        match = references.get(target, {}).get(name)
+        match = references.get(target, {}).get(name) if simd is None else None
         if not match or digest != match['sha256'] or index in relocated:
             match = None
         symbols.append(dict(name=name, global_symbol=binding != 0, section=sections[index].name,
@@ -112,29 +114,44 @@ def uleb32(data, offset):
     raise ValueError('invalid Wasm section length')
 
 
-def wasm_imports(section):
-    """Decode LLVM's Wasm32 import vector within its own section bounds."""
-    pos = 0
+class _WasmReader:
+    """Stay within one section, subsection, or individual function."""
 
-    def uint():
-        nonlocal pos
-        value, pos = uleb32(section, pos)
+    def __init__(self, data):
+        self.data = data
+        self.pos = 0
+
+    def uint(self):
+        value, self.pos = uleb32(self.data, self.pos)
         return value
 
-    def byte():
-        nonlocal pos
-        require(pos < len(section), 'truncated Wasm import')
-        pos += 1
-        return section[pos - 1]
+    def byte(self):
+        require(self.pos < len(self.data), 'truncated Wasm item')
+        self.pos += 1
+        return self.data[self.pos - 1]
 
-    def name():
-        nonlocal pos
-        length = uint()
-        require(length <= len(section) - pos, 'truncated Wasm import name')
-        start = pos
-        pos += length
-        return section[start:pos].decode('utf-8')
+    def field(self):
+        length = self.uint()
+        start = self.pos
+        self.pos += length
+        require(self.pos <= len(self.data), 'truncated Wasm field')
+        return self.data[start:self.pos]
 
+    def name(self):
+        return self.field().decode('utf-8')
+
+    def sections(self):
+        while self.pos < len(self.data):
+            yield self.byte(), self.field()
+
+    def finish(self):
+        require(self.pos == len(self.data), 'trailing bytes in Wasm section')
+
+
+def wasm_imports(section):
+    """Decode LLVM's Wasm32 import vector within its own section bounds."""
+    reader = _WasmReader(section)
+    uint, byte, name = reader.uint, reader.byte, reader.name
     kinds = ('function', 'table', 'memory', 'global')
     items = []
     for _ in range(uint()):
@@ -163,29 +180,81 @@ def wasm_imports(section):
             require(mutable <= 1, 'invalid Wasm global mutability')
             item['mutable'] = bool(mutable)
         items.append(item)
-    require(pos == len(section), 'trailing bytes in Wasm imports')
+    reader.finish()
     return items
 
 
-def inspect_wasm(data):
+def _function_symbols(linking):
+    # WebAssembly tool conventions, linking metadata v2, symbol table (8).
+    require(linking.uint() == 2, 'unsupported Wasm linking version')
+    tables = [body for kind, body in linking.sections() if kind == 8]
+    require(len(tables) == 1, 'expected a single Wasm symbol table')
+    symbols = _WasmReader(tables[0])
+    functions = {}
+    for _ in range(symbols.uint()):
+        kind, flags = symbols.byte(), symbols.uint()
+        defined = not (flags & 0x10)
+        if kind == 1:  # data
+            symbols.name()
+            require(flags & 3 != 3, 'unsupported Wasm common symbol')
+            if defined:
+                symbols.uint()  # segment
+                symbols.uint()  # offset
+                symbols.uint()  # size
+        elif kind == 3:  # section
+            symbols.uint()
+        else:
+            require(kind in (0, 2, 4, 5), 'unsupported Wasm symbol')
+            index = symbols.uint()
+            name = symbols.name() if defined or flags & 0x40 else None
+            if kind == 0 and defined:
+                require(name and index not in functions, 'ambiguous Wasm function symbol')
+                functions[index] = name
+    symbols.finish()
+    require(len(set(functions.values())) == len(functions), 'duplicate Wasm function name')
+    return functions
+
+
+def _inspect_wasm_code(code, linking, imports, simd, inspect_code):
+    from aidllvm import wasm_instructions
+    names = _function_symbols(linking)
+    first = sum(item['kind'] == 'function' for item in imports)
+    stream = _WasmReader(code)
+    count = stream.uint()
+    require(len(names) == count, 'Wasm code and function symbols disagree')
+    for index in range(first, first + count):
+        require(index in names, 'missing Wasm function symbol')
+        body = _WasmReader(stream.field())
+        for _ in range(body.uint()):
+            body.uint()  # local count
+            require(body.byte() in (0x7f, 0x7e, 0x7d, 0x7c, 0x7b), 'unsupported Wasm local')
+        instructions = body.data[body.pos:]
+        require(instructions and instructions[-1] == 0x0b, 'unterminated Wasm body')
+        inspect_code(names[index], wasm_instructions(instructions, simd=simd))
+    stream.finish()
+
+
+def inspect_wasm(data, *, simd=None, inspect_code=None):
     require(data[:8] == b'\0asm\1\0\0\0', 'expected a Wasm object')
     sections = []
     imports = None
-    pos = 8
-    while pos < len(data):
-        kind = data[pos]
-        size, pos = uleb32(data, pos + 1)
-        end = pos + size
-        require(end <= len(data), 'truncated Wasm section')
-        section = dict(id=kind, bytes=size)
+    linking = code = None
+    for kind, body in _WasmReader(data[8:]).sections():
+        section = dict(id=kind, bytes=len(body))
         if kind == 0:
-            body = data[pos:end]
-            length, start = uleb32(body, 0)
-            require(start + length <= len(body), 'invalid custom section name')
-            section['name'] = body[start:start + length].decode('utf-8')
+            reader = _WasmReader(body)
+            section['name'] = reader.name()
+            if inspect_code is not None and section['name'] == 'linking':
+                require(linking is None, 'duplicate Wasm linking section')
+                linking = reader
         elif kind == 2:
             require(imports is None, 'duplicate Wasm import section')
-            imports = wasm_imports(data[pos:end])
+            imports = wasm_imports(body)
+        elif kind == 10 and inspect_code is not None:
+            require(code is None, 'duplicate Wasm code section')
+            code = body
         sections.append(section)
-        pos = end
+    if inspect_code is not None:
+        require(linking is not None and code is not None, 'missing Wasm code or linking metadata')
+        _inspect_wasm_code(code, linking, imports or [], simd, inspect_code)
     return dict(sections=sections, functions=None, imports=imports or [])

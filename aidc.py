@@ -6,7 +6,7 @@ import json
 import sys
 from abi import interface
 from check import ModuleErrors, compile_with_proofs
-from aidllvm import TARGETS, emit
+from aidllvm import SIMD_FEATURES, TARGETS, emit, resolve_simd
 from model import run
 from flow import render
 from diagnostics import diagnostic, HELP
@@ -24,6 +24,13 @@ def main():
     parser.add_argument('--module',type=Path,action='append',default=[],metavar='FILE',
                         help='prepend this explicit module source in command-line order, repeatable')
     parser.add_argument('--target', choices=TARGETS, default='aarch64')
+    simd_choices = ('auto', *SIMD_FEATURES)
+    parser.add_argument('--simd', nargs='?', const='auto', choices=simd_choices,
+                        help='opt into userspace SIMD for the target (automatic vectorization at O2/O3)')
+    parser.add_argument('--require-simd', action='append', metavar='PROC', default=[],
+                        help='require packed arithmetic in the IR and object of PROC (build --simd)')
+    parser.add_argument('--keep-scalar', action='append', metavar='PROC', default=[],
+                        help='exclude PROC and its helpers from vectorization (build --simd)')
     parser.add_argument('-O', type=int, choices=range(4), default=2)
     parser.add_argument('--no-guard-fusion', action='store_false', dest='fuse_guards',
                         help='retain the original three capacity guards in the checked graph')
@@ -38,7 +45,27 @@ def main():
                         help='format for source diagnostics on stderr')
     parser.add_argument('--keep-going', action='store_true',
                         help='check independent procedures after an error, one diagnostic per procedure')
-    args = parser.parse_args()
+    # Keep a bare --simd from consuming the source filename.
+    argv = sys.argv[1:]
+    for i, value in enumerate(argv):
+        if value == '--':
+            break
+        if value == '--simd' and (i+1 == len(argv) or argv[i+1] not in simd_choices):
+            argv[i] = '--simd=auto'
+    args = parser.parse_args(argv)
+    if args.require_simd and (args.action != 'build' or not args.simd):
+        parser.error('--require-simd requires build --simd')
+    if args.keep_scalar and (args.action != 'build' or not args.simd):
+        parser.error('--keep-scalar requires build --simd')
+    if args.simd:
+        if args.action not in ('raw', 'ir', 'asm', 'obj', 'build', 'batch', 'abi'):
+            parser.error('--simd requires raw, ir, asm, obj, build, batch or abi')
+        if args.reviewed:
+            parser.error('--reviewed cannot be combined with --simd')
+        try:
+            args.simd = resolve_simd(args.target, args.simd)
+        except ValueError as exc:
+            parser.error(str(exc))
     if args.module and args.action in ('batch','explain'):
         parser.error('--module requires a source action')
     if args.keep_going and args.action != 'check':
@@ -65,10 +92,10 @@ def main():
         try:
             if args.source == Path('-'):
                 sys.exit(batch(sys.stdin.buffer, sys.stdout, args.target, args.O, args.closed,
-                               fuse_guards=args.fuse_guards))
+                               fuse_guards=args.fuse_guards, simd=args.simd))
             with args.source.open('rb') as lines:
                 sys.exit(batch(lines, sys.stdout, args.target, args.O, args.closed,
-                               fuse_guards=args.fuse_guards))
+                               fuse_guards=args.fuse_guards, simd=args.simd))
         except (OSError, RuntimeError, ValueError) as exc:
             sys.exit(f'{args.source}: {exc}')
     if args.action == 'build' and not args.out:
@@ -106,7 +133,8 @@ def main():
             args.proc=m.resolve(args.proc)
         if args.action == 'build':
             from bundle import build, link_notes
-            report = build(m, original, args.out, args.O, args.closed, reviewed=args.reviewed)
+            report = build(m, original, args.out, args.O, args.closed, reviewed=args.reviewed,
+                           simd=args.simd, require_simd=args.require_simd, keep_scalar=args.keep_scalar)
             if 'c_header_error' in report:
                 print(f"warning: {report['c_header_error']}", file=sys.stderr)
             for note in link_notes(report):
@@ -128,7 +156,7 @@ def main():
         elif args.action == 'run':
             data = (json.dumps(run(m, args.proc, json.loads(args.args)), indent=2) + '\n').encode()
         elif args.action == 'abi':
-            data = interface(m, args.format or 'json').encode()
+            data = interface(m, args.format or 'json', simd=args.simd).encode()
         elif args.action == 'flow':
             if args.proc and args.proc not in m.procs:
                 raise ValueError(f'no procedure {args.proc!r}')
@@ -138,13 +166,14 @@ def main():
                 graphs=[m.package.display(text) for text in graphs]
             data = ('\n\n'.join(graphs) + '\n').encode()
         elif args.action == 'raw':
-            data = m.ir.encode()
+            data = m.llvm_ir(simd=args.simd is not None).encode()
         elif args.reviewed:
             from bundle import generate
             files, _ = generate(m, original, args.O, True, reviewed=True)
             data = files['module.o']
         else:
-            data = emit(m.ir, args.target, args.action, args.O)
+            data = emit(m.llvm_ir(simd=args.simd is not None), args.target, args.action, args.O,
+                        simd=args.simd)
         if args.closed and not args.reviewed:
             from audit import closed
             closed(data, target=args.target, opt=args.O)

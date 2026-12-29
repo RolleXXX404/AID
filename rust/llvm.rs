@@ -15,6 +15,7 @@ struct Writer<'a, 's> {
     proc: &'a Procedure<'s>,
     module: &'a Module<'s>,
     declarations: &'a mut BTreeSet<String>,
+    protected_calls: Option<&'a mut BTreeSet<&'s str>>,
     resources: BTreeMap<&'s str, (usize, Type)>,
     lines: Vec<String>,
     temp: usize,
@@ -25,11 +26,21 @@ struct Writer<'a, 's> {
 pub fn render(module: &Module<'_>, fuse_guards: bool) -> String {
     let mut declarations = BTreeSet::new();
     let mut bodies = Vec::new();
-    for proc in &module.program.procs {
+    let mut protected = BTreeSet::new();
+    // Calls can only name earlier declarations. A reverse pass through the
+    // independently checked source marks helpers reached from protocol code.
+    for proc in module.program.procs.iter().rev() {
+        let block = module.simd
+            && (protected.contains(proc.name.text)
+                || proc
+                    .params
+                    .iter()
+                    .any(|(_, ty)| matches!(ty.kind, Kind::Signal | Kind::Slot | Kind::Receipt)));
         let writer = Writer {
             proc,
             module,
             declarations: &mut declarations,
+            protected_calls: block.then_some(&mut protected),
             resources: BTreeMap::new(),
             lines: Vec::new(),
             temp: 0,
@@ -40,7 +51,7 @@ pub fn render(module: &Module<'_>, fuse_guards: bool) -> String {
     }
     declarations
         .into_iter()
-        .chain(bodies)
+        .chain(bodies.into_iter().rev())
         .collect::<Vec<_>>()
         .join("\n\n")
         + "\n"
@@ -130,6 +141,7 @@ impl<'s> Writer<'_, 's> {
         let mut params = Vec::new();
         let mut state = State::default();
         let signext = self.module.target == Target::Riscv64;
+        let data = self.module.simd && self.protected_calls.is_none();
         let mut attribute = "";
         for (i, (name, ty)) in proc.params.iter().enumerate() {
             if ty.kind == Kind::Int {
@@ -142,7 +154,12 @@ impl<'s> Writer<'_, 's> {
                 state.scalars.insert(name.text, format!("%p{i}"));
             } else {
                 self.resources.insert(name.text, (i, *ty));
-                params.push(format!("ptr %p{i}"));
+                let alias = if data && ty.writable() {
+                    " noalias"
+                } else {
+                    ""
+                };
+                params.push(format!("ptr{alias} %p{i}"));
                 if matches!(ty.kind, Kind::Slot | Kind::Receipt) {
                     let cursor = if ty.kind == Kind::Slot {
                         "tail"
@@ -177,8 +194,13 @@ impl<'s> Writer<'_, 's> {
         } else {
             ("", "")
         };
+        let scalar = if self.protected_calls.is_some() {
+            " noimplicitfloat"
+        } else {
+            ""
+        };
         self.lines.push(format!(
-            "define {linkage}{ext}i{} @{prefix}{}({}){alignment}{attribute} {{",
+            "define {linkage}{ext}i{} @{prefix}{}({}){alignment}{scalar}{attribute} {{",
             proc.result,
             proc.name.text,
             params.join(", ")
@@ -273,6 +295,9 @@ impl<'s> Writer<'_, 's> {
                 self.fresh(format!("{op} i1 {a}, {b}"))
             }
             Expr::Call(args) => {
+                if let Some(helpers) = &mut self.protected_calls {
+                    helpers.insert(node.at.text);
+                }
                 let rv = self.module.target == Target::Riscv64;
                 let result = if rv && w == 32 { "signext " } else { "" };
                 let mut values = Vec::new();
