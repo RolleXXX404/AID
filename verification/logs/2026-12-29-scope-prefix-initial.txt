@@ -1,0 +1,18 @@
+Testing initial at 3338beb93d04b72421ad3082a09ac258bb089cfb, Linux AArch64
+PASS python 1 attempts: 21815 bytes, 14 claims
+PASS rust 1 attempts: 22716 bytes, 14 claims
+PASS release: 3 cases, 1 identical IR, 2 identical codes and positions (1 error codes)
+PASS 1: last success, exhausted, changed, early exit and order rejection; same IR
+PASS python 4 attempts: 28196 bytes, 15 claims
+PASS rust 4 attempts: 29219 bytes, 15 claims
+PASS release: 3 cases, 1 identical IR, 2 identical codes and positions (1 error codes)
+PASS 4: last success, exhausted, changed, early exit and order rejection; same IR
+PASS python 16 attempts: 67362 bytes, 15 claims
+PASS rust 16 attempts: 69022 bytes, 15 claims
+PASS release: 3 cases, 1 identical IR, 2 identical codes and positions (1 error codes)
+PASS 16: last success, exhausted, changed, early exit and order rejection; same IR
+PASS python 32 attempts: 165053 bytes, 15 claims
+PASS rust 32 attempts: 165333 bytes, 15 claims
+PASS release: 3 cases, 1 identical IR, 2 identical codes and positions (1 error codes)
+PASS 32: last success, exhausted, changed, early exit and order rejection; same IR
+exit 0
