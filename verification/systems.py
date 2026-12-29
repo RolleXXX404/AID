@@ -12,12 +12,13 @@ import tempfile
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
-sys.path.insert(0, str(ROOT))
+sys.path[:0] = [str(ROOT), str(ROOT / 'tests')]
 
 from abi import interface
 from aidllvm import emit
 from audit import closed
 from check import compile_source
+from test_functions import deep_blocks, deep_expression
 from verification.cross import FLAGS
 from verification.frontend import checked_ir
 from verification.native import native_target, include_headers
@@ -49,8 +50,9 @@ def exercise(work, target, rust, cross):
         cmd = ['cc']
     programs = {}
     bindings = []
-    for stem in MODULES:
-        source = (EXAMPLES / f'{stem}.aid').read_text(encoding='ascii')
+    sources = {stem: (EXAMPLES / f'{stem}.aid').read_text(encoding='ascii') for stem in MODULES}
+    sources['depth'] = deep_expression() + '\n' + deep_blocks()
+    for stem, source in sources.items():
         module = compile_source(source, target)
         programs[work / f'{stem}.o'] = checked_ir(source, module, rust)
         (work / f'{stem}.h').write_text(interface(module, 'c'), encoding='ascii')

@@ -86,6 +86,13 @@ static int check_client(void) {
 }
 
 int main(void) {
+    /* Each call is individually within the depth bound. Exercise full
+       expression chains, nested loans and early exits across 32 calls. */
+    const uint32_t deep_row = 12;
+    _Atomic uint32_t deep_signal = 9;
+    CHECK(deep_read(&deep_row, &deep_signal) == 14);
+    CHECK(deep_return(0) == 1);
+    CHECK(deep_return(7) == 7);
     int client = check_client();
     if (client) return client;
     for (uint32_t n=0;n<10;++n) CHECK(attempts(n)==(n==0 ? 1u : n>4 ? 5u : n));

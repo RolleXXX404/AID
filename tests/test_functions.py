@@ -1,7 +1,11 @@
 """Call-site obligations, function encapsulation and proof-boundary controls."""
 
 from dataclasses import replace
+import json
 from pathlib import Path
+import subprocess
+import sys
+import tempfile
 import unittest
 from unittest.mock import patch
 
@@ -20,8 +24,28 @@ CALLS = (EXAMPLES / 'calls.aid').read_text(encoding='ascii')
 MAX = 2**32 - 1
 BAD = CALLS.replace('guard n <= 0xffff_fffd', 'guard n <= 0xffff_fffe')
 
-CHAIN = 'fn f0()->u32=1;' + ''.join(f'fn f{i}()->u32=f{i-1}();' for i in range(1, 33))
-TREE = 'fn t0()->u32=1;' + ''.join(f'fn t{i}()->u32=t{i-1}() +% t{i-1}();' for i in range(1, 16))
+CHAIN = 'fn f0()->u32=1;' + ''.join(f'fn f{i}()->u32=f{i - 1}();' for i in range(1, 33))
+TREE = 'fn t0()->u32=1;' + ''.join(f'fn t{i}()->u32=t{i - 1}() +% t{i - 1}();' for i in range(1, 16))
+
+
+def deep_expression():
+    # 126 binary nodes, a call, and its parameter use exactly 128 levels.
+    tail = ' | 0' * 126
+    header = '(buf:loan view<u32,1>,x:u32)->u32 uses[read(buf)]'
+    base = 'fn read0' + header + ' = buf[0] ^ x;'
+    functions = ''.join(f'fn read{i}{header} = read{i - 1}(&buf,x){tail};' for i in range(1, 32))
+    caller = (
+        'proc deep_read(a:view<u32,1>,s:signal<u32>)->u32 uses[read(a),acquire(s)]{'
+        f'let first = read31(&a,acquire(s)){tail};return first +% acquire(s);}}'
+    )
+    return base + functions + caller
+
+
+def deep_blocks():
+    prefix = 'guard n!=0 else {' * 40
+    suffix = '}return n;' * 40
+    functions = ''.join(f'fn f{i}(n:u32)->u32{{{prefix}return f{i - 1}(n);{suffix}}}' for i in range(1, 32))
+    return 'fn f0(n:u32)->u32=1;' + functions + 'proc deep_return(n:u32)->u32 uses[]{return f31(n);}'
 
 
 def budget_cases():
@@ -48,6 +72,8 @@ def budget_cases():
 
 def call_cases():
     yield from budget_cases()
+    yield deep_expression(), 'OK'
+    yield deep_blocks(), 'OK'
     loans = (
         'const ZERO:u32=0; enum K:u32{A=0;} struct R{x:u32;} '
         'fn f(v:loan view<u32,2>,r:loan R,n:u32)->u32 uses[read(v),read(r)] requires '
@@ -113,6 +139,45 @@ def call_cases():
 
 
 class CallTests(unittest.TestCase):
+    def test_composed_depth_preserves_arguments_and_loan_reads(self):
+        source = deep_expression()
+        module = compile_source(source)
+        limit = sys.getrecursionlimit()
+        args = [[12], {'reads': [9, 17]}]
+        result = run(module, 'deep_read', args)
+        self.assertEqual(sys.getrecursionlimit(), limit)
+        self.assertEqual(result['result'], (12 ^ 9) + 17)
+        self.assertEqual(result['events'], [['acquire', 's'], ['read', 'a', 0], ['acquire', 's']])
+        self.assertEqual(run(module, 'deep_read', [[12], 9])['result'], 14)
+        with self.assertRaisesRegex(ValueError, 'missing an acquire'):
+            run(module, 'deep_read', [[12], {'reads': [9]}])
+        with tempfile.TemporaryDirectory() as work:
+            path = Path(work) / 'deep.aid'
+            path.write_text(source, encoding='ascii')
+            command = [
+                sys.executable,
+                '-B',
+                EXAMPLES.parents[1] / 'aidc.py',
+                'run',
+                path,
+                '--proc',
+                'deep_read',
+                '--args',
+                json.dumps(args),
+            ]
+            self.assertEqual(json.loads(subprocess.check_output(command, timeout=30)), result)
+
+    def test_composed_block_depth_and_early_returns(self):
+        module = compile_source(deep_blocks())
+        self.assertEqual(run(module, 'deep_return', [0])['result'], 1)
+        self.assertEqual(run(module, 'deep_return', [7])['result'], 7)
+
+    def test_interpreter_rejects_an_unchecked_call_cycle(self):
+        module = compile_source('fn inner()->u32=1; proc g()->u32 uses[]{return inner();}')
+        module.procs['inner'] = replace(module.procs['inner'], body=module.procs['g'].body)
+        with self.assertRaisesRegex(AssertionError, 'call budget'):
+            run(module, 'g', [])
+
     def test_bad_loan_requirement_does_not_abort_independent_diagnostics(self):
         source = (
             'fn f(v:loan view<u32,1>)->u32 uses[read(v)] requires [v==0]=0;\n'
@@ -133,7 +198,7 @@ class CallTests(unittest.TestCase):
             solve.assert_not_called()
         module = compile_source(source.replace('return f32();', 'return f31() & 0;'))
         g = module.graphs['g']
-        block, = g.blocks
+        (block,) = g.blocks
         call, mask = block.instructions
         forged = replace(call, resource='f32')
         module.graphs['g'] = replace(g, blocks=(replace(block, instructions=(forged, mask)),))
@@ -165,9 +230,10 @@ class CallTests(unittest.TestCase):
     def test_budget_includes_both_subtrees_but_not_discarded_calls(self):
         source = TREE + 'proc g()->u32 uses[]{for i in 0..0 {let a=t15();}return t15() +% t0();}'
         module = compile_source(source)
-        proc, = describe(module)['procedures']
+        (proc,) = describe(module)['procedures']
         self.assertEqual((proc['call_depth'], proc['call_limit']), (16, 65536))
         self.assertEqual([call['function'] for call in proc['calls']], ['t15', 't0'])
+        self.assertEqual(run(module, 'g', [])['result'], 32769)
 
     def test_requirements_and_call_shapes(self):
         for i, (source, expected) in enumerate(call_cases()):

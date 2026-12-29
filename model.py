@@ -2,6 +2,8 @@
 import operator
 from copy import deepcopy
 
+from syntax import MAX_CALL_DEPTH, MAX_CALLS
+
 
 OPS = {'+': operator.add, '-': operator.sub, '*': operator.mul, '<<': operator.lshift,
        '>>': operator.rshift, '|': operator.or_, '^': operator.xor, '&': operator.and_,
@@ -32,32 +34,57 @@ def run(module, name, args):
 
 
 def _invoke(module, name, args):
+    """Run one checked call tree without nesting the host stack across calls."""
+    stack = [_activation(module, name, args)]
+    response = None
+    work = 0
+    while stack:
+        try:
+            target, actual = stack[-1].send(response)
+        except StopIteration as finished:
+            stack.pop()
+            response = finished.value
+            continue
+        # A suspended caller has already evaluated its arguments. Resume it
+        # at the call site, never by replaying the enclosing expression.
+        work += 1
+        if len(stack) > MAX_CALL_DEPTH or work > MAX_CALLS:
+            raise AssertionError('execution exceeded the verified call budget')
+        stack.append(_activation(module, target, actual))
+        response = None
+    return response
+
+
+def _activation(module, name, args):
+    """A single source activation. Only a function call suspends the frame."""
     if name not in module.procs:
         raise ValueError(f'no procedure {name!r}')
     p = module.procs[name]
+
     def root(name):
-        return p.aliases.get(name,name)
+        return p.aliases.get(name, name)
+
     if not isinstance(args, list) or len(args) != len(p.params):
         raise ValueError(f'expected JSON array of {len(p.params)} arguments')
     env, slots, receipts, fields, events = {}, {}, {}, {}, []
-    observations={}
+    observations = {}
     owners = {}
-    for (param, ty), arg in zip(p.params, args):
+    for (param, ty), arg in zip(p.params, args, strict=True):
         if ty.kind in ('slot', 'receipt', 'view') and isinstance(arg, (dict, list)):
-            for obj in ((arg, arg.get('row')) if ty.kind != 'view' and isinstance(arg, dict) else (arg,)):
+            for obj in (arg, arg.get('row')) if ty.kind != 'view' and isinstance(arg, dict) else (arg,):
                 if obj is None:
                     continue
                 if id(obj) in owners and (ty.kind != 'view' or ty.writable or owners[id(obj)][1] != 'view'):
                     raise ValueError(f'{param.s} aliases {owners[id(obj)][0]}')
                 owners[id(obj)] = param.s, ty.mode if ty.writable else ty.kind
     types = {param.s: ty for param, ty in p.params}
-    for (param, ty), arg in zip(p.params, deepcopy(args)):
+    for (param, ty), arg in zip(p.params, deepcopy(args), strict=True):
         key = param.s
-        if ty.kind=='signal' and isinstance(arg,dict) and set(arg)=={'reads'}:
-            if not isinstance(arg['reads'],list) or not all(valid(v,ty.width) for v in arg['reads']):
+        if ty.kind == 'signal' and isinstance(arg, dict) and set(arg) == {'reads'}:
+            if not isinstance(arg['reads'], list) or not all(valid(v, ty.width) for v in arg['reads']):
                 raise ValueError(f'{key}: expected a sequence of u{ty.width} observations')
-            observations[key]=iter(arg['reads'])
-            ok=True
+            observations[key] = iter(arg['reads'])
+            ok = True
         elif ty.kind in ('int', 'signal'):
             try:
                 arg = scalar(arg, ty)
@@ -68,8 +95,12 @@ def _invoke(module, name, args):
             row = arg
             if ty.kind in ('slot', 'receipt'):
                 cursor = 'tail' if ty.kind == 'slot' else 'head'
-                if (type(arg) is not dict or set(arg) != {'row', cursor, 'next'}
-                        or not valid(arg[cursor], 32) or not valid(arg['next'], 32)):
+                if (
+                    type(arg) is not dict
+                    or set(arg) != {'row', cursor, 'next'}
+                    or not valid(arg[cursor], 32)
+                    or not valid(arg['next'], 32)
+                ):
                     raise ValueError(f'{key}: expected {ty.kind} with row, {cursor} and next')
                 row = arg['row']
                 records = slots if ty.kind == 'slot' else receipts
@@ -80,68 +111,73 @@ def _invoke(module, name, args):
                     for m in ty.record.fields:
                         row[m.name.s] = scalar(row[m.name.s], m, output_row=ty.kind == 'slot')
             else:
-                ok = (isinstance(row, list) and len(row) == ty.size
-                      and all(valid(x, ty.width) for x in row))
+                ok = isinstance(row, list) and len(row) == ty.size and all(valid(x, ty.width) for x in row)
         if not ok:
             raise ValueError(f'invalid input for {key}: {ty}')
         env[key] = arg
 
     def expr(n):
         op, a = n.op, n.args
-        if op=='choice':
-            binder,subject,_,tree=a
+        if op == 'choice':
+            binder, subject, _, tree = a
             if binder:
-                env[binder.s]=expr(subject)
-            result=expr(tree)
+                env[binder.s] = yield from expr(subject)
+            result = yield from expr(tree)
             if binder:
                 del env[binder.s]
             return result
-        if op=='select':
-            return expr(a[1] if expr(a[0]) else a[2])
-        if op in ('both','either'):
-            values=[expr(v) for v in a]
-            return all(values) if op=='both' else any(values)
+        if op == 'select':
+            condition = yield from expr(a[0])
+            return (yield from expr(a[1] if condition else a[2]))
+        if op in ('both', 'either'):
+            values = []
+            for operand in a:
+                values.append((yield from expr(operand)))
+            return all(values) if op == 'both' else any(values)
         if op == 'call':
-            actual=[]
-            references={}
-            for arg,(formal,_) in zip(a,module.procs[n.t.s].params,strict=True):
-                if arg.op=='reference':
-                    key=root(arg.args[0].s)
-                    references[formal.s]=key
+            actual = []
+            references = {}
+            for arg, (formal, _) in zip(a, module.procs[n.t.s].params, strict=True):
+                if arg.op == 'reference':
+                    key = root(arg.args[0].s)
+                    references[formal.s] = key
                     actual.append(env[key])
                 else:
-                    actual.append(expr(arg))
-            called=_invoke(module,n.t.s,actual)
+                    actual.append((yield from expr(arg)))
+            called = yield (n.t.s, actual)
             for event in called['events']:
-                if event[0]=='read':
-                    events.append(['read',references[event[1]],*event[2:]])
+                if event[0] == 'read':
+                    events.append(['read', references[event[1]], *event[2:]])
             return called['result']
         if op == 'lit':
             return a[0]
         if op == 'const':
             return a[0].value
-        if op in ('is','!is'):
-            return a[1].accepts(expr(a[0]))==(op=='is')
-        if op in ('code','raw','wrap','unbox'):
-            return expr(a[0])
+        if op in ('is', '!is'):
+            value = yield from expr(a[0])
+            return a[1].accepts(value) == (op == 'is')
+        if op in ('code', 'raw', 'wrap', 'unbox'):
+            return (yield from expr(a[0]))
         if op == 'name':
             return env[n.t.s]
         if op == 'bits':
-            return (expr(a[0]) >> a[1]) & ((1 << a[2]) - 1)
+            value = yield from expr(a[0])
+            return (value >> a[1]) & ((1 << a[2]) - 1)
         if op == 'field':
             base, _, field = a
-            return (expr(base) >> field.start) & field.mask
+            value = yield from expr(base)
+            return (value >> field.start) & field.mask
         if op == 'pack':
             result = 0
             for field, rhs in a[1]:
-                part = expr(rhs)
+                part = yield from expr(rhs)
                 if not 0 <= part <= field.mask:
                     raise AssertionError('unchecked wire field overflow')
                 result |= part << field.start
             return result
         if op in ('index', 'member'):
-            key=root(n.t.s)
-            i = expr(a[0]) if op == 'index' else types[key].field(a[0])
+            key = root(n.t.s)
+            i = (yield from expr(a[0])) if op == 'index' else types[key].field(a[0])
             events.append(['read', key, i])
             if key in receipts:
                 return receipts[key]['row'][i]
@@ -154,7 +190,8 @@ def _invoke(module, name, args):
                 except StopIteration:
                     raise ValueError(f'{a[0].s}: missing an acquire observation') from None
             return env[a[0].s]
-        x, y = expr(a[0]), expr(a[1])
+        x = yield from expr(a[0])
+        y = yield from expr(a[1])
         if op in ('>>', '<<') and y >= module.widths[id(a[0])]:
             raise AssertionError('illegal shift reached')
         r = OPS[op.rstrip('%')](x, y)
@@ -167,74 +204,77 @@ def _invoke(module, name, args):
     def block(body):
         for st in body:
             op, a = st.op, st.args
-            if op in ('let','var','assign'):
-                env[a[0].s] = expr(a[1])
-            elif op in ('move','drop'):
-                events.append([op,*[v.s for v in a]])
-            elif op=='borrow':
-                source,dest,nested=a
-                events.append([st.t.s,source.s,dest.s])
-                outer=set(env)
-                result=block(nested)
-                events.append(['end',dest.s])
+            if op in ('let', 'var', 'assign'):
+                env[a[0].s] = yield from expr(a[1])
+            elif op in ('move', 'drop'):
+                events.append([op, *[v.s for v in a]])
+            elif op == 'borrow':
+                source, dest, nested = a
+                events.append([st.t.s, source.s, dest.s])
+                outer = set(env)
+                result = yield from block(nested)
+                events.append(['end', dest.s])
                 if result is not None:
                     return result
-                for local in env.keys()-outer:
+                for local in env.keys() - outer:
                     del env[local]
             elif op == 'retry':
                 attempts, _, exhausted = a
                 outer = set(env)
                 for step, _, condition in attempts:
-                    result = block(step)
+                    result = yield from block(step)
                     if result is not None:
                         return result
-                    again = expr(condition)
+                    again = yield from expr(condition)
                     for local in env.keys() - outer:
                         del env[local]
                     if not again:
                         break
                 else:
-                    return block(exhausted)
-            elif op=='scope':
-                _,statements,skip=a
+                    return (yield from block(exhausted))
+            elif op == 'scope':
+                _, statements, skip = a
                 if not skip:
-                    outer=set(env)
-                    result=block(statements)
+                    outer = set(env)
+                    result = yield from block(statements)
                     if result is not None:
                         return result
-                    for local in env.keys()-outer:
+                    for local in env.keys() - outer:
                         del env[local]
-            elif op=='limit':
-                if env[a[0].s]>a[1]:
+            elif op == 'limit':
+                if env[a[0].s] > a[1]:
                     raise AssertionError('unproven loop bound')
             elif op == 'checked':
-                v = CHECK[st.t.s](expr(a[1]), expr(a[2]))
+                left = yield from expr(a[1])
+                right = yield from expr(a[2])
+                v = CHECK[st.t.s](left, right)
                 if not valid(v, module.widths[id(a[1])]):
-                    return block(a[3])
+                    return (yield from block(a[3]))
                 env[a[0].s] = v
             elif op == 'guard':
-                if not expr(a[0]):
-                    return block(a[1])
+                if not (yield from expr(a[0])):
+                    return (yield from block(a[1]))
             elif op == 'if':
                 outer = set(env)
-                result = block(a[1] if expr(a[0]) else a[2])
+                condition = yield from expr(a[0])
+                result = yield from block(a[1] if condition else a[2])
                 if result is not None:
                     return result
                 # Scalars declared in an arm expire, but staged values survive.
-                for local in env.keys()-outer:
+                for local in env.keys() - outer:
                     del env[local]
-            elif op=='store':
-                key=root(a[0].s)
-                index=types[key].field(a[1])
-                env[key][index]=expr(a[2])
-                events.append(['store',key,index])
+            elif op == 'store':
+                key = root(a[0].s)
+                index = types[key].field(a[1])
+                env[key][index] = yield from expr(a[2])
+                events.append(['store', key, index])
             elif op == 'stage':
-                fields[root(a[0].s), a[1]] = expr(a[2])
+                fields[root(a[0].s), a[1]] = yield from expr(a[2])
             elif op == 'return':
-                return expr(a[0])
+                return (yield from expr(a[0]))
             else:
                 actions = a[0] if op == 'finish' else ((st.t, a[0]),)
-                r = expr(a[1])
+                r = yield from expr(a[1])
                 for cmd, endpoint in actions:
                     op, key = cmd.s, root(endpoint.s)
                     if op == 'consume':
@@ -258,15 +298,15 @@ def _invoke(module, name, args):
                 return r
         return None
 
-    result = block(p.body)
+    result = yield from block(p.body)
     if result is None:
         raise AssertionError('unterminated procedure')
     out = dict(result=result, slots=slots, events=events)
-    objects={name:env[name] for name,ty in types.items() if ty.writable}
+    objects = {name: env[name] for name, ty in types.items() if ty.writable}
     if objects:
-        out['objects']=objects
+        out['objects'] = objects
     if p.returns and p.returns.value_class:
-        out['value_class']=p.returns.name.s
+        out['value_class'] = p.returns.name.s
     elif p.returns and p.returns.address:
         out['address_space'] = p.returns.name.s
     elif p.returns:

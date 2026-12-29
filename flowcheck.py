@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING
 from flow import Branch, Change, Checked, Compute, Finish, Graph, Jump, LoanRef, Phi, ScalarPhi, Ref, Stage, Store
 from flowshape import InvalidGraph, Representation, require
 from ownership import Rights
-from syntax import AidError, Domain, Procedure, Token
+from syntax import MAX_CALL_DEPTH, MAX_CALLS, AidError, Domain, Procedure, Token
 
 if TYPE_CHECKING:
     from postcheck import VerifiedPostconditions
@@ -31,8 +31,8 @@ def charge_call(at: Token, used: tuple[int, int], callee: tuple[int, int]) -> tu
     """Include the call itself and the entire statically bounded subtree."""
     depth = max(used[0], callee[0] + 1)
     work = used[1] + callee[1] + 1
-    if depth > 32 or work > 65536:
-        at.fail('E79', 'call tree exceeds depth 32 or 65536 calls')
+    if depth > MAX_CALL_DEPTH or work > MAX_CALLS:
+        at.fail('E79', f'call tree exceeds depth {MAX_CALL_DEPTH} or {MAX_CALLS} calls')
     return depth, work
 
 

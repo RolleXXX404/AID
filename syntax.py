@@ -225,6 +225,8 @@ IDENT = re.compile('[a-zA-Z_][a-zA-Z_0-9]*')
 # Same structural bound as the independent Rust front end. Parsing depth
 # and tree depth differ for parentheses and left-associated expressions.
 MAX_DEPTH = 128
+MAX_CALL_DEPTH = 32
+MAX_CALLS = 65_536
 
 
 def normalize_source(source: str) -> str:
