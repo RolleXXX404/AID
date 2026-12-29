@@ -3,12 +3,13 @@
 from dataclasses import replace
 from pathlib import Path
 import unittest
+from unittest.mock import patch
 
 from abi import describe, interface
 from bundle import generate
 from check import compile_source, compile_with_proofs, ModuleErrors
 from flow import Ref
-from flowcheck import InvalidGraph
+from flowcheck import InvalidGraph, function_bounds, verify_graph
 from incremental import ObjectSession
 from model import run
 from specialize import specialize
@@ -19,8 +20,34 @@ CALLS = (EXAMPLES / 'calls.aid').read_text(encoding='ascii')
 MAX = 2**32 - 1
 BAD = CALLS.replace('guard n <= 0xffff_fffd', 'guard n <= 0xffff_fffe')
 
+CHAIN = 'fn f0()->u32=1;' + ''.join(f'fn f{i}()->u32=f{i-1}();' for i in range(1, 33))
+TREE = 'fn t0()->u32=1;' + ''.join(f'fn t{i}()->u32=t{i-1}() +% t{i-1}();' for i in range(1, 16))
+
+
+def budget_cases():
+    for tail, status in (
+        ('ensures [result==2] {return f32();}', 'E79'),
+        ('{return f32()+1;}', 'E79'),
+        ('{for i in 0..0 {let a=f32();}return 0;}', 'E79'),
+        ('{for i in 0..0 {let a=f31();}return 0;}', 'OK'),
+        ('{if x==0 {return f32();}return 0;}', 'E79'),
+    ):
+        yield CHAIN + 'proc g(x:u32)->u32 uses[] ' + tail, status
+    # t15 costs 65,535 including the call. Charge both arms even if
+    # execution can choose only one, but discard a checked zero-trip body.
+    for body, status in (
+        ('return t15() +% t0();', 'OK'),
+        ('return t15() +% t0() +% t0();', 'E79'),
+        ('if x==0 {return t15();}return t0();', 'OK'),
+        ('if x==0 {return t15();}return t0() +% t0();', 'E79'),
+        ('for i in 0..0 {let a=t15();}return t15() +% t0();', 'OK'),
+        ('let a=t15();for i in 0..0 {let b=t0() +% t0();}return a;', 'E79'),
+    ):
+        yield TREE + 'proc g(x:u32)->u32 uses[]{' + body + '}', status
+
 
 def call_cases():
+    yield from budget_cases()
     yield CALLS, 'OK'
     yield BAD, 'E76'
     yield CALLS.replace('requires [x < LAST]', 'requires [x <= LAST]'), 'E16'
@@ -77,6 +104,50 @@ def call_cases():
 
 
 class CallTests(unittest.TestCase):
+    def test_budget_is_checked_before_proof_and_recomputed_on_the_graph(self):
+        source = CHAIN + 'proc g()->u32 uses[] ensures [result==0]{return f32();}'
+        with patch('solver_bridge.solve') as solve:
+            with self.assertRaisesRegex(AidError, 'E79'):
+                compile_source(source)
+            solve.assert_not_called()
+        module = compile_source(source.replace('return f32();', 'return f31() & 0;'))
+        g = module.graphs['g']
+        block, = g.blocks
+        call, mask = block.instructions
+        forged = replace(call, resource='f32')
+        module.graphs['g'] = replace(g, blocks=(replace(block, instructions=(forged, mask)),))
+        with patch('solver_bridge.solve') as solve, patch('lower.Emitter') as emitter:
+            with self.assertRaisesRegex(AidError, 'E79'):
+                _ = module.ir
+            solve.assert_not_called()
+            emitter.assert_not_called()
+
+    def test_summaries_do_not_leak_between_verification_passes(self):
+        lib = 'fn lane(x:u32)->u32 ensures [result<4]=x & 3;'
+        source = lib + 'proc g(x:u32)->u32 uses[]{return lane(x) + lane(x);}'
+        with patch('flowcheck.function_bounds', wraps=function_bounds) as infer:
+            module = compile_source(source)
+            self.assertEqual(infer.call_count, 1)
+            self.assertEqual(module.ir.count('call i32 @aid.fn.lane'), 2)
+            self.assertEqual(infer.call_count, 2)
+        helper = module.procs['lane']
+        caller = module.procs['g']
+        graph = module.graphs['g']
+        other = verify_graph(helper, module.graphs['lane'], 'x86_64')
+        for stale in (helper, other):
+            with self.assertRaisesRegex(InvalidGraph, 'unverified call target'):
+                verify_graph(caller, graph, module.target, {'lane': stale})
+        module.procs['lane'] = replace(helper, ensures=())
+        with self.assertRaisesRegex(InvalidGraph, 'outside 32 bits'):
+            _ = module.ir
+
+    def test_budget_includes_both_subtrees_but_not_discarded_calls(self):
+        source = TREE + 'proc g()->u32 uses[]{for i in 0..0 {let a=t15();}return t15() +% t0();}'
+        module = compile_source(source)
+        proc, = describe(module)['procedures']
+        self.assertEqual((proc['call_depth'], proc['call_limit']), (16, 65536))
+        self.assertEqual([call['function'] for call in proc['calls']], ['t15', 't0'])
+
     def test_requirements_and_call_shapes(self):
         for i, (source, expected) in enumerate(call_cases()):
             with self.subTest(case=i):

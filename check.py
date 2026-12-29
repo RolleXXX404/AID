@@ -8,7 +8,7 @@ from flow import Store, Change, LoanRef
 
 from flow import Block, Branch, Checked, Compute, Finish, Graph, Jump, Phi, ScalarPhi, Ref, Stage
 from aidopt import fuse_guards as optimize_prefix
-from flowcheck import verify_graph, verify_guard_fusion, call_budget, function_bounds
+from flowcheck import InvalidGraph, charge_call, verify_graph, verify_guard_fusion
 from lower import emit_ir
 from syntax import MAX_DEPTH, AidError, Constant, Domain, Note, Parser, Procedure, Record, Token, Wire, normalize_source
 
@@ -280,6 +280,7 @@ class Checker:
     def __init__(self, p, widths, target, functions=None):
         self.p, self.widths, self.target = p, widths, target
         self.functions = functions or {}
+        self.budget = (0, 0)
         self.resources = {}
         self.linear = {}
         self.order = ()
@@ -470,11 +471,12 @@ class Checker:
         if op=='reference':
             t.fail('E77','&object is only valid for a loan parameter')
         if op == 'call':
-            fn=self.functions.get(t.s)
-            if fn is None:
+            callee = self.functions.get(t.s)
+            if callee is None:
                 if t.s in ('reads', 'observed', 'before'):
                     t.fail('E70', 'acquire history is available only in ensures')
                 t.fail('E78',f'unknown or unavailable function {t.s}')
+            fn = callee.procedure
             if len(args)!=len(fn.params):
                 t.fail('E77',f'{t.s} expects {len(fn.params)} arguments, got {len(args)}',
                        notes=[Note(fn.name,'declared here')])
@@ -493,8 +495,9 @@ class Checker:
                 if ('read',root) not in self.effects:
                     source.fail('E21',f'passing a loan requires read({root})')
                 actual.append(LoanRef(source,root))
+            self.budget = charge_call(t, self.budget, callee.budget)
             ref=self.operation(t,op,fn.result,actual,resource=t.s,domain=fn.returns)
-            return Value(ref,*function_bounds(fn),Note(fn.name,'result range follows from the verified signature'))
+            return Value(ref, *callee.bounds, Note(fn.name, 'result range follows from the verified signature'))
         if op == 'const':
             c, = args
             return Value(Ref(c.value, c.width, c.domain), c.value, c.value,
@@ -878,6 +881,7 @@ class Checker:
                     dry=Checker(self.p,self.widths,self.target,self.functions)
                     dry.resources,dry.effects,dry.linear,dry.order=self.resources,self.effects,self.linear,self.order
                     dry.tmp=self.tmp
+                    dry.budget = self.budget
                     dry.block(env.fork(),statements,st.t,fallthrough=True)
                     continue
                 live=self.block(env.fork(),statements,st.t,fallthrough=True)
@@ -992,7 +996,6 @@ def compile_with_proofs(source: str, target: str = 'aarch64', *, fuse_guards: bo
         raise ValueError(f'unknown target {target!r}')
     source = normalize_source(source)
     procs, widths, graphs, proofs, functions = {}, {}, {}, [], {}
-    budgets={}
     parser = None
     try:
         parser = Parser(source)
@@ -1012,19 +1015,20 @@ def compile_with_proofs(source: str, target: str = 'aarch64', *, fuse_guards: bo
                 p.name.fail('E11', 'duplicate procedure',
                             notes=[Note(procs[p.name.s].name,'first declaration')])
             procs[p.name.s] = p
-            graph = Checker(p, widths, target, functions).function()
-            proof = verify_graph(p, graph, target, functions)
+            checker = Checker(p, widths, target, functions)
+            graph = checker.function()
+            verified = verify_graph(p, graph, target, functions)
             if fuse_guards:
                 candidate = optimize_prefix(p, graph)
                 if candidate is not graph:
-                    proof = verify_guard_fusion(p, graph, candidate, target, functions)
-                    graph = candidate
-            budgets[p.name.s]=call_budget(graph,budgets)
-            graphs[p.name.s] = graph
+                    verified = verify_guard_fusion(p, graph, candidate, target, functions)
+            if checker.budget != verified.budget:
+                raise InvalidGraph(f'{p.name.s}: source and CFG call budgets differ')
+            graphs[p.name.s] = verified.graph
             if p.internal:
-                functions[p.name.s]=p
-            if proof is not None:
-                proofs.append(proof)
+                functions[p.name.s] = verified
+            if verified.proof is not None:
+                proofs.append(verified.proof)
         except AidError as error:
             if parser.package:
                 parser.package.explain(error)

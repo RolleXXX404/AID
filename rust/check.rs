@@ -132,11 +132,20 @@ impl<'s> State<'s> {
     }
 }
 
+/// Installed only after checking the body and discharging all obligations.
+/// A caller sees the contract and its static cost, never inferred body facts.
+#[derive(Clone, Copy)]
+struct Callee<'a, 's> {
+    procedure: &'a Procedure<'s>,
+    depth: usize,
+    work: usize,
+    result: Range,
+}
+
 struct Checker<'a, 's> {
     proc: &'a Procedure<'s>,
-    functions: &'a BTreeMap<&'s str, &'a Procedure<'s>>,
+    functions: &'a BTreeMap<&'s str, Callee<'a, 's>>,
     obligations: bool,
-    budgets: &'a BTreeMap<&'s str, (usize, usize)>,
     depth: usize,
     work: usize,
     params: &'a [(Token<'s>, Type)],
@@ -167,7 +176,6 @@ pub fn verify<'s>(
     let mut widths = vec![0; program.exprs.len()];
     let mut proofs = Vec::new();
     let mut functions = BTreeMap::new();
-    let mut budgets = BTreeMap::new();
     for proc in &program.procs {
         if let Some(first) = names.get(proc.name.text) {
             errors.push(
@@ -185,7 +193,6 @@ pub fn verify<'s>(
         let mut checker = Checker {
             proc,
             functions: &functions,
-            budgets: &budgets,
             depth: 0,
             work: 0,
             obligations: !proc.ensures.is_empty() || !proc.requires.is_empty(),
@@ -203,7 +210,7 @@ pub fn verify<'s>(
         };
         let typed = checker.procedure(proc, target);
         let obligations = checker.obligations;
-        let budget = (checker.depth, checker.work);
+        let (depth, work) = (checker.depth, checker.work);
         let checked = typed.and_then(|_| {
             if obligations {
                 proofs.push(crate::post::verify(program, proc, &widths)?);
@@ -216,8 +223,15 @@ pub fn verify<'s>(
                 break;
             }
         } else if proc.internal {
-            functions.insert(proc.name.text, proc);
-            budgets.insert(proc.name.text, budget);
+            functions.insert(
+                proc.name.text,
+                Callee {
+                    procedure: proc,
+                    depth,
+                    work,
+                    result: function_range(&program.exprs, proc),
+                },
+            );
         }
     }
     if errors.is_empty() {
@@ -417,6 +431,34 @@ fn binary(at: Token<'_>, a: Range, b: Range) -> Result<Range> {
     })
 }
 
+fn function_range<'s>(nodes: &[Expression<'s>], proc: &Procedure<'s>) -> Range {
+    let result = Range {
+        domain: proc.returns,
+        ..Range::full(proc.result)
+    };
+    if proc.ensures.is_empty() {
+        return result;
+    }
+    let mut state = State::default();
+    state.scalars.insert("result", result);
+    let mut pending = proc.ensures.clone();
+    pending.reverse();
+    while let Some(id) = pending.pop() {
+        let node = &nodes[id];
+        if let Expr::Binary(a, b) = node.kind {
+            if node.at.text == "&&" {
+                pending.extend([b, a]);
+            } else if [a, b]
+                .iter()
+                .any(|&i| matches!(nodes[i].kind, Expr::Name) && nodes[i].at.text == "result")
+            {
+                refine(nodes, &mut state, id, true);
+            }
+        }
+    }
+    state.scalars["result"]
+}
+
 impl<'s> Checker<'_, 's> {
     fn parameter(&self, name: &str) -> Token<'s> {
         self.params
@@ -593,32 +635,6 @@ impl<'s> Checker<'_, 's> {
         Ok(())
     }
 
-    fn function_range(&self, proc: &Procedure<'s>) -> Range {
-        let mut state = State::default();
-        state.scalars.insert(
-            "result",
-            Range {
-                domain: proc.returns,
-                ..Range::full(proc.result)
-            },
-        );
-        let mut pending = proc.ensures.clone();
-        pending.reverse();
-        while let Some(id) = pending.pop() {
-            let node = &self.nodes[id];
-            if let Expr::Binary(a, b) = node.kind {
-                if node.at.text == "&&" {
-                    pending.extend([b, a]);
-                } else if [a, b].iter().any(|&i| {
-                    matches!(self.nodes[i].kind, Expr::Name) && self.nodes[i].at.text == "result"
-                }) {
-                    refine(self.nodes, &mut state, id, true);
-                }
-            }
-        }
-        state.scalars["result"]
-    }
-
     fn pair(
         &mut self,
         state: &mut State<'s>,
@@ -759,7 +775,7 @@ impl<'s> Checker<'_, 's> {
                 return Err(at.error("E77", "&object is only valid for a loan parameter"));
             }
             Expr::Call(args) => {
-                let f = *self.functions.get(at.text).ok_or_else(|| {
+                let callee = *self.functions.get(at.text).ok_or_else(|| {
                     if matches!(at.text, "reads" | "observed" | "before") {
                         return at.error("E70", "acquire history is available only in ensures");
                     }
@@ -768,6 +784,7 @@ impl<'s> Checker<'_, 's> {
                         format!("unknown or unavailable function {}", at.text),
                     )
                 })?;
+                let f = callee.procedure;
                 if f.params.len() != args.len() {
                     return Err(at
                         .error(
@@ -799,13 +816,12 @@ impl<'s> Checker<'_, 's> {
                     self.typed(state, *id, Some(ty.width), ty.domain, depth + 1)?;
                 }
                 self.obligations |= !f.requires.is_empty();
-                let (d, n) = self.budgets[at.text];
-                self.depth = self.depth.max(d + 1);
-                self.work += 1 + n;
+                self.depth = self.depth.max(callee.depth + 1);
+                self.work += 1 + callee.work;
                 if self.depth > 32 || self.work > 65536 {
                     return Err(at.error("E79", "call tree exceeds depth 32 or 65536 calls"));
                 }
-                self.function_range(f)
+                callee.result
             }
             _ => unreachable!("incorrect expression group"),
         })

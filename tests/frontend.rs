@@ -641,6 +641,18 @@ fn private_functions_and_non_recursive_calls() {
 }
 
 #[test]
+fn call_limits_precede_proofs_and_survive_discarded_scopes() {
+    let mut chain = String::from("fn f0()->u32=1;");
+    for i in 1..=32 {
+        chain.push_str(&format!("fn f{i}()->u32=f{}();", i - 1));
+    }
+    let caller = |body: &str| format!("{chain}proc g()->u32 uses[] {body}");
+    compile(&caller("{return f31();}"), Target::Aarch64).unwrap();
+    error(&caller("ensures [result==2] {return f32();}"), "E79");
+    error(&caller("{for i in 0..0 {let x=f32();}return 0;}"), "E79");
+}
+
+#[test]
 fn bounded_range_and_mutable_joins() {
     let source = "proc f(s:signal<u32>)->u32 uses[acquire(s)]{
         let mut k:u32=0; for i in 0..acquire(s) limit 4 {k+=1;} else return 9; return k;}";

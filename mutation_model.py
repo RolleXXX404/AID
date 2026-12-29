@@ -487,17 +487,27 @@ def confirm_violation(source, module, name, error, args):
     E76, only operations through the failing call may contribute observations.
     """
     from check import Checker
-    from flowcheck import Verifier
+    from flowcheck import Verifier, verify_graph
     from syntax import Parser
 
     example = error.counterexample
     parsed = Parser(source)
     procedures = parsed.module()
-    proc = next(p for p in procedures if p.name.s == name)
-    helpers = {p.name.s: p for p in procedures if p.internal}
+    helpers = {}
+    for proc in procedures:
+        key = proc.name.s
+        if key == name:
+            break
+        if proc.internal:
+            if proc != module.procs.get(key):
+                raise Inconclusive('helper changed during replay')
+            helpers[key] = verify_graph(proc, module.graphs[key], module.target, helpers)
+    else:
+        raise Inconclusive('missing procedure during replay')
     graph = Checker(proc, {}, module.target, helpers).function()
-    Verifier(proc, module.target, helpers).verify(graph)
-    ob = ReplayObligations(proc, graph, helpers)
+    verifier = Verifier(proc, module.target, helpers)
+    verifier.verify(graph)
+    ob = ReplayObligations(proc, graph, verifier.called)
     selection = None
     if error.code == 'E76':
         # Both front ends expose the fully qualified source name. The

@@ -5,15 +5,17 @@ and must account for the exact value staged on each live edge.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass,field
-from ownership import Rights
-from flow import Change,Store,LoanRef
-from syntax import AidError
+from dataclasses import dataclass, field
 import re
+from typing import TYPE_CHECKING
 
-from flow import Branch, Checked, Compute, Finish, Graph, Jump, Phi, ScalarPhi, Ref, Stage
-from syntax import Domain, Procedure
+from flow import Branch, Change, Checked, Compute, Finish, Graph, Jump, LoanRef, Phi, ScalarPhi, Ref, Stage, Store
 from flowshape import InvalidGraph, check_domain, graph_shape, require, signature
+from ownership import Rights
+from syntax import AidError, Domain, Procedure, Token
+
+if TYPE_CHECKING:
+    from postcheck import VerifiedPostconditions
 
 INTEGERS = (32, 64)
 COMPARISONS = {'==', '!=', '<', '>', '<=', '>='}
@@ -21,6 +23,26 @@ COMPARISONS = {'==', '!=', '<', '>', '<=', '>='}
 
 def full(width):
     return 0, (1 << width) - 1
+
+
+def charge_call(at: Token, used: tuple[int, int], callee: tuple[int, int]) -> tuple[int, int]:
+    """Include the call itself and the entire statically bounded subtree."""
+    depth = max(used[0], callee[0] + 1)
+    work = used[1] + callee[1] + 1
+    if depth > 32 or work > 65536:
+        at.fail('E79', 'call tree exceeds depth 32 or 65536 calls')
+    return depth, work
+
+
+@dataclass(frozen=True)
+class VerifiedGraph:
+    """One pass over one exact definition, available to subsequent callers only."""
+    procedure: Procedure
+    graph: Graph
+    target: str
+    budget: tuple[int, int]
+    bounds: tuple[int, int]
+    proof: VerifiedPostconditions | None
 
 
 @dataclass(frozen=True)
@@ -240,8 +262,10 @@ class Verifier:
         require(target in ('aarch64', 'riscv64', 'x86_64', 'wasm32'), 'unknown target')
         signature(proc)
         self.proc = proc
+        self.target = target
         self.functions = functions or {}
-        self.call_checks = False
+        self.called = {}
+        self.budget = (0, 0)
         require(not proc.requires or proc.internal, 'unverified external caller')
         self.resources = {}
         self.linear = []
@@ -439,8 +463,10 @@ class Verifier:
             require(d.low<=bounds[0][0]<=bounds[0][1]<=d.high,'unproven value class construction')
             return bounds[0]
         if op == 'call':
-            fn=self.functions.get(inst.resource)
-            require(fn and fn.internal and fn.name.s==inst.resource and fn.name.s!=self.proc.name.s,
+            callee = self.functions.get(inst.resource)
+            require(type(callee) is VerifiedGraph and callee.target == self.target, 'unverified call target')
+            fn = callee.procedure
+            require(fn.internal and fn.name.s == inst.resource and fn.name.s != self.proc.name.s,
                     'invalid call target')
             require(len(args)==len(fn.params),'invalid call signature')
             for r,(_,ty) in zip(args,fn.params,strict=True):
@@ -455,8 +481,9 @@ class Verifier:
                     require(actual.kind=='view' and (actual.width,actual.size,actual.record)==(ty.width,ty.size,ty.record),
                             'borrowed object type mismatch')
             require((w,inst.result.domain)==(fn.result,fn.returns), 'invalid call result')
-            self.call_checks |= bool(fn.requires)
-            return function_bounds(fn)
+            self.called[inst.resource] = fn
+            self.budget = charge_call(inst.token, self.budget, callee.budget)
+            return callee.bounds
         if op not in ('member', 'bind'):
             require(inst.result.domain is None, 'forged nominal result')
         if op in ('==', '!='):
@@ -674,26 +701,27 @@ class Verifier:
 
 
 def call_budget(graph, earlier):
-    """Conservative path-independent bound, including all previous callees."""
-    depth,work=0,0
+    """Reconstruct the conservative bound from the final graph for ABI reporting."""
+    budget = (0, 0)
     for block in graph.blocks:
         for inst in block.instructions:
-            if isinstance(inst,Compute) and inst.op=='call':
-                d,n=earlier[inst.resource]
-                depth=max(depth,d+1)
-                work+=1+n
-                if depth>32 or work>65536:
-                    inst.token.fail('E79','call tree exceeds depth 32 or 65536 calls')
-    return depth,work
+            if isinstance(inst, Compute) and inst.op == 'call':
+                require(inst.resource in earlier, 'missing callee budget')
+                budget = charge_call(inst.token, budget, earlier[inst.resource])
+    return budget
 
 
-def verify_graph(proc: Procedure, graph: Graph, target: str, functions=None):
+def verify_graph(proc: Procedure, graph: Graph, target: str, functions=None) -> VerifiedGraph:
     try:
-        verifier=Verifier(proc, target, functions)
+        verifier = Verifier(proc, target, functions)
         verifier.verify(graph)
-        if proc.ensures or proc.requires or verifier.call_checks:
+        proof = None
+        if proc.ensures or proc.requires or any(fn.requires for fn in verifier.called.values()):
             from postcheck import Obligations
-            return Obligations(proc, graph, functions).check()
+            proof = Obligations(proc, graph, verifier.called).check()
+        # A failed proof must never contribute a return interval or call budget.
+        bounds = function_bounds(proc) if proc.internal and proc.ensures else full(proc.result)
+        return VerifiedGraph(proc, graph, target, verifier.budget, bounds, proof)
     except AidError as exc:
         if exc.code in ('E94','E95','E96','E97'):
             raise InvalidGraph(f'{proc.name.s}: {exc}') from exc
@@ -703,9 +731,9 @@ def verify_graph(proc: Procedure, graph: Graph, target: str, functions=None):
         raise InvalidGraph(f'{name}: {exc}') from exc
 
 
-def verify_guard_fusion(proc: Procedure, before: Graph, after: Graph, target: str, functions=None):
+def verify_guard_fusion(proc: Procedure, before: Graph, after: Graph, target: str, functions=None) -> VerifiedGraph:
     """Validate a proposed contraction against the original verified CFG, without the AST matcher."""
-    proof = verify_graph(proc, after, target, functions)
+    verified = verify_graph(proc, after, target, functions)
     require(len(before.blocks) >= 7 and len(after.blocks) == len(before.blocks) - 4,
             'wrong size after guard fusion')
     entry = after.blocks[0]
@@ -732,4 +760,4 @@ def verify_guard_fusion(proc: Procedure, before: Graph, after: Graph, target: st
     require(expected == actual, 'guard operands changed')
     require(entry.end == c.end and test.result == c.end.condition
             and after.blocks[1:] == before.blocks[5:], 'changed guard continuation')
-    return proof
+    return verified

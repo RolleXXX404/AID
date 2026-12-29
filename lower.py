@@ -4,7 +4,7 @@ from __future__ import annotations
 from abi import arguments, extension
 from flow import Store,Change,LoanRef
 from flow import Branch, Checked, Compute, Finish, Graph, Jump, Phi, ScalarPhi, Ref, Stage
-from flowcheck import verify_graph, call_budget, require
+from flowcheck import verify_graph, require
 from syntax import Procedure
 
 CMP = {'==': 'eq', '!=': 'ne', '<': 'ult', '>': 'ugt', '<=': 'ule', '>=': 'uge'}
@@ -216,18 +216,16 @@ def emit_with_proofs(procs: dict[str, Procedure], graphs: dict[str, Graph], targ
     require(type(procs) is dict and type(graphs) is dict and procs and procs.keys() == graphs.keys(),
             'expected a graph for each procedure and no other graphs')
     units = tuple((name, p, graphs[name]) for name, p in procs.items())
-    proofs = []
+    checked = []
     functions = {}
-    budgets = {}
     for name, p, graph in units:
         require(type(name) is str and type(p) is Procedure and name == getattr(p.name, 's', None),
                 'inconsistent procedure identity')
-        proof = verify_graph(p, graph, target, functions)
-        budgets[name] = call_budget(graph, budgets)
-        if proof is not None:
-            proofs.append(proof)
+        verified = verify_graph(p, graph, target, functions)
+        checked.append(verified)
         if p.internal:
-            functions[name] = p
+            functions[name] = verified
     decls = set()
-    body = [Emitter(p, decls, target).function(graph) for _, p, graph in units]
-    return '\n\n'.join(sorted(decls) + body) + '\n', tuple(proofs)
+    body = [Emitter(unit.procedure, decls, unit.target).function(unit.graph) for unit in checked]
+    proofs = tuple(unit.proof for unit in checked if unit.proof is not None)
+    return '\n\n'.join(sorted(decls) + body) + '\n', proofs
