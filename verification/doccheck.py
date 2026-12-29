@@ -14,7 +14,7 @@ from check import compile_source
 from diagnostics import diagnostic
 from flow import render
 from model import run
-from syntax import AidError
+from syntax import AidError,lex
 from verification.wasm import SCRIPT
 
 
@@ -26,6 +26,133 @@ def require(ok, msg):
 def snippets(name, language):
     source = (ROOT / 'docs' / name).read_text(encoding='utf-8')
     return re.findall(r'^```' + language + r'\n(.*?)^```', source, re.S | re.M)
+
+
+def examples(guide, *markers, language='aid'):
+    """Require a one-to-one match, independent of the order of the sections."""
+    blocks = snippets(guide, language)
+    chosen = []
+    for marker in markers:
+        hits = [i for i, body in enumerate(blocks) if marker in ' '.join(body.split())]
+        require(len(hits) == 1, f'{guide}: expected one block for {marker!r}, found {len(hits)}')
+        chosen.append(hits[0])
+    require(
+        len(chosen) == len(set(chosen)) == len(blocks), f'{guide}: ambiguous or untested {language} example'
+    )
+    return tuple(blocks[i] for i in chosen)
+
+
+def family_examples(brief, full, prefix):
+    root = ROOT / 'verification/families'
+    reference = compile_source((root / 'copy.aid').read_text('ascii'))
+    documented = compile_source(full)
+    require(
+        len(documented.procs['copy'].ensures) == 65 and reference.ir == documented.ir,
+        'copy: expected 64 checked words and the count',
+    )
+    head, rest = full.split('ensures', 1)
+    _, body = rest.rsplit('] {', 1)
+    short = compile_source(head + brief + ' {\n' + body)
+    require(short.ir == reference.ir, 'copy: summary changed code')
+    from postcheck import render_clause
+
+    def claims(mod):
+        fn = mod.procs['copy']
+        return [render_clause(x, fn) for x in fn.ensures]
+
+    require(
+        claims(short) == claims(documented)[:-1] == claims(reference)[:-1],
+        'copy: README or full contract changed a word',
+    )
+    before = list(range(64))
+    values = list(range(400, 460))
+    for mod in (short, documented, reference):
+        out = run(mod, 'copy', [before, values])
+        require(out['result'] == 60 and out['objects']['dst'] == before[:4] + values, 'wrong copy example')
+    source = (root / 'prefix.aid').read_text('ascii')
+
+    def tokens(text):
+        return ' '.join(t.s for t in lex(text) if t.s != '<eof>')
+
+    require(tokens(source).count(tokens(prefix)) == 1, 'history example does not match the tested rule')
+    sample = compile_source(source)
+    for words, status in [([0] * 4, 1), ([0, 0, 0, 12, 12], 0), ([12, 42], 2)]:
+        out = run(sample, 'sample', [dict(reads=words), 9])
+        require(out['result'] == status, 'unexpected history example result')
+    print('PASS all families: 64 buffer words, count, exhaustion, success and changed tag')
+
+
+def check_fragments():
+    """Make the surrounding inputs and effects explicit for fragment-only guides."""
+    (copy,) = examples('loops.md', 'proc copy(')
+    m = compile_source(copy)
+    row = run(m, 'copy', [[19] * 64, list(range(60))])
+    require(row['objects']['dst'] == [19] * 4 + list(range(60)), 'displaced store guide drift')
+    (size,) = examples('mosaic.md', 'proc payload_words(')
+    m = compile_source(size)
+    for args, expected in [([1, 39], 0), ([1, 40], 2), ([65536, 524320], 131072)]:
+        require(run(m, 'payload_words', args)['result'] == expected, 'derived byte bound drift')
+    (guards,) = examples('guards.md', 'guard n >=')
+    m = compile_source('proc f(n:u32)->u32 uses[]{' + guards + 'return n;}')
+    for n in (0, 1, 3, 4, 255, 256, 512):
+        require(run(m, 'f', [n])['result'] == (n if n in (1, 4, 256) else 0), 'capacity example drift')
+    (ark,) = examples('ark.md', 'reads(ready) == 4')
+    negative = (
+        'proc f(ready:signal<u32>)->u32 uses[acquire(ready)] ensures ['
+        + ark
+        + '] {'
+        + ('do limit 4 {let x=acquire(ready);} when x==0 exhausted return 2;return 0;}')
+    )
+    try:
+        compile_source(negative)
+    except AidError as ex:
+        require(
+            ex.code == 'E72' and ex.counterexample['observations']['ready'] == ['0'] * 4,
+            'invalid Ark example',
+        )
+    else:
+        raise ValueError('Ark negative reachability probe was accepted')
+    last, earlier = examples('scope.md', 'result != Readout.Busy', 'reads(meta) > reads(clock)')
+    scope = (
+        'error Readout:u32{Ready=0;Busy=1;}proc f(meta:signal<u64>,clock:signal<u64>)->Readout '
+        'uses[acquire(meta),acquire(clock)] ensures [' + last + ',' + earlier + '] {'
+        'do limit 2 {let m=acquire(meta);}when m==0 exhausted return Readout.Busy;'
+        'let x=acquire(clock);let confirm=acquire(meta);return Readout.Ready;}'
+    )
+    require(
+        run(compile_source(scope), 'f', [dict(reads=[0, 5, 0]), 42])['result'] == 0, 'scope prefix drift'
+    )
+    order, color = examples('vesper.md', 'Submit.BadPlane', 'bits(dst[7]')
+    submit = (
+        'record Request{id:u32;plane:u32;}error Submit:u32{BadPlane=1;Overflow=2;Wrong=3;}'
+        'proc f(src:loan Request,epoch:signal<u32>)->Submit uses[read(src),acquire(epoch)] ensures ['
+        + order
+        + '] {'
+        'let first=acquire(epoch);guard acquire(epoch)==src.id else return Submit.Wrong;'
+        'guard src.plane<4 else return Submit.BadPlane;return Submit.Overflow;}'
+    )
+    require(
+        run(compile_source(submit), 'f', [dict(id=4, plane=2), 4])['result'] == 2, 'Vesper priority drift'
+    )
+    pixel = (
+        'proc f(dst:edit view<u32,8>,src:loan view<u32,8>)->u32 uses[read(dst),write(dst),read(src)] '
+        'ensures [' + color + '] {let x=src[7];dst[7]=0xff000000 | bits(x,16,8) | (x & 0xff00) | '
+        '(bits(x,0,8) << 16);return 0;}'
+    )
+    result = run(compile_source(pixel), 'f', [[0] * 8, [0x123456] * 8])
+    require(result['objects']['dst'][7] == 0xFF563412, 'Vesper color drift')
+    from verification.research.matrix.law import specialize as math_law
+
+    (expr,) = examples('matrix-fusion.md', 'out[d:Dst]', language='aid-matrix')
+    law = math_law(
+        'matrix f<Src=3,Dst=3>(x:loan view<u32,Src>,w:loan view<u32,Src,Dst>,'
+        'bias:loan view<u32,Dst>,out:edit view<u32,Dst>)->u32 uses[read(x),read(w),read(bias),write(out)]{'
+        'guard max(x)<=255 && max(w)<=255 else return 1;guard max(bias)<=255 else return 2;'
+        'Math{' + expr + '}return 0;}'
+    )
+    args = dict(x=[10, 20, 30], w=[0, 0, 1, 1, 0, 0, 0, 1, 0], bias=[1, 2, 3], out=[42] * 3)
+    require(law.evaluate(args) == (0, {'out': [21, 32, 13]}), 'composed matrix formula drift')
+    print('PASS contextual examples: guards, loops, Mosaic, Ark, Scope, Vesper and matrix fusion')
 
 
 def check_guides():
@@ -48,7 +175,7 @@ def check_guides():
         root = ET.parse(ROOT / 'docs/brand' / name).getroot()
         require(root.tag == '{http://www.w3.org/2000/svg}svg' and 'viewBox' in root.attrib,
                 f'{name}: missing SVG viewBox')
-    sample, pick = snippets('../README.md', 'aid')
+    sample, pick, brief = examples('../README.md','proc accept_cqe(', 'proc pick_ready(', 'all i in 4..64')
     formula, = snippets('../README.md', 'aid-matrix')
     transform, = snippets('matrix.md', 'aid-matrix')
     fixture = ROOT / 'verification/research/matrix/cases/transform.aid'
@@ -87,7 +214,8 @@ def check_guides():
     else:
         raise ValueError('incomplete README confirmation accepted')
     print('PASS README examples: consume, retain, retry, exhaustion, E38, E91 and SVG assets')
-    clamp, = snippets('postconditions.md', 'aid')
+    clamp,copy,prefix_rule=examples('postconditions.md','proc clamp(','proc copy(','all i in 0..TRIES')
+    family_examples(brief,copy,prefix_rule)
     require(clamp == (ROOT / 'examples/contracts/bounds.aid').read_text(encoding='ascii'),
             'postcondition example drift')
     require(run(compile_source(clamp), 'clamp', [4097])['result']==4096,
@@ -109,18 +237,18 @@ def check_guides():
                 f'{name} guide release mismatch')
         require(out['variant'].endswith('.Ok'), f'{name} status mismatch')
     print('PASS protocol guides: clamp proof, forward, dispatch declarations, relay and fanout releases')
-    cell,successor,prefix=snippets('systems.md','aid')[:3]
+    cell,successor,prefix=examples('systems.md','struct Cell layout','fn successor(','proc prefix(')
     for example, fragment in [('layout',cell),('calls',successor)]:
         require(fragment in (ROOT / 'examples/systems'/f'{example}.aid').read_text(encoding='ascii'),
                 f'{example} guide drift')
     require(run(compile_source(prefix),'prefix',[[5,7,9,11],2])['result']==12,'prefix guide drift')
-    definitions,get,opcode,read=snippets('choices.md','aid')
+    definitions,get,opcode,read=examples('choices.md','const FIRST:', 'proc get(', 'proc opcode(', 'proc read_lane(')
     require(definitions in (ROOT/'examples/systems/values.aid').read_text(encoding='ascii'),'value guide drift')
     require(run(compile_source(get),'get',[[8,7,6,5],3])['result']==5,'smart cast guide drift')
     require(run(compile_source(opcode),'opcode',['Mode.Wait'])['result']==29,'when guide drift')
     require(run(compile_source(read),'read_lane',[2,19])['events']==[['acquire','s']],'speculative when read')
     print('PASS systems guides: layout, function, loop, casts and lazy when')
-    lib,app=snippets('modules.md','aid')
+    lib,app=examples('modules.md','module math {','use math::LIMIT;')
     for name,fragment in [('math',lib),('main',app)]:
         require(fragment==(ROOT/'examples/modules'/f'{name}.aid').read_text(encoding='ascii'),
                 f'{name} module guide drift')
@@ -134,7 +262,7 @@ def check_guides():
         require(trial['result']==int(n==2**64-1) and trial['objects']['c']==dict(key=9,count=min(n+1,2**64-1)),
                 'ownership example drift')
     print('PASS module and ownership guides: two files, borrow, drop, snapshots and overflow')
-    poll, sample = snippets('retry.md', 'aid')
+    poll,sample=examples('retry.md','proc try_offer(','proc sample(')
     require(sample == (ROOT / 'verification/sample.aid').read_text(encoding='ascii'), 'sample drift')
     observed = compile_source(sample)
     for history, expected in [([6], 7), ([20, 14, 9, 0], 1), ([7, 7, 7, 7], 7)]:
@@ -172,11 +300,12 @@ def check_guides():
             'snapshot order guide drift')
     require(run(compile_source(ordered), 'snapshot', [1, 42])['events'] ==
             [['acquire', 'epoch'], ['acquire', 'payload']], 'unexpected order in snapshot guide')
-    wire, pair = snippets('wire.md', 'aid')
+    wire,pair=examples('wire.md','wire MsgInfo ','wire Pair ')
     require(wire in (ROOT / 'examples/wire/msg_info.aid').read_text(encoding='utf-8'),
             'wire schema drift')
     require(run(compile_source(pair), 'endpoints', [0xdeadbeef])['result'] == 0xde0000ef,
             'wrong Pair example result')
+    check_fragments()
     route, = snippets('joins.md', 'aid')
     joined = compile_source(route)
     require(joined.ir.count('phi i64') == 1, 'expected a joined field')
