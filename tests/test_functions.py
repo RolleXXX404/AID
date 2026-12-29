@@ -48,6 +48,15 @@ def budget_cases():
 
 def call_cases():
     yield from budget_cases()
+    loans = (
+        'const ZERO:u32=0; enum K:u32{A=0;} struct R{x:u32;} '
+        'fn f(v:loan view<u32,2>,r:loan R,n:u32)->u32 uses[read(v),read(r)] requires '
+    )
+    for key in ('v', 'r'):
+        for expr in ('X==0', '0==X', 'X==ZERO', 'ZERO==X', 'X==K.A', 'K.A==X', '0==X && n==0'):
+            yield loans + '[' + expr.replace('X', key) + '] = 0;', 'E70'
+    yield loans + '[n<2 && r.x==0 && v[0]==ZERO] = v[n];', 'OK'
+    yield loans + '[n<=2 && r.x==0 && v[0]==ZERO] = v[n];', 'E24'
     yield CALLS, 'OK'
     yield BAD, 'E76'
     yield CALLS.replace('requires [x < LAST]', 'requires [x <= LAST]'), 'E16'
@@ -104,6 +113,18 @@ def call_cases():
 
 
 class CallTests(unittest.TestCase):
+    def test_bad_loan_requirement_does_not_abort_independent_diagnostics(self):
+        source = (
+            'fn f(v:loan view<u32,1>)->u32 uses[read(v)] requires [v==0]=0;\n'
+            'proc g(n:u32)->u32 uses[]{return n+1;}'
+        )
+        with patch('solver_bridge.solve') as solve:
+            with self.assertRaises(ModuleErrors) as failed:
+                compile_source(source, keep_going=True)
+            solve.assert_not_called()
+        errors = [(e.code, e.token.line, e.token.s) for e in failed.exception.errors]
+        self.assertEqual(errors, [('E70', 1, 'v'), ('E16', 2, '+')])
+
     def test_budget_is_checked_before_proof_and_recomputed_on_the_graph(self):
         source = CHAIN + 'proc g()->u32 uses[] ensures [result==0]{return f32();}'
         with patch('solver_bridge.solve') as solve:

@@ -257,6 +257,37 @@ def function_bounds(fn):
     return frame.bounds(ref)
 
 
+def refine_inputs(entry, inputs, requires):
+    """Only direct conjuncts about SSA words can constrain function entry.
+
+    The contract checker still checks every expression, including ill-typed
+    uses of a loan as a scalar. A resource never has a parameter Ref.
+    """
+    pending = list(reversed(requires))
+    condition = Ref('condition', 1)
+    while pending:
+        clause = pending.pop()
+        if clause.op == '&&':
+            pending.extend(reversed(clause.args))
+        elif clause.op == 'is':
+            arg, domain = clause.args
+            if arg.op == 'name' and arg.t.s in inputs:
+                test = Compute(clause.t, 'is', condition, (inputs[arg.t.s],), tested=domain)
+                refine(entry, test, True)
+        elif clause.op in COMPARISONS:
+            pair = []
+            for arg in clause.args:
+                if arg.op == 'name' and arg.t.s in inputs:
+                    pair.append(inputs[arg.t.s])
+                elif arg.op == 'lit':
+                    pair.append(Ref(arg.args[0], 64))
+                elif arg.op == 'const':
+                    (c,) = arg.args
+                    pair.append(Ref(c.value, c.width, c.domain))
+            if len(pair) == 2 and any(type(x.key) is int for x in pair):
+                refine(entry, Compute(clause.t, clause.op, condition, tuple(pair)), True)
+
+
 class Verifier:
     def __init__(self, proc: Procedure, target: str, functions=None):
         require(target in ('aarch64', 'riscv64', 'x86_64', 'wasm32'), 'unknown target')
@@ -277,13 +308,17 @@ class Verifier:
         self.joins = set()
         self.labels = {'entry'}
         names = set()
+        inputs = {}
         for i, (name, ty) in enumerate(proc.params):
             require(name.s not in names, 'duplicate parameter')
             require(not proc.internal or ty.kind == 'int' or ty.mode=='loan','invalid internal resource')
             names.add(name.s)
             if ty.kind == 'int':
                 key = f'p{i}'
-                entry.scalars[Ref(key, ty.width, ty.domain)] = full(ty.width)
+                ref = Ref(key, ty.width, ty.domain)
+                entry.scalars[ref] = full(ty.width)
+                if proc.requires:
+                    inputs[name.s] = ref
                 self.keys.add(key)
             else:
                 require(ty.kind in ('slot', 'receipt', 'view', 'signal'),
@@ -292,31 +327,8 @@ class Verifier:
                 self.resources[name.s] = ty
                 if ty.kind in ('slot', 'receipt'):
                     self.linear.append(name.s)
-        # A requirement can narrow a scalar only on the entry edge of a
-        # private function. All its callers must discharge the requirement.
-        inputs={t.s:Ref(f'p{i}',ty.width,ty.domain) for i,(t,ty) in enumerate(proc.params)}
-        pending = list(reversed(proc.requires))
-        while pending:
-            clause = pending.pop()
-            if clause.op=='&&':
-                pending.extend(reversed(clause.args))
-            elif clause.op=='is' and clause.args[0].op=='name' and clause.args[0].t.s in inputs:
-                arg,domain=clause.args
-                ref=inputs[arg.t.s]
-                if ref in entry.scalars:
-                    refine(entry,Compute(clause.t,'is',Ref('condition',1),(ref,),tested=domain),True)
-            elif clause.op in COMPARISONS:
-                pair=[]
-                for arg in clause.args:
-                    if arg.op=='name' and arg.t.s in inputs:
-                        pair.append(inputs[arg.t.s])
-                    elif arg.op=='lit':
-                        pair.append(Ref(arg.args[0],64))
-                    elif arg.op=='const':
-                        c,=arg.args
-                        pair.append(Ref(c.value,c.width,c.domain))
-                if len(pair)==2 and any(type(x.key) is int for x in pair):
-                    refine(entry,Compute(clause.t,clause.op,Ref('condition',1),tuple(pair)),True)
+        if proc.requires:
+            refine_inputs(entry, inputs, proc.requires)
         require(len(self.linear) <= 1 or proc.order is not None, 'missing resolution order')
         if proc.order is not None:
             order = [t.s for t in proc.order]

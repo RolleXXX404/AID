@@ -641,6 +641,17 @@ fn private_functions_and_non_recursive_calls() {
 }
 
 #[test]
+fn loan_names_are_not_scalar_requirements() {
+    let helper = |term: &str| {
+        format!("fn f(v:loan view<u32,1>,x:u32)->u32 uses[read(v)] requires [{term}] = v[0];")
+    };
+    for term in ["v==0", "0==v", "x==0 && v<1"] {
+        error(&helper(term), "E70");
+    }
+    compile(&helper("v[0]==x"), Target::Aarch64).unwrap();
+}
+
+#[test]
 fn call_limits_precede_proofs_and_survive_discarded_scopes() {
     let mut chain = String::from("fn f0()->u32=1;");
     for i in 1..=32 {
