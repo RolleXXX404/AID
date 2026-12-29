@@ -13,6 +13,10 @@ mod solver;
 #[cfg(feature = "research-prefix")]
 pub use post::prefix_experiment;
 
+#[cfg(feature = "research-matrix")]
+#[path = "../verification/research/matrix/spec.rs"]
+pub mod matrix_experiment;
+
 pub use diagnostic::{CallFailure, Counterexample, Diagnostic, InconclusiveProof, Note, explain};
 pub use llvm::LoopPolicy;
 use std::str::FromStr;

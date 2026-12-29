@@ -1,0 +1,14 @@
+matrix extrema<Row=3, Lane=4>(
+    data: loan view<u64, Row, Lane>,
+    smallest: edit view<u64, Row>,
+    largest: edit view<u64, Row>,
+    total: edit view<u64, Row>
+) -> u32 uses [read(data), write(smallest), write(largest), write(total)] {
+    guard max(data) <= 0x3fff_ffff_ffff_ffff else return 2;
+    Math {
+        smallest[r:Row] = min(i:Lane, data[r,i]);
+        largest[r:Row] = max(i:Lane, data[r,i]);
+        total[r:Row] = sum(i:Lane, data[r,i]);
+    }
+    return 0;
+}

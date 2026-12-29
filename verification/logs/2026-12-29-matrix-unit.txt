@@ -1,0 +1,35 @@
+    Checking aidc v0.1.0
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 2.69s
+   Compiling aidc v0.1.0
+    Finished `release` profile [optimized] target(s) in 19.78s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.11s
+     Running unittests rust/lib.rs (target/debug/build/aidc/7b0da9e8d3a96a6d/out/aidc-7b0da9e8d3a96a6d)
+
+running 3 tests
+test matrix_experiment::tests::bounded_dot_and_nominal_axes ... ok
+test matrix_experiment::tests::rectangular_transpose_and_multiple_results ... ok
+test matrix_experiment::tests::no_partial_results_or_implicit_widening ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 12 filtered out; finished in 0.01s
+
+test_exact_status_and_before_first_write (verification.research.matrix.test_matrix.SpecificationTests.test_exact_status_and_before_first_write) ... ok
+test_extrema_transpose_and_failure_priority (verification.research.matrix.test_matrix.SpecificationTests.test_extrema_transpose_and_failure_priority) ... ok
+test_independent_serialization_and_row_major_addressing (verification.research.matrix.test_matrix.SpecificationTests.test_independent_serialization_and_row_major_addressing) ... ok
+test_refusals_match_before_any_solver_call (verification.research.matrix.test_matrix.SpecificationTests.test_refusals_match_before_any_solver_call) ... ok
+test_shape_and_exclusive_output (verification.research.matrix.test_matrix.SpecificationTests.test_shape_and_exclusive_output) ... ok
+test_cli_and_syntax_isolation (verification.research.matrix.test_matrix.ValidationTests.test_cli_and_syntax_isolation) ... ok
+test_flags_cannot_hide_behind_bitvector_equality (verification.research.matrix.test_matrix.ValidationTests.test_flags_cannot_hide_behind_bitvector_equality) ... ok
+test_full_length_reductions_and_one_changed_lane (verification.research.matrix.test_matrix.ValidationTests.test_full_length_reductions_and_one_changed_lane) ... ok
+test_no_object_on_base_unknown_or_strict_candidate_rejection (verification.research.matrix.test_matrix.ValidationTests.test_no_object_on_base_unknown_or_strict_candidate_rejection) ... ok
+test_ordinary_checked_extents_still_allow_transposition (verification.research.matrix.test_matrix.ValidationTests.test_ordinary_checked_extents_still_allow_transposition) ... ok
+test_packaging_reproducibility_and_artifact_gate (verification.research.matrix.test_matrix.ValidationTests.test_packaging_reproducibility_and_artifact_gate) ... ok
+test_real_solver_adapter_unknown_is_a_refusal (verification.research.matrix.test_matrix.ValidationTests.test_real_solver_adapter_unknown_is_a_refusal) ... ok
+test_stores_and_errors_are_path_sensitive (verification.research.matrix.test_matrix.ValidationTests.test_stores_and_errors_are_path_sensitive) ... ok
+test_unknown_ir_and_invalid_uses_are_refused (verification.research.matrix.test_matrix.ValidationTests.test_unknown_ir_and_invalid_uses_are_refused) ... ok
+
+----------------------------------------------------------------------
+Ran 14 tests in 16.367s
+
+OK
+{"result": 0, "stores": 3, "outputs": {"y": [20, 30, 10]}}
+exit 0

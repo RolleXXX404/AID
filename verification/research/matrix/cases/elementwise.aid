@@ -1,0 +1,12 @@
+matrix elementwise<Lane=8>(
+    a: loan view<u32, Lane>,
+    b: loan view<u32, Lane>,
+    dst: edit view<u32, Lane>
+) -> u32 uses [read(a), read(b), write(dst)] {
+    guard max(a) <= 255 else return 1;
+    guard min(b) >= 1 && max(b) <= 255 else return 2;
+    Math {
+        dst[i:Lane] = (a[i] + 1) * (b[i] - 1);
+    }
+    return 0;
+}

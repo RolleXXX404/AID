@@ -1,0 +1,13 @@
+matrix transform<Src=3, Dst=3>(
+    x: loan view<u32, Src>,
+    w: loan view<u32, Src, Dst>,
+    y: edit view<u32, Dst>
+) -> u32 uses [read(x), read(w), write(y)] {
+    guard max(x) <= 255 && max(w) <= 255
+        else return 1;
+
+    Math {
+        y[d:Dst] = sum(s:Src, x[s] * w[s,d]);
+    }
+    return 0;
+}

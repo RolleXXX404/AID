@@ -94,6 +94,22 @@ python3 -B -m verification.vector.kernels --ark ../AID-Ark-1.0 --vesper ../Vespe
 
 Для диспетчера [проверка линковки](../verification/vector/linked.py) сравнивает инструкции таймируемых функций с объектами. Разрешены только известные формы ссылок на таблицу констант. Проверяются изменённые биты смещения, целевой адрес и содержимое. В файлах `O*-aid_default-*.csv` колонки `rust_*` и значение `first=rust` обозначают вторую реализацию AID, собранную без SIMD. Имена колонок сохраняют формат общего драйвера.
 
+## Эксперимент matrix
+
+[Драйвер матричных вычислений](matrix.md) использует два анализатора. Для эксперимента соберите также пример Rust `matrix-spec`. Обычная сборка языка не требует этого примера и не принимает новую грамматику.
+
+```bash
+cargo build --offline --locked --release --features research-matrix --bin aidc-rs --example matrix-spec
+cargo test --offline --locked --features research-matrix --lib matrix_experiment
+python3 -B -m unittest -v verification.research.matrix.test_matrix
+python3 -B -m verification.research.matrix.parity
+p=verification/research/matrix/cases
+python3 -B -m verification.research.matrix run "$p/transform.aid" --input "$p/transform.json"
+python3 -B -m verification.research.matrix prove "$p/matmul.aid" --simd neon -O3 --strict
+```
+
+`parity` перебирает индексные переменные двух матриц при трёх осях одинаковой длины. Вариант на обычном AID проверяется как с условиями статуса, так и с точным результатом. Контрпримеры `E72` возвращаются в интерпретатор. Тесты повреждают копии IR и моделируют отказ решателя. При отказе обязательной проверки каталог с программой появиться не должен.
+
 ## Проверки протокольного языка
 
 Переносимая проверка включает объявления, типы, диагностику и [перебор линейных программ](../verification/protocol.py). Примеры с `ensures` проверяются в полном режиме с Z3. Запуск компилятора на такой программе без решателя приводит к E74.

@@ -1,0 +1,11 @@
+matrix matmul<Row=4, Inner=4, Col=4>(
+    a: loan view<u32, Row, Inner>,
+    b: loan view<u32, Inner, Col>,
+    product: edit view<u32, Row, Col>
+) -> u32 uses [read(a), read(b), write(product)] {
+    guard max(a) <= 255 && max(b) <= 255 else return 1;
+    Math {
+        product[i:Row, j:Col] = sum(k:Inner, a[i,k] * b[k,j]);
+    }
+    return 0;
+}

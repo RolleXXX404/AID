@@ -1,0 +1,7 @@
+ordinary status [20, 30, 10] PASS
+ordinary status [30, 10, 20] PASS
+ordinary exact [20, 30, 10] PASS
+ordinary exact transposed E72, two witnesses replayed
+PASS negative 50 {'E01': 1, 'M01': 7, 'M02': 6, 'M03': 3, 'M04': 4, 'M05': 10, 'M06': 4, 'M07': 6, 'M08': 4, 'M09': 5}
+PASS axes 810 {'M04': 800, 'OK': 10}
+exit 0

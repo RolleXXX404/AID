@@ -49,6 +49,18 @@ def check_guides():
         require(root.tag == '{http://www.w3.org/2000/svg}svg' and 'viewBox' in root.attrib,
                 f'{name}: missing SVG viewBox')
     sample, pick = snippets('../README.md', 'aid')
+    formula, = snippets('../README.md', 'aid-matrix')
+    transform, = snippets('matrix.md', 'aid-matrix')
+    fixture = ROOT / 'verification/research/matrix/cases/transform.aid'
+    require(fixture.read_text(encoding='ascii') == transform, 'matrix example drift')
+    require(' '.join(formula.split()) in ' '.join(transform.split()), 'matrix README formula drift')
+    try:
+        compile_source(transform)
+    except AidError:
+        pass
+    else:
+        raise ValueError('matrix syntax escaped the opt-in driver')
+    print('PASS matrix guide: same formula and fixture, isolated from the default grammar')
     picker = compile_source(pick)
     for words, value in [([9, 8, 2], 12), ([4, 5, 6, 7], 0)]:
         chosen = run(picker, 'pick_ready', [[10, 11, 12, 13], {'reads': words}])

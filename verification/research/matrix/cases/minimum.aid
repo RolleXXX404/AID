@@ -1,0 +1,10 @@
+matrix minimum<Lane=16>(
+    a: loan view<u32, Lane>,
+    b: loan view<u32, Lane>,
+    dst: edit view<u32, Lane>
+) -> u32 uses [read(a), read(b), write(dst)] {
+    Math {
+        dst[i:Lane] = min(a[i], b[i]);
+    }
+    return 0;
+}

@@ -1,0 +1,9 @@
+matrix transpose<Row=2, Col=3>(
+    src: loan view<u64, Row, Col>,
+    dst: edit view<u64, Col, Row>
+) -> u32 uses [read(src), write(dst)] {
+    Math {
+        dst[j:Col, i:Row] = src[i,j];
+    }
+    return 0;
+}

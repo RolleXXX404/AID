@@ -8,6 +8,7 @@ description = "Independent AID Language front end for Core 0.1 and wire layouts"
 
 [features]
 research-prefix = []
+research-matrix = []
 
 [lib]
 path = "rust/lib.rs"
@@ -24,6 +25,11 @@ path = "rust/corpus.rs"
 name = "prefix-proof"
 path = "verification/research/prefix_cli.rs"
 required-features = ["research-prefix"]
+
+[[example]]
+name = "matrix-spec"
+path = "verification/research/matrix/cli.rs"
+required-features = ["research-matrix"]
 
 [lints.rust]
 unsafe_code = "forbid"
