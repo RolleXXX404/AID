@@ -1,0 +1,15 @@
+72 functions, 128 inputs each, Rust=True, host=aarch64, source=69d5184bf8ea5e446db88f5fbb247aa38116406b20b48329aab633d32ef5435d
+PASS interpreter 9216 results, driver=09e61ffbc5de6af33e770842fb25e9f43b7fdd1616687ba800a7a0912a4c83b3
+PASS neon O2 executions=2 matched_folds=67
+PASS neon O3 executions=2 matched_folds=67
+PASS rvv O2 executions=3 matched_folds=67
+PASS rvv O3 executions=3 matched_folds=67
+PASS sse2 O2 executions=1 matched_folds=67
+PASS sse2 O3 executions=1 matched_folds=67
+PASS avx2 O2 executions=1 matched_folds=67
+PASS avx2 O3 executions=1 matched_folds=67
+PASS simd128 O2 executions=1 matched_folds=67
+PASS simd128 O3 executions=1 matched_folds=67
+PASS aarch64 Rust caller, 8 PIC libraries O0-O3, 512 inputs x 5 functions each
+PASS 147456 machine results match interpreter
+exit 0
