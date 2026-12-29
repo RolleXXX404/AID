@@ -1,0 +1,33 @@
+PASS IR and proofs aarch64/raster expand=844 auto=844 keep=364 2=556 4=844 8=664 16=844
+PASS IR and proofs aarch64/packet expand=700 auto=404 keep=372 2=404 4=508 8=612 16=700
+PASS IR and proofs aarch64/stream expand=412 auto=412 keep=412 2=412 4=412 8=412 16=412
+PASS IR and proofs aarch64/lease expand=184 auto=184 keep=168 2=188 4=184 8=184 16=184
+PASS IR and proofs x86_64/raster expand=2511 auto=2511 keep=1006 2=1780 4=3755 8=1487 16=2511
+PASS IR and proofs x86_64/packet expand=631 auto=431 keep=402 2=431 4=508 8=597 16=631
+PASS IR and proofs x86_64/stream expand=351 auto=351 keep=351 2=351 4=351 8=351 16=351
+PASS IR and proofs x86_64/lease expand=178 auto=178 keep=176 2=189 4=178 8=178 16=178
+PASS IR and proofs riscv64/raster expand=692 auto=692 keep=1060 2=844 4=1396 8=616 16=692
+PASS IR and proofs riscv64/packet expand=688 auto=440 keep=396 2=440 4=548 8=660 16=688
+PASS IR and proofs riscv64/stream expand=404 auto=404 keep=404 2=404 4=404 8=404 16=404
+PASS IR and proofs riscv64/lease expand=196 auto=196 keep=172 2=188 4=196 8=196 16=196
+PASS IR and proofs x86_64-avx2/raster expand=682 auto=682 keep=503 2=840 4=1522 8=602 16=682
+PASS IR and proofs x86_64-scalar/raster expand=4052 auto=4052 keep=417 2=683 4=1216 8=2321 16=4052
+PASS IR and proofs wasm32/raster
+PASS IR and proofs wasm32/packet
+PASS IR and proofs wasm32/stream
+PASS IR and proofs wasm32-base/raster
+PASS 18 original binaries byte-for-byte, 126 current objects, binding and proof parity
+PASS expand: aarch64, Node, 320 pairs, 512 changes, 54-tile control, DOM, recovery, CLI
+PASS auto: aarch64, Node, 320 pairs, 512 changes, 54-tile control, DOM, recovery, CLI
+PASS keep: aarch64, Node, 320 pairs, 512 changes, 54-tile control, DOM, recovery, CLI
+PASS 2: aarch64, Node, 320 pairs, 512 changes, 54-tile control, DOM, recovery, CLI
+PASS 4: aarch64, Node, 320 pairs, 512 changes, 54-tile control, DOM, recovery, CLI
+PASS 8: aarch64, Node, 320 pairs, 512 changes, 54-tile control, DOM, recovery, CLI
+PASS 16: aarch64, Node, 320 pairs, 512 changes, 54-tile control, DOM, recovery, CLI
+PASS QEMU user-mode aarch64: 7 policies, 1 CPU profiles
+PASS QEMU user-mode x86_64: 7 policies, 1 CPU profiles
+PASS QEMU user-mode x86_64-scalar: 7 policies, 1 CPU profiles
+PASS QEMU user-mode x86_64-avx2: 7 policies, 1 CPU profiles
+PASS QEMU user-mode riscv64: 7 policies, 3 CPU profiles
+PASS 7 native and 7 Web runs, UBSan=True, ASan+UBSan=True, QEMU=49
+exit 0

@@ -1,0 +1,6 @@
+direct us/frame expand=166.233 keep=178.105 4=222.511
+reverse us/frame expand=165.935 keep=177.778 4=221.877
+direct us/frame expand=166.547 2=187.136 8=168.695
+reverse us/frame expand=166.047 2=185.824 8=168.233
+PASS 4 sessions, 360 batches x 48 frames, over16 + fork16, equal buffers
+exit 0

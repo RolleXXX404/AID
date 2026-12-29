@@ -212,6 +212,14 @@ taskset -c "$CPU" python3 -B -m verification.lumen.masks ../AID-Lumen-1.0 \
 python3 -B -m verification.lumen.display ../AID-Lumen-1.0 --aid-core ../aid-core-current
 ```
 
+[Стенд потребителя](../verification/lumen/checks.py) запускает C‑программу и JS из закреплённой поставки только в новом временном каталоге. В нём нет готовых объектов или HTML из поставки. Анализ использует исходники AID, компиляторы хоста, Node, Clang и LLD, `nm`, а с `--cross` ещё QEMU для Linux user-mode. Ключ `--ubsan` включает отдельный прогон через GCC. Для дополнительного прогона с ASan и UBSan передайте `--asan-cc /путь/к/clang` с подходящей для хоста библиотекой. Сборка с ASan проверяет наличие символов обеих библиотек в исполняемом файле. Для измерения скорости нужен GNU `objcopy` и отдельный запуск без конкурирующей нагрузки.
+
+```bash
+python3 -B -m verification.lumen.contracts ../AID-Lumen-1.0
+python3 -B -m verification.lumen.checks ../AID-Lumen-1.0 --cross --ubsan --json "$work/all.json"
+python3 -B -m verification.lumen.bench ../AID-Lumen-1.0 --cpu "$CPU" --json "$work/frame.json"
+```
+
 ## Ограниченные свойства истории
 
 У [исследовательского прототипа](bounded-all.md) свой запуск. Нужны Z3 и его библиотека. Для контрольных сравнений используйте один и тот же CPU и записывайте параллельную нагрузку. Новый синтаксис в обычных фронтендах не включается.
