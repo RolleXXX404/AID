@@ -1,0 +1,126 @@
+Linux aarch64 Python 3.13.5 Node v22.24.0
+AID 6d346dce055b882ea89d93f742aa8ae4fa30b53b and AID Core 23f58dc, local archives
+AID Ark SHA256SUMS 5a06e07e3ebcacaa7c7977ff827559a2f8d18190ffca26fa77fc207cefbc0664
+$ make check core contracts
+make recompile
+make[1]: Entering directory 'AID-Ark'
+python3 -B tools/build.py
+x86_64 weave O3 3368 bytes, 76 conditions
+x86_64 image O3 3064 bytes, 34 conditions
+x86_64 machine O3 1200 bytes, 30 conditions
+x86_64 relay O3 664 bytes, 16 conditions
+aarch64 weave O3 3288 bytes, 76 conditions
+aarch64 image O3 2864 bytes, 34 conditions
+aarch64 machine O3 1376 bytes, 30 conditions
+aarch64 relay O3 696 bytes, 16 conditions
+riscv64 weave O3 3232 bytes, 76 conditions
+riscv64 image O3 3712 bytes, 34 conditions
+riscv64 machine O3 1504 bytes, 30 conditions
+riscv64 relay O3 856 bytes, 16 conditions
+wasm32 weave O3 3544 bytes, 76 conditions
+wasm32 image O3 3565 bytes, 34 conditions
+wasm32 machine O0 2520 bytes, 30 conditions
+make[1]: Leaving directory 'AID-Ark'
+make test
+make[1]: Entering directory 'AID-Ark'
+python3 -B tests/oracle.py
+oracle: 32 bank vectors from 0 to 2048 bytes, both banks, u64 boundaries
+cc -std=c11 -O2 -Wall -Wextra -Werror -Iartifacts/aarch64 tests/native.c artifacts/aarch64/*.o -o build/native
+build/native <build/oracle.bin
+PASS 32 oracle banks, 65536 recipe decisions, 2048 header word flips
+PASS 14 failing positions, foreign/stale/unissued replies, geometry, RO, no FLUSH, overflow
+PASS 967680 complete reply orders (8! x 4!), duplicate after each step, exact request bytes
+PASS native SPSC relay: timeout, foreign, status error, commit and tail wrap
+node tests/lab.js
+PASS Wasm equals Python oracle, 32 byte-exact banks, 2048 GF(2) decisions
+PASS 4096 latest-bank damage masks. Recovered / total by number of bad sectors
+0=1/1 1=12/12 2=66/66 3=220/220 4=480/495 5=672/792 6=560/924 7=224/792 8=0/495 9=0/220 10=0/66 11=0/12 12=0/1
+PASS 2325/2325 damage sets of size 0..3 across both banks
+PASS all 49152 single-bit flips in generation 42
+PASS before FLUSH 1 states 65536 old 65536 new 0
+PASS before FLUSH 2 states 256 old 81 new 175
+PASS 12312 single-sector prefix/suffix cases on the two barriers
+PASS 48 cuts, 14 I/O failures. EXPECTED LOSS: early ACK after 13 replies, drop cache, recovered 41 not 42
+PASS split roots, ambiguous clocks, wrap, rollback lock, wrong size, empty disk and 1024 alternating commits
+node tests/ui.js
+До трёх повреждений — 299 / 299. Все 4 096 масок — 2235 восстановлений, 1861 отказов.
+PASS inline HTML scripts + embedded Wasm, six presets, slider, custom damage, exhaust, import, binary export, repair, oversize
+python3 -B tests/cli.py
+PASS CLI: inspect, byte-exact get, exact repair, create, put, refuse overwrite and invalid sizes
+make[1]: Leaving directory 'AID-Ark'
+make smt
+make[1]: Entering directory 'AID-Ark'
+python3 -B tools/recheck.py
+recipe 11 answers 0 entry SAT 11 UNSAT
+stripe 65 answers 0 entry SAT 65 UNSAT
+catalogue 13 answers 0 entry SAT 13 UNSAT
+inspect 4 answers 0 entry SAT 4 UNSAT
+winner 6 answers 0 entry SAT 6 UNSAT
+successor 2 answers 0 entry SAT 2 UNSAT
+healthy 9 answers 0 entry SAT 9 UNSAT
+start_tx 5 answers 0 entry SAT 5 UNSAT
+group 5 answers 0 entry SAT 5 UNSAT
+issue 10 answers 0 entry SAT 10 UNSAT
+complete 10 answers 0 entry SAT 10 UNSAT
+deliver 16 answers 0 entry SAT 16 UNSAT
+PASS 156 obligations, matching target proof records
+make[1]: Leaving directory 'AID-Ark'
+make model
+make[1]: Entering directory 'AID-Ark'
+python3 -B tests/evidence.py
+PASS 1875 relay histories: commit, invalid, exhausted, foreign = [156, 1250, 1, 468]
+weave if (live & 1) == 1 { return 1; -> E72
+weave a[i] ^ b[i] ^ c[i] -> E72
+image store h[7] = sums[3] -> E72
+image if a > b -> E72
+image guard gen < MAX -> E16
+machine s.bank = active ^ 1 -> E72
+machine guard (Info.flags(info) & 2) != 0 -> E72
+machine store q[2] = 1 -> E72
+machine if phase == 4 { return Reply.Durable; -> E72
+machine guard (bit & s.sent) != 0 -> E72
+relay stage dst.a = reply.a; -> E38
+relay stage dst.b = reply.b; -> E32
+relay stage dst.gen = gen; -> E72
+relay stage dst.a = reply.a; -> E94
+relay publish dst, consume reply -> E61
+relay when grant == 0 -> E72
+relay when grant == 0 -> E72
+relay when grant == 0 -> E72
+weave if (live & 1) == 1 { return 1; -> E72
+relay guard grant == tag -> E72
+PASS 20 expected rejections
+make[1]: Leaving directory 'AID-Ark'
+python3 -B tests/oracle.py
+oracle: 32 bank vectors from 0 to 2048 bytes, both banks, u64 boundaries
+node tests/lab.js
+PASS Wasm equals Python oracle, 32 byte-exact banks, 2048 GF(2) decisions
+PASS 4096 latest-bank damage masks. Recovered / total by number of bad sectors
+0=1/1 1=12/12 2=66/66 3=220/220 4=480/495 5=672/792 6=560/924 7=224/792 8=0/495 9=0/220 10=0/66 11=0/12 12=0/1
+PASS 2325/2325 damage sets of size 0..3 across both banks
+PASS all 49152 single-bit flips in generation 42
+PASS before FLUSH 1 states 65536 old 65536 new 0
+PASS before FLUSH 2 states 256 old 81 new 175
+PASS 12312 single-sector prefix/suffix cases on the two barriers
+PASS 48 cuts, 14 I/O failures. EXPECTED LOSS: early ACK after 13 replies, drop cache, recovered 41 not 42
+PASS split roots, ambiguous clocks, wrap, rollback lock, wrong size, empty disk and 1024 alternating commits
+node tests/ui.js
+До трёх повреждений — 299 / 299. Все 4 096 масок — 2235 восстановлений, 1861 отказов.
+PASS inline HTML scripts + embedded Wasm, six presets, slider, custom damage, exhaust, import, binary export, repair, oversize
+python3 -B tests/cli.py
+PASS CLI: inspect, byte-exact get, exact repair, create, put, refuse overwrite and invalid sizes
+python3 -B tests/core.py
+Core 23f58dc7bab433789ab8364e723eaa1bc5b9d025 4 pinned files verified
+PASS 14 Wasm requests + 14 synthetic reply buffers vs offsets extracted from blk::to_bytes
+PASS pinned source markers for held FLUSH, feature and partition translation. No Core execution.
+python3 -B experiments/compare_contracts.py
+PASS x86_64 weave replayed with 75 clauses: identical to final object 196469eed866c684cfb08a7d3257a0db8588a1584d962628483b696fd1e28d5a
+PASS x86_64 relay replayed with 12 clauses: identical to final object 3887055bc46c44fc6c4a124cb96d5cb17877f19c9ec3d9ed28656dc92797dc7e
+PASS aarch64 weave replayed with 75 clauses: identical to final object c1ed50e26527c4bece1e58abdf9f9a76ab6ba50d6309010d8d6952172fe776a4
+PASS aarch64 relay replayed with 12 clauses: identical to final object 9d60ace2bcba05515a3072dc5ff2002793314be8565c76ec7cd90e2b85a4e7dd
+PASS riscv64 weave replayed with 75 clauses: identical to final object c8823639140632a3f6901544af8d2cc9964169663c62752e78bdb99aaf281293
+PASS riscv64 relay replayed with 12 clauses: identical to final object 8de21ad71f726d506ee9cd58d862272755c2283ff2a7cc5e15b326ad8c7f7624
+PASS wasm32 weave replayed with 75 clauses: identical to final object 1afe1a5046c52bd1c396ad30c9964a70358553917b1bbd73892d363f216e3605
+PASS 67 artifacts identical, including all proof files; identical HTML
+PASS all five original vectors identical
+exit 0

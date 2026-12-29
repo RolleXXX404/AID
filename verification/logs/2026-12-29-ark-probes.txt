@@ -1,0 +1,15 @@
+Linux aarch64 AID 5dfb601daddb92413f2d2a9ce5b4abab0f9eb448, Python Python 3.13.5, Z3 Z3 version 4.13.3 - 64 bit
+$ python3 -B verification/aid_ark.py AID-Ark-1.0 --outcomes ark-outcomes.json
+PASS weave: 76 queries, independent encoders and replay
+PASS image: 34 queries, independent encoders and replay
+PASS host file: 14 matching requests and replies, 24 sectors, two failed barriers, 12 lost write replies and intact sentinels
+PASS machine: 30 queries, independent encoders and replay
+PASS deliver: 1875 interpreter traces, counts [156, 1250, 1, 468]
+PASS relay: 16 queries, independent encoders and replay
+PASS debug: 24 cases, 4 identical IR, 20 identical codes and positions (6 error codes)
+PASS release: 24 cases, 4 identical IR, 20 identical codes and positions (6 error codes)
+PASS original codes 0..3 at counts [[1, 2, 3, 4], [0], [4], [1, 2, 3, 4]], two inputs [2, 0]
+PASS never codes 0..3 at counts [[1], [0], [], [1]], two inputs [3, 3]
+PASS always codes 0..3 at counts [[], [0], [4], []], two inputs [2, 2]
+PASS inverted codes 0..3 at counts [[], [0], [4], [1, 2, 3, 4]], two inputs [3, 3]
+exit 0

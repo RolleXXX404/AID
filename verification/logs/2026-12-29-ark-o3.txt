@@ -1,0 +1,59 @@
+Linux aarch64, Node v22.24.0, AID 5dfb601daddb92413f2d2a9ce5b4abab0f9eb448
+Debian LLD 19.1.7
+$ python3 -B aidc.py obj aid/machine.aid --target wasm32 -O3 -o machine.wo
+object sections [(1, 24), (2, 24), (3, 4), (12, 1), (10, 765), (11, 67)]
+Expected rejection by the code-only packer
+    Addr      Off     Size Out     In      Symbol
+       -        8       1a TYPE
+       -       22       1a IMPORT
+       -       3c        6 FUNCTION
+       -       42        a GLOBAL
+       0        0        0         __stack_pointer
+       -       4c       21 EXPORT
+       -       6d      300 CODE
+       -       6e       a5         machine.wo:(start_tx)
+       -       6e       a5                 start_tx
+       -      113      129         machine.wo:(issue)
+       -      113      129                 issue
+       -      23c      12e         machine.wo:(complete)
+       -      23c      12e                 complete
+       -      36d       42 DATA
+    8000      36e       38 .rodata
+    8000      375       20         machine.wo:(.rodata..Lswitch.table.complete)
+    8000      375       20                 .Lswitch.table.complete
+    8020      395       18         machine.wo:(.rodata..Lswitch.table.complete.1)
+    8020      395       18                 .Lswitch.table.complete.1
+       -      3af       54 CUSTOM(name)
+       -      403       4b CUSTOM(target_features)
+1234 machine.wo
+1102 artifacts/wasm32/machine.wasm
+2336 total
+d6e8a3a78bab60781d7842a21fd70b92c34116a754fd096edcc61b9dc538c874  machine.wo
+13d067ccb001e3855310c2f1d3cdffee2d3ba07107fd46caf86f6eab2335a19d  artifacts/wasm32/machine.wasm
+PASS imported memory, one page, lower half untouched by data initialization
+$ make html web core
+python3 -B tools/build.py html
+python3 -B tests/oracle.py
+oracle: 32 bank vectors from 0 to 2048 bytes, both banks, u64 boundaries
+node tests/lab.js
+PASS Wasm equals Python oracle, 32 byte-exact banks, 2048 GF(2) decisions
+PASS 4096 latest-bank damage masks. Recovered / total by number of bad sectors
+0=1/1 1=12/12 2=66/66 3=220/220 4=480/495 5=672/792 6=560/924 7=224/792 8=0/495 9=0/220 10=0/66 11=0/12 12=0/1
+PASS 2325/2325 damage sets of size 0..3 across both banks
+PASS all 49152 single-bit flips in generation 42
+PASS before FLUSH 1 states 65536 old 65536 new 0
+PASS before FLUSH 2 states 256 old 81 new 175
+PASS 12312 single-sector prefix/suffix cases on the two barriers
+PASS 48 cuts, 14 I/O failures. EXPECTED LOSS: early ACK after 13 replies, drop cache, recovered 41 not 42
+PASS split roots, ambiguous clocks, wrap, rollback lock, wrong size, empty disk and 1024 alternating commits
+node tests/ui.js
+До трёх повреждений — 299 / 299. Все 4 096 масок — 2235 восстановлений, 1861 отказов.
+PASS inline HTML scripts + embedded Wasm, six presets, slider, custom damage, exhaust, import, binary export, repair, oversize
+python3 -B tests/cli.py
+PASS CLI: inspect, byte-exact get, exact repair, create, put, refuse overwrite and invalid sizes
+python3 -B tests/core.py
+Core 23f58dc7bab433789ab8364e723eaa1bc5b9d025 4 pinned files verified
+PASS 14 Wasm requests + 14 synthetic reply buffers vs offsets extracted from blk::to_bytes
+PASS pinned source markers for held FLUSH, feature and partition translation. No Core execution.
+PASS five regenerated artifacts identical with O3 machine
+exit 0

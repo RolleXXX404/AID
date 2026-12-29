@@ -1,0 +1,4 @@
+PASS UNKNOWN on bounds leaves deliver reachability unclassified
+PASS CLI timeout is UNKNOWN
+PASS two missing confirmations: known counts kept, no fabricated minimum, maximum, or shortest trace
+exit 0

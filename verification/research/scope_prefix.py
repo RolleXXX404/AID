@@ -16,16 +16,14 @@ from objectinfo import require
 from test_history import without_contracts
 from verification.aid_scope import (
     ACCEPTED_TAG,
-    TARGET,
     early_exit,
     load_cases,
-    prove,
-    reject,
     reversed_reads,
     sample_args,
 )
 from verification.frontend import OUT
 from verification.proof import z3_api
+from verification.proof_cases import TARGET, prove, reject
 from verification.rust_frontend import Corpus
 
 LIMITS = 1, 4, 16, 32

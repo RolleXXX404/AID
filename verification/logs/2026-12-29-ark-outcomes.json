@@ -1,0 +1,3110 @@
+{
+  "manifest": "5a06e07e3ebcacaa7c7977ff827559a2f8d18190ffca26fa77fc207cefbc0664",
+  "target": "x86_64",
+  "procedure": "deliver",
+  "results": {
+    "original": {
+      "status": "complete",
+      "rows": [
+        {
+          "result": 0,
+          "counts": [
+            1,
+            2,
+            3,
+            4
+          ],
+          "unknown": [],
+          "status": "reachable",
+          "minimum": 1,
+          "maximum": 4,
+          "shortest": {
+            "python": {
+              "args": [
+                {
+                  "row": {
+                    "status_tag": 4294967293,
+                    "a": 0,
+                    "b": 0
+                  },
+                  "head": 4294967295,
+                  "next": 0
+                },
+                {
+                  "row": {
+                    "gen": 0,
+                    "tag": 0,
+                    "a": 0,
+                    "b": 0
+                  },
+                  "tail": 4294967295,
+                  "next": 0
+                },
+                {
+                  "reads": [
+                    4294967293
+                  ]
+                },
+                268435455,
+                18446744073709551615
+              ],
+              "trace": {
+                "result": 0,
+                "slots": {
+                  "dst": {
+                    "row": {
+                      "gen": 18446744073709551615,
+                      "tag": 4294967293,
+                      "a": 0,
+                      "b": 0
+                    },
+                    "tail": 0,
+                    "next": 0
+                  }
+                },
+                "events": [
+                  [
+                    "move",
+                    "src",
+                    "reply"
+                  ],
+                  [
+                    "read",
+                    "src",
+                    "status_tag"
+                  ],
+                  [
+                    "acquire",
+                    "ready"
+                  ],
+                  [
+                    "read",
+                    "src",
+                    "a"
+                  ],
+                  [
+                    "read",
+                    "src",
+                    "b"
+                  ],
+                  [
+                    "write",
+                    "dst",
+                    "gen"
+                  ],
+                  [
+                    "write",
+                    "dst",
+                    "tag"
+                  ],
+                  [
+                    "write",
+                    "dst",
+                    "a"
+                  ],
+                  [
+                    "write",
+                    "dst",
+                    "b"
+                  ],
+                  [
+                    "release",
+                    "dst",
+                    0
+                  ],
+                  [
+                    "release",
+                    "src",
+                    0
+                  ]
+                ],
+                "receipts": {
+                  "src": {
+                    "row": {
+                      "status_tag": 4294967293,
+                      "a": 0,
+                      "b": 0
+                    },
+                    "head": 0,
+                    "next": 0
+                  }
+                },
+                "actions": [
+                  {
+                    "action": "publish",
+                    "resource": "dst"
+                  },
+                  {
+                    "action": "consume",
+                    "resource": "src"
+                  }
+                ],
+                "cursors": {
+                  "dst": {
+                    "cursor": "tail",
+                    "initial": 4294967295,
+                    "final": 0
+                  },
+                  "src": {
+                    "cursor": "head",
+                    "initial": 4294967295,
+                    "final": 0
+                  }
+                },
+                "observations": {
+                  "ready": [
+                    4294967293
+                  ]
+                },
+                "acquire_order": [
+                  "ready"
+                ]
+              }
+            },
+            "rust": {
+              "args": [
+                {
+                  "row": {
+                    "status_tag": 4294966269,
+                    "a": 0,
+                    "b": 0
+                  },
+                  "head": 4294967295,
+                  "next": 0
+                },
+                {
+                  "row": {
+                    "gen": 0,
+                    "tag": 0,
+                    "a": 0,
+                    "b": 0
+                  },
+                  "tail": 4294967295,
+                  "next": 0
+                },
+                {
+                  "reads": [
+                    4294966269
+                  ]
+                },
+                268435391,
+                18446744073709551615
+              ],
+              "trace": {
+                "result": 0,
+                "slots": {
+                  "dst": {
+                    "row": {
+                      "gen": 18446744073709551615,
+                      "tag": 4294966269,
+                      "a": 0,
+                      "b": 0
+                    },
+                    "tail": 0,
+                    "next": 0
+                  }
+                },
+                "events": [
+                  [
+                    "move",
+                    "src",
+                    "reply"
+                  ],
+                  [
+                    "read",
+                    "src",
+                    "status_tag"
+                  ],
+                  [
+                    "acquire",
+                    "ready"
+                  ],
+                  [
+                    "read",
+                    "src",
+                    "a"
+                  ],
+                  [
+                    "read",
+                    "src",
+                    "b"
+                  ],
+                  [
+                    "write",
+                    "dst",
+                    "gen"
+                  ],
+                  [
+                    "write",
+                    "dst",
+                    "tag"
+                  ],
+                  [
+                    "write",
+                    "dst",
+                    "a"
+                  ],
+                  [
+                    "write",
+                    "dst",
+                    "b"
+                  ],
+                  [
+                    "release",
+                    "dst",
+                    0
+                  ],
+                  [
+                    "release",
+                    "src",
+                    0
+                  ]
+                ],
+                "receipts": {
+                  "src": {
+                    "row": {
+                      "status_tag": 4294966269,
+                      "a": 0,
+                      "b": 0
+                    },
+                    "head": 0,
+                    "next": 0
+                  }
+                },
+                "actions": [
+                  {
+                    "action": "publish",
+                    "resource": "dst"
+                  },
+                  {
+                    "action": "consume",
+                    "resource": "src"
+                  }
+                ],
+                "cursors": {
+                  "dst": {
+                    "cursor": "tail",
+                    "initial": 4294967295,
+                    "final": 0
+                  },
+                  "src": {
+                    "cursor": "head",
+                    "initial": 4294967295,
+                    "final": 0
+                  }
+                },
+                "observations": {
+                  "ready": [
+                    4294966269
+                  ]
+                },
+                "acquire_order": [
+                  "ready"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "result": 1,
+          "counts": [
+            0
+          ],
+          "unknown": [],
+          "status": "reachable",
+          "minimum": 0,
+          "maximum": 0,
+          "shortest": {
+            "python": {
+              "args": [
+                {
+                  "row": {
+                    "status_tag": 18446744073709551613,
+                    "a": 0,
+                    "b": 0
+                  },
+                  "head": 4294967295,
+                  "next": 0
+                },
+                {
+                  "row": {
+                    "gen": 0,
+                    "tag": 0,
+                    "a": 0,
+                    "b": 0
+                  },
+                  "tail": 4294967295,
+                  "next": 0
+                },
+                {
+                  "reads": []
+                },
+                18446744073709551615,
+                18446744073709551615
+              ],
+              "trace": {
+                "result": 1,
+                "slots": {
+                  "dst": {
+                    "row": {
+                      "gen": 0,
+                      "tag": 0,
+                      "a": 0,
+                      "b": 0
+                    },
+                    "tail": 4294967295,
+                    "next": 0
+                  }
+                },
+                "events": [
+                  [
+                    "move",
+                    "src",
+                    "reply"
+                  ],
+                  [
+                    "cancel",
+                    "dst"
+                  ],
+                  [
+                    "retain",
+                    "src"
+                  ]
+                ],
+                "receipts": {
+                  "src": {
+                    "row": {
+                      "status_tag": 18446744073709551613,
+                      "a": 0,
+                      "b": 0
+                    },
+                    "head": 4294967295,
+                    "next": 0
+                  }
+                },
+                "actions": [
+                  {
+                    "action": "cancel",
+                    "resource": "dst"
+                  },
+                  {
+                    "action": "retain",
+                    "resource": "src"
+                  }
+                ],
+                "cursors": {
+                  "dst": {
+                    "cursor": "tail",
+                    "initial": 4294967295,
+                    "final": 4294967295
+                  },
+                  "src": {
+                    "cursor": "head",
+                    "initial": 4294967295,
+                    "final": 4294967295
+                  }
+                },
+                "observations": {
+                  "ready": []
+                },
+                "acquire_order": []
+              }
+            },
+            "rust": {
+              "args": [
+                {
+                  "row": {
+                    "status_tag": 2314713703850128701,
+                    "a": 0,
+                    "b": 0
+                  },
+                  "head": 4294967295,
+                  "next": 0
+                },
+                {
+                  "row": {
+                    "gen": 0,
+                    "tag": 0,
+                    "a": 0,
+                    "b": 0
+                  },
+                  "tail": 4294967295,
+                  "next": 0
+                },
+                {
+                  "reads": []
+                },
+                12826806157165949779,
+                18446744073709551615
+              ],
+              "trace": {
+                "result": 1,
+                "slots": {
+                  "dst": {
+                    "row": {
+                      "gen": 0,
+                      "tag": 0,
+                      "a": 0,
+                      "b": 0
+                    },
+                    "tail": 4294967295,
+                    "next": 0
+                  }
+                },
+                "events": [
+                  [
+                    "move",
+                    "src",
+                    "reply"
+                  ],
+                  [
+                    "cancel",
+                    "dst"
+                  ],
+                  [
+                    "retain",
+                    "src"
+                  ]
+                ],
+                "receipts": {
+                  "src": {
+                    "row": {
+                      "status_tag": 2314713703850128701,
+                      "a": 0,
+                      "b": 0
+                    },
+                    "head": 4294967295,
+                    "next": 0
+                  }
+                },
+                "actions": [
+                  {
+                    "action": "cancel",
+                    "resource": "dst"
+                  },
+                  {
+                    "action": "retain",
+                    "resource": "src"
+                  }
+                ],
+                "cursors": {
+                  "dst": {
+                    "cursor": "tail",
+                    "initial": 4294967295,
+                    "final": 4294967295
+                  },
+                  "src": {
+                    "cursor": "head",
+                    "initial": 4294967295,
+                    "final": 4294967295
+                  }
+                },
+                "observations": {
+                  "ready": []
+                },
+                "acquire_order": []
+              }
+            }
+          }
+        },
+        {
+          "result": 2,
+          "counts": [
+            4
+          ],
+          "unknown": [],
+          "status": "reachable",
+          "minimum": 4,
+          "maximum": 4,
+          "shortest": {
+            "python": {
+              "args": [
+                {
+                  "row": {
+                    "status_tag": 4294967293,
+                    "a": 0,
+                    "b": 0
+                  },
+                  "head": 4294967295,
+                  "next": 0
+                },
+                {
+                  "row": {
+                    "gen": 0,
+                    "tag": 0,
+                    "a": 0,
+                    "b": 0
+                  },
+                  "tail": 4294967295,
+                  "next": 0
+                },
+                {
+                  "reads": [
+                    0,
+                    0,
+                    0,
+                    0
+                  ]
+                },
+                268435455,
+                18446744073709551615
+              ],
+              "trace": {
+                "result": 2,
+                "slots": {
+                  "dst": {
+                    "row": {
+                      "gen": 0,
+                      "tag": 0,
+                      "a": 0,
+                      "b": 0
+                    },
+                    "tail": 4294967295,
+                    "next": 0
+                  }
+                },
+                "events": [
+                  [
+                    "move",
+                    "src",
+                    "reply"
+                  ],
+                  [
+                    "read",
+                    "src",
+                    "status_tag"
+                  ],
+                  [
+                    "acquire",
+                    "ready"
+                  ],
+                  [
+                    "acquire",
+                    "ready"
+                  ],
+                  [
+                    "acquire",
+                    "ready"
+                  ],
+                  [
+                    "acquire",
+                    "ready"
+                  ],
+                  [
+                    "cancel",
+                    "dst"
+                  ],
+                  [
+                    "retain",
+                    "src"
+                  ]
+                ],
+                "receipts": {
+                  "src": {
+                    "row": {
+                      "status_tag": 4294967293,
+                      "a": 0,
+                      "b": 0
+                    },
+                    "head": 4294967295,
+                    "next": 0
+                  }
+                },
+                "actions": [
+                  {
+                    "action": "cancel",
+                    "resource": "dst"
+                  },
+                  {
+                    "action": "retain",
+                    "resource": "src"
+                  }
+                ],
+                "cursors": {
+                  "dst": {
+                    "cursor": "tail",
+                    "initial": 4294967295,
+                    "final": 4294967295
+                  },
+                  "src": {
+                    "cursor": "head",
+                    "initial": 4294967295,
+                    "final": 4294967295
+                  }
+                },
+                "observations": {
+                  "ready": [
+                    0,
+                    0,
+                    0,
+                    0
+                  ]
+                },
+                "acquire_order": [
+                  "ready",
+                  "ready",
+                  "ready",
+                  "ready"
+                ]
+              }
+            },
+            "rust": {
+              "args": [
+                {
+                  "row": {
+                    "status_tag": 4294967293,
+                    "a": 0,
+                    "b": 0
+                  },
+                  "head": 4294967295,
+                  "next": 0
+                },
+                {
+                  "row": {
+                    "gen": 0,
+                    "tag": 0,
+                    "a": 0,
+                    "b": 0
+                  },
+                  "tail": 4294967295,
+                  "next": 0
+                },
+                {
+                  "reads": [
+                    0,
+                    0,
+                    0,
+                    0
+                  ]
+                },
+                268435455,
+                18446744073709551615
+              ],
+              "trace": {
+                "result": 2,
+                "slots": {
+                  "dst": {
+                    "row": {
+                      "gen": 0,
+                      "tag": 0,
+                      "a": 0,
+                      "b": 0
+                    },
+                    "tail": 4294967295,
+                    "next": 0
+                  }
+                },
+                "events": [
+                  [
+                    "move",
+                    "src",
+                    "reply"
+                  ],
+                  [
+                    "read",
+                    "src",
+                    "status_tag"
+                  ],
+                  [
+                    "acquire",
+                    "ready"
+                  ],
+                  [
+                    "acquire",
+                    "ready"
+                  ],
+                  [
+                    "acquire",
+                    "ready"
+                  ],
+                  [
+                    "acquire",
+                    "ready"
+                  ],
+                  [
+                    "cancel",
+                    "dst"
+                  ],
+                  [
+                    "retain",
+                    "src"
+                  ]
+                ],
+                "receipts": {
+                  "src": {
+                    "row": {
+                      "status_tag": 4294967293,
+                      "a": 0,
+                      "b": 0
+                    },
+                    "head": 4294967295,
+                    "next": 0
+                  }
+                },
+                "actions": [
+                  {
+                    "action": "cancel",
+                    "resource": "dst"
+                  },
+                  {
+                    "action": "retain",
+                    "resource": "src"
+                  }
+                ],
+                "cursors": {
+                  "dst": {
+                    "cursor": "tail",
+                    "initial": 4294967295,
+                    "final": 4294967295
+                  },
+                  "src": {
+                    "cursor": "head",
+                    "initial": 4294967295,
+                    "final": 4294967295
+                  }
+                },
+                "observations": {
+                  "ready": [
+                    0,
+                    0,
+                    0,
+                    0
+                  ]
+                },
+                "acquire_order": [
+                  "ready",
+                  "ready",
+                  "ready",
+                  "ready"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "result": 3,
+          "counts": [
+            1,
+            2,
+            3,
+            4
+          ],
+          "unknown": [],
+          "status": "reachable",
+          "minimum": 1,
+          "maximum": 4,
+          "shortest": {
+            "python": {
+              "args": [
+                {
+                  "row": {
+                    "status_tag": 1073741837,
+                    "a": 0,
+                    "b": 0
+                  },
+                  "head": 4294967295,
+                  "next": 0
+                },
+                {
+                  "row": {
+                    "gen": 0,
+                    "tag": 0,
+                    "a": 0,
+                    "b": 0
+                  },
+                  "tail": 4294967295,
+                  "next": 0
+                },
+                {
+                  "reads": [
+                    18446744073709551615
+                  ]
+                },
+                67108864,
+                18446744073709551615
+              ],
+              "trace": {
+                "result": 3,
+                "slots": {
+                  "dst": {
+                    "row": {
+                      "gen": 0,
+                      "tag": 0,
+                      "a": 0,
+                      "b": 0
+                    },
+                    "tail": 4294967295,
+                    "next": 0
+                  }
+                },
+                "events": [
+                  [
+                    "move",
+                    "src",
+                    "reply"
+                  ],
+                  [
+                    "read",
+                    "src",
+                    "status_tag"
+                  ],
+                  [
+                    "acquire",
+                    "ready"
+                  ],
+                  [
+                    "cancel",
+                    "dst"
+                  ],
+                  [
+                    "retain",
+                    "src"
+                  ]
+                ],
+                "receipts": {
+                  "src": {
+                    "row": {
+                      "status_tag": 1073741837,
+                      "a": 0,
+                      "b": 0
+                    },
+                    "head": 4294967295,
+                    "next": 0
+                  }
+                },
+                "actions": [
+                  {
+                    "action": "cancel",
+                    "resource": "dst"
+                  },
+                  {
+                    "action": "retain",
+                    "resource": "src"
+                  }
+                ],
+                "cursors": {
+                  "dst": {
+                    "cursor": "tail",
+                    "initial": 4294967295,
+                    "final": 4294967295
+                  },
+                  "src": {
+                    "cursor": "head",
+                    "initial": 4294967295,
+                    "final": 4294967295
+                  }
+                },
+                "observations": {
+                  "ready": [
+                    18446744073709551615
+                  ]
+                },
+                "acquire_order": [
+                  "ready"
+                ]
+              }
+            },
+            "rust": {
+              "args": [
+                {
+                  "row": {
+                    "status_tag": 4294967277,
+                    "a": 0,
+                    "b": 0
+                  },
+                  "head": 4294967295,
+                  "next": 0
+                },
+                {
+                  "row": {
+                    "gen": 0,
+                    "tag": 0,
+                    "a": 0,
+                    "b": 0
+                  },
+                  "tail": 4294967295,
+                  "next": 0
+                },
+                {
+                  "reads": [
+                    9223372032559808530
+                  ]
+                },
+                268435454,
+                18446744073709551615
+              ],
+              "trace": {
+                "result": 3,
+                "slots": {
+                  "dst": {
+                    "row": {
+                      "gen": 0,
+                      "tag": 0,
+                      "a": 0,
+                      "b": 0
+                    },
+                    "tail": 4294967295,
+                    "next": 0
+                  }
+                },
+                "events": [
+                  [
+                    "move",
+                    "src",
+                    "reply"
+                  ],
+                  [
+                    "read",
+                    "src",
+                    "status_tag"
+                  ],
+                  [
+                    "acquire",
+                    "ready"
+                  ],
+                  [
+                    "cancel",
+                    "dst"
+                  ],
+                  [
+                    "retain",
+                    "src"
+                  ]
+                ],
+                "receipts": {
+                  "src": {
+                    "row": {
+                      "status_tag": 4294967277,
+                      "a": 0,
+                      "b": 0
+                    },
+                    "head": 4294967295,
+                    "next": 0
+                  }
+                },
+                "actions": [
+                  {
+                    "action": "cancel",
+                    "resource": "dst"
+                  },
+                  {
+                    "action": "retain",
+                    "resource": "src"
+                  }
+                ],
+                "cursors": {
+                  "dst": {
+                    "cursor": "tail",
+                    "initial": 4294967295,
+                    "final": 4294967295
+                  },
+                  "src": {
+                    "cursor": "head",
+                    "initial": 4294967295,
+                    "final": 4294967295
+                  }
+                },
+                "observations": {
+                  "ready": [
+                    9223372032559808530
+                  ]
+                },
+                "acquire_order": [
+                  "ready"
+                ]
+              }
+            }
+          }
+        }
+      ],
+      "samples": [
+        {
+          "ready": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "result": 2,
+          "observations": {
+            "ready": [
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "ready": [
+            0,
+            0,
+            0,
+            125
+          ],
+          "result": 0,
+          "observations": {
+            "ready": [
+              0,
+              0,
+              0,
+              125
+            ]
+          }
+        }
+      ]
+    },
+    "never": {
+      "status": "complete",
+      "rows": [
+        {
+          "result": 0,
+          "counts": [
+            1
+          ],
+          "unknown": [],
+          "status": "reachable",
+          "minimum": 1,
+          "maximum": 1,
+          "shortest": {
+            "python": {
+              "args": [
+                {
+                  "row": {
+                    "status_tag": 4294967293,
+                    "a": 0,
+                    "b": 0
+                  },
+                  "head": 4294967295,
+                  "next": 0
+                },
+                {
+                  "row": {
+                    "gen": 0,
+                    "tag": 0,
+                    "a": 0,
+                    "b": 0
+                  },
+                  "tail": 4294967295,
+                  "next": 0
+                },
+                {
+                  "reads": [
+                    4294967293
+                  ]
+                },
+                268435455,
+                18446744073709551615
+              ],
+              "trace": {
+                "result": 0,
+                "slots": {
+                  "dst": {
+                    "row": {
+                      "gen": 18446744073709551615,
+                      "tag": 4294967293,
+                      "a": 0,
+                      "b": 0
+                    },
+                    "tail": 0,
+                    "next": 0
+                  }
+                },
+                "events": [
+                  [
+                    "move",
+                    "src",
+                    "reply"
+                  ],
+                  [
+                    "read",
+                    "src",
+                    "status_tag"
+                  ],
+                  [
+                    "acquire",
+                    "ready"
+                  ],
+                  [
+                    "read",
+                    "src",
+                    "a"
+                  ],
+                  [
+                    "read",
+                    "src",
+                    "b"
+                  ],
+                  [
+                    "write",
+                    "dst",
+                    "gen"
+                  ],
+                  [
+                    "write",
+                    "dst",
+                    "tag"
+                  ],
+                  [
+                    "write",
+                    "dst",
+                    "a"
+                  ],
+                  [
+                    "write",
+                    "dst",
+                    "b"
+                  ],
+                  [
+                    "release",
+                    "dst",
+                    0
+                  ],
+                  [
+                    "release",
+                    "src",
+                    0
+                  ]
+                ],
+                "receipts": {
+                  "src": {
+                    "row": {
+                      "status_tag": 4294967293,
+                      "a": 0,
+                      "b": 0
+                    },
+                    "head": 0,
+                    "next": 0
+                  }
+                },
+                "actions": [
+                  {
+                    "action": "publish",
+                    "resource": "dst"
+                  },
+                  {
+                    "action": "consume",
+                    "resource": "src"
+                  }
+                ],
+                "cursors": {
+                  "dst": {
+                    "cursor": "tail",
+                    "initial": 4294967295,
+                    "final": 0
+                  },
+                  "src": {
+                    "cursor": "head",
+                    "initial": 4294967295,
+                    "final": 0
+                  }
+                },
+                "observations": {
+                  "ready": [
+                    4294967293
+                  ]
+                },
+                "acquire_order": [
+                  "ready"
+                ]
+              }
+            },
+            "rust": {
+              "args": [
+                {
+                  "row": {
+                    "status_tag": 4294967293,
+                    "a": 0,
+                    "b": 0
+                  },
+                  "head": 4294967295,
+                  "next": 0
+                },
+                {
+                  "row": {
+                    "gen": 0,
+                    "tag": 0,
+                    "a": 0,
+                    "b": 0
+                  },
+                  "tail": 4294967295,
+                  "next": 0
+                },
+                {
+                  "reads": [
+                    4294967293
+                  ]
+                },
+                268435455,
+                18446744073709551615
+              ],
+              "trace": {
+                "result": 0,
+                "slots": {
+                  "dst": {
+                    "row": {
+                      "gen": 18446744073709551615,
+                      "tag": 4294967293,
+                      "a": 0,
+                      "b": 0
+                    },
+                    "tail": 0,
+                    "next": 0
+                  }
+                },
+                "events": [
+                  [
+                    "move",
+                    "src",
+                    "reply"
+                  ],
+                  [
+                    "read",
+                    "src",
+                    "status_tag"
+                  ],
+                  [
+                    "acquire",
+                    "ready"
+                  ],
+                  [
+                    "read",
+                    "src",
+                    "a"
+                  ],
+                  [
+                    "read",
+                    "src",
+                    "b"
+                  ],
+                  [
+                    "write",
+                    "dst",
+                    "gen"
+                  ],
+                  [
+                    "write",
+                    "dst",
+                    "tag"
+                  ],
+                  [
+                    "write",
+                    "dst",
+                    "a"
+                  ],
+                  [
+                    "write",
+                    "dst",
+                    "b"
+                  ],
+                  [
+                    "release",
+                    "dst",
+                    0
+                  ],
+                  [
+                    "release",
+                    "src",
+                    0
+                  ]
+                ],
+                "receipts": {
+                  "src": {
+                    "row": {
+                      "status_tag": 4294967293,
+                      "a": 0,
+                      "b": 0
+                    },
+                    "head": 0,
+                    "next": 0
+                  }
+                },
+                "actions": [
+                  {
+                    "action": "publish",
+                    "resource": "dst"
+                  },
+                  {
+                    "action": "consume",
+                    "resource": "src"
+                  }
+                ],
+                "cursors": {
+                  "dst": {
+                    "cursor": "tail",
+                    "initial": 4294967295,
+                    "final": 0
+                  },
+                  "src": {
+                    "cursor": "head",
+                    "initial": 4294967295,
+                    "final": 0
+                  }
+                },
+                "observations": {
+                  "ready": [
+                    4294967293
+                  ]
+                },
+                "acquire_order": [
+                  "ready"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "result": 1,
+          "counts": [
+            0
+          ],
+          "unknown": [],
+          "status": "reachable",
+          "minimum": 0,
+          "maximum": 0,
+          "shortest": {
+            "python": {
+              "args": [
+                {
+                  "row": {
+                    "status_tag": 17217242612864385021,
+                    "a": 0,
+                    "b": 0
+                  },
+                  "head": 4294967295,
+                  "next": 0
+                },
+                {
+                  "row": {
+                    "gen": 0,
+                    "tag": 0,
+                    "a": 0,
+                    "b": 0
+                  },
+                  "tail": 4294967295,
+                  "next": 0
+                },
+                {
+                  "reads": []
+                },
+                18369900232406728703,
+                18446744073709551615
+              ],
+              "trace": {
+                "result": 1,
+                "slots": {
+                  "dst": {
+                    "row": {
+                      "gen": 0,
+                      "tag": 0,
+                      "a": 0,
+                      "b": 0
+                    },
+                    "tail": 4294967295,
+                    "next": 0
+                  }
+                },
+                "events": [
+                  [
+                    "move",
+                    "src",
+                    "reply"
+                  ],
+                  [
+                    "cancel",
+                    "dst"
+                  ],
+                  [
+                    "retain",
+                    "src"
+                  ]
+                ],
+                "receipts": {
+                  "src": {
+                    "row": {
+                      "status_tag": 17217242612864385021,
+                      "a": 0,
+                      "b": 0
+                    },
+                    "head": 4294967295,
+                    "next": 0
+                  }
+                },
+                "actions": [
+                  {
+                    "action": "cancel",
+                    "resource": "dst"
+                  },
+                  {
+                    "action": "retain",
+                    "resource": "src"
+                  }
+                ],
+                "cursors": {
+                  "dst": {
+                    "cursor": "tail",
+                    "initial": 4294967295,
+                    "final": 4294967295
+                  },
+                  "src": {
+                    "cursor": "head",
+                    "initial": 4294967295,
+                    "final": 4294967295
+                  }
+                },
+                "observations": {
+                  "ready": []
+                },
+                "acquire_order": []
+              }
+            },
+            "rust": {
+              "args": [
+                {
+                  "row": {
+                    "status_tag": 18446744069435555837,
+                    "a": 0,
+                    "b": 0
+                  },
+                  "head": 4294967295,
+                  "next": 0
+                },
+                {
+                  "row": {
+                    "gen": 0,
+                    "tag": 0,
+                    "a": 0,
+                    "b": 0
+                  },
+                  "tail": 4294967295,
+                  "next": 0
+                },
+                {
+                  "reads": []
+                },
+                18446744073442426879,
+                18446744073709551615
+              ],
+              "trace": {
+                "result": 1,
+                "slots": {
+                  "dst": {
+                    "row": {
+                      "gen": 0,
+                      "tag": 0,
+                      "a": 0,
+                      "b": 0
+                    },
+                    "tail": 4294967295,
+                    "next": 0
+                  }
+                },
+                "events": [
+                  [
+                    "move",
+                    "src",
+                    "reply"
+                  ],
+                  [
+                    "cancel",
+                    "dst"
+                  ],
+                  [
+                    "retain",
+                    "src"
+                  ]
+                ],
+                "receipts": {
+                  "src": {
+                    "row": {
+                      "status_tag": 18446744069435555837,
+                      "a": 0,
+                      "b": 0
+                    },
+                    "head": 4294967295,
+                    "next": 0
+                  }
+                },
+                "actions": [
+                  {
+                    "action": "cancel",
+                    "resource": "dst"
+                  },
+                  {
+                    "action": "retain",
+                    "resource": "src"
+                  }
+                ],
+                "cursors": {
+                  "dst": {
+                    "cursor": "tail",
+                    "initial": 4294967295,
+                    "final": 4294967295
+                  },
+                  "src": {
+                    "cursor": "head",
+                    "initial": 4294967295,
+                    "final": 4294967295
+                  }
+                },
+                "observations": {
+                  "ready": []
+                },
+                "acquire_order": []
+              }
+            }
+          }
+        },
+        {
+          "result": 2,
+          "counts": [],
+          "unknown": [],
+          "status": "unreachable"
+        },
+        {
+          "result": 3,
+          "counts": [
+            1
+          ],
+          "unknown": [],
+          "status": "reachable",
+          "minimum": 1,
+          "maximum": 1,
+          "shortest": {
+            "python": {
+              "args": [
+                {
+                  "row": {
+                    "status_tag": 32781,
+                    "a": 0,
+                    "b": 0
+                  },
+                  "head": 4294967295,
+                  "next": 0
+                },
+                {
+                  "row": {
+                    "gen": 0,
+                    "tag": 0,
+                    "a": 0,
+                    "b": 0
+                  },
+                  "tail": 4294967295,
+                  "next": 0
+                },
+                {
+                  "reads": [
+                    18446744073709518834
+                  ]
+                },
+                2048,
+                18446744073709551615
+              ],
+              "trace": {
+                "result": 3,
+                "slots": {
+                  "dst": {
+                    "row": {
+                      "gen": 0,
+                      "tag": 0,
+                      "a": 0,
+                      "b": 0
+                    },
+                    "tail": 4294967295,
+                    "next": 0
+                  }
+                },
+                "events": [
+                  [
+                    "move",
+                    "src",
+                    "reply"
+                  ],
+                  [
+                    "read",
+                    "src",
+                    "status_tag"
+                  ],
+                  [
+                    "acquire",
+                    "ready"
+                  ],
+                  [
+                    "cancel",
+                    "dst"
+                  ],
+                  [
+                    "retain",
+                    "src"
+                  ]
+                ],
+                "receipts": {
+                  "src": {
+                    "row": {
+                      "status_tag": 32781,
+                      "a": 0,
+                      "b": 0
+                    },
+                    "head": 4294967295,
+                    "next": 0
+                  }
+                },
+                "actions": [
+                  {
+                    "action": "cancel",
+                    "resource": "dst"
+                  },
+                  {
+                    "action": "retain",
+                    "resource": "src"
+                  }
+                ],
+                "cursors": {
+                  "dst": {
+                    "cursor": "tail",
+                    "initial": 4294967295,
+                    "final": 4294967295
+                  },
+                  "src": {
+                    "cursor": "head",
+                    "initial": 4294967295,
+                    "final": 4294967295
+                  }
+                },
+                "observations": {
+                  "ready": [
+                    18446744073709518834
+                  ]
+                },
+                "acquire_order": [
+                  "ready"
+                ]
+              }
+            },
+            "rust": {
+              "args": [
+                {
+                  "row": {
+                    "status_tag": 4197974013,
+                    "a": 0,
+                    "b": 0
+                  },
+                  "head": 4294967295,
+                  "next": 0
+                },
+                {
+                  "row": {
+                    "gen": 0,
+                    "tag": 0,
+                    "a": 0,
+                    "b": 0
+                  },
+                  "tail": 4294967295,
+                  "next": 0
+                },
+                {
+                  "reads": [
+                    18446744069511577602
+                  ]
+                },
+                262373375,
+                18446744073709551615
+              ],
+              "trace": {
+                "result": 3,
+                "slots": {
+                  "dst": {
+                    "row": {
+                      "gen": 0,
+                      "tag": 0,
+                      "a": 0,
+                      "b": 0
+                    },
+                    "tail": 4294967295,
+                    "next": 0
+                  }
+                },
+                "events": [
+                  [
+                    "move",
+                    "src",
+                    "reply"
+                  ],
+                  [
+                    "read",
+                    "src",
+                    "status_tag"
+                  ],
+                  [
+                    "acquire",
+                    "ready"
+                  ],
+                  [
+                    "cancel",
+                    "dst"
+                  ],
+                  [
+                    "retain",
+                    "src"
+                  ]
+                ],
+                "receipts": {
+                  "src": {
+                    "row": {
+                      "status_tag": 4197974013,
+                      "a": 0,
+                      "b": 0
+                    },
+                    "head": 4294967295,
+                    "next": 0
+                  }
+                },
+                "actions": [
+                  {
+                    "action": "cancel",
+                    "resource": "dst"
+                  },
+                  {
+                    "action": "retain",
+                    "resource": "src"
+                  }
+                ],
+                "cursors": {
+                  "dst": {
+                    "cursor": "tail",
+                    "initial": 4294967295,
+                    "final": 4294967295
+                  },
+                  "src": {
+                    "cursor": "head",
+                    "initial": 4294967295,
+                    "final": 4294967295
+                  }
+                },
+                "observations": {
+                  "ready": [
+                    18446744069511577602
+                  ]
+                },
+                "acquire_order": [
+                  "ready"
+                ]
+              }
+            }
+          }
+        }
+      ],
+      "samples": [
+        {
+          "ready": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "result": 3,
+          "observations": {
+            "ready": [
+              0
+            ]
+          }
+        },
+        {
+          "ready": [
+            0,
+            0,
+            0,
+            125
+          ],
+          "result": 3,
+          "observations": {
+            "ready": [
+              0
+            ]
+          }
+        }
+      ]
+    },
+    "always": {
+      "status": "complete",
+      "rows": [
+        {
+          "result": 0,
+          "counts": [],
+          "unknown": [],
+          "status": "unreachable"
+        },
+        {
+          "result": 1,
+          "counts": [
+            0
+          ],
+          "unknown": [],
+          "status": "reachable",
+          "minimum": 0,
+          "maximum": 0,
+          "shortest": {
+            "python": {
+              "args": [
+                {
+                  "row": {
+                    "status_tag": 0,
+                    "a": 0,
+                    "b": 0
+                  },
+                  "head": 4294967295,
+                  "next": 0
+                },
+                {
+                  "row": {
+                    "gen": 0,
+                    "tag": 0,
+                    "a": 0,
+                    "b": 0
+                  },
+                  "tail": 4294967295,
+                  "next": 0
+                },
+                {
+                  "reads": []
+                },
+                0,
+                0
+              ],
+              "trace": {
+                "result": 1,
+                "slots": {
+                  "dst": {
+                    "row": {
+                      "gen": 0,
+                      "tag": 0,
+                      "a": 0,
+                      "b": 0
+                    },
+                    "tail": 4294967295,
+                    "next": 0
+                  }
+                },
+                "events": [
+                  [
+                    "move",
+                    "src",
+                    "reply"
+                  ],
+                  [
+                    "cancel",
+                    "dst"
+                  ],
+                  [
+                    "retain",
+                    "src"
+                  ]
+                ],
+                "receipts": {
+                  "src": {
+                    "row": {
+                      "status_tag": 0,
+                      "a": 0,
+                      "b": 0
+                    },
+                    "head": 4294967295,
+                    "next": 0
+                  }
+                },
+                "actions": [
+                  {
+                    "action": "cancel",
+                    "resource": "dst"
+                  },
+                  {
+                    "action": "retain",
+                    "resource": "src"
+                  }
+                ],
+                "cursors": {
+                  "dst": {
+                    "cursor": "tail",
+                    "initial": 4294967295,
+                    "final": 4294967295
+                  },
+                  "src": {
+                    "cursor": "head",
+                    "initial": 4294967295,
+                    "final": 4294967295
+                  }
+                },
+                "observations": {
+                  "ready": []
+                },
+                "acquire_order": []
+              }
+            },
+            "rust": {
+              "args": [
+                {
+                  "row": {
+                    "status_tag": 0,
+                    "a": 0,
+                    "b": 0
+                  },
+                  "head": 4294967295,
+                  "next": 0
+                },
+                {
+                  "row": {
+                    "gen": 0,
+                    "tag": 0,
+                    "a": 0,
+                    "b": 0
+                  },
+                  "tail": 4294967295,
+                  "next": 0
+                },
+                {
+                  "reads": []
+                },
+                0,
+                0
+              ],
+              "trace": {
+                "result": 1,
+                "slots": {
+                  "dst": {
+                    "row": {
+                      "gen": 0,
+                      "tag": 0,
+                      "a": 0,
+                      "b": 0
+                    },
+                    "tail": 4294967295,
+                    "next": 0
+                  }
+                },
+                "events": [
+                  [
+                    "move",
+                    "src",
+                    "reply"
+                  ],
+                  [
+                    "cancel",
+                    "dst"
+                  ],
+                  [
+                    "retain",
+                    "src"
+                  ]
+                ],
+                "receipts": {
+                  "src": {
+                    "row": {
+                      "status_tag": 0,
+                      "a": 0,
+                      "b": 0
+                    },
+                    "head": 4294967295,
+                    "next": 0
+                  }
+                },
+                "actions": [
+                  {
+                    "action": "cancel",
+                    "resource": "dst"
+                  },
+                  {
+                    "action": "retain",
+                    "resource": "src"
+                  }
+                ],
+                "cursors": {
+                  "dst": {
+                    "cursor": "tail",
+                    "initial": 4294967295,
+                    "final": 4294967295
+                  },
+                  "src": {
+                    "cursor": "head",
+                    "initial": 4294967295,
+                    "final": 4294967295
+                  }
+                },
+                "observations": {
+                  "ready": []
+                },
+                "acquire_order": []
+              }
+            }
+          }
+        },
+        {
+          "result": 2,
+          "counts": [
+            4
+          ],
+          "unknown": [],
+          "status": "reachable",
+          "minimum": 4,
+          "maximum": 4,
+          "shortest": {
+            "python": {
+              "args": [
+                {
+                  "row": {
+                    "status_tag": 4294967277,
+                    "a": 0,
+                    "b": 0
+                  },
+                  "head": 4294967295,
+                  "next": 0
+                },
+                {
+                  "row": {
+                    "gen": 0,
+                    "tag": 0,
+                    "a": 0,
+                    "b": 0
+                  },
+                  "tail": 4294967295,
+                  "next": 0
+                },
+                {
+                  "reads": [
+                    0,
+                    0,
+                    0,
+                    0
+                  ]
+                },
+                268435454,
+                18446744073709551615
+              ],
+              "trace": {
+                "result": 2,
+                "slots": {
+                  "dst": {
+                    "row": {
+                      "gen": 0,
+                      "tag": 0,
+                      "a": 0,
+                      "b": 0
+                    },
+                    "tail": 4294967295,
+                    "next": 0
+                  }
+                },
+                "events": [
+                  [
+                    "move",
+                    "src",
+                    "reply"
+                  ],
+                  [
+                    "read",
+                    "src",
+                    "status_tag"
+                  ],
+                  [
+                    "acquire",
+                    "ready"
+                  ],
+                  [
+                    "acquire",
+                    "ready"
+                  ],
+                  [
+                    "acquire",
+                    "ready"
+                  ],
+                  [
+                    "acquire",
+                    "ready"
+                  ],
+                  [
+                    "cancel",
+                    "dst"
+                  ],
+                  [
+                    "retain",
+                    "src"
+                  ]
+                ],
+                "receipts": {
+                  "src": {
+                    "row": {
+                      "status_tag": 4294967277,
+                      "a": 0,
+                      "b": 0
+                    },
+                    "head": 4294967295,
+                    "next": 0
+                  }
+                },
+                "actions": [
+                  {
+                    "action": "cancel",
+                    "resource": "dst"
+                  },
+                  {
+                    "action": "retain",
+                    "resource": "src"
+                  }
+                ],
+                "cursors": {
+                  "dst": {
+                    "cursor": "tail",
+                    "initial": 4294967295,
+                    "final": 4294967295
+                  },
+                  "src": {
+                    "cursor": "head",
+                    "initial": 4294967295,
+                    "final": 4294967295
+                  }
+                },
+                "observations": {
+                  "ready": [
+                    0,
+                    0,
+                    0,
+                    0
+                  ]
+                },
+                "acquire_order": [
+                  "ready",
+                  "ready",
+                  "ready",
+                  "ready"
+                ]
+              }
+            },
+            "rust": {
+              "args": [
+                {
+                  "row": {
+                    "status_tag": 4294967277,
+                    "a": 0,
+                    "b": 0
+                  },
+                  "head": 4294967295,
+                  "next": 0
+                },
+                {
+                  "row": {
+                    "gen": 0,
+                    "tag": 0,
+                    "a": 0,
+                    "b": 0
+                  },
+                  "tail": 4294967295,
+                  "next": 0
+                },
+                {
+                  "reads": [
+                    0,
+                    0,
+                    0,
+                    0
+                  ]
+                },
+                268435454,
+                18446744073709551615
+              ],
+              "trace": {
+                "result": 2,
+                "slots": {
+                  "dst": {
+                    "row": {
+                      "gen": 0,
+                      "tag": 0,
+                      "a": 0,
+                      "b": 0
+                    },
+                    "tail": 4294967295,
+                    "next": 0
+                  }
+                },
+                "events": [
+                  [
+                    "move",
+                    "src",
+                    "reply"
+                  ],
+                  [
+                    "read",
+                    "src",
+                    "status_tag"
+                  ],
+                  [
+                    "acquire",
+                    "ready"
+                  ],
+                  [
+                    "acquire",
+                    "ready"
+                  ],
+                  [
+                    "acquire",
+                    "ready"
+                  ],
+                  [
+                    "acquire",
+                    "ready"
+                  ],
+                  [
+                    "cancel",
+                    "dst"
+                  ],
+                  [
+                    "retain",
+                    "src"
+                  ]
+                ],
+                "receipts": {
+                  "src": {
+                    "row": {
+                      "status_tag": 4294967277,
+                      "a": 0,
+                      "b": 0
+                    },
+                    "head": 4294967295,
+                    "next": 0
+                  }
+                },
+                "actions": [
+                  {
+                    "action": "cancel",
+                    "resource": "dst"
+                  },
+                  {
+                    "action": "retain",
+                    "resource": "src"
+                  }
+                ],
+                "cursors": {
+                  "dst": {
+                    "cursor": "tail",
+                    "initial": 4294967295,
+                    "final": 4294967295
+                  },
+                  "src": {
+                    "cursor": "head",
+                    "initial": 4294967295,
+                    "final": 4294967295
+                  }
+                },
+                "observations": {
+                  "ready": [
+                    0,
+                    0,
+                    0,
+                    0
+                  ]
+                },
+                "acquire_order": [
+                  "ready",
+                  "ready",
+                  "ready",
+                  "ready"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "result": 3,
+          "counts": [],
+          "unknown": [],
+          "status": "unreachable"
+        }
+      ],
+      "samples": [
+        {
+          "ready": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "result": 2,
+          "observations": {
+            "ready": [
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "ready": [
+            0,
+            0,
+            0,
+            125
+          ],
+          "result": 2,
+          "observations": {
+            "ready": [
+              0,
+              0,
+              0,
+              125
+            ]
+          }
+        }
+      ]
+    },
+    "inverted": {
+      "status": "complete",
+      "rows": [
+        {
+          "result": 0,
+          "counts": [],
+          "unknown": [],
+          "status": "unreachable"
+        },
+        {
+          "result": 1,
+          "counts": [
+            0
+          ],
+          "unknown": [],
+          "status": "reachable",
+          "minimum": 0,
+          "maximum": 0,
+          "shortest": {
+            "python": {
+              "args": [
+                {
+                  "row": {
+                    "status_tag": 18446744073709551613,
+                    "a": 0,
+                    "b": 0
+                  },
+                  "head": 4294967295,
+                  "next": 0
+                },
+                {
+                  "row": {
+                    "gen": 0,
+                    "tag": 0,
+                    "a": 0,
+                    "b": 0
+                  },
+                  "tail": 4294967295,
+                  "next": 0
+                },
+                {
+                  "reads": []
+                },
+                18446744073709551615,
+                18446744073709551615
+              ],
+              "trace": {
+                "result": 1,
+                "slots": {
+                  "dst": {
+                    "row": {
+                      "gen": 0,
+                      "tag": 0,
+                      "a": 0,
+                      "b": 0
+                    },
+                    "tail": 4294967295,
+                    "next": 0
+                  }
+                },
+                "events": [
+                  [
+                    "move",
+                    "src",
+                    "reply"
+                  ],
+                  [
+                    "cancel",
+                    "dst"
+                  ],
+                  [
+                    "retain",
+                    "src"
+                  ]
+                ],
+                "receipts": {
+                  "src": {
+                    "row": {
+                      "status_tag": 18446744073709551613,
+                      "a": 0,
+                      "b": 0
+                    },
+                    "head": 4294967295,
+                    "next": 0
+                  }
+                },
+                "actions": [
+                  {
+                    "action": "cancel",
+                    "resource": "dst"
+                  },
+                  {
+                    "action": "retain",
+                    "resource": "src"
+                  }
+                ],
+                "cursors": {
+                  "dst": {
+                    "cursor": "tail",
+                    "initial": 4294967295,
+                    "final": 4294967295
+                  },
+                  "src": {
+                    "cursor": "head",
+                    "initial": 4294967295,
+                    "final": 4294967295
+                  }
+                },
+                "observations": {
+                  "ready": []
+                },
+                "acquire_order": []
+              }
+            },
+            "rust": {
+              "args": [
+                {
+                  "row": {
+                    "status_tag": 2310346608841064461,
+                    "a": 0,
+                    "b": 0
+                  },
+                  "head": 4294967295,
+                  "next": 0
+                },
+                {
+                  "row": {
+                    "gen": 0,
+                    "tag": 0,
+                    "a": 0,
+                    "b": 0
+                  },
+                  "tail": 4294967295,
+                  "next": 0
+                },
+                {
+                  "reads": []
+                },
+                17438219232155271168,
+                18446744073709551615
+              ],
+              "trace": {
+                "result": 1,
+                "slots": {
+                  "dst": {
+                    "row": {
+                      "gen": 0,
+                      "tag": 0,
+                      "a": 0,
+                      "b": 0
+                    },
+                    "tail": 4294967295,
+                    "next": 0
+                  }
+                },
+                "events": [
+                  [
+                    "move",
+                    "src",
+                    "reply"
+                  ],
+                  [
+                    "cancel",
+                    "dst"
+                  ],
+                  [
+                    "retain",
+                    "src"
+                  ]
+                ],
+                "receipts": {
+                  "src": {
+                    "row": {
+                      "status_tag": 2310346608841064461,
+                      "a": 0,
+                      "b": 0
+                    },
+                    "head": 4294967295,
+                    "next": 0
+                  }
+                },
+                "actions": [
+                  {
+                    "action": "cancel",
+                    "resource": "dst"
+                  },
+                  {
+                    "action": "retain",
+                    "resource": "src"
+                  }
+                ],
+                "cursors": {
+                  "dst": {
+                    "cursor": "tail",
+                    "initial": 4294967295,
+                    "final": 4294967295
+                  },
+                  "src": {
+                    "cursor": "head",
+                    "initial": 4294967295,
+                    "final": 4294967295
+                  }
+                },
+                "observations": {
+                  "ready": []
+                },
+                "acquire_order": []
+              }
+            }
+          }
+        },
+        {
+          "result": 2,
+          "counts": [
+            4
+          ],
+          "unknown": [],
+          "status": "reachable",
+          "minimum": 4,
+          "maximum": 4,
+          "shortest": {
+            "python": {
+              "args": [
+                {
+                  "row": {
+                    "status_tag": 4294967293,
+                    "a": 0,
+                    "b": 0
+                  },
+                  "head": 4294967295,
+                  "next": 0
+                },
+                {
+                  "row": {
+                    "gen": 0,
+                    "tag": 0,
+                    "a": 0,
+                    "b": 0
+                  },
+                  "tail": 4294967295,
+                  "next": 0
+                },
+                {
+                  "reads": [
+                    18446744073709551615,
+                    18446744073709551615,
+                    18446744073709551615,
+                    18446744073709551615
+                  ]
+                },
+                268435455,
+                18446744073709551615
+              ],
+              "trace": {
+                "result": 2,
+                "slots": {
+                  "dst": {
+                    "row": {
+                      "gen": 0,
+                      "tag": 0,
+                      "a": 0,
+                      "b": 0
+                    },
+                    "tail": 4294967295,
+                    "next": 0
+                  }
+                },
+                "events": [
+                  [
+                    "move",
+                    "src",
+                    "reply"
+                  ],
+                  [
+                    "read",
+                    "src",
+                    "status_tag"
+                  ],
+                  [
+                    "acquire",
+                    "ready"
+                  ],
+                  [
+                    "acquire",
+                    "ready"
+                  ],
+                  [
+                    "acquire",
+                    "ready"
+                  ],
+                  [
+                    "acquire",
+                    "ready"
+                  ],
+                  [
+                    "cancel",
+                    "dst"
+                  ],
+                  [
+                    "retain",
+                    "src"
+                  ]
+                ],
+                "receipts": {
+                  "src": {
+                    "row": {
+                      "status_tag": 4294967293,
+                      "a": 0,
+                      "b": 0
+                    },
+                    "head": 4294967295,
+                    "next": 0
+                  }
+                },
+                "actions": [
+                  {
+                    "action": "cancel",
+                    "resource": "dst"
+                  },
+                  {
+                    "action": "retain",
+                    "resource": "src"
+                  }
+                ],
+                "cursors": {
+                  "dst": {
+                    "cursor": "tail",
+                    "initial": 4294967295,
+                    "final": 4294967295
+                  },
+                  "src": {
+                    "cursor": "head",
+                    "initial": 4294967295,
+                    "final": 4294967295
+                  }
+                },
+                "observations": {
+                  "ready": [
+                    18446744073709551615,
+                    18446744073709551615,
+                    18446744073709551615,
+                    18446744073709551615
+                  ]
+                },
+                "acquire_order": [
+                  "ready",
+                  "ready",
+                  "ready",
+                  "ready"
+                ]
+              }
+            },
+            "rust": {
+              "args": [
+                {
+                  "row": {
+                    "status_tag": 4198498301,
+                    "a": 0,
+                    "b": 0
+                  },
+                  "head": 4294967295,
+                  "next": 0
+                },
+                {
+                  "row": {
+                    "gen": 0,
+                    "tag": 0,
+                    "a": 0,
+                    "b": 0
+                  },
+                  "tail": 4294967295,
+                  "next": 0
+                },
+                {
+                  "reads": [
+                    18446744073709551615,
+                    18446744073709551615,
+                    18446744073709551615,
+                    18446744073709551614
+                  ]
+                },
+                262406143,
+                18446744073709551615
+              ],
+              "trace": {
+                "result": 2,
+                "slots": {
+                  "dst": {
+                    "row": {
+                      "gen": 0,
+                      "tag": 0,
+                      "a": 0,
+                      "b": 0
+                    },
+                    "tail": 4294967295,
+                    "next": 0
+                  }
+                },
+                "events": [
+                  [
+                    "move",
+                    "src",
+                    "reply"
+                  ],
+                  [
+                    "read",
+                    "src",
+                    "status_tag"
+                  ],
+                  [
+                    "acquire",
+                    "ready"
+                  ],
+                  [
+                    "acquire",
+                    "ready"
+                  ],
+                  [
+                    "acquire",
+                    "ready"
+                  ],
+                  [
+                    "acquire",
+                    "ready"
+                  ],
+                  [
+                    "cancel",
+                    "dst"
+                  ],
+                  [
+                    "retain",
+                    "src"
+                  ]
+                ],
+                "receipts": {
+                  "src": {
+                    "row": {
+                      "status_tag": 4198498301,
+                      "a": 0,
+                      "b": 0
+                    },
+                    "head": 4294967295,
+                    "next": 0
+                  }
+                },
+                "actions": [
+                  {
+                    "action": "cancel",
+                    "resource": "dst"
+                  },
+                  {
+                    "action": "retain",
+                    "resource": "src"
+                  }
+                ],
+                "cursors": {
+                  "dst": {
+                    "cursor": "tail",
+                    "initial": 4294967295,
+                    "final": 4294967295
+                  },
+                  "src": {
+                    "cursor": "head",
+                    "initial": 4294967295,
+                    "final": 4294967295
+                  }
+                },
+                "observations": {
+                  "ready": [
+                    18446744073709551615,
+                    18446744073709551615,
+                    18446744073709551615,
+                    18446744073709551614
+                  ]
+                },
+                "acquire_order": [
+                  "ready",
+                  "ready",
+                  "ready",
+                  "ready"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "result": 3,
+          "counts": [
+            1,
+            2,
+            3,
+            4
+          ],
+          "unknown": [],
+          "status": "reachable",
+          "minimum": 1,
+          "maximum": 4,
+          "shortest": {
+            "python": {
+              "args": [
+                {
+                  "row": {
+                    "status_tag": 4294967293,
+                    "a": 0,
+                    "b": 0
+                  },
+                  "head": 4294967295,
+                  "next": 0
+                },
+                {
+                  "row": {
+                    "gen": 0,
+                    "tag": 0,
+                    "a": 0,
+                    "b": 0
+                  },
+                  "tail": 4294967295,
+                  "next": 0
+                },
+                {
+                  "reads": [
+                    0
+                  ]
+                },
+                268435455,
+                18446744073709551615
+              ],
+              "trace": {
+                "result": 3,
+                "slots": {
+                  "dst": {
+                    "row": {
+                      "gen": 0,
+                      "tag": 0,
+                      "a": 0,
+                      "b": 0
+                    },
+                    "tail": 4294967295,
+                    "next": 0
+                  }
+                },
+                "events": [
+                  [
+                    "move",
+                    "src",
+                    "reply"
+                  ],
+                  [
+                    "read",
+                    "src",
+                    "status_tag"
+                  ],
+                  [
+                    "acquire",
+                    "ready"
+                  ],
+                  [
+                    "cancel",
+                    "dst"
+                  ],
+                  [
+                    "retain",
+                    "src"
+                  ]
+                ],
+                "receipts": {
+                  "src": {
+                    "row": {
+                      "status_tag": 4294967293,
+                      "a": 0,
+                      "b": 0
+                    },
+                    "head": 4294967295,
+                    "next": 0
+                  }
+                },
+                "actions": [
+                  {
+                    "action": "cancel",
+                    "resource": "dst"
+                  },
+                  {
+                    "action": "retain",
+                    "resource": "src"
+                  }
+                ],
+                "cursors": {
+                  "dst": {
+                    "cursor": "tail",
+                    "initial": 4294967295,
+                    "final": 4294967295
+                  },
+                  "src": {
+                    "cursor": "head",
+                    "initial": 4294967295,
+                    "final": 4294967295
+                  }
+                },
+                "observations": {
+                  "ready": [
+                    0
+                  ]
+                },
+                "acquire_order": [
+                  "ready"
+                ]
+              }
+            },
+            "rust": {
+              "args": [
+                {
+                  "row": {
+                    "status_tag": 4294967293,
+                    "a": 0,
+                    "b": 0
+                  },
+                  "head": 4294967295,
+                  "next": 0
+                },
+                {
+                  "row": {
+                    "gen": 0,
+                    "tag": 0,
+                    "a": 0,
+                    "b": 0
+                  },
+                  "tail": 4294967295,
+                  "next": 0
+                },
+                {
+                  "reads": [
+                    0
+                  ]
+                },
+                268435455,
+                18446744073709551615
+              ],
+              "trace": {
+                "result": 3,
+                "slots": {
+                  "dst": {
+                    "row": {
+                      "gen": 0,
+                      "tag": 0,
+                      "a": 0,
+                      "b": 0
+                    },
+                    "tail": 4294967295,
+                    "next": 0
+                  }
+                },
+                "events": [
+                  [
+                    "move",
+                    "src",
+                    "reply"
+                  ],
+                  [
+                    "read",
+                    "src",
+                    "status_tag"
+                  ],
+                  [
+                    "acquire",
+                    "ready"
+                  ],
+                  [
+                    "cancel",
+                    "dst"
+                  ],
+                  [
+                    "retain",
+                    "src"
+                  ]
+                ],
+                "receipts": {
+                  "src": {
+                    "row": {
+                      "status_tag": 4294967293,
+                      "a": 0,
+                      "b": 0
+                    },
+                    "head": 4294967295,
+                    "next": 0
+                  }
+                },
+                "actions": [
+                  {
+                    "action": "cancel",
+                    "resource": "dst"
+                  },
+                  {
+                    "action": "retain",
+                    "resource": "src"
+                  }
+                ],
+                "cursors": {
+                  "dst": {
+                    "cursor": "tail",
+                    "initial": 4294967295,
+                    "final": 4294967295
+                  },
+                  "src": {
+                    "cursor": "head",
+                    "initial": 4294967295,
+                    "final": 4294967295
+                  }
+                },
+                "observations": {
+                  "ready": [
+                    0
+                  ]
+                },
+                "acquire_order": [
+                  "ready"
+                ]
+              }
+            }
+          }
+        }
+      ],
+      "samples": [
+        {
+          "ready": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "result": 3,
+          "observations": {
+            "ready": [
+              0
+            ]
+          }
+        },
+        {
+          "ready": [
+            0,
+            0,
+            0,
+            125
+          ],
+          "result": 3,
+          "observations": {
+            "ready": [
+              0
+            ]
+          }
+        }
+      ]
+    }
+  }
+}
