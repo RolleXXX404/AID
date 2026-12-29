@@ -6,6 +6,9 @@ rust-version = "1.88"
 publish = false
 description = "Independent AID Language front end for Core 0.1 and wire layouts"
 
+[features]
+research-prefix = []
+
 [lib]
 path = "rust/lib.rs"
 
@@ -16,6 +19,11 @@ path = "rust/main.rs"
 [[example]]
 name = "check_corpus"
 path = "rust/corpus.rs"
+
+[[example]]
+name = "prefix-proof"
+path = "verification/research/prefix_cli.rs"
+required-features = ["research-prefix"]
 
 [lints.rust]
 unsafe_code = "forbid"

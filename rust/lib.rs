@@ -10,6 +10,9 @@ mod parser;
 mod post;
 mod solver;
 
+#[cfg(feature = "research-prefix")]
+pub use post::prefix_experiment;
+
 pub use diagnostic::{CallFailure, Counterexample, Diagnostic, Note, explain};
 use std::str::FromStr;
 

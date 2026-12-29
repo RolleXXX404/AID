@@ -82,6 +82,17 @@ python3 -B aidc.py replay frame-run/FrameGate.json --case buffer --rust
 
 Стандартный прогон включает проверки `before` и небольшие контроли семантического сравнения. Полный перебор изменений, воспроизведение всех четырнадцати случаев и измерение времени запускаются отдельно. Файлы мутаций содержат исходный код.
 
+## Ограниченные свойства истории
+
+У [исследовательского прототипа](bounded-all.md) свой запуск. Нужны Z3 и его библиотека. Для контрольных сравнений используйте один и тот же CPU и записывайте параллельную нагрузку. Новый синтаксис в обычных фронтендах не включается.
+
+```bash
+cargo build --offline --locked --release --example prefix-proof --features research-prefix
+python3 -B verification/research/test_bounded_all.py -v
+python3 -B verification/research/test_prefix_parity.py -v
+python3 -B verification/research/prefix_cli_cost.py --rounds 20 -o prefix-cli.json
+```
+
 ## Составные протоколы
 
 Локальная копия `../aid-core-current` должна содержать коммит `23f58dc7bab433789ab8364e723eaa1bc5b9d025`. Стенд использует только чтение закреплённого Git-объекта. Для базовых испытаний ниже оставьте прежний каталог `../aid-core`.

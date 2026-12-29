@@ -42,6 +42,8 @@ class Rule:
             raise ValueError('require explicit bounds 0 <= lo <= ceiling <= 256')
         if type(self.drop_last) is not bool or type(self.guarded) is not bool:
             raise ValueError('expected boolean settings')
+        if not isinstance(self.predicate, str) or any(t in self.predicate for t in '[]{};'):
+            raise ValueError('expected one pure scalar predicate')
         # Reuse the production parser only for an ordinary pure scalar formula.
         code = f'proc rule(v:u{width},i:u{width})->u32 uses[] ensures [{self.predicate}] {{return 0;}}'
         (proc,) = Parser(code).module()
@@ -83,7 +85,7 @@ def element(proof, predicate, v, i):
         proof.bindings = previous
 
 
-def expand(proof, rule, mode):
+def expand(proof, rule, mode, evidence=None):
     if mode not in MODES:
         raise ValueError('unknown expansion')
     if rule.signal not in proof.params or proof.params[rule.signal][1].kind != 'signal':
@@ -98,6 +100,13 @@ def expand(proof, rule, mode):
     guard = f'(bvugt {count.term} {word(rule.lo + delta, w)})' if rule.guarded else 'true'
     coverage = Value(f'(bvule {count.term} {word(rule.ceiling, w)})', 1)
     entries = []
+
+    def add(inside, value, index):
+        body = element(proof, predicate, value, index)
+        entries.append(implies(inside, body))
+        if evidence is not None:
+            evidence.append((inside, body, index.term))
+
     if mode in ('sites', 'suffix'):
         later = 'false'
         for site in reversed(proof.reads):
@@ -114,20 +123,21 @@ def expand(proof, rule, mode):
                 included = f'(bvult {idx.term} {upper})'
             lower = f'(bvule {word(rule.lo, w)} {idx.term})' if rule.lo else 'true'
             inside = both(active, lower, included)
-            entries.append(implies(inside, element(proof, predicate, Value(site.symbol, w), idx)))
+            add(inside, Value(site.symbol, w), idx)
         entries.reverse()
+        if evidence is not None:
+            evidence.reverse()
     else:
         for i in range(rule.lo, rule.ceiling - delta):
             idx = Value(word(i, w), w)
             sub = Node(token, 'lit', (i,))
             v = proof.history(token, sub)
-            body = element(proof, predicate, v, idx)
             if mode == 'separate' and rule.guarded:
                 # The original hand-written idiom, avoiding subtraction.
                 inside = f'(bvugt {count.term} {word(i + delta, w)})'
             else:
                 inside = f'(bvult {idx.term} {upper})'
-            entries.append(implies(inside, body))
+            add(inside, v, idx)
     # A range overrun is always an error. Empty ranges are true. Unused
     # elements cannot contribute undefined arithmetic, on either expansion.
     if not entries:
@@ -152,8 +162,8 @@ def obligations(module, proc, rules, mode):
     p = module.exports[proc]
     if any(fn.internal for fn in module.procs.values()):
         raise ValueError('prototype does not import function summaries')
-    if not rules:
-        raise ValueError('supply at least one external rule')
+    if not 1 <= len(rules) <= 256:
+        raise ValueError('supply 1..256 external rules')
     # Existing requirements always remain in the base formula. For a body
     # without clauses the explicit ceiling serves as its first obligation.
     if not p.ensures:
@@ -167,13 +177,20 @@ def obligations(module, proc, rules, mode):
     else:
         skip = False
     proof = Obligations(p, module.graphs[proc])
+    proof.prefix_claims = {}
     for n, rule in enumerate(rules):
-        terms = expand(proof, rule, mode)
+        evidence = []
+        terms = expand(proof, rule, mode, evidence)
+        origin = (n + 1, rule, evidence)
+        if skip and n == 0:
+            proof.prefix_claims[0] = origin
         if not skip and mode != 'separate':
             # One author-supplied rule has one claim. Its explicit ceiling
             # remains an obligation, including on an otherwise empty range.
-            terms = [conjunction(terms)]
+            bound, body = terms
+            terms = [Value(both(bound.term, body.term), 1, valid=f'(=> {bound.term} {body.valid})')]
         for term in terms[int(skip and n == 0) :]:
+            proof.prefix_claims[proof.count] = origin
             proof.claim(proof.count, term)
             proof.count += 1
     return proof
@@ -187,6 +204,13 @@ def smt(proof, strategy='qfbv'):
     )
 
 
+def first_bad(entries, width):
+    bad = word(2**32 - 1, width)
+    for selected, body, pos in reversed(entries):
+        bad = f'(ite (and {selected} (not (and {body.valid} {body.term}))) {pos} {bad})'
+    return bad
+
+
 def solve(proof, query=None, budget=20):
     if query is None:
         query = smt(proof)
@@ -196,7 +220,13 @@ def solve(proof, query=None, budget=20):
         )
     except subprocess.TimeoutExpired as ex:
         return dict(status='UNKNOWN', reason='wall time limit', replies=len((ex.stdout or b'').split()))
+    except OSError as ex:
+        return dict(status='UNKNOWN', reason=str(ex), replies=0)
     replies = child.stdout.split()
+    if proof.proc.requires:
+        if replies[:1] != ['sat']:
+            return dict(status='UNKNOWN', reason='entry feasibility unconfirmed', replies=len(replies))
+        replies = replies[1:]
     if (
         child.returncode
         or child.stderr
@@ -215,8 +245,18 @@ def solve(proof, query=None, budget=20):
         *(s.symbol for s in proof.reads),
         *(s.active for s in proof.reads),
     ]
+    # Add markers only during the replay of an actual failure. The first
+    # defined false element masks all later undefined values, and vice versa.
+    prefix = getattr(proof, 'prefix_claims', {}).get(i)
+    program = proof.program()
+    if prefix:
+        number, rule, entries = prefix
+        width = proof.params[rule.signal][1].width
+        bad = first_bad(entries, width)
+        program += f'(define-fun bad_index () (_ BitVec {width}) {bad})\n'
+        names.append('bad_index')
     try:
-        failed = solver_bridge.replay_claim(proof.program(), i, names)
+        failed = solver_bridge.replay_claim(program, i, names)
     except solver_bridge.SolverError as ex:
         return dict(status='UNKNOWN', reason=str(ex))
     if failed is None or failed[0] != i:
@@ -225,9 +265,22 @@ def solve(proof, query=None, budget=20):
     if model['coverage'] != 1:
         return dict(status='UNKNOWN', reason='invalid exit coverage')
     trace = [dict(signal=s.signal, value=str(model[s.symbol])) for s in proof.reads if model[s.active]]
-    return dict(
+    result = dict(
         status='rejected', condition=i + 1, cause='false' if model[f'd{i}'] else 'undefined', trace=trace
     )
+    if prefix:
+        count = sum(e['signal'] == rule.signal for e in trace)
+        limit = count > rule.ceiling
+        underflow = rule.drop_last and not rule.guarded and count == 0
+        bad_index = model['bad_index']
+        if (
+            (limit and result['cause'] != 'false')
+            or (underflow and result['cause'] != 'undefined')
+            or (not limit and not underflow and not rule.lo <= bad_index < count - int(rule.drop_last))
+        ):
+            return dict(status='UNKNOWN', reason='inconsistent prefix witness')
+        result.update(rule=number, index=None if limit or underflow else bad_index)
+    return result
 
 
 def evaluate(module, proc, rules, mode, strategy='qfbv', budget=20):

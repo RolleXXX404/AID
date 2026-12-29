@@ -6,6 +6,10 @@ use crate::{MAX_DEPTH, Result, solver};
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
+#[cfg(feature = "research-prefix")]
+#[path = "../verification/research/prefix_rule.rs"]
+pub mod prefix_experiment;
+
 #[derive(Clone)]
 struct Cursor {
     count: String,

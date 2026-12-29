@@ -29,6 +29,10 @@ fn invoke(tool: &str, args: &[&str], input: &str) -> io::Result<String> {
 }
 
 fn check_command(program: &str) -> &'static str {
+    #[cfg(feature = "research-prefix")]
+    if program.contains("; aid: external prefix experiment\n") {
+        return "(check-sat-using qfbv)";
+    }
     if program.contains("; aid: scalar joins\n") || program.contains("; aid: event order\n") {
         "(check-sat-using (then ctx-simplify solve-eqs qfbv))"
     } else {
