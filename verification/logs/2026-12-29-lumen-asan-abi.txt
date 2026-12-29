@@ -1,0 +1,9 @@
+aarch64-unknown-linux-android24
+PASS expand AArch64 no x18/w18, Android ASan+UBSan ae43b7ada2f24ac46e6359df0ebb6eca451718e878190ec16a3f44d695d13b96
+PASS auto AArch64 no x18/w18, Android ASan+UBSan ae43b7ada2f24ac46e6359df0ebb6eca451718e878190ec16a3f44d695d13b96
+PASS keep AArch64 no x18/w18, Android ASan+UBSan ae43b7ada2f24ac46e6359df0ebb6eca451718e878190ec16a3f44d695d13b96
+PASS 2 AArch64 no x18/w18, Android ASan+UBSan ae43b7ada2f24ac46e6359df0ebb6eca451718e878190ec16a3f44d695d13b96
+PASS 4 AArch64 no x18/w18, Android ASan+UBSan ae43b7ada2f24ac46e6359df0ebb6eca451718e878190ec16a3f44d695d13b96
+PASS 8 AArch64 no x18/w18, Android ASan+UBSan ae43b7ada2f24ac46e6359df0ebb6eca451718e878190ec16a3f44d695d13b96
+PASS 16 AArch64 no x18/w18, Android ASan+UBSan ae43b7ada2f24ac46e6359df0ebb6eca451718e878190ec16a3f44d695d13b96
+exit 0

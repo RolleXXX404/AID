@@ -1,13 +1,14 @@
 """Run Lumen checks only against binaries rebuilt in a private temporary directory."""
 
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
 import os
 
 from audit import closed
-from objectinfo import require
+from objectinfo import inspect_elf, require
 from verification.cross import FLAGS
 from verification.frontend import ROOT
 from verification.loops.checks import CFLAGS, FREESTANDING, PROFILES
@@ -35,6 +36,18 @@ def objects(folder, label):
     return [folder / 'artifacts' / (label if key == 'raster' else target) / (key + '.o') for key in UNITS]
 
 
+def android_registers(blob):
+    """Android reserves x18. The stand-alone AID target does not."""
+
+    def no_x18(name, code):
+        require(
+            not any(re.search(r'\b[wx]18\b', s) for _, _, s in code),
+            f'{name} uses the Android platform register',
+        )
+
+    inspect_elf(blob, 'aarch64', {}, simd='neon', inspect_code=no_x18)
+
+
 def native(read, folder, *, ubsan=False, asan_cc=None):
     target = native_target()
     root = folder / 'artifacts' / target
@@ -42,6 +55,9 @@ def native(read, folder, *, ubsan=False, asan_cc=None):
     extra = []
     if asan_cc:
         extra = ['-O1', '-fsanitize=address,undefined', '-fno-omit-frame-pointer']
+        if target == 'aarch64' and b'android' in run(folder, asan_cc, '-dumpmachine'):
+            for path in objects(folder, target):
+                android_registers(path.read_bytes())
     elif ubsan:
         extra = [
             '-O1',
