@@ -1,0 +1,5 @@
+matrix floor32<Lane=32>(x: loan view<u32, Lane>, mid: edit view<u32, Lane>)
+    -> u32 uses [read(x), write(mid)] {
+    Math { mid[i:Lane] = max(x[i], 16); }
+    return 0;
+}

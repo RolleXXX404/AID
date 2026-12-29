@@ -1,0 +1,5 @@
+matrix cap32<Lane=32>(mid: loan view<u32, Lane>, dst: edit view<u32, Lane>)
+    -> u32 uses [read(mid), write(dst)] {
+    Math { dst[i:Lane] = min(mid[i], 235); }
+    return 0;
+}

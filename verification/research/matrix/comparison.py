@@ -49,15 +49,18 @@ class Reference:
         )
 
 
-def rust_comparison(candidate, reference):
+def rust_comparison(candidate, reference, consumer=None):
     with TemporaryDirectory() as work:
         path = Path(work) / 'reference.aid'
         path.write_bytes(reference.encode())
+        args = [SPEC, '--compare', '-', path]
+        if consumer is not None:
+            last = Path(work) / 'consumer.aid'
+            last.write_bytes(consumer.encode())
+            args = [SPEC, '--chain', '-', path, last]
         start = perf_counter_ns()
         try:
-            proc = subprocess.run(
-                [SPEC, '--compare', '-', path], input=candidate.encode(), capture_output=True, timeout=45
-            )
+            proc = subprocess.run(args, input=candidate.encode(), capture_output=True, timeout=45)
         except subprocess.TimeoutExpired as ex:
             raise Rejected('M13', 'independent reference comparison timed out') from ex
         elapsed = perf_counter_ns() - start
@@ -82,6 +85,8 @@ def rust_comparison(candidate, reference):
             return None, data['words']
         if data.get('code') == 'M14' and proc.returncode == 1:
             raise Rejected('M14', 'incompatible matrix interfaces')
+        if data.get('code') == 'M16' and proc.returncode == 1:
+            raise Rejected('M16', 'Rust rejected the matrix chain')
         if data.get('code') == 'M13' or proc.returncode == 2:
             raise Rejected('M13', 'Rust reference comparison is inconclusive', reason=data.get('message'))
     raise Rejected('M10', 'unexpected answer from Rust comparison')

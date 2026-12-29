@@ -1,0 +1,9 @@
+matrix restore<Col=3, Row=2>(
+    dst: loan view<u64, Col, Row>,
+    restored: edit view<u64, Row, Col>
+) -> u32 uses [read(dst), write(restored)] {
+    Math {
+        restored[i:Row, j:Col] = dst[j,i];
+    }
+    return 0;
+}

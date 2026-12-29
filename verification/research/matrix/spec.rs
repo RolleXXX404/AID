@@ -12,7 +12,7 @@ use std::fmt::Write;
 
 #[path = "comparison.rs"]
 mod comparison;
-pub use comparison::{Comparison, compare};
+pub use comparison::{Comparison, compare, compare_chain};
 
 type Range = (u64, u64);
 type Scope<'a> = Vec<(&'a str, &'a str)>;

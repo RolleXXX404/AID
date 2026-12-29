@@ -355,9 +355,7 @@ class Interpreter:
                 self.math.add(self.dest)
             return Data(
                 w,
-                tuple(
-                    self.q.define(w, f'(ite ({pred} {x} {y}) {x} {y})') for x, y in zip(a, b, strict=True)
-                ),
+                tuple(self.q.extremum(w, pred, x, y) for x, y in zip(a, b, strict=True)),
             )
         if m := re.fullmatch(
             rf'insertelement ({TYPE}) ({VALUE}), ({WORD}) ({ATOM}), i(?:32|64) (\d+)', rhs

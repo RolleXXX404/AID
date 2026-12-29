@@ -1,0 +1,6 @@
+matrix bias3<Dst=3>(y: loan view<u32, Dst>, bias: loan view<u32, Dst>, out: edit view<u32, Dst>)
+    -> u32 uses [read(y), read(bias), write(out)] {
+    guard max(y) <= 195075 && max(bias) <= 255 else return 2;
+    Math { out[s:Dst] = min(y[s] + bias[s], 255); }
+    return 0;
+}

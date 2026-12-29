@@ -73,6 +73,7 @@ BOUNDED_CONTEXT = '(check-sat-using (then (using-params ctx-simplify :max-steps 
 # Simplify reconverging Boolean paths before bit-blasting word products.
 # This tactic is selected before the first check. It never retries UNKNOWN.
 PRODUCT_JOINS = '(check-sat-using (then (using-params simplify :elim-and true) aig qfbv))'
+MATRIX_EXTREMA = '(check-sat-using (then (using-params simplify :bv-sort-ac true) solve-eqs qfbv))'
 CHAIN_CHECK = (
     '(check-sat-using (then simplify solve-eqs elim-uncnstr simplify '
     '(using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))'
@@ -133,6 +134,10 @@ def large_context(program):
 
 
 def check_command(program):
+    # Only the optional matrix checker emits this marker. Canonicalize
+    # commutative BV operations before comparing clamped products.
+    if '; aid: matrix clamped products\n' in program:
+        return MATRIX_EXTREMA
     # Keep the optional Rust experiment's exported command on the C adapter.
     if '; aid: external prefix experiment\n' in program:
         return '(check-sat-using qfbv)'

@@ -1,0 +1,7 @@
+matrix identity<Row=2, Col=3>(
+    src: loan view<u64, Row, Col>,
+    restored: edit view<u64, Row, Col>
+) -> u32 uses [read(src), write(restored)] {
+    Math { restored[i:Row, j:Col] = src[i,j]; }
+    return 0;
+}

@@ -1,0 +1,15 @@
+PASS tile-scalar-32 direct separate={'median': 23.255542755126953, 'p95': 24.28253173828125} fused={'median': 26.512542724609375, 'p95': 27.703445434570312} paired_ratio=0.877 faster=0/40
+PASS tile-scalar-32 reverse separate={'median': 23.181636810302734, 'p95': 24.20067596435547} fused={'median': 26.565589904785156, 'p95': 27.727279663085938} paired_ratio=0.870 faster=1/40
+PASS auto-scalar-32 direct separate={'median': 23.722450256347656, 'p95': 49.993202209472656} fused={'median': 21.543895721435547, 'p95': 28.180282592773438} paired_ratio=1.113 faster=33/40
+PASS auto-scalar-32 reverse separate={'median': 23.24700164794922, 'p95': 25.94391632080078} fused={'median': 21.236740112304688, 'p95': 24.17206573486328} paired_ratio=1.096 faster=37/40
+PASS auto-neon-32 direct separate={'median': 9.856422424316406, 'p95': 11.966224670410156} fused={'median': 6.666984558105469, 'p95': 7.909934997558594} paired_ratio=1.474 faster=38/40
+PASS auto-neon-32 reverse separate={'median': 9.80655288696289, 'p95': 10.817840576171875} fused={'median': 6.669166564941406, 'p95': 7.3548126220703125} paired_ratio=1.470 faster=40/40
+PASS auto-scalar-4 direct separate={'median': 3.3414306640625, 'p95': 3.5425033569335938} fused={'median': 2.403656005859375, 'p95': 2.6941299438476562} paired_ratio=1.390 faster=40/40
+PASS auto-scalar-4 reverse separate={'median': 3.3398475646972656, 'p95': 3.4403839111328125} fused={'median': 2.404052734375, 'p95': 2.5212783813476562} paired_ratio=1.390 faster=40/40
+PASS auto-scalar-8 direct separate={'median': 5.087062835693359, 'p95': 5.8237762451171875} fused={'median': 3.8073501586914062, 'p95': 4.371406555175781} paired_ratio=1.337 faster=38/40
+PASS auto-scalar-8 reverse separate={'median': 5.032218933105469, 'p95': 5.279777526855469} fused={'median': 3.8101272583007812, 'p95': 3.9549713134765625} paired_ratio=1.324 faster=40/40
+PASS auto-scalar-16 direct separate={'median': 8.662940979003906, 'p95': 9.320571899414062} fused={'median': 7.5634307861328125, 'p95': 8.186103820800781} paired_ratio=1.145 faster=39/40
+PASS auto-scalar-16 reverse separate={'median': 8.861621856689453, 'p95': 10.229751586914062} fused={'median': 7.596611022949219, 'p95': 9.013809204101562} paired_ratio=1.167 faster=38/40
+PASS auto-scalar-64 direct separate={'median': 44.19545364379883, 'p95': 45.50337219238281} fused={'median': 40.4842643737793, 'p95': 41.02269744873047} paired_ratio=1.092 faster=40/40
+PASS auto-scalar-64 reverse separate={'median': 30.417644500732422, 'p95': 36.12915802001953} fused={'median': 27.759674072265625, 'p95': 29.112098693847656} paired_ratio=1.096 faster=39/40
+exit 0

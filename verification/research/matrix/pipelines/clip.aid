@@ -1,0 +1,5 @@
+matrix clamp<Lane=32>(x: loan view<u32, Lane>, dst: edit view<u32, Lane>)
+    -> u32 uses [read(x), write(dst)] {
+    Math { dst[k:Lane] = max(16, min(235, x[k])); }
+    return 0;
+}

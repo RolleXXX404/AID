@@ -1,0 +1,317 @@
+{
+  "results": {
+    "serial": {
+      "after": {
+        "bytes": 13700,
+        "completed": 10,
+        "samples": [
+          {
+            "ns": 84039011,
+            "status": "unsat"
+          },
+          {
+            "ns": 79741406,
+            "status": "unsat"
+          },
+          {
+            "ns": 76160365,
+            "status": "unsat"
+          },
+          {
+            "ns": 77383438,
+            "status": "unsat"
+          },
+          {
+            "ns": 74027396,
+            "status": "unsat"
+          },
+          {
+            "ns": 72385781,
+            "status": "unsat"
+          },
+          {
+            "ns": 76884375,
+            "status": "unsat"
+          },
+          {
+            "ns": 75359427,
+            "status": "unsat"
+          },
+          {
+            "ns": 77548021,
+            "status": "unsat"
+          },
+          {
+            "ns": 79785469,
+            "status": "unsat"
+          }
+        ],
+        "sha256": "c4d4b216b30d7560299e9a618185606ce1b8eb8e2308a1310bdabcd79224baf1",
+        "strategy": "(check-sat-using (then (using-params simplify :bv-sort-ac true) solve-eqs qfbv))",
+        "wall_ns": {
+          "median": 77133906.5,
+          "p95": 84039011
+        },
+        "warmup": {
+          "ns": 77945625,
+          "status": "unsat"
+        }
+      },
+      "before": {
+        "bytes": 12634,
+        "completed": 0,
+        "samples": [
+          {
+            "ns": 6435080883,
+            "query": 14,
+            "reason": "timeout",
+            "status": "unknown"
+          },
+          {
+            "ns": 6450767706,
+            "query": 14,
+            "reason": "timeout",
+            "status": "unknown"
+          },
+          {
+            "ns": 6388021352,
+            "query": 14,
+            "reason": "timeout",
+            "status": "unknown"
+          },
+          {
+            "ns": 6397044737,
+            "query": 14,
+            "reason": "timeout",
+            "status": "unknown"
+          },
+          {
+            "ns": 6397496248,
+            "query": 14,
+            "reason": "timeout",
+            "status": "unknown"
+          },
+          {
+            "ns": 6402219477,
+            "query": 14,
+            "reason": "timeout",
+            "status": "unknown"
+          },
+          {
+            "ns": 6393069998,
+            "query": 14,
+            "reason": "timeout",
+            "status": "unknown"
+          },
+          {
+            "ns": 6380411143,
+            "query": 14,
+            "reason": "timeout",
+            "status": "unknown"
+          },
+          {
+            "ns": 6037305414,
+            "query": 14,
+            "reason": "timeout",
+            "status": "unknown"
+          },
+          {
+            "ns": 6170853487,
+            "query": 14,
+            "reason": "timeout",
+            "status": "unknown"
+          }
+        ],
+        "sha256": "dfc1ec09bf9879f7c5d8991ed6d1b691959650aea4aa52e06f6d70598082810b",
+        "strategy": "(check-sat)",
+        "wall_ns": {
+          "median": 6395057367.5,
+          "p95": 6450767706
+        },
+        "warmup": {
+          "ns": 6458917966,
+          "query": 14,
+          "reason": "timeout",
+          "status": "unknown"
+        }
+      },
+      "claims": [
+        "lossless interval arga_32 0..255",
+        "lossless interval argb_32 0..255",
+        "transfer mul u32 nuw nsw [0,255] [0,255]",
+        "lossless interval arga_32 0..65025",
+        "lossless interval argb_32 0..65025",
+        "transfer add u32 nuw nsw [0,65025] [0,65025]",
+        "lossless interval arga_32 0..130050",
+        "transfer add u32 nuw nsw [0,130050] [0,65025]",
+        "lossless interval arga_32 0..195075",
+        "transfer add u32 nuw nsw [0,195075] [0,255]",
+        "unique exit and exact status",
+        "defined LLVM operations",
+        "out[0] count and value",
+        "out[1] count and value",
+        "out[2] count and value"
+      ],
+      "level": 2,
+      "target_ir_sha256": "7dd5b7d7ea11b4389eff1407b2c93376c2b2b686a22b19e1a9f240b041bac221"
+    },
+    "tile": {
+      "after": {
+        "bytes": 11830,
+        "completed": 10,
+        "samples": [
+          {
+            "ns": 79675365,
+            "status": "unsat"
+          },
+          {
+            "ns": 83190365,
+            "status": "unsat"
+          },
+          {
+            "ns": 81954271,
+            "status": "unsat"
+          },
+          {
+            "ns": 85706458,
+            "status": "unsat"
+          },
+          {
+            "ns": 88240989,
+            "status": "unsat"
+          },
+          {
+            "ns": 82656667,
+            "status": "unsat"
+          },
+          {
+            "ns": 82395833,
+            "status": "unsat"
+          },
+          {
+            "ns": 84715521,
+            "status": "unsat"
+          },
+          {
+            "ns": 90184531,
+            "status": "unsat"
+          },
+          {
+            "ns": 95305052,
+            "status": "unsat"
+          }
+        ],
+        "sha256": "6efcb4d6092661159e9347a52c1e959efa91680465cbcfd8ba6879cfa61ecfa4",
+        "strategy": "(check-sat-using (then (using-params simplify :bv-sort-ac true) solve-eqs qfbv))",
+        "wall_ns": {
+          "median": 83952943.0,
+          "p95": 95305052
+        },
+        "warmup": {
+          "ns": 102628646,
+          "status": "unsat"
+        }
+      },
+      "before": {
+        "bytes": 10695,
+        "completed": 0,
+        "samples": [
+          {
+            "ns": 8055436924,
+            "query": 15,
+            "reason": "timeout",
+            "status": "unknown"
+          },
+          {
+            "ns": 7860312497,
+            "query": 15,
+            "reason": "timeout",
+            "status": "unknown"
+          },
+          {
+            "ns": 7409246091,
+            "query": 15,
+            "reason": "timeout",
+            "status": "unknown"
+          },
+          {
+            "ns": 7869089528,
+            "query": 15,
+            "reason": "timeout",
+            "status": "unknown"
+          },
+          {
+            "ns": 7879125674,
+            "query": 15,
+            "reason": "timeout",
+            "status": "unknown"
+          },
+          {
+            "ns": 7833464008,
+            "query": 15,
+            "reason": "timeout",
+            "status": "unknown"
+          },
+          {
+            "ns": 7832875518,
+            "query": 15,
+            "reason": "timeout",
+            "status": "unknown"
+          },
+          {
+            "ns": 7775313643,
+            "query": 15,
+            "reason": "timeout",
+            "status": "unknown"
+          },
+          {
+            "ns": 7768213279,
+            "query": 15,
+            "reason": "timeout",
+            "status": "unknown"
+          },
+          {
+            "ns": 7936387497,
+            "query": 15,
+            "reason": "timeout",
+            "status": "unknown"
+          }
+        ],
+        "sha256": "3935117a860f4119f2158146ddf636d86a3295e1728e6bc7980d75b259ead8c1",
+        "strategy": "(check-sat)",
+        "wall_ns": {
+          "median": 7846888252.5,
+          "p95": 8055436924
+        },
+        "warmup": {
+          "ns": 7798816039,
+          "query": 15,
+          "reason": "timeout",
+          "status": "unknown"
+        }
+      },
+      "claims": [
+        "lossless interval arga_32 0..255",
+        "lossless interval argb_32 0..255",
+        "transfer mul u32  [0,255] [0,255]",
+        "transfer mul u32 nuw nsw [0,255] [0,255]",
+        "lossless interval arga_32 0..65025",
+        "lossless interval argb_32 0..65025",
+        "transfer add u32  [0,65025] [0,65025]",
+        "lossless interval arga_32 0..130050",
+        "transfer add u32  [0,130050] [0,65025]",
+        "lossless interval arga_32 0..195075",
+        "transfer add u32  [0,195075] [0,255]",
+        "unique exit and exact status",
+        "defined LLVM operations",
+        "out[0] count and value",
+        "out[1] count and value",
+        "out[2] count and value"
+      ],
+      "level": 2,
+      "target_ir_sha256": "b17cf9d7974c2526d652f226186370e73a2264fb962a988df7c76449b4c4058c"
+    }
+  },
+  "timeout_ms": 5000,
+  "z3": "4.13.3.0"
+}

@@ -26,12 +26,21 @@ fn cell(param: usize, index: usize) -> String {
     format!("p{param}_{index}")
 }
 
+type Cells = BTreeMap<(usize, usize), String>;
+
 struct Encoder {
     lines: String,
     next: usize,
+    bindings: Option<Cells>,
 }
 
 impl Encoder {
+    fn load(&self, id: usize, index: usize) -> String {
+        self.bindings
+            .as_ref()
+            .map_or_else(|| cell(id, index), |row| row[&(id, index)].clone())
+    }
+
     fn bind(&mut self, width: u32, value: String) -> String {
         let n = self.next;
         self.next += 1;
@@ -58,7 +67,7 @@ impl Encoder {
                 for j in 0..view.count {
                     breaches.push(format!(
                         "({cmp} {} {})",
-                        cell(id, j),
+                        self.load(id, j),
                         literal(threshold, view.width)
                     ));
                 }
@@ -105,7 +114,7 @@ impl Encoder {
                 if offset >= view.count || view.edit || view.width != width {
                     return Err(node.at.error("M10", "invalid reference in checked law"));
                 }
-                Ok(cell(*id, offset))
+                Ok(self.load(*id, offset))
             }
             Op::Binary => {
                 let x = self.expression(source, &node.children[0], width, env)?;
@@ -130,7 +139,7 @@ impl Encoder {
         }
     }
 
-    fn outputs(&mut self, law: &Checked<'_>) -> Result<BTreeMap<(usize, usize), String>> {
+    fn outputs(&mut self, law: &Checked<'_>) -> Result<Cells> {
         let mut values = BTreeMap::new();
         for (id, term) in &law.equations {
             let dest = &law.input.params[*id];
@@ -153,17 +162,14 @@ impl Encoder {
     }
 }
 
-fn encode(a: &Checked<'_>, b: &Checked<'_>) -> Result<(String, Vec<String>)> {
-    let pos = a.input.words[0];
-    if !same_interface(a, b) {
-        return Err(pos.error("M14", "the declared axes, views or status width disagree"));
-    }
+fn inputs(a: &Checked<'_>) -> (Encoder, Vec<String>) {
     let mut enc = Encoder {
         lines: format!(
             "(set-logic QF_BV)\n(set-option :timeout {})\n",
             solver::TIMEOUT_MS
         ),
         next: 0,
+        bindings: None,
     };
     let mut names = Vec::new();
     for (i, p) in a.input.params.iter().enumerate() {
@@ -173,10 +179,18 @@ fn encode(a: &Checked<'_>, b: &Checked<'_>) -> Result<(String, Vec<String>)> {
             names.push(key);
         }
     }
-    let r = enc.result(a);
-    let s = enc.result(b);
-    let left = enc.outputs(a)?;
-    let right = enc.outputs(b)?;
+    (enc, names)
+}
+
+fn finish(
+    a: &Checked<'_>,
+    mut enc: Encoder,
+    r: String,
+    s: String,
+    left: Cells,
+    right: Cells,
+) -> Result<String> {
+    let pos = a.input.words[0];
     let total = a
         .input
         .params
@@ -199,7 +213,21 @@ fn encode(a: &Checked<'_>, b: &Checked<'_>) -> Result<(String, Vec<String>)> {
         literal(0, a.status)
     )
     .unwrap();
-    Ok((enc.lines, names))
+    Ok(enc.lines)
+}
+
+fn encode(a: &Checked<'_>, b: &Checked<'_>) -> Result<(String, Vec<String>)> {
+    if !same_interface(a, b) {
+        return Err(
+            a.input.words[0].error("M14", "the declared axes, views or status width disagree")
+        );
+    }
+    let (mut enc, names) = inputs(a);
+    let r = enc.result(a);
+    let s = enc.result(b);
+    let left = enc.outputs(a)?;
+    let right = enc.outputs(b)?;
+    Ok((finish(a, enc, r, s, left, right)?, names))
 }
 
 pub fn compare(candidate: &str, reference: &str) -> Result<Comparison> {
@@ -208,13 +236,121 @@ pub fn compare(candidate: &str, reference: &str) -> Result<Comparison> {
     let a = checked(&lhs)?;
     let b = checked(&rhs)?;
     let (program, inputs) = encode(&a, &b)?;
-    let pos = a.input.words[0];
+    decide(a.input.words[0], program, inputs)
+}
+
+fn decide(pos: Token<'_>, program: String, inputs: Vec<String>) -> Result<Comparison> {
     match solver::solve(&program, 1, &inputs) {
         Ok(None) => Ok(Comparison::Equivalent(solver::queries(&program, 1))),
         Ok(Some((0, data))) => Ok(Comparison::Different(data)),
         Ok(Some(_)) => Err(pos.error("M13", "unexpected reference comparison model")),
         Err(e) => Err(pos.error("M13", format!("reference comparison inconclusive: {e}"))),
     }
+}
+
+// Independently derive the only permitted public interface. An intermediate
+// is identified by its name, exact axis sequence, shape and word width.
+fn connection(a: &Checked<'_>, b: &Checked<'_>, whole: &Checked<'_>) -> Result<(usize, usize)> {
+    let mismatch = || whole.input.words[0].error("M16", "incompatible matrix chain");
+    let [(out, _)] = a.equations.as_slice() else {
+        return Err(mismatch());
+    };
+    let tmp = &a.input.params[*out];
+    let input = *b.input.positions.get(tmp.name).ok_or_else(mismatch)?;
+    let peer = &b.input.params[input];
+    if peer.edit
+        || tmp.width != peer.width
+        || tmp.axes != peer.axes
+        || tmp.count != peer.count
+        || a.status != b.status
+        || a.status != whole.status
+    {
+        return Err(mismatch());
+    }
+    let mut dims = a.input.axes.clone();
+    for (&axis, &extent) in &b.input.axes {
+        if dims
+            .insert(axis, extent)
+            .is_some_and(|earlier| earlier != extent)
+        {
+            return Err(mismatch());
+        }
+    }
+    if dims != whole.input.axes {
+        return Err(mismatch());
+    }
+    let mut expected: Vec<_> = a.input.params.iter().filter(|v| !v.edit).collect();
+    for (i, p) in b.input.params.iter().enumerate() {
+        if i == input {
+            continue;
+        }
+        if let Some(q) = expected.iter().find(|q| q.name == p.name) {
+            if p.edit || p.width != q.width || p.axes != q.axes {
+                return Err(mismatch());
+            }
+        } else {
+            expected.push(p);
+        }
+    }
+    if expected.len() != whole.input.params.len()
+        || !expected.iter().zip(&whole.input.params).all(|(p, q)| {
+            p.name == q.name && p.edit == q.edit && p.width == q.width && p.axes == q.axes
+        })
+    {
+        return Err(mismatch());
+    }
+    Ok((*out, input))
+}
+
+fn external(stage: &Checked<'_>, whole: &Checked<'_>, private: usize) -> Cells {
+    let mut bindings = Cells::new();
+    for (id, p) in stage.input.params.iter().enumerate() {
+        if p.edit || id == private {
+            continue;
+        }
+        let k = whole.input.positions[p.name];
+        for i in 0..p.count {
+            bindings.insert((id, i), cell(k, i));
+        }
+    }
+    bindings
+}
+
+pub fn compare_chain(candidate: &str, producer: &str, consumer: &str) -> Result<Comparison> {
+    let fused = normalized(candidate)?;
+    let first = normalized(producer)?;
+    let second = normalized(consumer)?;
+    let whole = checked(&fused)?;
+    let a = checked(&first)?;
+    let b = checked(&second)?;
+    let (out, input) = connection(&a, &b, &whole)?;
+    let (mut enc, names) = inputs(&whole);
+    let actual = enc.result(&whole);
+    let observed = enc.outputs(&whole)?;
+    enc.bindings = Some(external(&a, &whole, out));
+    let r = enc.result(&a);
+    let mut next = external(&b, &whole, input);
+    for ((id, index), value) in enc.outputs(&a)? {
+        if id != out {
+            return Err(a.input.words[0].error("M16", "unexpected intermediate"));
+        }
+        next.insert((input, index), value);
+    }
+    enc.bindings = Some(next);
+    // Keep every consumer guard, including those omitted by a proposed
+    // lowering. A nonzero producer status takes absolute priority.
+    let s = enc.result(&b);
+    let code = enc.bind(
+        whole.status,
+        format!("(ite (= {r} {}) {s} {r})", literal(0, whole.status)),
+    );
+    let mut expected = Cells::new();
+    for ((id, index), value) in enc.outputs(&b)? {
+        let dest = whole.input.positions[b.input.params[id].name];
+        expected.insert((dest, index), value);
+    }
+    let program = finish(&whole, enc, actual, code, observed, expected)?;
+    decide(whole.input.words[0], program, names)
 }
 
 #[cfg(test)]

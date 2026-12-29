@@ -63,6 +63,7 @@ class Obligations:
         self.returns = []
         self.safety = []
         self.reconverged = False
+        self.literal_extrema = False
         self.claims = []
         for i, v in enumerate(spec.law.views.values()):
             for j in range(v.size):
@@ -98,6 +99,15 @@ class Obligations:
             result = self.define(width, f'(ite {test} {result} {code})')
         return self.define(1, joint(*success)), result
 
+    def extremum(self, width, pred, x, y):
+        # Unsigned min/max are commutative, including ties. Give the
+        # literal the same position in both representations of a clamp.
+        if y.startswith('(_ bv') and not x.startswith('(_ bv'):
+            x, y = y, x
+        if x.startswith('(_ bv') and not y.startswith('(_ bv'):
+            self.literal_extrema = True
+        return self.define(width, f'(ite ({pred} {x} {y}) {x} {y})')
+
     def value(self, term, width):
         if term.op == 'load':
             return self.inputs[term.data]
@@ -107,7 +117,7 @@ class Obligations:
         def combine(a, b):
             if term.op in ('min', 'max'):
                 cmp = 'bvult' if term.op == 'min' else 'bvugt'
-                return self.define(width, f'(ite ({cmp} {b} {a}) {b} {a})')
+                return self.extremum(width, cmp, b, a)
             op = {'+': 'bvadd', '-': 'bvsub', '*': 'bvmul', 'sum': 'bvadd'}[term.op]
             return self.define(width, f'({op} {a} {b})')
 
@@ -154,6 +164,8 @@ class Obligations:
         # Keep the ordinary strategy for e.g. comparisons of unmodified inputs.
         if self.reconverged and any('(bvmul ' in line for line in self.lines):
             self.lines.append('; aid: scalar joins')
+        elif self.literal_extrema and any('(bvmul ' in line for line in self.lines):
+            self.lines.append('; aid: matrix clamped products')
         return '\n'.join(self.lines) + '\n'
 
     def prove(self):
@@ -165,7 +177,14 @@ class Obligations:
             failure = solver_bridge.solve(program, count, names)
         except solver_bridge.Unknown as ex:
             query = ex.index + 1 if ex.index is not None else None
-            raise Rejected('M13', f'unknown in matrix proof: {ex}', query=query) from ex
+            raise Rejected(
+                'M13',
+                f'unknown in matrix proof: {ex}',
+                query=query,
+                label=self.claims[query - 1] if query and 0 < query <= count else None,
+                budget_ms=solver_bridge.TIMEOUT_MS,
+                strategy=solver_bridge.check_command(program),
+            ) from ex
         except solver_bridge.SolverError as ex:
             raise Rejected('M13', f'inconclusive matrix proof: {ex}') from ex
         elapsed = perf_counter_ns() - start

@@ -17,11 +17,31 @@ def conjunction(checks):
     return pairs(checks, lambda a, b: f'({a} && {b})')
 
 
+def clamp_input(eq, view):
+    """First, independent bound of a two-sided constant clamp on a word."""
+    root = eq.expr
+    if view.width != 32 or view.size < 4 or root.op not in ('min', 'max') or root.data is not None:
+        return None
+    first, second = root.args
+    if first.op == 'word':
+        first, second = second, first
+    if (
+        second.op == 'word'
+        and first.op in ('min', 'max')
+        and first.op != root.op
+        and first.data is None
+        and {arg.op for arg in first.args} == {'word', 'load'}
+    ):
+        return first
+    return None
+
+
 class Emitter:
-    def __init__(self, law, tiled, first_group):
+    def __init__(self, law, tiled, first_group, group_clamps=False):
         self.law = law
         self.tiled = tiled
         self.first_group = first_group
+        self.group_clamps = group_clamps
         self.lines = []
         self.loaded = {}
         self.serial = 0
@@ -129,10 +149,18 @@ class Emitter:
             view = self.law.views[eq.dest]
             indices = list(product(*(range(k) for k in view.shape)))
             tile = 128 // view.width if self.tiled else 1
+            inner = clamp_input(eq, view) if self.group_clamps else None
             for base in range(0, len(indices), tile):
                 stores = []
                 self.cache.clear()
-                for pos in range(base, min(base + tile, len(indices))):
+                group = range(base, min(base + tile, len(indices)))
+                if inner is not None:
+                    # Interleave four independent compare/select chains.
+                    # The cache is scoped to this group of read-only inputs.
+                    for lane in group:
+                        env = dict(zip(eq.indices, indices[lane], strict=True))
+                        self.expression(inner, env, view.width)
+                for pos in group:
                     env = dict(zip(eq.indices, indices[pos], strict=True))
                     value = self.expression(eq.expr, env, view.width)
                     stores.append(f'store {view.name}[{pos}] = {value};')
@@ -152,11 +180,13 @@ class Emitter:
         )
 
 
-def lower(law, mode, *, first_group=0):
+def lower(law, mode, *, first_group=0, group_clamps=False):
     if mode not in ('serial', 'tile'):
         raise ValueError(f'unknown matrix schedule {mode}')
     if first_group and not (
         mode == 'tile' and law.guards and 0 < first_group < law.views[law.guards[0].checks[0][0]].size
     ):
         raise ValueError('invalid leading group')
-    return Emitter(law, mode == 'tile', first_group).code()
+    if group_clamps and mode != 'tile':
+        raise ValueError('clamp grouping requires a tiled schedule')
+    return Emitter(law, mode == 'tile', first_group, group_clamps).code()

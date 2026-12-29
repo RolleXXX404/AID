@@ -1,0 +1,18 @@
+PASS aarch64 O0: 9 strict objects, 4096 inputs per pipeline
+PASS aarch64 O1: 9 strict objects, 4096 inputs per pipeline
+PASS aarch64 O2: 9 strict objects, 4096 inputs per pipeline
+PASS aarch64 O3: 9 strict objects, 4096 inputs per pipeline
+PASS riscv64 O0: 9 strict objects, 4096 inputs per pipeline
+PASS riscv64 O1: 9 strict objects, 4096 inputs per pipeline
+PASS riscv64 O2: 9 strict objects, 4096 inputs per pipeline
+PASS riscv64 O3: 9 strict objects, 4096 inputs per pipeline
+PASS x86_64 O0: 9 strict objects, 4096 inputs per pipeline
+PASS x86_64 O1: 9 strict objects, 4096 inputs per pipeline
+PASS x86_64 O2: 9 strict objects, 4096 inputs per pipeline
+PASS x86_64 O3: 9 strict objects, 4096 inputs per pipeline
+PASS wasm32 O0: 9 strict objects, 4096 inputs per pipeline
+PASS wasm32 O1: 9 strict objects, 4096 inputs per pipeline
+PASS wasm32 O2: 9 strict objects, 4096 inputs per pipeline
+PASS wasm32 O3: 9 strict objects, 4096 inputs per pipeline
+PASS 3 pipelines, 144 builds, host=aarch64, 4 native, 12 QEMU, 4 Node
+exit 0

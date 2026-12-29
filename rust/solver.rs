@@ -153,6 +153,10 @@ fn large_context(program: &str) -> bool {
 }
 
 pub(crate) fn check_command(program: &str) -> &'static str {
+    #[cfg(feature = "research-matrix")]
+    if program.contains("; aid: matrix clamped products\n") {
+        return "(check-sat-using (then (using-params simplify :bv-sort-ac true) solve-eqs qfbv))";
+    }
     #[cfg(feature = "research-prefix")]
     if program.contains("; aid: external prefix experiment\n") {
         return "(check-sat-using qfbv)";

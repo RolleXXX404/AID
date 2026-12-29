@@ -14,10 +14,11 @@ from verification.frontend import InconclusiveRustProof, checked_ir
 
 from .agreement import Rejected, agree
 from .comparison import Reference, _compare
+from .fusion import Pipeline, fuse
 from .ir import Interpreter
 from .law import Specification
 from .proof import Proof
-from .schedule import lower
+from .schedule import clamp_input, lower
 
 
 def digest(data):
@@ -61,6 +62,7 @@ class Checked:
     requested: str
     decision: str
     reference: Reference | None = None
+    pipeline: Pipeline | None = None
 
     def summary(self):
         law = self.spec.law
@@ -94,11 +96,13 @@ class Checked:
         )
         if self.reference:
             report['reference'] = self.reference.summary(self.source)
+        if self.pipeline:
+            report['pipeline'] = self.pipeline.summary()
         return report
 
 
-def attempt(spec, target, schedule, opt, profile, *, first_group=0):
-    text = lower(spec.law, schedule, first_group=first_group)
+def attempt(spec, target, schedule, opt, profile, *, first_group=0, group_clamps=False):
+    text = lower(spec.law, schedule, first_group=first_group, group_clamps=group_clamps)
     try:
         module, _ = compile_with_proofs(text, target)
         raw = checked_ir(text, module, True, simd=profile)
@@ -130,18 +134,23 @@ def attempt(spec, target, schedule, opt, profile, *, first_group=0):
 
 
 def compile_matrix(
-    source, *, target='aarch64', opt=2, profile=None, schedule='auto', strict=False, against=None
+    source, *, target='aarch64', opt=2, profile=None, schedule='auto', strict=False, against=None, then=None
 ):
     if schedule not in ('auto', 'serial', 'tile') or type(opt) is not int or opt not in range(4):
         raise ValueError('invalid matrix schedule or optimization level')
     profile = resolve_simd(target, profile)
-    spec = agree(source)
+    pipeline = fuse(source, then) if then is not None else None
+    if pipeline:
+        source, spec = pipeline.source, pipeline.spec
+    else:
+        spec = agree(source)
     # A fallback is never an alternative to proving the user's reference.
     reference = _compare(source, spec, against) if against is not None else None
     base = attempt(spec, target, 'serial', 0, None)
     mode = schedule
     decision = 'explicit'
     first_group = 0
+    group_clamps = False
     if mode == 'auto':
         # A 3 x 3 u32 row contains nine words, but neither axis spans
         # a full 128-bit vector. Grouping the guards alone cost more
@@ -149,6 +158,15 @@ def compile_matrix(
         wide = any(max(v.shape) >= 128 // v.width for v in spec.law.views.values())
         mode = 'tile' if opt >= 2 and wide else 'serial'
         decision = 'low-optimization' if opt < 2 else 'full-axis' if wide else 'short-axes'
+        if (
+            mode == 'tile'
+            and target == 'aarch64'
+            and profile is None
+            and opt == 3
+            and any(clamp_input(eq, spec.law.views[eq.dest]) for eq in spec.law.equations)
+        ):
+            group_clamps = True
+            decision = 'group-clamps'
         if mode == 'tile' and profile == 'neon' and spec.law.guards:
             first = spec.law.views[spec.law.guards[0].checks[0][0]]
             if first.width == 32 and first.size >= 48:
@@ -158,7 +176,9 @@ def compile_matrix(
     rejected = None
     if (mode, opt, profile) != ('serial', 0, None):
         try:
-            selected = attempt(spec, target, mode, opt, profile, first_group=first_group)
+            selected = attempt(
+                spec, target, mode, opt, profile, first_group=first_group, group_clamps=group_clamps
+            )
         except Rejected as ex:
             if strict or ex.code not in ('M11', 'M12', 'M13'):
                 raise
@@ -172,7 +192,7 @@ def compile_matrix(
                 detail=ex.detail,
                 status={'M11': 'unsupported', 'M12': 'different', 'M13': 'unknown'}[ex.code],
             )
-    return Checked(source, spec, target, base, selected, rejected, schedule, decision, reference)
+    return Checked(source, spec, target, base, selected, rejected, schedule, decision, reference, pipeline)
 
 
 def rust_binding(law, target, profile):
@@ -237,6 +257,11 @@ def _artifacts(checked, *, require_simd=False):
         files['reference-law.txt'] = reference.spec.canonical().encode()
         files['comparison-python.smt2'] = reference.python.script.encode('ascii')
         files['comparison-rust.smt2'] = reference.rust.script.encode('ascii')
+    if pipeline := checked.pipeline:
+        files['producer.matrix'] = pipeline.producer.encode()
+        files['consumer.matrix'] = pipeline.consumer.encode()
+        files['fusion-python.smt2'] = pipeline.python.script.encode('ascii')
+        files['fusion-rust.smt2'] = pipeline.rust.script.encode('ascii')
     files['baseline.aid'] = checked.baseline.source.encode()
     files['baseline-raw.ll'] = checked.baseline.raw.encode()
     files['baseline-target.ll'] = checked.baseline.target_ir.encode()
@@ -260,6 +285,7 @@ def _artifacts(checked, *, require_simd=False):
         'agreement.py',
         'comparison.py',
         'comparison.rs',
+        'fusion.py',
         'schedule.py',
         'proof.py',
         'ranges.py',

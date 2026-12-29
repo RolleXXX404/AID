@@ -1,5 +1,5 @@
 //! Standalone reference compiler for the optional matrix experiment.
-use aidc::matrix_experiment::{Comparison, compare, specification};
+use aidc::matrix_experiment::{Comparison, compare, compare_chain, specification};
 use std::io::{self, Read};
 use std::process::ExitCode;
 
@@ -16,21 +16,31 @@ fn read(path: &str) -> io::Result<String> {
 
 fn execute() -> io::Result<ExitCode> {
     let args: Vec<_> = std::env::args().skip(1).collect();
-    let (path, reference) = match args.as_slice() {
-        [] => ("-", None),
-        [file] => (file.as_str(), None),
+    let (path, reference, consumer) = match args.as_slice() {
+        [] => ("-", None, None),
+        [file] => (file.as_str(), None, None),
         [mode, file, other] if mode == "--compare" && (file != "-" || other != "-") => {
-            (file.as_str(), Some(other))
+            (file.as_str(), Some(other), None)
+        }
+        [mode, file, first, second] if mode == "--chain" && first != "-" && second != "-" => {
+            (file.as_str(), Some(first), Some(second))
         }
         _ => {
-            eprintln!("usage: matrix-spec FILE | matrix-spec --compare FILE REFERENCE");
+            eprintln!(
+                "usage: matrix-spec FILE | --compare FILE REFERENCE | --chain FUSED PRODUCER CONSUMER"
+            );
             return Ok(ExitCode::from(2));
         }
     };
     let text = read(path)?;
     if let Some(other) = reference {
         let spec = read(other)?;
-        return Ok(match compare(&text, &spec) {
+        let decision = if let Some(last) = consumer {
+            compare_chain(&text, &spec, &read(last)?)
+        } else {
+            compare(&text, &spec)
+        };
+        return Ok(match decision {
             Ok(Comparison::Equivalent(script)) => {
                 print!("{script}");
                 ExitCode::SUCCESS
@@ -45,12 +55,19 @@ fn execute() -> io::Result<ExitCode> {
                 ExitCode::FAILURE
             }
             Err(err) => {
-                let origin =
-                    if !matches!(err.code, "M10" | "M13" | "M14") && specification(&text).is_ok() {
-                        other.as_str()
+                let origin = if !matches!(err.code, "M10" | "M13" | "M14" | "M16")
+                    && specification(&text).is_ok()
+                {
+                    if let Some(last) = consumer
+                        && specification(&spec).is_ok()
+                    {
+                        last.as_str()
                     } else {
-                        path
-                    };
+                        other.as_str()
+                    }
+                } else {
+                    path
+                };
                 eprintln!("{}", err.json(origin));
                 if err.code == "M13" {
                     ExitCode::from(2)

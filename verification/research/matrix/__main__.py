@@ -13,6 +13,7 @@ from .agreement import Rejected, agree
 from .comparison import compare
 from .compiler import compile_matrix, publish
 from .execute import execute
+from .fusion import fuse
 from .source import MAX_SOURCE
 
 
@@ -35,8 +36,9 @@ def read(path):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action', choices=['law', 'compare', 'check', 'run', 'prove', 'build'])
+    parser.add_argument('action', choices=['law', 'compare', 'fuse', 'check', 'run', 'prove', 'build'])
     parser.add_argument('source', type=Path)
+    parser.add_argument('--then', type=Path, help='compose with a consumer of the single private output')
     parser.add_argument(
         '--against', type=Path, help='require equivalent behavior to this second matrix law'
     )
@@ -75,6 +77,10 @@ def main():
         parser.error('--format applies to compare or prove')
     if args.action == 'compare' and not args.against:
         parser.error('compare requires --against FILE')
+    if args.action == 'fuse' and (not args.then or args.against):
+        parser.error('fuse requires --then FILE, use check --then FILE --against FILE for a third law')
+    if args.then and args.action in ('compare', 'law'):
+        parser.error('--then applies to fuse, check, run, prove and build')
     if args.against and args.action == 'law':
         parser.error('use compare to check a reference')
     if args.encoder and (args.action != 'compare' or args.format != 'smt2'):
@@ -84,7 +90,9 @@ def main():
         if args.diagnostic_format == 'json':
             print(json.dumps(dict(code=code, message=message, **detail)), file=sys.stderr)
         else:
-            path = args.against if detail.get('side') == 'reference' else args.source
+            path = {'reference': args.against, 'consumer': args.then, 'generated': '<fused>'}.get(
+                detail.get('side'), args.source
+            )
             print(f'{path}: {message}', file=sys.stderr)
             if code == 'M15':
                 diff = detail['witnesses']['python']['differences'][0]
@@ -101,6 +109,10 @@ def main():
     try:
         source = read(args.source)
         reference = read(args.against) if args.against else None
+        consumer = read(args.then) if args.then else None
+        if args.action == 'fuse':
+            print(fuse(source, consumer).source, end='')
+            return 0
         if args.action == 'compare':
             result = compare(source, reference)
             if args.format == 'smt2':
@@ -118,6 +130,7 @@ def main():
             schedule=args.schedule,
             strict=args.strict,
             against=reference,
+            then=consumer,
         )
         if args.action == 'build':
             check = publish(source, args.out, require_simd=args.require_simd, **options)

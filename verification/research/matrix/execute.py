@@ -39,6 +39,10 @@ def reshape(values, shape):
 
 
 def execute(checked, data):
+    if checked.pipeline:
+        values = arguments(checked.spec.law, data)
+        if checked.pipeline.evaluate(values) != checked.spec.evaluate(values):
+            raise Rejected('M12', 'fused law differs from sequential evaluation')
     return replay(checked.spec, data, [checked.baseline.module, checked.selected.module])
 
 
