@@ -33,7 +33,7 @@ class GuestTests(unittest.TestCase):
         valid.append('@aid:init exit=0')
         race = (
             '@aid:user name=init text="AID race threads=2 peer_cpu=1 trials=64 controls=2 '
-            'cancelled=2 mask=10 sq=64 cq=64 overflow=0"'
+            'announced=31 cancelled=2 mask=10 sq=64 cq=64 overflow=0"'
         )
         data = valid[:-1] + [race, valid[-1]]
         self.assertEqual(check_race(data, 4), race)
@@ -46,6 +46,7 @@ class GuestTests(unittest.TestCase):
             [s.replace('peer_cpu=1', 'peer_cpu=4') for s in data],
             [s.replace('cancelled=2 mask', 'cancelled=1 mask') for s in data],
             [s.replace('trials=64', 'trials=63') for s in data],
+            [s.replace('announced=31', 'announced=30') for s in data],
         ):
             with self.assertRaises(ValueError):
                 check_race(bad, 4)

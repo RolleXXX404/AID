@@ -73,7 +73,7 @@ def check_race(log, smp):
     require(len(races) == 1, 'missing or duplicate race')
     match = re.fullmatch(
         r'@aid:user name=init text="AID race threads=2 peer_cpu=([0-9]+) trials=64 controls=2 '
-        r'cancelled=([0-9]+) mask=([0-9]+) sq=64 cq=64 overflow=0"',
+        r'announced=31 cancelled=([0-9]+) mask=([0-9]+) sq=64 cq=64 overflow=0"',
         races[0],
     )
     require(match is not None, 'incomplete race')

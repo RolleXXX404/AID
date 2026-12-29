@@ -180,9 +180,10 @@ pub(super) fn notification_probe(t: &mut super::Checks, log: u64, proc_h: u64, c
 }
 
 // Separate two-thread trial. Only the client maps the ring into its operations.
-// The signaler uses a dedicated stack, one stable handle and two handshake words.
+// The signaler uses a dedicated stack, one stable handle and generation words.
 static P3_STACK: super::Stack = super::Stack(core::cell::UnsafeCell::new([0; super::WORKER_STACK]));
 static START: AtomicU32 = AtomicU32::new(0);
+static ENTERING: AtomicU32 = AtomicU32::new(0);
 static SENT: AtomicU32 = AtomicU32::new(0);
 const TRIALS: u32 = 64;
 const STOP: u32 = u32::MAX;
@@ -203,7 +204,12 @@ fn await_step(word: &AtomicU32, step: u32) -> bool {
 
 extern "C" fn signal_peer(notify: u64) -> ! {
     for step in 1..=TRIALS {
-        if !await_step(&START, step) || send_one(notify).is_err() {
+        if !await_step(&START, step) {
+            advance(&SENT, STOP);
+            super::exit(1);
+        }
+        ENTERING.store(step, Ordering::Release);
+        if send_one(notify).is_err() {
             advance(&SENT, STOP);
             super::exit(1);
         }
@@ -213,7 +219,7 @@ extern "C" fn signal_peer(notify: u64) -> ! {
 }
 
 impl Client {
-    fn race(&mut self, notify: u64) -> Check<u64> {
+    fn race(&mut self, notify: u64, clock: u64) -> Check<u64> {
         let mut cancelled = 0u64;
         for step in 1..=TRIALS {
             let tag = (u64::from(step) << 32) | u64::from(self.tail % 2);
@@ -226,6 +232,17 @@ impl Client {
             }
             if step == 1 {
                 ensure(await_step(&SENT, step), "P3 peer control")?;
+            } else if step > 2 && step.is_multiple_of(2) {
+                // In half the races, give the woken thread a chance to start
+                // before CANCEL. ENTERING precedes SIGNAL, SENT follows it.
+                let begin = super::now(clock);
+                while ENTERING.load(Ordering::Acquire) != step {
+                    ensure(
+                        super::now(clock).saturating_sub(begin) < WAIT,
+                        "P3 peer start",
+                    )?;
+                    call1(sys::THREAD_YIELD, 0);
+                }
             }
             let [status, count, _, _] = syscall(sys::RING_CANCEL, [self.handle, tag, 0, 0]);
             ensure(status == 0 && count <= 1, "P3 race count")?;
@@ -280,7 +297,7 @@ fn run_race(
         )?;
         ensure(ok(call1(sys::THREAD_START, thread)), "P3 THREAD_START")?;
         started = true;
-        client.race(notify)
+        client.race(notify, clock)
     })();
     if started && outcome.is_err() {
         advance(&START, STOP);
@@ -322,7 +339,7 @@ pub(super) fn notification_race(
         &[
             "AID race threads=2 peer_cpu=",
             decimal(cpu, &mut cpu_text),
-            " trials=64 controls=2 cancelled=",
+            " trials=64 controls=2 announced=31 cancelled=",
             decimal(u64::from(mask.count_ones()), &mut count),
             " mask=",
             decimal(mask, &mut bits),
