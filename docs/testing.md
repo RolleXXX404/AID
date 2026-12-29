@@ -489,6 +489,24 @@ git diff --cached --check
 
 ## Переносимость
 
+После разделения проверки заголовка и доказательства специализации один и тот же переносимый набор из 220 тестов пройден на [Linux с Python 3.11.17](../verification/logs/2026-12-29-advice-portable-311.md) и на [Android с Python 3.14.10](../verification/logs/2026-12-29-advice-portable-314.md). Профиль проверяет отказ в специализации контракта при отсутствии решателя. Доказательство всех пунктов исходной и специализированной процедуры входит в обычные тесты с Z3.
+
+Для отдельной сверки минимальных версий подготовьте Linux AArch64 с зависимостями полного профиля. Оба исполняемых файла `python3` и `python3.11` должны указывать на выбранный интерпретатор. Команды предполагают уже установленную локальную цепочку Rust 1.88.0. Переменная `RUSTUP_TOOLCHAIN` действует только внутри блока.
+
+```bash
+(
+    export RUSTUP_TOOLCHAIN=1.88.0
+    python3 --version
+    rustc --version
+    cargo test --workspace --locked --offline --all-features
+    cargo build --locked --offline --release --example check_corpus --example matrix-spec \
+        --bin aidc-rs --features research-matrix
+    python3.11 -B verification/system_contracts.py --rust
+    python3.11 -B -m unittest verification.research.matrix.test_physical
+    python3.11 -B -m verification.windows.guide
+)
+```
+
 Проверка `--portable` выполнена на Linux AArch64 с Python 3.13 и на Android AArch64 с Python 3.14 в Termux. В обоих случаях работают проверки исходного пути и доступных ссылок на файл. В протестированной сборке Python для Android API создания жёстких ссылок отсутствует. На Linux тест создаёт жёсткую и символическую ссылки, на Android — символическую. Основной набор с машинным кодом проверялся в Linux. Профиль Android с нативным кодом не заявлен.
 
 Отсутствие команды Git не мешает запуску. В таком окружении в отчёте остаётся отметка о неизвестной ревизии. Для контрольных прогонов используйте клон с доступной историей.
