@@ -1,0 +1,9 @@
+PASS both frontends: 26 original, 38 strengthened, same IR, 3 identity mutations now rejected
+CONTROL raw ABI cannot distinguish a duplicate unnumbered success within the same epoch
+PASS 8 invalid Rust clients rejected with expected type, ownership and privacy diagnostics
+O0 PASS 300 full and delta pairs, 1312 losses or errors, stale tickets, epoch overflow
+O1 PASS 300 full and delta pairs, 1312 losses or errors, stale tickets, epoch overflow
+O2 PASS 300 full and delta pairs, 1312 losses or errors, stale tickets, epoch overflow
+PASS 2 negative Rust controls: missing frame or position check breaks the host replay
+O3 PASS 300 full and delta pairs, 1312 losses or errors, stale tickets, epoch overflow
+exit 0
