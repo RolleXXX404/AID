@@ -1,0 +1,4899 @@
+{
+  "encodings": {
+    "python": {
+      "bytes": 722668,
+      "claims": [
+        {
+          "check_bytes": 123,
+          "column": 36,
+          "condition": 1,
+          "line": 16,
+          "median": 147248750.0,
+          "p95": 153626354,
+          "samples_ns": [
+            153626354,
+            147401927,
+            145925573,
+            147095573
+          ]
+        },
+        {
+          "check_bytes": 123,
+          "column": 22,
+          "condition": 2,
+          "line": 17,
+          "median": 170211666.5,
+          "p95": 172579219,
+          "samples_ns": [
+            172579219,
+            168400729,
+            171623542,
+            168799791
+          ]
+        },
+        {
+          "check_bytes": 123,
+          "column": 21,
+          "condition": 3,
+          "line": 18,
+          "median": 228235468.5,
+          "p95": 233211875,
+          "samples_ns": [
+            233211875,
+            227312083,
+            229158854,
+            226510104
+          ]
+        },
+        {
+          "check_bytes": 123,
+          "column": 21,
+          "condition": 4,
+          "line": 19,
+          "median": 311001822.5,
+          "p95": 318221302,
+          "samples_ns": [
+            318221302,
+            309382136,
+            312593229,
+            309410416
+          ]
+        },
+        {
+          "check_bytes": 123,
+          "column": 38,
+          "condition": 5,
+          "family": {
+            "binder": "j",
+            "index": 0
+          },
+          "line": 20,
+          "median": 189707708.5,
+          "p95": 196989271,
+          "samples_ns": [
+            196989271,
+            190046354,
+            189369063,
+            188111510
+          ]
+        },
+        {
+          "check_bytes": 123,
+          "column": 38,
+          "condition": 6,
+          "family": {
+            "binder": "j",
+            "index": 1
+          },
+          "line": 20,
+          "median": 179748125.5,
+          "p95": 190175938,
+          "samples_ns": [
+            190175938,
+            181287865,
+            177519531,
+            178208386
+          ]
+        },
+        {
+          "check_bytes": 123,
+          "column": 38,
+          "condition": 7,
+          "family": {
+            "binder": "j",
+            "index": 2
+          },
+          "line": 20,
+          "median": 239646249.5,
+          "p95": 246082968,
+          "samples_ns": [
+            246082968,
+            237689062,
+            237143177,
+            241603437
+          ]
+        },
+        {
+          "check_bytes": 123,
+          "column": 38,
+          "condition": 8,
+          "family": {
+            "binder": "j",
+            "index": 3
+          },
+          "line": 20,
+          "median": 248423515.5,
+          "p95": 255838385,
+          "samples_ns": [
+            255838385,
+            247795572,
+            246751719,
+            249051459
+          ]
+        },
+        {
+          "check_bytes": 123,
+          "column": 38,
+          "condition": 9,
+          "family": {
+            "binder": "k",
+            "index": 0
+          },
+          "line": 21,
+          "median": 210735052.5,
+          "p95": 216900624,
+          "samples_ns": [
+            216900624,
+            210168386,
+            211301719,
+            209422344
+          ]
+        },
+        {
+          "check_bytes": 123,
+          "column": 38,
+          "condition": 10,
+          "family": {
+            "binder": "k",
+            "index": 1
+          },
+          "line": 21,
+          "median": 247734843.5,
+          "p95": 259118854,
+          "samples_ns": [
+            259118854,
+            247520729,
+            247822864,
+            247646823
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 11,
+          "family": {
+            "binder": "k",
+            "index": 2
+          },
+          "line": 21,
+          "median": 218169063.0,
+          "p95": 231491771,
+          "samples_ns": [
+            231491771,
+            217826146,
+            218511980,
+            217617188
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 12,
+          "family": {
+            "binder": "k",
+            "index": 3
+          },
+          "line": 21,
+          "median": 211021354.5,
+          "p95": 219755105,
+          "samples_ns": [
+            219755105,
+            212930625,
+            208453593,
+            209112084
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 13,
+          "family": {
+            "binder": "k",
+            "index": 4
+          },
+          "line": 21,
+          "median": 198235338.0,
+          "p95": 205691980,
+          "samples_ns": [
+            205691980,
+            198110364,
+            198360312,
+            197359479
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 14,
+          "family": {
+            "binder": "k",
+            "index": 5
+          },
+          "line": 21,
+          "median": 237372422.0,
+          "p95": 239219479,
+          "samples_ns": [
+            239219479,
+            237980990,
+            235655365,
+            236763854
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 15,
+          "family": {
+            "binder": "k",
+            "index": 6
+          },
+          "line": 21,
+          "median": 197478125.0,
+          "p95": 199728594,
+          "samples_ns": [
+            199728594,
+            196770989,
+            197177500,
+            197778750
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 16,
+          "family": {
+            "binder": "k",
+            "index": 7
+          },
+          "line": 21,
+          "median": 227020624.5,
+          "p95": 237220990,
+          "samples_ns": [
+            228304895,
+            225245990,
+            237220990,
+            225736354
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 17,
+          "family": {
+            "binder": "k",
+            "index": 8
+          },
+          "line": 21,
+          "median": 235483957.5,
+          "p95": 255701249,
+          "samples_ns": [
+            255701249,
+            234750156,
+            236093645,
+            234874270
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 18,
+          "family": {
+            "binder": "k",
+            "index": 9
+          },
+          "line": 21,
+          "median": 194915546.5,
+          "p95": 198832968,
+          "samples_ns": [
+            198832968,
+            195898437,
+            193932656,
+            192805520
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 19,
+          "family": {
+            "binder": "k",
+            "index": 10
+          },
+          "line": 21,
+          "median": 247537187.5,
+          "p95": 249275313,
+          "samples_ns": [
+            249275313,
+            245729636,
+            248813906,
+            246260469
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 20,
+          "family": {
+            "binder": "k",
+            "index": 11
+          },
+          "line": 21,
+          "median": 202257291.5,
+          "p95": 204700365,
+          "samples_ns": [
+            202116979,
+            202397604,
+            201299271,
+            204700365
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 21,
+          "family": {
+            "binder": "k",
+            "index": 12
+          },
+          "line": 21,
+          "median": 192132317.5,
+          "p95": 196733593,
+          "samples_ns": [
+            195230156,
+            189034479,
+            188341093,
+            196733593
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 22,
+          "family": {
+            "binder": "k",
+            "index": 13
+          },
+          "line": 21,
+          "median": 209774296.5,
+          "p95": 265026666,
+          "samples_ns": [
+            213886458,
+            205129948,
+            265026666,
+            205662135
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 23,
+          "family": {
+            "binder": "k",
+            "index": 14
+          },
+          "line": 21,
+          "median": 202892838.5,
+          "p95": 214238854,
+          "samples_ns": [
+            214238854,
+            202487552,
+            202520521,
+            203265156
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 24,
+          "family": {
+            "binder": "k",
+            "index": 15
+          },
+          "line": 21,
+          "median": 206939401.0,
+          "p95": 207737812,
+          "samples_ns": [
+            207737812,
+            207143125,
+            206735677,
+            206670417
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 25,
+          "family": {
+            "binder": "k",
+            "index": 16
+          },
+          "line": 21,
+          "median": 189843385.5,
+          "p95": 195305833,
+          "samples_ns": [
+            195305833,
+            189452187,
+            189925469,
+            189761302
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 26,
+          "family": {
+            "binder": "k",
+            "index": 17
+          },
+          "line": 21,
+          "median": 202084427.0,
+          "p95": 212649427,
+          "samples_ns": [
+            212649427,
+            201275885,
+            201966771,
+            202202083
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 27,
+          "family": {
+            "binder": "k",
+            "index": 18
+          },
+          "line": 21,
+          "median": 233553020.5,
+          "p95": 242204584,
+          "samples_ns": [
+            242204584,
+            234343437,
+            231472916,
+            232762604
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 28,
+          "family": {
+            "binder": "k",
+            "index": 19
+          },
+          "line": 21,
+          "median": 233066250.5,
+          "p95": 242801459,
+          "samples_ns": [
+            242801459,
+            237356563,
+            228429792,
+            228775938
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 29,
+          "family": {
+            "binder": "k",
+            "index": 20
+          },
+          "line": 21,
+          "median": 196540000.0,
+          "p95": 207829687,
+          "samples_ns": [
+            207829687,
+            196774166,
+            195622292,
+            196305834
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 30,
+          "family": {
+            "binder": "k",
+            "index": 21
+          },
+          "line": 21,
+          "median": 202678671.5,
+          "p95": 207088490,
+          "samples_ns": [
+            207088490,
+            200147136,
+            204468333,
+            200889010
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 31,
+          "family": {
+            "binder": "k",
+            "index": 22
+          },
+          "line": 21,
+          "median": 195902448.0,
+          "p95": 199298489,
+          "samples_ns": [
+            198090521,
+            192479896,
+            199298489,
+            193714375
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 32,
+          "family": {
+            "binder": "k",
+            "index": 23
+          },
+          "line": 21,
+          "median": 235941068.0,
+          "p95": 238858698,
+          "samples_ns": [
+            238858698,
+            235711719,
+            235428802,
+            236170417
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 33,
+          "family": {
+            "binder": "k",
+            "index": 24
+          },
+          "line": 21,
+          "median": 201453333.0,
+          "p95": 202360209,
+          "samples_ns": [
+            201563437,
+            200754479,
+            202360209,
+            201343229
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 34,
+          "family": {
+            "binder": "k",
+            "index": 25
+          },
+          "line": 21,
+          "median": 196042161.5,
+          "p95": 198079323,
+          "samples_ns": [
+            198079323,
+            195770052,
+            196314271,
+            195670364
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 35,
+          "family": {
+            "binder": "k",
+            "index": 26
+          },
+          "line": 21,
+          "median": 222376041.5,
+          "p95": 226704635,
+          "samples_ns": [
+            223216198,
+            221535885,
+            220138124,
+            226704635
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 36,
+          "family": {
+            "binder": "k",
+            "index": 27
+          },
+          "line": 21,
+          "median": 190720052.5,
+          "p95": 193542083,
+          "samples_ns": [
+            191828438,
+            189611667,
+            188908021,
+            193542083
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 37,
+          "family": {
+            "binder": "k",
+            "index": 28
+          },
+          "line": 21,
+          "median": 230026484.5,
+          "p95": 238778125,
+          "samples_ns": [
+            238778125,
+            228524427,
+            228954427,
+            231098542
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 38,
+          "family": {
+            "binder": "k",
+            "index": 29
+          },
+          "line": 21,
+          "median": 200857265.5,
+          "p95": 206431511,
+          "samples_ns": [
+            206431511,
+            201199792,
+            198269896,
+            200514739
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 39,
+          "family": {
+            "binder": "k",
+            "index": 30
+          },
+          "line": 21,
+          "median": 204839323.0,
+          "p95": 207506979,
+          "samples_ns": [
+            207506979,
+            204003125,
+            204689427,
+            204989219
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 40,
+          "family": {
+            "binder": "k",
+            "index": 31
+          },
+          "line": 21,
+          "median": 226845495.0,
+          "p95": 230183073,
+          "samples_ns": [
+            230183073,
+            225848489,
+            226082917,
+            227608073
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 41,
+          "family": {
+            "binder": "k",
+            "index": 32
+          },
+          "line": 21,
+          "median": 196271172.0,
+          "p95": 198526250,
+          "samples_ns": [
+            198526250,
+            197463542,
+            195078802,
+            194362708
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 42,
+          "family": {
+            "binder": "k",
+            "index": 33
+          },
+          "line": 21,
+          "median": 210003646.0,
+          "p95": 214079218,
+          "samples_ns": [
+            209535000,
+            214079218,
+            210472292,
+            207097552
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 43,
+          "family": {
+            "binder": "k",
+            "index": 34
+          },
+          "line": 21,
+          "median": 216037552.5,
+          "p95": 216774843,
+          "samples_ns": [
+            216350834,
+            215724271,
+            215669479,
+            216774843
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 44,
+          "family": {
+            "binder": "k",
+            "index": 35
+          },
+          "line": 21,
+          "median": 221666770.5,
+          "p95": 225373438,
+          "samples_ns": [
+            220999114,
+            220691094,
+            225373438,
+            222334427
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 45,
+          "family": {
+            "binder": "k",
+            "index": 36
+          },
+          "line": 21,
+          "median": 127622968.5,
+          "p95": 131955417,
+          "samples_ns": [
+            126656562,
+            128589375,
+            131955417,
+            124918542
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 46,
+          "family": {
+            "binder": "k",
+            "index": 37
+          },
+          "line": 21,
+          "median": 223528671.5,
+          "p95": 234593125,
+          "samples_ns": [
+            222662760,
+            224152291,
+            234593125,
+            222905052
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 47,
+          "family": {
+            "binder": "k",
+            "index": 38
+          },
+          "line": 21,
+          "median": 209898306.5,
+          "p95": 217955000,
+          "samples_ns": [
+            210079999,
+            209716614,
+            217955000,
+            209108177
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 48,
+          "family": {
+            "binder": "k",
+            "index": 39
+          },
+          "line": 21,
+          "median": 255149817.5,
+          "p95": 259837032,
+          "samples_ns": [
+            257251250,
+            253048385,
+            259837032,
+            252169843
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 49,
+          "family": {
+            "binder": "k",
+            "index": 40
+          },
+          "line": 21,
+          "median": 204814661.0,
+          "p95": 209938437,
+          "samples_ns": [
+            204971979,
+            203758177,
+            209938437,
+            204657343
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 50,
+          "family": {
+            "binder": "k",
+            "index": 41
+          },
+          "line": 21,
+          "median": 203891146.0,
+          "p95": 212852917,
+          "samples_ns": [
+            204601719,
+            200365729,
+            212852917,
+            203180573
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 51,
+          "family": {
+            "binder": "k",
+            "index": 42
+          },
+          "line": 21,
+          "median": 203831406.0,
+          "p95": 219572761,
+          "samples_ns": [
+            200715937,
+            206946875,
+            219572761,
+            200414479
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 52,
+          "family": {
+            "binder": "k",
+            "index": 43
+          },
+          "line": 21,
+          "median": 218593359.5,
+          "p95": 235787552,
+          "samples_ns": [
+            216398854,
+            220787865,
+            235787552,
+            215536145
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 53,
+          "family": {
+            "binder": "k",
+            "index": 44
+          },
+          "line": 21,
+          "median": 213073958.0,
+          "p95": 224476614,
+          "samples_ns": [
+            213374948,
+            212772968,
+            224476614,
+            211708906
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 54,
+          "family": {
+            "binder": "k",
+            "index": 45
+          },
+          "line": 21,
+          "median": 172418880.5,
+          "p95": 184255416,
+          "samples_ns": [
+            174754063,
+            170083698,
+            184255416,
+            169887083
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 55,
+          "family": {
+            "binder": "k",
+            "index": 46
+          },
+          "line": 21,
+          "median": 209492447.5,
+          "p95": 220008490,
+          "samples_ns": [
+            210525989,
+            206274896,
+            220008490,
+            208458906
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 56,
+          "family": {
+            "binder": "k",
+            "index": 47
+          },
+          "line": 21,
+          "median": 199401432.0,
+          "p95": 211265989,
+          "samples_ns": [
+            197387291,
+            201415573,
+            211265989,
+            196554531
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 57,
+          "family": {
+            "binder": "k",
+            "index": 48
+          },
+          "line": 21,
+          "median": 220347421.5,
+          "p95": 234028959,
+          "samples_ns": [
+            217227812,
+            223467031,
+            234028959,
+            217078854
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 58,
+          "family": {
+            "binder": "k",
+            "index": 49
+          },
+          "line": 21,
+          "median": 211308046.5,
+          "p95": 228174219,
+          "samples_ns": [
+            210497761,
+            210664791,
+            228174219,
+            211951302
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 59,
+          "family": {
+            "binder": "k",
+            "index": 50
+          },
+          "line": 21,
+          "median": 220061198.0,
+          "p95": 245138645,
+          "samples_ns": [
+            219786302,
+            219586614,
+            245138645,
+            220336094
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 60,
+          "family": {
+            "binder": "k",
+            "index": 51
+          },
+          "line": 21,
+          "median": 199696797.0,
+          "p95": 214517656,
+          "samples_ns": [
+            198692395,
+            199091354,
+            214517656,
+            200302240
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 61,
+          "family": {
+            "binder": "k",
+            "index": 52
+          },
+          "line": 21,
+          "median": 235446927.0,
+          "p95": 251961562,
+          "samples_ns": [
+            236014739,
+            234315624,
+            251961562,
+            234879115
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 62,
+          "family": {
+            "binder": "k",
+            "index": 53
+          },
+          "line": 21,
+          "median": 258427682.5,
+          "p95": 273311458,
+          "samples_ns": [
+            258799584,
+            256960885,
+            273311458,
+            258055781
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 63,
+          "family": {
+            "binder": "k",
+            "index": 54
+          },
+          "line": 21,
+          "median": 213394322.5,
+          "p95": 224371614,
+          "samples_ns": [
+            211420365,
+            212010416,
+            224371614,
+            214778229
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 64,
+          "family": {
+            "binder": "k",
+            "index": 55
+          },
+          "line": 21,
+          "median": 198871588.5,
+          "p95": 211107343,
+          "samples_ns": [
+            196510417,
+            196998385,
+            211107343,
+            200744792
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 65,
+          "family": {
+            "binder": "k",
+            "index": 56
+          },
+          "line": 21,
+          "median": 211454375.0,
+          "p95": 223879480,
+          "samples_ns": [
+            212465416,
+            209928698,
+            223879480,
+            210443334
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 66,
+          "family": {
+            "binder": "k",
+            "index": 57
+          },
+          "line": 21,
+          "median": 217257109.5,
+          "p95": 233117188,
+          "samples_ns": [
+            217960677,
+            216553542,
+            233117188,
+            215114739
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 67,
+          "family": {
+            "binder": "k",
+            "index": 58
+          },
+          "line": 21,
+          "median": 215252786.5,
+          "p95": 230650989,
+          "samples_ns": [
+            215211354,
+            214627916,
+            230650989,
+            215294219
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 68,
+          "family": {
+            "binder": "k",
+            "index": 59
+          },
+          "line": 21,
+          "median": 214067188.0,
+          "p95": 228722447,
+          "samples_ns": [
+            216422657,
+            210211615,
+            228722447,
+            211711719
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 69,
+          "family": {
+            "binder": "k",
+            "index": 60
+          },
+          "line": 21,
+          "median": 231020416.5,
+          "p95": 242507708,
+          "samples_ns": [
+            236085052,
+            225955781,
+            242507708,
+            225622188
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 70,
+          "family": {
+            "binder": "k",
+            "index": 61
+          },
+          "line": 21,
+          "median": 204917916.5,
+          "p95": 213181042,
+          "samples_ns": [
+            208586458,
+            201249375,
+            213181042,
+            200489635
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 71,
+          "family": {
+            "binder": "k",
+            "index": 62
+          },
+          "line": 21,
+          "median": 243745729.5,
+          "p95": 261725573,
+          "samples_ns": [
+            243069688,
+            244421771,
+            261725573,
+            235145781
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 72,
+          "family": {
+            "binder": "k",
+            "index": 63
+          },
+          "line": 21,
+          "median": 262344765.5,
+          "p95": 278749896,
+          "samples_ns": [
+            267165000,
+            254020573,
+            278749896,
+            257524531
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 25,
+          "condition": 73,
+          "family": {
+            "binder": "i",
+            "index": 0
+          },
+          "line": 23,
+          "median": 202117265.0,
+          "p95": 244366458,
+          "samples_ns": [
+            201192291,
+            189436614,
+            203042239,
+            244366458
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 25,
+          "condition": 74,
+          "family": {
+            "binder": "i",
+            "index": 1
+          },
+          "line": 23,
+          "median": 288514713.5,
+          "p95": 319015677,
+          "samples_ns": [
+            288691250,
+            287923854,
+            319015677,
+            288338177
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 25,
+          "condition": 75,
+          "family": {
+            "binder": "i",
+            "index": 2
+          },
+          "line": 23,
+          "median": 278276640.5,
+          "p95": 295166355,
+          "samples_ns": [
+            280565208,
+            274919218,
+            295166355,
+            275988073
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 25,
+          "condition": 76,
+          "family": {
+            "binder": "i",
+            "index": 3
+          },
+          "line": 23,
+          "median": 292299531.0,
+          "p95": 310227604,
+          "samples_ns": [
+            291196875,
+            292592291,
+            310227604,
+            292006771
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 25,
+          "condition": 77,
+          "family": {
+            "binder": "i",
+            "index": 4
+          },
+          "line": 23,
+          "median": 265033411.0,
+          "p95": 276654218,
+          "samples_ns": [
+            261397760,
+            260225156,
+            276654218,
+            268669062
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 25,
+          "condition": 78,
+          "family": {
+            "binder": "i",
+            "index": 5
+          },
+          "line": 23,
+          "median": 305524608.5,
+          "p95": 326999740,
+          "samples_ns": [
+            304469999,
+            306579218,
+            326999740,
+            300453281
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 25,
+          "condition": 79,
+          "family": {
+            "binder": "i",
+            "index": 6
+          },
+          "line": 23,
+          "median": 244030365.0,
+          "p95": 257849844,
+          "samples_ns": [
+            243192188,
+            244868542,
+            257849844,
+            242612813
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 25,
+          "condition": 80,
+          "family": {
+            "binder": "i",
+            "index": 7
+          },
+          "line": 23,
+          "median": 280524062.5,
+          "p95": 292349895,
+          "samples_ns": [
+            292349895,
+            271853541,
+            286939375,
+            274108750
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 25,
+          "condition": 81,
+          "family": {
+            "binder": "i",
+            "index": 8
+          },
+          "line": 23,
+          "median": 258801796.5,
+          "p95": 267744115,
+          "samples_ns": [
+            260693229,
+            256910364,
+            267744115,
+            255625260
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 25,
+          "condition": 82,
+          "family": {
+            "binder": "i",
+            "index": 9
+          },
+          "line": 23,
+          "median": 246484088.0,
+          "p95": 258151458,
+          "samples_ns": [
+            246523385,
+            246444791,
+            258151458,
+            244296719
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 25,
+          "condition": 83,
+          "family": {
+            "binder": "i",
+            "index": 10
+          },
+          "line": 23,
+          "median": 269870000.5,
+          "p95": 273904792,
+          "samples_ns": [
+            270058438,
+            269674636,
+            273904792,
+            269681563
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 25,
+          "condition": 84,
+          "family": {
+            "binder": "i",
+            "index": 11
+          },
+          "line": 23,
+          "median": 257521927.0,
+          "p95": 258783802,
+          "samples_ns": [
+            258783802,
+            254874792,
+            257905573,
+            257138281
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 25,
+          "condition": 85,
+          "family": {
+            "binder": "i",
+            "index": 12
+          },
+          "line": 23,
+          "median": 271511588.5,
+          "p95": 273410209,
+          "samples_ns": [
+            271820417,
+            271160365,
+            273410209,
+            271202760
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 25,
+          "condition": 86,
+          "family": {
+            "binder": "i",
+            "index": 13
+          },
+          "line": 23,
+          "median": 235187240.0,
+          "p95": 238440729,
+          "samples_ns": [
+            238440729,
+            233869375,
+            236505105,
+            233269115
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 25,
+          "condition": 87,
+          "family": {
+            "binder": "i",
+            "index": 14
+          },
+          "line": 23,
+          "median": 315201276.0,
+          "p95": 320483177,
+          "samples_ns": [
+            316805885,
+            309827708,
+            320483177,
+            313596667
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 25,
+          "condition": 88,
+          "family": {
+            "binder": "i",
+            "index": 15
+          },
+          "line": 23,
+          "median": 280028385.5,
+          "p95": 280940625,
+          "samples_ns": [
+            279564792,
+            279743802,
+            280940625,
+            280312969
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 25,
+          "condition": 89,
+          "family": {
+            "binder": "i",
+            "index": 16
+          },
+          "line": 23,
+          "median": 256975859.5,
+          "p95": 258411302,
+          "samples_ns": [
+            258411302,
+            256765000,
+            256582761,
+            257186719
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 25,
+          "condition": 90,
+          "family": {
+            "binder": "i",
+            "index": 17
+          },
+          "line": 23,
+          "median": 262000104.0,
+          "p95": 264963646,
+          "samples_ns": [
+            264963646,
+            260637448,
+            263237292,
+            260762916
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 25,
+          "condition": 91,
+          "family": {
+            "binder": "i",
+            "index": 18
+          },
+          "line": 23,
+          "median": 254064245.0,
+          "p95": 258388177,
+          "samples_ns": [
+            258388177,
+            254790729,
+            251677968,
+            253337761
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 25,
+          "condition": 92,
+          "family": {
+            "binder": "i",
+            "index": 19
+          },
+          "line": 23,
+          "median": 268226875.0,
+          "p95": 273751458,
+          "samples_ns": [
+            273751458,
+            268304219,
+            268149531,
+            267538073
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 25,
+          "condition": 93,
+          "family": {
+            "binder": "i",
+            "index": 20
+          },
+          "line": 23,
+          "median": 243115833.5,
+          "p95": 246888229,
+          "samples_ns": [
+            242783073,
+            243448594,
+            246888229,
+            240445833
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 25,
+          "condition": 94,
+          "family": {
+            "binder": "i",
+            "index": 21
+          },
+          "line": 23,
+          "median": 251562239.5,
+          "p95": 252892813,
+          "samples_ns": [
+            252709011,
+            250415468,
+            252892813,
+            250042552
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 25,
+          "condition": 95,
+          "family": {
+            "binder": "i",
+            "index": 22
+          },
+          "line": 23,
+          "median": 292955625.0,
+          "p95": 294512448,
+          "samples_ns": [
+            294512448,
+            293275521,
+            292635729,
+            291323333
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 25,
+          "condition": 96,
+          "family": {
+            "binder": "i",
+            "index": 23
+          },
+          "line": 23,
+          "median": 251042604.0,
+          "p95": 253112604,
+          "samples_ns": [
+            251236146,
+            250849062,
+            249888386,
+            253112604
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 25,
+          "condition": 97,
+          "family": {
+            "binder": "i",
+            "index": 24
+          },
+          "line": 23,
+          "median": 266526224.0,
+          "p95": 268818281,
+          "samples_ns": [
+            268818281,
+            266739011,
+            266313437,
+            265437239
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 25,
+          "condition": 98,
+          "family": {
+            "binder": "i",
+            "index": 25
+          },
+          "line": 23,
+          "median": 235561406.0,
+          "p95": 236036510,
+          "samples_ns": [
+            235650781,
+            235200365,
+            235472031,
+            236036510
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 25,
+          "condition": 99,
+          "family": {
+            "binder": "i",
+            "index": 26
+          },
+          "line": 23,
+          "median": 244142291.0,
+          "p95": 245246302,
+          "samples_ns": [
+            245246302,
+            243696197,
+            242023489,
+            244588385
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 25,
+          "condition": 100,
+          "family": {
+            "binder": "i",
+            "index": 27
+          },
+          "line": 23,
+          "median": 240750989.0,
+          "p95": 243865781,
+          "samples_ns": [
+            241457916,
+            240044062,
+            238542656,
+            243865781
+          ]
+        },
+        {
+          "check_bytes": 125,
+          "column": 25,
+          "condition": 101,
+          "family": {
+            "binder": "i",
+            "index": 28
+          },
+          "line": 23,
+          "median": 283928281.5,
+          "p95": 289183541,
+          "samples_ns": [
+            289183541,
+            283521250,
+            282475417,
+            284335313
+          ]
+        },
+        {
+          "check_bytes": 125,
+          "column": 25,
+          "condition": 102,
+          "family": {
+            "binder": "i",
+            "index": 29
+          },
+          "line": 23,
+          "median": 228173463.5,
+          "p95": 229577760,
+          "samples_ns": [
+            228446458,
+            227900469,
+            226922031,
+            229577760
+          ]
+        },
+        {
+          "check_bytes": 125,
+          "column": 25,
+          "condition": 103,
+          "family": {
+            "binder": "i",
+            "index": 30
+          },
+          "line": 23,
+          "median": 281510989.5,
+          "p95": 288710417,
+          "samples_ns": [
+            288710417,
+            280822083,
+            282199896,
+            280190989
+          ]
+        },
+        {
+          "check_bytes": 125,
+          "column": 25,
+          "condition": 104,
+          "family": {
+            "binder": "i",
+            "index": 31
+          },
+          "line": 23,
+          "median": 276691536.0,
+          "p95": 283330260,
+          "samples_ns": [
+            283330260,
+            275581458,
+            277801614,
+            274040468
+          ]
+        },
+        {
+          "check_bytes": 125,
+          "column": 25,
+          "condition": 105,
+          "family": {
+            "binder": "j",
+            "index": 0
+          },
+          "line": 27,
+          "median": 287365338.5,
+          "p95": 288629531,
+          "samples_ns": [
+            288629531,
+            287692865,
+            287037812,
+            284631979
+          ]
+        },
+        {
+          "check_bytes": 125,
+          "column": 25,
+          "condition": 106,
+          "family": {
+            "binder": "j",
+            "index": 1
+          },
+          "line": 27,
+          "median": 296672291.5,
+          "p95": 298094218,
+          "samples_ns": [
+            297685833,
+            295658750,
+            298094218,
+            294752343
+          ]
+        },
+        {
+          "check_bytes": 125,
+          "column": 25,
+          "condition": 107,
+          "family": {
+            "binder": "j",
+            "index": 2
+          },
+          "line": 27,
+          "median": 243055911.5,
+          "p95": 244227448,
+          "samples_ns": [
+            242859948,
+            242137135,
+            243251875,
+            244227448
+          ]
+        },
+        {
+          "check_bytes": 125,
+          "column": 25,
+          "condition": 108,
+          "family": {
+            "binder": "j",
+            "index": 3
+          },
+          "line": 27,
+          "median": 289700104.0,
+          "p95": 290756094,
+          "samples_ns": [
+            290756094,
+            287510625,
+            290651510,
+            288748698
+          ]
+        },
+        {
+          "check_bytes": 125,
+          "column": 25,
+          "condition": 109,
+          "family": {
+            "binder": "j",
+            "index": 4
+          },
+          "line": 27,
+          "median": 328453307.0,
+          "p95": 329838802,
+          "samples_ns": [
+            329838802,
+            326555365,
+            327400416,
+            329506198
+          ]
+        },
+        {
+          "check_bytes": 125,
+          "column": 25,
+          "condition": 110,
+          "family": {
+            "binder": "j",
+            "index": 5
+          },
+          "line": 27,
+          "median": 237560286.0,
+          "p95": 238728802,
+          "samples_ns": [
+            237765052,
+            235893073,
+            237355520,
+            238728802
+          ]
+        },
+        {
+          "check_bytes": 125,
+          "column": 25,
+          "condition": 111,
+          "family": {
+            "binder": "j",
+            "index": 6
+          },
+          "line": 27,
+          "median": 310976328.0,
+          "p95": 312771458,
+          "samples_ns": [
+            312771458,
+            309617187,
+            309003958,
+            312335469
+          ]
+        },
+        {
+          "check_bytes": 125,
+          "column": 25,
+          "condition": 112,
+          "family": {
+            "binder": "j",
+            "index": 7
+          },
+          "line": 27,
+          "median": 290420624.5,
+          "p95": 292723958,
+          "samples_ns": [
+            292723958,
+            289621614,
+            291219635,
+            289147708
+          ]
+        },
+        {
+          "check_bytes": 125,
+          "column": 25,
+          "condition": 113,
+          "family": {
+            "binder": "j",
+            "index": 8
+          },
+          "line": 27,
+          "median": 304920990.0,
+          "p95": 306817031,
+          "samples_ns": [
+            305463698,
+            304378282,
+            306817031,
+            304291875
+          ]
+        },
+        {
+          "check_bytes": 125,
+          "column": 25,
+          "condition": 114,
+          "family": {
+            "binder": "j",
+            "index": 9
+          },
+          "line": 27,
+          "median": 283949531.0,
+          "p95": 289387656,
+          "samples_ns": [
+            289387656,
+            282110365,
+            283845469,
+            284053593
+          ]
+        },
+        {
+          "check_bytes": 125,
+          "column": 25,
+          "condition": 115,
+          "family": {
+            "binder": "j",
+            "index": 10
+          },
+          "line": 27,
+          "median": 258052526.0,
+          "p95": 262810416,
+          "samples_ns": [
+            257256771,
+            262810416,
+            258848281,
+            254968386
+          ]
+        },
+        {
+          "check_bytes": 125,
+          "column": 25,
+          "condition": 116,
+          "family": {
+            "binder": "j",
+            "index": 11
+          },
+          "line": 27,
+          "median": 311259765.5,
+          "p95": 315607395,
+          "samples_ns": [
+            311775729,
+            310743802,
+            315607395,
+            310155260
+          ]
+        },
+        {
+          "check_bytes": 125,
+          "column": 25,
+          "condition": 117,
+          "family": {
+            "binder": "j",
+            "index": 12
+          },
+          "line": 27,
+          "median": 275614192.5,
+          "p95": 275990469,
+          "samples_ns": [
+            275436563,
+            273762865,
+            275791822,
+            275990469
+          ]
+        },
+        {
+          "check_bytes": 125,
+          "column": 25,
+          "condition": 118,
+          "family": {
+            "binder": "j",
+            "index": 13
+          },
+          "line": 27,
+          "median": 273961849.0,
+          "p95": 282962188,
+          "samples_ns": [
+            275172604,
+            272246666,
+            282962188,
+            272751094
+          ]
+        },
+        {
+          "check_bytes": 125,
+          "column": 25,
+          "condition": 119,
+          "family": {
+            "binder": "j",
+            "index": 14
+          },
+          "line": 27,
+          "median": 259998515.5,
+          "p95": 265826302,
+          "samples_ns": [
+            260490104,
+            259251979,
+            265826302,
+            259506927
+          ]
+        },
+        {
+          "check_bytes": 125,
+          "column": 25,
+          "condition": 120,
+          "family": {
+            "binder": "j",
+            "index": 15
+          },
+          "line": 27,
+          "median": 261967265.5,
+          "p95": 265875833,
+          "samples_ns": [
+            262507865,
+            261426666,
+            265875833,
+            261164896
+          ]
+        },
+        {
+          "check_bytes": 125,
+          "column": 25,
+          "condition": 121,
+          "family": {
+            "binder": "j",
+            "index": 16
+          },
+          "line": 27,
+          "median": 313726198.0,
+          "p95": 320661771,
+          "samples_ns": [
+            313655417,
+            310092864,
+            313796979,
+            320661771
+          ]
+        },
+        {
+          "check_bytes": 125,
+          "column": 25,
+          "condition": 122,
+          "family": {
+            "binder": "j",
+            "index": 17
+          },
+          "line": 27,
+          "median": 282988646.0,
+          "p95": 283461562,
+          "samples_ns": [
+            282991042,
+            282986250,
+            282788906,
+            283461562
+          ]
+        },
+        {
+          "check_bytes": 125,
+          "column": 25,
+          "condition": 123,
+          "family": {
+            "binder": "j",
+            "index": 18
+          },
+          "line": 27,
+          "median": 271559349.0,
+          "p95": 275327031,
+          "samples_ns": [
+            275327031,
+            269346979,
+            272760208,
+            270358490
+          ]
+        },
+        {
+          "check_bytes": 125,
+          "column": 25,
+          "condition": 124,
+          "family": {
+            "binder": "j",
+            "index": 19
+          },
+          "line": 27,
+          "median": 248453593.5,
+          "p95": 250402760,
+          "samples_ns": [
+            250402760,
+            245881614,
+            248319218,
+            248587969
+          ]
+        },
+        {
+          "check_bytes": 125,
+          "column": 25,
+          "condition": 125,
+          "family": {
+            "binder": "j",
+            "index": 20
+          },
+          "line": 27,
+          "median": 263534426.5,
+          "p95": 265188854,
+          "samples_ns": [
+            265188854,
+            263055261,
+            263869531,
+            263199322
+          ]
+        },
+        {
+          "check_bytes": 125,
+          "column": 25,
+          "condition": 126,
+          "family": {
+            "binder": "j",
+            "index": 21
+          },
+          "line": 27,
+          "median": 237648177.0,
+          "p95": 240562031,
+          "samples_ns": [
+            235928854,
+            240562031,
+            239367500,
+            234218802
+          ]
+        },
+        {
+          "check_bytes": 125,
+          "column": 25,
+          "condition": 127,
+          "family": {
+            "binder": "j",
+            "index": 22
+          },
+          "line": 27,
+          "median": 229882969.0,
+          "p95": 230332500,
+          "samples_ns": [
+            229583542,
+            230332500,
+            230182396,
+            229441146
+          ]
+        },
+        {
+          "check_bytes": 125,
+          "column": 25,
+          "condition": 128,
+          "family": {
+            "binder": "j",
+            "index": 23
+          },
+          "line": 27,
+          "median": 245589375.0,
+          "p95": 249625989,
+          "samples_ns": [
+            249625989,
+            245242552,
+            245682396,
+            245496354
+          ]
+        },
+        {
+          "check_bytes": 125,
+          "column": 25,
+          "condition": 129,
+          "family": {
+            "binder": "j",
+            "index": 24
+          },
+          "line": 27,
+          "median": 236969922.0,
+          "p95": 237323229,
+          "samples_ns": [
+            237323229,
+            237075417,
+            236295834,
+            236864427
+          ]
+        },
+        {
+          "check_bytes": 125,
+          "column": 25,
+          "condition": 130,
+          "family": {
+            "binder": "j",
+            "index": 25
+          },
+          "line": 27,
+          "median": 250658098.5,
+          "p95": 251259063,
+          "samples_ns": [
+            251259063,
+            250460937,
+            250855260,
+            250263437
+          ]
+        },
+        {
+          "check_bytes": 125,
+          "column": 25,
+          "condition": 131,
+          "family": {
+            "binder": "j",
+            "index": 26
+          },
+          "line": 27,
+          "median": 247393802.0,
+          "p95": 254135000,
+          "samples_ns": [
+            254135000,
+            246350261,
+            246677135,
+            248110469
+          ]
+        },
+        {
+          "check_bytes": 125,
+          "column": 25,
+          "condition": 132,
+          "family": {
+            "binder": "j",
+            "index": 27
+          },
+          "line": 27,
+          "median": 279710547.0,
+          "p95": 280148646,
+          "samples_ns": [
+            280148646,
+            279771094,
+            276106407,
+            279650000
+          ]
+        },
+        {
+          "check_bytes": 125,
+          "column": 25,
+          "condition": 133,
+          "family": {
+            "binder": "j",
+            "index": 28
+          },
+          "line": 27,
+          "median": 246621380.5,
+          "p95": 247341615,
+          "samples_ns": [
+            247341615,
+            241892552,
+            246207709,
+            247035052
+          ]
+        },
+        {
+          "check_bytes": 125,
+          "column": 25,
+          "condition": 134,
+          "family": {
+            "binder": "j",
+            "index": 29
+          },
+          "line": 27,
+          "median": 247785104.0,
+          "p95": 249063854,
+          "samples_ns": [
+            249063854,
+            247715416,
+            245587812,
+            247854792
+          ]
+        },
+        {
+          "check_bytes": 125,
+          "column": 25,
+          "condition": 135,
+          "family": {
+            "binder": "j",
+            "index": 30
+          },
+          "line": 27,
+          "median": 228104036.0,
+          "p95": 230532500,
+          "samples_ns": [
+            228335781,
+            230532500,
+            227872291,
+            227706562
+          ]
+        },
+        {
+          "check_bytes": 125,
+          "column": 25,
+          "condition": 136,
+          "family": {
+            "binder": "j",
+            "index": 31
+          },
+          "line": 27,
+          "median": 274639505.0,
+          "p95": 278299531,
+          "samples_ns": [
+            278299531,
+            273875208,
+            272598854,
+            275403802
+          ]
+        }
+      ],
+      "median": 32606569311.0,
+      "p95": 33043249935,
+      "sha256": "8e1a587877986696955f891c48374630292c333e7b5e713b76adfa4d61788778",
+      "totals_ns": [
+        32801903738,
+        32351007019,
+        33043249935,
+        32411234884
+      ]
+    },
+    "rust": {
+      "bytes": 595366,
+      "claims": [
+        {
+          "check_bytes": 123,
+          "column": 36,
+          "condition": 1,
+          "line": 16,
+          "median": 171212838.5,
+          "p95": 218666146,
+          "samples_ns": [
+            170961927,
+            218666146,
+            169247969,
+            171463750
+          ]
+        },
+        {
+          "check_bytes": 123,
+          "column": 22,
+          "condition": 2,
+          "line": 17,
+          "median": 173621041.5,
+          "p95": 206346927,
+          "samples_ns": [
+            171560260,
+            206346927,
+            175399687,
+            171842396
+          ]
+        },
+        {
+          "check_bytes": 123,
+          "column": 21,
+          "condition": 3,
+          "line": 18,
+          "median": 264354999.5,
+          "p95": 305193125,
+          "samples_ns": [
+            258812187,
+            305193125,
+            269897812,
+            255193802
+          ]
+        },
+        {
+          "check_bytes": 123,
+          "column": 21,
+          "condition": 4,
+          "line": 19,
+          "median": 245160755.0,
+          "p95": 289349115,
+          "samples_ns": [
+            240056822,
+            289349115,
+            249246979,
+            241074531
+          ]
+        },
+        {
+          "check_bytes": 123,
+          "column": 38,
+          "condition": 5,
+          "family": {
+            "binder": "j",
+            "index": 0
+          },
+          "line": 20,
+          "median": 183413125.0,
+          "p95": 218394115,
+          "samples_ns": [
+            179755208,
+            218394115,
+            187071042,
+            179294271
+          ]
+        },
+        {
+          "check_bytes": 123,
+          "column": 38,
+          "condition": 6,
+          "family": {
+            "binder": "j",
+            "index": 1
+          },
+          "line": 20,
+          "median": 184122890.5,
+          "p95": 209496510,
+          "samples_ns": [
+            176831979,
+            209496510,
+            191413802,
+            176482500
+          ]
+        },
+        {
+          "check_bytes": 123,
+          "column": 38,
+          "condition": 7,
+          "family": {
+            "binder": "j",
+            "index": 2
+          },
+          "line": 20,
+          "median": 222970807.0,
+          "p95": 266956250,
+          "samples_ns": [
+            215485781,
+            266956250,
+            230455833,
+            212143125
+          ]
+        },
+        {
+          "check_bytes": 123,
+          "column": 38,
+          "condition": 8,
+          "family": {
+            "binder": "j",
+            "index": 3
+          },
+          "line": 20,
+          "median": 213732161.5,
+          "p95": 255468489,
+          "samples_ns": [
+            204266771,
+            255468489,
+            217210521,
+            210253802
+          ]
+        },
+        {
+          "check_bytes": 123,
+          "column": 38,
+          "condition": 9,
+          "family": {
+            "binder": "k",
+            "index": 0
+          },
+          "line": 21,
+          "median": 224074505.5,
+          "p95": 263528020,
+          "samples_ns": [
+            216635156,
+            263528020,
+            230110000,
+            218039011
+          ]
+        },
+        {
+          "check_bytes": 123,
+          "column": 38,
+          "condition": 10,
+          "family": {
+            "binder": "k",
+            "index": 1
+          },
+          "line": 21,
+          "median": 211422083.0,
+          "p95": 259651927,
+          "samples_ns": [
+            205445573,
+            259651927,
+            217398593,
+            204974271
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 11,
+          "family": {
+            "binder": "k",
+            "index": 2
+          },
+          "line": 21,
+          "median": 223217682.0,
+          "p95": 266348177,
+          "samples_ns": [
+            218637239,
+            266348177,
+            227798125,
+            216437656
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 12,
+          "family": {
+            "binder": "k",
+            "index": 3
+          },
+          "line": 21,
+          "median": 326013698.0,
+          "p95": 421057083,
+          "samples_ns": [
+            320912604,
+            421057083,
+            331114792,
+            319754323
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 13,
+          "family": {
+            "binder": "k",
+            "index": 4
+          },
+          "line": 21,
+          "median": 225173880.5,
+          "p95": 270519635,
+          "samples_ns": [
+            220595938,
+            270519635,
+            229751823,
+            219192240
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 14,
+          "family": {
+            "binder": "k",
+            "index": 5
+          },
+          "line": 21,
+          "median": 231006640.5,
+          "p95": 282327135,
+          "samples_ns": [
+            226437239,
+            282327135,
+            235576042,
+            224717188
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 15,
+          "family": {
+            "binder": "k",
+            "index": 6
+          },
+          "line": 21,
+          "median": 255137499.5,
+          "p95": 269121406,
+          "samples_ns": [
+            247977395,
+            269121406,
+            262297604,
+            244618125
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 16,
+          "family": {
+            "binder": "k",
+            "index": 7
+          },
+          "line": 21,
+          "median": 222837187.5,
+          "p95": 235472032,
+          "samples_ns": [
+            218225625,
+            227448750,
+            235472032,
+            215453281
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 17,
+          "family": {
+            "binder": "k",
+            "index": 8
+          },
+          "line": 21,
+          "median": 213775312.5,
+          "p95": 218752396,
+          "samples_ns": [
+            209133542,
+            218752396,
+            218417083,
+            207995781
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 18,
+          "family": {
+            "binder": "k",
+            "index": 9
+          },
+          "line": 21,
+          "median": 213759010.5,
+          "p95": 226224739,
+          "samples_ns": [
+            206154323,
+            226224739,
+            214429427,
+            213088594
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 19,
+          "family": {
+            "binder": "k",
+            "index": 10
+          },
+          "line": 21,
+          "median": 203414400.5,
+          "p95": 242807188,
+          "samples_ns": [
+            197175521,
+            242807188,
+            208159322,
+            198669479
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 20,
+          "family": {
+            "binder": "k",
+            "index": 11
+          },
+          "line": 21,
+          "median": 222597890.5,
+          "p95": 258349948,
+          "samples_ns": [
+            217560938,
+            258349948,
+            227634843,
+            216756197
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 21,
+          "family": {
+            "binder": "k",
+            "index": 12
+          },
+          "line": 21,
+          "median": 203369609.0,
+          "p95": 233573073,
+          "samples_ns": [
+            198749531,
+            233573073,
+            207989687,
+            197740208
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 22,
+          "family": {
+            "binder": "k",
+            "index": 13
+          },
+          "line": 21,
+          "median": 219707421.5,
+          "p95": 255674375,
+          "samples_ns": [
+            214716927,
+            255674375,
+            224697916,
+            213911875
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 23,
+          "family": {
+            "binder": "k",
+            "index": 14
+          },
+          "line": 21,
+          "median": 347687213.5,
+          "p95": 418617969,
+          "samples_ns": [
+            331258489,
+            418617969,
+            359030573,
+            336343854
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 24,
+          "family": {
+            "binder": "k",
+            "index": 15
+          },
+          "line": 21,
+          "median": 202845156.0,
+          "p95": 245367031,
+          "samples_ns": [
+            198216458,
+            245367031,
+            207473854,
+            195061406
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 25,
+          "family": {
+            "binder": "k",
+            "index": 16
+          },
+          "line": 21,
+          "median": 219845260.5,
+          "p95": 260991250,
+          "samples_ns": [
+            211802604,
+            260991250,
+            227887917,
+            209042447
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 26,
+          "family": {
+            "binder": "k",
+            "index": 17
+          },
+          "line": 21,
+          "median": 325938776.0,
+          "p95": 408428021,
+          "samples_ns": [
+            312938802,
+            408428021,
+            338938750,
+            311097396
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 27,
+          "family": {
+            "binder": "k",
+            "index": 18
+          },
+          "line": 21,
+          "median": 208168229.0,
+          "p95": 219752135,
+          "samples_ns": [
+            203778177,
+            219752135,
+            212558281,
+            202167812
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 28,
+          "family": {
+            "binder": "k",
+            "index": 19
+          },
+          "line": 21,
+          "median": 216837734.5,
+          "p95": 226424115,
+          "samples_ns": [
+            210275156,
+            223400313,
+            226424115,
+            206763385
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 29,
+          "family": {
+            "binder": "k",
+            "index": 20
+          },
+          "line": 21,
+          "median": 232076640.5,
+          "p95": 240542604,
+          "samples_ns": [
+            221915468,
+            240542604,
+            239441875,
+            224711406
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 30,
+          "family": {
+            "binder": "k",
+            "index": 21
+          },
+          "line": 21,
+          "median": 233324661.0,
+          "p95": 247206979,
+          "samples_ns": [
+            222448437,
+            247206979,
+            241316927,
+            225332395
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 31,
+          "family": {
+            "binder": "k",
+            "index": 22
+          },
+          "line": 21,
+          "median": 210611042.0,
+          "p95": 220950000,
+          "samples_ns": [
+            202998542,
+            220950000,
+            214938230,
+            206283854
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 32,
+          "family": {
+            "binder": "k",
+            "index": 23
+          },
+          "line": 21,
+          "median": 218957474.0,
+          "p95": 226431250,
+          "samples_ns": [
+            212731198,
+            223604427,
+            226431250,
+            214310521
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 33,
+          "family": {
+            "binder": "k",
+            "index": 24
+          },
+          "line": 21,
+          "median": 249444114.5,
+          "p95": 256616563,
+          "samples_ns": [
+            244984635,
+            253903594,
+            256616563,
+            243184166
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 34,
+          "family": {
+            "binder": "k",
+            "index": 25
+          },
+          "line": 21,
+          "median": 230738567.0,
+          "p95": 239977031,
+          "samples_ns": [
+            223157448,
+            236011770,
+            239977031,
+            225465364
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 35,
+          "family": {
+            "binder": "k",
+            "index": 26
+          },
+          "line": 21,
+          "median": 219142604.0,
+          "p95": 226040729,
+          "samples_ns": [
+            209819271,
+            226040729,
+            223695833,
+            214589375
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 36,
+          "family": {
+            "binder": "k",
+            "index": 27
+          },
+          "line": 21,
+          "median": 224088464.0,
+          "p95": 232699375,
+          "samples_ns": [
+            218458177,
+            232699375,
+            228964219,
+            219212709
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 37,
+          "family": {
+            "binder": "k",
+            "index": 28
+          },
+          "line": 21,
+          "median": 211252708.0,
+          "p95": 222124584,
+          "samples_ns": [
+            205986614,
+            222124584,
+            216518802,
+            202932969
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 38,
+          "family": {
+            "binder": "k",
+            "index": 29
+          },
+          "line": 21,
+          "median": 220042604.0,
+          "p95": 229843229,
+          "samples_ns": [
+            216867083,
+            229843229,
+            223218125,
+            214612865
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 39,
+          "family": {
+            "binder": "k",
+            "index": 30
+          },
+          "line": 21,
+          "median": 226077369.5,
+          "p95": 235258385,
+          "samples_ns": [
+            220608958,
+            235258385,
+            231545781,
+            217174063
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 40,
+          "family": {
+            "binder": "k",
+            "index": 31
+          },
+          "line": 21,
+          "median": 224369218.5,
+          "p95": 234053593,
+          "samples_ns": [
+            217992239,
+            234053593,
+            230746198,
+            211626198
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 41,
+          "family": {
+            "binder": "k",
+            "index": 32
+          },
+          "line": 21,
+          "median": 223731797.0,
+          "p95": 237612239,
+          "samples_ns": [
+            218013594,
+            229450000,
+            237612239,
+            215713750
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 42,
+          "family": {
+            "binder": "k",
+            "index": 33
+          },
+          "line": 21,
+          "median": 223951536.5,
+          "p95": 234268073,
+          "samples_ns": [
+            215069479,
+            231751927,
+            234268073,
+            216151146
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 43,
+          "family": {
+            "binder": "k",
+            "index": 34
+          },
+          "line": 21,
+          "median": 236052474.5,
+          "p95": 244222240,
+          "samples_ns": [
+            229091511,
+            243013438,
+            244222240,
+            225971302
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 44,
+          "family": {
+            "binder": "k",
+            "index": 35
+          },
+          "line": 21,
+          "median": 222047447.5,
+          "p95": 232371250,
+          "samples_ns": [
+            215314687,
+            232371250,
+            228780208,
+            214281042
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 45,
+          "family": {
+            "binder": "k",
+            "index": 36
+          },
+          "line": 21,
+          "median": 238328124.5,
+          "p95": 247200104,
+          "samples_ns": [
+            230416979,
+            246239270,
+            247200104,
+            228338124
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 46,
+          "family": {
+            "binder": "k",
+            "index": 37
+          },
+          "line": 21,
+          "median": 218691224.0,
+          "p95": 226749219,
+          "samples_ns": [
+            212535781,
+            226749219,
+            224094063,
+            213288385
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 47,
+          "family": {
+            "binder": "k",
+            "index": 38
+          },
+          "line": 21,
+          "median": 229290963.5,
+          "p95": 243076146,
+          "samples_ns": [
+            223087812,
+            243076146,
+            234033906,
+            224548021
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 48,
+          "family": {
+            "binder": "k",
+            "index": 39
+          },
+          "line": 21,
+          "median": 220429296.0,
+          "p95": 233579896,
+          "samples_ns": [
+            216916145,
+            233579896,
+            223942447,
+            215391615
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 49,
+          "family": {
+            "binder": "k",
+            "index": 40
+          },
+          "line": 21,
+          "median": 120597187.5,
+          "p95": 131008803,
+          "samples_ns": [
+            117641510,
+            131008803,
+            121988698,
+            119205677
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 50,
+          "family": {
+            "binder": "k",
+            "index": 41
+          },
+          "line": 21,
+          "median": 223987135.5,
+          "p95": 257173021,
+          "samples_ns": [
+            217020468,
+            257173021,
+            225771146,
+            222203125
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 51,
+          "family": {
+            "binder": "k",
+            "index": 42
+          },
+          "line": 21,
+          "median": 222604817.0,
+          "p95": 271981406,
+          "samples_ns": [
+            215027552,
+            271981406,
+            225619791,
+            219589843
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 52,
+          "family": {
+            "binder": "k",
+            "index": 43
+          },
+          "line": 21,
+          "median": 221116249.5,
+          "p95": 264679010,
+          "samples_ns": [
+            216475781,
+            264679010,
+            223689791,
+            218542708
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 53,
+          "family": {
+            "binder": "k",
+            "index": 44
+          },
+          "line": 21,
+          "median": 248364973.5,
+          "p95": 316341614,
+          "samples_ns": [
+            242591094,
+            316341614,
+            253281614,
+            243448333
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 54,
+          "family": {
+            "binder": "k",
+            "index": 45
+          },
+          "line": 21,
+          "median": 226780130.0,
+          "p95": 277476146,
+          "samples_ns": [
+            221112031,
+            277476146,
+            231599427,
+            221960833
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 55,
+          "family": {
+            "binder": "k",
+            "index": 46
+          },
+          "line": 21,
+          "median": 246886849.0,
+          "p95": 293720782,
+          "samples_ns": [
+            242232448,
+            293720782,
+            251541250,
+            241187604
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 56,
+          "family": {
+            "binder": "k",
+            "index": 47
+          },
+          "line": 21,
+          "median": 213614739.5,
+          "p95": 252853594,
+          "samples_ns": [
+            210036354,
+            252853594,
+            217193125,
+            209193906
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 57,
+          "family": {
+            "binder": "k",
+            "index": 48
+          },
+          "line": 21,
+          "median": 236945495.0,
+          "p95": 294130156,
+          "samples_ns": [
+            230476459,
+            294130156,
+            238209948,
+            235681042
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 58,
+          "family": {
+            "binder": "k",
+            "index": 49
+          },
+          "line": 21,
+          "median": 222070052.0,
+          "p95": 261876874,
+          "samples_ns": [
+            217194792,
+            261876874,
+            226235208,
+            217904896
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 59,
+          "family": {
+            "binder": "k",
+            "index": 50
+          },
+          "line": 21,
+          "median": 239695754.5,
+          "p95": 277629375,
+          "samples_ns": [
+            234204895,
+            277629375,
+            245186614,
+            232659532
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 60,
+          "family": {
+            "binder": "k",
+            "index": 51
+          },
+          "line": 21,
+          "median": 210243958.5,
+          "p95": 231329688,
+          "samples_ns": [
+            208103698,
+            231329688,
+            212384219,
+            206267239
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 61,
+          "family": {
+            "binder": "k",
+            "index": 52
+          },
+          "line": 21,
+          "median": 232009792.0,
+          "p95": 246944844,
+          "samples_ns": [
+            229628125,
+            246944844,
+            234391459,
+            228158385
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 62,
+          "family": {
+            "binder": "k",
+            "index": 53
+          },
+          "line": 21,
+          "median": 233148853.5,
+          "p95": 459664739,
+          "samples_ns": [
+            230452604,
+            459664739,
+            235037916,
+            231259791
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 63,
+          "family": {
+            "binder": "k",
+            "index": 54
+          },
+          "line": 21,
+          "median": 226629010.5,
+          "p95": 234198021,
+          "samples_ns": [
+            215724427,
+            234198021,
+            222397969,
+            230860052
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 64,
+          "family": {
+            "binder": "k",
+            "index": 55
+          },
+          "line": 21,
+          "median": 214984323.0,
+          "p95": 226651041,
+          "samples_ns": [
+            210937812,
+            226651041,
+            217811354,
+            212157292
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 65,
+          "family": {
+            "binder": "k",
+            "index": 56
+          },
+          "line": 21,
+          "median": 218513281.0,
+          "p95": 224269375,
+          "samples_ns": [
+            212784271,
+            224269375,
+            223484271,
+            213542291
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 66,
+          "family": {
+            "binder": "k",
+            "index": 57
+          },
+          "line": 21,
+          "median": 218735494.5,
+          "p95": 226250938,
+          "samples_ns": [
+            213049011,
+            226250938,
+            223882135,
+            213588854
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 67,
+          "family": {
+            "binder": "k",
+            "index": 58
+          },
+          "line": 21,
+          "median": 203644792.0,
+          "p95": 208579219,
+          "samples_ns": [
+            200241563,
+            208579219,
+            207048021,
+            198894271
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 68,
+          "family": {
+            "binder": "k",
+            "index": 59
+          },
+          "line": 21,
+          "median": 225804192.5,
+          "p95": 288653438,
+          "samples_ns": [
+            220892969,
+            288653438,
+            230715416,
+            219312916
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 69,
+          "family": {
+            "binder": "k",
+            "index": 60
+          },
+          "line": 21,
+          "median": 242101458.0,
+          "p95": 261208333,
+          "samples_ns": [
+            238762500,
+            261208333,
+            244734479,
+            239468437
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 70,
+          "family": {
+            "binder": "k",
+            "index": 61
+          },
+          "line": 21,
+          "median": 231074687.5,
+          "p95": 318767969,
+          "samples_ns": [
+            226800989,
+            318767969,
+            235348386,
+            225343958
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 71,
+          "family": {
+            "binder": "k",
+            "index": 62
+          },
+          "line": 21,
+          "median": 206642629.5,
+          "p95": 242297917,
+          "samples_ns": [
+            202298958,
+            242297917,
+            207880989,
+            205404270
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 38,
+          "condition": 72,
+          "family": {
+            "binder": "k",
+            "index": 63
+          },
+          "line": 21,
+          "median": 208087656.0,
+          "p95": 227073438,
+          "samples_ns": [
+            207022760,
+            227073438,
+            209152552,
+            203640417
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 25,
+          "condition": 73,
+          "family": {
+            "binder": "i",
+            "index": 0
+          },
+          "line": 23,
+          "median": 248189922.0,
+          "p95": 268828072,
+          "samples_ns": [
+            244114636,
+            268828072,
+            252265208,
+            242438177
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 25,
+          "condition": 74,
+          "family": {
+            "binder": "i",
+            "index": 1
+          },
+          "line": 23,
+          "median": 239672942.5,
+          "p95": 250651979,
+          "samples_ns": [
+            232776979,
+            250651979,
+            245564166,
+            233781719
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 25,
+          "condition": 75,
+          "family": {
+            "binder": "i",
+            "index": 2
+          },
+          "line": 23,
+          "median": 265964765.5,
+          "p95": 271160417,
+          "samples_ns": [
+            261064896,
+            270864635,
+            271160417,
+            260767708
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 25,
+          "condition": 76,
+          "family": {
+            "binder": "i",
+            "index": 3
+          },
+          "line": 23,
+          "median": 316403776.0,
+          "p95": 337315364,
+          "samples_ns": [
+            306817448,
+            337315364,
+            321299531,
+            311508021
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 25,
+          "condition": 77,
+          "family": {
+            "binder": "i",
+            "index": 4
+          },
+          "line": 23,
+          "median": 277597942.5,
+          "p95": 299842917,
+          "samples_ns": [
+            270230416,
+            299842917,
+            284965469,
+            269985677
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 25,
+          "condition": 78,
+          "family": {
+            "binder": "i",
+            "index": 5
+          },
+          "line": 23,
+          "median": 284169557.0,
+          "p95": 306053073,
+          "samples_ns": [
+            280257396,
+            306053073,
+            288081718,
+            277217032
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 25,
+          "condition": 79,
+          "family": {
+            "binder": "i",
+            "index": 6
+          },
+          "line": 23,
+          "median": 251543854.0,
+          "p95": 259853177,
+          "samples_ns": [
+            243015052,
+            259853177,
+            257888229,
+            245199479
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 25,
+          "condition": 80,
+          "family": {
+            "binder": "i",
+            "index": 7
+          },
+          "line": 23,
+          "median": 271593776.0,
+          "p95": 280461198,
+          "samples_ns": [
+            267130208,
+            280461198,
+            276057344,
+            262158385
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 25,
+          "condition": 81,
+          "family": {
+            "binder": "i",
+            "index": 8
+          },
+          "line": 23,
+          "median": 248003645.5,
+          "p95": 260973229,
+          "samples_ns": [
+            245215833,
+            260973229,
+            250791458,
+            238367813
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 25,
+          "condition": 82,
+          "family": {
+            "binder": "i",
+            "index": 9
+          },
+          "line": 23,
+          "median": 314265338.0,
+          "p95": 328574427,
+          "samples_ns": [
+            305457760,
+            328574427,
+            323072916,
+            303792187
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 25,
+          "condition": 83,
+          "family": {
+            "binder": "i",
+            "index": 10
+          },
+          "line": 23,
+          "median": 272885130.5,
+          "p95": 282277760,
+          "samples_ns": [
+            267140469,
+            282277760,
+            278629792,
+            265919427
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 25,
+          "condition": 84,
+          "family": {
+            "binder": "i",
+            "index": 11
+          },
+          "line": 23,
+          "median": 239025078.0,
+          "p95": 241049583,
+          "samples_ns": [
+            237016666,
+            241049583,
+            241033490,
+            233412031
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 25,
+          "condition": 85,
+          "family": {
+            "binder": "i",
+            "index": 12
+          },
+          "line": 23,
+          "median": 272756067.5,
+          "p95": 279838281,
+          "samples_ns": [
+            272939687,
+            279838281,
+            272572448,
+            263983177
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 25,
+          "condition": 86,
+          "family": {
+            "binder": "i",
+            "index": 13
+          },
+          "line": 23,
+          "median": 286711145.5,
+          "p95": 355823125,
+          "samples_ns": [
+            287285260,
+            355823125,
+            286137031,
+            273917136
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 25,
+          "condition": 87,
+          "family": {
+            "binder": "i",
+            "index": 14
+          },
+          "line": 23,
+          "median": 267788854.0,
+          "p95": 274147136,
+          "samples_ns": [
+            274147136,
+            263083281,
+            272344115,
+            263233593
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 25,
+          "condition": 88,
+          "family": {
+            "binder": "i",
+            "index": 15
+          },
+          "line": 23,
+          "median": 283670651.0,
+          "p95": 297946771,
+          "samples_ns": [
+            297946771,
+            279949948,
+            287391354,
+            279900208
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 25,
+          "condition": 89,
+          "family": {
+            "binder": "i",
+            "index": 16
+          },
+          "line": 23,
+          "median": 274521432.0,
+          "p95": 286749739,
+          "samples_ns": [
+            286749739,
+            269409062,
+            279633802,
+            266451823
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 25,
+          "condition": 90,
+          "family": {
+            "binder": "i",
+            "index": 17
+          },
+          "line": 23,
+          "median": 262319896.0,
+          "p95": 268688437,
+          "samples_ns": [
+            267929219,
+            256710573,
+            268688437,
+            253898125
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 25,
+          "condition": 91,
+          "family": {
+            "binder": "i",
+            "index": 18
+          },
+          "line": 23,
+          "median": 320467474.0,
+          "p95": 334915573,
+          "samples_ns": [
+            334915573,
+            311741771,
+            326055625,
+            314879323
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 25,
+          "condition": 92,
+          "family": {
+            "binder": "i",
+            "index": 19
+          },
+          "line": 23,
+          "median": 264015599.5,
+          "p95": 269926094,
+          "samples_ns": [
+            269926094,
+            268977188,
+            259054011,
+            248372604
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 25,
+          "condition": 93,
+          "family": {
+            "binder": "i",
+            "index": 20
+          },
+          "line": 23,
+          "median": 266031614.5,
+          "p95": 285423073,
+          "samples_ns": [
+            285423073,
+            264817760,
+            267245469,
+            257482291
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 25,
+          "condition": 94,
+          "family": {
+            "binder": "i",
+            "index": 21
+          },
+          "line": 23,
+          "median": 235781536.5,
+          "p95": 261760312,
+          "samples_ns": [
+            261760312,
+            230469010,
+            236581250,
+            234981823
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 25,
+          "condition": 95,
+          "family": {
+            "binder": "i",
+            "index": 22
+          },
+          "line": 23,
+          "median": 284100885.5,
+          "p95": 309170208,
+          "samples_ns": [
+            309170208,
+            280043698,
+            288158073,
+            277194167
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 25,
+          "condition": 96,
+          "family": {
+            "binder": "i",
+            "index": 23
+          },
+          "line": 23,
+          "median": 313767890.5,
+          "p95": 345555000,
+          "samples_ns": [
+            345555000,
+            306207448,
+            321328333,
+            303571770
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 25,
+          "condition": 97,
+          "family": {
+            "binder": "i",
+            "index": 24
+          },
+          "line": 23,
+          "median": 301751354.5,
+          "p95": 328524219,
+          "samples_ns": [
+            328524219,
+            296552813,
+            306949896,
+            294383229
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 25,
+          "condition": 98,
+          "family": {
+            "binder": "i",
+            "index": 25
+          },
+          "line": 23,
+          "median": 270633984.5,
+          "p95": 299350364,
+          "samples_ns": [
+            299350364,
+            263841875,
+            273670781,
+            267597188
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 25,
+          "condition": 99,
+          "family": {
+            "binder": "i",
+            "index": 26
+          },
+          "line": 23,
+          "median": 274096327.5,
+          "p95": 293719219,
+          "samples_ns": [
+            293719219,
+            269776822,
+            278415833,
+            268872552
+          ]
+        },
+        {
+          "check_bytes": 124,
+          "column": 25,
+          "condition": 100,
+          "family": {
+            "binder": "i",
+            "index": 27
+          },
+          "line": 23,
+          "median": 281256302.0,
+          "p95": 292804687,
+          "samples_ns": [
+            292804687,
+            276356302,
+            286156302,
+            268203386
+          ]
+        },
+        {
+          "check_bytes": 125,
+          "column": 25,
+          "condition": 101,
+          "family": {
+            "binder": "i",
+            "index": 28
+          },
+          "line": 23,
+          "median": 249322083.0,
+          "p95": 260582031,
+          "samples_ns": [
+            253286666,
+            245357500,
+            260582031,
+            237671771
+          ]
+        },
+        {
+          "check_bytes": 125,
+          "column": 25,
+          "condition": 102,
+          "family": {
+            "binder": "i",
+            "index": 29
+          },
+          "line": 23,
+          "median": 321596640.0,
+          "p95": 326531406,
+          "samples_ns": [
+            326531406,
+            326515572,
+            316677708,
+            302119948
+          ]
+        },
+        {
+          "check_bytes": 125,
+          "column": 25,
+          "condition": 103,
+          "family": {
+            "binder": "i",
+            "index": 30
+          },
+          "line": 23,
+          "median": 261920938.0,
+          "p95": 268530521,
+          "samples_ns": [
+            268530521,
+            255749636,
+            268092240,
+            250215729
+          ]
+        },
+        {
+          "check_bytes": 125,
+          "column": 25,
+          "condition": 104,
+          "family": {
+            "binder": "i",
+            "index": 31
+          },
+          "line": 23,
+          "median": 255231875.0,
+          "p95": 263519062,
+          "samples_ns": [
+            263519062,
+            253124532,
+            257339218,
+            246037917
+          ]
+        },
+        {
+          "check_bytes": 125,
+          "column": 25,
+          "condition": 105,
+          "family": {
+            "binder": "j",
+            "index": 0
+          },
+          "line": 27,
+          "median": 289082291.5,
+          "p95": 303664322,
+          "samples_ns": [
+            303664322,
+            282467916,
+            295696667,
+            278584010
+          ]
+        },
+        {
+          "check_bytes": 125,
+          "column": 25,
+          "condition": 106,
+          "family": {
+            "binder": "j",
+            "index": 1
+          },
+          "line": 27,
+          "median": 279207031.5,
+          "p95": 293563958,
+          "samples_ns": [
+            293563958,
+            272193750,
+            286220313,
+            270935676
+          ]
+        },
+        {
+          "check_bytes": 125,
+          "column": 25,
+          "condition": 107,
+          "family": {
+            "binder": "j",
+            "index": 2
+          },
+          "line": 27,
+          "median": 300560494.5,
+          "p95": 343296510,
+          "samples_ns": [
+            343296510,
+            292065000,
+            309055989,
+            287373854
+          ]
+        },
+        {
+          "check_bytes": 125,
+          "column": 25,
+          "condition": 108,
+          "family": {
+            "binder": "j",
+            "index": 3
+          },
+          "line": 27,
+          "median": 332140234.5,
+          "p95": 389951146,
+          "samples_ns": [
+            389951146,
+            322435833,
+            341844636,
+            321799636
+          ]
+        },
+        {
+          "check_bytes": 125,
+          "column": 25,
+          "condition": 109,
+          "family": {
+            "binder": "j",
+            "index": 4
+          },
+          "line": 27,
+          "median": 309014869.5,
+          "p95": 389641146,
+          "samples_ns": [
+            389641146,
+            297533906,
+            318914219,
+            299115520
+          ]
+        },
+        {
+          "check_bytes": 125,
+          "column": 25,
+          "condition": 110,
+          "family": {
+            "binder": "j",
+            "index": 5
+          },
+          "line": 27,
+          "median": 270131667.0,
+          "p95": 326923958,
+          "samples_ns": [
+            326923958,
+            256459479,
+            276850417,
+            263412917
+          ]
+        },
+        {
+          "check_bytes": 125,
+          "column": 25,
+          "condition": 111,
+          "family": {
+            "binder": "j",
+            "index": 6
+          },
+          "line": 27,
+          "median": 262888958.0,
+          "p95": 308626510,
+          "samples_ns": [
+            308626510,
+            252186406,
+            273591510,
+            249942448
+          ]
+        },
+        {
+          "check_bytes": 125,
+          "column": 25,
+          "condition": 112,
+          "family": {
+            "binder": "j",
+            "index": 7
+          },
+          "line": 27,
+          "median": 277950677.5,
+          "p95": 338813334,
+          "samples_ns": [
+            338813334,
+            265600104,
+            283191563,
+            272709792
+          ]
+        },
+        {
+          "check_bytes": 125,
+          "column": 25,
+          "condition": 113,
+          "family": {
+            "binder": "j",
+            "index": 8
+          },
+          "line": 27,
+          "median": 330289713.0,
+          "p95": 393660000,
+          "samples_ns": [
+            393660000,
+            314766458,
+            330773593,
+            329805833
+          ]
+        },
+        {
+          "check_bytes": 125,
+          "column": 25,
+          "condition": 114,
+          "family": {
+            "binder": "j",
+            "index": 9
+          },
+          "line": 27,
+          "median": 265059323.0,
+          "p95": 318042448,
+          "samples_ns": [
+            318042448,
+            255657605,
+            266350781,
+            263767865
+          ]
+        },
+        {
+          "check_bytes": 125,
+          "column": 25,
+          "condition": 115,
+          "family": {
+            "binder": "j",
+            "index": 10
+          },
+          "line": 27,
+          "median": 273187968.5,
+          "p95": 347110000,
+          "samples_ns": [
+            347110000,
+            260564531,
+            273870156,
+            272505781
+          ]
+        },
+        {
+          "check_bytes": 125,
+          "column": 25,
+          "condition": 116,
+          "family": {
+            "binder": "j",
+            "index": 11
+          },
+          "line": 27,
+          "median": 287338750.0,
+          "p95": 366707395,
+          "samples_ns": [
+            366707395,
+            273674218,
+            284854583,
+            289822917
+          ]
+        },
+        {
+          "check_bytes": 125,
+          "column": 25,
+          "condition": 117,
+          "family": {
+            "binder": "j",
+            "index": 12
+          },
+          "line": 27,
+          "median": 288212760.5,
+          "p95": 365032656,
+          "samples_ns": [
+            365032656,
+            275147760,
+            293162709,
+            283262812
+          ]
+        },
+        {
+          "check_bytes": 125,
+          "column": 25,
+          "condition": 118,
+          "family": {
+            "binder": "j",
+            "index": 13
+          },
+          "line": 27,
+          "median": 324157629.5,
+          "p95": 410917604,
+          "samples_ns": [
+            410917604,
+            311550416,
+            325371822,
+            322943437
+          ]
+        },
+        {
+          "check_bytes": 125,
+          "column": 25,
+          "condition": 119,
+          "family": {
+            "binder": "j",
+            "index": 14
+          },
+          "line": 27,
+          "median": 283498437.5,
+          "p95": 346861354,
+          "samples_ns": [
+            346861354,
+            269058802,
+            282074740,
+            284922135
+          ]
+        },
+        {
+          "check_bytes": 125,
+          "column": 25,
+          "condition": 120,
+          "family": {
+            "binder": "j",
+            "index": 15
+          },
+          "line": 27,
+          "median": 326581770.0,
+          "p95": 381668021,
+          "samples_ns": [
+            381668021,
+            309140677,
+            321516822,
+            331646718
+          ]
+        },
+        {
+          "check_bytes": 125,
+          "column": 25,
+          "condition": 121,
+          "family": {
+            "binder": "j",
+            "index": 16
+          },
+          "line": 27,
+          "median": 285461718.5,
+          "p95": 297571927,
+          "samples_ns": [
+            297571927,
+            273451302,
+            285870260,
+            285053177
+          ]
+        },
+        {
+          "check_bytes": 125,
+          "column": 25,
+          "condition": 122,
+          "family": {
+            "binder": "j",
+            "index": 17
+          },
+          "line": 27,
+          "median": 251815963.5,
+          "p95": 274183854,
+          "samples_ns": [
+            274183854,
+            236627448,
+            252604583,
+            251027344
+          ]
+        },
+        {
+          "check_bytes": 125,
+          "column": 25,
+          "condition": 123,
+          "family": {
+            "binder": "j",
+            "index": 18
+          },
+          "line": 27,
+          "median": 300635703.0,
+          "p95": 372020521,
+          "samples_ns": [
+            372020521,
+            292188750,
+            306290573,
+            294980833
+          ]
+        },
+        {
+          "check_bytes": 125,
+          "column": 25,
+          "condition": 124,
+          "family": {
+            "binder": "j",
+            "index": 19
+          },
+          "line": 27,
+          "median": 300471094.0,
+          "p95": 377296406,
+          "samples_ns": [
+            377296406,
+            295592656,
+            305349532,
+            295165000
+          ]
+        },
+        {
+          "check_bytes": 125,
+          "column": 25,
+          "condition": 125,
+          "family": {
+            "binder": "j",
+            "index": 20
+          },
+          "line": 27,
+          "median": 297103020.5,
+          "p95": 379096302,
+          "samples_ns": [
+            379096302,
+            292734323,
+            301471718,
+            292706771
+          ]
+        },
+        {
+          "check_bytes": 125,
+          "column": 25,
+          "condition": 126,
+          "family": {
+            "binder": "j",
+            "index": 21
+          },
+          "line": 27,
+          "median": 247486588.5,
+          "p95": 320276666,
+          "samples_ns": [
+            320276666,
+            245530885,
+            249442292,
+            241218386
+          ]
+        },
+        {
+          "check_bytes": 125,
+          "column": 25,
+          "condition": 127,
+          "family": {
+            "binder": "j",
+            "index": 22
+          },
+          "line": 27,
+          "median": 283411458.5,
+          "p95": 315616822,
+          "samples_ns": [
+            315616822,
+            304588229,
+            262234688,
+            254079010
+          ]
+        },
+        {
+          "check_bytes": 125,
+          "column": 25,
+          "condition": 128,
+          "family": {
+            "binder": "j",
+            "index": 23
+          },
+          "line": 27,
+          "median": 245581042.0,
+          "p95": 307868438,
+          "samples_ns": [
+            307868438,
+            241678386,
+            249483698,
+            237872604
+          ]
+        },
+        {
+          "check_bytes": 125,
+          "column": 25,
+          "condition": 129,
+          "family": {
+            "binder": "j",
+            "index": 24
+          },
+          "line": 27,
+          "median": 282127031.0,
+          "p95": 354939843,
+          "samples_ns": [
+            354939843,
+            276425625,
+            286123437,
+            278130625
+          ]
+        },
+        {
+          "check_bytes": 125,
+          "column": 25,
+          "condition": 130,
+          "family": {
+            "binder": "j",
+            "index": 25
+          },
+          "line": 27,
+          "median": 294596823.0,
+          "p95": 364336979,
+          "samples_ns": [
+            364336979,
+            282039896,
+            300436094,
+            288757552
+          ]
+        },
+        {
+          "check_bytes": 125,
+          "column": 25,
+          "condition": 131,
+          "family": {
+            "binder": "j",
+            "index": 26
+          },
+          "line": 27,
+          "median": 310408463.5,
+          "p95": 387395572,
+          "samples_ns": [
+            387395572,
+            303200416,
+            313204271,
+            307612656
+          ]
+        },
+        {
+          "check_bytes": 125,
+          "column": 25,
+          "condition": 132,
+          "family": {
+            "binder": "j",
+            "index": 27
+          },
+          "line": 27,
+          "median": 233211171.5,
+          "p95": 283421822,
+          "samples_ns": [
+            283421822,
+            229559740,
+            236155781,
+            230266562
+          ]
+        },
+        {
+          "check_bytes": 125,
+          "column": 25,
+          "condition": 133,
+          "family": {
+            "binder": "j",
+            "index": 28
+          },
+          "line": 27,
+          "median": 278008724.0,
+          "p95": 351967656,
+          "samples_ns": [
+            351967656,
+            278051510,
+            277965938,
+            275013489
+          ]
+        },
+        {
+          "check_bytes": 125,
+          "column": 25,
+          "condition": 134,
+          "family": {
+            "binder": "j",
+            "index": 29
+          },
+          "line": 27,
+          "median": 279604323.0,
+          "p95": 358834739,
+          "samples_ns": [
+            358834739,
+            276975625,
+            280018542,
+            279190104
+          ]
+        },
+        {
+          "check_bytes": 125,
+          "column": 25,
+          "condition": 135,
+          "family": {
+            "binder": "j",
+            "index": 30
+          },
+          "line": 27,
+          "median": 257441614.5,
+          "p95": 321798437,
+          "samples_ns": [
+            321798437,
+            259771771,
+            255111458,
+            252488229
+          ]
+        },
+        {
+          "check_bytes": 125,
+          "column": 25,
+          "condition": 136,
+          "family": {
+            "binder": "j",
+            "index": 31
+          },
+          "line": 27,
+          "median": 304018463.5,
+          "p95": 386515885,
+          "samples_ns": [
+            386515885,
+            306641093,
+            301395834,
+            299350313
+          ]
+        }
+      ],
+      "median": 35310934726.0,
+      "p95": 36337233475,
+      "sha256": "c285009119f9c84e281c0316192453b2a4da69ad15024bd15eebce57060e647a",
+      "totals_ns": [
+        35885777903,
+        36337233475,
+        34736091549,
+        33335369831
+      ]
+    }
+  },
+  "rounds": 4,
+  "source_sha256": "b899d95a8d787a954ce5507bdbd932c86df40e8c628c3227c5b1b3f8b516ee4f",
+  "z3": "4.13.3.0"
+}
