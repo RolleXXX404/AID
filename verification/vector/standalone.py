@@ -17,7 +17,8 @@ from verification.frontend import ROOT
 from verification.native import native_target
 from verification.proof_cases import reader
 from verification.vector.dispatch import MANIFEST, compile_aid, read_case, sha, stats
-from verification.vector.equivalence import audit
+from verification.vector.bounds import check as verify_bounds
+from verification.vector.equivalence import algebra, audit
 from verification.vector.linked import check_link
 
 
@@ -29,6 +30,11 @@ def inspect(case, work, source, level):
         for profile in (None, *profiles):
             files, info = compile_aid(source, target, level, profile)
             if profile:
+                require(
+                    info['functions']['aid_deliver']['sha256']
+                    == outputs['base']['functions']['aid_deliver']['sha256'],
+                    'protected delivery instructions changed',
+                )
                 query_size, elapsed = audit(files['target.ll'].decode(), ['aid_pick'])['aid_pick']
                 info['pick_unsat'] = dict(smt_bytes=query_size, ns=elapsed)
                 if target == 'x86_64':
@@ -141,6 +147,8 @@ def main():
     )
     with TemporaryDirectory(prefix='aid-dispatch-') as tmp:
         work = Path(tmp)
+        verify_bounds()
+        result['algebra_unsat_bytes_ns'] = algebra()
         for level in (2, 3):
             result[f'O{level}'] = inspect(args.case, work, source, level)
         result['O2_emission'] = time_emission(work, source, target, args.pairs)

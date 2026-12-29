@@ -19,6 +19,7 @@ from syntax import AidError
 from verification.cross import FLAGS
 from verification.frontend import ROOT, checked_ir
 from verification.native import native_target
+from verification.vector.bounds import check as verify_bounds
 from verification.vector.equivalence import SHAPES, algebra, audit
 
 HERE = Path(__file__).resolve().parent
@@ -44,7 +45,7 @@ def products(target, profile, rust, dispatch):
     bare = re.sub(r'ensures\s*\[.*?\](?=\s*\{)', '', text, flags=re.S)
     stripped = checked_ir(bare, compile_source(bare, target), rust, simd=profile)
     require(bare != text and stripped == ir, 'postconditions affect raw IR')
-    needed = ['peak31', 'floor13', 'mix8']
+    needed = ['peak31', 'floor13', 'scaled24', 'priority16', 'mix8']
     if dispatch:
         needed.append('aid_pick')
     for opt in range(4):
@@ -73,7 +74,16 @@ def products(target, profile, rust, dispatch):
             if target == 'riscv64':
                 require(ELF_HEADER.unpack_from(other['obj'])[7] & 6 == 0, 'RISC-V LP64 changed')
         if opt >= 2:
-            require(other['ir'].count(b'aid.reduce:') == (3 if dispatch else 2), 'wrong reduction count')
+            require(other['ir'].count(b'aid.reduce:') == (5 if dispatch else 4), 'wrong reduction count')
+            if profile == 'sse2':
+                for proc, op in [(b'scaled24', b'smax'), (b'priority16', b'umax')]:
+                    body = other['ir'].split(b'@' + proc + b'(', 1)[1].split(b'}', 1)[0]
+                    require(b'@llvm.vector.reduce.' + op + b'.' in body, 'unexpected SSE2 comparison')
+            if profile == 'neon':
+                require(
+                    'ld2' in files['module.s'].decode().split('scaled24:', 1)[1].split('ret', 1)[0],
+                    'missing interleaved NEON load',
+                )
         else:
             require(b'aid.reduce:' not in other['ir'], 'unexpected optimization')
         yield opt, files, rows
@@ -146,7 +156,7 @@ def wasm(work, cc, extra):
         [cc, '--target=wasm32', *CFLAGS, *FREESTANDING, *extra, '-c', HERE / 'driver.c', '-o', 'driver.o'],
         work,
     )
-    exports = ['test_cases', 'mix8', 'bias7', 'peak31', 'floor13']
+    exports = ['test_cases', 'mix8', 'bias7', 'peak31', 'floor13', 'scaled24', 'priority16']
     if extra:
         exports.append('aid_pick')
     run(
@@ -212,7 +222,9 @@ def main():
     extra = ['-DAID_DISPATCH'] if dispatch else []
     print(f'SIMD rust={args.rust} cross={args.cross} dispatch={bool(dispatch)} 4096 inputs per execution')
     names = [name for name in SHAPES if dispatch or name != 'aid_pick']
+    verify_bounds()
     timings = list(algebra().values())
+    lemmas = len(timings)
     for profile, (target, _) in SIMD_FEATURES.items():
         with TemporaryDirectory(prefix='aid-vector-') as tmp:
             work = Path(tmp)
@@ -241,7 +253,7 @@ def main():
                 )
     sizes, times = zip(*timings)
     print(
-        f'PASS SIMD QF_BV {len(times)} UNSAT including 4 algebra queries, {sum(sizes)} bytes, '
+        f'PASS SIMD QF_BV {len(times)} UNSAT including {lemmas} algebra queries, {sum(sizes)} bytes, '
         f'median {median(times) / 1e6:.3f} ms, p95 {sorted(times)[ceil(0.95 * len(times)) - 1] / 1e6:.3f} ms'
     )
     if args.examples:

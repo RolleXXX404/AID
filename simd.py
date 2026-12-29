@@ -19,7 +19,7 @@ _REGISTERS = {
 _PACKED = {
     'aarch64': re.compile(
         r'(?:add[pv]?|sub|mul|mla|mls|and|orr|eor|orn|bic|bsl|bit|bif|mvn|shl|[us]shr|'
-        r'[us](?:shl|addl|addlp|min[pv]?|max[pv]?|sra)|cm(?:eq|ge|gt|hi|hs|le|lt)|'
+        r'[us](?:shl|addl|addlp|min[pv]?|max[pv]?|sra|mull2?|mlal2?)|cm(?:eq|ge|gt|hi|hs|le|lt)|'
         r'sli|sri|zip[12]|uzp[12]|trn[12]|tbl|rev(?:16|32|64))'
     ),
     'x86_64': re.compile(

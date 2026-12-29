@@ -351,7 +351,7 @@ def _outputs(ir, target, kinds, opt, pic, simd, keep_scalar=()):
         _check_effects(lib, mod, target, simd)
         if simd is not None and opt >= 2 and 'phi i' in ir:
             from reductions import vectorize
-            if vectorize(lib, context, mod):
+            if vectorize(lib, context, mod, profile=resolve_simd(target, simd)):
                 verify(mod)
         if opt:
             opts = lib.LLVMCreatePassBuilderOptions()

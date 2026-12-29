@@ -13,6 +13,8 @@ extern uint32_t bias7(uint64_t *, uint64_t);
 extern uint32_t prefix16(uint32_t *);
 extern uint32_t peak31(const uint32_t *);
 extern uint64_t floor13(const uint64_t *);
+extern uint32_t scaled24(const uint32_t *);
+extern uint32_t priority16(const uint32_t *);
 #if defined(AID_DISPATCH)
 extern uint32_t aid_pick(const uint32_t *);
 #endif
@@ -40,6 +42,24 @@ static uint32_t maximum(const uint32_t *p) {
         if (score > result) result = score;
     }
     return result;
+}
+
+static uint32_t scaled(const uint32_t *p) {
+    uint32_t top = 100;
+    for (unsigned i = 1; i < 25; ++i) {
+        uint32_t value = (p[i] % 65536) * ((p[i] / 65536) % 64) * 64;
+        if (value > top) top = value;
+    }
+    return top;
+}
+
+static uint32_t priority(const uint32_t *p) {
+    uint32_t top = 0;
+    for (unsigned i = 1; i < 16; i += 2) {
+        uint32_t value = (p[i] % 65536) * ((p[i] / 65536) % 64);
+        if (value > top) top = value;
+    }
+    return top + UINT32_C(0x80000000);
 }
 
 static uint64_t minimum(const uint64_t *p) {
@@ -113,6 +133,8 @@ static int sweep(void) {
             for (unsigned i = 0; i < 31; ++i) a[offset+i] = i == n-3 ? 196 : 197;
         }
         CHECK(peak31(a + offset) == maximum(a + offset));
+        CHECK(scaled24(a + offset) == scaled(a + offset));
+        CHECK(priority16(a + offset) == priority(a + offset));
         CHECK(floor13(t + offset) == minimum(t + offset));
         const uint32_t *x = a + offset;
         /* Identical or partially overlapping read-only ranges are legal. */
@@ -176,6 +198,10 @@ static int guard(int right) {
     CHECK(mprotect(map + page, (size_t)page, PROT_READ) == 0);
     CHECK(mprotect(map + page*3, (size_t)page, PROT_READ) == 0);
     CHECK(peak31(p) == maximum(p) && floor13(q) == minimum(q));
+    const uint32_t *words = EDGE(1, uint32_t, 25);
+    CHECK(scaled24(words) == scaled(words));
+    const uint32_t *tags = EDGE(1, uint32_t, 16);
+    CHECK(priority16(tags) == priority(tags));
     const uint32_t *a = EDGE(1, uint32_t, 8);
     uint32_t *d = EDGE(5, uint32_t, 8);
     for (unsigned i = 0; i < 8; ++i) d[i] = 0;

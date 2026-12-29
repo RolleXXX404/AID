@@ -51,9 +51,9 @@ def collect(out):
         print(target, dict(counts), flush=True)
 
 
-def compare(work):
+def compare(work, after=AFTER):
     print('AID baseline artifacts, local snapshots with no external inputs', flush=True)
-    for side, revision in [('before', BEFORE), ('after', AFTER)]:
+    for side, revision in [('before', BEFORE), ('after', after)]:
         print(side, revision, flush=True)
         source = work / (side + '-source')
         source.mkdir()
@@ -81,5 +81,12 @@ if __name__ == '__main__':
     if len(sys.argv) == 3 and sys.argv[1] == '--collect':
         collect(Path(sys.argv[2]))
     else:
+        if sys.argv[1:] not in ([], ['--head']):
+            raise SystemExit('usage: python3 -m verification.vector.baseline [--head]')
+        after = (
+            subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True, timeout=30).strip()
+            if sys.argv[1:]
+            else AFTER
+        )
         with TemporaryDirectory(prefix='aid-vector-baseline-') as tmp:
-            compare(Path(tmp))
+            compare(Path(tmp), after)

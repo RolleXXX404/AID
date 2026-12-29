@@ -42,10 +42,11 @@ fi
 ```bash
 cargo build --offline --locked --release --bin aidc-rs
 PYTHONPATH=tests python3 -B -m unittest test_simd test_reductions test_vector_evidence
+python3 -B -m verification.vector.bounds
 python3 -B -m verification.vector.checks --rust --cross
 ```
 
-Для сверки [исходного выпуска с версией SIMD](../verification/vector/baseline.py) выполните `python3 -B -m verification.vector.baseline`. Нужны локальные объекты Git для `ce5a84e` и `27e934a`, команды `tar` и `diff`. Проверка извлекает обе версии в отдельные временные каталоги и сравнивает байты на прежних примерах языка без флага `--simd`.
+Для сверки [исходного выпуска с версией SIMD](../verification/vector/baseline.py) выполните `python3 -B -m verification.vector.baseline`. Нужны локальные объекты Git для `ce5a84e` и `27e934a`, команды `tar` и `diff`. Флаг `--head` выбирает в качестве второй версии текущий коммит. Проверка извлекает обе версии в отдельные временные каталоги и сравнивает байты на прежних примерах языка без флага `--simd`.
 
 Для [отдельной проверки](../verification/vector/checks.py) всех примеров добавьте `--examples`. Библиотека `examples/modules/math.aid` подключается перед `main.aid`. Процедуры с атомарными и линейными ресурсами получают ожидаемый `E07` на Wasm. Остальные программы собираются на O0–O3. Параметр `--case` дополнительно читает выпуск AID-vs-Rust с закреплёнными хешами трёх файлов. В варианте для Wasm из этого выпуска используется только выбор очереди.
 

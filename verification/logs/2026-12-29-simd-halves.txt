@@ -1,0 +1,24 @@
+SIMD rust=True cross=True dispatch=True 4096 inputs per execution
+PASS unsigned u32 bounds 8646 inequalities, 265 UNSAT, 568677 bytes, median 2.608 ms, p95 18.952 ms
+PASS neon O0 identical IR/asm/object with and without ensures packed=[] host+guard-pages QEMU-cortex-a53
+PASS neon O1 identical IR/asm/object with and without ensures packed=[] host+guard-pages QEMU-cortex-a53
+PASS neon O2 identical IR/asm/object with and without ensures packed=[peak31,floor13,scaled24,priority16,mix8,bias7,aid_pick] QF_BV=8-UNSAT host+guard-pages QEMU-cortex-a53
+PASS neon O3 identical IR/asm/object with and without ensures packed=[peak31,floor13,scaled24,priority16,mix8,bias7,aid_pick] QF_BV=8-UNSAT host+guard-pages QEMU-cortex-a53
+PASS rvv O0 identical IR/asm/object with and without ensures packed=[] QEMU-vlen128/256/512
+PASS rvv O1 identical IR/asm/object with and without ensures packed=[] QEMU-vlen128/256/512
+PASS rvv O2 identical IR/asm/object with and without ensures packed=[peak31,floor13,scaled24,priority16,mix8,bias7,aid_pick] QF_BV=8-UNSAT QEMU-vlen128/256/512
+PASS rvv O3 identical IR/asm/object with and without ensures packed=[peak31,floor13,scaled24,priority16,mix8,bias7,aid_pick] QF_BV=8-UNSAT QEMU-vlen128/256/512
+PASS sse2 O0 identical IR/asm/object with and without ensures packed=[] QEMU-qemu64
+PASS sse2 O1 identical IR/asm/object with and without ensures packed=[] QEMU-qemu64
+PASS sse2 O2 identical IR/asm/object with and without ensures packed=[peak31,floor13,scaled24,priority16,mix8,bias7,aid_pick] QF_BV=8-UNSAT QEMU-qemu64
+PASS sse2 O3 identical IR/asm/object with and without ensures packed=[peak31,floor13,scaled24,priority16,mix8,bias7,aid_pick] QF_BV=8-UNSAT QEMU-qemu64
+PASS avx2 O0 identical IR/asm/object with and without ensures packed=[] QEMU-max
+PASS avx2 O1 identical IR/asm/object with and without ensures packed=[] QEMU-max
+PASS avx2 O2 identical IR/asm/object with and without ensures packed=[peak31,floor13,scaled24,priority16,mix8,bias7,aid_pick] QF_BV=8-UNSAT QEMU-max
+PASS avx2 O3 identical IR/asm/object with and without ensures packed=[peak31,floor13,scaled24,priority16,mix8,bias7,aid_pick] QF_BV=8-UNSAT QEMU-max
+PASS simd128 O0 identical IR/asm/object with and without ensures packed=[] Node+memory-end
+PASS simd128 O1 identical IR/asm/object with and without ensures packed=[] Node+memory-end
+PASS simd128 O2 identical IR/asm/object with and without ensures packed=[peak31,floor13,scaled24,priority16,mix8,aid_pick] QF_BV=8-UNSAT Node+memory-end
+PASS simd128 O3 identical IR/asm/object with and without ensures packed=[peak31,floor13,scaled24,priority16,mix8,aid_pick] QF_BV=8-UNSAT Node+memory-end
+PASS SIMD QF_BV 86 UNSAT including 6 algebra queries, 1193810 bytes, median 101.414 ms, p95 525.879 ms
+exit 0

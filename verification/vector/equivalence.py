@@ -20,9 +20,11 @@ SHAPES = {
     'prefix16': (32, (16,), False, 0),
     'peak31': (32, (31,), False, None),
     'floor13': (64, (13,), False, None),
+    'scaled24': (32, (25,), False, None),
+    'priority16': (32, (16,), False, None),
     'aid_pick': (32, (16,), False, None),
 }
-TYPE = r'(?:i(?:1|32|64)|<\d+ x i(?:1|32|64)>)'
+TYPE = r'(?:i(?:1|16|32|64)|<\d+ x i(?:1|16|32|64)>)'
 REG = r'%[a-zA-Z0-9.]+'
 VALUE = rf'(?:{REG}|-?\d+|zeroinitializer|<[^<>]+>)'
 
@@ -157,6 +159,18 @@ class Interpreter(Query):
         n, w = dimensions(kind)
         base, start = self.ptr[ptr]
         data = self.memory[base]
+        if w == 16 and self.width == 32 and raw is None:
+            require(
+                n % 2 == 0 and int(alignment) == 4 and 0 <= start and start + n // 2 <= len(data),
+                'invalid halfword load',
+            )
+            # The ABI is little-endian. Split each symbolic input, independently
+            # of the two shuffle masks and independently of the optimizer.
+            return tuple(
+                self.term(f'((_ extract {lo + 15} {lo}) {word})', 16)
+                for word in data[start : start + n // 2]
+                for lo in (0, 16)
+            )
         require(
             w == self.width and int(alignment) == w // 8 and 0 <= start and start + n <= len(data),
             'invalid width, alignment or access extent',
@@ -177,6 +191,21 @@ class Interpreter(Query):
         return Fold(kind, tuple(parts))
 
     def instruction(self, rhs):
+        if m := re.fullmatch(
+            rf'shufflevector <(\d+) x i16> ({REG}), <\1 x i16> poison, '
+            rf'<(\d+) x i32> <(i32 \d+(?:, i32 \d+)*)>',
+            rhs,
+        ):
+            source = self.values(m[2], int(m[1]), 16)
+            mask = [int(i[4:]) for i in m[4].split(', ')]
+            require(len(mask) == int(m[3]) and all(i < len(source) for i in mask), 'invalid shuffle lane')
+            return tuple(source[i] for i in mask)
+        if m := re.fullmatch(rf'zext (nneg )?<(\d+) x i16> ({REG}) to <\2 x i32>', rhs):
+            source = self.values(m[3], int(m[2]), 16)
+            if m[1]:
+                for part in source:
+                    self.failures.append(f'(bvslt {part} {bv(0, 16)})')
+            return tuple(self.term(f'((_ zero_extend 16) {part})', 32) for part in source)
         if m := re.fullmatch(rf'load ({TYPE}), ptr ({REG}), align (\d+)', rhs):
             return self.access(m[1], None, m[2], m[3])
         if m := re.fullmatch(rf'insertelement (<\d+ x i\d+>) poison, i(\d+) ({REG}), i(?:32|64) 0', rhs):
@@ -217,10 +246,18 @@ class Interpreter(Query):
                 self.term(f'(ite (= {g} #b1) {x} {y})', w) for g, x, y in zip(mask, a, b, strict=True)
             )
         if m := re.fullmatch(
-            rf'tail call i(\d+) @llvm\.vector\.reduce\.(umax|umin)\.v(\d+)i\1\(<\3 x i\1> ({REG})\)', rhs
+            rf'tail call i(\d+) @llvm\.vector\.reduce\.(umax|umin|smax)\.v(\d+)i\1\(<\3 x i\1> ({REG})\)',
+            rhs,
         ):
             require(int(m[1]) == self.width, 'reduction width')
-            return Fold(m[2], self.values(m[4], int(m[3]), self.width))
+            leaves = self.values(m[4], int(m[3]), self.width)
+            if m[2] == 'smax':
+                # Check the final operands, independently of the compiler's
+                # bit-count analysis. The induction step is in algebra().
+                require(self.width == 32, 'unexpected signed width')
+                self.failures.extend(f'(bvslt {x} {bv(0, 32)})' for x in leaves)
+                return Fold('umax', leaves)
+            return Fold(m[2], leaves)
         if m := re.fullmatch(
             rf'tail call i(\d+) @llvm\.(umax|umin)\.i\1\(i\1 ({VALUE}), i\1 ({VALUE})\)', rhs
         ):
@@ -304,6 +341,17 @@ class Interpreter(Query):
                 item = f'(bvxor (bvadd {x} {bv(i, 64)}) {bv(53, 64)})'
                 expected.append(f'(ite (= ((_ extract 1 1) {x}) #b1) {item} {bv(-1, 64)})')
             expected.append(bv(-201, 64))
+        elif self.name in ('scaled24', 'priority16'):
+            scaled = self.name == 'scaled24'
+            for i, x in enumerate(words[1:] if scaled else words):
+                factor = f'((_ zero_extend 26) ((_ extract 21 16) {x}))'
+                value = f'((_ zero_extend 16) ((_ extract 15 0) {x}))'
+                if scaled:
+                    expected.append(f'(bvshl (bvmul {factor} {value}) {bv(6, 32)})')
+                else:
+                    expected.append(f'(bvadd (bvmul {factor} {value}) {bv((i % 2) << 31, 32)})')
+            if scaled:
+                expected.append(bv(100, 32))
         elif self.name == 'aid_pick':
             for i, x in enumerate(words):
                 units = f'((_ zero_extend 16) ((_ extract 15 0) {x}))'
@@ -327,6 +375,26 @@ def algebra():
         for kind in ('umin', 'umax'):
             query = lemma(width, kind)
             results[f'{kind}{width}'] = (len(query), run(solver, query))
+    q = Query()
+    for symbol in ('a', 'b', 'k'):
+        q.input(symbol, 32)
+    low = '((_ zero_extend 16) ((_ extract 15 0) a))'
+    high = '((_ zero_extend 16) ((_ extract 31 16) a))'
+    q.equal(f'(bvor {low} (bvshl {high} {bv(16, 32)}))', 'a')
+    # This identity also holds for the total SMT operation at k >= 32.
+    # The LLVM matcher separately rejects every shift outside 0..31.
+    q.equal('(bvshl (bvmul a b) k)', '(bvmul a (bvshl b k))')
+    query = q.query()
+    results['split32'] = (len(query), run(solver, query))
+    q = Query()
+    for symbol in ('a', 'b'):
+        q.input(symbol, 32)
+        q.lines.append(f'(assert (bvsge {symbol} {bv(0, 32)}))')
+    signed = '(ite (bvsgt a b) a b)'
+    q.equal(signed, '(ite (bvugt a b) a b)')
+    q.failures.append(f'(bvslt {signed} {bv(0, 32)})')
+    query = q.query()
+    results['positive_max32'] = (len(query), run(solver, query))
     return results
 
 

@@ -7,6 +7,7 @@ from unittest.mock import Mock
 from aidllvm import emit
 from check import compile_source
 from verification.vector.checks import program
+from verification.vector import bounds
 from verification.vector.dispatch import summarize
 from verification.vector.equivalence import Interpreter, run, z3_api
 from verification.vector.linked import _verify
@@ -25,6 +26,8 @@ class IndependentEvidence(unittest.TestCase):
             ('peak31', 'i32 123)', 'i32 124)'),
             ('peak31', ', 195\n', ', 194\n'),
             ('floor13', 'i64 -201)', 'i64 -202)'),
+            ('scaled24', '<i32 0, i32 2,', '<i32 1, i32 2,'),
+            ('scaled24', 'zext <16 x i16>', 'zext nneg <16 x i16>'),
             ('mix8', 'add <4 x i32>', 'add nuw <4 x i32>'),
             ('mix8', 'xor <4 x i32>', 'or <4 x i32>'),
             ('bias7', 'i64 48\n', 'i64 40\n'),
@@ -41,6 +44,8 @@ class IndependentEvidence(unittest.TestCase):
     def test_reject_out_of_bounds_reads_poison_and_unchecked_forms(self):
         for name, old, new in (
             ('bias7', 'i64 48\n', 'i64 56\n'),
+            ('scaled24', '<i32 0, i32 2,', '<i32 32, i32 2,'),
+            ('scaled24', 'ptr %p0, i64 68', 'ptr %p0, i64 72'),
             ('mix8', 'align 4', 'align 16'),
             ('mix8', '<4 x i32> zeroinitializer', '<4 x i32> <i32 0, i32 1, i32 2, i32 3>'),
             ('floor13', '@llvm.umin.i64', '@llvm.umax.i64'),
@@ -59,6 +64,35 @@ class IndependentEvidence(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'unknown'):
             run(solver, '(check-sat)')
         solver.Z3_del_context.assert_called_once()
+
+    def test_bounds_reject_dropped_carry_and_incorrect_product_limits(self):
+        def faulty(op, a, b, shift=None):
+            bits = bounds.significant_bits(op, a, b, shift)
+            return bits - 1 if a == 15 and b == 14 else bits
+
+        for opcode in (bounds.ADD, bounds.MUL, bounds.AND, bounds.OR, bounds.XOR, bounds.SUB):
+            with self.subTest(opcode=opcode):
+                query, _ = bounds.cases(opcode, 15, faulty)
+                run(self.solver, query, expected='sat')
+        # A bad shift extreme cannot be discharged by the per-lane proof.
+        with self.assertRaisesRegex(ValueError, 'aggregation'):
+            bounds.cases(bounds.SHL, 15, lambda op, a, b, shift: 32 - shift)
+
+    def test_signed_max_requires_independent_proof_of_every_sign_bit(self):
+        src = program('x86_64', None)
+        raw = compile_source(src, 'x86_64').llvm_ir(simd=True)
+        ir = emit(raw, 'x86_64', 'ir', simd='sse2').decode()
+        self.assertIn('llvm.vector.reduce.smax', ir)
+        run(self.solver, Interpreter('scaled24').interpret(ir))
+        run(self.solver, Interpreter('priority16').interpret(ir))
+        changed = ir.replace('llvm.vector.reduce.umax.', 'llvm.vector.reduce.smax.')
+        run(self.solver, Interpreter('priority16').interpret(changed), expected='sat')
+        # A negative input must be reported even if other model checks
+        # were omitted. Isolate the sign-bit obligation from the oracle.
+        model = Interpreter('scaled24')
+        model.registers['%words'] = ('x0_0', 'x0_1')
+        model.instruction('tail call i32 @llvm.vector.reduce.smax.v2i32(<2 x i32> %words)')
+        run(self.solver, model.query(), expected='sat')
 
     def test_linked_arm_page_and_vector_offset(self):
         raw = pack('<II', 0x90000008, 0x3DC00100)

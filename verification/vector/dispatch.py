@@ -109,11 +109,9 @@ def scalar_control(work, src, target, opt, reference):
         symbol = 'aid_' + name
         expected = reference['functions'][symbol]
         require(code(data, target)[symbol]['sha256'] == expected['sha256'], 'split changed ' + symbol)
+        sections = elf_sections(data, target)
         require(
-            not any(
-                s.size and s.kind in (4, 9) and elf_sections(data, target)[s.info].flags & 4
-                for s in elf_sections(data, target)
-            ),
+            not any(s.size and s.kind in (4, 9) and sections[s.info].flags & 4 for s in sections),
             'unexpected scalar code relocation',
         )
         old = work / 'unsplit.o'

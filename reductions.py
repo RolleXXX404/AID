@@ -30,6 +30,8 @@ def bind_api(bind):
         'IsAConstantInt',
         'ConstNull',
         'ConstAllOnes',
+        'Int16TypeInContext',
+        'GetPoison',
         'CreateBuilderInContext',
     ):
         bind(name, ptr, ptr)
@@ -50,6 +52,7 @@ def bind_api(bind):
     ):
         bind(name, num, ptr)
     bind('ConstIntGetZExtValue', C.c_uint64, ptr)
+    bind('ConstInt', ptr, ptr, C.c_uint64, C.c_int)
     bind('VectorType', ptr, ptr, num)
     bind('ConstVector', ptr, array, num)
     bind('InsertBasicBlockInContext', ptr, ptr, ptr, text)
@@ -59,6 +62,9 @@ def bind_api(bind):
     bind('BuildLoad2', ptr, ptr, ptr, ptr, text)
     bind('SetAlignment', None, ptr, num)
     bind('BuildSelect', ptr, ptr, ptr, ptr, ptr, text)
+    bind('BuildShuffleVector', ptr, ptr, ptr, ptr, ptr, text)
+    bind('BuildZExt', ptr, ptr, ptr, ptr, text)
+    bind('BuildBitCast', ptr, ptr, ptr, ptr, text)
     bind('BuildRet', ptr, ptr, ptr)
     for name in ('BuildICmp', 'BuildBinOp'):
         bind(name, ptr, ptr, num, ptr, ptr, text)
@@ -266,7 +272,66 @@ class _Reader:
         return _Plan(self.source, self.word, self.width, seed, kind, tuple(lanes))
 
 
-def _build(lib, ctx, mod, fn, plan):
+def significant_bits(op, left, right, shift=None):
+    """Upper bound in 0..32. Inputs denote the sets [0,2**left), [0,2**right)."""
+    if op == AND:
+        return min(left, right)
+    if op in (OR, XOR):
+        return max(left, right)
+    if op == LSHR:
+        return max(0, left - shift)
+    if op == SHL:
+        return min(32, left + shift)
+    if op == ADD:
+        return min(32, max(left, right) + 1)
+    if op == MUL:
+        return min(32, left + right)
+    return 32
+
+
+def _halfword_products(lib, rows):
+    """Track a conservative significant bit count across *all* packet lanes.
+
+    Every value in slot i is below 2**bits[i]. No branch assumptions,
+    no truncation and no extra LLVM flags. Unhandled operations get 32
+    bits, in particular subtraction can wrap all the way to UINT32_MAX.
+    """
+    low = high = False
+    bits = [32]
+    products, shifts = {}, {}
+
+    def limit(values):
+        if isinstance(values[0], int):
+            return bits[values[0]]
+        return max(lib.LLVMConstIntGetZExtValue(x.value).bit_length() for x in values)
+
+    for pos, group in enumerate(zip(*(row.steps for row in rows), strict=True), 1):
+        step = group[0]
+        x, y = step.left, step.right
+        a = limit([s.left for s in group])
+        b = limit([s.right for s in group])
+        shift = None
+        if step.op == AND:
+            low |= (x == 0 and b <= 16) or (y == 0 and a <= 16)
+        elif step.op == LSHR:
+            shift = min(lib.LLVMConstIntGetZExtValue(s.right.value) for s in group)
+            high |= x == 0 and shift >= 16
+        elif step.op == MUL:
+            if isinstance(x, int) and isinstance(y, int) and max(a, b) <= 16:
+                products[pos] = (x, y) if a >= b else (y, x)
+        elif step.op == SHL:
+            shift = max(lib.LLVMConstIntGetZExtValue(s.right.value) for s in group)
+            if x in products:
+                wide, small = products[x]
+                if bits[small] + shift <= 16:
+                    shifts[pos] = (wide, small)
+        bits.append(significant_bits(step.op, a, b, shift))
+    if low and high and products:
+        return shifts, bits[rows[0].candidate]
+    return None
+
+
+def _build(lib, ctx, mod, fn, plan, profile):
     # A new entry block preserves the original function ABI and attributes.
     # The old, unreachable body is removed by LLVM's ordinary O2/O3 pipeline.
     entry = lib.LLVMInsertBasicBlockInContext(ctx, lib.LLVMGetFirstBasicBlock(fn), b'aid.reduce')
@@ -279,12 +344,37 @@ def _build(lib, ctx, mod, fn, plan):
         cond = lib.LLVMBuildICmp(builder, UGT if plan.maximum else ULT, a, b, b'')
         return lib.LLVMBuildSelect(builder, cond, a, b, b'')
 
+    def deinterleave(first, ty, n):
+        # Little endian. Expose both even and odd halfwords from the same
+        # load, so LLVM can use packed 16-bit ops and widening multiplies.
+        pair = lib.LLVMVectorType(lib.LLVMInt16TypeInContext(ctx), 2 * n)
+        bits = lib.LLVMBuildBitCast(builder, first, pair, b'')
+
+        def constants(indices):
+            items = array(*(lib.LLVMConstInt(plan.word, i, 0) for i in indices))
+            return lib.LLVMConstVector(items, n)
+
+        def part(offset):
+            mask = constants(range(offset, 2 * n, 2))
+            words = lib.LLVMBuildShuffleVector(builder, bits, lib.LLVMGetPoison(pair), mask, b'')
+            return lib.LLVMBuildZExt(builder, words, ty, b'')
+
+        low, high = part(0), part(1)
+        upper = lib.LLVMBuildBinOp(builder, SHL, high, constants([16] * n), b'')
+        return lib.LLVMBuildBinOp(builder, OR, low, upper, b'')
+
     def packet(rows):
         n = len(rows)
         ty = lib.LLVMVectorType(plan.word, n) if n > 1 else plan.word
         ptr = lib.LLVMBuildGEP2(builder, plan.word, plan.source, array(rows[0].index), 1, b'')
         first = lib.LLVMBuildLoad2(builder, ty, ptr, b'')
         lib.LLVMSetAlignment(first, plan.width // 8)
+        shifts, width = {}, plan.width
+        if profile in ('neon', 'sse2') and plan.width == 32 and n >= 8:
+            paired = _halfword_products(lib, rows)
+            if paired is not None:
+                shifts, width = paired
+                first = deinterleave(first, ty, n)
         values = [first]
 
         def pack(args):
@@ -296,7 +386,13 @@ def _build(lib, ctx, mod, fn, plan):
             op = group[0]
             lhs = pack([step.left for step in group])
             rhs = pack([step.right for step in group])
-            if op.op == ICMP:
+            if len(values) in shifts:
+                # (x*y)<<k == x*(y<<k) modulo 2^32. The reader proved
+                # k < 32 in every lane. Do not copy any no-wrap flags.
+                a, b = shifts[len(values)]
+                factor = lib.LLVMBuildBinOp(builder, SHL, values[b], rhs, b'')
+                values.append(lib.LLVMBuildBinOp(builder, MUL, values[a], factor, b''))
+            elif op.op == ICMP:
                 values.append(lib.LLVMBuildICmp(builder, op.predicate, lhs, rhs, b''))
             else:
                 values.append(lib.LLVMBuildBinOp(builder, op.op, lhs, rhs, b''))
@@ -311,6 +407,11 @@ def _build(lib, ctx, mod, fn, plan):
         if n == 1:
             return result
         op = 'umax' if plan.maximum else 'umin'
+        # In SSE2, the signed comparison avoids repeated sign-bit flips.
+        # Every candidate and the masked-out identity (zero) must be
+        # nonnegative. The seed and packet joins remain unsigned.
+        if profile == 'sse2' and plan.maximum and width < 32:
+            op = 'smax'
         name = f'llvm.vector.reduce.{op}.v{n}i{plan.width}'.encode()
         intrinsic = lib.LLVMLookupIntrinsicID(name, len(name))
         if not intrinsic:
@@ -334,7 +435,7 @@ def _build(lib, ctx, mod, fn, plan):
         lib.LLVMDisposeBuilder(builder)
 
 
-def vectorize(lib, ctx, mod):
+def vectorize(lib, ctx, mod, *, profile):
     plans = []
     attr = lib.LLVMGetEnumAttributeKindForName(b'noimplicitfloat', len('noimplicitfloat'))
     fn = lib.LLVMGetFirstFunction(mod)
@@ -351,5 +452,5 @@ def vectorize(lib, ctx, mod):
                 pass
         fn = lib.LLVMGetNextFunction(fn)
     for fn, plan in plans:
-        _build(lib, ctx, mod, fn, plan)
+        _build(lib, ctx, mod, fn, plan, profile)
     return len(plans)

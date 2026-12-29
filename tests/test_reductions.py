@@ -32,6 +32,70 @@ def optimize(raw, level=2):
 
 
 class IntegerReductions(unittest.TestCase):
+    def test_paired_halfwords_need_a_suitable_word_product_and_an_eligible_target(self):
+        source = reduction(16, depth=0).replace('(x +% i) ^ 13', '((x & 65535) *% ((x >> 16) & 63)) << 6')
+        ir = compile_source(source).llvm_ir(simd=True)
+        vector = optimize(ir)
+        self.assertIn('load <32 x i16>', vector)
+        self.assertIn('shufflevector', vector)
+        self.assertIn('shl <16 x i16>', vector)
+        for variant in (
+            source.replace('>> 16', '>> 12'),
+            source.replace('65535', '131071'),
+            source.replace('*%', '+%'),
+            source.replace('0..16', '0..4'),
+        ):
+            with self.subTest(variant=variant):
+                result = optimize(compile_source(variant).llvm_ir(simd=True))
+                self.assertNotIn('load <32 x i16>', result)
+                self.assertIn('aid.reduce:', result)
+        # A wide factor prevents the shift being moved into a halfword.
+        wide = optimize(compile_source(source.replace('& 63', '& 65535')).ir)
+        self.assertNotIn('shl <16 x i16>', wide)
+        for target in ('riscv64', 'wasm32'):
+            other = compile_source(source, target)
+            self.assertNotIn(b'load <32 x i16>', aidllvm.emit(other.ir, target, 'ir', simd='auto'))
+        x86 = compile_source(source, 'x86_64')
+        self.assertNotIn(b'load <32 x i16>', aidllvm.emit(x86.ir, 'x86_64', 'ir', simd='avx2'))
+        self.assertIn(b'load <32 x i16>', aidllvm.emit(x86.ir, 'x86_64', 'ir', simd='sse2'))
+
+    def test_keep_scalar_blocks_neon_fold_rewriting(self):
+        raw = compile_source(reduction(16)).llvm_ir(simd=True)
+        disabled = aidllvm.emit_bundle(raw, 'aarch64', simd='neon', keep_scalar=('fold',))
+        self.assertNotIn(b'aid.reduce:', disabled['ir'])
+        self.assertNotIn(b' x i32>', disabled['ir'])
+
+    def test_sse2_never_assumes_positive_values_or_seed(self):
+        src = reduction(16, depth=0, seed=0x80000015)
+
+        def optimized(expr, *, minimum=False):
+            text = src.replace('(x +% i) ^ 13', expr)
+            if minimum:
+                text = text.replace('if v > best', 'if v < best')
+            raw = compile_source(text, 'x86_64').llvm_ir(simd=True)
+            return aidllvm.emit(raw, 'x86_64', 'ir', simd='sse2').decode()
+
+        product = '((x & 65535) *% ((x >> 16) & 32767))'
+        positive = optimized(product)
+        # A seed above every positive value can eliminate the whole body.
+        self.assertTrue('ret i32 -2147483627' in positive or '@llvm.umax.' in positive)
+        src = reduction(16, depth=0)
+        self.assertIn('@llvm.vector.reduce.smax', optimized(product))
+        self.assertIn('@llvm.vector.reduce.umin', optimized(product, minimum=True))
+        for expr in (
+            product.replace('32767', '65535'),
+            product + ' << 1',
+            product + ' -% 2',
+            product + ' ^ 0x80000000',
+            product + ' | 0x80000000',
+            product + ' +% 0x7fffffff',
+            product + ' ^ (i << 28)',
+        ):
+            with self.subTest(expr=expr):
+                result = optimized(expr)
+                self.assertNotIn('@llvm.vector.reduce.smax', result)
+                self.assertIn('@llvm.vector.reduce.umax', result)
+
     def test_both_predicate_orders_and_tie_policies(self):
         for width in (32, 64):
             for op in ('>', '>=', '<', '<='):

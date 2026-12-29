@@ -28,6 +28,30 @@ proc floor13(frame: loan view<u64,13>) -> u64 uses [read(frame)] {
     return best;
 }
 
+// Pairs of unsigned samples and six-bit factors. Skip the header word.
+proc scaled24(samples: loan view<u32,25>) -> u32 uses [read(samples)] {
+    let mut result_word: u32 = 100;
+    for i in 1..25 {
+        let w = samples[i];
+        let factor = (w >> 16) & 63;
+        let scaled = (factor *% (w & 65535)) << 6;
+        if result_word < scaled { result_word = scaled; }
+    }
+    return result_word;
+}
+
+// Odd positions have priority. A signed reduction would favor even positions.
+proc priority16(samples: loan view<u32,16>) -> u32 uses [read(samples)] {
+    let mut top: u32 = 0;
+    for i in 0..16 {
+        let w = samples[i];
+        let score = (w & 65535) *% ((w >> 16) & 63);
+        let tagged = score | ((i & 1) << 31);
+        if tagged > top { top = tagged; }
+    }
+    return top;
+}
+
 // Every output depends on the previous word. This is not a min/max fold.
 proc prefix16(a: edit view<u32,16>) -> u32 uses [read(a), write(a)] {
     let mut total: u32 = 0;

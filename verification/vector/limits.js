@@ -12,6 +12,12 @@ for (const end of [false, true]) {
     let a = new Uint32Array(bytes, ptr(124), 31);
     a.fill(196);
     assert.equal(api.peak31(a.byteOffset), 196 * 2144 + 30);
+    const pairs = new Uint32Array(bytes, ptr(100), 25);
+    pairs.fill(0xffffffff);
+    assert.equal(api.scaled24(pairs.byteOffset), 65535 * 63 * 64);
+    const tags = new Uint32Array(bytes, ptr(64), 16);
+    tags.fill(0xffffffff);
+    assert.equal(api.priority16(tags.byteOffset) >>> 0, 0x80000000 + 65535 * 63);
     let b = new BigUint64Array(bytes, ptr(104), 13);
     b.fill(2n);
     assert.equal(api.floor13(b.byteOffset), 48n);
