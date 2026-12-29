@@ -15,6 +15,43 @@ class Infeasible(SolverError):
     pass
 
 
+# These are the two word headers emitted by the compilers. Only inspect the
+# header of each line, never try to parse a term or an external SMT dialect.
+_WORD = re.compile(
+    r'^\((?:declare-const ([a-z][a-z0-9_]*)|define-fun ([a-z][a-z0-9_]*) \(\)) '
+    r'\(_ BitVec (32|64)\)',
+    re.MULTILINE,
+)
+_ITEM = re.compile(r'\s*\(\s*([a-z][a-z0-9_]*)\s+#x([0-9a-fA-F]+)\s*\)')
+
+
+def decode_model(program, names, model):
+    """Consume one complete get-value response with the actual SMT word widths."""
+    expected = set(names)
+    widths = {}
+    for match in _WORD.finditer(program):
+        key = match[1] or match[2]
+        if key in expected:
+            if key in widths:
+                raise SolverError('duplicate counterexample declaration')
+            widths[key] = int(match[3]) // 4
+    if not names or len(expected) != len(names) or widths.keys() != expected:
+        raise SolverError('invalid counterexample declarations')
+    if not (model.startswith('(') and model.endswith(')')):
+        raise SolverError('malformed counterexample list')
+    values = {}
+    cursor = 1
+    while match := _ITEM.match(model, cursor):
+        key, digits = match.groups()
+        if key in values or widths.get(key) != len(digits):
+            raise SolverError('unexpected, repeated or incorrectly sized counterexample value')
+        values[key] = int(digits, 16)
+        cursor = match.end()
+    if model[cursor:-1].strip() or cursor >= len(model) or values.keys() != expected:
+        raise SolverError('incomplete or malformed counterexample')
+    return values
+
+
 def check_command(program):
     # Contextual simplification propagates the selected branch into nested
     # scalar phis before bit-blasting word-sized sums. Keep QF_BV and timeout.
@@ -41,7 +78,13 @@ def replay_claim(program, index, names):
 
 
 def _check(program, indices, names):
-    if not indices or indices.start < 0 or any(not re.fullmatch('[a-z][a-z0-9_]*', name) for name in names):
+    if (
+        not indices
+        or indices.start < 0
+        or not names
+        or any(type(name) is not str or not re.fullmatch('[a-z][a-z0-9_]*', name) for name in names)
+        or len(set(names)) != len(names)
+    ):
         raise SolverError('invalid postcondition query')
     try:
         lib = C.CDLL('libz3.so.4')
@@ -72,7 +115,10 @@ def _check(program, indices, names):
         output = lib.Z3_eval_smtlib2_string(ctx, text.encode('ascii'))
         if errors or output is None:
             raise SolverError('Z3 rejected the generated query')
-        answer = output.decode('ascii').strip()
+        try:
+            answer = output.decode('ascii').strip()
+        except UnicodeDecodeError as exc:
+            raise SolverError('invalid solver response encoding') from exc
         if '(error' in answer:
             raise SolverError('Z3 reported an error')
         return answer
@@ -91,14 +137,7 @@ def _check(program, indices, names):
             status = request(f'(push 1) (assert (not claim{index})) {check_command(program)}')
             if status == 'sat':
                 model = request(f'(get-value ({" ".join(names)}))')
-                entries = re.findall(r'\(([a-z][a-z0-9_]*)\s+#x([0-9a-fA-F]+)\)', model)
-                if (
-                    len(entries) != len(names)
-                    or {k for k, _ in entries} != set(names)
-                    or not all(len(v) in (8, 16) for _, v in entries)
-                ):
-                    raise SolverError('incomplete counterexample')
-                return index, {key: int(value, 16) for key, value in entries}
+                return index, decode_model(program, names, model)
             if status != 'unsat':
                 raise SolverError(f'inconclusive postcondition check: {status!r}')
             if request('(pop 1)'):

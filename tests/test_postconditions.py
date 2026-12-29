@@ -10,7 +10,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 from abi import describe, interface
 from bundle import generate
@@ -258,6 +258,43 @@ class ContractTests(unittest.TestCase):
             self.reject(BOUNDS, 'E74')
         with self.assertRaises(solver_bridge.SolverError):
             solver_bridge.solve('(this-is-not-a-command)', 1, ['ret', 'site'])
+
+    def test_bad_witnesses_are_solver_failures_not_counterexamples(self):
+        source = 'proc f(x:u32)->u32 uses[] ensures [result!=x] {return x;}'
+        good = (
+            b'((p0 #x00000000)\n (ret #x00000000) (site #x00000000) '
+            b'(coverage #x00000001) (d0 #x00000001))'
+        )
+        for reply, code in (
+            (good, 'E72'),
+            (good[1:], 'E74'),
+            (good[:-1], 'E74'),
+            (b'junk' + good, 'E74'),
+            (good + b'\nunknown', 'E74'),
+            (good + b'\xff', 'E74'),
+            (good.replace(b') (site', b' site'), 'E74'),
+            (good.replace(b'p0', b'site'), 'E74'),
+            (good.replace(b'(p0 #x00000000)', b''), 'E74'),
+            (good.replace(b'p0 #x00000000', b'p0 #x0'), 'E74'),
+            (good.replace(b'p0 #x00000000', b'p0 #x0000000100000000'), 'E74'),
+            (good.replace(b'ret #x00000000', b'ret #x0000000000000000'), 'E74'),
+        ):
+            lib = MagicMock()
+            lib.Z3_eval_smtlib2_string.side_effect = [b'', b'sat', reply]
+            with self.subTest(reply=reply), patch('solver_bridge.C.CDLL', return_value=lib):
+                error = self.reject(source, code)
+                self.assertEqual(hasattr(error, 'counterexample'), code == 'E72')
+                lib.Z3_del_context.assert_called_once()
+
+    def test_solver_word_sizes_are_per_symbol(self):
+        query = '(declare-const x (_ BitVec 64))\n(define-fun y () (_ BitVec 32) #x00000001)\n'
+        good = '((y #x00000001) (x #xffffffffffffffff))'
+        self.assertEqual(solver_bridge.decode_model(query, ['x', 'y'], good), {'x': 2**64 - 1, 'y': 1})
+        for bad in (query + query, query.replace('64', '32'), query.replace('x ', 'z ')):
+            with self.assertRaises(solver_bridge.SolverError):
+                solver_bridge.decode_model(bad, ['x', 'y'], good)
+        with self.assertRaises(solver_bridge.SolverError):
+            solver_bridge.solve(query, 1, ['x', 'x'])
 
     def test_specialization_preserves_typed_clauses(self):
         src = 'const AID_BOUND_expected_64:u32=0;\n' + RELAY

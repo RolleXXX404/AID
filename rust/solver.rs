@@ -1,6 +1,6 @@
 //! Only internally constructed QF_BV goes to the solver. External code and
 //! user identifiers never appear in the SMT terms. Never accept unknown.
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::io::{self, Write};
 use std::process::{Command, Stdio};
 
@@ -55,11 +55,84 @@ fn queries_for(program: &str, indices: std::ops::Range<usize>) -> String {
     input
 }
 
-fn witness(index: usize, values: Values, names: &[String]) -> Answer {
-    if values.len() != names.len() || names.iter().any(|key| !values.contains_key(key)) {
-        return Err("incomplete solver model".to_string());
+// A SAT result needs a typed witness. Recover the exact word sorts from
+// our own line-oriented declarations, without inspecting any SMT term.
+fn word_sizes<'a>(program: &str, names: &'a [String]) -> Result<BTreeMap<&'a str, usize>, String> {
+    let mut sizes: BTreeMap<_, _> = names.iter().map(|name| (name.as_str(), 0)).collect();
+    for line in program.lines() {
+        let header = if let Some(decl) = line.strip_prefix("(declare-const ") {
+            decl.split_once(' ')
+        } else {
+            line.strip_prefix("(define-fun ")
+                .and_then(|decl| decl.split_once(" () "))
+        };
+        let Some((key, sort)) = header else { continue };
+        let Some(size) = sizes.get_mut(key) else {
+            continue;
+        };
+        if *size != 0 {
+            return Err("duplicate model declaration".into());
+        }
+        *size = if sort.starts_with("(_ BitVec 32)") {
+            32
+        } else if sort.starts_with("(_ BitVec 64)") {
+            64
+        } else {
+            return Err("expected unsigned model word".into());
+        };
     }
-    Ok(Some((index, values)))
+    if sizes.len() != names.len() || sizes.values().any(|size| *size == 0) {
+        return Err("missing or duplicate model declaration".into());
+    }
+    Ok(sizes)
+}
+
+fn model(program: &str, names: &[String], out: &str, entry: bool) -> Result<Values, String> {
+    let mut rest = out.trim();
+    for _ in 0..=usize::from(entry) {
+        let (status, tail) = rest
+            .split_once(char::is_whitespace)
+            .ok_or("missing witness")?;
+        if status != "sat" {
+            return Err("cannot replay solver model".into());
+        }
+        rest = tail.trim_start();
+    }
+    let mut sizes = word_sizes(program, names)?;
+    let mut pairs = rest
+        .strip_prefix('(')
+        .and_then(|s| s.strip_suffix(')'))
+        .ok_or("malformed witness list")?
+        .trim();
+    let mut values = Values::new();
+    while !pairs.is_empty() {
+        let (pair, tail) = pairs
+            .strip_prefix('(')
+            .and_then(|s| s.split_once(')'))
+            .ok_or("malformed witness pair")?;
+        let mut fields = pair.split_ascii_whitespace();
+        let key = fields.next().ok_or("missing witness name")?;
+        let width = sizes.remove(key).ok_or("extra or duplicate model item")?;
+        let hex = fields
+            .next()
+            .and_then(|v| v.strip_prefix("#x"))
+            .ok_or("invalid witness")?;
+        if fields.next().is_some()
+            || hex.len() != width / 4
+            || !hex.bytes().all(|b| b.is_ascii_hexdigit())
+        {
+            return Err("incorrectly sized or malformed model word".into());
+        }
+        values.insert(
+            key.to_owned(),
+            u64::from_str_radix(hex, 16).map_err(|_| "invalid model word")?,
+        );
+        pairs = tail.trim_start();
+    }
+    if !sizes.is_empty() {
+        return Err("incomplete solver model".into());
+    }
+    Ok(values)
 }
 
 // No unsafe FFI in the Rust compiler. A standalone z3 executable is sufficient.
@@ -78,6 +151,15 @@ fn bridge(program: &str, indices: std::ops::Range<usize>, names: &[String]) -> A
         &input,
     )
     .map_err(|e| format!("need z3 or Python 3 with libz3.so.4: {e}"))?;
+    bridge_answer(program, indices, names, &out)
+}
+
+fn bridge_answer(
+    program: &str,
+    indices: std::ops::Range<usize>,
+    names: &[String],
+    out: &str,
+) -> Answer {
     if out.trim() == "unsat" {
         return Ok(None);
     }
@@ -93,20 +175,24 @@ fn bridge(program: &str, indices: std::ops::Range<usize>, names: &[String]) -> A
         .and_then(|s| s.parse::<usize>().ok())
         .filter(|i| indices.contains(i))
         .ok_or("missing failed clause")?;
+    let mut sizes = word_sizes(program, names)?;
     let mut values = Values::new();
     for item in fields {
         let (name, value) = item.split_once('=').ok_or("invalid model item")?;
-        if values
-            .insert(
-                name.to_string(),
-                value.parse().map_err(|_| "invalid value")?,
-            )
-            .is_some()
-        {
-            return Err("duplicate model item".into());
+        let width = sizes.remove(name).ok_or("extra or duplicate model item")?;
+        if !value.bytes().all(|b| b.is_ascii_digit()) {
+            return Err("invalid decimal witness".into());
         }
+        let word: u64 = value.parse().map_err(|_| "invalid value")?;
+        if width == 32 && word > u64::from(u32::MAX) {
+            return Err("model value exceeds word width".into());
+        }
+        values.insert(name.to_owned(), word);
     }
-    witness(id, values, names)
+    if !sizes.is_empty() {
+        return Err("incomplete solver model".into());
+    }
+    Ok(Some((id, values)))
 }
 
 pub fn solve(program: &str, count: usize, names: &[String]) -> Answer {
@@ -121,6 +207,17 @@ pub fn replay_claim(program: &str, index: usize, names: &[String]) -> Answer {
 fn check(program: &str, indices: std::ops::Range<usize>, names: &[String]) -> Answer {
     if indices.is_empty() {
         return Err("missing proof obligations".into());
+    }
+    if names.is_empty()
+        || names.iter().any(|key| {
+            !key.as_bytes().first().is_some_and(u8::is_ascii_lowercase)
+                || !key
+                    .bytes()
+                    .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
+        })
+        || names.iter().collect::<BTreeSet<_>>().len() != names.len()
+    {
+        return Err("invalid model fields".into());
     }
     let args = ["-in", "-smt2"];
     let result = match invoke("z3", &args, &queries_for(program, indices.clone())) {
@@ -163,26 +260,63 @@ fn check(program: &str, indices: std::ops::Range<usize>, names: &[String]) -> An
             names.join(" ")
         );
         let out = invoke("z3", &args, &query).map_err(|e| format!("model unavailable: {e}"))?;
-        let normalized = out.replace(['(', ')'], " ");
-        let mut fields = normalized.split_whitespace();
-        if entry && fields.next() != Some("sat") {
-            return Err("cannot replay entry feasibility check".into());
-        }
-        if fields.next() != Some("sat") {
-            return Err("cannot replay solver model".into());
-        }
-        let mut values = Values::new();
-        while let Some(key) = fields.next() {
-            let hex = fields
-                .next()
-                .and_then(|v| v.strip_prefix("#x"))
-                .ok_or("invalid witness")?;
-            let value = u64::from_str_radix(hex, 16).map_err(|_| "expected unsigned model")?;
-            if values.insert(key.to_owned(), value).is_some() {
-                return Err("duplicate model item".into());
-            }
-        }
-        return witness(index, values, names);
+        return Ok(Some((index, model(program, names, &out, entry)?)));
     }
     Ok(None)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const QUERY: &str =
+        "(declare-const x (_ BitVec 64))\n(define-fun y () (_ BitVec 32) #x00000001)\n";
+
+    #[test]
+    fn native_model_has_exact_word_sizes_and_structure() {
+        let names = ["x".to_owned(), "y".to_owned()];
+        let reply = "sat\nsat\n((y #x00000001)\n (x #xffffffffffffffff))\n";
+        let result = model(QUERY, &names, reply, true).unwrap();
+        assert_eq!((result["x"], result["y"]), (u64::MAX, 1));
+        assert!(model(QUERY, &names, reply, false).is_err());
+        for bad in [
+            reply.replace("sat\nsat", "sat\nunknown"),
+            reply.replace("00000001", "0000000000000001"),
+            reply.replace("ffffffffffffffff", "ffffffff"),
+            reply.replace("ffffffffffffffff", "+000000000000001"),
+            reply.replace("(x", "(y"),
+            reply.replace("))", ")"),
+            reply.replace("((", "("),
+            reply.replace(")\n (", " "),
+            format!("{reply}junk"),
+        ] {
+            assert!(model(QUERY, &names, &bad, true).is_err(), "{bad}");
+        }
+        assert!(model(&QUERY.repeat(2), &names, reply, true).is_err());
+    }
+
+    #[test]
+    fn embedded_adapter_cannot_relabel_or_truncate_a_failure() {
+        let names = ["x".to_owned(), "y".to_owned()];
+        let check = |text| bridge_answer(QUERY, 2..3, &names, text);
+        let (index, result) = check("sat 2 x=18446744073709551615 y=4294967295")
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            (index, result["x"], result["y"]),
+            (2, u64::MAX, u64::from(u32::MAX))
+        );
+        for bad in [
+            "sat 1 x=1 y=0",
+            "sat 2 x=1 y=4294967296",
+            "sat 2 x=18446744073709551616 y=1",
+            "sat 2 x=1 y=+1",
+            "sat 2 x=1 x=1 y=0",
+            "sat 2 x=1",
+            "unknown",
+            "unsat sat",
+        ] {
+            assert!(check(bad).is_err(), "{bad}");
+        }
+    }
 }

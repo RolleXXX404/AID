@@ -299,7 +299,30 @@ def check_rust_cli():
                 rust('check', '-', '--diagnostic-format=json', expected=1, env=empty, source=contract)
             )
             require(err['code'] == 'E74', f'inconclusive solver output accepted: {response!r}')
-    print('PASS Rust proof CLI: JSON witness, spelling, unchanged files and 5 solver failures', flush=True)
+        # Exercise the actual command protocol, including the second request
+        # for a concrete model when the first reply is SAT.
+        bad = 'proc f(x:u32)->u32 uses[] ensures [result!=x] {return x;}'
+        good = '((p0 #x00000000) (ret #x00000000) (site #x00000000) (coverage #x00000001) (d0 #x00000001))'
+        for reply, expected in (
+            (good, 'E72'),
+            (good[1:], 'E74'),
+            (good[:-1], 'E74'),
+            (good.replace(') (ret', ' ret'), 'E74'),
+            (good.replace('p0 #x00000000', 'p0 #x0000000100000000'), 'E74'),
+            (good.replace('p0 #x00000000', 'p0 #x0'), 'E74'),
+            (good.replace('p0', 'site'), 'E74'),
+            (good + ' extra', 'E74'),
+        ):
+            fake.write_text(
+                '#!/bin/sh\nmodel=0\nwhile read -r line; do\n'
+                'case "$line" in *get-value*) model=1 ;; esac\ndone\n'
+                f"echo sat\nif [ \"$model\" = 1 ]; then echo '{reply}'; fi\n",
+                encoding='ascii',
+            )
+            result = json.loads(rust('check', '-', '--diagnostic-format=json', expected=1, env=empty, source=bad))
+            require(result['code'] == expected, f'bad witness handling: {reply!r}')
+            require(('counterexample' in result) == (expected == 'E72'), 'misleading witness')
+    print('PASS Rust proof CLI: diagnostics, 5 solver failures and 8 model controls', flush=True)
 
 
 def main():
