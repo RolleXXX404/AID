@@ -73,6 +73,15 @@ class Body:
         self.start, self.end = self.opening + 1, self.offset(tokens[end])
         self.tokens = tokens[head + 1 : end]
         self.words = [t.s for t in self.tokens]
+        # The linker keeps the location of the last path component, also
+        # for aliases. Keep resolved values separate from the source spans:
+        # a spelling alone cannot distinguish two module scopes.
+        linked = module.package.tokens if module.package else self.tokens
+        self.constant_values = {
+            (t.line, t.col): c.value
+            for t in linked
+            if (c := module.constants.get(t.s)) is not None and not c.domain
+        }
         self.names = {t.s for t in tokens}
         self.params = {t.s: ty for t, ty in self.proc.params}
         self.signals = [name for name, t in self.params.items() if t.kind == 'signal']
@@ -145,14 +154,15 @@ class Body:
         i, j = self.contract_start, self.opening
         return changed[:i] + re.sub(r'[^\n]', ' ', changed[i:j]) + changed[j:]
 
-    def limits(self, i):
+    def limit_operand(self, i):
         arg = self.tokens[i]
         if arg.s[0].isdigit():
-            return number(arg)
-        c = self.module.constants.get(arg.s)
-        if c and not c.domain:
-            return c.value
-        return None
+            return i, number(arg)
+        end = i
+        while end + 2 < len(self.words) and self.words[end + 1] == '::':
+            end += 2
+        last = self.tokens[end]
+        return end, self.constant_values.get((last.line, last.col))
 
     def generate(self, allowed=OPERATORS):
         seen = set()
@@ -198,11 +208,11 @@ class Body:
                     if 0 <= edge < 1 << 64:
                         yield one('boundary', i + 1, i + 1, str(edge))
             if op == 'limit' and following:
-                value = self.limits(i + 1)
+                end, value = self.limit_operand(i + 1)
                 if value is not None:
                     for alt in (value - 1, value + 1):
                         if 0 <= alt <= 2**64 - 1:
-                            yield one('limit', i + 1, i + 1, str(alt))
+                            yield one('limit', i + 1, end, str(alt))
             if op in ('return', '->') and self.variants:
                 # The last component of an error/enum variant is sufficient
                 # even for a qualified type. Leave the domain untouched.
