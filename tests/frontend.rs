@@ -648,7 +648,7 @@ fn loan_names_are_not_scalar_requirements() {
     for term in ["v==0", "0==v", "x==0 && v<1"] {
         error(&helper(term), "E70");
     }
-    compile(&helper("v[0]==x"), Target::Aarch64).unwrap();
+    error(&helper("v[1]==x"), "E24");
 }
 
 #[test]

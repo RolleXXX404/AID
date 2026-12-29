@@ -221,6 +221,7 @@ class Obligations:
         self.call_reads = {}
         self.selections = {}
         self.has_order = False
+        self.has_symbolic_product = False
         self.counter = 0
         self.cache = {}
         for name, (i, ty) in self.params.items():
@@ -230,7 +231,7 @@ class Obligations:
             for predicate in proc.requires:
                 v = self.expression(predicate, (1, None))
                 self.lines.append(f'(assert {both(v.valid, v.term)})')
-            self.lines.append('(check-sat)')
+            self.lines.append(solver_bridge.PRODUCT_CHECK if self.has_symbolic_product else '(check-sat)')
         self.lower(graph)
         # A default in the ite chain must never stand in for an actual exit.
         # Check totality and disjointness along with the user's claims.
@@ -681,6 +682,15 @@ class Obligations:
             b = self.expression(args[1], (a.width, a.domain))
         if a.width == 1 or (a.domain and op not in ('==', '!=')):
             t.fail('E71', 'expected integer operands or nominal equality')
+        # A checked product of two expressions creates a double-width
+        # definedness test. Select the solver strategy before any query.
+        if (
+            op == '*'
+            and not self.has_symbolic_product
+            and all(operand.op not in ('lit', 'const') for operand in args)
+        ):
+            self.lines.append('; aid: symbolic product')
+            self.has_symbolic_product = True
         w = 1 if op in RELATIONS else a.width
         valid = both(a.valid, b.valid, defined(op, a.term, b.term, a.width))
         return Value(self.share(binary(op, a.term, b.term), w), w, valid=valid)

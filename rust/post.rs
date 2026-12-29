@@ -112,6 +112,7 @@ struct Proof<'a, 's> {
     reads: Vec<Acquisition<'s>>,
     cursors: BTreeMap<&'s str, Cursor>,
     selections: BTreeMap<(&'s str, String, bool), String>,
+    symbolic_product: bool,
     smt: String,
 }
 
@@ -900,6 +901,20 @@ impl<'a, 's> Proof<'a, 's> {
                 if a.ty.width == 1 || (a.ty.domain.is_some() && !matches!(at.text, "==" | "!=")) {
                     return Err(at.error("E71", "expected integer operands or nominal equality"));
                 }
+                // Record the shape of the obligation, not a solver outcome.
+                // In particular, keep the full double-width overflow check.
+                if at.text == "*"
+                    && !self.symbolic_product
+                    && [*x, *y].into_iter().all(|i| {
+                        !matches!(
+                            self.program.exprs[i].kind,
+                            Expr::Literal(_) | Expr::Constant(..)
+                        )
+                    })
+                {
+                    self.smt.push_str("; aid: symbolic product\n");
+                    self.symbolic_product = true;
+                }
                 let width = if comparison { 1 } else { a.ty.width };
                 let formula = apply(at.text, &a.raw, &b.raw);
                 let safe = valid(at.text, &a.raw, &b.raw, a.ty.width);
@@ -1241,6 +1256,7 @@ impl<'a, 's> Proof<'a, 's> {
             reads: Vec::new(),
             cursors: BTreeMap::new(),
             selections: BTreeMap::new(),
+            symbolic_product: false,
             smt: "(set-logic QF_BV)\n(set-option :timeout 5000)\n".into(),
         };
         let mut state = State {
@@ -1269,7 +1285,12 @@ impl<'a, 's> Proof<'a, 's> {
             writeln!(proof.smt, "(assert (and {} {}))", cond.defined, cond.raw).unwrap();
         }
         if !proc.requires.is_empty() {
-            proof.smt.push_str("(check-sat)\n");
+            let check = if proof.symbolic_product {
+                solver::PRODUCT_CHECK
+            } else {
+                "(check-sat)"
+            };
+            writeln!(proof.smt, "{check}").unwrap();
         }
         if proof.walk(state, &proc.body).is_some() || proof.exits.is_empty() {
             return Err(proc.name.error("E74", "incomplete symbolic execution"));

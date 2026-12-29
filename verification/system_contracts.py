@@ -22,6 +22,7 @@ from test_namespaces import module_cases, check_files
 from test_ownership import owner_cases, borrow_matrix
 from test_retry import retry_cases
 from test_limits import depth_cases
+from test_products import product_cases
 
 EXAMPLES = ROOT / 'examples/systems'
 
@@ -48,6 +49,7 @@ def cases():
     yield from borrow_matrix()
     yield from retry_cases()
     yield from depth_cases()
+    yield from product_cases()
     for path in sorted(EXAMPLES.glob('*.aid')):
         yield path.read_text(encoding='ascii'), 'OK'
     address = (EXAMPLES / 'address.aid').read_text(encoding='ascii')

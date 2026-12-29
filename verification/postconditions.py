@@ -299,6 +299,12 @@ def check_rust_cli():
                 rust('check', '-', '--diagnostic-format=json', expected=1, env=empty, source=contract)
             )
             require(err['code'] == 'E74', f'inconclusive solver output accepted: {response!r}')
+        product = 'proc f(x:u32,y:u32)->u32 uses[] ensures [x==0 => x*y==0]{return x;}'
+        fake.write_text('#!/bin/sh\nwhile read -r line; do :; done\necho unknown\n', encoding='ascii')
+        error = json.loads(
+            rust('check', '-', '--diagnostic-format=json', expected=1, env=empty, source=product)
+        )
+        require(error['code'] == 'E74' and 'counterexample' not in error, 'inconclusive product accepted')
         # Exercise the actual command protocol, including the second request
         # for a concrete model when the first reply is SAT.
         bad = 'proc f(x:u32)->u32 uses[] ensures [result!=x] {return x;}'
@@ -316,13 +322,42 @@ def check_rust_cli():
             fake.write_text(
                 '#!/bin/sh\nmodel=0\nwhile read -r line; do\n'
                 'case "$line" in *get-value*) model=1 ;; esac\ndone\n'
-                f"echo sat\nif [ \"$model\" = 1 ]; then echo '{reply}'; fi\n",
+                f'echo sat\nif [ "$model" = 1 ]; then echo \'{reply}\'; fi\n',
                 encoding='ascii',
             )
-            result = json.loads(rust('check', '-', '--diagnostic-format=json', expected=1, env=empty, source=bad))
+            result = json.loads(
+                rust('check', '-', '--diagnostic-format=json', expected=1, env=empty, source=bad)
+            )
             require(result['code'] == expected, f'bad witness handling: {reply!r}')
             require(('counterexample' in result) == (expected == 'E72'), 'misleading witness')
-    print('PASS Rust proof CLI: diagnostics, 5 solver failures and 8 model controls', flush=True)
+    print('PASS Rust proof CLI: diagnostics, 6 solver failures and 8 model controls', flush=True)
+
+
+def check_product_witnesses():
+    # Keep solver-dependent Rust checks in the full profile. The portable
+    # corpus and cargo test can still run on a host without a solver.
+    rust(
+        'check', '-', source='fn f(v:loan view<u32,1>,x:u32)->u32 uses[read(v)] requires [v[0]==x] = v[0];'
+    )
+    for width in (32, 64):
+        prefix = f'proc product(x:u{width},y:u{width})->u{width} uses[]'
+        good = prefix + ' ensures [result==(x&255)*(y&65535)] {return (x&255)*(y&65535);}'
+        query = rust('prove', '-', '--format', 'smt2', '--proc', 'product', source=good)
+        require(
+            '(set-option :timeout 5000)' in query
+            and f'(_ zero_extend {width})' in query
+            and query.count('; aid: symbolic product') == query.count('(check-sat-using') == 1,
+            'lost product definedness or strategy',
+        )
+        bad = prefix + ' ensures [result==x*y] {return x*%y;}'
+        result = json.loads(rust('check', '-', '--diagnostic-format=json', expected=1, source=bad))
+        witness = result['counterexample']
+        x, y = (int(witness['inputs'][name]) for name in ('x', 'y'))
+        require(
+            result['code'] == 'E72' and witness['cause'] == 'undefined' and x * y >= 1 << width,
+            'incorrect product counterexample',
+        )
+    print('PASS Rust product checks: full u32/u64 overflow witnesses and fixed 5000 ms limit', flush=True)
 
 
 def check_large_batch(with_rust):
@@ -344,7 +379,9 @@ def check_large_batch(with_rust):
         (summary,) = json.loads(rust('prove', '-', source=good))
         require(summary['conditions'] == count and summary['status'] == 'proved', 'incomplete Rust batch')
         error = json.loads(rust('check', '-', '--diagnostic-format=json', expected=1, source=bad))
-        require(error['code'] == 'E72' and error['counterexample']['condition'] == count, 'wrong Rust failure')
+        require(
+            error['code'] == 'E72' and error['counterexample']['condition'] == count, 'wrong Rust failure'
+        )
     print(f'PASS large batch: {count} claims and final E72 in {1 + int(with_rust)} front ends', flush=True)
 
 
@@ -377,6 +414,7 @@ def main():
         for profile in ('debug', 'release'):
             corpus.compare(OUT / profile / 'examples/check_corpus')
         check_rust_cli()
+        check_product_witnesses()
         mutations = Corpus()
         for path in sorted(CONTRACTS.glob('*.aid')):
             for source in token_changes(path.read_text(encoding='ascii'), ('', '0', '@', 'x')):

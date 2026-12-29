@@ -52,11 +52,23 @@ def decode_model(program, names, model):
     return values
 
 
+# Fixed strategy for nonliteral products with double-width overflow checks.
+# Phase selection only affects search. No input bits are fixed by assertions.
+PRODUCT_CHECK = (
+    '(check-sat-using (then simplify propagate-values solve-eqs (using-params smt :phase_selection 0)))'
+)
+
+
 def check_command(program):
+    # Keep the optional Rust experiment's exported command on the C adapter.
+    if '; aid: external prefix experiment\n' in program:
+        return '(check-sat-using qfbv)'
     # Contextual simplification propagates the selected branch into nested
     # scalar phis before bit-blasting word-sized sums. Keep QF_BV and timeout.
     if '; aid: scalar joins\n' in program or '; aid: event order\n' in program:
         return '(check-sat-using (then ctx-simplify solve-eqs qfbv))'
+    if '; aid: symbolic product\n' in program:
+        return PRODUCT_CHECK
     return '(check-sat)'
 
 
@@ -126,7 +138,7 @@ def _check(program, indices, names):
     try:
         lib.Z3_set_error_handler(ctx, handler)
         initial = request(program)
-        if '(check-sat)' in program:
+        if '(check-sat' in program:
             if initial == 'unsat':
                 raise Infeasible('unsatisfiable precondition')
             if initial != 'sat':

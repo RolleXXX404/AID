@@ -35,6 +35,10 @@ fn invoke(tool: &str, args: &[&str], input: &str) -> io::Result<String> {
     String::from_utf8(output.stdout).map_err(io::Error::other)
 }
 
+// This selects a search order for the full QF_BV query. No assumption
+// about the value of a product or any of its operands is introduced.
+pub(crate) const PRODUCT_CHECK: &str = "(check-sat-using (then simplify propagate-values solve-eqs (using-params smt :phase_selection 0)))";
+
 fn check_command(program: &str) -> &'static str {
     #[cfg(feature = "research-prefix")]
     if program.contains("; aid: external prefix experiment\n") {
@@ -42,6 +46,8 @@ fn check_command(program: &str) -> &'static str {
     }
     if program.contains("; aid: scalar joins\n") || program.contains("; aid: event order\n") {
         "(check-sat-using (then ctx-simplify solve-eqs qfbv))"
+    } else if program.contains("; aid: symbolic product\n") {
+        PRODUCT_CHECK
     } else {
         "(check-sat)"
     }
@@ -243,7 +249,7 @@ fn check(program: &str, indices: std::ops::Range<usize>, names: &[String]) -> An
         Ok(answer) => answer,
     };
     let mut replies = result.split_whitespace();
-    let entry = program.contains("(check-sat)");
+    let entry = program.contains("(check-sat");
     if entry {
         match replies.next() {
             Some("sat") => {}
@@ -278,6 +284,19 @@ mod tests {
 
     const QUERY: &str =
         "(declare-const x (_ BitVec 64))\n(define-fun y () (_ BitVec 32) #x00000001)\n";
+
+    #[test]
+    fn select_product_strategy_before_solving_and_keep_join_priority() {
+        let product = "; aid: symbolic product\n";
+        assert_eq!(queries(product, 2).matches(PRODUCT_CHECK).count(), 2);
+        for marker in ["; aid: scalar joins\n", "; aid: event order\n"] {
+            assert_eq!(
+                check_command(&format!("{marker}{product}")),
+                check_command(marker)
+            );
+        }
+        assert_eq!(check_command(QUERY), "(check-sat)");
+    }
 
     #[test]
     fn native_model_has_exact_word_sizes_and_structure() {
