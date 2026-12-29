@@ -38,6 +38,12 @@ impl Package {
             out
         };
         err.message = display(&err.message);
+        if let Some(proof) = &mut err.proof {
+            proof.procedure = display(&proof.procedure);
+            if let Some(callee) = &mut proof.callee {
+                *callee = display(callee);
+            }
+        }
         if let Some(model) = &mut err.counterexample
             && let Some(call) = &mut model.call
         {

@@ -211,7 +211,7 @@ class Obligations:
         self.loan_args={}
         self.params = {name.s: (i, ty) for i, (name, ty) in enumerate(proc.params)}
         self.effects = {(op.s, n.s) for op, n, _ in proc.effects}
-        self.lines = ['(set-logic QF_BV)', '(set-option :timeout 5000)']
+        self.lines = ['(set-logic QF_BV)', f'(set-option :timeout {solver_bridge.TIMEOUT_MS})']
         if any(isinstance(i,ScalarPhi) for b in graph.blocks for i in b.instructions):
             self.lines.append('; aid: scalar joins')
         self.inputs = {}
@@ -751,6 +751,49 @@ class Obligations:
             high = length(candidate)
         return values
 
+    def unknown(self, program, failure):
+        """Recover the source obligation, not just the first token of the proof."""
+        i = failure.index
+        proc = self.proc
+        details = dict(procedure=proc.name.s, status='unknown', timeout_ms=solver_bridge.TIMEOUT_MS)
+        notes = []
+        if i is None:
+            token = proc.requires[0].t
+            strategy = solver_bridge.PRODUCT_CHECK if solver_bridge.PRODUCT_CHECK in program else '(check-sat)'
+            details.update(phase='entry', query=1, requirements=len(proc.requires), strategy=strategy)
+            if len(proc.requires) == 1:
+                details['condition'] = 1
+            notes.extend(Note(c.t, 'also part of the joint entry check') for c in proc.requires[1:])
+            subject = 'entry feasibility'
+        else:
+            claim = i + 1
+            details.update(claim=claim, query=claim + int(bool(proc.requires)),
+                           strategy=solver_bridge.check_command(program))
+            if i < len(self.calls):
+                token, callee, clause, number, (call_id, _) = self.calls[i]
+                details.update(phase='call', callee=callee.name.s, call=call_id, condition=number)
+                notes.append(Note(clause.t, f'requirement {number} declared here'))
+                subject = f'call {call_id} to {callee.name.s}, requirement {number}'
+            elif proc.ensures:
+                number = claim - len(self.calls)
+                token = proc.ensures[number - 1].t
+                details.update(phase='ensures', condition=number)
+                subject = f'postcondition {number}'
+            else:
+                token = proc.name
+                details['phase'] = 'coverage'
+                subject = 'exit coverage'
+        if failure.reason:
+            details['reason_unknown'] = failure.reason
+        reason = f' ({failure.reason})' if failure.reason else ''
+        message = (
+            f"solver returned unknown{reason} in {proc.name.s}, {subject}, query {details['query']}, "
+            f"{details['strategy']}, budget {details['timeout_ms']} ms"
+        )
+        error = AidError(token, 'E74', message, notes)
+        error.proof = details
+        return error
+
     def check(self) -> VerifiedPostconditions:
         count = self.count
         at = (
@@ -774,6 +817,12 @@ class Obligations:
             failure = solver_bridge.solve(program, count, names)
         except solver_bridge.Infeasible:
             at.fail('E75', 'no input satisfies the function requirements')
+        except solver_bridge.Unknown as exc:
+            if (exc.index is None and not self.proc.requires) or (
+                exc.index is not None and (type(exc.index) is not int or not 0 <= exc.index < count)
+            ):
+                at.fail('E74', 'unknown result for an invalid proof position')
+            raise self.unknown(program, exc) from exc
         except solver_bridge.SolverError as exc:
             at.fail('E74', str(exc))
         if failure is None:

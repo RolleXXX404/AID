@@ -71,6 +71,10 @@ class Package:
         error.notes = tuple(replace(n, message=self.display(n.message)) for n in error.notes)
         if hasattr(error, 'counterexample') and 'callee' in error.counterexample:
             error.counterexample['callee'] = self.external(error.counterexample['callee'])
+        if hasattr(error, 'proof'):
+            for key in ('procedure', 'callee'):
+                if key in error.proof:
+                    error.proof[key] = self.external(error.proof[key])
         error.args = (f'{error.token.line}:{error.token.col}: {error.code}: {error.message}',)
 
 

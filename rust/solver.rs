@@ -5,7 +5,42 @@ use std::io::{self, Write};
 use std::process::{Command, Stdio};
 
 type Values = BTreeMap<String, u64>;
-type Answer = Result<Option<(usize, Values)>, String>;
+type Answer = Result<Option<(usize, Values)>, Failure>;
+
+pub(crate) const TIMEOUT_MS: u32 = 5000;
+
+#[derive(Debug)]
+pub(crate) enum Failure {
+    Infeasible,
+    Unknown {
+        index: Option<usize>,
+        reason: Option<String>,
+    },
+    Error(String),
+}
+
+impl From<&str> for Failure {
+    fn from(text: &str) -> Self {
+        Self::Error(text.to_owned())
+    }
+}
+
+impl From<String> for Failure {
+    fn from(text: String) -> Self {
+        Self::Error(text)
+    }
+}
+
+impl std::fmt::Display for Failure {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Infeasible => f.write_str("unsatisfiable precondition"),
+            Self::Unknown { index: Some(n), .. } => write!(f, "unknown on claim {}", n + 1),
+            Self::Unknown { index: None, .. } => f.write_str("unknown on entry feasibility"),
+            Self::Error(text) => f.write_str(text),
+        }
+    }
+}
 
 fn invoke(tool: &str, args: &[&str], input: &str) -> io::Result<String> {
     let mut child = Command::new(tool)
@@ -39,7 +74,7 @@ fn invoke(tool: &str, args: &[&str], input: &str) -> io::Result<String> {
 // about the value of a product or any of its operands is introduced.
 pub(crate) const PRODUCT_CHECK: &str = "(check-sat-using (then simplify propagate-values solve-eqs (using-params smt :phase_selection 0)))";
 
-fn check_command(program: &str) -> &'static str {
+pub(crate) fn check_command(program: &str) -> &'static str {
     #[cfg(feature = "research-prefix")]
     if program.contains("; aid: external prefix experiment\n") {
         return "(check-sat-using qfbv)";
@@ -177,7 +212,27 @@ fn bridge_answer(
         return Ok(None);
     }
     if out.trim() == "infeasible" {
-        return Err("unsatisfiable precondition".into());
+        return Err(Failure::Infeasible);
+    }
+    if let Some(detail) = out.trim().strip_prefix("unknown ") {
+        let (position, reason) = detail.split_once(' ').unwrap_or((detail, ""));
+        let index = if position == "entry" && program.contains("(check-sat") {
+            None
+        } else {
+            let id = position
+                .parse::<usize>()
+                .ok()
+                .filter(|n| indices.contains(n))
+                .ok_or("invalid inconclusive claim")?;
+            Some(id)
+        };
+        if reason.len() > 256 || !reason.bytes().all(|b| (32..=126).contains(&b)) {
+            return Err("invalid unknown reason".into());
+        }
+        return Err(Failure::Unknown {
+            index,
+            reason: (!reason.is_empty()).then(|| reason.to_owned()),
+        });
     }
     let mut fields = out.split_whitespace();
     if fields.next() != Some("sat") {
@@ -245,7 +300,7 @@ fn check(program: &str, indices: std::ops::Range<usize>, names: &[String]) -> An
         {
             return bridge(program, indices, names);
         }
-        Err(e) => return Err(format!("Z3 failed: {e}")),
+        Err(e) => return Err(format!("Z3 failed: {e}").into()),
         Ok(answer) => answer,
     };
     let mut replies = result.split_whitespace();
@@ -253,11 +308,29 @@ fn check(program: &str, indices: std::ops::Range<usize>, names: &[String]) -> An
     if entry {
         match replies.next() {
             Some("sat") => {}
-            Some("unsat") => return Err("unsatisfiable precondition".into()),
+            Some("unsat") => return Err(Failure::Infeasible),
+            Some("unknown") => {
+                return Err(Failure::Unknown {
+                    index: None,
+                    reason: None,
+                });
+            }
             _ => return Err("inconclusive entry feasibility check".into()),
         }
     }
     let results: Vec<_> = replies.collect();
+    // The native batch interface reports statuses only. Never rerun a
+    // timed-out claim to guess the original reason. An incomplete batch
+    // can still identify its first inconclusive obligation.
+    if let Some(n) = results.iter().position(|&s| s != "unsat")
+        && n < indices.len()
+        && results[n] == "unknown"
+    {
+        return Err(Failure::Unknown {
+            index: Some(indices.start + n),
+            reason: None,
+        });
+    }
     if results.len() != indices.len() {
         return Err("unexpected solver output".into());
     }
@@ -265,7 +338,7 @@ fn check(program: &str, indices: std::ops::Range<usize>, names: &[String]) -> An
         match status {
             "unsat" => continue,
             "sat" => {}
-            _ => return Err(format!("inconclusive postcondition check: {status}")),
+            _ => return Err(format!("inconclusive postcondition check: {status}").into()),
         }
         let check = check_command(program);
         let query = format!(
@@ -319,6 +392,25 @@ mod tests {
             assert!(model(QUERY, &names, &bad, true).is_err(), "{bad}");
         }
         assert!(model(&QUERY.repeat(2), &names, reply, true).is_err());
+    }
+
+    #[test]
+    fn adapter_keeps_the_unknown_claim_and_rejects_an_unrelated_index() {
+        let names = ["x".to_owned(), "y".to_owned()];
+        assert!(matches!(
+            bridge_answer(QUERY, 5..6, &names, "unknown 5 canceled"),
+            Err(Failure::Unknown { index: Some(5), reason: Some(why) }) if why == "canceled"
+        ));
+        for invalid in [
+            "unknown entry timeout",
+            "unknown 4 timeout",
+            "unknown 5 timeout\nunsat",
+        ] {
+            assert!(matches!(
+                bridge_answer(QUERY, 5..6, &names, invalid),
+                Err(Failure::Error(_))
+            ));
+        }
     }
 
     #[test]

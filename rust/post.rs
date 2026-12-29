@@ -1086,6 +1086,90 @@ impl<'a, 's> Proof<'a, 's> {
         (self.obligations.len() + self.proc.ensures.len()).max(1)
     }
 
+    fn unknown(&self, index: Option<usize>, reason: Option<String>) -> Box<crate::Diagnostic> {
+        let proc = self.proc;
+        let mut info = crate::InconclusiveProof {
+            procedure: proc.name.text.to_owned(),
+            phase: "entry",
+            query: 1,
+            claim: index.map(|i| i + 1),
+            condition: None,
+            requirements: None,
+            call: None,
+            callee: None,
+            strategy: solver::check_command(&self.smt),
+            timeout_ms: solver::TIMEOUT_MS,
+            reason_unknown: reason,
+        };
+        let (at, subject) = if let Some(i) = index {
+            info.query = i + 1 + usize::from(!proc.requires.is_empty());
+            if let Some(req) = self.obligations.get(i) {
+                info.phase = "call";
+                info.condition = Some(req.number);
+                info.call = Some(req.call_id + 1);
+                info.callee = Some(req.at.text.to_owned());
+                (
+                    req.at,
+                    format!(
+                        "call {} to {}, requirement {}",
+                        req.call_id + 1,
+                        req.at.text,
+                        req.number
+                    ),
+                )
+            } else if let Some(&id) = proc.ensures.get(i - self.obligations.len()) {
+                let n = i + 1 - self.obligations.len();
+                info.phase = "ensures";
+                info.condition = Some(n);
+                (self.program.exprs[id].at, format!("postcondition {n}"))
+            } else {
+                info.phase = "coverage";
+                (proc.name, "exit coverage".to_string())
+            }
+        } else {
+            info.strategy = if self.smt.contains(solver::PRODUCT_CHECK) {
+                solver::PRODUCT_CHECK
+            } else {
+                "(check-sat)"
+            };
+            info.requirements = Some(proc.requires.len());
+            info.condition = (proc.requires.len() == 1).then_some(1);
+            (
+                proc.requires
+                    .first()
+                    .map_or(proc.name, |&id| self.program.exprs[id].at),
+                "entry feasibility".to_string(),
+            )
+        };
+        let reason = info
+            .reason_unknown
+            .as_ref()
+            .map(|s| format!(" ({s})"))
+            .unwrap_or_default();
+        let mut err = at.error(
+            "E74",
+            format!(
+                "solver returned unknown{reason} in {}, {subject}, query {}, {}, budget {} ms",
+                info.procedure, info.query, info.strategy, info.timeout_ms
+            ),
+        );
+        if let Some(req) = index.and_then(|i| self.obligations.get(i)) {
+            err = err.note(
+                req.declaration,
+                format!("requirement {} declared here", req.number),
+            );
+        } else if index.is_none() {
+            for &id in proc.requires.iter().skip(1) {
+                err = err.note(
+                    self.program.exprs[id].at,
+                    "also part of the joint entry check",
+                );
+            }
+        }
+        err.proof = Some(Box::new(info));
+        err
+    }
+
     fn shorten(
         &self,
         at: Token<'s>,
@@ -1263,7 +1347,10 @@ impl<'a, 's> Proof<'a, 's> {
             cursors: BTreeMap::new(),
             selections: BTreeMap::new(),
             symbolic_product: false,
-            smt: "(set-logic QF_BV)\n(set-option :timeout 5000)\n".into(),
+            smt: format!(
+                "(set-logic QF_BV)\n(set-option :timeout {})\n",
+                solver::TIMEOUT_MS
+            ),
         };
         let mut state = State {
             on: "true".into(),
@@ -1385,15 +1472,10 @@ pub fn verify<'s>(
         .chain(["ret".into(), "site".into(), "coverage".into()])
         .chain((0..count).map(|i| format!("d{i}")))
         .collect();
-    let result = solver::solve(&proof.smt, count, &names).map_err(|why| {
-        origin.error(
-            if why == "unsatisfiable precondition" {
-                "E75"
-            } else {
-                "E74"
-            },
-            why,
-        )
+    let result = solver::solve(&proof.smt, count, &names).map_err(|why| match why {
+        solver::Failure::Infeasible => origin.error("E75", "unsatisfiable precondition"),
+        solver::Failure::Unknown { index, reason } => proof.unknown(index, reason),
+        solver::Failure::Error(message) => origin.error("E74", message),
     })?;
     if let Some((index, model)) = result {
         let requirement = proof.obligations.get(index);

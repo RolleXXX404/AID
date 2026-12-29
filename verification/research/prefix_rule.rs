@@ -223,8 +223,8 @@ pub fn check(source: &str, name: &str, rules: &[Rule]) -> Result<Trial> {
     }
     names.sort();
     names.dedup();
-    let result =
-        solver::solve(&proof.smt, count, &names).map_err(|why| proc.name.error("E74", why))?;
+    let result = solver::solve(&proof.smt, count, &names)
+        .map_err(|why| proc.name.error("E74", why.to_string()))?;
     let mut failure = None;
     if let Some((claim, model)) = result {
         if model["coverage"] != 1 || !(start..count).contains(&claim) {

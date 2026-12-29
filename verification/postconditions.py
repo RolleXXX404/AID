@@ -18,7 +18,7 @@ import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT))
+sys.path[:0] = [str(ROOT), str(ROOT / 'tests')]
 from check import compile_source, compile_with_proofs
 from postcheck import Obligations
 from specialize import specialize
@@ -26,6 +26,7 @@ from syntax import AidError
 from verification.frontend import OUT, RUST
 from verification.proof import require, z3_api
 from verification.rust_frontend import Corpus, token_changes
+from test_unknown import cases as unknown_cases, check_location
 
 CONTRACTS = ROOT / 'examples/contracts'
 
@@ -333,6 +334,42 @@ def check_rust_cli():
     print('PASS Rust proof CLI: diagnostics, 6 solver failures and 8 model controls', flush=True)
 
 
+def check_unknown_locations():
+    # No real timeout is required. Native Z3 returns one status per question.
+    # The C adapter stops at the first inconclusive question and preserves its reason.
+    count = 0
+    with tempfile.TemporaryDirectory(prefix='aid-proof-phase-') as tmp:
+        root = Path(tmp)
+        main, lib, out = root / 'main.aid', root / 'lib.aid', root / 'out.ll'
+        for bridge in (False, True):
+            tool = root / ('python3' if bridge else 'z3')
+            for case in unknown_cases():
+                main.write_text(case.source, encoding='ascii')
+                args = ['raw', main, '--diagnostic-format=json', '-o', out]
+                if case.library:
+                    lib.write_text(case.library, encoding='ascii')
+                    args += ['--module', lib]
+                reply = case.reply
+                if bridge:
+                    index = case.proof.get('claim')
+                    reply = f'unknown {index - 1 if index is not None else "entry"} timeout'
+                preliminary = 'unsat' if bridge else 'sat unsat'
+                tool.write_text(
+                    '#!/bin/sh\ncall=0\nwhile IFS= read -r line; do\n'
+                    'case "$line" in *arg2_0*) call=1 ;; esac\ndone\n'
+                    f'if [ {int(bool(case.library))} = 1 ] && [ "$call" = 0 ]; then\n'
+                    f'  echo "{preliminary}"\nelse\n  echo "{reply}"\nfi\n',
+                    encoding='ascii',
+                )
+                tool.chmod(0o700)
+                data = json.loads(rust(*args, expected=1, env=dict(os.environ, PATH=tmp)))
+                check_location(case, data, 'timeout' if bridge else None)
+                require(data['file'] == str(main) and not out.exists(), 'wrong file or IR on UNKNOWN')
+                count += 1
+            tool.unlink()
+    print(f'PASS Rust E74: {count} precise diagnostics, no IR', flush=True)
+
+
 def check_product_witnesses():
     # Keep solver-dependent Rust checks in the full profile. The portable
     # corpus and cargo test can still run on a host without a solver.
@@ -414,6 +451,7 @@ def main():
         for profile in ('debug', 'release'):
             corpus.compare(OUT / profile / 'examples/check_corpus')
         check_rust_cli()
+        check_unknown_locations()
         check_product_witnesses()
         mutations = Corpus()
         for path in sorted(CONTRACTS.glob('*.aid')):

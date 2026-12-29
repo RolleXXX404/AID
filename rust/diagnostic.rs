@@ -34,6 +34,52 @@ pub struct Counterexample {
 }
 
 #[derive(Debug)]
+pub struct InconclusiveProof {
+    pub procedure: String,
+    pub phase: &'static str,
+    pub query: usize,
+    pub claim: Option<usize>,
+    pub condition: Option<usize>,
+    pub requirements: Option<usize>,
+    pub call: Option<usize>,
+    pub callee: Option<String>,
+    pub strategy: &'static str,
+    pub timeout_ms: u32,
+    pub reason_unknown: Option<String>,
+}
+
+impl InconclusiveProof {
+    fn json(&self) -> String {
+        let mut out = format!(
+            r#"{{"status":"unknown","procedure":{},"phase":{},"query":{},"strategy":{},"timeout_ms":{}"#,
+            quoted(&self.procedure),
+            quoted(self.phase),
+            self.query,
+            quoted(self.strategy),
+            self.timeout_ms
+        );
+        for (key, value) in [
+            ("claim", self.claim),
+            ("condition", self.condition),
+            ("requirements", self.requirements),
+            ("call", self.call),
+        ] {
+            if let Some(n) = value {
+                write!(out, r#","{key}":{n}"#).unwrap();
+            }
+        }
+        if let Some(name) = &self.callee {
+            write!(out, r#","callee":{}"#, quoted(name)).unwrap();
+        }
+        if let Some(reason) = &self.reason_unknown {
+            write!(out, r#","reason_unknown":{}"#, quoted(reason)).unwrap();
+        }
+        out.push('}');
+        out
+    }
+}
+
+#[derive(Debug)]
 pub struct Diagnostic {
     pub line: usize,
     pub column: usize,
@@ -42,6 +88,7 @@ pub struct Diagnostic {
     pub message: String,
     pub notes: Vec<Note>,
     pub counterexample: Option<Counterexample>,
+    pub proof: Option<Box<InconclusiveProof>>,
     pub replacement: Option<String>,
 }
 
@@ -272,6 +319,9 @@ impl Diagnostic {
         }
         if let Some(m) = &self.counterexample {
             write!(out, r#","counterexample":{}"#, m.json(path, sources)).unwrap();
+        }
+        if let Some(proof) = &self.proof {
+            write!(out, r#","proof":{}"#, proof.json()).unwrap();
         }
         out.push('}');
         out

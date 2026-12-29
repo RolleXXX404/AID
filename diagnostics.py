@@ -26,6 +26,8 @@ def diagnostic(path, source: str, error: AidError, style='text', sources=None) -
             data['replacement'] = error.replacement
         if hasattr(error, 'counterexample'):
             data['counterexample'] = error.counterexample.copy()
+        if hasattr(error, 'proof'):
+            data['proof'] = error.proof.copy()
         if sources:
             for entry in [data,*notes]:
                 entry['file'],entry['line']=sources[entry['line']-1]

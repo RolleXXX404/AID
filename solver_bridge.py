@@ -6,6 +6,8 @@ import ctypes as C
 import re
 import sys
 
+TIMEOUT_MS = 5000
+
 
 class SolverError(RuntimeError):
     pass
@@ -13,6 +15,16 @@ class SolverError(RuntimeError):
 
 class Infeasible(SolverError):
     pass
+
+
+class Unknown(SolverError):
+    """The solver returned UNKNOWN. None denotes the single entry check."""
+
+    def __init__(self, index, reason=None):
+        self.index = index
+        self.reason = reason
+        where = 'entry feasibility' if index is None else f'claim {index + 1}'
+        super().__init__(f'unknown on {where}' + (f' ({reason})' if reason else ''))
 
 
 # These are the two word headers emitted by the compilers. Only inspect the
@@ -135,12 +147,25 @@ def _check(program, indices, names):
             raise SolverError('Z3 reported an error')
         return answer
 
+    def unknown(index):
+        # Ask the same context before pop. The diagnostic must survive a
+        # missing reason, and this never re-executes the original query.
+        try:
+            response = request('(get-info :reason-unknown)')
+        except SolverError:
+            return Unknown(index)
+        match = re.fullmatch(r'\(:reason-unknown\s+"([ -~]{1,256})"\)', response)
+        reason = match[1] if match and match[1] != 'no reason given' else None
+        return Unknown(index, reason)
+
     try:
         lib.Z3_set_error_handler(ctx, handler)
         initial = request(program)
         if '(check-sat' in program:
             if initial == 'unsat':
                 raise Infeasible('unsatisfiable precondition')
+            if initial == 'unknown':
+                raise unknown(None)
             if initial != 'sat':
                 raise SolverError('inconclusive entry feasibility check')
         elif initial:
@@ -152,6 +177,8 @@ def _check(program, indices, names):
             if status == 'sat':
                 model = request(f'(get-value ({" ".join(names)}))')
                 return index, decode_model(program, names, model)
+            if status == 'unknown':
+                raise unknown(index)
             if status != 'unsat':
                 raise SolverError(f'inconclusive postcondition check: {status!r}')
             if request('(pop 1)'):
@@ -177,6 +204,9 @@ if __name__ == '__main__':
         answer = run(sys.stdin.read(), count, names)
     except Infeasible:
         print('infeasible')
+        sys.exit(0)
+    except Unknown as exc:
+        print('unknown', 'entry' if exc.index is None else exc.index, exc.reason or '')
         sys.exit(0)
     except SolverError as exc:
         sys.exit(str(exc))

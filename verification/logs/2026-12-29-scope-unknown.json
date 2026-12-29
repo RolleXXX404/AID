@@ -1,0 +1,64 @@
+{
+  "py": {
+    "file": "experiments/reader-original.aid (sample)",
+    "line": 26,
+    "column": 27,
+    "end_column": 29,
+    "code": "E74",
+    "message": "solver returned unknown (canceled) in sample, postcondition 6, query 6, (check-sat-using (then ctx-simplify solve-eqs qfbv)), budget 5000 ms",
+    "notes": [],
+    "help": "Obtain a conclusive Z3 result for every clause. Check solver availability and the exported query.",
+    "proof": {
+      "procedure": "sample",
+      "status": "unknown",
+      "timeout_ms": 5000,
+      "claim": 6,
+      "query": 6,
+      "strategy": "(check-sat-using (then ctx-simplify solve-eqs qfbv))",
+      "phase": "ensures",
+      "condition": 6,
+      "reason_unknown": "canceled"
+    }
+  },
+  "bridge": {
+    "file": "experiments/reader-original.aid (sample)",
+    "code": "E74",
+    "line": 26,
+    "column": 27,
+    "end_column": 29,
+    "message": "solver returned unknown (canceled) in sample, postcondition 6, query 6, (check-sat-using (then ctx-simplify solve-eqs qfbv)), budget 5000 ms",
+    "notes": [],
+    "help": "Obtain a conclusive Z3 result for every clause. Check solver availability and the exported query.",
+    "proof": {
+      "status": "unknown",
+      "procedure": "sample",
+      "phase": "ensures",
+      "query": 6,
+      "strategy": "(check-sat-using (then ctx-simplify solve-eqs qfbv))",
+      "timeout_ms": 5000,
+      "claim": 6,
+      "condition": 6,
+      "reason_unknown": "canceled"
+    }
+  },
+  "native": {
+    "file": "experiments/reader-original.aid (sample)",
+    "code": "E74",
+    "line": 26,
+    "column": 27,
+    "end_column": 29,
+    "message": "solver returned unknown in sample, postcondition 6, query 6, (check-sat-using (then ctx-simplify solve-eqs qfbv)), budget 5000 ms",
+    "notes": [],
+    "help": "Obtain a conclusive Z3 result for every clause. Check solver availability and the exported query.",
+    "proof": {
+      "status": "unknown",
+      "procedure": "sample",
+      "phase": "ensures",
+      "query": 6,
+      "strategy": "(check-sat-using (then ctx-simplify solve-eqs qfbv))",
+      "timeout_ms": 5000,
+      "claim": 6,
+      "condition": 6
+    }
+  }
+}

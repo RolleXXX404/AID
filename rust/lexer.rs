@@ -27,6 +27,7 @@ impl Token<'_> {
             message: message.into(),
             notes: Vec::new(),
             counterexample: None,
+            proof: None,
             replacement: None,
         })
     }

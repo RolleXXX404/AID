@@ -13,7 +13,7 @@ mod solver;
 #[cfg(feature = "research-prefix")]
 pub use post::prefix_experiment;
 
-pub use diagnostic::{CallFailure, Counterexample, Diagnostic, Note, explain};
+pub use diagnostic::{CallFailure, Counterexample, Diagnostic, InconclusiveProof, Note, explain};
 use std::str::FromStr;
 
 const MAX_DEPTH: usize = 128;
