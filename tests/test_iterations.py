@@ -29,9 +29,19 @@ def shared_selections(count=12):
     )
 
 
+LAST_BIT = (
+    'proc top(x:u32)->u32 uses[] ensures [result<=22,'
+    '(x & 4194303)==0 => result==0, (x & 2097152)!=0 => result==22]'
+    '{let mut last:u32=0; for i in 0..22 {if (x & (1 << i))!=0 {last=i+1;}} return last;}'
+)
+
+
 def loop_cases():
     yield shared_selections(), 'OK'
     yield shared_selections().replace('<=12', '<=11'), 'E72'
+    yield LAST_BIT, 'OK'
+    yield LAST_BIT.replace('<=22', '<=21'), 'E72'
+    yield LAST_BIT.replace('result==22', '(result-23)==0'), 'E72'
     # Literal, named and unrolled indices must select the current version of
     # the cell. Even a statically small index with effects still executes.
     for width in (32, 64):
@@ -131,6 +141,35 @@ def loop_cases():
 
 
 class IterationTests(unittest.TestCase):
+    def test_reconverging_paths_preserve_values_and_definedness(self):
+        module, (proof,) = compile_with_proofs(LAST_BIT)
+        self.assertEqual(proof.query.count(solver_bridge.BOUNDED_CONTEXT), 3)
+        self.assertEqual(proof.query.count('(assert (not claim'), 3)
+        self.assertIn('(set-option :timeout 5000)', proof.query)
+        for i in range(32):
+            self.assertEqual(run(module, 'top', [1 << i])['result'], i + 1 if i < 22 else 0)
+        for change, cause in [(('<=22', '<=21'), 'false'), (('result==22', '(result-23)==0'), 'undefined')]:
+            with self.assertRaises(AidError) as failed:
+                compile_source(LAST_BIT.replace(*change))
+            self.assertEqual(failed.exception.code, 'E72')
+            witness = failed.exception.counterexample
+            self.assertEqual(witness['cause'], cause)
+            self.assertEqual(run(module, 'top', [int(witness['inputs']['x'])])['result'], 22)
+
+    def test_join_budget_counts_logical_or_and_keeps_bitvector_or_distinct(self):
+        # Ten doublings contain 1023 inlined joins, without a single ite.
+        term = '(define-fun a0 () Bool true)\n'
+        for i in range(10):
+            term += f'(define-fun a{i + 1} () Bool (or a{i} a{i}))\n'
+        small = term + '(define-fun b () Bool (or a10 true))\n'
+        over = small + '(define-fun c () Bool (or false b))\n'
+        self.assertFalse(solver_bridge.large_context(small))
+        self.assertTrue(solver_bridge.large_context(over))
+        self.assertFalse(solver_bridge.large_context(over.replace('(or ', '(bvor ')))
+        self.assertEqual(solver_bridge.check_command(over), '(check-sat)')
+        for marker in ('; aid: scalar joins\n', '; aid: event order\n'):
+            self.assertEqual(solver_bridge.check_command(marker + over), solver_bridge.BOUNDED_CONTEXT)
+
     def test_bounded_context_keeps_the_claim_and_counterexample(self):
         source = shared_selections()
         module, (proof,) = compile_with_proofs(source)

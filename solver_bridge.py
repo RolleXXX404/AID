@@ -102,21 +102,29 @@ def long_product(program):
 
 
 def large_context(program):
-    """Estimate repeated visits to selections without expanding the shared DAG.
+    """Estimate repeated visits to selections and joins in the shared DAG.
 
     The encoder writes each definition on one line after its dependencies.
-    This is only a tactic hint. All obligations, including definedness, stay
-    in the solver input, and no search result is inferred from this count.
+    In a chain of diamonds the reachability predicate can double at every
+    join even when the previous scalar appears only once. Give each kind
+    its own budget. This is only a tactic hint, never a proof result.
     """
     weights = {}
     for name, body in definitions(program):
-        weight = 0
+        selects = joins = 0
         for symbol in _SYMBOL.findall(body):
-            weight += 1 if symbol == 'ite' else weights.get(symbol, 0)
-            if weight > 1024:
+            if symbol == 'ite':
+                selects += 1
+            elif symbol == 'or':
+                joins += 1
+            elif symbol in weights:
+                a, b = weights[symbol]
+                selects += a
+                joins += b
+            if selects > 1024 or joins > 1024:
                 return True
-        if weight:
-            weights[name] = weight
+        if selects or joins:
+            weights[name] = selects, joins
     return False
 
 

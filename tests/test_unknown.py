@@ -13,7 +13,7 @@ from check import compile_source
 from diagnostics import diagnostic
 from solver_bridge import BOUNDED_CONTEXT, CHAIN_CHECK
 from syntax import AidError
-from test_iterations import shared_selections
+from test_iterations import LAST_BIT, shared_selections
 from test_products import word_chain
 
 SIX = (
@@ -63,6 +63,14 @@ class Case:
 
 
 def cases():
+    yield Case(
+        LAST_BIT,
+        1,
+        '<=',
+        dict(procedure='top', phase='ensures', query=1, claim=1, condition=1),
+        'unknown',
+        strategy=BOUNDED_CONTEXT,
+    )
     yield Case(
         word_chain(64),
         2,

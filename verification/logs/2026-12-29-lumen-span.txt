@@ -1,0 +1,13 @@
+Historical control python claim 1 unknown
+PASS phi python 25217 bytes, exact longest prefix UNSAT, 10 and 13 claims
+Historical control rust claim 1 unknown
+PASS phi rust 22507 bytes, exact longest prefix UNSAT, 10 and 13 claims
+PASS guard python 23926 bytes, exact longest prefix UNSAT, 10 and 13 claims
+PASS guard rust 22384 bytes, exact longest prefix UNSAT, 10 and 13 claims
+PASS 3 controls with both solvers, false and undefined, E72 replayed
+PASS 3 shorter runs meet the original clauses, SAT vs longest prefix, E72 with maximality
+phi python sum of checks ms, median 83.748, p95 86.473
+phi rust sum of checks ms, median 76.116, p95 80.679
+guard python sum of checks ms, median 90.048, p95 92.764
+guard rust sum of checks ms, median 71.858, p95 73.938
+exit 0

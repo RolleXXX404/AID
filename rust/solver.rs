@@ -117,25 +117,31 @@ fn long_product(program: &str) -> bool {
     false
 }
 
-// Each line defines one term over earlier names. Count the occurrences of
-// ite that a context-sensitive traversal might visit after inlining. Never
-// build the expanded tree. Only a preprocessing strategy depends on this.
+// Each line defines one term over earlier names. Count visits to ite and
+// Boolean or separately. Reconverging branches can double the number of
+// visits to a shared path condition without duplicating any scalar ite.
+// Never build the expanded tree. Only preprocessing depends on this.
 fn large_context(program: &str) -> bool {
-    let mut weights = BTreeMap::new();
+    let mut weights = BTreeMap::<_, (u32, u32)>::new();
     for (name, body) in definitions(program) {
-        let mut weight = 0u32;
+        let (mut selects, mut joins) = (0, 0);
         for symbol in symbols(body) {
-            if symbol == "ite" {
-                weight += 1;
-            } else if let Some(count) = weights.get(symbol) {
-                weight += *count;
+            match symbol {
+                "ite" => selects += 1,
+                "or" => joins += 1,
+                _ => {
+                    if let Some(&(a, b)) = weights.get(symbol) {
+                        selects += a;
+                        joins += b;
+                    }
+                }
             }
-            if weight > 1024 {
+            if selects > 1024 || joins > 1024 {
                 return true;
             }
         }
-        if weight != 0 {
-            weights.insert(name, weight);
+        if selects != 0 || joins != 0 {
+            weights.insert(name, (selects, joins));
         }
     }
     false
@@ -465,6 +471,25 @@ mod tests {
             assert_eq!(queries(&program, 3).matches(BOUNDED_CONTEXT).count(), 3);
         }
         assert_eq!(check_command(&over), "(check-sat)");
+    }
+
+    #[test]
+    fn contextual_cost_counts_or_without_requiring_any_nested_ite() {
+        let mut term = String::from("(define-fun a0 () Bool true)\n");
+        for i in 0..10 {
+            term.push_str(&format!("(define-fun a{} () Bool (or a{i} a{i}))\n", i + 1));
+        }
+        term.push_str("(define-fun b () Bool (or a10 true))\n");
+        assert!(!large_context(&term)); // Exactly 1024 inlined joins.
+        term.push_str("(define-fun c () Bool (or false b))\n");
+        assert!(large_context(&term));
+        assert!(!large_context(&term.replace("(or ", "(bvor ")));
+        assert_eq!(check_command(&term), "(check-sat)");
+        for marker in ["; aid: scalar joins\n", "; aid: event order\n"] {
+            let program = format!("{marker}{term}");
+            assert_eq!(check_command(&program), BOUNDED_CONTEXT);
+            assert_eq!(queries(&program, 3).matches(BOUNDED_CONTEXT).count(), 3);
+        }
     }
 
     #[test]
