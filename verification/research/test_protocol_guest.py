@@ -8,9 +8,44 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
 from verification.research.protocol_guest import CASES, check_cases, check_race
+from verification.research.protocol_totals import verify
 
 
 class GuestTests(unittest.TestCase):
+    def test_published_runs(self):
+        for suffix, expected in [('matrix', (372, 0, 0, 0)), ('mixed', (180, 6, 87, 99))]:
+            log = ROOT / f'verification/logs/2026-12-29-notification-{suffix}.txt'
+            text = log.read_text(encoding='utf-8')
+            totals = verify(text)
+            self.assertEqual((totals['sq'], totals['cq'], totals['protocol_rings']), (31566, 31566, 42))
+            race = totals['race']
+            self.assertEqual(race['controls'], {'cancel': 6, 'signal': 6})
+            self.assertEqual(
+                tuple(
+                    race[start][outcome]
+                    for start in ('immediate', 'announced')
+                    for outcome in ('cancel', 'signal')
+                ),
+                expected,
+            )
+            for old, new in [
+                ('ready=3', 'ready=4'),
+                ('trials=64', 'trials=63'),
+                ('new_signal=0', 'new_signal=1'),
+                ('mask=', 'mask=10'),
+                ('rings=0', 'rings=7'),
+                ('root_used=0', 'root_used=1'),
+                ('user_leaked=0', 'user_leaked=3'),
+                ('PASS P3 A0', 'PASS P3 A2'),
+                ('init SHA-256 ', 'init SHA-256 0'),
+                ('EL0 probe SHA-256 ', 'EL0 probe SHA-256 0'),
+                ('init passed=619', 'init passed=618'),
+                ('exit 0', 'exit 1'),
+            ]:
+                self.assertIn(old, text)
+                with self.subTest(suffix=suffix, old=old), self.assertRaises(ValueError):
+                    verify(text.replace(old, new, 1))
+
     def test_guest_event_controls(self):
         valid = ['@aid:user name=init text="AID live SQ/CQ n=256 sq=518"']
         valid.extend(f'@aid:user name=init text="AID P3 {item} sq=3 cq=3 overflow=0"' for item in CASES)

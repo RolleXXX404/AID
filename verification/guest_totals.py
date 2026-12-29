@@ -17,7 +17,13 @@ def require(ok, message):
 
 def verify(text):
     """Check counts from raw lines, then compare them with summaries and any report tables."""
-    require('029271e23f08f4e0363bcae946bce5f2f9e3bf10' in text, 'different core')
+    return verify_matrix(text, '029271e23f08f4e0363bcae946bce5f2f9e3bf10', STAMP,
+                         (604, 615, 620, 620, 620, 593))
+
+
+def verify_matrix(text, revision, source_stamp, expected_checks):
+    """Recount the same nine ring capacities on an explicitly identified kernel."""
+    require(len(expected_checks) == len(PROFILE) and revision in text, 'different core')
     require('PASS: complete experiment' in text or text.rstrip().endswith('exit 0'), 'unfinished run')
     require('AID live FAIL' not in text and 'с локальными изменениями' not in text, 'failed or dirty run')
     seeded = 'TEST ONLY: nonzero initial SQ/CQ cursors' in text
@@ -44,7 +50,7 @@ def verify(text):
         if seeded
         else 'unchanged abi, boot, kernel, tools/aidctl and user/sys'
     )
-    require(f'PASS {stamp}: {STAMP}' in text, 'missing source stamp')
+    require(f'PASS {stamp}: {source_stamp}' in text, 'missing source stamp')
     lines = [
         line
         for line in text.splitlines()
@@ -118,7 +124,7 @@ def verify(text):
         mode = 'SEEDED EL0' if seeded else 'EL0'
         require(group[11] == f'PASS {kind} {boot} {level} {cpus} vCPU: sq={sq} cq={cq} '
                 f'wake={wake} rings=0 polls=0 user_leaked=0', 'summary differs from counters')
-        checks = [604, 615, 620, 620, 620, 593][i]
+        checks = expected_checks[i]
         require(group[12] == f'PASS {mode} {boot} {level} {granule} {cpus} vCPU: '
                 f'AID Language IPC OK 262144, init passed={checks}, exit=0, done=ok', 'wrong EL0 outcome')
         if text.startswith('# Прогон'):

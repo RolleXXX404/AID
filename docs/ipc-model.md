@@ -99,6 +99,9 @@ python3 -B verification/research/ipc_model.py ../aid-core-current --scenario slo
 python3 -B verification/research/test_protocol_guest.py -v
 python3 -B verification/research/protocol_guest.py ../aid-core-current --rust --smp 1 4
 python3 -B verification/research/protocol_guest.py ../aid-core-current --rust --smp 1 2 4 8 12 --uefi
+python3 -B verification/research/protocol_totals.py verification/logs/2026-12-29-notification-*.txt
 ```
 
 Для повторения нужны [инструменты загрузки](aid-core.md#подготовка). В этой серии нет изменений в ядре, подмены его внутренних функций и отладочной инъекции гонки. Действия `duplicate` и `no-recheck` существуют только в модели.
+
+В [первой серии](../verification/logs/2026-12-29-notification-matrix.txt) отмена опередила сигнал во всех 372 попытках со свободным исходом. Во [второй серии](../verification/logs/2026-12-29-notification-mixed.txt) при немедленном старте отмена выиграла 180 раз из 186, после метки партнёра 87 из 186. Сигнал выиграл соответственно 6 и 99 раз. В эти числа не включены два серийных контроля в каждой из шести загрузок. Частоты зависят от планирования QEMU. Операции с памятью на хосте рассмотрены в [другой серии](arm-memory.md).
