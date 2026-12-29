@@ -10,13 +10,15 @@ import re
 from typing import TYPE_CHECKING
 
 from flow import Branch, Change, Checked, Compute, Finish, Graph, Jump, LoanRef, Phi, ScalarPhi, Ref, Stage, Store
-from flowshape import InvalidGraph, check_domain, graph_shape, require, signature
+from flowshape import InvalidGraph, Representation, require
 from ownership import Rights
 from syntax import AidError, Domain, Procedure, Token
 
 if TYPE_CHECKING:
     from postcheck import VerifiedPostconditions
 
+SSA_NAME = re.compile('t[1-9][0-9]*')
+BLOCK_NAME = re.compile('b[1-9][0-9]*')
 INTEGERS = (32, 64)
 COMPARISONS = {'==', '!=', '<', '>', '<=', '>='}
 
@@ -34,7 +36,7 @@ def charge_call(at: Token, used: tuple[int, int], callee: tuple[int, int]) -> tu
     return depth, work
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class VerifiedGraph:
     """One pass over one exact definition, available to subsequent callers only."""
     procedure: Procedure
@@ -45,7 +47,7 @@ class VerifiedGraph:
     proof: VerifiedPostconditions | None
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class Cell:
     last: Ref | None
     bounds: tuple[int, int]
@@ -116,12 +118,17 @@ class Frame:
                 'invalid enum literal',
             )
             return ref.key, ref.key
-        if ref not in self.scalars and ref.domain is not None:
+        bounds = self.scalars.get(ref)
+        if bounds is not None:
+            return bounds
+        if ref.domain is not None:
             word = Ref(ref.key, ref.width)
-            require(self.casts.get(word) == ref.domain, f'unproven type for value {ref}')
-            ref = word
-        require(ref in self.scalars, f'undefined or incorrectly typed value {ref}')
-        return self.scalars[ref]
+            if self.casts.get(word) != ref.domain:
+                raise InvalidGraph(f'unproven type for value {ref}')
+            bounds = self.scalars.get(word)
+            if bounds is not None:
+                return bounds
+        raise InvalidGraph(f'undefined or incorrectly typed value {ref}')
 
     def inherit(self, target, pairs):
         """Only agreeing evidence on possible incoming edges survives a phi."""
@@ -291,7 +298,8 @@ def refine_inputs(entry, inputs, requires):
 class Verifier:
     def __init__(self, proc: Procedure, target: str, functions=None):
         require(target in ('aarch64', 'riscv64', 'x86_64', 'wasm32'), 'unknown target')
-        signature(proc)
+        self.shape = Representation()
+        self.shape.signature(proc)
         self.proc = proc
         self.target = target
         self.functions = functions or {}
@@ -356,15 +364,15 @@ class Verifier:
 
     def define(self, frame, ref, bounds):
         require(not ref.domain or ref.domain.width == ref.width, 'invalid scalar domain')
-        require(type(ref.key) is str and re.fullmatch('t[1-9][0-9]*', ref.key)
+        require(type(ref.key) is str and SSA_NAME.fullmatch(ref.key)
                 and ref.key not in self.keys, 'duplicate or invalid scalar definition')
-        require(ref.width in (1, 32, 64) and 0 <= bounds[0] <= bounds[1] < 1 << ref.width,
-                f'result {bounds} outside {ref.width} bits')
+        if ref.width not in (1, 32, 64) or not 0 <= bounds[0] <= bounds[1] < 1 << ref.width:
+            raise InvalidGraph(f'result {bounds} outside {ref.width} bits')
         self.keys.add(ref.key)
         frame.scalars[ref] = bounds
 
     def edge(self, label, frame, *, jump=False):
-        require(type(label) is str and re.fullmatch('b[1-9][0-9]*', label)
+        require(type(label) is str and BLOCK_NAME.fullmatch(label)
                 and (label not in self.labels or
                      (jump and label in self.joins and label in self.incoming)),
                 'invalid label, join or cycle')
@@ -457,7 +465,7 @@ class Verifier:
         if op in ('is','!is'):
             require(len(args)==1 and inst.tested and not inst.tested.address and args[0].domain is None
                     and w==1 and inst.result.domain is None and inst.resource is None,'invalid membership test')
-            check_domain(inst.tested,args[0].width)
+            self.shape.domain(inst.tested, args[0].width)
             return 0,1
         require(inst.tested is None,'unexpected membership domain')
         if op in ('both','either'):
@@ -469,7 +477,7 @@ class Verifier:
             d=inst.result.domain if op=='wrap' else args[0].domain
             require(d and d.value_class and (args[0].domain if op=='wrap' else inst.result.domain) is None,
                     'invalid value class conversion')
-            check_domain(d,w)
+            self.shape.domain(d, w)
             if op=='unbox':
                 return d.low,d.high
             require(d.low<=bounds[0][0]<=bounds[0][1]<=d.high,'unproven value class construction')
@@ -586,7 +594,8 @@ class Verifier:
         if op in ('<<', '>>'):
             require(d < w, 'unproven shift')
             return (a // (1 << d), b // (1 << c)) if op == '>>' else full(w)
-        require(op in ('+%', '-%', '*%', '|', '^'), f'unrecognized operation {op}')
+        if op not in ('+%', '-%', '*%', '|', '^'):
+            raise InvalidGraph(f'unrecognized operation {op}')
         return full(w)
 
     def verify_end(self, frame, end):
@@ -657,7 +666,7 @@ class Verifier:
                         require(not bounds[0] <= code <= bounds[1], 'ambiguous cancellation')
 
     def verify(self, graph: Graph):
-        graph_shape(graph)
+        self.shape.graph(graph)
         for block in graph.blocks:
             require(block.label in self.incoming, 'duplicate, unreachable or out-of-order block')
             self.current = block.label

@@ -17,7 +17,7 @@ class AidError(ValueError):
         super().__init__(f"{token.line}:{token.col}: {code}: {message}")
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class Token:
     s: str
     line: int
@@ -46,20 +46,20 @@ def spelling(text, names):
     return choices[0] if len(choices) == 1 else None
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class Note:
     token: Token
     message: str
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class Node:
     t: Token
     op: str
     args: tuple = ()
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class Domain:
     name: Token
     kind: str
@@ -100,7 +100,7 @@ class Domain:
         return next((self.name.s + '.' + n.s for n, k in self.variants if k == value), None)
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class Constant:
     name: Token
     width: int
@@ -108,7 +108,7 @@ class Constant:
     domain: Domain | None = None
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class Member:
     name: Token
     width: int
@@ -116,7 +116,7 @@ class Member:
     domain: Domain | None = None
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class Record:
     name: Token
     fields: tuple[Member, ...]
@@ -139,7 +139,7 @@ class Record:
                    notes=[Note(self.name, 'fields: ' + ', '.join(m.name.s for m in self.fields))])
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class Type:
     kind: str
     width: int
@@ -169,7 +169,7 @@ class Type:
         return f'{self.kind}<u{self.width}{count}>'
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class Field:
     name: Token
     start: int
@@ -180,7 +180,7 @@ class Field:
         return (1 << (self.end - self.start)) - 1
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class Wire:
     name: Token
     width: int
@@ -193,7 +193,7 @@ class Wire:
         token.fail('E44', f'unknown or reserved field {self.name.s}.{token.s}')
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class Procedure:
     name: Token
     params: tuple[tuple[Token, Type], ...]

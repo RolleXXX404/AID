@@ -10,20 +10,25 @@ from dataclasses import dataclass
 from syntax import Domain, Token
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class Ref:
     key: str | int
     width: int
     domain: Domain | None = None
 
+    def __hash__(self):
+        # An SSA key has a unique definition. Equality still compares width
+        # and domain, including the raw word and its proven nominal view.
+        return hash(self.key)
 
-@dataclass(frozen=True)
+
+@dataclass(frozen=True, slots=True)
 class LoanRef:
     token:Token
     resource:str
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class Compute:
     token: Token
     op: str
@@ -35,7 +40,7 @@ class Compute:
     tested: Domain | None = None
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class Stage:
     token: Token
     slot: str
@@ -44,7 +49,7 @@ class Stage:
     via: str | None = None
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class Store:
     token:Token
     resource:str
@@ -53,7 +58,7 @@ class Store:
     via:str
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class Change:
     token:Token
     op:str
@@ -62,7 +67,7 @@ class Change:
     resource:str
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class ScalarPhi:
     token: Token
     name: str
@@ -70,7 +75,7 @@ class ScalarPhi:
     incoming: tuple[tuple[str,Ref],...]
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class Phi:
     """Choose one staged scalar on entry. The slot itself is never an SSA value."""
     token: Token
@@ -80,13 +85,13 @@ class Phi:
     incoming: tuple[tuple[str, Ref], ...]
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class Jump:
     token: Token
     target: str
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class Branch:
     token: Token
     condition: Ref
@@ -94,7 +99,7 @@ class Branch:
     no: str
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class Checked:
     token: Token
     op: str
@@ -105,7 +110,7 @@ class Checked:
     success: str
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class Finish:
     token: Token
     op: str
@@ -120,14 +125,14 @@ class Finish:
         return ((self.op, self.slot),) if self.slot else ()
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class Block:
     label: str
     instructions: tuple[Phi | ScalarPhi | Compute | Stage | Store | Change, ...]
     end: Branch | Checked | Jump | Finish
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class Graph:
     blocks: tuple[Block, ...]
 

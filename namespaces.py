@@ -29,7 +29,7 @@ def identifier(token):
     return token.s
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class Symbol:
     token: Token
     path: tuple[str, ...]
@@ -45,7 +45,7 @@ class Symbol:
         return '::'.join(self.path)
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class Package:
     tokens: tuple[Token, ...]
     symbols: Mapping[str, Symbol]

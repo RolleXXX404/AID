@@ -6,6 +6,7 @@ import unittest
 from check import compile_source
 from flow import Graph, LoanRef, Ref
 from flowcheck import InvalidGraph, verify_graph
+from flowshape import check_domain
 from lower import emit_ir
 
 SLOT = '''proc f(q:slot<u32,2>, x:u32)->u32 uses[publish(q) on 0] {
@@ -197,3 +198,34 @@ class FlowTests(unittest.TestCase):
                 emitter.assert_not_called()
         # Source declaration order controls availability of callees.
         self.assertEqual(emit_ir(m.procs, {'g': g, 'f': f}, m.target), m.ir)
+
+    def test_domain_validation_is_local_and_preserves_full_reference_identity(self):
+        source = (
+            'value class Lane(val index:u32) in 0..4;'
+            'proc f(x:u32,a:Lane)->u32 uses[]{guard x is Lane else return 9;return x.index;}'
+        )
+        with patch('flowshape.check_domain', wraps=check_domain) as checked:
+            m = compile_source(source)
+            self.assertEqual(checked.call_count, 1)
+            _ = m.ir
+            self.assertEqual(checked.call_count, 2)
+        lane = m.domains['Lane']
+        facts = {Ref('p0', 32): 'raw', Ref('p0', 32, lane): 'nominal', Ref('p0', 64): 'wide'}
+        self.assertEqual(len(facts), 3)
+        self.assertEqual(facts[Ref('p0', 32, lane)], 'nominal')
+        head, bad, ok = m.graphs['f'].blocks
+        test, = head.instructions
+        unbox, = ok.instructions
+        other = replace(lane, high=7)
+        # Both the membership check and use agree with each other, but not
+        # with the declaration on parameter a.
+        forged = replace(unbox, args=(Ref('p0', 32, other),))
+        with self.assertRaisesRegex(InvalidGraph, 'conflicting definitions'):
+            verify(m, replace(head, instructions=(replace(test, tested=other),)), bad,
+                   replace(ok, instructions=(forged,)))
+        with self.assertRaisesRegex(InvalidGraph, 'domain width'):
+            verify(m, head, bad, replace(ok, instructions=(replace(unbox, args=(Ref('p0', 64, lane),)),)))
+
+    def test_valid_refs_do_not_format_diagnostics_on_the_fast_path(self):
+        with patch.object(Ref, '__repr__', side_effect=AssertionError('unexpected formatting')):
+            self.assertIn('store atomic i32', self.module.ir)

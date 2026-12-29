@@ -100,217 +100,243 @@ def check_domain(domain, width):
     )
 
 
-def check_layout(ty):
-    require(
-        type(ty) is Type
-        and type(ty.kind) is str
-        and integer(ty.width)
-        and type(ty.size) is int
-        and 1 <= ty.size <= 64
-        and (ty.kind not in ('int', 'signal') or ty.size == 1),
-        'invalid parameter layout',
-    )
-    require(
-        ty.mode is None
-        or (ty.kind == 'view' and ty.mode in ('own', 'loan', 'edit'))
-        or (ty.kind in ('slot', 'receipt') and ty.mode == 'own'),
-        'invalid access mode',
-    )
-    check_domain(ty.domain, ty.width)
-    require(ty.domain is None or ty.kind == 'int', 'wrong parameter domain')
-    rec = ty.record
-    if rec is None:
-        return
-    require(
-        type(rec) is Record
-        and identifier(rec.name)
-        and ty.kind in ('slot', 'view', 'receipt')
-        and type(rec.fields) is tuple
-        and len(rec.fields) == ty.size
-        and type(rec.fixed) is bool
-        and type(rec.size) is int
-        and type(rec.alignment) is int
-        and type(rec.padding) is tuple
-        and all(type(p) is int for p in rec.padding),
-        'malformed record layout',
-    )
-    if rec.fixed:
+class Representation:
+    """One nominal definition per name during a single verifier pass."""
+
+    __slots__ = ('domains',)
+
+    def __init__(self):
+        self.domains = {}
+
+    def domain(self, domain, width):
+        if domain is None:
+            return
         require(
-            rec.alignment in (4, 8, 16, 32, 64) and 0 < rec.size <= 4096 and rec.size % rec.alignment == 0,
-            'invalid fixed record layout',
+            type(domain) is Domain and type(domain.name) is Token and type(domain.name.s) is str,
+            'invalid domain name',
         )
-    offset, align, gaps = 0, 4, []
-    fields = set()
-    for f in rec.fields:
+        previous = self.domains.get(domain.name.s)
+        if previous is domain:
+            # The frozen definition is known. Its use still has to match.
+            require(integer(width) and domain.width == width, 'wrong domain width')
+            return
+        check_domain(domain, width)
+        require(previous is None or previous == domain, 'conflicting definitions of one domain')
+        self.domains[domain.name.s] = domain
+
+    def layout(self, ty):
         require(
-            type(f) is Member
-            and identifier(f.name)
-            and f.name.s != '_'
-            and f.name.s not in fields
-            and integer(f.width)
-            and type(f.offset) is int,
-            'invalid record field layout',
-        )
-        fields.add(f.name.s)
-        check_domain(f.domain, f.width)
-        size = f.width // 8
-        start = f.offset if rec.fixed else (offset + size - 1) // size * size
-        require(
-            offset <= start <= 4096 and not start % size, 'unaligned or overlapping field in record layout'
-        )
-        require(f.offset == start, 'misplaced record field')
-        gaps.extend(range(offset, start, 4))
-        offset, align = start + size, max(align, size)
-    total = rec.size if rec.fixed else (offset + align - 1) // align * align
-    require(offset <= total and rec.alignment >= align, 'truncated record layout')
-    gaps.extend(range(offset, total, 4))
-    require(
-        (rec.size, rec.alignment, rec.padding, ty.width)
-        == (total, rec.alignment if rec.fixed else align, tuple(gaps), align * 8),
-        'invalid record layout',
-    )
-
-
-def signature(proc):
-    require(type(proc) is Procedure and identifier(proc.name), 'invalid procedure identity')
-    require(
-        not proc.name.s.startswith('__')
-        and proc.name.s not in ('memset', 'memcpy', 'memmove', 'memcmp', 'bzero', 'bcopy', 'bcmp'),
-        'reserved runtime symbol',
-    )
-    require(type(proc.internal) is bool and integer(proc.result), 'invalid procedure result')
-    check_domain(proc.returns, proc.result)
-    require(
-        type(proc.params) in (list, tuple)
-        and all(type(row) is tuple and len(row) == 2 and identifier(row[0]) for row in proc.params),
-        'invalid parameter',
-    )
-    for _, ty in proc.params:
-        check_layout(ty)
-    require(
-        type(proc.effects) in (list, tuple)
-        and all(
-            type(row) is tuple and len(row) == 3 and identifier(row[0]) and identifier(row[1])
-            for row in proc.effects
-        ),
-        'invalid effect',
-    )
-    require(
-        proc.order is None or (type(proc.order) is tuple and all(map(identifier, proc.order))),
-        'invalid resolution order',
-    )
-    require(
-        type(proc.aliases) in (dict, MappingProxyType)
-        and all(name(a) and name(b) for a, b in proc.aliases.items()),
-        'invalid resource alias',
-    )
-    for contracts in (proc.requires, proc.ensures):
-        require(
-            type(contracts) is tuple and all(type(n) is Node for n in contracts), 'invalid contract list'
-        )
-
-
-def reference(ref):
-    require(
-        type(ref) is Ref
-        and type(ref.key) in (int, str)
-        and type(ref.width) is int
-        and ref.width in (1, 32, 64),
-        'invalid scalar reference',
-    )
-    if ref.domain is not None:
-        check_domain(ref.domain, ref.width)
-
-
-def instruction(inst):
-    kind = type(inst)
-    if kind is Compute:
-        require(type(inst.op) is str, 'invalid opcode')
-        require(
-            type(inst.args) is tuple and (inst.resource is None or name(inst.resource)), 'invalid operands'
+            type(ty) is Type
+            and type(ty.kind) is str
+            and integer(ty.width)
+            and type(ty.size) is int
+            and 1 <= ty.size <= 64
+            and (ty.kind not in ('int', 'signal') or ty.size == 1),
+            'invalid parameter layout',
         )
         require(
-            pairs(inst.spans) and all(type(a) is int and type(b) is int for a, b in inst.spans),
-            'invalid field spans',
+            ty.mode is None
+            or (ty.kind == 'view' and ty.mode in ('own', 'loan', 'edit'))
+            or (ty.kind in ('slot', 'receipt') and ty.mode == 'own'),
+            'invalid access mode',
         )
-        reference(inst.result)
-        for ref in inst.args:
-            if type(ref) is LoanRef:
-                require(
-                    inst.op == 'call' and identifier(ref.token) and name(ref.resource),
-                    'invalid loan operand',
-                )
+        self.domain(ty.domain, ty.width)
+        require(ty.domain is None or ty.kind == 'int', 'wrong parameter domain')
+        rec = ty.record
+        if rec is None:
+            return
+        require(
+            type(rec) is Record
+            and identifier(rec.name)
+            and ty.kind in ('slot', 'view', 'receipt')
+            and type(rec.fields) is tuple
+            and len(rec.fields) == ty.size
+            and type(rec.fixed) is bool
+            and type(rec.size) is int
+            and type(rec.alignment) is int
+            and type(rec.padding) is tuple
+            and all(type(p) is int for p in rec.padding),
+            'malformed record layout',
+        )
+        if rec.fixed:
+            require(
+                rec.alignment in (4, 8, 16, 32, 64)
+                and 0 < rec.size <= 4096
+                and rec.size % rec.alignment == 0,
+                'invalid fixed record layout',
+            )
+        offset, align, gaps = 0, 4, []
+        fields = set()
+        for f in rec.fields:
+            require(
+                type(f) is Member
+                and identifier(f.name)
+                and f.name.s != '_'
+                and f.name.s not in fields
+                and integer(f.width)
+                and type(f.offset) is int,
+                'invalid record field layout',
+            )
+            fields.add(f.name.s)
+            self.domain(f.domain, f.width)
+            size = f.width // 8
+            start = f.offset if rec.fixed else (offset + size - 1) // size * size
+            require(
+                offset <= start <= 4096 and not start % size,
+                'unaligned or overlapping field in record layout',
+            )
+            require(f.offset == start, 'misplaced record field')
+            gaps.extend(range(offset, start, 4))
+            offset, align = start + size, max(align, size)
+        total = rec.size if rec.fixed else (offset + align - 1) // align * align
+        require(offset <= total and rec.alignment >= align, 'truncated record layout')
+        gaps.extend(range(offset, total, 4))
+        require(
+            (rec.size, rec.alignment, rec.padding, ty.width)
+            == (total, rec.alignment if rec.fixed else align, tuple(gaps), align * 8),
+            'invalid record layout',
+        )
+
+    def signature(self, proc):
+        require(type(proc) is Procedure and identifier(proc.name), 'invalid procedure identity')
+        require(
+            not proc.name.s.startswith('__')
+            and proc.name.s not in ('memset', 'memcpy', 'memmove', 'memcmp', 'bzero', 'bcopy', 'bcmp'),
+            'reserved runtime symbol',
+        )
+        require(type(proc.internal) is bool and integer(proc.result), 'invalid procedure result')
+        self.domain(proc.returns, proc.result)
+        require(
+            type(proc.params) in (list, tuple)
+            and all(type(row) is tuple and len(row) == 2 and identifier(row[0]) for row in proc.params),
+            'invalid parameter',
+        )
+        for _, ty in proc.params:
+            self.layout(ty)
+        require(
+            type(proc.effects) in (list, tuple)
+            and all(
+                type(row) is tuple and len(row) == 3 and identifier(row[0]) and identifier(row[1])
+                for row in proc.effects
+            ),
+            'invalid effect',
+        )
+        require(
+            proc.order is None or (type(proc.order) is tuple and all(map(identifier, proc.order))),
+            'invalid resolution order',
+        )
+        require(
+            type(proc.aliases) in (dict, MappingProxyType)
+            and all(name(a) and name(b) for a, b in proc.aliases.items()),
+            'invalid resource alias',
+        )
+        for contracts in (proc.requires, proc.ensures):
+            require(
+                type(contracts) is tuple and all(type(n) is Node for n in contracts),
+                'invalid contract list',
+            )
+
+    def reference(self, ref):
+        require(
+            type(ref) is Ref
+            and type(ref.key) in (int, str)
+            and type(ref.width) is int
+            and ref.width in (1, 32, 64),
+            'invalid scalar reference',
+        )
+        if ref.domain is not None:
+            self.domain(ref.domain, ref.width)
+
+    def instruction(self, inst):
+        kind = type(inst)
+        if kind is Compute:
+            require(type(inst.op) is str, 'invalid opcode')
+            require(
+                type(inst.args) is tuple and (inst.resource is None or name(inst.resource)),
+                'invalid operands',
+            )
+            require(
+                pairs(inst.spans) and all(type(a) is int and type(b) is int for a, b in inst.spans),
+                'invalid field spans',
+            )
+            self.reference(inst.result)
+            for ref in inst.args:
+                if type(ref) is LoanRef:
+                    require(
+                        inst.op == 'call' and identifier(ref.token) and name(ref.resource),
+                        'invalid loan operand',
+                    )
+                else:
+                    self.reference(ref)
+            if inst.tested is not None:
+                require(type(inst.tested) is Domain, 'invalid membership domain')
+        elif kind is Phi or kind is ScalarPhi:
+            if kind is Phi:
+                require(name(inst.slot) and type(inst.index) is int, 'invalid field phi')
             else:
-                reference(ref)
-        if inst.tested is not None:
-            require(type(inst.tested) is Domain, 'invalid membership domain')
-    elif kind is Phi or kind is ScalarPhi:
-        if kind is Phi:
-            require(name(inst.slot) and type(inst.index) is int, 'invalid field phi')
+                require(type(inst.name) is str and inst.name, 'invalid scalar phi')
+            self.reference(inst.result)
+            require(pairs(inst.incoming), 'invalid phi inputs')
+            for label, ref in inst.incoming:
+                require(type(label) is str, 'invalid phi predecessor')
+                self.reference(ref)
+        elif kind is Change:
+            require(
+                name(inst.op)
+                and name(inst.source)
+                and (inst.name is None or name(inst.name))
+                and name(inst.resource),
+                'invalid ownership transition',
+            )
+        elif kind is Store or kind is Stage:
+            if kind is Store:
+                require(name(inst.resource) and name(inst.via), 'invalid store provenance')
+            else:
+                require(
+                    name(inst.slot) and (inst.via is None or name(inst.via)), 'invalid stage provenance'
+                )
+            require(type(inst.index) is int, 'invalid field index')
+            self.reference(inst.value)
         else:
-            require(type(inst.name) is str and inst.name, 'invalid scalar phi')
-        reference(inst.result)
-        require(pairs(inst.incoming), 'invalid phi inputs')
-        for label, ref in inst.incoming:
-            require(type(label) is str, 'invalid phi predecessor')
-            reference(ref)
-    elif kind is Change:
-        require(
-            name(inst.op)
-            and name(inst.source)
-            and (inst.name is None or name(inst.name))
-            and name(inst.resource),
-            'invalid ownership transition',
-        )
-    elif kind is Store or kind is Stage:
-        if kind is Store:
-            require(name(inst.resource) and name(inst.via), 'invalid store provenance')
+            raise InvalidGraph('unexpected instruction')
+        require(token(inst.token), 'invalid instruction location')
+
+    def terminator(self, end):
+        kind = type(end)
+        if kind is Jump:
+            require(type(end.target) is str, 'invalid jump target')
+        elif kind is Branch:
+            self.reference(end.condition)
+            require(type(end.yes) is str and type(end.no) is str, 'invalid branch targets')
+        elif kind is Checked:
+            require(
+                name(end.op) and type(end.failure) is str and type(end.success) is str,
+                'invalid checked arithmetic',
+            )
+            for ref in (end.left, end.right, end.result):
+                self.reference(ref)
+        elif kind is Finish:
+            self.reference(end.result)
+            require(
+                name(end.op)
+                and (end.slot is None or name(end.slot))
+                and pairs(end.actions)
+                and all(name(op) and name(key) for op, key in end.actions)
+                and type(end.via) is tuple
+                and all(map(name, end.via)),
+                'invalid endpoint decisions',
+            )
         else:
-            require(name(inst.slot) and (inst.via is None or name(inst.via)), 'invalid stage provenance')
-        require(type(inst.index) is int, 'invalid field index')
-        reference(inst.value)
-    else:
-        raise InvalidGraph('unexpected instruction')
-    require(token(inst.token), 'invalid instruction location')
+            raise InvalidGraph('missing terminator')
+        require(token(end.token), 'invalid terminator location')
 
-
-def terminator(end):
-    kind = type(end)
-    if kind is Jump:
-        require(type(end.target) is str, 'invalid jump target')
-    elif kind is Branch:
-        reference(end.condition)
-        require(type(end.yes) is str and type(end.no) is str, 'invalid branch targets')
-    elif kind is Checked:
-        require(
-            name(end.op) and type(end.failure) is str and type(end.success) is str,
-            'invalid checked arithmetic',
-        )
-        for ref in (end.left, end.right, end.result):
-            reference(ref)
-    elif kind is Finish:
-        reference(end.result)
-        require(
-            name(end.op)
-            and (end.slot is None or name(end.slot))
-            and pairs(end.actions)
-            and all(name(op) and name(key) for op, key in end.actions)
-            and type(end.via) is tuple
-            and all(map(name, end.via)),
-            'invalid endpoint decisions',
-        )
-    else:
-        raise InvalidGraph('missing terminator')
-    require(token(end.token), 'invalid terminator location')
-
-
-def graph_shape(graph):
-    require(type(graph) is Graph and type(graph.blocks) is tuple, 'invalid graph')
-    for block in graph.blocks:
-        require(
-            type(block) is Block and type(block.label) is str and type(block.instructions) is tuple,
-            'invalid block',
-        )
-        for inst in block.instructions:
-            instruction(inst)
-        terminator(block.end)
+    def graph(self, graph):
+        require(type(graph) is Graph and type(graph.blocks) is tuple, 'invalid graph')
+        for block in graph.blocks:
+            require(
+                type(block) is Block and type(block.label) is str and type(block.instructions) is tuple,
+                'invalid block',
+            )
+            for inst in block.instructions:
+                self.instruction(inst)
+            self.terminator(block.end)

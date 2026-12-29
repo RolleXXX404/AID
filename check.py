@@ -13,7 +13,7 @@ from lower import emit_ir
 from syntax import MAX_DEPTH, AidError, Constant, Domain, Note, Parser, Procedure, Record, Token, Wire, normalize_source
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class Value:
     ref: Ref
     lo: int
@@ -93,7 +93,7 @@ class State:
         token.fail(code, message, notes=dict.fromkeys([*self.path, *origins, *notes]))
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class _BuildInput:
     """Keep immutable definitions by identity. No IR or proof result is cached."""
     digest: bytes
