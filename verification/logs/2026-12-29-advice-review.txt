@@ -1,0 +1,29 @@
+PASS aarch64 retry replayed 18 UNSAT across two encoders, fingerprint 8c52fff967c86ace0adde3ba4eb950c0f3891a314bf0cb28963e0b42be05092d
+PASS aarch64 retry_all replayed 18 UNSAT across two encoders, fingerprint a1d880df43eb367206f031e71abedb9663cfa770997850837475173b3c697727
+PASS aarch64 same ABI, all four IR/assembly/ELF pairs, O2 symbols, stack and listing
+PASS riscv64 retry replayed 18 UNSAT across two encoders, fingerprint ce8c49b9b4a1376792b81d0b81cd9d5e766eeed6ca1de2ea297e37a471e7f34e
+PASS riscv64 retry_all replayed 18 UNSAT across two encoders, fingerprint 803403cc4632f21f24777b773f4d1508d1c3ec96c6dbf98859c6ac4ad9c299fb
+PASS riscv64 same ABI, all four IR/assembly/ELF pairs, O2 symbols, stack and listing
+PASS x86_64 retry replayed 18 UNSAT across two encoders, fingerprint e57229458ac16af051663a5ea38915c02ecf7d1a8e3d04a5c0073ec35f6295be
+PASS x86_64 retry_all replayed 18 UNSAT across two encoders, fingerprint 6ded2981f5329174a9c9af13e3ec5063046a16e79c94fca52667300481260384
+PASS x86_64 same ABI, all four IR/assembly/ELF pairs, O2 symbols, stack and listing
+PASS aarch64: 26 reviewed functions, listings == fresh O2
+PASS riscv64: 26 reviewed functions, listings == fresh O2
+PASS x86_64: 26 reviewed functions, listings == fresh O2
+PASS A64 O1 try_offer: 16 traces, 14 instructions, exact acquire count and releases
+PASS A64 O1 attempts mismatch: UNSAT (14 instructions)
+PASS A64 O1 sample result mismatch: UNSAT (16 instructions)
+PASS A64 O1 sample acquire count mismatch: UNSAT (16 instructions)
+PASS A64 O2 try_offer: 16 traces, 14 instructions, exact acquire count and releases
+PASS A64 O2 attempts mismatch: UNSAT (14 instructions)
+PASS A64 O2 sample result mismatch: UNSAT (16 instructions)
+PASS A64 O2 sample acquire count mismatch: UNSAT (16 instructions)
+PASS mutant A64 sample result: SAT s0=0x00000007 s1=0x00000005 s2=0x80000000 s3=0x00000001 actual=0x00000008 expected=0x00000006
+PASS mutant A64 sample acquire count: SAT s0=0x00000007 s1=0x00000000 s2=0x00000000 s3=0x00000000 actual=0x00000001 expected=0x00000002
+PASS mutant A64 attempts exhausted: SAT need=0x22f048d6 actual=0x00000004 expected=0x00000005
+PASS A64 try_offer: four altered control or memory operations rejected
+PASS A64 O3 try_offer: 16 traces, 14 instructions, exact acquire count and releases
+PASS A64 O3 attempts mismatch: UNSAT (14 instructions)
+PASS A64 O3 sample result mismatch: UNSAT (16 instructions)
+PASS A64 O3 sample acquire count mismatch: UNSAT (16 instructions)
+exit 0

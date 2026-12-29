@@ -25,10 +25,13 @@ def sources():
     yield 'access', source
     yield 'access8', specialize(source, 'n', 8)
     for group, stems in [('protocol', ('dispatch', 'forward')),
-                         ('systems', ('submission', 'ack', 'observe', 'retry')),
+                         ('systems', ('submission', 'ack', 'observe')),
                          ('contracts', ('bounds', 'relay', 'fanout', 'sq', 'cq'))]:
         for stem in stems:
             yield stem, (ROOT / 'examples' / group / f'{stem}.aid').read_text(encoding='ascii')
+    # Keep the original approval bound to the exact enumerated source.
+    yield 'retry', (ROOT / 'verification/lab/RetryEnumerated.aid').read_text(encoding='ascii')
+    yield 'retry_all', (ROOT / 'examples/systems/retry.aid').read_text(encoding='ascii')
 
 
 def main():

@@ -18,6 +18,28 @@ QUEUE = (ROOT / 'examples/queue.aid').read_text(encoding='utf-8')
 
 
 class ReviewTests(unittest.TestCase):
+    def test_retry_family_and_enumerated_claims_require_distinct_approvals(self):
+        examples = dict(sources())
+        old, new = examples['retry'], examples['retry_all']
+        self.assertEqual(new, (ROOT / 'examples/systems/retry.aid').read_text('ascii'))
+        self.assertEqual(old, (ROOT / 'verification/lab/RetryEnumerated.aid').read_text('ascii'))
+        shorter = new.replace('all i in 1..TRIES {', 'all i in 1..TRIES - 1 {')
+        self.assertNotEqual(shorter, new)
+        first, a = generate(compile_source(old), old.encode(), 2, True, reviewed=True)
+        second, b = generate(compile_source(new), new.encode(), 2, True, reviewed=True)
+        self.assertEqual((a['review']['module'], b['review']['module']), ('retry', 'retry_all'))
+        self.assertNotEqual(a['review']['sha256'], b['review']['sha256'])
+        for key in ('raw.ll', 'target.ll', 'module.s', 'module.o', 'proof-attempts.smt2'):
+            self.assertEqual(first[key], second[key])
+        proof = 'proof-try_offer.smt2'
+        self.assertNotEqual(first[proof], second[proof])
+        with self.assertRaisesRegex(ValueError, 'proof-try_offer'):
+            match_review(b, {**second, proof: first[proof]})
+        candidate = compile_source(shorter)
+        self.assertEqual(candidate.ir, second['raw.ll'].decode())
+        with self.assertRaisesRegex(ValueError, 'no unique reviewed'):
+            generate(candidate, shorter.encode(), 2, True, reviewed=True)
+
     def test_contract_weakening_is_not_a_reviewed_build(self):
         source = (ROOT / 'examples/contracts/sq.aid').read_text(encoding='ascii')
         changed = source.replace('q.user_data == tag','q.user_data == q.user_data')
