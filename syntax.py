@@ -62,11 +62,18 @@ class LoopSite:
 
 
 @dataclass(frozen=True, slots=True)
+class ShiftedIndex:
+    """Provenance of a folded destination and its implicit read in an update."""
+    name: str
+    delta: int
+
+
+@dataclass(frozen=True, slots=True)
 class Node:
     t: Token
     op: str
     args: tuple = ()
-    loop: LoopSite | str | None = None  # range, or the source index of a literal / store
+    loop: LoopSite | str | ShiftedIndex | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -349,6 +356,20 @@ class Parser:
         if const.domain:
             token.fail('E55', 'integer constant required')
         return const.value
+
+    def store_subscript(self):
+        name = self.cur.s if self.cur.s in self.indices else None
+        value = self.nat(store=True)
+        if name is None or self.cur.s not in ('+', '-'):
+            return value, name
+        op = self.take()
+        if self.cur.s in self.indices:
+            self.cur.fail('E02', 'expected a constant displacement')
+        amount = self.nat()
+        delta = amount if op.s == '+' else -amount
+        if not 0 <= value + delta < 1 << 64:
+            op.fail('E16', 'store index displacement is outside u64')
+        return value + delta, ShiftedIndex(name, delta) if delta else name
 
     def variant(self, token):
         domain = self.domains[token.s]
@@ -896,9 +917,10 @@ class Parser:
                 i = self.member(slot)
             else:
                 self.indexed(slot)
-                if op=='store' and self.cur.s in self.indices:
-                    store_index=self.cur.s
-                i = self.nat(store=op=='store')
+                if op == 'store':
+                    i, store_index = self.store_subscript()
+                else:
+                    i = self.nat()
                 self.take(']')
             if op=='stage':
                 self.stage_count+=1

@@ -93,10 +93,17 @@ pub fn mask(bits: u8) -> u64 {
     u64::MAX >> (64 - bits)
 }
 
+#[derive(Clone, Copy)]
+pub struct IndexUse<'s> {
+    pub name: &'s str,
+    /// Original counter value in this proof copy, before any displacement.
+    pub origin: u64,
+}
+
 pub struct Expression<'s> {
     pub at: Token<'s>,
     pub kind: Expr<'s>,
-    pub induction: Option<&'s str>,
+    pub induction: Option<IndexUse<'s>>,
 }
 
 pub struct Binding<'s> {
@@ -161,7 +168,7 @@ pub struct Induction<'s> {
 pub enum Stmt<'s> {
     Move(Token<'s>, Token<'s>),
     Drop(Token<'s>),
-    Store(Token<'s>, u64, Id, Option<&'s str>),
+    Store(Token<'s>, u64, Id, Option<IndexUse<'s>>),
     Let {
         mutable: bool,
         name: Token<'s>,

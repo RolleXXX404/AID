@@ -16,6 +16,7 @@ from verification.rust_frontend import Corpus
 from verification.proof import z3_api, require
 from test_functions import call_cases
 from test_iterations import loop_cases
+from test_shifted import shifted_cases
 from test_values import value_cases
 from test_when import when_cases
 from test_namespaces import module_cases, check_files
@@ -61,6 +62,7 @@ def check_index_selection(solver):
 def cases():
     yield from call_cases()
     yield from loop_cases()
+    yield from shifted_cases()
     yield from value_cases()
     yield from when_cases()
     yield from module_cases()

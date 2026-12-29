@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check host-expanded word specifications on external Ark sources, without changing AID syntax."""
+"""Check Ark word specifications, displaced stores and independent manual controls."""
 
 import json
 from pathlib import Path
@@ -25,7 +25,7 @@ TARGETS = ('aarch64', 'riscv64', 'x86_64', 'wasm32')
 
 
 def offsets(corpus, source):
-    reject(corpus, source, 'E02')
+    corpus.record(source, TARGET)
     head = source[: source.index('{\n    for i')]
     for size in (12, 64):
         n = size - 4
@@ -41,13 +41,15 @@ def offsets(corpus, source):
         escaped = text.replace(stores[-1], f'store dst[{size}] = src[{n - 1}];')
         for target in TARGETS:
             module = corpus.record(text, target)
+            loop = header + f'for i in 0..{n} {{store dst[i + 4] = src[i];}} return {n};}}'
+            expanded = corpus.record(loop, target)
+            require(module.ir == expanded.ir, 'shifted store IR differs from explicit copies')
+            reject(corpus, loop.replace('i + 4', 'i + 5'), 'E24', target)
             reject(corpus, escaped, 'E24', target)
             data = list(range(n))
             output = run(module, 'shifted', [[255] * size, data])
             require(output['result'] == n and output['objects']['dst'] == [255] * 4 + data, 'shifted copy')
-    print(
-        'PASS shifted: E02 for source expression, explicit 8/60 writes, four untouched cells, E24 at 12 and 64'
-    )
+    print('PASS shifted: supplied source, same IR for 8/60 writes, four untouched cells, E24 at 12 and 64')
 
 
 def check_word(edit, i):

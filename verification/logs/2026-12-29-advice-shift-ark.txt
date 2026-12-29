@@ -1,0 +1,9 @@
+PASS shifted: supplied source, same IR for 8/60 writes, four untouched cells, E24 at 12 and 64
+PASS stripe: 64 specified equations, original and explicit stores, 16 matching IR/assembly/object pairs
+PASS dropped XOR operands 0..15, both encoders and witness replay
+PASS dropped XOR operands 0..31, both encoders and witness replay
+PASS dropped XOR operands 0..47, both encoders and witness replay
+PASS dropped XOR operands 0..63, both encoders and witness replay
+PASS debug: 41 cases, 25 identical IR, 16 identical codes and positions (1 error codes)
+PASS release: 41 cases, 25 identical IR, 16 identical codes and positions (1 error codes)
+exit 0

@@ -30,7 +30,7 @@ PROFILES = {
 
 
 def source(target):
-    paths = [EXAMPLES / 'loop_policy.aid', HERE / 'arrays.aid']
+    paths = [EXAMPLES / 'loop_policy.aid', HERE / 'arrays.aid', HERE / 'shift.aid']
     if target != 'wasm32':
         paths.insert(0, EXAMPLES / 'loops.aid')
         paths.append(HERE / 'protocol.aid')

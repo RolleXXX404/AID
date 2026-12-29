@@ -17,7 +17,7 @@ from aidopt import fuse_guards
 from flow import Branch, Checked, Compute, Graph, Jump, Ref
 from flowcheck import require
 from lower import Emitter
-from syntax import LoopSite, Node, Procedure
+from syntax import LoopSite, Node, Procedure, ShiftedIndex
 
 POLICIES = ('expand', 'auto', 'keep', '2', '4', '8', '16')
 BACKEDGE = ', !llvm.loop !AID'
@@ -212,8 +212,8 @@ class Layout:
     attempts: Mapping[tuple[int, int], Point]
     tests: Mapping[tuple[int, int], tuple[Point, Ref]]
     failures: Mapping[int, tuple[Point, str]]
-    literals: Mapping[int, tuple[Ref, str]]
-    stores: Mapping[int, str]
+    literals: Mapping[int, tuple[Ref, str | ShiftedIndex]]
+    stores: Mapping[int, str | ShiftedIndex]
     entries: Mapping[str, int]
     regions: Mapping[int, Node]
     tape: tuple
@@ -386,23 +386,29 @@ class LoopEmitter(Emitter):
         self.staged = {'entry': {}}
         self.extracts = {}
 
+    def index_operand(self, key, constant, width):
+        name, delta = (key.name, key.delta) if isinstance(key, ShiftedIndex) else (key, 0)
+        if name not in self.indices:
+            return str(constant)
+        counter = self.indices[name]
+        require(counter.start + counter.lane + delta == constant, 'wrong induction operand')
+        if not delta:
+            return counter.operand(width)
+        # A large source index can become a small offset. Apply the full
+        # checked displacement before converting to the GEP index width.
+        op = 'add' if delta > 0 else 'sub'
+        shifted = self.fresh(f'{op} i64 {counter.operand(64)}, {abs(delta)}')
+        return self.fresh(f'trunc i64 {shifted} to i32') if width == 32 else shifted
+
     def ref(self, value):
         if type(value.key) is int and (source := self.trace.literals.get(id(value))):
             ref, name = source
             require(ref is value, 'lost literal identity')
-            if name in self.indices:
-                counter = self.indices[name]
-                require(counter.start + counter.lane == value.key, 'wrong induction operand')
-                return counter.operand(value.width)
+            return self.index_operand(name, value.key, value.width)
         return super().ref(value)
 
     def store_index(self, inst):
-        key = self.trace.stores.get(id(inst))
-        if key in self.indices:
-            counter = self.indices[key]
-            require(counter.start + counter.lane == inst.index, 'wrong store induction operand')
-            return counter.operand(32)
-        return inst.index
+        return self.index_operand(self.trace.stores.get(id(inst)), inst.index, 32)
 
     def new_label(self):
         self.labels += 1

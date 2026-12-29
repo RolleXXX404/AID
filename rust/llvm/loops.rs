@@ -233,14 +233,35 @@ struct Frame<'s> {
 }
 
 impl<'s> Writer<'_, 's> {
-    pub(super) fn induction(&mut self, source: Option<&str>, constant: u64, width: u8) -> String {
+    pub(super) fn induction(
+        &mut self,
+        source: Option<crate::ast::IndexUse<'s>>,
+        constant: u64,
+        width: u8,
+    ) -> String {
         if let Some(index) = source
-            && let Some(counter) = self.counters.get_mut(index)
+            && let Some(counter) = self.counters.get_mut(index.name)
         {
             assert_eq!(
-                counter.value, constant,
+                counter.value, index.origin,
                 "induction does not match the proof copy"
             );
+            if constant != index.origin {
+                counter.wide = true;
+                let base = counter.name();
+                let instruction = if constant > index.origin {
+                    "add"
+                } else {
+                    "sub"
+                };
+                let delta = constant.abs_diff(index.origin);
+                let shifted = self.fresh(format!("{instruction} i64 {base}, {delta}"));
+                return if width == 32 {
+                    self.fresh(format!("trunc i64 {shifted} to i32"))
+                } else {
+                    shifted
+                };
+            }
             if width == 32 {
                 counter.word = true;
                 return format!("{}.word", counter.name());
@@ -323,7 +344,7 @@ impl<'s> Writer<'_, 's> {
                 _ => (sub, 0),
             };
             if !matches!(expr[index].kind, Expr::Literal(_))
-                || expr[index].induction != Some(site.index.text)
+                || expr[index].induction.map(|i| i.name) != Some(site.index.text)
             {
                 return None;
             }

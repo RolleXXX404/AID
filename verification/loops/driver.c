@@ -9,6 +9,8 @@ extern uint32_t nested(uint32_t *, uint32_t);
 extern uint64_t high_indices(uint64_t);
 extern uint32_t triangle(uint32_t);
 extern uint32_t stop_early(const uint32_t *, uint32_t);
+extern uint32_t shifted(uint32_t *, const uint32_t *, uint64_t);
+extern uint64_t rebased(uint64_t *, uint64_t);
 #else
 #include "module.h"
 #endif
@@ -99,6 +101,23 @@ int test_cases(void) {
         for (unsigned i = 17; i; --i)
             high = (high << 1) ^ (UINT64_MAX - i);
         VERIFY(high_indices(seed) == high);
+        uint32_t row[66];
+        uint64_t part[19];
+        for (unsigned i = 0; i < 66; ++i)
+            row[i] = key + i;
+        VERIFY(shifted(row + 1, source, count) == (count > 60));
+        for (unsigned i = 0; i < 66; ++i) {
+            uint32_t expected_word = key + i;
+            if (i >= 5 && count <= 60 && i - 5 < count)
+                expected_word ^= source[i - 5];
+            VERIFY(row[i] == expected_word);
+        }
+        for (unsigned i = 0; i < 19; ++i)
+            part[i] = seed + i;
+        VERIFY(rebased(part + 1, seed) == seed + 17 + (seed ^ (UINT64_MAX - 1)));
+        VERIFY(part[0] == seed && part[18] == seed + 18);
+        for (unsigned i = 1; i <= 17; ++i)
+            VERIFY(part[i] == seed + i + (seed ^ (UINT64_MAX - 18 + i)));
 
 #if !defined(__wasm__)
         uint32_t entry = 0;

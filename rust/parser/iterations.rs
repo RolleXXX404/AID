@@ -26,7 +26,7 @@ impl<'s> Parser<'s> {
             match self.exprs[end].kind {
                 Expr::Literal(v) => {
                     if let Some(parent) = self.exprs[end].induction {
-                        self.static_indices.insert(parent);
+                        self.static_indices.insert(parent.name);
                     }
                     v
                 }

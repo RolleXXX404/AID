@@ -591,8 +591,27 @@ impl<'s> Parser<'s> {
                     let key = if at.text != "stage" && self.indices.contains_key(self.current.text)
                     {
                         let name = self.take()?.text;
-                        induction = Some(name);
-                        self.indices[name]
+                        let origin = self.indices[name];
+                        induction = Some(IndexUse { name, origin });
+                        if matches!(self.current.text, "+" | "-") {
+                            let op = self.take()?;
+                            if self.indices.contains_key(self.current.text) {
+                                return Err(self
+                                    .current
+                                    .error("E02", "expected a constant displacement"));
+                            }
+                            let shift = self.nat()?;
+                            if op.text == "+" {
+                                origin.checked_add(shift)
+                            } else {
+                                origin.checked_sub(shift)
+                            }
+                            .ok_or_else(|| {
+                                op.error("E16", "store index displacement is outside u64")
+                            })?
+                        } else {
+                            origin
+                        }
                     } else {
                         self.nat()?
                     };
@@ -804,7 +823,10 @@ impl<'s> Parser<'s> {
                     self.when_expression(name, depth)?
                 } else if let Some(&v) = self.indices.get(name.text) {
                     let id = self.push(name, Expr::Literal(v));
-                    self.exprs[id].induction = Some(name.text);
+                    self.exprs[id].induction = Some(IndexUse {
+                        name: name.text,
+                        origin: v,
+                    });
                     id
                 } else if self.in_post && name.text == "result" {
                     if self.in_pre {
