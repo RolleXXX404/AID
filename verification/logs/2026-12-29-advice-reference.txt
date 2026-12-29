@@ -1,0 +1,8 @@
+PASS python 4 claims, bytes=3817 median_ns=20053984.0 p95_ns=56822135
+PASS rust 1 claims, bytes=3205 median_ns=22304010.5 p95_ns=54496511
+PASS valid but wrong law: two source-level replays, M15, original sample gives [1,1,1]
+PASS aarch64 strict O0-O3: 4 identical raw IR, target IR, assembly and object pairs
+PASS riscv64 strict O0-O3: 4 identical raw IR, target IR, assembly and object pairs
+PASS x86_64 strict O0-O3: 4 identical raw IR, target IR, assembly and object pairs
+PASS wasm32 strict O0-O3: 4 identical raw IR, target IR, assembly and object pairs
+exit 0

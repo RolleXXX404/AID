@@ -39,12 +39,15 @@ def reshape(values, shape):
 
 
 def execute(checked, data):
-    spec = checked.spec
+    return replay(checked.spec, data, [checked.baseline.module, checked.selected.module])
+
+
+def replay(spec, data, modules):
     args = arguments(spec.law, data)
     code, outputs = spec.evaluate(args)
     expected = Counter() if code else Counter((c.name, c.index) for c in spec.cells)
-    for impl in (checked.baseline, checked.selected):
-        observed = run(impl.module, spec.law.name, list(args.values()))
+    for module in modules:
+        observed = run(module, spec.law.name, list(args.values()))
         stores = Counter((k, i) for action, k, i in observed['events'] if action == 'store')
         if (
             stores != expected

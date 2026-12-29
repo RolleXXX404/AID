@@ -1,0 +1,292 @@
+{
+  "comparison": {
+    "candidate_sha256": "b24e27fdebf9030ad94bbdcb319f33ea721a56de8ca698b0fbbf41d53b80db2f",
+    "identical_source": false,
+    "law_sha256": "82010649d3826e2f3c9e7765d6f2dd4943f7f2346d2b0bb40f8c1f0a7b44b48d",
+    "name": "transform",
+    "python": {
+      "bytes": 3817,
+      "claims": 4,
+      "labels": [
+        "unique exit and exact status",
+        "y[0] count and value",
+        "y[1] count and value",
+        "y[2] count and value"
+      ],
+      "logic": "QF_BV",
+      "sha256": "4a7fe41b36e68edd23811a3769fd29f94072ad1e1b00da68f44b4a74ce7ff41d",
+      "status": "unsat",
+      "timeout_ms": 5000
+    },
+    "rust": {
+      "bytes": 3205,
+      "claims": 1,
+      "labels": [
+        "same status and every successful output"
+      ],
+      "logic": "QF_BV",
+      "sha256": "3ece656fefef3d83ce2f90ff9e0b337bb7ca0ad8b3f5ae38e585e23289cebc59",
+      "status": "unsat",
+      "timeout_ms": 5000
+    },
+    "source_sha256": "c05091433bdf1f363fef17373d78840cefa8d0e14c27dfcf7c99ec93c964acbe",
+    "status": "equivalent"
+  },
+  "counterexamples": {
+    "python": {
+      "candidate": {
+        "outputs": {
+          "y": [
+            90281,
+            0,
+            0
+          ]
+        },
+        "result": 0,
+        "stores": 3
+      },
+      "differences": [
+        {
+          "axes": [
+            "Dst"
+          ],
+          "candidate": 90281,
+          "field": "y",
+          "indices": [
+            0
+          ],
+          "reference": 69671
+        }
+      ],
+      "input": {
+        "w": [
+          [
+            182,
+            0,
+            0
+          ],
+          [
+            234,
+            0,
+            0
+          ],
+          [
+            49,
+            0,
+            0
+          ]
+        ],
+        "x": [
+          103,
+          168,
+          237
+        ],
+        "y": [
+          0,
+          0,
+          0
+        ]
+      },
+      "reference": {
+        "outputs": {
+          "y": [
+            69671,
+            0,
+            0
+          ]
+        },
+        "result": 0,
+        "stores": 3
+      }
+    },
+    "rust": {
+      "candidate": {
+        "outputs": {
+          "y": [
+            56486,
+            89041,
+            93572
+          ]
+        },
+        "result": 0,
+        "stores": 3
+      },
+      "differences": [
+        {
+          "axes": [
+            "Dst"
+          ],
+          "candidate": 56486,
+          "field": "y",
+          "indices": [
+            0
+          ],
+          "reference": 61596
+        },
+        {
+          "axes": [
+            "Dst"
+          ],
+          "candidate": 89041,
+          "field": "y",
+          "indices": [
+            1
+          ],
+          "reference": 60904
+        },
+        {
+          "axes": [
+            "Dst"
+          ],
+          "candidate": 93572,
+          "field": "y",
+          "indices": [
+            2
+          ],
+          "reference": 58928
+        }
+      ],
+      "input": {
+        "w": [
+          [
+            81,
+            205,
+            182
+          ],
+          [
+            49,
+            54,
+            228
+          ],
+          [
+            218,
+            210,
+            92
+          ]
+        ],
+        "x": [
+          4,
+          156,
+          246
+        ],
+        "y": [
+          0,
+          0,
+          0
+        ]
+      },
+      "reference": {
+        "outputs": {
+          "y": [
+            61596,
+            60904,
+            58928
+          ]
+        },
+        "result": 0,
+        "stores": 3
+      }
+    }
+  },
+  "objects": {
+    "aarch64": [
+      "b2bed54862b945aa5f331c6c6766b0d1cede2212bb81c094f24b4a3700382ebe",
+      "1d36ad65647ed70803ac860bade32af89b52c8db04dd27f3a45ac1c623d40f13",
+      "1d36ad65647ed70803ac860bade32af89b52c8db04dd27f3a45ac1c623d40f13",
+      "1d36ad65647ed70803ac860bade32af89b52c8db04dd27f3a45ac1c623d40f13"
+    ],
+    "riscv64": [
+      "eda2e678d59456d92b61c97087866cb2fe37a0857053ad55629f00bb1aaaae1e",
+      "a32e1365f4d52128d2fef88658ad3cf97d167fd86718c1474ed0d8fa0f6e147e",
+      "a32e1365f4d52128d2fef88658ad3cf97d167fd86718c1474ed0d8fa0f6e147e",
+      "a32e1365f4d52128d2fef88658ad3cf97d167fd86718c1474ed0d8fa0f6e147e"
+    ],
+    "wasm32": [
+      "df1eef5aaf3a724466041e31162321e43da760e2fc3ec84ff5b9c5d268065e15",
+      "a76461b8688ba365aba1fd6dd8848b3c5f31f75e758ddc8160c0babb27c2bfca",
+      "91a34666b6f59e1d382620ccecf1756fddd3af7c8fb12cb9d33a770acd4ce3f3",
+      "91a34666b6f59e1d382620ccecf1756fddd3af7c8fb12cb9d33a770acd4ce3f3"
+    ],
+    "x86_64": [
+      "4b256f9fbc640a77d6548840dd4262f58864a4d9aaa0f13fe47a0d7c10cdd2d6",
+      "ada7a0e39d4883bd8306c46ffab6eef6d1380b7ae82f6a5f8ae061344d1e35d7",
+      "ada7a0e39d4883bd8306c46ffab6eef6d1380b7ae82f6a5f8ae061344d1e35d7",
+      "ada7a0e39d4883bd8306c46ffab6eef6d1380b7ae82f6a5f8ae061344d1e35d7"
+    ]
+  },
+  "python": {
+    "bytes": 3817,
+    "claims": 4,
+    "labels": [
+      "unique exit and exact status",
+      "y[0] count and value",
+      "y[1] count and value",
+      "y[2] count and value"
+    ],
+    "logic": "QF_BV",
+    "median_ns": 20053984.0,
+    "p95_ns": 56822135,
+    "samples_ns": [
+      19509896,
+      18989583,
+      21118073,
+      18495208,
+      18250886,
+      19238542,
+      19478281,
+      19680990,
+      19744062,
+      19658230,
+      19418333,
+      20363906,
+      21346979,
+      42737813,
+      71032708,
+      56822135,
+      42715052,
+      52612031,
+      41560989,
+      31325990
+    ],
+    "sha256": "4a7fe41b36e68edd23811a3769fd29f94072ad1e1b00da68f44b4a74ce7ff41d",
+    "status": "unsat",
+    "timeout_ms": 5000
+  },
+  "rust": {
+    "bytes": 3205,
+    "claims": 1,
+    "labels": [
+      "same status and every successful output"
+    ],
+    "logic": "QF_BV",
+    "median_ns": 22304010.5,
+    "p95_ns": 54496511,
+    "samples_ns": [
+      17126927,
+      19650416,
+      24300833,
+      23873698,
+      17904740,
+      18345312,
+      16226250,
+      19605156,
+      18090156,
+      17752552,
+      55447864,
+      54496511,
+      33598073,
+      41245156,
+      25433333,
+      34221979,
+      26461250,
+      25718594,
+      20734323,
+      19002917
+    ],
+    "sha256": "3ece656fefef3d83ce2f90ff9e0b337bb7ca0ad8b3f5ae38e585e23289cebc59",
+    "status": "unsat",
+    "timeout_ms": 5000
+  },
+  "warmup": 2,
+  "z3": "4.13.3.0"
+}

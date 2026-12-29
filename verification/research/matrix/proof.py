@@ -78,14 +78,15 @@ class Obligations:
         self.lines.append(f'(define-fun {name} () {sort} {text})')
         return name
 
-    def status(self):
-        width = self.spec.law.status
+    def status(self, law=None):
+        law = self.spec.law if law is None else law
+        width = law.status
         decisions = []
         success = []
-        for block in self.spec.law.guards:
+        for block in law.guards:
             checks = []
             for name, op, n in block.checks:
-                view = self.spec.law.views[name]
+                view = law.views[name]
                 pred = 'bvule' if op == '<=' else 'bvuge'
                 for j in range(view.size):
                     checks.append(f'({pred} {self.inputs[name, j]} {bv(n, view.width)})')

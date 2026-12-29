@@ -10,6 +10,7 @@ from aidllvm import TARGETS, SIMD_FEATURES
 from syntax import AidError
 
 from .agreement import Rejected, agree
+from .comparison import compare
 from .compiler import compile_matrix, publish
 from .execute import execute
 from .source import MAX_SOURCE
@@ -24,10 +25,24 @@ def unique(pairs):
     return result
 
 
+def read(path):
+    with path.open('rb') as f:
+        raw = f.read(MAX_SOURCE + 1)
+    if len(raw) > MAX_SOURCE:
+        raise Rejected('M09', 'matrix source exceeds 65536 bytes')
+    return raw.decode('utf-8')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action', choices=['law', 'check', 'run', 'prove', 'build'])
+    parser.add_argument('action', choices=['law', 'compare', 'check', 'run', 'prove', 'build'])
     parser.add_argument('source', type=Path)
+    parser.add_argument(
+        '--against', type=Path, help='require equivalent behavior to this second matrix law'
+    )
+    parser.add_argument(
+        '--encoder', choices=['python', 'rust'], help='select the comparison script with --format smt2'
+    )
     parser.add_argument('--target', choices=TARGETS, default='aarch64')
     parser.add_argument(
         '--schedule',
@@ -56,27 +71,53 @@ def main():
         parser.error('build requires -o NEW_DIRECTORY, other actions write to stdout')
     if args.require_simd and (args.action != 'build' or not args.simd):
         parser.error('--require-simd requires build --simd PROFILE')
-    if args.format and args.action != 'prove':
-        parser.error('--format applies to prove only')
+    if args.format and args.action not in ('compare', 'prove'):
+        parser.error('--format applies to compare or prove')
+    if args.action == 'compare' and not args.against:
+        parser.error('compare requires --against FILE')
+    if args.against and args.action == 'law':
+        parser.error('use compare to check a reference')
+    if args.encoder and (args.action != 'compare' or args.format != 'smt2'):
+        parser.error('--encoder requires compare --format smt2')
 
     def failure(code, message, **detail):
         if args.diagnostic_format == 'json':
             print(json.dumps(dict(code=code, message=message, **detail)), file=sys.stderr)
         else:
-            print(f'{args.source}: {message}', file=sys.stderr)
+            path = args.against if detail.get('side') == 'reference' else args.source
+            print(f'{path}: {message}', file=sys.stderr)
+            if code == 'M15':
+                diff = detail['witnesses']['python']['differences'][0]
+                loc = ','.join(
+                    f'{a}={n}' for a, n in zip(diff.get('axes', []), diff.get('indices', []), strict=True)
+                )
+                name = diff['field'] + (f'[{loc}]' if loc else '')
+                print(
+                    f'{name} candidate={diff["candidate"]} reference={diff["reference"]}', file=sys.stderr
+                )
+                print('Use --diagnostic-format json for both replayed inputs.', file=sys.stderr)
         return 2 if code in ('M13', 'E74') else 1
 
     try:
-        with args.source.open('rb') as f:
-            raw = f.read(MAX_SOURCE + 1)
-        if len(raw) > MAX_SOURCE:
-            raise Rejected('M09', 'matrix source exceeds 65536 bytes')
-        source = raw.decode('utf-8')
+        source = read(args.source)
+        reference = read(args.against) if args.against else None
+        if args.action == 'compare':
+            result = compare(source, reference)
+            if args.format == 'smt2':
+                print((result.rust if args.encoder == 'rust' else result.python).script, end='')
+            else:
+                print(json.dumps(result.summary(source), indent=2))
+            return 0
         if args.action == 'law':
             print(agree(source).canonical(), end='')
             return 0
         options = dict(
-            target=args.target, opt=args.opt, profile=args.simd, schedule=args.schedule, strict=args.strict
+            target=args.target,
+            opt=args.opt,
+            profile=args.simd,
+            schedule=args.schedule,
+            strict=args.strict,
+            against=reference,
         )
         if args.action == 'build':
             check = publish(source, args.out, require_simd=args.require_simd, **options)

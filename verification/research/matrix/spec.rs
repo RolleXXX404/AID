@@ -10,6 +10,10 @@ use crate::{
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write;
 
+#[path = "comparison.rs"]
+mod comparison;
+pub use comparison::{Comparison, compare};
+
 type Range = (u64, u64);
 type Scope<'a> = Vec<(&'a str, &'a str)>;
 
@@ -44,6 +48,19 @@ struct Reader<'a> {
     positions: BTreeMap<&'a str, usize>,
     output: String,
     tests: usize,
+    guards: Vec<Guard>,
+}
+
+struct Guard {
+    code: u64,
+    // Parameter, true for lower bounds, threshold.
+    checks: Vec<(usize, bool, u64)>,
+}
+
+struct Checked<'a> {
+    input: Reader<'a>,
+    status: u32,
+    equations: Vec<(usize, Term<'a>)>,
 }
 
 fn max_word(width: u32) -> u64 {
@@ -260,6 +277,7 @@ impl<'a> Reader<'a> {
 
     fn guard(&mut self, width: u32) -> Result<()> {
         let mut terms = String::new();
+        let mut checks = Vec::new();
         loop {
             let fun = self.take()?;
             let want = match fun.text {
@@ -288,6 +306,7 @@ impl<'a> Reader<'a> {
                 return Err(fun.error("M09", "too many expanded guard tests"));
             }
             write!(terms, " {} {want} {n}", v.name).unwrap();
+            checks.push((idx, want == ">=", n));
             if !self.consume("&&") {
                 break;
             }
@@ -301,6 +320,7 @@ impl<'a> Reader<'a> {
         }
         self.expect(";")?;
         writeln!(self.output, "guard {code}{terms}").unwrap();
+        self.guards.push(Guard { code, checks });
         Ok(())
     }
 
@@ -438,7 +458,7 @@ impl<'a> Reader<'a> {
         }
     }
 
-    fn parse(mut self) -> Result<String> {
+    fn parse(mut self) -> Result<Checked<'a>> {
         let width = self.header()?;
         self.expect("Math")?;
         self.expect("{")?;
@@ -492,8 +512,8 @@ impl<'a> Reader<'a> {
         }
 
         let mut work = 0;
-        for (i, term) in equations {
-            let out = &self.params[i];
+        for (i, term) in &equations {
+            let out = &self.params[*i];
             for index in 0..out.count {
                 let mut rest = index;
                 let mut slots = Vec::new();
@@ -503,7 +523,7 @@ impl<'a> Reader<'a> {
                 }
                 slots.reverse();
                 let mut row = String::new();
-                let bounds = self.expand(&term, &mut slots, out.width, &mut work, &mut row)?;
+                let bounds = self.expand(term, &mut slots, out.width, &mut work, &mut row)?;
                 writeln!(
                     self.output,
                     "cell {} {index} {} {}{row}",
@@ -513,7 +533,11 @@ impl<'a> Reader<'a> {
             }
         }
         writeln!(self.output, "work {work}").unwrap();
-        Ok(self.output)
+        Ok(Checked {
+            input: self,
+            status: width,
+            equations,
+        })
     }
 
     fn expand(
@@ -604,7 +628,7 @@ fn combine(t: Token<'_>, width: u32, (a, b): Range, (c, d): Range) -> Result<Ran
     Ok(bounds)
 }
 
-pub fn specification(source: &str) -> Result<String> {
+fn normalized(source: &str) -> Result<String> {
     if source.len() > 65536 {
         return Err(Token {
             line: 1,
@@ -613,8 +637,11 @@ pub fn specification(source: &str) -> Result<String> {
         }
         .error("M09", "matrix source exceeds 65536 bytes"));
     }
-    let text = source.replace("\r\n", "\n").replace('\r', "\n");
-    let mut lexer = Lexer::new(&text);
+    Ok(source.replace("\r\n", "\n").replace('\r', "\n"))
+}
+
+fn checked(text: &str) -> Result<Checked<'_>> {
+    let mut lexer = Lexer::new(text);
     let mut words = vec![];
     loop {
         let t = lexer.next_token()?;
@@ -631,8 +658,14 @@ pub fn specification(source: &str) -> Result<String> {
         axes: BTreeMap::new(),
         output: String::new(),
         tests: 0,
+        guards: Vec::new(),
     }
     .parse()
+}
+
+pub fn specification(source: &str) -> Result<String> {
+    let text = normalized(source)?;
+    Ok(checked(&text)?.input.output)
 }
 
 #[cfg(test)]

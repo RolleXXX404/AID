@@ -13,6 +13,7 @@ from syntax import AidError
 from verification.frontend import InconclusiveRustProof, checked_ir
 
 from .agreement import Rejected, agree
+from .comparison import Reference, _compare
 from .ir import Interpreter
 from .law import Specification
 from .proof import Proof
@@ -59,10 +60,11 @@ class Checked:
     rejected: dict | None
     requested: str
     decision: str
+    reference: Reference | None = None
 
     def summary(self):
         law = self.spec.law
-        return dict(
+        report = dict(
             format='aid.matrix.research',
             version=1,
             name=law.name,
@@ -90,6 +92,9 @@ class Checked:
             requested_schedule=self.requested,
             decision=self.decision,
         )
+        if self.reference:
+            report['reference'] = self.reference.summary(self.source)
+        return report
 
 
 def attempt(spec, target, schedule, opt, profile, *, first_group=0):
@@ -124,11 +129,15 @@ def attempt(spec, target, schedule, opt, profile, *, first_group=0):
     )
 
 
-def compile_matrix(source, *, target='aarch64', opt=2, profile=None, schedule='auto', strict=False):
+def compile_matrix(
+    source, *, target='aarch64', opt=2, profile=None, schedule='auto', strict=False, against=None
+):
     if schedule not in ('auto', 'serial', 'tile') or type(opt) is not int or opt not in range(4):
         raise ValueError('invalid matrix schedule or optimization level')
     profile = resolve_simd(target, profile)
     spec = agree(source)
+    # A fallback is never an alternative to proving the user's reference.
+    reference = _compare(source, spec, against) if against is not None else None
     base = attempt(spec, target, 'serial', 0, None)
     mode = schedule
     decision = 'explicit'
@@ -163,7 +172,7 @@ def compile_matrix(source, *, target='aarch64', opt=2, profile=None, schedule='a
                 detail=ex.detail,
                 status={'M11': 'unsupported', 'M12': 'different', 'M13': 'unknown'}[ex.code],
             )
-    return Checked(source, spec, target, base, selected, rejected, schedule, decision)
+    return Checked(source, spec, target, base, selected, rejected, schedule, decision, reference)
 
 
 def rust_binding(law, target, profile):
@@ -223,6 +232,11 @@ def _artifacts(checked, *, require_simd=False):
     files['source.matrix'] = checked.source.encode()
     files['law.txt'] = checked.spec.canonical().encode()
     files['contract.txt'] = ('\n'.join(checked.spec.conditions()) + '\n').encode()
+    if reference := checked.reference:
+        files['reference.matrix'] = reference.source.encode()
+        files['reference-law.txt'] = reference.spec.canonical().encode()
+        files['comparison-python.smt2'] = reference.python.script.encode('ascii')
+        files['comparison-rust.smt2'] = reference.rust.script.encode('ascii')
     files['baseline.aid'] = checked.baseline.source.encode()
     files['baseline-raw.ll'] = checked.baseline.raw.encode()
     files['baseline-target.ll'] = checked.baseline.target_ir.encode()
@@ -244,6 +258,8 @@ def _artifacts(checked, *, require_simd=False):
         'spec.rs',
         'cli.rs',
         'agreement.py',
+        'comparison.py',
+        'comparison.rs',
         'schedule.py',
         'proof.py',
         'ranges.py',
