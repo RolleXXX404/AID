@@ -28,6 +28,19 @@ def command(*args, expected=(0,)):
     return result.stdout
 
 
+def check_full(plan, data, outcome):
+    """Distinguish a missing proof budget from a changed decision."""
+    unresolved = [m for m in data['mutations'] if m['classification'] == 'UNKNOWN']
+    if data['status'] != 'complete' or data['truncated'] or unresolved:
+        reasons = sorted({m.get('reason') or 'unknown' for m in unresolved})
+        cause = ', '.join(reasons) or data.get('reason') or 'truncated scan'
+        raise ValueError(f'full scan incomplete: {len(unresolved)} unresolved mutations ({cause})')
+    require(len(data['mutations']) >= len(plan['mutations']), 'incomplete generator')
+    for item in plan['mutations']:
+        matches = [m for m in data['mutations'] if m['mutant_sha256'] == item['mutant_sha256']]
+        require(len(matches) == 1 and matches[0]['classification'] == outcome, 'plan result changed')
+
+
 def exercise(directory, rust, all_sites):
     flags = ['--rust'] if rust else []
     selected = json.loads(PLAN.read_text(encoding='ascii'))
@@ -83,14 +96,8 @@ def exercise(directory, rust, all_sites):
             full = directory / f'{stem}-full.json'
             command('verify', '--mutate', src, '--budget-ms', '900000', *flags, '-o', full, expected=(0, 2))
             data = json.loads(full.read_text(encoding='utf-8'))
-            require(len(data['mutations']) >= 7, 'incomplete generator')
-            for item in report['mutations']:
-                matches = [m for m in data['mutations'] if m['mutant_sha256'] == item['mutant_sha256']]
-                require(
-                    len(matches) == 1 and matches[0]['classification'] == outcome, 'plan result changed'
-                )
             print(f'{stem} full {data["status"]}: {data["counts"]}', flush=True)
-            require(data['status'] == 'complete', 'full scan has unresolved cases, inspect its report')
+            check_full(report, data, outcome)
     for tool, item in seen['FrameGate']['frontends'].items():
         other = seen['FrameGateHistory']['frontends'][tool]
         if tool == 'python':

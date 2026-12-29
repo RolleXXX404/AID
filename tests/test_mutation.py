@@ -16,6 +16,7 @@ from mutation_sites import Body, Candidate, Edit, OPERATORS
 from semantic_verify import analyze, jobs, replay
 from solver_bridge import SolverError
 from test_before import ORDER_AB, SNAPSHOT, FRAME, source, LAB
+from verification.frame_gate import check_full
 
 ROOT = Path(__file__).resolve().parents[1]
 PLAN = json.loads((LAB / 'framegate.json').read_text(encoding='ascii'))
@@ -30,6 +31,16 @@ uses[publish(a) on 0,read(b),consume(b) on 0] ordered[a,b]{
 
 
 class MutationTests(unittest.TestCase):
+    def test_incomplete_frame_scan_is_not_a_changed_plan_result(self):
+        complete = analyze(ALT, operators=['invert'])
+        self.assertEqual(complete['status'], 'complete')
+        check_full(complete, complete, 'different')
+        expired = analyze(ALT, operators=['invert'], budget_ms=0)
+        with self.assertRaisesRegex(ValueError, 'incomplete.*analysis time budget'):
+            check_full(complete, expired, 'different')
+        with self.assertRaisesRegex(ValueError, 'plan result changed'):
+            check_full(complete, complete, 'contract_rejected')
+
     def test_only_body_and_correlated_selections(self):
         ops = set()
         for src in (source('FrameGate'), FRAME, ORDER_AB, SAME):
