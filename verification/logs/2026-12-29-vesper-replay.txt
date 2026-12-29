@@ -1,0 +1,117 @@
+AID 6d6af054539a6b0d3cc8c25d36b45168fbb75885 on Linux AArch64
+Local copy of Vesper, SHA256SUMS digest d04e49231d1b6315bec0a64a3d06b981fd098afa6f013f43eb869a8162f4aa72
+Rebuild, ABI and independent SMT-LIB replays
+SMT terrain clip_y 4 conditions, bytes python/rust 2822 2786
+SMT terrain rgba 4 conditions, bytes python/rust 2176 2249
+SMT terrain convert16 3 conditions, bytes python/rust 14289 15417
+SMT terrain map_cell 3 conditions, bytes python/rust 1687 1718
+x86_64 terrain bytes 5952 match True
+x86_64 sky bytes 4680 match True
+SMT control encode_lens 4 conditions, bytes python/rust 4365 4415
+SMT control issue 2 conditions, bytes python/rust 1131 1151
+SMT control busy 1 conditions, bytes python/rust 710 635
+SMT control begin_frame 6 conditions, bytes python/rust 4559 4560
+SMT control seal 8 conditions, bytes python/rust 6569 6375
+x86_64 control bytes 744 match True
+SMT pilot advance 8 conditions, bytes python/rust 9311 7009
+SMT pilot clearance 2 conditions, bytes python/rust 3301 2662
+x86_64 pilot bytes 720 match True
+SMT queue writable 5 conditions, bytes python/rust 4118 4990
+SMT queue send_frame 3 conditions, bytes python/rust 2853 3159
+SMT queue dispatch 22 conditions, bytes python/rust 23487 24626
+SMT queue retire 7 conditions, bytes python/rust 10978 10446
+x86_64 queue bytes 1176 match True
+x86_64 5 units 82 conditions
+aarch64 terrain bytes 4568 match True
+aarch64 sky bytes 3800 match True
+aarch64 control bytes 792 match True
+aarch64 pilot bytes 768 match True
+aarch64 queue bytes 1192 match True
+aarch64 5 units 82 conditions
+riscv64 terrain bytes 6064 match True
+riscv64 sky bytes 4992 match True
+riscv64 control bytes 952 match True
+riscv64 pilot bytes 1024 match True
+riscv64 queue bytes 1408 match True
+riscv64 5 units 82 conditions
+wasm32 terrain bytes 5010 match True
+wasm32 sky bytes 3810 match True
+wasm32 control bytes 314 match True
+wasm32 pilot bytes 313 match True
+wasm32 4 units 45 conditions
+PASS debug: 20 cases, 19 identical IR, 1 identical codes and positions (1 error codes)
+PASS release: 20 cases, 19 identical IR, 1 identical codes and positions (1 error codes)
+Mismatched artifacts: []
+
+$ python3 -B verification/vesper.py ../Vesper --rust --reports
+PASS debug: 12 cases, 7 identical IR, 5 identical codes and positions (1 error codes)
+PASS release: 12 cases, 7 identical IR, 5 identical codes and positions (1 error codes)
+PASS dispatch: 6 orders allowed, 5 differ, only RPO passes the two explicit priorities
+PASS 12 identical IR, assembly and object pairs
+PASS debug: 4 cases, 2 identical IR, 2 identical codes and positions (1 error codes)
+PASS release: 4 cases, 2 identical IR, 2 identical codes and positions (1 error codes)
+PASS scanline: one or four claims, both mask mutations rejected and replayed
+PASS 16 identical IR, assembly and object pairs
+PASS 16 identical IR, assembly and object pairs
+PASS debug: 8 cases, 3 identical IR, 5 identical codes and positions (1 error codes)
+PASS release: 8 cases, 3 identical IR, 5 identical codes and positions (1 error codes)
+PASS debug: 8 cases, 4 identical IR, 4 identical codes and positions (1 error codes)
+PASS release: 8 cases, 4 identical IR, 4 identical codes and positions (1 error codes)
+PASS debug: 8 cases, 4 identical IR, 4 identical codes and positions (1 error codes)
+PASS release: 8 cases, 4 identical IR, 4 identical codes and positions (1 error codes)
+PASS debug: 8 cases, 4 identical IR, 4 identical codes and positions (1 error codes)
+PASS release: 8 cases, 4 identical IR, 4 identical codes and positions (1 error codes)
+PASS debug: 8 cases, 4 identical IR, 4 identical codes and positions (1 error codes)
+PASS release: 8 cases, 4 identical IR, 4 identical codes and positions (1 error codes)
+PASS debug: 8 cases, 4 identical IR, 4 identical codes and positions (1 error codes)
+PASS release: 8 cases, 4 identical IR, 4 identical codes and positions (1 error codes)
+PASS debug: 8 cases, 4 identical IR, 4 identical codes and positions (1 error codes)
+PASS release: 8 cases, 4 identical IR, 4 identical codes and positions (1 error codes)
+PASS debug: 8 cases, 4 identical IR, 4 identical codes and positions (1 error codes)
+PASS release: 8 cases, 4 identical IR, 4 identical codes and positions (1 error codes)
+PASS debug: 8 cases, 4 identical IR, 4 identical codes and positions (1 error codes)
+PASS release: 8 cases, 4 identical IR, 4 identical codes and positions (1 error codes)
+PASS debug: 8 cases, 4 identical IR, 4 identical codes and positions (1 error codes)
+PASS release: 8 cases, 4 identical IR, 4 identical codes and positions (1 error codes)
+PASS debug: 8 cases, 4 identical IR, 4 identical codes and positions (1 error codes)
+PASS release: 8 cases, 4 identical IR, 4 identical codes and positions (1 error codes)
+PASS debug: 8 cases, 4 identical IR, 4 identical codes and positions (1 error codes)
+PASS release: 8 cases, 4 identical IR, 4 identical codes and positions (1 error codes)
+PASS debug: 8 cases, 4 identical IR, 4 identical codes and positions (1 error codes)
+PASS release: 8 cases, 4 identical IR, 4 identical codes and positions (1 error codes)
+PASS debug: 8 cases, 4 identical IR, 4 identical codes and positions (1 error codes)
+PASS release: 8 cases, 4 identical IR, 4 identical codes and positions (1 error codes)
+PASS debug: 8 cases, 4 identical IR, 4 identical codes and positions (1 error codes)
+PASS release: 8 cases, 4 identical IR, 4 identical codes and positions (1 error codes)
+PASS debug: 8 cases, 3 identical IR, 5 identical codes and positions (1 error codes)
+PASS release: 8 cases, 3 identical IR, 5 identical codes and positions (1 error codes)
+PASS convert16: 2/64 versus 64/64 rejected, every accepted difference replayed
+PASS release: 20 cases, 8 identical IR, 12 identical codes and positions (3 error codes)
+PASS release: 20 cases, 3 identical IR, 17 identical codes and positions (3 error codes)
+PASS release: 20 cases, 7 identical IR, 13 identical codes and positions (3 error codes)
+PASS release: 20 cases, 2 identical IR, 18 identical codes and positions (3 error codes)
+PASS release: 20 cases, 7 identical IR, 13 identical codes and positions (4 error codes)
+PASS release: 20 cases, 5 identical IR, 15 identical codes and positions (3 error codes)
+PASS release: 20 cases, 4 identical IR, 16 identical codes and positions (4 error codes)
+PASS release: 20 cases, 8 identical IR, 12 identical codes and positions (3 error codes)
+PASS release: 20 cases, 1 identical IR, 19 identical codes and positions (3 error codes)
+PASS release: 20 cases, 9 identical IR, 11 identical codes and positions (2 error codes)
+PASS release: 20 cases, 0 identical IR, 20 identical codes and positions (2 error codes)
+PASS release: 20 cases, 8 identical IR, 12 identical codes and positions (3 error codes)
+PASS release: 20 cases, 2 identical IR, 18 identical codes and positions (3 error codes)
+PASS release: 20 cases, 9 identical IR, 11 identical codes and positions (2 error codes)
+PASS release: 20 cases, 8 identical IR, 12 identical codes and positions (2 error codes)
+PASS release: 20 cases, 5 identical IR, 15 identical codes and positions (3 error codes)
+PASS release: 20 cases, 9 identical IR, 11 identical codes and positions (2 error codes)
+PASS release: 20 cases, 10 identical IR, 10 identical codes and positions (1 error codes)
+PASS release: 20 cases, 6 identical IR, 14 identical codes and positions (2 error codes)
+PASS release: 20 cases, 5 identical IR, 15 identical codes and positions (2 error codes)
+PASS 200 paired edits: {'different': 116, 'changed_returns': 42, 'refusal_to_ready': 10, 'contract_rejected': 116, 'static_rejected': 168}
+
+$ python3 -B aidc.py replay ../Vesper/reports/weak.json --case M0080 --rust
+PASS weak different ['python', 'rust']
+Submit.Revoked -> Submit.Ready acquire order ['epoch', 'grant', 'grant', 'epoch']
+$ python3 -B aidc.py replay ../Vesper/reports/dispatch.json --case M0080 --rust
+PASS dispatch contract_rejected ['python', 'rust']
+E72 13 false
+exit 0

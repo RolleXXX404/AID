@@ -1,0 +1,57 @@
+AID 71b57f49cb09619b64467a79cdc89f7b98f6ad12 on Linux aarch64
+Python 3.13.5
+cc (Debian 14.2.0-19) 14.2.0
+v22.24.0
+$ python3 -B tools/build.py x86_64 aarch64 riscv64 wasm32
+x86_64 terrain 5952 bytes, 14 conditions
+x86_64 sky 4680 bytes, 0 conditions
+x86_64 control 744 bytes, 21 conditions
+x86_64 pilot 720 bytes, 10 conditions
+x86_64 queue 1176 bytes, 37 conditions
+aarch64 terrain 4568 bytes, 14 conditions
+aarch64 sky 3800 bytes, 0 conditions
+aarch64 control 792 bytes, 21 conditions
+aarch64 pilot 768 bytes, 10 conditions
+aarch64 queue 1192 bytes, 37 conditions
+riscv64 terrain 6064 bytes, 14 conditions
+riscv64 sky 4992 bytes, 0 conditions
+riscv64 control 952 bytes, 21 conditions
+riscv64 pilot 1024 bytes, 10 conditions
+riscv64 queue 1408 bytes, 37 conditions
+wasm32 terrain 5010 bytes, 14 conditions
+wasm32 sky 3810 bytes, 0 conditions
+wasm32 control 314 bytes, 21 conditions
+wasm32 pilot 313 bytes, 10 conditions
+PASS all 83 artifacts match external snapshot
+$ cc -std=c11 -O2 -Wall -Wextra -Werror -pthread -Iartifacts/aarch64 native/*.c artifacts/aarch64/*.o -lm -o out/vesper
+$ out/vesper 1000000
+PASS commands=1000000 rings=3 threads=3 rendered=3 old_grant=56795 old_epoch=34482 stale_retire=32258 start=4294967280 end=999984
+$ node tools/compare.js
+PASS native == wasm 1 921600 bytes bcb6fd8b16efddf0908786a4e8972eeb5543cc703f67cbd7060e2417c2f5caa7
+PASS native == wasm 2 921600 bytes 255cbac82f9254705f813f5f1fdd22a829c5302d72f07631f49bb7f98c5afc50
+PASS native == wasm 3 921600 bytes 7363a6205515b6389a85e9cc90f771a96a07b5cc50abe6f8751bc67824f96cc4
+PASS wasm 100000 projection, map, flight and ticket sequences
+$ python3 -B tools/invariants.py
+PASS histories 11664 {1: 8748, 2: 576, 0: 520, 5: 260, 4: 390, 3: 1170}
+missing log field E32 uninitialized fields ['id']
+release in wrong order E61 expected finish order ['job', 'log', 'src'], got ['log', 'job', 'src']
+unchecked plane E24 index not proven within 0..3, got 0..4294967295
+ignore changed epoch E72 postcondition 16 is false for a reachable input
+accept stale grant E72 postcondition 12 is false for a reachable input
+change plane mapping E72 postcondition 20 is false for a reachable input
+one byte short E72 postcondition 17 is false for a reachable input
+use after move E94 src has been moved, dropped or its borrow has ended
+erase address domain E55 expected Surface, got u64
+publish wrong lens E72 postcondition 16 is false for a reachable input
+consume without checking end E38 receipt fields not read on every live path ['end']
+replace first epoch read with grant E72 postcondition 3 is false for a reachable input
+unchecked ticket arithmetic E16 possible overflow in +, computed 1..4294967296 outside u32 (0..4294967295). Use a guard, checked operation or +%
+allow ABA at rollover E76 issue requirement 1 is false on a reachable call
+borrow conflict E95 read conflicts with edit current on s
+missing drop E96 live owned object owner on exit
+truncate bearing E46 Lens.bearing requires 0..2047, got 0..4294967295
+ignore one probe E72 postcondition 1 is false for a reachable input
+pixel overrun E24 store outside object
+corrupt blue channel E72 postcondition 4 is false for a reachable input
+PASS contract removal: identical queue IR + ELF on x86_64 aarch64 riscv64
+exit 0
