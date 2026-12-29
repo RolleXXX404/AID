@@ -17,7 +17,8 @@ EXPECTED = {
     'fresh': None,
     'drained': None,
     'slot-tag': 'stale_ack',
-    'shared-notify': 'stale_signal',
+    'shared-notify': None,
+    'unsafe-shared': 'stale_signal',
     'duplicate': 'double_completion',
     'abandon': 'lost_ownership',
     'no-recheck': 'orphan_waiter',
@@ -70,6 +71,11 @@ class State:
     cq: tuple[Completion, ...] = ()
     owned: int = 0
     ack: int = 0
+    # One-shot profile only. A peer can relinquish its permit without
+    # replying to a cancelled request. An object dies at the last reference.
+    skipped: int = 0
+    released: int = 0
+    discarded: int = 0
 
     def issued(self):
         return (1 << self.posted) - 1
@@ -78,9 +84,24 @@ class State:
         # No LINK, held entries or multishot. A taken operation holds one reservation up to add.
         return len(self.cq) + self.pending.bit_count() + int(self.phase == 'taken')
 
+    def references(self):
+        # A receiver lives through the checked ACK. A sender lives through
+        # SIGNAL (including a retry after Gone) or an explicit close.
+        tx = self.issued() & ~(self.sent | self.skipped)
+        if self.peer:
+            tx |= self.peer.sources
+        held = self.pending
+        if self.phase != 'idle':
+            held |= bit(self.taken)
+        for req in (*self.queue, *self.withdraw):
+            held |= bit(req)
+        if self.poll:
+            held |= self.poll.sources
+        return self.owned, tx, held
+
     def complete(self):
         return (
-            self.ack == self.sent == ALL
+            self.ack == (self.sent | self.skipped) == ALL
             and self.phase == 'idle'
             and not self.withdraw
             and not self.peer
@@ -140,8 +161,16 @@ def violation(s: State):
         )
         if origins != 1:
             return 'lost_origin'
+    if s.skipped & (s.sent | ~(s.ack & s.cancelled)):
+        return 'invalid_sender_close'
+    if s.released & ~s.issued() or any(s.released & ref for ref in s.references()):
+        return 'release_while_live'
+    if s.discarded & ~(s.released & s.cancelled):
+        return 'wrong_signal_discard'
+    if s.bits & s.released:
+        return 'bits_after_release'
     seen = 0
-    for part in (s.bits, s.used, s.drained, *(d.sources for d in (s.poll, s.peer) if d)):
+    for part in (s.bits, s.used, s.drained, s.discarded, *(d.sources for d in (s.poll, s.peer) if d)):
         if seen & part:
             return 'double_signal'
         seen |= part
@@ -156,13 +185,17 @@ class Protocol:
             raise ValueError(f'unknown scenario {scenario}')
         self.client = client
         self.scenario = scenario
-        self.shared = scenario in ('shared-notify', 'drained')
+        self.shared = scenario in ('unsafe-shared', 'drained')
+        self.isolated = scenario == 'shared-notify'
 
     def tag(self, req):
         generation = 0 if self.scenario == 'slot-tag' else 1 + (req - 1) // SQ_SIZE
         return generation << 32 | slot(req)
 
     def handle(self, req):
+        # Object identity, not the numeric CSpace slot. In the protected
+        # profile receiver and signal-only capabilities refer to this object
+        # through two different handles in the actual adapter.
         return 1 + slot(req) if self.shared else req
 
     def group(self, req):
@@ -172,7 +205,7 @@ class Protocol:
         if s.posted == len(REQUESTS) or s.posted - s.taken == SQ_SIZE:
             return
         req = s.posted + 1
-        if self.shared and req == 3:
+        if (self.shared or self.isolated) and req == 3:
             # Even the unsafe reuse example has already consumed the first completion.
             if not s.ack & bit(1):
                 return
@@ -280,6 +313,10 @@ class Protocol:
             coverage.append('old_completion_retained')
         if matched == 3 and s.cancelled & bit(1) and not fault:
             coverage.append('reused_after_cancel')
+            if self.isolated and s.skipped & bit(1):
+                coverage.append('no_old_reply')
+            if self.isolated and s.bits & bit(1):
+                coverage.append('new_reply_with_old_bit')
         if any(req < matched for req in members(s.owned)):
             coverage.append('out_of_order')
         return Step(
@@ -348,12 +385,27 @@ class Protocol:
         if s.peer:
             yield self.deliver(s, 'peer', s.peer)
         elif self.scenario != 'cycle' or s.ack:
-            for req in members(s.issued() & ~s.sent):
+            if self.isolated:
+                for req in members(s.ack & s.cancelled & ~(s.sent | s.skipped)):
+                    yield Step(
+                        'peer', 'close_sender', {'req': req}, replace(s, skipped=s.skipped | bit(req))
+                    )
+            for req in members(s.issued() & ~(s.sent | s.skipped)):
+                # The destination is captured at publication. The old
+                # producer never looks up a replacement through the SQ row.
+                after = self.signal(replace(s, sent=s.sent | bit(req)), 'peer', bit(req))
+                labels = ()
+                if self.isolated and req == 1 and s.ack & s.cancelled & bit(1):
+                    if s.posted < 3:
+                        labels = ('late_before_rearm',)
+                    elif 3 in s.queue and not s.sent & bit(3):
+                        labels = ('late_after_rearm',)
                 yield Step(
                     'peer',
                     'SIGNAL',
                     {'for': req, 'handle': self.handle(req), 'mask': 1},
-                    self.signal(replace(s, sent=s.sent | bit(req)), 'peer', bit(req)),
+                    after,
+                    labels,
                 )
 
     def deliver(self, s, actor, d):
@@ -384,3 +436,38 @@ class Protocol:
         yield from self.client_steps(s)
         yield from self.poll_steps(s)
         yield from self.peer_steps(s)
+        if self.isolated:
+            rx, tx, held = s.references()
+            for req in members(s.issued() & ~s.released):
+                group = self.group(req)
+                if group & (rx | tx | held):
+                    continue
+                # The kernel can reclaim an object only after its last
+                # reference disappears. This is not a consumer-side WAIT.
+                unused = s.bits & group
+                yield Step(
+                    'kernel',
+                    'release_object',
+                    {'req': req, 'bits': int(bool(unused))},
+                    replace(
+                        s,
+                        released=s.released | bit(req),
+                        bits=s.bits & ~unused,
+                        discarded=s.discarded | unused,
+                    ),
+                    ('discarded_old_bit',) if unused else (),
+                )
+
+    def complete(self, s):
+        return s.complete() and (not self.isolated or (s.released == ALL and s.bits == 0))
+
+    def check_state(self, s):
+        # Use the ghost source only in the monitor. Detect contamination
+        # at wakeup or CQ publication even if nobody consumes that row.
+        if self.isolated:
+            for delivery in (s.poll, s.peer):
+                if delivery and delivery.req and delivery.sources != bit(delivery.req):
+                    return 'stale_wakeup'
+            if any(row.status == 0 and row.sources != bit(row.req) for row in s.cq):
+                return 'stale_signal'
+        return violation(s)

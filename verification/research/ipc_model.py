@@ -26,7 +26,7 @@ from verification.research.protocol_abi import (
     core_manifest,
     words,
 )
-from verification.research.protocol_steps import EXPECTED, REQUESTS, Protocol, State, members, violation
+from verification.research.protocol_steps import EXPECTED, REQUESTS, Protocol, State, members
 
 MAX_DEPTH = 64
 MAX_STATES = 100_000
@@ -48,21 +48,50 @@ COMMON = {
 REQUIRED = {
     'fresh': COMMON | {'old_completion_retained'},
     'drained': COMMON | {'drain_after_cancel'},
+    'shared-notify': COMMON
+    | {
+        'late_before_rearm',
+        'late_after_rearm',
+        'discarded_old_bit',
+        'no_old_reply',
+        'new_reply_with_old_bit',
+    },
 }
-ASSUMPTIONS = [
+LEGACY_ASSUMPTIONS = [
     'Two application participants and an internal single SQ poller. Atomic lock sections and coherent cursors.',
     'Three one-shot WAITs. At most one direct CANCEL for the first tag. One direct signal of bit 1 per published request.',
     'A peer can learn each request at SQ publication through an external channel. No other writers, signals or consumers.',
     'Stable valid handles, sufficient resources, no close, faults, timer, LINK, MULTISHOT, generation or counter wrap.',
     'The drained policy requires explicit peer quiescence. No fairness, elapsed time or hardware memory ordering theorem.',
 ]
+ASSUMPTIONS = [
+    LEGACY_ASSUMPTIONS[0],
+    'Three one-shot WAITs. At most one direct CANCEL for the first tag. One SIGNAL per request, or the peer can close a cancelled one-shot sender without sending.',
+    LEGACY_ASSUMPTIONS[2],
+    'Stable valid capabilities, sufficient resources, no faults, timer, LINK, MULTISHOT, generation or counter wrap.',
+    'In shared-notify each cancellable WAIT owns an independent kernel object. The receiver closes after ACK. The sender retains a separate SIGNAL capability through send or close.',
+    'Object identities are logical generations. The kernel may recycle storage after the last reference is gone and the notification word is reset.',
+    LEGACY_ASSUMPTIONS[4],
+]
+# The report published before the repair records the unprotected policy under
+# the old name. Recompute its original graph, including the stale ACK, on replay.
+LEGACY_HASHES = {
+    'ipc_model.py': '54b9b17bf7743ebb6c4792f73ea961cc5bbcda6ae8043fd6d108f9aa444ae136',
+    'protocol_steps.py': '6cfff71033de16d5f81ebe45ecbc8d12e1ce203a87ebff73118fb19582f39c11',
+    'protocol_abi.py': 'b5d095e4a94d29b04dc107261e4a24eb3785335748699fde6cf43da47dd9cc1a',
+}
+LEGACY_EXPECTED = {
+    key: 'stale_signal' if key == 'shared-notify' else val
+    for key, val in EXPECTED.items()
+    if key != 'unsafe-shared'
+}
 
 
 def snapshot(s, protocol):
     def flow(d):
         return {'req': d.req, 'sources': members(d.sources)} if d else None
 
-    return {
+    state = {
         'sq': {'head': s.taken, 'tail': s.posted, 'unread': list(range(s.taken + 1, s.posted + 1))},
         'cq': {
             'head': s.ack.bit_count(),
@@ -88,6 +117,17 @@ def snapshot(s, protocol):
         'delivered_sources': members(s.used),
         'drained_sources': members(s.drained),
     }
+    if protocol.isolated:
+        rx, tx, held = s.references()
+        state['objects'] = {
+            'receivers': members(rx),
+            'senders': members(tx),
+            'held_by_kernel': members(held),
+            'closed_without_signal': members(s.skipped),
+            'reclaimed': members(s.released),
+            'discarded_sources': members(s.discarded),
+        }
+    return state
 
 
 def explore(protocol, depth, limit):
@@ -136,7 +176,7 @@ def explore(protocol, depth, limit):
         visited += 1
         moves = tuple(protocol.steps(current))
         if not moves:
-            if current.complete():
+            if protocol.complete(current):
                 terminal += 1
                 if 'completed' not in coverage:
                     coverage['completed'] = path(current)
@@ -170,7 +210,7 @@ def explore(protocol, depth, limit):
             for label in step.coverage:
                 if label not in coverage:
                     coverage[label] = path(current, step)
-            error = step.fault or violation(after)
+            error = step.fault or protocol.check_state(after)
             if error:
                 failure = {'kind': error, 'trace': path(current, step)}
                 parents.setdefault(after, (current, step))
@@ -242,24 +282,37 @@ def source_map(artifacts, core):
     return refs
 
 
-def experiment(client, core, scenario, depth, limit, rust):
+def experiment(client, core, scenario, depth, limit, rust, *, legacy=False):
     require(type(depth) is int and 0 <= depth <= MAX_DEPTH, 'invalid depth')
     require(type(limit) is int and 1 <= limit <= MAX_STATES, 'invalid state limit')
-    require(scenario in PROFILES, 'invalid experiment name')
-    cases = tuple(EXPECTED) if scenario == 'suite' else (scenario,)
+    profiles = LEGACY_EXPECTED if legacy else EXPECTED
+    require(scenario == 'suite' or scenario in profiles, 'invalid experiment name')
+    cases = tuple(profiles) if scenario == 'suite' else (scenario,)
+    locations = source_map(client.artifacts, core) if core else {}
+    hashes = {
+        name: sha256(Path(__file__).with_name(name).read_bytes()).hexdigest()
+        for name in ('ipc_model.py', 'protocol_steps.py', 'protocol_abi.py')
+    }
+    if not legacy:
+        for name in ('one_shot.rs', 'live.rs'):
+            path = ROOT / 'verification/core' / name
+            hashes[name] = sha256(path.read_bytes()).hexdigest()
+        if core:
+            locations.update(close_sender=f'aid-core/{ABI}:45', release_object=f'aid-core/{NOTIFY}:216')
+    runs = []
+    for case in cases:
+        policy = 'unsafe-shared' if legacy and case == 'shared-notify' else case
+        runs.append(dict(explore(Protocol(client, policy), depth, limit), scenario=case))
     return {
         'format': 'aid.ipc.notification',
-        'version': 1,
+        'version': 1 if legacy else 2,
         'core': core,
         'aid': client.artifacts,
         'llvm': version(),
-        'locations': source_map(client.artifacts, core) if core else {},
+        'locations': locations,
         'frontends': ['python', 'rust'] if rust else ['python'],
-        'model_sha256': {
-            name: sha256(Path(__file__).with_name(name).read_bytes()).hexdigest()
-            for name in ('ipc_model.py', 'protocol_steps.py', 'protocol_abi.py')
-        },
-        'assumptions': ASSUMPTIONS,
+        'model_sha256': LEGACY_HASHES if legacy else hashes,
+        'assumptions': LEGACY_ASSUMPTIONS if legacy else ASSUMPTIONS,
         'bounds': {
             'scenario': scenario,
             'depth': depth,
@@ -269,7 +322,7 @@ def experiment(client, core, scenario, depth, limit, rust):
             'participants': 2,
             'requests': len(REQUESTS),
         },
-        'runs': [explore(Protocol(client, case), depth, limit) for case in cases],
+        'runs': runs,
     }
 
 
@@ -279,8 +332,11 @@ def verdict(report):
         return 2
     if report['bounds']['scenario'] != 'suite':
         return int(report['runs'][0]['status'] == 'VIOLATION')
+    profiles = LEGACY_EXPECTED if report.get('version') == 1 else EXPECTED
+    if [r['scenario'] for r in report['runs']] != list(profiles):
+        return 1
     for run in report['runs']:
-        reason = EXPECTED[run['scenario']]
+        reason = profiles[run['scenario']]
         if reason is None:
             if (
                 run['status'] != 'BOUNDED'
@@ -300,12 +356,19 @@ def canonical(obj):
 def replay(report, core, require_rust):
     """Reconstruct even the search statistics. Do not execute data or source paths from a report."""
     require(
-        report['format'] == 'aid.ipc.notification' and report['version'] == 1, 'unknown protocol report'
+        report['format'] == 'aid.ipc.notification' and report['version'] in (1, 2),
+        'unknown protocol report',
     )
     bounds = report['bounds']
     rust = 'rust' in report['frontends']
     actual = experiment(
-        Client(rust or require_rust), core, bounds['scenario'], bounds['depth'], bounds['limit'], rust
+        Client(rust or require_rust),
+        core,
+        bounds['scenario'],
+        bounds['depth'],
+        bounds['limit'],
+        rust,
+        legacy=report['version'] == 1,
     )
     require(canonical(report) == canonical(actual), 'protocol report does not match local replay')
     return actual
@@ -320,6 +383,12 @@ def show_trace(report, name):
         trace = run['witnesses'][key]
     elif run['failure']:
         trace = run['failure']['trace']
+    elif (
+        profile == 'shared-notify'
+        and report['version'] == 2
+        and 'new_reply_with_old_bit' in run['witnesses']
+    ):
+        trace = run['witnesses']['new_reply_with_old_bit']
     else:
         trace = run['witnesses']['completed']
     for i, step in enumerate(trace, 1):
@@ -349,6 +418,8 @@ def main():
         core = core_manifest(args.repository)
         if args.replay:
             report = replay(json.loads(args.replay.read_text(encoding='utf-8')), core, args.rust)
+            if report['version'] == 1:
+                print('Historical v1 report: shared-notify is the unsafe-shared control')
             print('Replayed all states, transitions, bounds and witnesses')
         else:
             report = experiment(
