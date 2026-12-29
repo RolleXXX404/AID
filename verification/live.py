@@ -200,6 +200,7 @@ def install(init: Path, live: LiveObjects):
     src = init / 'src/aid_live'
     src.mkdir()
     shutil.copyfile(HERE / 'core/live.rs', init / 'src/aid_live.rs')
+    shutil.copyfile(HERE / 'core/one_shot.rs', init / 'src/one_shot.rs')
     for name, data in live.objects.items():
         (init / f'{name}.o').write_bytes(data)
         (src / f'{name}.rs').write_text(live.bindings[name], encoding='utf-8')

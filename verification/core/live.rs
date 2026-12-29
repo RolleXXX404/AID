@@ -4,6 +4,10 @@ use aid_abi::{ANY_CORE, Error, ring, sys, vm};
 use aid_sys::{call1, decimal, new_handle, ok, syscall, write_parts};
 use core::sync::atomic::{AtomicU32, Ordering, fence};
 
+#[path = "one_shot.rs"]
+mod one_shot;
+use one_shot::{Prepared, Signal};
+
 mod aid {
     include!("aid_live/notify.rs");
     include!("aid_live/completion.rs");
@@ -291,7 +295,41 @@ impl Client {
 }
 
 impl Client {
-    fn direct(&mut self, notify: u64, clock: u64) -> Check {
+    const CANCELLED: u64 = Error::Cancelled.status() as u32 as u64;
+
+    fn new_notification() -> Check<u64> {
+        let id = new_handle(call1(sys::NOTIFY_CREATE, 0));
+        ensure(
+            id != 0 && id <= u64::from(u32::MAX),
+            "one-shot NOTIFY_CREATE",
+        )?;
+        Ok(id)
+    }
+
+    fn signal_only(receiver: u64) -> Check<u64> {
+        let id = new_handle(super::dup(receiver, aid_abi::rights::SIGNAL));
+        ensure(id != 0 && id <= u64::from(u32::MAX), "one-shot HANDLE_DUP")?;
+        Ok(id)
+    }
+
+    fn close_notification(id: u64) -> Check {
+        ensure(ok(super::close(id)), "one-shot HANDLE_CLOSE")
+    }
+
+    fn send_signal(handle: u64, mask: u64) -> Check {
+        ensure(
+            mask != 0 && ok(syscall(sys::NOTIFY_SIGNAL, [handle, mask, 0, 0])),
+            "one-shot NOTIFY_SIGNAL",
+        )
+    }
+
+    fn cancel_wait(&self, tag: u64) -> Check<u64> {
+        let [status, count, _, _] = syscall(sys::RING_CANCEL, [self.handle, tag, 0, 0]);
+        ensure(status == 0, "RING_CANCEL status")?;
+        Ok(count)
+    }
+
+    fn direct(&mut self, notify: u64, clock: u64) -> Check<Signal> {
         ensure(self.load(ring::ENTRIES) == self.n, "RING_CREATE entries")?;
         self.empty()?;
         ensure(self.offer(1 << 32, 1, 0)? == 1, "wide handle")?;
@@ -359,18 +397,19 @@ impl Client {
         self.enter(0, 1, 0, 1)?;
         self.expect(0, 0x104)?;
 
-        // Kernel cancellation of an accepted request has a final CQE.
+        // Never arm a cancellable wait on the notification used by later
+        // operations. The old producer can still signal after cancellation.
         let waiting = tag(self.tail);
-        self.post(notify, 0, 1)?;
+        let (mut pending, late) = Prepared::allocate()?.submit(self, waiting)?;
         self.enter(1, 0, 1, 0)?;
-        let [status, count, _, _] = syscall(sys::RING_CANCEL, [self.handle, waiting, 0, 0]);
-        ensure(status == 0 && count == 1, "RING_CANCEL")?;
-        self.expect(Error::Cancelled.status(), 0)?;
+        ensure(pending.cancel(self)? == 1, "RING_CANCEL")?;
+        pending.acknowledge(self, 0)?;
         ensure(
-            syscall(sys::RING_CANCEL, [self.handle, waiting, 0, 0]) == [0; 4],
+            syscall(sys::RING_CANCEL, [self.handle, pending.tag(), 0, 0]) == [0; 4],
             "cancel twice",
         )?;
-        self.empty()
+        self.empty()?;
+        Ok(late)
     }
 
     fn set_poll(&mut self, ctl: u64, cpu: u64) -> Check {
@@ -383,11 +422,15 @@ impl Client {
         Ok(())
     }
 
-    fn reversed_pair(&mut self, first: u64, second: u64) -> Check {
+    fn reversed_pair(&mut self, first: u64, second: u64, late: Signal) -> Check {
         let ticket = self.tail;
         self.post(first, 0, 1)?;
         self.post(second, 0, 1)?;
         self.enter(2, 0, 2, 0)?;
+        // Same payload as the first real reply. A unique tag alone would
+        // not detect an old signal delivered to this new WAIT.
+        late.send(0x100)?;
+        self.enter(0, 0, 0, 0)?;
         ensure(
             ok(syscall(sys::NOTIFY_SIGNAL, [second, 0x200, 0, 0])),
             "reverse signal 2",
@@ -588,15 +631,18 @@ fn with_ring(
 
 fn run_one(n: u32, log: u64, clock: u64, proc_h: u64, ctl: u64, online: u64) -> Check {
     with_ring(n, proc_h, ctl, |client, notify, start| {
-        client.direct(notify, clock)?;
+        let late = client.direct(notify, clock)?;
         if n == 8 {
             let other = new_handle(call1(sys::NOTIFY_CREATE, 0));
             ensure(other != 0, "second NOTIFY_CREATE")?;
-            let pair = client.reversed_pair(notify, other);
+            let pair = client.reversed_pair(notify, other, late);
             let closed = ok(super::close(other));
             pair?;
             ensure(closed, "second NOTIFY close")?;
             client.poll_test(notify, clock, ctl, online)?;
+        } else {
+            late.send(0x100)?;
+            client.empty()?;
         }
         ensure(
             client.tail.wrapping_sub(start) == 2 * n + 6 + if n == 8 { STREAM + 7 } else { 0 },

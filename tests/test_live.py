@@ -237,6 +237,8 @@ class LiveBuildTests(unittest.TestCase):
             dec.write_bytes(b'ipc')
             install_probe(root, dec, live)
             self.assertIn('aid_live::test(', main.read_text())
+            self.assertEqual((src/'one_shot.rs').read_bytes(),
+                             (Path(__file__).resolve().parents[1]/'verification/core/one_shot.rs').read_bytes())
             self.assertEqual({p.stem for p in (src/'aid_live').glob('*.rs')}, set(live.bindings))
             self.assertFalse((root/'kernel').exists())
 
