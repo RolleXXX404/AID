@@ -110,6 +110,35 @@ python3 -B -m verification.research.matrix prove "$p/matmul.aid" --simd neon -O3
 
 `parity` перебирает индексные переменные двух матриц при трёх осях одинаковой длины. Вариант на обычном AID проверяется как с условиями статуса, так и с точным результатом. Контрпримеры `E72` возвращаются в интерпретатор. Тесты повреждают копии IR и моделируют отказ решателя. При отказе обязательной проверки каталог с программой появиться не должен.
 
+Для [замера матричных вычислений](matrix-performance.md) на Linux задайте доступное ядро `CPU`. Используйте `cc`, GNU `objcopy` и свободный процессор. Сравнение в исходных измерениях выполнено при `CPU=6`. Повторный запуск требует нового имени каждого JSON.
+
+```bash
+CPU=6
+work=$(mktemp -d)
+for opt in 2 3
+do
+  python3 -B -m verification.research.matrix.timing --cpu "$CPU" -O"$opt" --json "$work/o$opt.json"
+done
+python3 -B -m verification.research.matrix.timing --cpu "$CPU" -O3 \
+    --sets 3 --reps 262144 --json "$work/repeat.json"
+for n in 1 2 3 4 5 6 7 8
+do
+  python3 -B -m verification.research.matrix.timing --cpu "$CPU" -O3 \
+    --extent "$n" --sets 1 --reps 65536 --proofs 1 --json "$work/side-$n.json"
+done
+for opt in 2 3
+do
+  for n in 7 8
+  do
+    python3 -B -m verification.research.matrix.timing --cpu "$CPU" -O"$opt" \
+      --extent "$n" --compare-auto --sets 2 --reps 65536 --proofs 2 --json "$work/guard-$opt-$n.json"
+  done
+done
+python3 -B -m verification.research.matrix.replay
+```
+
+`--compare-auto` меняет набор четырёх вариантов и сравнивает в профиле SIMD принудительную группировку со стратегией `auto`. Команда `replay` читает журналы из репозитория и проверяет статистику без повторного запуска машинного кода.
+
 ## Проверки протокольного языка
 
 Переносимая проверка включает объявления, типы, диагностику и [перебор линейных программ](../verification/protocol.py). Примеры с `ensures` проверяются в полном режиме с Z3. Запуск компилятора на такой программе без решателя приводит к E74.

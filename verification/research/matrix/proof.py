@@ -158,7 +158,8 @@ class Obligations:
         try:
             failure = solver_bridge.solve(program, count, names)
         except solver_bridge.Unknown as ex:
-            raise Rejected('M13', f'unknown in matrix proof: {ex}', query=ex.index) from ex
+            query = ex.index + 1 if ex.index is not None else None
+            raise Rejected('M13', f'unknown in matrix proof: {ex}', query=query) from ex
         except solver_bridge.SolverError as ex:
             raise Rejected('M13', f'inconclusive matrix proof: {ex}') from ex
         elapsed = perf_counter_ns() - start
@@ -169,6 +170,13 @@ class Obligations:
                     'M11',
                     f'unproved local arithmetic bound: {self.claims[index]}',
                     lemma={k: str(v) for k, v in model.items() if k.startswith('arg')},
+                )
+            if self.claims[index] == 'defined LLVM operations':
+                raise Rejected(
+                    'M11',
+                    'path does not establish a required LLVM safety condition',
+                    claim=index + 1,
+                    witness={self.names[k]: str(v) for k, v in model.items() if not k.startswith('arg')},
                 )
             raise Rejected(
                 'M12',

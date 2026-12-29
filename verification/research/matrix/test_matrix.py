@@ -95,6 +95,38 @@ def negative():
 
 
 class SpecificationTests(unittest.TestCase):
+    def test_auto_stages_only_the_first_long_guard(self):
+        text = (
+            'matrix scan<A=6,B=8>(src:loan view<u32,A,B>,dst:edit view<u32,A,B>)'
+            '->u32 uses[read(src),write(dst)] { guard max(src)<=255 else return 1;'
+            'Math { dst[i:A,j:B]=src[i,j]; } return 0; }'
+        )
+        checked = compile_matrix(text, profile='neon', opt=3, strict=True)
+        self.assertEqual(checked.selected.first_group, 16)
+        self.assertEqual(checked.selected.source.split('guard', 1)[0].count('let '), 16)
+        data = dict(src=[[0] * 8 for _ in range(6)], dst=[[42] * 8 for _ in range(6)])
+        for i in [0, 15, 16, 47]:
+            data['src'][i // 8][i % 8] = 256
+            result = execute(checked, data)
+            self.assertEqual(
+                (result['result'], result['stores'], result['outputs']['dst']), (1, 0, data['dst'])
+            )
+            data['src'][i // 8][i % 8] = 0
+        self.assertEqual(execute(checked, data)['stores'], 48)
+        with self.assertRaises(ValueError):
+            lower(checked.spec.law, 'tile', first_group=49)
+
+    def test_auto_counts_axis_width_instead_of_flattened_size(self):
+        for size in (2, 3, 4, 5):
+            source = ORIGINAL.replace('=3', f'={size}')
+            checked = compile_matrix(source, profile='neon', opt=3, strict=True)
+            mode = 'serial' if size < 4 else 'tile'
+            self.assertEqual(checked.selected.schedule, mode)
+            self.assertEqual(checked.selected.source, lower(checked.spec.law, mode))
+        forced = compile_matrix(ORIGINAL, profile='neon', schedule='tile', strict=True)
+        self.assertEqual(forced.selected.schedule, 'tile')
+        self.assertEqual(forced.summary()['decision'], 'explicit')
+
     def test_refusals_match_before_any_solver_call(self):
         with patch.object(solver_bridge, 'solve', side_effect=AssertionError('unexpected proof')):
             for text, code in negative():
@@ -189,6 +221,31 @@ class SpecificationTests(unittest.TestCase):
 
 
 class ValidationTests(unittest.TestCase):
+    def test_unused_poison_lane_stays_poison_across_integer_arithmetic(self):
+        source = (
+            'matrix copy<A=1>(x:loan view<u32,A>, y:edit view<u32,A>) ->u32 '
+            'uses[read(x),write(y)]{ Math { y[i:A]=x[i]; } return 0; }'
+        )
+        ir = """define i32 @copy(ptr %p0, ptr %p1) {
+entry:
+  %x = load i32, ptr %p0, align 4
+  %v = insertelement <2 x i32> poison, i32 %x, i64 0
+  %a = mul <2 x i32> %v, <i32 1, i32 0>
+  %z = extractelement <2 x i32> %a, i64 0
+  store i32 %z, ptr %p1, align 4
+  ret i32 0
+}
+"""
+        spec = agree(source)
+        Interpreter(spec, 'aarch64').check(ir)
+        for bad in (
+            ir.replace('%a, i64 0', '%a, i64 1'),
+            ir.replace('i32 %x, i64 0', 'i32 %x, i64 1'),
+            ir.replace('  %z =', '  %f = freeze <2 x i32> %a\n  %z ='),
+        ):
+            with self.assertRaisesRegex(Rejected, 'poison'):
+                Interpreter(spec, 'aarch64').check(bad)
+
     def test_full_length_reductions_and_one_changed_lane(self):
         for op in ('min', 'max', 'sum'):
             guard = 'guard max(x)<=255 else return 1;' if op == 'sum' else ''
@@ -281,6 +338,33 @@ class ValidationTests(unittest.TestCase):
         Interpreter(spec, 'aarch64').check(ir.replace('add i32', 'add nuw i32'))
         with self.assertRaisesRegex(Rejected, 'unproved local arithmetic'):
             Interpreter(spec, 'aarch64').check(ir.replace('add i32', 'add nsw i32'))
+        # A true bound on the success edge cannot license the same flagged
+        # operation before the guard. Use its result only after the test.
+        bad = ir.replace('add i32', 'add nuw i32')
+        addition = next(line for line in bad.splitlines() if 'add nuw i32' in line)
+        lines = bad.splitlines()
+        lines.remove(addition)
+        lines.insert(next(i for i, s in enumerate(lines) if 'icmp ' in s), addition)
+        with self.assertRaisesRegex(Rejected, 'path does not establish'):
+            Interpreter(spec, 'aarch64').check('\n'.join(lines))
+
+    def test_real_unhandled_intrinsic_uses_only_the_scalar_fallback(self):
+        source = read('clear')
+        check, files = build(source, profile='neon', opt=3)
+        self.assertEqual(check.rejected['code'], 'M11')
+        self.assertIn('llvm.memset', check.rejected['reason'])
+        self.assertEqual(check.decision, 'verified-baseline')
+        self.assertEqual(check.selected.opt, 0)
+        self.assertEqual(files['target.ll'], files['baseline-target.ll'])
+        self.assertNotIn(b'memset', files['module.s'])
+        self.assertEqual(
+            execute(check, dict(dst=[123] * 64)), dict(result=0, stores=64, outputs=dict(dst=[0] * 64))
+        )
+        with tempfile.TemporaryDirectory() as work:
+            target = Path(work) / 'strict'
+            with self.assertRaisesRegex(Rejected, 'M11'):
+                publish(source, target, profile='neon', opt=3, strict=True)
+            self.assertFalse(target.exists())
 
     def test_no_object_on_base_unknown_or_strict_candidate_rejection(self):
         with tempfile.TemporaryDirectory() as work:
@@ -296,7 +380,7 @@ class ValidationTests(unittest.TestCase):
             call = compiler.attempt
             for code, status in [('M11', 'unsupported'), ('M12', 'different'), ('M13', 'unknown')]:
 
-                def reject(spec, target, schedule, opt, profile):
+                def reject(spec, target, schedule, opt, profile, **_):
                     if opt:
                         raise Rejected(code, 'test control')
                     return call(spec, target, schedule, opt, profile)
@@ -310,7 +394,7 @@ class ValidationTests(unittest.TestCase):
                     self.assertEqual(chosen.rejected['status'], status)
                     self.assertEqual(files['target.ll'], files['baseline-target.ll'])
                     self.assertNotIn('simd', json.loads(files['report.json']))
-                    with self.assertRaisesRegex(Rejected, 'M11'):
+                    with self.assertRaisesRegex(Rejected, code):
                         publish(ORIGINAL, dst, profile='neon', require_simd=True)
                     self.assertFalse(dst.exists())
 
@@ -331,6 +415,9 @@ class ValidationTests(unittest.TestCase):
         self.assertEqual(files, again)
         self.assertGreater(a.selected.vector_ops, 0)
         self.assertIn('target_feature = "neon"', files['binding.rs'].decode())
+        self.assertIn('target_os = "linux"', files['binding.rs'].decode())
+        self.assertIn('target_endian = "little"', files['binding.rs'].decode())
+        self.assertIn('target_pointer_width = "64"', files['binding.rs'].decode())
         for which in ('baseline', 'selected'):
             for stage in ('raw', 'target'):
                 query = files[f'{which}-{stage}.smt2']

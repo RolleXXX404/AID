@@ -18,9 +18,10 @@ def conjunction(checks):
 
 
 class Emitter:
-    def __init__(self, law, tiled):
+    def __init__(self, law, tiled, first_group):
         self.law = law
         self.tiled = tiled
+        self.first_group = first_group
         self.lines = []
         self.loaded = {}
         self.serial = 0
@@ -39,19 +40,21 @@ class Emitter:
     def tests(self, guard):
         for name, relation, n in guard.checks:
             view = self.law.views[name]
-            if self.tiled:
-                # Make the immutable loads for this single max/min available
-                # together. Do not advance to the next conjunct on failure.
-                for i in range(view.size):
+            # Group immutable reads within one max/min. Never advance to
+            # another conjunct on failure. A split changes only grouping.
+            groups = [range(view.size)] if self.tiled else [range(i, i + 1) for i in range(view.size)]
+            if self.first_group:
+                groups = [range(self.first_group), range(self.first_group, view.size)]
+                self.first_group = 0
+            for group in groups:
+                for i in group:
                     key = f'{name}[{i}]'
                     if key not in self.loaded:
                         self.loaded[key] = self.fresh(key, view.width)
-            for i in range(view.size):
-                key = f'{name}[{i}]'
-                if key not in self.loaded:
-                    self.loaded[key] = self.fresh(key, view.width)
-                self.lines.append(f'guard {self.loaded[key]} {relation} {n} else return {guard.code};')
-                yield f'({key} {relation} {n})'
+                for i in group:
+                    key = f'{name}[{i}]'
+                    self.lines.append(f'guard {self.loaded[key]} {relation} {n} else return {guard.code};')
+                    yield f'({key} {relation} {n})'
 
     def expression(self, node, env, width):
         if node.op == 'word':
@@ -149,7 +152,11 @@ class Emitter:
         )
 
 
-def lower(law, mode):
+def lower(law, mode, *, first_group=0):
     if mode not in ('serial', 'tile'):
         raise ValueError(f'unknown matrix schedule {mode}')
-    return Emitter(law, mode == 'tile').code()
+    if first_group and not (
+        mode == 'tile' and law.guards and 0 < first_group < law.views[law.guards[0].checks[0][0]].size
+    ):
+        raise ValueError('invalid leading group')
+    return Emitter(law, mode == 'tile', first_group).code()

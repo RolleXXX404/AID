@@ -1,0 +1,137 @@
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.55s
+    Finished `release` profile [optimized] target(s) in 0.45s
+   Compiling aidc v0.1.0
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 33.74s
+     Running unittests rust/lib.rs (target/debug/build/aidc/1baa4b769d296b1e/out/aidc-1baa4b769d296b1e)
+
+running 15 tests
+test matrix_experiment::tests::bounded_dot_and_nominal_axes ... ok
+test matrix_experiment::tests::rectangular_transpose_and_multiple_results ... ok
+test matrix_experiment::tests::no_partial_results_or_implicit_widening ... ok
+test post::tests::chronological_sites_keep_global_positions_and_stop_at_siblings ... ok
+test post::tests::constant_reads_observe_the_latest_store_through_aliases ... ok
+test post::tests::dynamic_index_keeps_every_choice_and_one_observation ... ok
+test solver::tests::adapter_keeps_the_unknown_claim_and_rejects_an_unrelated_index ... ok
+test solver::tests::contextual_cost_counts_or_without_requiring_any_nested_ite ... ok
+test solver::tests::contextual_cost_counts_repeated_references_without_expanding_the_term ... ok
+test solver::tests::dependency_depth_does_not_count_parallel_products_or_repeated_operands ... ok
+test solver::tests::embedded_adapter_cannot_relabel_or_truncate_a_failure ... ok
+test solver::tests::indexed_history_uses_the_bitvector_tactic_without_overriding_products ... ok
+test solver::tests::native_model_has_exact_word_sizes_and_structure ... ok
+test solver::tests::select_product_strategy_before_solving_and_keep_join_priority ... ok
+test post::tests::known_indices_name_exactly_the_selected_word ... ok
+
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.14s
+
+     Running unittests rust/main.rs (target/debug/build/aidc/68604a76d57e3fdf/out/aidc_rs-68604a76d57e3fdf)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/frontend.rs (target/debug/build/aidc/dbbb5f4720be0a74/out/frontend-dbbb5f4720be0a74)
+
+running 47 tests
+test bounded_range_and_mutable_joins ... ok
+test all_64_fields_are_required ... ok
+test call_limits_precede_proofs_and_survive_discarded_scopes ... ok
+test contracts_reject_invalid_types_before_solving ... ok
+test compiler_constants_and_staged_fields_keep_their_own_copies ... ok
+test diagnostic_span_notes_and_spelling_are_public ... ok
+test constants_are_checked_and_enums_remain_nominal ... ok
+test distinct_module_names_and_private_implementation ... ok
+test evaluation_order_survives_wire_packing ... ok
+test dynamic_groups_capture_once_and_retry_each_observation ... ok
+test deeply_nested_contracts_and_constants_are_diagnostics ... ok
+test exhaustive_and_lazy_when ... ok
+test explicit_offsets_and_address_domains ... ok
+test fuse_only_three_matching_guards ... ok
+test join_intersects_read_sets_and_excludes_retained_arm ... ok
+test every_limit_in_both_word_sizes ... ok
+test joins_keep_only_dominating_names_and_live_ranges ... ok
+test history_operators_require_a_postcondition_and_a_signal ... ok
+test ipc_and_wire_use_the_frozen_decoder ... ok
+test keep_going_collects_independent_errors_only ... ok
+test joins_merge_values_without_merging_slot_identity ... ok
+test lexical_positions_and_literal_limits ... ok
+test library_line_endings_match_the_cli_for_comments_and_diagnostics ... ok
+test loan_names_are_not_scalar_requirements ... ok
+test move_and_borrows_preserve_identity ... ok
+test nested_and_checked_joins_have_real_predecessors ... ok
+test nested_input_limits_are_diagnostics ... ok
+test no_write_before_cancel_and_release_last ... ok
+test nested_block_and_expression_budgets_are_independent ... ok
+test ordinary_bounds_handle_min_and_max ... ok
+test private_functions_and_non_recursive_calls ... ok
+test only_fully_observed_receipts_can_be_consumed ... ok
+test retry_requires_a_limit_and_an_explicit_failure_path ... ok
+test retry_edges_are_original_predicates ... ok
+test rv64_uses_signed_extension_for_calls_only ... ok
+test slots_and_signals_are_not_wasm_values ... ok
+test terminal_when_fallback_uses_the_same_ir_as_a_guard ... ok
+test two_independent_field_masks_and_phis ... ok
+test value_class_evidence_is_path_local ... ok
+test wire_rejects_bad_layout_and_truncation ... ok
+test wrong_resource_paths ... ok
+test typed_record_dispatch_and_release_order ... ok
+test cli_preserves_existing_files_on_failure ... ok
+test local_loop_selection_and_retry_labels ... ok
+test simd_raw_profiles_match_the_target ... ok
+test compact_loops_keep_every_proof_and_peel_the_exact_tail ... ok
+test simd_aliases_and_protected_protocol_calls_are_opt_in ... ok
+
+test result: ok. 47 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.13s
+
+     Running tests/one_shot.rs (target/debug/build/aidc/8a342ab2c7bb1c30/out/one_shot-8a342ab2c7bb1c30)
+
+running 7 tests
+test delivery_wins_or_cancel_is_too_early ... ok
+test burst_of_old_signals_stays_on_retired_objects ... ok
+test expired_senders_cannot_be_rebound_as_waiters ... ok
+test foreign_ring_and_corrupt_cancelled_cqe_cannot_retire_the_wait ... ok
+test matching_two_requests_requires_teardown ... ok
+test quota_dup_and_full_queue_fail_before_publication ... ok
+test same_row_and_mask_out_of_order_late_reply ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+   Doc-tests aidc
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+test_auto_counts_axis_width_instead_of_flattened_size (verification.research.matrix.test_matrix.SpecificationTests.test_auto_counts_axis_width_instead_of_flattened_size) ... ok
+test_auto_stages_only_the_first_long_guard (verification.research.matrix.test_matrix.SpecificationTests.test_auto_stages_only_the_first_long_guard) ... ok
+test_exact_status_and_before_first_write (verification.research.matrix.test_matrix.SpecificationTests.test_exact_status_and_before_first_write) ... ok
+test_extrema_transpose_and_failure_priority (verification.research.matrix.test_matrix.SpecificationTests.test_extrema_transpose_and_failure_priority) ... ok
+test_independent_serialization_and_row_major_addressing (verification.research.matrix.test_matrix.SpecificationTests.test_independent_serialization_and_row_major_addressing) ... ok
+test_refusals_match_before_any_solver_call (verification.research.matrix.test_matrix.SpecificationTests.test_refusals_match_before_any_solver_call) ... ok
+test_shape_and_exclusive_output (verification.research.matrix.test_matrix.SpecificationTests.test_shape_and_exclusive_output) ... ok
+test_cli_and_syntax_isolation (verification.research.matrix.test_matrix.ValidationTests.test_cli_and_syntax_isolation) ... ok
+test_flags_cannot_hide_behind_bitvector_equality (verification.research.matrix.test_matrix.ValidationTests.test_flags_cannot_hide_behind_bitvector_equality) ... ok
+test_full_length_reductions_and_one_changed_lane (verification.research.matrix.test_matrix.ValidationTests.test_full_length_reductions_and_one_changed_lane) ... ok
+test_no_object_on_base_unknown_or_strict_candidate_rejection (verification.research.matrix.test_matrix.ValidationTests.test_no_object_on_base_unknown_or_strict_candidate_rejection) ... ok
+test_ordinary_checked_extents_still_allow_transposition (verification.research.matrix.test_matrix.ValidationTests.test_ordinary_checked_extents_still_allow_transposition) ... ok
+test_packaging_reproducibility_and_artifact_gate (verification.research.matrix.test_matrix.ValidationTests.test_packaging_reproducibility_and_artifact_gate) ... ok
+test_real_solver_adapter_unknown_is_a_refusal (verification.research.matrix.test_matrix.ValidationTests.test_real_solver_adapter_unknown_is_a_refusal) ... ok
+test_real_unhandled_intrinsic_uses_only_the_scalar_fallback (verification.research.matrix.test_matrix.ValidationTests.test_real_unhandled_intrinsic_uses_only_the_scalar_fallback) ... ok
+test_stores_and_errors_are_path_sensitive (verification.research.matrix.test_matrix.ValidationTests.test_stores_and_errors_are_path_sensitive) ... ok
+test_unknown_ir_and_invalid_uses_are_refused (verification.research.matrix.test_matrix.ValidationTests.test_unknown_ir_and_invalid_uses_are_refused) ... ok
+test_unused_poison_lane_stays_poison_across_integer_arithmetic (verification.research.matrix.test_matrix.ValidationTests.test_unused_poison_lane_stays_poison_across_integer_arithmetic) ... ok
+
+----------------------------------------------------------------------
+Ran 18 tests in 18.271s
+
+OK
+ordinary status [20, 30, 10] PASS
+ordinary status [30, 10, 20] PASS
+ordinary exact [20, 30, 10] PASS
+ordinary exact transposed E72, two witnesses replayed
+PASS negative 50 {'E01': 1, 'M01': 7, 'M02': 6, 'M03': 3, 'M04': 4, 'M05': 10, 'M06': 4, 'M07': 6, 'M08': 4, 'M09': 5}
+PASS axes 810 {'M04': 800, 'OK': 10}
+exit 0
+{"result": 0, "stores": 3, "outputs": {"y": [20, 30, 10]}}
+candidate rejected, using verified serial O0: {"schedule": "tile", "level": 3, "simd": "neon", "code": "M11", "reason": "unsupported LLVM declaration: declare void @llvm.memset.p0.i64(ptr nocapture writeonly, i8, i64, i1 immarg) #1", "detail": {}, "status": "unsupported"}
+PASS clear, 64 words, serial O0, 65 target checks UNSAT
+exit 0

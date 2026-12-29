@@ -1,0 +1,8 @@
+// On LLVM 19.1.7 AArch64 O3 this becomes llvm.memset.
+// The restricted IR checker can certify the scalar stores in the baseline.
+matrix clear<Word=64>(dst: edit view<u32, Word>) -> u32 uses [write(dst)] {
+    Math {
+        dst[i:Word] = 0;
+    }
+    return 0;
+}

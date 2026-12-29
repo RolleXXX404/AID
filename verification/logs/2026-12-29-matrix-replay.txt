@@ -1,0 +1,5 @@
+PASS o2 576 paired blocks and 144 proof batches
+PASS o3 576 paired blocks and 144 proof batches
+PASS o3-repeat 864 paired blocks and 144 proof batches
+PASS 6624 blocks of four, 528 proof batches, eight extents and five refusals
+exit 0

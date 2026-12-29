@@ -34,6 +34,7 @@ class Implementation:
     before: Proof
     after: Proof
     vector_ops: int
+    first_group: int
 
     def summary(self):
         return dict(
@@ -41,6 +42,7 @@ class Implementation:
             level=self.opt,
             simd=self.profile,
             vector_operations=self.vector_ops,
+            first_guard_group=self.first_group or None,
             raw=self.before.summary(),
             target=self.after.summary(),
         )
@@ -54,6 +56,8 @@ class Checked:
     baseline: Implementation
     selected: Implementation
     rejected: dict | None
+    requested: str
+    decision: str
 
     def summary(self):
         law = self.spec.law
@@ -82,11 +86,13 @@ class Checked:
             baseline=self.baseline.summary(),
             selected=self.selected.summary(),
             rejected=self.rejected,
+            requested_schedule=self.requested,
+            decision=self.decision,
         )
 
 
-def attempt(spec, target, schedule, opt, profile):
-    text = lower(spec.law, schedule)
+def attempt(spec, target, schedule, opt, profile, *, first_group=0):
+    text = lower(spec.law, schedule, first_group=first_group)
     module, _ = compile_with_proofs(text, target)
     raw = checked_ir(text, module, True, simd=profile)
     before = Interpreter(spec, target).check(raw)
@@ -96,7 +102,17 @@ def attempt(spec, target, schedule, opt, profile):
     interpreter = Interpreter(spec, target)
     after = interpreter.check(target_ir)
     return Implementation(
-        schedule, opt, profile, text, module, raw, target_ir, before, after, interpreter.vector_ops
+        schedule,
+        opt,
+        profile,
+        text,
+        module,
+        raw,
+        target_ir,
+        before,
+        after,
+        interpreter.vector_ops,
+        first_group,
     )
 
 
@@ -107,17 +123,29 @@ def compile_matrix(source, *, target='aarch64', opt=2, profile=None, schedule='a
     spec = agree(source)
     base = attempt(spec, target, 'serial', 0, None)
     mode = schedule
+    decision = 'explicit'
+    first_group = 0
     if mode == 'auto':
-        wide = any(len(v.shape) == 2 or v.size >= 128 // v.width for v in spec.law.views.values())
+        # A 3 x 3 u32 row contains nine words, but neither axis spans
+        # a full 128-bit vector. Grouping the guards alone cost more
+        # than it saved on successful calls. Keep true reductions eligible.
+        wide = any(max(v.shape) >= 128 // v.width for v in spec.law.views.values())
         mode = 'tile' if opt >= 2 and wide else 'serial'
+        decision = 'low-optimization' if opt < 2 else 'full-axis' if wide else 'short-axes'
+        if mode == 'tile' and profile == 'neon' and spec.law.guards:
+            first = spec.law.views[spec.law.guards[0].checks[0][0]]
+            if first.width == 32 and first.size >= 48:
+                first_group = 16
+                decision = 'split-first-guard'
     selected = base
     rejected = None
     if (mode, opt, profile) != ('serial', 0, None):
         try:
-            selected = attempt(spec, target, mode, opt, profile)
+            selected = attempt(spec, target, mode, opt, profile, first_group=first_group)
         except Rejected as ex:
             if strict or ex.code not in ('M11', 'M12', 'M13'):
                 raise
+            decision = 'verified-baseline'
             rejected = dict(
                 schedule=mode,
                 level=opt,
@@ -127,12 +155,21 @@ def compile_matrix(source, *, target='aarch64', opt=2, profile=None, schedule='a
                 detail=ex.detail,
                 status={'M11': 'unsupported', 'M12': 'different', 'M13': 'unknown'}[ex.code],
             )
-    return Checked(source, spec, target, base, selected, rejected)
+    return Checked(source, spec, target, base, selected, rejected, schedule, decision)
 
 
 def rust_binding(law, target, profile):
-    """Safe shaped references express both alignment and exclusive writes."""
-    cfg = [f'target_arch = "{target}"']
+    """The host wrapper needs the tested ABI as well as a matching ISA.
+
+    The standalone AArch64 object may allocate x18, which some platforms
+    reserve. The ordinary unsafe declarations remain in module.rs.
+    """
+    cfg = [
+        f'target_arch = "{target}"',
+        'target_os = "linux"',
+        'target_pointer_width = "64"',
+        'target_endian = "little"',
+    ]
     if profile:
         feature = {'neon': 'neon', 'rvv': 'v', 'sse2': 'sse2', 'avx2': 'avx2'}[profile]
         cfg.append(f'target_feature = "{feature}"')
@@ -148,7 +185,7 @@ def rust_binding(law, target, profile):
         args.append(f'p{i}.{"as_mut_ptr" if edit else "as_ptr"}().cast::<{word}>()')
     return f'''// Generated for the linked AID matrix object. Rows are contiguous.
 #[cfg(not(all({', '.join(cfg)})))]
-compile_error!("target or SIMD profile does not match the matrix object");
+compile_error!("this matrix binding requires the matching 64-bit little-endian Linux ABI and ISA profile");
 unsafe extern "C" {{
     #[link_name = "{law.name}"]
     fn raw_matrix({', '.join(raw)}) -> u{law.status};
@@ -219,6 +256,10 @@ def _artifacts(checked, *, require_simd=False):
 
 def build(source, *, require_simd=False, **options):
     """Only original text crosses this boundary. Never accept a supplied proof or IR."""
+    if require_simd:
+        # A scalar fallback cannot satisfy the request. Preserve the actual
+        # rejection (especially UNKNOWN) instead of replacing it by a SIMD error.
+        options['strict'] = True
     checked = compile_matrix(source, **options)
     return checked, _artifacts(checked, require_simd=require_simd)
 

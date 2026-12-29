@@ -318,12 +318,17 @@ class Interpreter:
             rhs,
         ):
             n, w = shape(m[3])
-            a, b = self.value(m[4], m[3]).live(), self.value(m[5], m[3]).live()
+            a, b = self.value(m[4], m[3]).words, self.value(m[5], m[3]).words
             if n > 1 and w in (32, 64) and m[1] in ('add', 'sub', 'mul', 'shl'):
                 self.math.add(self.dest)
-            return Data(
-                w, tuple(self.arithmetic(m[1], m[2].split(), w, x, y) for x, y in zip(a, b, strict=True))
+            # A shuffle may leave a spare lane in the final partial group.
+            # These integer operations are lane-local. Poison propagates
+            # through that lane, and is still rejected at any observable use.
+            lanes = tuple(
+                None if x is None or y is None else self.arithmetic(m[1], m[2].split(), w, x, y)
+                for x, y in zip(a, b, strict=True)
             )
+            return Data(w, lanes)
         if m := re.fullmatch(
             rf'(?:tail )?call (i32|i64) @llvm\.vector\.reduce\.(umin|umax|add)\.v(\d+)\1\(<\3 x \1> ({VALUE})\)',
             rhs,

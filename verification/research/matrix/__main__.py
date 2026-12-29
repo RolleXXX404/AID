@@ -29,7 +29,12 @@ def main():
     parser.add_argument('action', choices=['law', 'check', 'run', 'prove', 'build'])
     parser.add_argument('source', type=Path)
     parser.add_argument('--target', choices=TARGETS, default='aarch64')
-    parser.add_argument('--schedule', choices=['auto', 'serial', 'tile'], default='auto')
+    parser.add_argument(
+        '--schedule',
+        choices=['auto', 'serial', 'tile'],
+        default='auto',
+        help='select checked scheduling by axis width or request an explicit lowering',
+    )
     parser.add_argument('-O', type=int, choices=range(4), default=2, dest='opt')
     parser.add_argument('--simd', choices=['auto', *SIMD_FEATURES])
     parser.add_argument(

@@ -1,0 +1,24 @@
+aarch64 neon O3 72 blocks of 4, 262144 calls per sample
+transform text 204 204 204 176 bytes
+matmul text 892 892 836 188 bytes
+direct
+transform success serial=4.459 serial_simd=4.347 tile=4.364 tile_simd=5.851 paired=0.749x
+transform early serial=2.605 serial_simd=2.605 tile=2.605 tile_simd=2.605 paired=1.000x
+transform last serial=3.473 serial_simd=3.447 tile=3.473 tile_simd=3.039 paired=1.143x
+matmul success serial=28.268 serial_simd=27.902 tile=27.296 tile_simd=10.075 paired=2.770x
+matmul early serial=2.501 serial_simd=2.501 tile=3.515 tile_simd=2.918 paired=0.857x
+matmul last serial=10.833 serial_simd=10.495 tile=9.277 tile_simd=4.784 paired=2.174x
+reverse
+transform success serial=4.293 serial_simd=4.289 tile=4.285 tile_simd=5.313 paired=0.801x
+transform early serial=2.501 serial_simd=2.501 tile=2.501 tile_simd=2.501 paired=1.000x
+transform last serial=3.335 serial_simd=3.335 tile=3.335 tile_simd=2.918 paired=1.143x
+matmul success serial=27.718 serial_simd=28.337 tile=26.461 tile_simd=10.061 paired=2.810x
+matmul early serial=2.501 serial_simd=2.501 tile=3.449 tile_simd=2.524 paired=0.992x
+matmul last serial=10.475 serial_simd=10.111 tile=9.414 tile_simd=4.779 paired=2.093x
+transform_base 8536 bytes 12 queries median=10.571 p95=11.424 ms
+transform_raw 8536 bytes 12 queries median=10.538 p95=11.214 ms
+transform_target 8477 bytes 14 queries median=21.787 p95=23.224 ms
+matmul_base 28568 bytes 27 queries median=19.726 p95=21.054 ms
+matmul_raw 28208 bytes 26 queries median=18.955 p95=20.304 ms
+matmul_target 25328 bytes 29 queries median=31.300 p95=32.902 ms
+exit 0
