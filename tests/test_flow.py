@@ -4,8 +4,9 @@ from unittest.mock import patch
 import unittest
 
 from check import compile_source
-from flow import Graph, Ref
+from flow import Graph, LoanRef, Ref
 from flowcheck import InvalidGraph, verify_graph
+from lower import emit_ir
 
 SLOT = '''proc f(q:slot<u32,2>, x:u32)->u32 uses[publish(q) on 0] {
     stage q[1]=x;
@@ -123,3 +124,76 @@ class FlowTests(unittest.TestCase):
         changed = replace(self.ok, instructions=(inst,) + self.ok.instructions)
         with self.assertRaisesRegex(InvalidGraph, 'duplicate or invalid scalar'):
             verify(self.module, self.entry, self.bad, changed)
+
+    def test_numeric_equality_cannot_forge_a_typed_identity(self):
+        stage, comparison = self.entry.instructions
+        self.assertEqual(Ref('p1', 32), Ref('p1', 32.0))
+        self.assertEqual(comparison.result, replace(comparison.result, width=True))
+        for bad in (
+            replace(stage, value=Ref('p1', 32.0)),
+            replace(stage, index=True),
+            replace(stage, via=''),
+            replace(stage, token=replace(stage.token, line=False)),
+        ):
+            with self.subTest(stage=bad), self.assertRaises(InvalidGraph):
+                verify(self.module, replace(self.entry, instructions=(bad, comparison)), self.bad, self.ok)
+        for bad in (
+            replace(comparison, result=replace(comparison.result, width=True)),
+            replace(comparison, args=(Ref('p1', 32.0), Ref(8, 32))),
+            replace(comparison, args=(Ref('p1', 32), Ref(True, 32))),
+            replace(comparison, args=(LoanRef(stage.token, 'q'), Ref(8, 32))),
+            replace(comparison, args=list(comparison.args)),
+            replace(comparison, args=(None,)),
+        ):
+            with self.subTest(comparison=bad), self.assertRaises(InvalidGraph):
+                verify(self.module, replace(self.entry, instructions=(stage, bad)), self.bad, self.ok)
+
+    def test_invalid_layout_cannot_reach_the_emitter(self):
+        source = 'struct R{x:u32;y:u64;} proc f(r:R,s:signal<u32>,x:u32)->u32 uses[]{return x;}'
+        module = compile_source(source)
+        p = module.procs['f']
+        record, signal, scalar = [ty for _, ty in p.params]
+        r = record.record
+        first, second = r.fields
+        for index, bad in (
+            (0, replace(record, size=2.0)),
+            (0, replace(record, record=replace(r, padding=(4.0,)))),
+            (0, replace(record, record=replace(r, fields=(replace(first, offset=False), second)))),
+            (1, replace(signal, size=2)),
+            (2, replace(scalar, size=64)),
+            (2, replace(scalar, width=32.0)),
+        ):
+            params = p.params.copy()
+            params[index] = (params[index][0], bad)
+            with self.subTest(ty=bad), self.assertRaises(InvalidGraph):
+                emit_ir({'f': replace(p, params=params)}, module.graphs, module.target)
+
+    def test_invalid_graph_structure_fails_with_a_verifier_error(self):
+        for bad in (
+            replace(self.entry, label=[]),
+            replace(self.entry, instructions=iter(self.entry.instructions)),
+            replace(self.entry, end=replace(self.entry.end, condition=None)),
+            replace(self.entry, end=replace(self.bad.end, actions=(('cancel',),))),
+        ):
+            with self.subTest(block=bad), self.assertRaises(InvalidGraph):
+                verify(self.module, bad, self.bad, self.ok)
+        # A generator can be exhausted by the first check, changing the next pass.
+        with self.assertRaises(InvalidGraph):
+            verify_graph(self.module.procs['f'], Graph(iter(self.module.graphs['f'].blocks)), 'aarch64')
+
+    def test_whole_module_checked_before_first_emission(self):
+        m = compile_source('proc f()->u32 uses[]{return 0;} proc g()->u32 uses[]{return 1;}')
+        f, g = m.graphs.values()
+        for procs, graphs in (
+            ({}, {}),
+            (m.procs, {'f': f}),
+            (m.procs, {'f': f, 'g': g, 'h': f}),
+            (m.procs, {'f': f, 'g': Graph(())}),
+            ({**m.procs, 'g': m.procs['f']}, m.graphs),
+        ):
+            with self.subTest(graphs=list(graphs)), patch('lower.Emitter') as emitter:
+                with self.assertRaises(InvalidGraph):
+                    emit_ir(procs, graphs, m.target)
+                emitter.assert_not_called()
+        # Source declaration order controls availability of callees.
+        self.assertEqual(emit_ir(m.procs, {'g': g, 'f': f}, m.target), m.ir)

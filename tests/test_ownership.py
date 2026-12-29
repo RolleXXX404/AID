@@ -7,8 +7,8 @@ import unittest
 
 from abi import describe, interface
 from check import compile_source
-from flow import Change, Store
-from flowcheck import InvalidGraph
+from flow import Change, Graph, Store
+from flowcheck import InvalidGraph, verify_graph
 from model import run
 from syntax import AidError
 
@@ -212,3 +212,28 @@ class OwnershipTests(unittest.TestCase):
             m.graphs['f'] = replace(graph, blocks=(replace(b, instructions=tuple(new)),))
             with self.assertRaises(InvalidGraph):
                 _ = m.ir
+
+    def test_graph_joins_require_the_same_borrow_stack(self):
+        source = (
+            'proc f(c:view<u32,1>, n:u32)->u32 uses[]{ if n==0 {} else {} '
+            'loan c as a {loan c as b {}} return 0;}'
+        )
+        module = compile_source(source)
+        head, left, right, join = module.graphs['f'].blocks
+        a, b, end_b, end_a = join.instructions
+
+        def verify(first, second, ends):
+            graph = Graph((
+                head,
+                replace(left, instructions=first),
+                replace(right, instructions=second),
+                replace(join, instructions=ends),
+            ))
+            verify_graph(module.procs['f'], graph, module.target)
+
+        # Close the stack in the order required by the first predecessor.
+        # Neither the label order nor that predecessor may choose for both.
+        for first, second, ends in (((a, b), (b, a), (end_b, end_a)), ((b, a), (a, b), (end_a, end_b))):
+            verify(first, first, ends)
+            with self.assertRaisesRegex(InvalidGraph, 'ownership mismatch'):
+                verify(first, second, ends)

@@ -13,76 +13,14 @@ import re
 
 from flow import Branch, Checked, Compute, Finish, Graph, Jump, Phi, ScalarPhi, Ref, Stage
 from syntax import Domain, Procedure
+from flowshape import InvalidGraph, check_domain, graph_shape, require, signature
 
 INTEGERS = (32, 64)
 COMPARISONS = {'==', '!=', '<', '>', '<=', '>='}
 
 
-class InvalidGraph(RuntimeError):
-    """The compiler produced a graph that fails independent verification."""
-
-
-def require(condition, message):
-    if not condition:
-        raise InvalidGraph(message)
-
-
 def full(width):
     return 0, (1 << width) - 1
-
-
-def check_domain(domain, width):
-    if domain is None:
-        return
-    require(domain.kind in ('enum','error','address','value') and domain.width == width and width in INTEGERS,
-            'invalid domain base type')
-    if domain.value_class:
-        require(not domain.variants and 0<=domain.low<=domain.high<1<<width,'invalid value class')
-        return
-    if domain.address:
-        require(not domain.variants, 'unexpected address variants')
-        return
-    rows = domain.variants
-    require(rows and len({name.s for name,_ in rows}) == len(rows)
-            and len({value for _,value in rows}) == len(rows)
-            and all(type(value) is int and 0 <= value < 1 << width for _,value in rows),
-            'invalid or empty domain')
-
-
-def check_layout(ty):
-    require(ty.mode is None or (ty.kind=='view' and ty.mode in ('own','loan','edit'))
-            or (ty.kind in ('slot','receipt') and ty.mode=='own'),'invalid access mode')
-    check_domain(ty.domain, ty.width)
-    if ty.domain:
-        require(ty.kind == 'int' and ty.width == ty.domain.width, 'wrong parameter domain')
-    if ty.record:
-        rec = ty.record
-        require(ty.kind in ('slot', 'view', 'receipt') and len(rec.fields) == ty.size,
-                'invalid record parameter')
-        offset, align, gaps = 0, 4, []
-        require(type(rec.fixed) is bool and type(rec.size) is int and type(rec.alignment) is int,
-                'malformed record layout')
-        if rec.fixed:
-            require(rec.alignment in (4,8,16,32,64) and 0 < rec.size <= 4096
-                    and rec.size % rec.alignment == 0, 'invalid fixed record layout')
-        require(len({f.name.s for f in rec.fields}) == ty.size, 'repeated field')
-        for f in rec.fields:
-            check_domain(f.domain,f.width)
-            require(f.width in INTEGERS and (not f.domain or f.domain.width == f.width),
-                    'invalid record field type')
-            size = f.width // 8
-            start = f.offset if rec.fixed else (offset + size - 1) // size * size
-            require(type(start) is int and offset <= start <= 4096 and not start % size,
-                    'unaligned or overlapping field in record layout')
-            require(f.offset == start, 'misplaced record field')
-            gaps.extend(range(offset, start, 4))
-            offset, align = start + size, max(align, size)
-        total = rec.size if rec.fixed else (offset + align - 1) // align * align
-        require(offset <= total and rec.alignment >= align, 'truncated record layout')
-        gaps.extend(range(offset, total, 4))
-        require((rec.size, rec.alignment, rec.padding, ty.width)
-                == (total, rec.alignment if rec.fixed else align, tuple(gaps), align*8),
-                'invalid record layout')
 
 
 @dataclass(frozen=True)
@@ -300,6 +238,7 @@ def function_bounds(fn):
 class Verifier:
     def __init__(self, proc: Procedure, target: str, functions=None):
         require(target in ('aarch64', 'riscv64', 'x86_64', 'wasm32'), 'unknown target')
+        signature(proc)
         self.proc = proc
         self.functions = functions or {}
         self.call_checks = False
@@ -313,12 +252,9 @@ class Verifier:
         self.incoming = {'entry': {'': entry}}
         self.joins = set()
         self.labels = {'entry'}
-        require(proc.result in INTEGERS, 'invalid procedure result')
-        check_domain(proc.returns,proc.result)
         names = set()
         for i, (name, ty) in enumerate(proc.params):
-            require(name.s not in names and ty.width in INTEGERS, 'invalid parameter')
-            check_layout(ty)
+            require(name.s not in names, 'duplicate parameter')
             require(not proc.internal or ty.kind == 'int' or ty.mode=='loan','invalid internal resource')
             names.add(name.s)
             if ty.kind == 'int':
@@ -326,7 +262,7 @@ class Verifier:
                 entry.scalars[Ref(key, ty.width, ty.domain)] = full(ty.width)
                 self.keys.add(key)
             else:
-                require(ty.kind in ('slot', 'receipt', 'view', 'signal') and 1 <= ty.size <= 64,
+                require(ty.kind in ('slot', 'receipt', 'view', 'signal'),
                         'invalid resource parameter')
                 require(target != 'wasm32' or ty.kind == 'view', 'atomic resource on wasm32')
                 self.resources[name.s] = ty
@@ -414,7 +350,7 @@ class Verifier:
                 'incompatible staged fields at join')
         common = set(first.scalars).intersection(*(f.scalars for f in frames[1:]))
         merged = Frame({}, {}, set.intersection(*(f.observed for f in frames)))
-        require(all(f.rights==first.rights for f in frames),'ownership mismatch at join')
+        require(all(first.rights.compatible(f.rights) for f in frames[1:]), 'ownership mismatch at join')
         merged.rights=first.rights.fork()
         merged.dead = all(frame.dead for frame in frames)
         for ref in common:
@@ -682,6 +618,7 @@ class Verifier:
                         require(not bounds[0] <= code <= bounds[1], 'ambiguous cancellation')
 
     def verify(self, graph: Graph):
+        graph_shape(graph)
         for block in graph.blocks:
             require(block.label in self.incoming, 'duplicate, unreachable or out-of-order block')
             self.current = block.label
@@ -762,7 +699,8 @@ def verify_graph(proc: Procedure, graph: Graph, target: str, functions=None):
             raise InvalidGraph(f'{proc.name.s}: {exc}') from exc
         raise
     except InvalidGraph as exc:
-        raise InvalidGraph(f'{proc.name.s}: {exc}') from exc
+        name = getattr(getattr(proc, 'name', None), 's', '<invalid>')
+        raise InvalidGraph(f'{name}: {exc}') from exc
 
 
 def verify_guard_fusion(proc: Procedure, before: Graph, after: Graph, target: str, functions=None):

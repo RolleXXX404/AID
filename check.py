@@ -662,7 +662,7 @@ class Checker:
             left.names = {k: left.names[k] for k in base.names}
             left.mutable = base.mutable.copy()
             return left
-        if any(left.rights != p.rights for p in others):
+        if any(not left.rights.compatible(p.rights) for p in others):
             base.fail(token, 'E97', 'ownership differs between continuing branches')
         right = next((p for p in others if left.pending.keys() != p.pending.keys()), None)
         if right is not None:

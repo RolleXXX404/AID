@@ -4,7 +4,7 @@ from __future__ import annotations
 from abi import arguments, extension
 from flow import Store,Change,LoanRef
 from flow import Branch, Checked, Compute, Finish, Graph, Jump, Phi, ScalarPhi, Ref, Stage
-from flowcheck import verify_graph, call_budget
+from flowcheck import verify_graph, call_budget, require
 from syntax import Procedure
 
 CMP = {'==': 'eq', '!=': 'ne', '<': 'ult', '>': 'ugt', '<=': 'ule', '>=': 'uge'}
@@ -212,21 +212,22 @@ def emit_ir(procs: dict[str, Procedure], graphs: dict[str, Graph], target: str) 
 
 
 def emit_with_proofs(procs: dict[str, Procedure], graphs: dict[str, Graph], target: str):
-    """Verify the current graph afresh, returning the exact proofs used for emission."""
-    decls = set()
-    body = []
+    """Recheck the complete module before constructing any LLVM functions."""
+    require(type(procs) is dict and type(graphs) is dict and procs and procs.keys() == graphs.keys(),
+            'expected a graph for each procedure and no other graphs')
+    units = tuple((name, p, graphs[name]) for name, p in procs.items())
     proofs = []
     functions = {}
-    budgets={}
-    for name, p in procs.items():
-        graph = graphs[name]
-        if name != p.name.s:
-            raise ValueError('inconsistent procedure identity')
+    budgets = {}
+    for name, p, graph in units:
+        require(type(name) is str and type(p) is Procedure and name == getattr(p.name, 's', None),
+                'inconsistent procedure identity')
         proof = verify_graph(p, graph, target, functions)
-        budgets[name]=call_budget(graph,budgets)
+        budgets[name] = call_budget(graph, budgets)
         if proof is not None:
             proofs.append(proof)
-        body.append(Emitter(p, decls, target).function(graph))
         if p.internal:
-            functions[name]=p
+            functions[name] = p
+    decls = set()
+    body = [Emitter(p, decls, target).function(graph) for _, p, graph in units]
     return '\n\n'.join(sorted(decls) + body) + '\n', tuple(proofs)

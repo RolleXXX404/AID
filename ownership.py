@@ -6,15 +6,20 @@ from dataclasses import dataclass, field
 from syntax import Token, Note
 
 
-@dataclass
+@dataclass(eq=False)
 class Rights:
     # Missing entries denote the original owner. None is a discharged right.
     holders: dict[str, str | None] = field(default_factory=dict)
     loans: dict[str, tuple[str, str]] = field(default_factory=dict)
-    sites: dict[str, Token] = field(default_factory=dict, compare=False)
+    sites: dict[str, Token] = field(default_factory=dict)
 
     def fork(self):
         return Rights(self.holders.copy(), self.loans.copy(), self.sites.copy())
+
+    def compatible(self, other: Rights) -> bool:
+        # Ending a borrow pops the most recent binding. Equal dictionaries
+        # alone would let one predecessor silently choose the other's stack.
+        return self.holders == other.holders and tuple(self.loans.items()) == tuple(other.loans.items())
 
     def check(self, proc, token, name, action):
         root = proc.aliases.get(name, name)
