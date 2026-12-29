@@ -47,6 +47,7 @@ python3 -B -m verification.loops.schedule --rust
 python3 -B -m verification.loops.history --rust
 python3 -B -m verification.loops.checks --rust --cross --matrix
 python3 -B -m verification.loops.sweep
+python3 -B -m verification.loops.frame
 python3 -B -m verification.vector.baseline --loops
 ```
 
@@ -55,6 +56,8 @@ python3 -B -m verification.vector.baseline --loops
 `schedule` проверяет арифметику и порядок индексов вплоть до верхнего края `u64`. `history` анализирует символы из настоящего объекта AArch64 и отвергает непокрытые инструкции. Оба стенда и малая матрица входят в обычный `verify.py`. Дополнительный `sweep` выполняет все семь режимов на сгенерированных программах с несколькими изменяемыми переменными и ранними выходами. Для `baseline --loops` нужна локальная история Git с `3c68d58`. Сверяются все примеры той ревизии со штатными флагами и явными профилями SIMD на O0–O3.
 
 Для [повторения замеров](loops-performance.md#пересчёт-и-повторение) доступны отдельные стенды времени исполнения и компиляции. Команда `python3 -B -m verification.loops.replay` проверяет сохранённые числа без внешних проектов.
+
+[Отдельная проверка FrameGate](../verification/loops/frame.py) использует локальные [исходник с 20 условиями](../verification/lab/FrameGateOrdered.aid) и [входные данные](../verification/lab/framegate.json). Для проверки нужны оба фронтенда и LLVM с поддержкой AArch64. На декодированных инструкциях O1–O3 проверяются наблюдения двух сигналов, выбор полей обеих записей и три последовательных действия release. Для [одновременного выпуска и отрицательных контролей измерений](../verification/logs/2026-12-29-loop-audit.md) есть отдельные команды.
 
 ## Векторные вычисления
 

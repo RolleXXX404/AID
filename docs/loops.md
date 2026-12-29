@@ -49,6 +49,13 @@ target/release/aidc-rs raw examples/systems/simd.aid --loops keep \
 
 Оба фронтенда независимо выпускают одинаковый IR. В Python режим принимает `compile_source(source, loops="keep")`. Последующий `module.llvm_ir(loops="expand")` даёт контрольную версию. Для отдельных позиций задаётся `loopir.Selection.parse("auto", ["15:5=4"])`. В Rust используйте `compile_with_options`, `CodegenOptions` и `LoopPolicy`. При работе через `batch` каждый запрос заново проверяется, а ключ объектного кеша содержит политику и весь полученный текст IR.
 
+Два цикла одной процедуры можно настраивать независимо. В [FrameGateOrdered](../verification/lab/FrameGateOrdered.aid) первое ожидание ограничено четырьмя чтениями, второе тремя. Эта команда разворачивает первое по два шага и оставляет второе с одним шагом на оборот.
+
+```bash
+python3 -B aidc.py ir verification/lab/FrameGateOrdered.aid --target aarch64 \
+  --loops keep --loop-at 53:5=2 -O2
+```
+
 ## Как выполняется группа
 
 | Конструкция | Последняя группа и выход |

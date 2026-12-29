@@ -1,0 +1,10 @@
+PASS ready=[99,99,99,2], route=[99,99,1], surface=303, target=902
+PASS expand O1-O3 default/NEON, edges=0
+PASS auto O1-O3 default/NEON, edges=0
+PASS keep O1-O3 default/NEON, edges=2
+PASS 2 O1-O3 default/NEON, edges=1
+PASS ['--loops=expand', '--loop-at=60:5=keep'] O1-O3 default/NEON, edges=1
+PASS ['--loops=keep', '--loop-at=53:5=2'] O1-O3 default/NEON, edges=2
+PASS ['--loops=keep', '--loop-at=60:5=expand'] O1-O3 default/NEON, edges=1
+PASS FrameGate 42 symbols, 8 distinct listings, 55296 traces, 4 rejected controls
+exit 0
