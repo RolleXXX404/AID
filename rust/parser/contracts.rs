@@ -51,9 +51,11 @@ impl<'s> Parser<'s> {
             ));
         }
         self.expect("in")?;
-        let start = self.nat()?;
+        let lower = self.nat()?;
+        let start = self.displaced_index(lower)?;
         self.expect("..")?;
-        let end = self.nat()?;
+        let upper = self.nat()?;
+        let end = self.displaced_index(upper)?;
         if start > end || end > 256 {
             return Err(at.error("E80", "expected 0 <= start <= end <= 256 for all"));
         }

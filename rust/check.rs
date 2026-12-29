@@ -50,8 +50,15 @@ impl Range {
     }
 }
 
+#[derive(Clone, Copy)]
+struct Compared {
+    id: Id,
+    bounds: [(u64, u64); 2],
+}
+
 #[derive(Clone, Default)]
 struct State<'s> {
+    compared: Option<Compared>,
     dead: bool,
     rights: crate::ownership::Rights<'s>,
     mutable: BTreeSet<&'s str>,
@@ -317,6 +324,53 @@ fn refine_mask<'s>(
     };
 }
 
+fn refine_pair(
+    nodes: &[Expression<'_>],
+    state: &mut State<'_>,
+    ids: [Id; 2],
+    op: &str,
+    truth: bool,
+    facts: Compared,
+) {
+    for (i, id) in ids.into_iter().enumerate() {
+        if !matches!(nodes[id].kind, Expr::Name) {
+            continue;
+        }
+        let Some(range) = state.scalars.get_mut(nodes[id].at.text) else {
+            continue;
+        };
+        let (low, high) = facts.bounds[1 - i];
+        let (mut lo, mut hi) = (i128::from(range.lo), i128::from(range.hi));
+        match (op, truth) {
+            ("==", true) | ("!=", false) => {
+                lo = lo.max(i128::from(low));
+                hi = hi.min(i128::from(high));
+            }
+            ("!=", true) | ("==", false) => {
+                if low == high {
+                    lo += i128::from(range.lo == low);
+                    hi -= i128::from(range.hi == low);
+                }
+            }
+            _ => {
+                let below = matches!(op, "<" | "<=") ^ !truth ^ (i == 1);
+                let strict = matches!(op, "<" | ">") == truth;
+                if below {
+                    hi = hi.min(i128::from(high) - i128::from(strict));
+                } else {
+                    lo = lo.max(i128::from(low) + i128::from(strict));
+                }
+            }
+        }
+        if lo > hi {
+            state.dead = true;
+        } else {
+            range.lo = lo as u64;
+            range.hi = hi as u64;
+        }
+    }
+}
+
 fn refine<'s>(nodes: &[Expression<'s>], state: &mut State<'s>, cond: Id, truth: bool) {
     let expr = &nodes[cond];
     if let Expr::Is(inner, domain, negative) = expr.kind {
@@ -350,7 +404,14 @@ fn refine<'s>(nodes: &[Expression<'s>], state: &mut State<'s>, cond: Id, truth: 
             };
             (b, k)
         }
-        _ => return,
+        _ => {
+            if let Some(pair) = state.compared.take()
+                && pair.id == cond
+            {
+                refine_pair(nodes, state, [a, b], op, truth, pair);
+            }
+            return;
+        }
     };
     if !truth {
         op = match op {
@@ -1057,6 +1118,16 @@ impl<'s> Checker<'_, 's> {
                     return Err(at.error("E55", "only nominal equality is allowed"));
                 }
                 let mut value = binary(at, a, b)?;
+                if value.w == 1
+                    && a.domain.is_none()
+                    && literal(&self.nodes[*left]).is_none()
+                    && literal(&self.nodes[*right]).is_none()
+                {
+                    state.compared = Some(Compared {
+                        id,
+                        bounds: [(a.lo, a.hi), (b.lo, b.hi)],
+                    });
+                }
                 if at.text == "&" {
                     for (word, bits) in [(a, *right), (b, *left)] {
                         if let Some(k) = literal(&self.nodes[bits]) {

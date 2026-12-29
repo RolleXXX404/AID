@@ -368,8 +368,15 @@ class Parser:
     def static_subscript(self):
         name = self.cur.s if self.cur.s in self.indices else None
         value = self.nat(store=True)
-        if name is None or self.cur.s not in ('+', '-'):
+        if name is None:
             return value, name
+        result = self.displaced(value)
+        delta = result - value
+        return result, ShiftedIndex(name, delta) if delta else name
+
+    def displaced(self, value):
+        if self.cur.s not in ('+', '-'):
+            return value
         op = self.take()
         if self.cur.s in self.indices:
             self.cur.fail('E02', 'expected a constant displacement')
@@ -377,7 +384,7 @@ class Parser:
         delta = amount if op.s == '+' else -amount
         if not 0 <= value + delta < 1 << 64:
             op.fail('E16', 'index displacement is outside u64')
-        return value + delta, ShiftedIndex(name, delta) if delta else name
+        return value + delta
 
     def variant(self, token):
         domain = self.domains[token.s]
@@ -676,9 +683,9 @@ class Parser:
         ):
             binder.fail('E11', 'postcondition index shadows a parameter or intrinsic')
         self.take('in')
-        start = self.nat()
+        start = self.displaced(self.nat())
         self.take('..')
-        end = self.nat()
+        end = self.displaced(self.nat())
         if start > end or end > 256:
             token.fail('E80', 'expected 0 <= start <= end <= 256 for all')
         self.family_budget -= max(end - start, 1)

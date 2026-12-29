@@ -60,6 +60,7 @@ class State:
     rights: Rights = field(default_factory=Rights)
     dead: bool = False
     cells: dict[tuple[str, int], Value] = field(default_factory=dict)
+    comparison: tuple[Node, Value, Value] | None = None
 
     def fork(self):
         return State(
@@ -71,6 +72,7 @@ class State:
             self.rights.fork(),
             self.dead,
             self.cells.copy(),
+            self.comparison,
         )
 
     def place(self, node):
@@ -255,6 +257,32 @@ def masked_edge(env, subject, op, k):
     table[key] = replace(old, lo=lo, hi=hi, zeros=zeros, ones=ones)
 
 
+def narrow_pair(env, cond, op, left, right):
+    """Intersect stable names with proven outer bounds from one evaluation."""
+    for node, value, other, relation in (
+        (cond.args[0], left, right, op),
+        (cond.args[1], right, left, op.translate(str.maketrans('<>', '><'))),
+    ):
+        if node.op != 'name':
+            continue
+        old = env.names.get(node.t.s)
+        if old is None or old.ref != value.ref:
+            continue
+        lo, hi = old.lo, old.hi
+        if relation in ('>', '>=', '=='):
+            lo = max(lo, other.lo + int(relation == '>'))
+        if relation in ('<', '<=', '=='):
+            hi = min(hi, other.hi - int(relation == '<'))
+        if relation == '!=' and other.lo == other.hi:
+            lo += int(lo == other.lo)
+            hi -= int(hi == other.lo)
+        if lo > hi:
+            env.dead = True
+        elif (lo, hi) != (old.lo, old.hi):
+            origin = Note(cond.t, f'{node.t.s} limited to {lo}..{hi} by comparison with {other.interval}')
+            env.names[node.t.s] = replace(old, lo=lo, hi=hi, origin=origin)
+
+
 def narrow(env, cond, truth):
     # Refine the value currently bound to this name on one edge. Impossible
     # edges are still type checked and retain all linear obligations.
@@ -283,9 +311,12 @@ def narrow(env, cond, truth):
         a, b = b, a
         op = {'==': '==', '!=': '!=', '<': '>', '>': '<', '<=': '>=', '>=': '<='}[op]
     k = literal(b)
-    if k is None:
-        return
     op = op if truth else {'==': '!=', '!=': '==', '<': '>=', '>': '<=', '<=': '>', '>=': '<'}[op]
+    if k is None:
+        pair, env.comparison = env.comparison, None
+        if pair is not None and pair[0] is cond:
+            narrow_pair(env, cond, op, *pair[1:])
+        return
     table, key = env.place(a)
     if key not in table:
         masked_edge(env, a, op, k)
@@ -626,6 +657,9 @@ class Checker:
         if a.w == 1:
             t.fail('E12', 'integer operand required')
         if op in CMP:
+            # Carry bounds with the branch, never re-evaluate either side.
+            if a.ref.domain is None and all(x.op not in ('lit', 'const') for x in args):
+                env.comparison = (n, a, b)
             return top(self.operation(t, op, 1, [a.ref, b.ref]))
         w, full = a.w, (1 << a.w) - 1
         lo, hi = 0, full

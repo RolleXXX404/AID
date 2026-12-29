@@ -1,0 +1,12 @@
+PASS debug: 997 cases, 435 identical IR, 562 identical codes and positions (5 error codes)
+PASS release: 997 cases, 435 identical IR, 562 identical codes and positions (5 error codes)
+PASS debug: 4 cases, 0 identical IR, 4 identical codes and positions (2 error codes)
+PASS release: 4 cases, 0 identical IR, 4 identical codes and positions (2 error codes)
+PASS aarch64: handoff compact bound identical IR/assembly/objects O0-O3
+PASS riscv64: handoff compact bound identical IR/assembly/objects O0-O3
+PASS x86_64: handoff compact bound identical IR/assembly/objects O0-O3
+PASS aarch64: original and shorter mos_open, both encoders
+PASS riscv64: original and shorter mos_open, both encoders
+PASS x86_64: original and shorter mos_open, both encoders
+PASS wasm32: original and shorter mos_open, both encoders
+exit 0

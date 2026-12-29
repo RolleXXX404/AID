@@ -228,10 +228,35 @@ def refine(frame, comparison, truth, producers=None):
     if type(var.key) is int:
         var, bound = bound, var
         op = op.translate(str.maketrans('<>', '><'))
-    if type(var.key) is int or type(bound.key) is not int:
+    if type(var.key) is int:
         return
     if not truth:
         op = {'==': '!=', '!=': '==', '>': '<=', '<=': '>', '>=': '<', '<': '>='}[op]
+    if type(bound.key) is not int:
+        # Reconstruct the interval projection independently from the SSA
+        # definitions actually compared on this edge. Never consult the AST.
+        if var.domain is not None or bound.domain is not None:
+            return
+        (a, b), (c, d) = frame.bounds(var), frame.bounds(bound)
+        if op in ('>', '>='):
+            var, bound = bound, var
+            a, b, c, d = c, d, a, b
+            op = '<' if op == '>' else '<='
+        if op in ('<', '<='):
+            strict = int(op == '<')
+            vl, vr, bl, br = a, min(b, d - strict), max(c, a + strict), d
+        elif op == '==':
+            vl = bl = max(a, c)
+            vr = br = min(b, d)
+        else:
+            vl, vr = a + int(a == c == d), b - int(b == c == d)
+            bl, br = c + int(c == a == b), d - int(d == a == b)
+        for ref, low, high in ((var, vl, vr), (bound, bl, br)):
+            if low <= high:
+                frame.scalars[ref] = low, high
+            else:
+                frame.dead = True
+        return
     old = frame.bounds(var)
     k = bound.key
     if producers is not None:
