@@ -1,0 +1,8 @@
+FrameGateHistory repeat on 54dfabfd390b3fc82cb49134356083727afd0681
+$ python3 -B aidc.py verify --mutate verification/lab/FrameGateHistory.aid --rust --budget-ms 2400000 -o FrameGateHistory-full.json
+FrameGate full scan and seven-case plans from cfa5877. FrameGateHistory full scan from this run.
+PASS FrameGate 83 unchanged classifications {'static_rejected': 28, 'contract_rejected': 17, 'different': 38, 'equivalent': 0, 'UNKNOWN': 0} elapsed seconds 407.954579323
+PASS FrameGate all seven planned edits have the same classifications
+PASS FrameGateHistory 83 unchanged classifications {'static_rejected': 28, 'contract_rejected': 55, 'different': 0, 'equivalent': 0, 'UNKNOWN': 0} elapsed seconds 250.050335477
+PASS FrameGateHistory all seven planned edits have the same classifications
+exit 0

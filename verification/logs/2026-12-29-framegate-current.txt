@@ -1,0 +1,20 @@
+PASS 2026-12-28-framegate-full: 10 cases replayed
+PASS 2026-12-28-framegate-full: 20 cases replayed
+PASS 2026-12-28-framegate-full: 30 cases replayed
+PASS 2026-12-28-framegate-full: 40 cases replayed
+PASS 2026-12-28-framegate-full: 50 cases replayed
+PASS 2026-12-28-framegate-full: 60 cases replayed
+PASS 2026-12-28-framegate-full: 70 cases replayed
+PASS 2026-12-28-framegate-full: 80 cases replayed
+PASS 2026-12-28-framegate-full: 83 cases replayed
+PASS 2026-12-28-framegate-history-full: 10 cases replayed
+PASS 2026-12-28-framegate-history-full: 20 cases replayed
+PASS 2026-12-28-framegate-history-full: 30 cases replayed
+PASS 2026-12-28-framegate-history-full: 40 cases replayed
+PASS 2026-12-28-framegate-history-full: 50 cases replayed
+PASS 2026-12-28-framegate-history-full: 60 cases replayed
+PASS 2026-12-28-framegate-history-full: 70 cases replayed
+PASS 2026-12-28-framegate-history-full: 80 cases replayed
+PASS 2026-12-28-framegate-history-full: 83 cases replayed
+PASS all 166 archived FrameGate cases verified by both front ends
+exit 0

@@ -1,0 +1,85 @@
+AID 7585a82797a97cd2ef8ddc4e2e105a17630d99eb, Linux aarch64, Python 3.13.5
+$ cargo test --offline --locked --all-features
+
+running 6 tests
+......
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.31s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+
+running 41 tests
+.........................................
+test result: ok. 41 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.18s
+
+
+running 7 tests
+.......
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+PASS: cargo test did not invoke the solver
+
+$ python3 -B verification/event_order.py --rust --all-limits
+PASS retry before: 63 cases, {'OK': 31, 'E72': 22, 'E70': 3, 'E71': 4, 'E02': 2, 'E75': 1}
+PASS debug: 63 cases, 31 identical IR, 32 identical codes and positions (5 error codes)
+PASS release: 63 cases, 31 identical IR, 32 identical codes and positions (5 error codes)
+PASS SC only OrderAB: 0/6 stale responses
+PASS SC only OrderBA: 1/6 stale responses
+PASS Python before: reversed and self false, early and disjoint undefined
+PASS Rust before: reversed and self false, early and disjoint undefined
+PASS A64 snapshot: exact LDAR operands, compare and result at O1-O3 for both bodies
+PASS before snapshot: 4 claims, 2 encodings, 12 identical LLVM and ELF pairs
+PASS before frame_gate: 20 claims, 2 encodings, 12 identical LLVM and ELF pairs
+PASS before aba: 10 claims, 2 encodings, 12 identical LLVM and ELF pairs
+PASS before split: 3 claims, 2 encodings, 12 identical LLVM and ELF pairs
+PASS before nested: 6 claims, 2 encodings, 12 identical LLVM and ELF pairs
+PASS before choose: 2 claims, 2 encodings, 12 identical LLVM and ELF pairs
+PASS before early: 3 claims, 2 encodings, 12 identical LLVM and ELF pairs
+PASS before bounded_1: 4 claims, 2 encodings, 12 identical LLVM and ELF pairs
+PASS before bounded_4: 4 claims, 2 encodings, 12 identical LLVM and ELF pairs
+PASS before bounded_16: 4 claims, 2 encodings, 12 identical LLVM and ELF pairs
+PASS before bounded_64: 4 claims, 2 encodings, 12 identical LLVM and ELF pairs
+PASS before bounded_256: 4 claims, 2 encodings, 12 identical LLVM and ELF pairs
+PASS before: 144 matching object pairs
+
+$ python3 -B verification/module_mutations.py --rust
+PASS limit-literal: 9 replays {'static_rejected': 1, 'contract_rejected': 0, 'different': 8, 'equivalent': 0, 'UNKNOWN': 0}
+PASS limit-root: 9 replays {'static_rejected': 1, 'contract_rejected': 0, 'different': 8, 'equivalent': 0, 'UNKNOWN': 0}
+PASS limit-qualified: 9 replays {'static_rejected': 1, 'contract_rejected': 0, 'different': 8, 'equivalent': 0, 'UNKNOWN': 0}
+PASS limit-alias: 9 replays {'static_rejected': 1, 'contract_rejected': 0, 'different': 8, 'equivalent': 0, 'UNKNOWN': 0}
+PASS limit-private: 9 replays {'static_rejected': 1, 'contract_rejected': 0, 'different': 8, 'equivalent': 0, 'UNKNOWN': 0}
+PASS boundary-literal: 3 replays {'static_rejected': 0, 'contract_rejected': 0, 'different': 3, 'equivalent': 0, 'UNKNOWN': 0}
+PASS boundary-root: 3 replays {'static_rejected': 0, 'contract_rejected': 0, 'different': 3, 'equivalent': 0, 'UNKNOWN': 0}
+PASS boundary-qualified: 3 replays {'static_rejected': 0, 'contract_rejected': 0, 'different': 3, 'equivalent': 0, 'UNKNOWN': 0}
+PASS boundary-alias: 3 replays {'static_rejected': 0, 'contract_rejected': 0, 'different': 3, 'equivalent': 0, 'UNKNOWN': 0}
+PASS boundary-private: 3 replays {'static_rejected': 0, 'contract_rejected': 0, 'different': 3, 'equivalent': 0, 'UNKNOWN': 0}
+PASS finish-literal: 4 replays {'static_rejected': 3, 'contract_rejected': 0, 'different': 1, 'equivalent': 0, 'UNKNOWN': 0}
+PASS finish-root: 4 replays {'static_rejected': 3, 'contract_rejected': 0, 'different': 1, 'equivalent': 0, 'UNKNOWN': 0}
+PASS finish-qualified: 4 replays {'static_rejected': 3, 'contract_rejected': 0, 'different': 1, 'equivalent': 0, 'UNKNOWN': 0}
+PASS finish-alias: 4 replays {'static_rejected': 3, 'contract_rejected': 0, 'different': 1, 'equivalent': 0, 'UNKNOWN': 0}
+PASS finish-private: 4 replays {'static_rejected': 3, 'contract_rejected': 0, 'different': 1, 'equivalent': 0, 'UNKNOWN': 0}
+PASS call-private: 1 replays {'static_rejected': 0, 'contract_rejected': 1, 'different': 0, 'equivalent': 0, 'UNKNOWN': 0}
+PASS call-qualified: 1 replays {'static_rejected': 0, 'contract_rejected': 1, 'different': 0, 'equivalent': 0, 'UNKNOWN': 0}
+PASS call-alias: 1 replays {'static_rejected': 0, 'contract_rejected': 1, 'different': 0, 'equivalent': 0, 'UNKNOWN': 0}
+PASS call-imported: 1 replays {'static_rejected': 0, 'contract_rejected': 1, 'different': 0, 'equivalent': 0, 'UNKNOWN': 0}
+PASS call-signals: 1 replays {'static_rejected': 0, 'contract_rejected': 1, 'different': 0, 'equivalent': 0, 'UNKNOWN': 0}
+PASS chain-prior: 1 replays {'static_rejected': 0, 'contract_rejected': 1, 'different': 0, 'equivalent': 0, 'UNKNOWN': 0}
+PASS chain-wide: 1 replays {'static_rejected': 0, 'contract_rejected': 1, 'different': 0, 'equivalent': 0, 'UNKNOWN': 0}
+PASS chain-nested: 1 replays {'static_rejected': 0, 'contract_rejected': 1, 'different': 0, 'equivalent': 0, 'UNKNOWN': 0}
+PASS chain-same-name: 1 replays {'static_rejected': 0, 'contract_rejected': 1, 'different': 0, 'equivalent': 0, 'UNKNOWN': 0}
+PASS chain-post: 1 replays {'static_rejected': 0, 'contract_rejected': 1, 'different': 0, 'equivalent': 0, 'UNKNOWN': 0}
+PASS chain-signal: 1 replays {'static_rejected': 0, 'contract_rejected': 1, 'different': 0, 'equivalent': 0, 'UNKNOWN': 0}
+PASS abstract helper control: E76 remains UNKNOWN without a real witness
+PASS loop-first: 1 replays {'static_rejected': 0, 'contract_rejected': 1, 'different': 0, 'equivalent': 0, 'UNKNOWN': 0}
+PASS loop-second: 1 replays {'static_rejected': 0, 'contract_rejected': 1, 'different': 0, 'equivalent': 0, 'UNKNOWN': 0}
+PASS loop-retry: 2 replays {'static_rejected': 0, 'contract_rejected': 1, 'different': 1, 'equivalent': 0, 'UNKNOWN': 0}
+PASS two-file CLI: 2 aliased limits and 1 aliased E76
+exit 0
