@@ -1,0 +1,15 @@
+AID baseline artifacts, local snapshots with no external inputs
+before 3c68d58d9d686e1d5ed18629b5e73e54a1386dc8
+aarch64 {'sources': 31, 'ir': 124, 'asm': 124, 'obj': 124, 'simd_ir': 124, 'simd_asm': 124, 'simd_obj': 124, 'proofs': 39}
+riscv64 {'sources': 31, 'ir': 124, 'asm': 124, 'obj': 124, 'simd_ir': 124, 'simd_asm': 124, 'simd_obj': 124, 'proofs': 39}
+x86_64 {'sources': 31, 'ir': 124, 'asm': 124, 'obj': 124, 'simd_ir': 248, 'simd_asm': 248, 'simd_obj': 248, 'proofs': 39}
+wasm32 {'E07': 21, 'sources': 10, 'proofs': 20, 'ir': 40, 'asm': 40, 'obj': 40, 'simd_ir': 40, 'simd_asm': 40, 'simd_obj': 40}
+after 2136c25c29211d020b2419151fb117b281759967
+aarch64 {'sources': 31, 'ir': 124, 'asm': 124, 'obj': 124, 'simd_ir': 124, 'simd_asm': 124, 'simd_obj': 124, 'proofs': 39}
+riscv64 {'sources': 31, 'ir': 124, 'asm': 124, 'obj': 124, 'simd_ir': 124, 'simd_asm': 124, 'simd_obj': 124, 'proofs': 39}
+x86_64 {'sources': 31, 'ir': 124, 'asm': 124, 'obj': 124, 'simd_ir': 248, 'simd_asm': 248, 'simd_obj': 248, 'proofs': 39}
+wasm32 {'E07': 21, 'sources': 10, 'proofs': 20, 'ir': 40, 'asm': 40, 'obj': 40, 'simd_ir': 40, 'simd_asm': 40, 'simd_obj': 40}
+full byte comparison passed 3424 {'.asm': 948, '.ir': 948, '.obj': 948, '.json': 237, '.ll': 206, '.smt2': 137}
+manifest digest a83f7279b23b416cf3979a8aa21ef274d5a2c0c9cdd5119afd0384e83a95d32b
+object bytes 725520
+exit 0
