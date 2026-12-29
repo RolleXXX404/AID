@@ -88,6 +88,8 @@ def main(args):
         step('verification/native.py', *frontend)
         step('verification/records.py', *frontend, timeout=180)
         step('verification/wasm.py', *frontend)
+        step('-m', 'verification.vector.checks', *frontend,
+             *(['--cross'] if args.cross else []), timeout=600)
         step('verification/objects.py')
         step('verification/doccheck.py')
         if args.cross:

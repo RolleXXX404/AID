@@ -1,0 +1,39 @@
+// Uneven lengths exercise full vectors, smaller packets and the final scalar word.
+proc peak31(frame: loan view<u32,31>) -> u32 uses [read(frame)] {
+    let mut peak: u32 = 123;
+    for i in 0..31 {
+        let w = frame[i];
+        let value = w & 1023;
+        if value > 1 {
+            if value < 197 {
+                if (w & 4096) == 0 {
+                    let score = ((value *% 67) << 5) | i;
+                    if peak <= score { peak = score; }
+                }
+            }
+        }
+    }
+    return peak;
+}
+
+proc floor13(frame: loan view<u64,13>) -> u64 uses [read(frame)] {
+    let mut best: u64 = 0xffff_ffff_ffff_ff37;
+    for i in 1..13 {
+        let w = frame[i];
+        if (w & 2) == 2 {
+            let v = (w +% i) ^ 53;
+            if v < best { best = v; }
+        }
+    }
+    return best;
+}
+
+// Every output depends on the previous word. This is not a min/max fold.
+proc prefix16(a: edit view<u32,16>) -> u32 uses [read(a), write(a)] {
+    let mut total: u32 = 0;
+    for i in 0..16 {
+        total +%= a[i];
+        store a[i] = total;
+    }
+    return total;
+}
