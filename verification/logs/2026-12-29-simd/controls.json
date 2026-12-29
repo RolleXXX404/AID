@@ -1,0 +1,2571 @@
+{
+  "note": "Earlier local AArch64 measurements on the same host and CPU. Different processes. The Rust target of the original driver is aarch64-unknown-none-softfloat. The first SIMD run used aarch64-unknown-linux-gnu for Rust. Compare only within pairs.",
+  "manifest": "d382ca76fda95f0a3a3968e680c5c345a01eb9dac6d8c1521c4842ff010193eb",
+  "host": "aarch64",
+  "cpu": 6,
+  "scale": 8,
+  "pairs": 32,
+  "sources": {
+    "dispatch.aid": "1d91a70694a791406f0f68a0da31c836399fcd60c290d061e120bdc79c2fa21e",
+    "dispatch.rs": "f7915c995962dea460a0b0fd91fa517a4bf5df4be6e809ff7cd563ab5b460371",
+    "runner.c": "a61c6d742327c692c4062cefbbadd69d495d8b289f64054f25ae705bbb9c6bce"
+  },
+  "O2": {
+    "default_commit": "f344535017f96a2f563f61d4e805d1923f414a10",
+    "original_objects": {
+      "aarch64/aid": {
+        "file_sha256": "197af698c2306454bc3b62ab27bd44d30c5620f25d21121594e18dc2a61c7fec",
+        "file_size": 1464,
+        "functions": {
+          "aid_pick": {
+            "size": 772,
+            "offset": 0,
+            "sha256": "6bc0a8a3003e2868b54f03513e756b4adb7b41ab1c7d6b449db17ee62025a7dd"
+          },
+          "aid_deliver": {
+            "size": 116,
+            "offset": 772,
+            "sha256": "bd696862078f53175097e4de4c31e5acb2c54c100cf89c1eb4f1d8ed71e4cb10"
+          }
+        },
+        "rodata_bytes": 0,
+        "same_elf_without_ensures": true
+      },
+      "aarch64/rust": {
+        "file_sha256": "28c79f9697b1f836e73c8c7dbf6ce5d19cb345bf8ec73c2eb60695a7d9a680df",
+        "file_size": 1440,
+        "functions": {
+          "rust_deliver": {
+            "size": 120,
+            "offset": 0,
+            "sha256": "7ee3f0e18dcf32235b2ad0979cfb7c35de88fa2b58dee67e51a5c9679af8b636"
+          },
+          "rust_pick": {
+            "size": 80,
+            "offset": 0,
+            "sha256": "a0685ca9d12a2848c41249c43d3d91455eba3995772c0584767258a116d03d2f"
+          }
+        },
+        "rodata_bytes": 0
+      }
+    },
+    "original_results": [
+      {
+        "workload": "dense",
+        "operation": "pick",
+        "layouts": {
+          "0": {
+            "pairs": 32,
+            "aid_ns": 15.120407104492188,
+            "rust_ns": 23.285398483276367,
+            "aid_iqr": [
+              14.997347831726074,
+              15.254864692687988
+            ],
+            "rust_iqr": [
+              23.18769598007202,
+              23.403440952301025
+            ],
+            "rust_over_aid": 1.541650788023849,
+            "ratio_iqr": [
+              1.524687415507293,
+              1.5581654327402492
+            ],
+            "aid_wins": 32,
+            "rust_wins": 0,
+            "calls_per_language": 16777216
+          },
+          "1": {
+            "pairs": 32,
+            "aid_ns": 15.163569450378418,
+            "rust_ns": 23.37649440765381,
+            "aid_iqr": [
+              15.038176536560059,
+              15.263383865356445
+            ],
+            "rust_iqr": [
+              23.24283218383789,
+              23.485074043273926
+            ],
+            "rust_over_aid": 1.5438582533160743,
+            "ratio_iqr": [
+              1.5310118304038425,
+              1.5562656113619207
+            ],
+            "aid_wins": 32,
+            "rust_wins": 0,
+            "calls_per_language": 16777216
+          },
+          "all": {
+            "pairs": 64,
+            "aid_ns": 15.125324249267578,
+            "rust_ns": 23.324589729309082,
+            "aid_iqr": [
+              15.019401550292969,
+              15.260080337524414
+            ],
+            "rust_iqr": [
+              23.214494705200195,
+              23.447449684143066
+            ],
+            "rust_over_aid": 1.543480845288805,
+            "ratio_iqr": [
+              1.5267159984515881,
+              1.5581011179485118
+            ],
+            "aid_wins": 64,
+            "rust_wins": 0,
+            "calls_per_language": 33554432
+          }
+        },
+        "winner": "AID"
+      },
+      {
+        "workload": "dense",
+        "operation": "deliver",
+        "layouts": {
+          "0": {
+            "pairs": 32,
+            "aid_ns": 3.271748661994934,
+            "rust_ns": 3.3222696781158447,
+            "aid_iqr": [
+              3.2428433895111084,
+              3.315703868865967
+            ],
+            "rust_iqr": [
+              3.3083466291427612,
+              3.360866904258728
+            ],
+            "rust_over_aid": 1.0180306720464853,
+            "ratio_iqr": [
+              1.0032029311553632,
+              1.0284799528694004
+            ],
+            "aid_wins": 24,
+            "rust_wins": 8,
+            "calls_per_language": 134217728
+          },
+          "1": {
+            "pairs": 32,
+            "aid_ns": 3.2572696208953857,
+            "rust_ns": 3.286258578300476,
+            "aid_iqr": [
+              3.223589777946472,
+              3.2817137837409973
+            ],
+            "rust_iqr": [
+              3.264043390750885,
+              3.313319742679596
+            ],
+            "rust_over_aid": 1.0084439423288383,
+            "ratio_iqr": [
+              0.9979044912752298,
+              1.0287341204897558
+            ],
+            "aid_wins": 21,
+            "rust_wins": 11,
+            "calls_per_language": 134217728
+          },
+          "all": {
+            "pairs": 64,
+            "aid_ns": 3.259014368057251,
+            "rust_ns": 3.3120501041412354,
+            "aid_iqr": [
+              3.2423436641693115,
+              3.2928834557533264
+            ],
+            "rust_iqr": [
+              3.2769702076911926,
+              3.3409396409988403
+            ],
+            "rust_over_aid": 1.0143584986092171,
+            "ratio_iqr": [
+              0.9989472712697475,
+              1.0284799528694004
+            ],
+            "aid_wins": 45,
+            "rust_wins": 19,
+            "calls_per_language": 268435456
+          }
+        },
+        "winner": "unclear"
+      },
+      {
+        "workload": "dense",
+        "operation": "pipeline",
+        "layouts": {
+          "0": {
+            "pairs": 32,
+            "aid_ns": 17.6161527633667,
+            "rust_ns": 25.435288429260254,
+            "aid_iqr": [
+              17.49498176574707,
+              17.710453033447266
+            ],
+            "rust_iqr": [
+              25.28160810470581,
+              25.59507942199707
+            ],
+            "rust_over_aid": 1.4404231653646307,
+            "ratio_iqr": [
+              1.4313127805365022,
+              1.4601844477563533
+            ],
+            "aid_wins": 32,
+            "rust_wins": 0,
+            "calls_per_language": 16777216
+          },
+          "1": {
+            "pairs": 32,
+            "aid_ns": 17.533103942871094,
+            "rust_ns": 25.319010734558105,
+            "aid_iqr": [
+              17.421568870544434,
+              17.64491081237793
+            ],
+            "rust_iqr": [
+              25.24671506881714,
+              25.50736093521118
+            ],
+            "rust_over_aid": 1.443837170986714,
+            "ratio_iqr": [
+              1.4363141448652095,
+              1.463488136348673
+            ],
+            "aid_wins": 32,
+            "rust_wins": 0,
+            "calls_per_language": 16777216
+          },
+          "all": {
+            "pairs": 64,
+            "aid_ns": 17.5812349319458,
+            "rust_ns": 25.35343074798584,
+            "aid_iqr": [
+              17.455617904663086,
+              17.68904399871826
+            ],
+            "rust_iqr": [
+              25.27351188659668,
+              25.55991220474243
+            ],
+            "rust_over_aid": 1.4427374525751593,
+            "ratio_iqr": [
+              1.4333351163301131,
+              1.461599700478494
+            ],
+            "aid_wins": 64,
+            "rust_wins": 0,
+            "calls_per_language": 33554432
+          }
+        },
+        "winner": "AID"
+      },
+      {
+        "workload": "mixed",
+        "operation": "pick",
+        "layouts": {
+          "0": {
+            "pairs": 32,
+            "aid_ns": 63.55653190612793,
+            "rust_ns": 77.62645626068115,
+            "aid_iqr": [
+              63.2079439163208,
+              63.878718852996826
+            ],
+            "rust_iqr": [
+              77.10285425186157,
+              78.03216552734375
+            ],
+            "rust_over_aid": 1.221983522049579,
+            "ratio_iqr": [
+              1.205132936802944,
+              1.2360393584621083
+            ],
+            "aid_wins": 32,
+            "rust_wins": 0,
+            "calls_per_language": 16777216
+          },
+          "1": {
+            "pairs": 32,
+            "aid_ns": 64.07265853881836,
+            "rust_ns": 78.80325126647949,
+            "aid_iqr": [
+              63.79070425033569,
+              64.32558107376099
+            ],
+            "rust_iqr": [
+              78.44433116912842,
+              79.02634620666504
+            ],
+            "rust_over_aid": 1.2275771165088445,
+            "ratio_iqr": [
+              1.2228545928423102,
+              1.2389699143930986
+            ],
+            "aid_wins": 32,
+            "rust_wins": 0,
+            "calls_per_language": 16777216
+          },
+          "all": {
+            "pairs": 64,
+            "aid_ns": 63.82261657714844,
+            "rust_ns": 78.2687463760376,
+            "aid_iqr": [
+              63.39063215255737,
+              64.16832494735718
+            ],
+            "rust_iqr": [
+              77.61018896102905,
+              78.8030776977539
+            ],
+            "rust_over_aid": 1.2261820149173586,
+            "ratio_iqr": [
+              1.2130370406285178,
+              1.2385065966033333
+            ],
+            "aid_wins": 64,
+            "rust_wins": 0,
+            "calls_per_language": 33554432
+          }
+        },
+        "winner": "AID"
+      },
+      {
+        "workload": "mixed",
+        "operation": "deliver",
+        "layouts": {
+          "0": {
+            "pairs": 32,
+            "aid_ns": 4.88021719455719,
+            "rust_ns": 5.121113061904907,
+            "aid_iqr": [
+              4.862491071224213,
+              4.948517262935638
+            ],
+            "rust_iqr": [
+              5.096144378185272,
+              5.181779325008392
+            ],
+            "rust_over_aid": 1.0485569455255117,
+            "ratio_iqr": [
+              1.0342116664128582,
+              1.0613219980140594
+            ],
+            "aid_wins": 32,
+            "rust_wins": 0,
+            "calls_per_language": 134217728
+          },
+          "1": {
+            "pairs": 32,
+            "aid_ns": 4.877236843109131,
+            "rust_ns": 4.986481070518494,
+            "aid_iqr": [
+              4.841229021549225,
+              4.951988041400909
+            ],
+            "rust_iqr": [
+              4.965377449989319,
+              5.03202897310257
+            ],
+            "rust_over_aid": 1.0217641209103498,
+            "ratio_iqr": [
+              1.0078956773389758,
+              1.0358028043143106
+            ],
+            "aid_wins": 27,
+            "rust_wins": 5,
+            "calls_per_language": 134217728
+          },
+          "all": {
+            "pairs": 64,
+            "aid_ns": 4.88021719455719,
+            "rust_ns": 5.077353358268738,
+            "aid_iqr": [
+              4.846447467803955,
+              4.948619723320007
+            ],
+            "rust_iqr": [
+              4.987098872661591,
+              5.13577526807785
+            ],
+            "rust_over_aid": 1.0351443542412166,
+            "ratio_iqr": [
+              1.0151046091748508,
+              1.0525416286986764
+            ],
+            "aid_wins": 59,
+            "rust_wins": 5,
+            "calls_per_language": 268435456
+          }
+        },
+        "winner": "unclear"
+      },
+      {
+        "workload": "mixed",
+        "operation": "pipeline",
+        "layouts": {
+          "0": {
+            "pairs": 32,
+            "aid_ns": 68.93018913269043,
+            "rust_ns": 83.32078647613525,
+            "aid_iqr": [
+              68.73081016540527,
+              69.3222131729126
+            ],
+            "rust_iqr": [
+              82.98272943496704,
+              83.90858697891235
+            ],
+            "rust_over_aid": 1.2090676515616479,
+            "ratio_iqr": [
+              1.1979298428147538,
+              1.2204971739820178
+            ],
+            "aid_wins": 32,
+            "rust_wins": 0,
+            "calls_per_language": 16777216
+          },
+          "1": {
+            "pairs": 32,
+            "aid_ns": 68.78008460998535,
+            "rust_ns": 83.70319938659668,
+            "aid_iqr": [
+              68.43015575408936,
+              69.2229962348938
+            ],
+            "rust_iqr": [
+              83.21459102630615,
+              84.04473543167114
+            ],
+            "rust_over_aid": 1.2154372501429407,
+            "ratio_iqr": [
+              1.201880094020178,
+              1.2253000463411772
+            ],
+            "aid_wins": 32,
+            "rust_wins": 0,
+            "calls_per_language": 16777216
+          },
+          "all": {
+            "pairs": 64,
+            "aid_ns": 68.84589862823486,
+            "rust_ns": 83.45320892333984,
+            "aid_iqr": [
+              68.57343053817749,
+              69.3071141242981
+            ],
+            "rust_iqr": [
+              83.08879947662354,
+              84.02588415145874
+            ],
+            "rust_over_aid": 1.211232842987599,
+            "ratio_iqr": [
+              1.200399924289974,
+              1.2237232144908587
+            ],
+            "aid_wins": 64,
+            "rust_wins": 0,
+            "calls_per_language": 33554432
+          }
+        },
+        "winner": "AID"
+      }
+    ],
+    "initial_aid": {
+      "sha256": "c6352ffa12638a8f0c33a44235fa64aef9911b1ec338b3f79acd79aa516f5379",
+      "bytes": 1432,
+      "functions": {
+        "aid_pick": {
+          "bytes": 272,
+          "offset": 0,
+          "sha256": "d37198a9cf4e5ccb283191f309be3c5616cae6a8f924bd3f94b83074130610b5"
+        },
+        "aid_deliver": {
+          "bytes": 116,
+          "offset": 272,
+          "sha256": "bd696862078f53175097e4de4c31e5acb2c54c100cf89c1eb4f1d8ed71e4cb10"
+        }
+      },
+      "rodata": 64,
+      "proof": {
+        "procedure": "aid_deliver",
+        "status": "proved",
+        "logic": "QF_BV",
+        "exits": 7,
+        "conditions": 12,
+        "query_sha256": "03fbb979ef61365f27b99cfb7e9c3430c763e6da8fc9d8b83c9ff7f6bc22249f"
+      },
+      "identical_without_ensures": true,
+      "frontends_equal": true,
+      "simd": {
+        "aid_pick": {
+          "name": "aid_pick",
+          "protected": false,
+          "exclusive": [],
+          "ir_packed_types": {
+            "<16 x i32>": 11,
+            "<16 x i1>": 2
+          },
+          "instructions": 68,
+          "vector_instructions": 63,
+          "packed_opcodes": {
+            "ushr": 4,
+            "and": 12,
+            "bic": 4,
+            "cmge": 4,
+            "add": 8,
+            "mul": 4,
+            "cmhi": 4,
+            "shl": 4,
+            "orr": 4,
+            "umax": 3,
+            "umaxv": 1
+          },
+          "status": "packed"
+        },
+        "aid_deliver": {
+          "name": "aid_deliver",
+          "protected": true,
+          "exclusive": [],
+          "ir_packed_types": {},
+          "instructions": 29,
+          "vector_instructions": 0,
+          "packed_opcodes": {},
+          "status": "protected"
+        }
+      }
+    },
+    "initial_rust": {
+      "sha256": "1067ef83b354faaa36f54cf7e207c239981aa6aa1c4b8911761b768f70e591a6",
+      "bytes": 2096,
+      "functions": {
+        "rust_deliver": {
+          "bytes": 120,
+          "offset": 0,
+          "sha256": "7ee3f0e18dcf32235b2ad0979cfb7c35de88fa2b58dee67e51a5c9679af8b636"
+        },
+        "rust_pick": {
+          "bytes": 272,
+          "offset": 0,
+          "sha256": "1ea387ad3a3fc2bcdf130c19960681193993519651cb151687401cfb22aeb36f"
+        }
+      },
+      "rodata": 64
+    },
+    "initial_versus_rust": {
+      "dense_pick": {
+        "aid_ns": {
+          "median": 12.678951263427734,
+          "p95": 13.033550262451172
+        },
+        "reference_ns": {
+          "median": 12.751420021057129,
+          "p95": 13.071794509887695
+        },
+        "reference_over_aid": {
+          "median": 1.0087988189345052,
+          "p95": 1.0352132513567742
+        },
+        "aid_wins": 43,
+        "reference_wins": 21,
+        "pairs": 64,
+        "calls_per_pair": 524288,
+        "winner": "unclear",
+        "layouts": [
+          {
+            "aid_ns": {
+              "median": 12.706618309020996,
+              "p95": 13.059377670288086
+            },
+            "reference_ns": {
+              "median": 12.75251293182373,
+              "p95": 13.06295394897461
+            },
+            "reference_over_aid": {
+              "median": 1.0070262453242205,
+              "p95": 1.0387503538097582
+            },
+            "aid_wins": 18,
+            "reference_wins": 14,
+            "pairs": 32,
+            "calls_per_pair": 524288
+          },
+          {
+            "aid_ns": {
+              "median": 12.674331665039062,
+              "p95": 13.033550262451172
+            },
+            "reference_ns": {
+              "median": 12.751420021057129,
+              "p95": 13.240375518798828
+            },
+            "reference_over_aid": {
+              "median": 1.010119873344577,
+              "p95": 1.0326491195378174
+            },
+            "aid_wins": 25,
+            "reference_wins": 7,
+            "pairs": 32,
+            "calls_per_pair": 524288
+          }
+        ],
+        "checksum": [
+          "99405356672",
+          "1045437667611573655"
+        ]
+      },
+      "dense_deliver": {
+        "aid_ns": {
+          "median": 3.272307515144348,
+          "p95": 3.33640718460083
+        },
+        "reference_ns": {
+          "median": 3.2564749717712402,
+          "p95": 3.331552028656006
+        },
+        "reference_over_aid": {
+          "median": 0.9976856982233264,
+          "p95": 1.025565996884127
+        },
+        "aid_wins": 29,
+        "reference_wins": 35,
+        "pairs": 64,
+        "calls_per_pair": 4194304,
+        "winner": "unclear",
+        "layouts": [
+          {
+            "aid_ns": {
+              "median": 3.2559781074523926,
+              "p95": 3.329366445541382
+            },
+            "reference_ns": {
+              "median": 3.242151141166687,
+              "p95": 3.352984666824341
+            },
+            "reference_over_aid": {
+              "median": 0.998760694686018,
+              "p95": 1.029848502533994
+            },
+            "aid_wins": 16,
+            "reference_wins": 16,
+            "pairs": 32,
+            "calls_per_pair": 4194304
+          },
+          {
+            "aid_ns": {
+              "median": 3.290847063064575,
+              "p95": 3.3539907932281494
+            },
+            "reference_ns": {
+              "median": 3.2695322036743164,
+              "p95": 3.331552028656006
+            },
+            "reference_over_aid": {
+              "median": 0.9973094926830874,
+              "p95": 1.025565996884127
+            },
+            "aid_wins": 13,
+            "reference_wins": 19,
+            "pairs": 32,
+            "calls_per_pair": 4194304
+          }
+        ],
+        "checksum": [
+          "12723885654016",
+          "12975196331183204024"
+        ]
+      },
+      "dense_pipeline": {
+        "aid_ns": {
+          "median": 12.392948150634766,
+          "p95": 12.750425338745117
+        },
+        "reference_ns": {
+          "median": 12.9368896484375,
+          "p95": 13.262529373168945
+        },
+        "reference_over_aid": {
+          "median": 1.0428956452490117,
+          "p95": 1.0691661556167398
+        },
+        "aid_wins": 64,
+        "reference_wins": 0,
+        "pairs": 64,
+        "calls_per_pair": 524288,
+        "winner": "unclear",
+        "layouts": [
+          {
+            "aid_ns": {
+              "median": 12.425829887390137,
+              "p95": 12.750425338745117
+            },
+            "reference_ns": {
+              "median": 12.942899703979492,
+              "p95": 13.264617919921875
+            },
+            "reference_over_aid": {
+              "median": 1.0464064561750823,
+              "p95": 1.0692248678251297
+            },
+            "aid_wins": 32,
+            "reference_wins": 0,
+            "pairs": 32,
+            "calls_per_pair": 524288
+          },
+          {
+            "aid_ns": {
+              "median": 12.336820602416992,
+              "p95": 12.75102424621582
+            },
+            "reference_ns": {
+              "median": 12.92531681060791,
+              "p95": 13.252595901489258
+            },
+            "reference_over_aid": {
+              "median": 1.0417512916643452,
+              "p95": 1.0683384173792687
+            },
+            "aid_wins": 32,
+            "reference_wins": 0,
+            "pairs": 32,
+            "calls_per_pair": 524288
+          }
+        ],
+        "checksum": [
+          "1590485706752",
+          "10365356957785155256"
+        ]
+      },
+      "mixed_pick": {
+        "aid_ns": {
+          "median": 12.700210571289062,
+          "p95": 13.019739151000977
+        },
+        "reference_ns": {
+          "median": 12.780725479125977,
+          "p95": 13.188621520996094
+        },
+        "reference_over_aid": {
+          "median": 1.0046532796332501,
+          "p95": 1.049038095969206
+        },
+        "aid_wins": 38,
+        "reference_wins": 26,
+        "pairs": 64,
+        "calls_per_pair": 524288,
+        "winner": "unclear",
+        "layouts": [
+          {
+            "aid_ns": {
+              "median": 12.687941551208496,
+              "p95": 13.008813858032227
+            },
+            "reference_ns": {
+              "median": 12.780725479125977,
+              "p95": 13.188621520996094
+            },
+            "reference_over_aid": {
+              "median": 1.0051000097357248,
+              "p95": 1.049038095969206
+            },
+            "aid_wins": 21,
+            "reference_wins": 11,
+            "pairs": 32,
+            "calls_per_pair": 524288
+          },
+          {
+            "aid_ns": {
+              "median": 12.718687057495117,
+              "p95": 13.022621154785156
+            },
+            "reference_ns": {
+              "median": 12.775758743286133,
+              "p95": 13.231039047241211
+            },
+            "reference_over_aid": {
+              "median": 1.0039128139680258,
+              "p95": 1.0512823466099588
+            },
+            "aid_wins": 17,
+            "reference_wins": 15,
+            "pairs": 32,
+            "calls_per_pair": 524288
+          }
+        ],
+        "checksum": [
+          "72917124480",
+          "1045437667611573655"
+        ]
+      },
+      "mixed_deliver": {
+        "aid_ns": {
+          "median": 5.064972877502441,
+          "p95": 5.238577604293823
+        },
+        "reference_ns": {
+          "median": 5.132903575897217,
+          "p95": 5.4121763706207275
+        },
+        "reference_over_aid": {
+          "median": 1.0172979194931573,
+          "p95": 1.118322330449856
+        },
+        "aid_wins": 33,
+        "reference_wins": 31,
+        "pairs": 64,
+        "calls_per_pair": 4194304,
+        "winner": "unclear",
+        "layouts": [
+          {
+            "aid_ns": {
+              "median": 5.147686839103699,
+              "p95": 5.3177649974823
+            },
+            "reference_ns": {
+              "median": 4.920127511024475,
+              "p95": 5.020337820053101
+            },
+            "reference_over_aid": {
+              "median": 0.9542080976495073,
+              "p95": 0.9918954682799883
+            },
+            "aid_wins": 1,
+            "reference_wins": 31,
+            "pairs": 32,
+            "calls_per_pair": 4194304
+          },
+          {
+            "aid_ns": {
+              "median": 4.875175714492798,
+              "p95": 5.109483957290649
+            },
+            "reference_ns": {
+              "median": 5.30932092666626,
+              "p95": 5.423464059829712
+            },
+            "reference_over_aid": {
+              "median": 1.0915974774676567,
+              "p95": 1.1309234481302626
+            },
+            "aid_wins": 32,
+            "reference_wins": 0,
+            "pairs": 32,
+            "calls_per_pair": 4194304
+          }
+        ],
+        "checksum": [
+          "9333397203968",
+          "1379483617027496367"
+        ]
+      },
+      "mixed_pipeline": {
+        "aid_ns": {
+          "median": 15.166254043579102,
+          "p95": 15.664400100708008
+        },
+        "reference_ns": {
+          "median": 15.746355056762695,
+          "p95": 16.132394790649414
+        },
+        "reference_over_aid": {
+          "median": 1.0414312807885728,
+          "p95": 1.1045398315479598
+        },
+        "aid_wins": 45,
+        "reference_wins": 19,
+        "pairs": 64,
+        "calls_per_pair": 524288,
+        "winner": "unclear",
+        "layouts": [
+          {
+            "aid_ns": {
+              "median": 15.451412200927734,
+              "p95": 15.75668716430664
+            },
+            "reference_ns": {
+              "median": 15.416245460510254,
+              "p95": 15.675525665283203
+            },
+            "reference_over_aid": {
+              "median": 0.9971560576286618,
+              "p95": 1.017803668737982
+            },
+            "aid_wins": 13,
+            "reference_wins": 19,
+            "pairs": 32,
+            "calls_per_pair": 524288
+          },
+          {
+            "aid_ns": {
+              "median": 14.7540864944458,
+              "p95": 15.104711532592773
+            },
+            "reference_ns": {
+              "median": 15.956162452697754,
+              "p95": 16.215543746948242
+            },
+            "reference_over_aid": {
+              "median": 1.0852840385644305,
+              "p95": 1.1102597842361106
+            },
+            "aid_wins": 32,
+            "reference_wins": 0,
+            "pairs": 32,
+            "calls_per_pair": 524288
+          }
+        ],
+        "checksum": [
+          "1166674650496",
+          "2186186824544098223"
+        ]
+      }
+    },
+    "initial_versus_default": {
+      "dense_pick": {
+        "aid_ns": {
+          "median": 12.71595573425293,
+          "p95": 13.019046783447266
+        },
+        "reference_ns": {
+          "median": 15.156021118164062,
+          "p95": 15.473464965820312
+        },
+        "reference_over_aid": {
+          "median": 1.1948219327586993,
+          "p95": 1.2246278593234439
+        },
+        "aid_wins": 64,
+        "reference_wins": 0,
+        "pairs": 64,
+        "calls_per_pair": 524288,
+        "winner": "aid",
+        "layouts": [
+          {
+            "aid_ns": {
+              "median": 12.704730033874512,
+              "p95": 13.031661987304688
+            },
+            "reference_ns": {
+              "median": 15.18741226196289,
+              "p95": 15.432535171508789
+            },
+            "reference_over_aid": {
+              "median": 1.196043633908835,
+              "p95": 1.2311111963186683
+            },
+            "aid_wins": 32,
+            "reference_wins": 0,
+            "pairs": 32,
+            "calls_per_pair": 524288
+          },
+          {
+            "aid_ns": {
+              "median": 12.734830856323242,
+              "p95": 12.980798721313477
+            },
+            "reference_ns": {
+              "median": 15.121697425842285,
+              "p95": 15.487770080566406
+            },
+            "reference_over_aid": {
+              "median": 1.1929344319086426,
+              "p95": 1.220089057451249
+            },
+            "aid_wins": 32,
+            "reference_wins": 0,
+            "pairs": 32,
+            "calls_per_pair": 524288
+          }
+        ],
+        "checksum": [
+          "99405356672",
+          "1045437667611573655"
+        ]
+      },
+      "dense_deliver": {
+        "aid_ns": {
+          "median": 3.554349184036255,
+          "p95": 3.621640205383301
+        },
+        "reference_ns": {
+          "median": 3.5523250102996826,
+          "p95": 3.6201999187469482
+        },
+        "reference_over_aid": {
+          "median": 0.9992442799220445,
+          "p95": 1.0298390573245397
+        },
+        "aid_wins": 31,
+        "reference_wins": 33,
+        "pairs": 64,
+        "calls_per_pair": 4194304,
+        "winner": "unclear",
+        "layouts": [
+          {
+            "aid_ns": {
+              "median": 3.5559695959091187,
+              "p95": 3.624558448791504
+            },
+            "reference_ns": {
+              "median": 3.555851697921753,
+              "p95": 3.620274305343628
+            },
+            "reference_over_aid": {
+              "median": 1.0020358470656605,
+              "p95": 1.0354016473995455
+            },
+            "aid_wins": 18,
+            "reference_wins": 14,
+            "pairs": 32,
+            "calls_per_pair": 4194304
+          },
+          {
+            "aid_ns": {
+              "median": 3.55417537689209,
+              "p95": 3.598233222961426
+            },
+            "reference_ns": {
+              "median": 3.540695905685425,
+              "p95": 3.617368459701538
+            },
+            "reference_over_aid": {
+              "median": 0.9972258250459236,
+              "p95": 1.0246532467619174
+            },
+            "aid_wins": 13,
+            "reference_wins": 19,
+            "pairs": 32,
+            "calls_per_pair": 4194304
+          }
+        ],
+        "checksum": [
+          "12723885654016",
+          "12975196331183204024"
+        ]
+      },
+      "dense_pipeline": {
+        "aid_ns": {
+          "median": 12.331405639648438,
+          "p95": 12.722414016723633
+        },
+        "reference_ns": {
+          "median": 17.55282211303711,
+          "p95": 17.846126556396484
+        },
+        "reference_over_aid": {
+          "median": 1.4194992968241766,
+          "p95": 1.4514496508254195
+        },
+        "aid_wins": 64,
+        "reference_wins": 0,
+        "pairs": 64,
+        "calls_per_pair": 524288,
+        "winner": "aid",
+        "layouts": [
+          {
+            "aid_ns": {
+              "median": 12.338807106018066,
+              "p95": 12.722414016723633
+            },
+            "reference_ns": {
+              "median": 17.533997535705566,
+              "p95": 17.810760498046875
+            },
+            "reference_over_aid": {
+              "median": 1.4173218002885448,
+              "p95": 1.4477726070447487
+            },
+            "aid_wins": 32,
+            "reference_wins": 0,
+            "pairs": 32,
+            "calls_per_pair": 524288
+          },
+          {
+            "aid_ns": {
+              "median": 12.325048446655273,
+              "p95": 12.79930305480957
+            },
+            "reference_ns": {
+              "median": 17.55863380432129,
+              "p95": 17.89569854736328
+            },
+            "reference_over_aid": {
+              "median": 1.4199978243148812,
+              "p95": 1.4566154482432279
+            },
+            "aid_wins": 32,
+            "reference_wins": 0,
+            "pairs": 32,
+            "calls_per_pair": 524288
+          }
+        ],
+        "checksum": [
+          "1590485706752",
+          "10365356957785155256"
+        ]
+      },
+      "mixed_pick": {
+        "aid_ns": {
+          "median": 12.682826042175293,
+          "p95": 13.084611892700195
+        },
+        "reference_ns": {
+          "median": 63.22557830810547,
+          "p95": 65.77690315246582
+        },
+        "reference_over_aid": {
+          "median": 4.997947777057775,
+          "p95": 5.14816631427735
+        },
+        "aid_wins": 64,
+        "reference_wins": 0,
+        "pairs": 64,
+        "calls_per_pair": 524288,
+        "winner": "aid",
+        "layouts": [
+          {
+            "aid_ns": {
+              "median": 12.708752632141113,
+              "p95": 13.190805435180664
+            },
+            "reference_ns": {
+              "median": 64.38861274719238,
+              "p95": 66.04482650756836
+            },
+            "reference_over_aid": {
+              "median": 5.057385784970776,
+              "p95": 5.158146664348416
+            },
+            "aid_wins": 32,
+            "reference_wins": 0,
+            "pairs": 32,
+            "calls_per_pair": 524288
+          },
+          {
+            "aid_ns": {
+              "median": 12.66678237915039,
+              "p95": 12.975234985351562
+            },
+            "reference_ns": {
+              "median": 62.684020042419434,
+              "p95": 63.1260871887207
+            },
+            "reference_over_aid": {
+              "median": 4.935931613405655,
+              "p95": 5.019790671114763
+            },
+            "aid_wins": 32,
+            "reference_wins": 0,
+            "pairs": 32,
+            "calls_per_pair": 524288
+          }
+        ],
+        "checksum": [
+          "72917124480",
+          "1045437667611573655"
+        ]
+      },
+      "mixed_deliver": {
+        "aid_ns": {
+          "median": 4.868625283241272,
+          "p95": 5.015072822570801
+        },
+        "reference_ns": {
+          "median": 5.003859639167786,
+          "p95": 5.21803879737854
+        },
+        "reference_over_aid": {
+          "median": 1.0245608283580252,
+          "p95": 1.0942607942355944
+        },
+        "aid_wins": 50,
+        "reference_wins": 14,
+        "pairs": 64,
+        "calls_per_pair": 4194304,
+        "winner": "unclear",
+        "layouts": [
+          {
+            "aid_ns": {
+              "median": 4.807114481925964,
+              "p95": 4.9268951416015625
+            },
+            "reference_ns": {
+              "median": 5.168511271476746,
+              "p95": 5.256186008453369
+            },
+            "reference_over_aid": {
+              "median": 1.0726889170110039,
+              "p95": 1.0961613917892286
+            },
+            "aid_wins": 31,
+            "reference_wins": 1,
+            "pairs": 32,
+            "calls_per_pair": 4194304
+          },
+          {
+            "aid_ns": {
+              "median": 4.88776707649231,
+              "p95": 5.029191493988037
+            },
+            "reference_ns": {
+              "median": 4.92260479927063,
+              "p95": 4.992162227630615
+            },
+            "reference_over_aid": {
+              "median": 1.0054794297897682,
+              "p95": 1.0800576721725565
+            },
+            "aid_wins": 19,
+            "reference_wins": 13,
+            "pairs": 32,
+            "calls_per_pair": 4194304
+          }
+        ],
+        "checksum": [
+          "9333397203968",
+          "1379483617027496367"
+        ]
+      },
+      "mixed_pipeline": {
+        "aid_ns": {
+          "median": 15.364338874816895,
+          "p95": 15.747547149658203
+        },
+        "reference_ns": {
+          "median": 68.82195663452148,
+          "p95": 69.33510398864746
+        },
+        "reference_over_aid": {
+          "median": 4.477589179729355,
+          "p95": 4.555489963913572
+        },
+        "aid_wins": 64,
+        "reference_wins": 0,
+        "pairs": 64,
+        "calls_per_pair": 524288,
+        "winner": "aid",
+        "layouts": [
+          {
+            "aid_ns": {
+              "median": 15.395631790161133,
+              "p95": 15.747547149658203
+            },
+            "reference_ns": {
+              "median": 68.93714237213135,
+              "p95": 69.82276725769043
+            },
+            "reference_over_aid": {
+              "median": 4.484769003124873,
+              "p95": 4.553872938042097
+            },
+            "aid_wins": 32,
+            "reference_wins": 0,
+            "pairs": 32,
+            "calls_per_pair": 524288
+          },
+          {
+            "aid_ns": {
+              "median": 15.344619750976562,
+              "p95": 15.760461807250977
+            },
+            "reference_ns": {
+              "median": 68.75793170928955,
+              "p95": 69.24102783203125
+            },
+            "reference_over_aid": {
+              "median": 4.4761118544239515,
+              "p95": 4.559955556567336
+            },
+            "aid_wins": 32,
+            "reference_wins": 0,
+            "pairs": 32,
+            "calls_per_pair": 524288
+          }
+        ],
+        "checksum": [
+          "1166674650496",
+          "2186186824544098223"
+        ]
+      }
+    }
+  },
+  "O3": {
+    "default_commit": "f344535017f96a2f563f61d4e805d1923f414a10",
+    "original_objects": {
+      "aarch64/aid": {
+        "file_sha256": "197af698c2306454bc3b62ab27bd44d30c5620f25d21121594e18dc2a61c7fec",
+        "file_size": 1464,
+        "functions": {
+          "aid_pick": {
+            "size": 772,
+            "offset": 0,
+            "sha256": "6bc0a8a3003e2868b54f03513e756b4adb7b41ab1c7d6b449db17ee62025a7dd"
+          },
+          "aid_deliver": {
+            "size": 116,
+            "offset": 772,
+            "sha256": "bd696862078f53175097e4de4c31e5acb2c54c100cf89c1eb4f1d8ed71e4cb10"
+          }
+        },
+        "rodata_bytes": 0,
+        "same_elf_without_ensures": true
+      },
+      "aarch64/rust": {
+        "file_sha256": "63fcf9eec891cef21117377646ea1e3fa0bd1d69ad4ed89d7fe156007d9f07b1",
+        "file_size": 2480,
+        "functions": {
+          "rust_deliver": {
+            "size": 120,
+            "offset": 0,
+            "sha256": "7ee3f0e18dcf32235b2ad0979cfb7c35de88fa2b58dee67e51a5c9679af8b636"
+          },
+          "rust_pick": {
+            "size": 1116,
+            "offset": 0,
+            "sha256": "e3cb96fe6a6c1368d29f49f59a1edc64ec3c99f3120079326e3d8a29aa1a01c7"
+          }
+        },
+        "rodata_bytes": 0
+      }
+    },
+    "original_results": [
+      {
+        "workload": "dense",
+        "operation": "pick",
+        "layouts": {
+          "0": {
+            "pairs": 32,
+            "aid_ns": 15.085489273071289,
+            "rust_ns": 17.518003463745117,
+            "aid_iqr": [
+              15.010460376739502,
+              15.19786787033081
+            ],
+            "rust_iqr": [
+              17.361690521240234,
+              17.663910388946533
+            ],
+            "rust_over_aid": 1.1569991555460795,
+            "ratio_iqr": [
+              1.1416384109007074,
+              1.1706431451544823
+            ],
+            "aid_wins": 32,
+            "rust_wins": 0,
+            "calls_per_language": 16777216
+          },
+          "1": {
+            "pairs": 32,
+            "aid_ns": 15.15890121459961,
+            "rust_ns": 17.424424171447754,
+            "aid_iqr": [
+              15.023871898651123,
+              15.314965724945068
+            ],
+            "rust_iqr": [
+              17.29128360748291,
+              17.587294101715088
+            ],
+            "rust_over_aid": 1.150098558857919,
+            "ratio_iqr": [
+              1.1344660767888066,
+              1.163531265034712
+            ],
+            "aid_wins": 32,
+            "rust_wins": 0,
+            "calls_per_language": 16777216
+          },
+          "all": {
+            "pairs": 64,
+            "aid_ns": 15.112906455993652,
+            "rust_ns": 17.449210166931152,
+            "aid_iqr": [
+              15.01150369644165,
+              15.284692287445068
+            ],
+            "rust_iqr": [
+              17.333452701568604,
+              17.606120109558105
+            ],
+            "rust_over_aid": 1.1549313609985206,
+            "ratio_iqr": [
+              1.1401140867530355,
+              1.1687669107561802
+            ],
+            "aid_wins": 64,
+            "rust_wins": 0,
+            "calls_per_language": 33554432
+          }
+        },
+        "winner": "AID"
+      },
+      {
+        "workload": "dense",
+        "operation": "deliver",
+        "layouts": {
+          "0": {
+            "pairs": 32,
+            "aid_ns": 3.305661201477051,
+            "rust_ns": 3.342690587043762,
+            "aid_iqr": [
+              3.2655274271965027,
+              3.361726760864258
+            ],
+            "rust_iqr": [
+              3.31389719247818,
+              3.406383752822876
+            ],
+            "rust_over_aid": 1.0136060729189358,
+            "ratio_iqr": [
+              0.9937846475647174,
+              1.0291127302741074
+            ],
+            "aid_wins": 22,
+            "rust_wins": 10,
+            "calls_per_language": 134217728
+          },
+          "1": {
+            "pairs": 32,
+            "aid_ns": 3.28389310836792,
+            "rust_ns": 3.331744432449341,
+            "aid_iqr": [
+              3.2630034685134888,
+              3.3105785250663757
+            ],
+            "rust_iqr": [
+              3.2975927591323853,
+              3.37324720621109
+            ],
+            "rust_over_aid": 1.0148219754335757,
+            "ratio_iqr": [
+              0.9995426464930548,
+              1.0290439675465577
+            ],
+            "aid_wins": 24,
+            "rust_wins": 8,
+            "calls_per_language": 134217728
+          },
+          "all": {
+            "pairs": 64,
+            "aid_ns": 3.293523073196411,
+            "rust_ns": 3.3340169191360474,
+            "aid_iqr": [
+              3.2631897926330566,
+              3.324992299079895
+            ],
+            "rust_iqr": [
+              3.3015944361686707,
+              3.380471169948578
+            ],
+            "rust_over_aid": 1.0143429620451672,
+            "ratio_iqr": [
+              0.9962114082967387,
+              1.0291127302741074
+            ],
+            "aid_wins": 46,
+            "rust_wins": 18,
+            "calls_per_language": 268435456
+          }
+        },
+        "winner": "unclear"
+      },
+      {
+        "workload": "dense",
+        "operation": "pipeline",
+        "layouts": {
+          "0": {
+            "pairs": 32,
+            "aid_ns": 17.58277416229248,
+            "rust_ns": 20.075489044189453,
+            "aid_iqr": [
+              17.461750984191895,
+              17.79970932006836
+            ],
+            "rust_iqr": [
+              19.9851393699646,
+              20.261406898498535
+            ],
+            "rust_over_aid": 1.14435506463829,
+            "ratio_iqr": [
+              1.1345386788001837,
+              1.153504277945797
+            ],
+            "aid_wins": 32,
+            "rust_wins": 0,
+            "calls_per_language": 16777216
+          },
+          "1": {
+            "pairs": 32,
+            "aid_ns": 17.576217651367188,
+            "rust_ns": 20.112841606140137,
+            "aid_iqr": [
+              17.42720603942871,
+              17.72895574569702
+            ],
+            "rust_iqr": [
+              19.986058712005615,
+              20.247324466705322
+            ],
+            "rust_over_aid": 1.1431610660950289,
+            "ratio_iqr": [
+              1.1317018484274226,
+              1.1524001328364075
+            ],
+            "aid_wins": 32,
+            "rust_wins": 0,
+            "calls_per_language": 16777216
+          },
+          "all": {
+            "pairs": 64,
+            "aid_ns": 17.58277416229248,
+            "rust_ns": 20.09506130218506,
+            "aid_iqr": [
+              17.437512397766113,
+              17.761539459228516
+            ],
+            "rust_iqr": [
+              19.9851393699646,
+              20.25514841079712
+            ],
+            "rust_over_aid": 1.1438380396121115,
+            "ratio_iqr": [
+              1.1325209188022416,
+              1.153504277945797
+            ],
+            "aid_wins": 64,
+            "rust_wins": 0,
+            "calls_per_language": 33554432
+          }
+        },
+        "winner": "AID"
+      },
+      {
+        "workload": "mixed",
+        "operation": "pick",
+        "layouts": {
+          "0": {
+            "pairs": 32,
+            "aid_ns": 64.44697666168213,
+            "rust_ns": 63.4931526184082,
+            "aid_iqr": [
+              64.22606658935547,
+              64.68862199783325
+            ],
+            "rust_iqr": [
+              62.637826919555664,
+              64.28681325912476
+            ],
+            "rust_over_aid": 0.9845712433546514,
+            "ratio_iqr": [
+              0.967956219575389,
+              1.0003837115995489
+            ],
+            "aid_wins": 9,
+            "rust_wins": 23,
+            "calls_per_language": 16777216
+          },
+          "1": {
+            "pairs": 32,
+            "aid_ns": 64.27188777923584,
+            "rust_ns": 63.679317474365234,
+            "aid_iqr": [
+              64.05005836486816,
+              64.48633861541748
+            ],
+            "rust_iqr": [
+              62.928696155548096,
+              64.72575235366821
+            ],
+            "rust_over_aid": 0.990556611126987,
+            "ratio_iqr": [
+              0.9783310241461918,
+              1.0081628229948423
+            ],
+            "aid_wins": 15,
+            "rust_wins": 17,
+            "calls_per_language": 16777216
+          },
+          "all": {
+            "pairs": 64,
+            "aid_ns": 64.37982082366943,
+            "rust_ns": 63.633968353271484,
+            "aid_iqr": [
+              64.14786005020142,
+              64.61928367614746
+            ],
+            "rust_iqr": [
+              62.72703409194946,
+              64.4203028678894
+            ],
+            "rust_over_aid": 0.9877753422378241,
+            "ratio_iqr": [
+              0.9705156901203584,
+              1.0052167465137434
+            ],
+            "aid_wins": 24,
+            "rust_wins": 40,
+            "calls_per_language": 33554432
+          }
+        },
+        "winner": "unclear"
+      },
+      {
+        "workload": "mixed",
+        "operation": "deliver",
+        "layouts": {
+          "0": {
+            "pairs": 32,
+            "aid_ns": 4.834743976593018,
+            "rust_ns": 5.304757475852966,
+            "aid_iqr": [
+              4.80470871925354,
+              4.8823065757751465
+            ],
+            "rust_iqr": [
+              5.265902638435364,
+              5.337785363197327
+            ],
+            "rust_over_aid": 1.09492658561413,
+            "ratio_iqr": [
+              1.083260926842406,
+              1.110112809047817
+            ],
+            "aid_wins": 32,
+            "rust_wins": 0,
+            "calls_per_language": 134217728
+          },
+          "1": {
+            "pairs": 32,
+            "aid_ns": 5.109899878501892,
+            "rust_ns": 4.992162108421326,
+            "aid_iqr": [
+              5.055926740169525,
+              5.154892206192017
+            ],
+            "rust_iqr": [
+              4.967469871044159,
+              5.047318160533905
+            ],
+            "rust_over_aid": 0.978678497053679,
+            "ratio_iqr": [
+              0.9692200524148581,
+              0.9946627596262817
+            ],
+            "aid_wins": 7,
+            "rust_wins": 25,
+            "calls_per_language": 134217728
+          },
+          "all": {
+            "pairs": 64,
+            "aid_ns": 5.008609294891357,
+            "rust_ns": 5.1744654178619385,
+            "aid_iqr": [
+              4.835290312767029,
+              5.109542906284332
+            ],
+            "rust_iqr": [
+              4.994291722774506,
+              5.304692327976227
+            ],
+            "rust_over_aid": 1.0324462505036278,
+            "ratio_iqr": [
+              0.9789112094276538,
+              1.0946723949244197
+            ],
+            "aid_wins": 39,
+            "rust_wins": 25,
+            "calls_per_language": 268435456
+          }
+        },
+        "winner": "unclear"
+      },
+      {
+        "workload": "mixed",
+        "operation": "pipeline",
+        "layouts": {
+          "0": {
+            "pairs": 32,
+            "aid_ns": 69.22860908508301,
+            "rust_ns": 67.46475887298584,
+            "aid_iqr": [
+              69.00161504745483,
+              69.55929040908813
+            ],
+            "rust_iqr": [
+              67.07819843292236,
+              67.87367153167725
+            ],
+            "rust_over_aid": 0.9755214772720323,
+            "ratio_iqr": [
+              0.9637499034162527,
+              0.9826789051248118
+            ],
+            "aid_wins": 0,
+            "rust_wins": 32,
+            "calls_per_language": 16777216
+          },
+          "1": {
+            "pairs": 32,
+            "aid_ns": 69.08252811431885,
+            "rust_ns": 68.01118564605713,
+            "aid_iqr": [
+              68.87984895706177,
+              69.36150312423706
+            ],
+            "rust_iqr": [
+              67.57865381240845,
+              68.328528881073
+            ],
+            "rust_over_aid": 0.9819812477359429,
+            "ratio_iqr": [
+              0.9746448978548188,
+              0.99205866220285
+            ],
+            "aid_wins": 1,
+            "rust_wins": 31,
+            "calls_per_language": 16777216
+          },
+          "all": {
+            "pairs": 64,
+            "aid_ns": 69.16979885101318,
+            "rust_ns": 67.74057960510254,
+            "aid_iqr": [
+              68.9468035697937,
+              69.4134578704834
+            ],
+            "rust_iqr": [
+              67.2976427078247,
+              68.06152582168579
+            ],
+            "rust_over_aid": 0.9779094482860567,
+            "ratio_iqr": [
+              0.9693990451978662,
+              0.9894575627400244
+            ],
+            "aid_wins": 1,
+            "rust_wins": 63,
+            "calls_per_language": 33554432
+          }
+        },
+        "winner": "unclear"
+      }
+    ],
+    "initial_aid": {
+      "sha256": "c6352ffa12638a8f0c33a44235fa64aef9911b1ec338b3f79acd79aa516f5379",
+      "bytes": 1432,
+      "functions": {
+        "aid_pick": {
+          "bytes": 272,
+          "offset": 0,
+          "sha256": "d37198a9cf4e5ccb283191f309be3c5616cae6a8f924bd3f94b83074130610b5"
+        },
+        "aid_deliver": {
+          "bytes": 116,
+          "offset": 272,
+          "sha256": "bd696862078f53175097e4de4c31e5acb2c54c100cf89c1eb4f1d8ed71e4cb10"
+        }
+      },
+      "rodata": 64,
+      "proof": {
+        "procedure": "aid_deliver",
+        "status": "proved",
+        "logic": "QF_BV",
+        "exits": 7,
+        "conditions": 12,
+        "query_sha256": "03fbb979ef61365f27b99cfb7e9c3430c763e6da8fc9d8b83c9ff7f6bc22249f"
+      },
+      "identical_without_ensures": true,
+      "frontends_equal": true,
+      "simd": {
+        "aid_pick": {
+          "name": "aid_pick",
+          "protected": false,
+          "exclusive": [],
+          "ir_packed_types": {
+            "<16 x i32>": 11,
+            "<16 x i1>": 2
+          },
+          "instructions": 68,
+          "vector_instructions": 63,
+          "packed_opcodes": {
+            "ushr": 4,
+            "and": 12,
+            "bic": 4,
+            "cmge": 4,
+            "add": 8,
+            "mul": 4,
+            "cmhi": 4,
+            "shl": 4,
+            "orr": 4,
+            "umax": 3,
+            "umaxv": 1
+          },
+          "status": "packed"
+        },
+        "aid_deliver": {
+          "name": "aid_deliver",
+          "protected": true,
+          "exclusive": [],
+          "ir_packed_types": {},
+          "instructions": 29,
+          "vector_instructions": 0,
+          "packed_opcodes": {},
+          "status": "protected"
+        }
+      }
+    },
+    "initial_rust": {
+      "sha256": "63fcf9eec891cef21117377646ea1e3fa0bd1d69ad4ed89d7fe156007d9f07b1",
+      "bytes": 2480,
+      "functions": {
+        "rust_deliver": {
+          "bytes": 120,
+          "offset": 0,
+          "sha256": "7ee3f0e18dcf32235b2ad0979cfb7c35de88fa2b58dee67e51a5c9679af8b636"
+        },
+        "rust_pick": {
+          "bytes": 1116,
+          "offset": 0,
+          "sha256": "e3cb96fe6a6c1368d29f49f59a1edc64ec3c99f3120079326e3d8a29aa1a01c7"
+        }
+      },
+      "rodata": 0
+    },
+    "initial_versus_rust": {
+      "dense_pick": {
+        "aid_ns": {
+          "median": 12.672940254211426,
+          "p95": 12.99232292175293
+        },
+        "reference_ns": {
+          "median": 17.41483783721924,
+          "p95": 17.755529403686523
+        },
+        "reference_over_aid": {
+          "median": 1.3749640238960514,
+          "p95": 1.4041259778565394
+        },
+        "aid_wins": 64,
+        "reference_wins": 0,
+        "pairs": 64,
+        "calls_per_pair": 524288,
+        "winner": "aid",
+        "layouts": [
+          {
+            "aid_ns": {
+              "median": 12.663702011108398,
+              "p95": 12.99232292175293
+            },
+            "reference_ns": {
+              "median": 17.45859718322754,
+              "p95": 17.750560760498047
+            },
+            "reference_over_aid": {
+              "median": 1.3750789339896257,
+              "p95": 1.4041259778565394
+            },
+            "aid_wins": 32,
+            "reference_wins": 0,
+            "pairs": 32,
+            "calls_per_pair": 524288
+          },
+          {
+            "aid_ns": {
+              "median": 12.702494621276855,
+              "p95": 13.09524154663086
+            },
+            "reference_ns": {
+              "median": 17.401774406433105,
+              "p95": 17.798145294189453
+            },
+            "reference_over_aid": {
+              "median": 1.3744410968972678,
+              "p95": 1.4201285965853983
+            },
+            "aid_wins": 32,
+            "reference_wins": 0,
+            "pairs": 32,
+            "calls_per_pair": 524288
+          }
+        ],
+        "checksum": [
+          "99405356672",
+          "1045437667611573655"
+        ]
+      },
+      "dense_deliver": {
+        "aid_ns": {
+          "median": 3.4291669130325317,
+          "p95": 3.522845506668091
+        },
+        "reference_ns": {
+          "median": 3.429495930671692,
+          "p95": 3.5636003017425537
+        },
+        "reference_over_aid": {
+          "median": 1.0017125238419966,
+          "p95": 1.031053899846126
+        },
+        "aid_wins": 35,
+        "reference_wins": 29,
+        "pairs": 64,
+        "calls_per_pair": 4194304,
+        "winner": "unclear",
+        "layouts": [
+          {
+            "aid_ns": {
+              "median": 3.4822213649749756,
+              "p95": 3.5459794998168945
+            },
+            "reference_ns": {
+              "median": 3.5085095167160034,
+              "p95": 3.5858774185180664
+            },
+            "reference_over_aid": {
+              "median": 1.0031415300786959,
+              "p95": 1.0374334895019954
+            },
+            "aid_wins": 21,
+            "reference_wins": 11,
+            "pairs": 32,
+            "calls_per_pair": 4194304
+          },
+          {
+            "aid_ns": {
+              "median": 3.321965456008911,
+              "p95": 3.4151101112365723
+            },
+            "reference_ns": {
+              "median": 3.315160632133484,
+              "p95": 3.4115216732025146
+            },
+            "reference_over_aid": {
+              "median": 0.9966588379074988,
+              "p95": 1.0259573249673628
+            },
+            "aid_wins": 14,
+            "reference_wins": 18,
+            "pairs": 32,
+            "calls_per_pair": 4194304
+          }
+        ],
+        "checksum": [
+          "12723885654016",
+          "12975196331183204024"
+        ]
+      },
+      "dense_pipeline": {
+        "aid_ns": {
+          "median": 12.452702522277832,
+          "p95": 12.748640060424805
+        },
+        "reference_ns": {
+          "median": 20.016035079956055,
+          "p95": 20.367603302001953
+        },
+        "reference_over_aid": {
+          "median": 1.6122748402707376,
+          "p95": 1.656962249177816
+        },
+        "aid_wins": 64,
+        "reference_wins": 0,
+        "pairs": 64,
+        "calls_per_pair": 524288,
+        "winner": "aid",
+        "layouts": [
+          {
+            "aid_ns": {
+              "median": 12.466907501220703,
+              "p95": 12.80575942993164
+            },
+            "reference_ns": {
+              "median": 20.035554885864258,
+              "p95": 20.386974334716797
+            },
+            "reference_over_aid": {
+              "median": 1.6119355597747875,
+              "p95": 1.6576291019772331
+            },
+            "aid_wins": 32,
+            "reference_wins": 0,
+            "pairs": 32,
+            "calls_per_pair": 524288
+          },
+          {
+            "aid_ns": {
+              "median": 12.450814247131348,
+              "p95": 12.748640060424805
+            },
+            "reference_ns": {
+              "median": 19.987821578979492,
+              "p95": 20.295381546020508
+            },
+            "reference_over_aid": {
+              "median": 1.6125965589238924,
+              "p95": 1.6566574751830723
+            },
+            "aid_wins": 32,
+            "reference_wins": 0,
+            "pairs": 32,
+            "calls_per_pair": 524288
+          }
+        ],
+        "checksum": [
+          "1590485706752",
+          "10365356957785155256"
+        ]
+      },
+      "mixed_pick": {
+        "aid_ns": {
+          "median": 12.719830513000488,
+          "p95": 12.995996475219727
+        },
+        "reference_ns": {
+          "median": 61.8468713760376,
+          "p95": 62.90882682800293
+        },
+        "reference_over_aid": {
+          "median": 4.8691895543492745,
+          "p95": 4.990311399001008
+        },
+        "aid_wins": 64,
+        "reference_wins": 0,
+        "pairs": 64,
+        "calls_per_pair": 524288,
+        "winner": "aid",
+        "layouts": [
+          {
+            "aid_ns": {
+              "median": 12.732943534851074,
+              "p95": 13.090272903442383
+            },
+            "reference_ns": {
+              "median": 62.54593563079834,
+              "p95": 63.29665565490723
+            },
+            "reference_over_aid": {
+              "median": 4.909934677497971,
+              "p95": 5.009575647309345
+            },
+            "aid_wins": 32,
+            "reference_wins": 0,
+            "pairs": 32,
+            "calls_per_pair": 524288
+          },
+          {
+            "aid_ns": {
+              "median": 12.704183578491211,
+              "p95": 12.975631713867188
+            },
+            "reference_ns": {
+              "median": 61.22415351867676,
+              "p95": 62.041879653930664
+            },
+            "reference_over_aid": {
+              "median": 4.829801096213252,
+              "p95": 4.9029310181633825
+            },
+            "aid_wins": 32,
+            "reference_wins": 0,
+            "pairs": 32,
+            "calls_per_pair": 524288
+          }
+        ],
+        "checksum": [
+          "72917124480",
+          "1045437667611573655"
+        ]
+      },
+      "mixed_deliver": {
+        "aid_ns": {
+          "median": 4.9143967628479,
+          "p95": 5.110849857330322
+        },
+        "reference_ns": {
+          "median": 5.078309535980225,
+          "p95": 5.255192518234253
+        },
+        "reference_over_aid": {
+          "median": 1.0339285112309502,
+          "p95": 1.102655273033978
+        },
+        "aid_wins": 47,
+        "reference_wins": 17,
+        "pairs": 64,
+        "calls_per_pair": 4194304,
+        "winner": "unclear",
+        "layouts": [
+          {
+            "aid_ns": {
+              "median": 4.80719530582428,
+              "p95": 4.944689512252808
+            },
+            "reference_ns": {
+              "median": 5.152759313583374,
+              "p95": 5.275855541229248
+            },
+            "reference_over_aid": {
+              "median": 1.0673391627883229,
+              "p95": 1.1080361373186627
+            },
+            "aid_wins": 31,
+            "reference_wins": 1,
+            "pairs": 32,
+            "calls_per_pair": 4194304
+          },
+          {
+            "aid_ns": {
+              "median": 5.01712167263031,
+              "p95": 5.177346467971802
+            },
+            "reference_ns": {
+              "median": 5.0332396030426025,
+              "p95": 5.154820680618286
+            },
+            "reference_over_aid": {
+              "median": 1.0016978071632576,
+              "p95": 1.0468261211644374
+            },
+            "aid_wins": 16,
+            "reference_wins": 16,
+            "pairs": 32,
+            "calls_per_pair": 4194304
+          }
+        ],
+        "checksum": [
+          "9333397203968",
+          "1379483617027496367"
+        ]
+      },
+      "mixed_pipeline": {
+        "aid_ns": {
+          "median": 15.167643547058105,
+          "p95": 15.657642364501953
+        },
+        "reference_ns": {
+          "median": 66.78114223480225,
+          "p95": 67.64670181274414
+        },
+        "reference_over_aid": {
+          "median": 4.396946243988445,
+          "p95": 4.580126923483331
+        },
+        "aid_wins": 64,
+        "reference_wins": 0,
+        "pairs": 64,
+        "calls_per_pair": 524288,
+        "winner": "aid",
+        "layouts": [
+          {
+            "aid_ns": {
+              "median": 15.373677253723145,
+              "p95": 15.712976455688477
+            },
+            "reference_ns": {
+              "median": 66.61122035980225,
+              "p95": 67.46669578552246
+            },
+            "reference_over_aid": {
+              "median": 4.328178737587776,
+              "p95": 4.421324390683215
+            },
+            "aid_wins": 32,
+            "reference_wins": 0,
+            "pairs": 32,
+            "calls_per_pair": 524288
+          },
+          {
+            "aid_ns": {
+              "median": 14.888096809387207,
+              "p95": 15.172264099121094
+            },
+            "reference_ns": {
+              "median": 67.06168174743652,
+              "p95": 67.81796646118164
+            },
+            "reference_over_aid": {
+              "median": 4.513059034858406,
+              "p95": 4.632442857191072
+            },
+            "aid_wins": 32,
+            "reference_wins": 0,
+            "pairs": 32,
+            "calls_per_pair": 524288
+          }
+        ],
+        "checksum": [
+          "1166674650496",
+          "2186186824544098223"
+        ]
+      }
+    },
+    "initial_versus_default": {
+      "dense_pick": {
+        "aid_ns": {
+          "median": 12.705972671508789,
+          "p95": 13.11520767211914
+        },
+        "reference_ns": {
+          "median": 15.175045013427734,
+          "p95": 15.427669525146484
+        },
+        "reference_over_aid": {
+          "median": 1.1932213021601843,
+          "p95": 1.2186054075454622
+        },
+        "aid_wins": 64,
+        "reference_wins": 0,
+        "pairs": 64,
+        "calls_per_pair": 524288,
+        "winner": "aid",
+        "layouts": [
+          {
+            "aid_ns": {
+              "median": 12.678454399108887,
+              "p95": 12.986063003540039
+            },
+            "reference_ns": {
+              "median": 15.171567916870117,
+              "p95": 15.393198013305664
+            },
+            "reference_over_aid": {
+              "median": 1.1959711691962516,
+              "p95": 1.2186054075454622
+            },
+            "aid_wins": 32,
+            "reference_wins": 0,
+            "pairs": 32,
+            "calls_per_pair": 524288
+          },
+          {
+            "aid_ns": {
+              "median": 12.72325611114502,
+              "p95": 13.169845581054688
+            },
+            "reference_ns": {
+              "median": 15.180807113647461,
+              "p95": 15.61423110961914
+            },
+            "reference_over_aid": {
+              "median": 1.1878992958273877,
+              "p95": 1.2306917820320717
+            },
+            "aid_wins": 32,
+            "reference_wins": 0,
+            "pairs": 32,
+            "calls_per_pair": 524288
+          }
+        ],
+        "checksum": [
+          "99405356672",
+          "1045437667611573655"
+        ]
+      },
+      "dense_deliver": {
+        "aid_ns": {
+          "median": 3.5565656423568726,
+          "p95": 3.6259987354278564
+        },
+        "reference_ns": {
+          "median": 3.555404782295227,
+          "p95": 3.613631010055542
+        },
+        "reference_over_aid": {
+          "median": 0.9967879885099165,
+          "p95": 1.0246533569727334
+        },
+        "aid_wins": 28,
+        "reference_wins": 36,
+        "pairs": 64,
+        "calls_per_pair": 4194304,
+        "winner": "unclear",
+        "layouts": [
+          {
+            "aid_ns": {
+              "median": 3.548978567123413,
+              "p95": 3.6119420528411865
+            },
+            "reference_ns": {
+              "median": 3.5510958433151245,
+              "p95": 3.6123642921447754
+            },
+            "reference_over_aid": {
+              "median": 0.9995568211004469,
+              "p95": 1.0228639679221943
+            },
+            "aid_wins": 15,
+            "reference_wins": 17,
+            "pairs": 32,
+            "calls_per_pair": 4194304
+          },
+          {
+            "aid_ns": {
+              "median": 3.5639477968215942,
+              "p95": 3.680363178253174
+            },
+            "reference_ns": {
+              "median": 3.560272455215454,
+              "p95": 3.6224846839904785
+            },
+            "reference_over_aid": {
+              "median": 0.9950623184959397,
+              "p95": 1.0276370825964491
+            },
+            "aid_wins": 13,
+            "reference_wins": 19,
+            "pairs": 32,
+            "calls_per_pair": 4194304
+          }
+        ],
+        "checksum": [
+          "12723885654016",
+          "12975196331183204024"
+        ]
+      },
+      "dense_pipeline": {
+        "aid_ns": {
+          "median": 12.385795593261719,
+          "p95": 12.821754455566406
+        },
+        "reference_ns": {
+          "median": 17.525753021240234,
+          "p95": 17.961957931518555
+        },
+        "reference_over_aid": {
+          "median": 1.4146844791042854,
+          "p95": 1.4575319221920504
+        },
+        "aid_wins": 64,
+        "reference_wins": 0,
+        "pairs": 64,
+        "calls_per_pair": 524288,
+        "winner": "aid",
+        "layouts": [
+          {
+            "aid_ns": {
+              "median": 12.402037620544434,
+              "p95": 12.669563293457031
+            },
+            "reference_ns": {
+              "median": 17.503798484802246,
+              "p95": 17.963050842285156
+            },
+            "reference_over_aid": {
+              "median": 1.4113285106490878,
+              "p95": 1.4640745800612007
+            },
+            "aid_wins": 32,
+            "reference_wins": 0,
+            "pairs": 32,
+            "calls_per_pair": 524288
+          },
+          {
+            "aid_ns": {
+              "median": 12.37109375,
+              "p95": 12.91453742980957
+            },
+            "reference_ns": {
+              "median": 17.545769691467285,
+              "p95": 17.961957931518555
+            },
+            "reference_over_aid": {
+              "median": 1.418774334460558,
+              "p95": 1.4509800145171357
+            },
+            "aid_wins": 32,
+            "reference_wins": 0,
+            "pairs": 32,
+            "calls_per_pair": 524288
+          }
+        ],
+        "checksum": [
+          "1590485706752",
+          "10365356957785155256"
+        ]
+      },
+      "mixed_pick": {
+        "aid_ns": {
+          "median": 12.707164764404297,
+          "p95": 13.059776306152344
+        },
+        "reference_ns": {
+          "median": 63.834736824035645,
+          "p95": 66.44795417785645
+        },
+        "reference_over_aid": {
+          "median": 5.037402072564114,
+          "p95": 5.2577692034143135
+        },
+        "aid_wins": 64,
+        "reference_wins": 0,
+        "pairs": 64,
+        "calls_per_pair": 524288,
+        "winner": "aid",
+        "layouts": [
+          {
+            "aid_ns": {
+              "median": 12.662460327148438,
+              "p95": 13.099115371704102
+            },
+            "reference_ns": {
+              "median": 65.11668395996094,
+              "p95": 66.80637550354004
+            },
+            "reference_over_aid": {
+              "median": 5.136524533023788,
+              "p95": 5.26461309470007
+            },
+            "aid_wins": 32,
+            "reference_wins": 0,
+            "pairs": 32,
+            "calls_per_pair": 524288
+          },
+          {
+            "aid_ns": {
+              "median": 12.714862823486328,
+              "p95": 13.059776306152344
+            },
+            "reference_ns": {
+              "median": 63.138604164123535,
+              "p95": 63.7795524597168
+            },
+            "reference_over_aid": {
+              "median": 4.9744630143454565,
+              "p95": 5.05870200645247
+            },
+            "aid_wins": 32,
+            "reference_wins": 0,
+            "pairs": 32,
+            "calls_per_pair": 524288
+          }
+        ],
+        "checksum": [
+          "72917124480",
+          "1045437667611573655"
+        ]
+      },
+      "mixed_deliver": {
+        "aid_ns": {
+          "median": 4.853755235671997,
+          "p95": 4.978962182998657
+        },
+        "reference_ns": {
+          "median": 5.064935684204102,
+          "p95": 5.269882440567017
+        },
+        "reference_over_aid": {
+          "median": 1.0386837939662596,
+          "p95": 1.113834377251468
+        },
+        "aid_wins": 53,
+        "reference_wins": 11,
+        "pairs": 64,
+        "calls_per_pair": 4194304,
+        "winner": "unclear",
+        "layouts": [
+          {
+            "aid_ns": {
+              "median": 4.817744016647339,
+              "p95": 4.910379648208618
+            },
+            "reference_ns": {
+              "median": 5.183008909225464,
+              "p95": 5.2955498695373535
+            },
+            "reference_over_aid": {
+              "median": 1.0751915139770292,
+              "p95": 1.1842642341897016
+            },
+            "aid_wins": 32,
+            "reference_wins": 0,
+            "pairs": 32,
+            "calls_per_pair": 4194304
+          },
+          {
+            "aid_ns": {
+              "median": 4.9293166399002075,
+              "p95": 4.993813753128052
+            },
+            "reference_ns": {
+              "median": 4.9359413385391235,
+              "p95": 5.039932727813721
+            },
+            "reference_over_aid": {
+              "median": 1.0060541466868593,
+              "p95": 1.0352779106480408
+            },
+            "aid_wins": 21,
+            "reference_wins": 11,
+            "pairs": 32,
+            "calls_per_pair": 4194304
+          }
+        ],
+        "checksum": [
+          "9333397203968",
+          "1379483617027496367"
+        ]
+      },
+      "mixed_pipeline": {
+        "aid_ns": {
+          "median": 15.387535095214844,
+          "p95": 15.808740615844727
+        },
+        "reference_ns": {
+          "median": 68.83859634399414,
+          "p95": 69.59865379333496
+        },
+        "reference_over_aid": {
+          "median": 4.464166059530905,
+          "p95": 4.5519980394346
+        },
+        "aid_wins": 64,
+        "reference_wins": 0,
+        "pairs": 64,
+        "calls_per_pair": 524288,
+        "winner": "aid",
+        "layouts": [
+          {
+            "aid_ns": {
+              "median": 15.45757007598877,
+              "p95": 15.835861206054688
+            },
+            "reference_ns": {
+              "median": 68.93967533111572,
+              "p95": 69.7469711303711
+            },
+            "reference_over_aid": {
+              "median": 4.449302745445403,
+              "p95": 4.568146682499016
+            },
+            "aid_wins": 32,
+            "reference_wins": 0,
+            "pairs": 32,
+            "calls_per_pair": 524288
+          },
+          {
+            "aid_ns": {
+              "median": 15.336573600769043,
+              "p95": 15.707712173461914
+            },
+            "reference_ns": {
+              "median": 68.71998405456543,
+              "p95": 69.42729187011719
+            },
+            "reference_over_aid": {
+              "median": 4.483144442646331,
+              "p95": 4.54712515275442
+            },
+            "aid_wins": 32,
+            "reference_wins": 0,
+            "pairs": 32,
+            "calls_per_pair": 524288
+          }
+        ],
+        "checksum": [
+          "1166674650496",
+          "2186186824544098223"
+        ]
+      }
+    }
+  }
+}

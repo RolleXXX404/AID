@@ -1,0 +1,15 @@
+AID baseline artifacts, local snapshots with no external inputs
+before ce5a84e4b21b3e92ba6319cb18455b60785814a9
+aarch64 {'sources': 30, 'ir': 120, 'asm': 120, 'obj': 120, 'proofs': 37}
+riscv64 {'sources': 30, 'ir': 120, 'asm': 120, 'obj': 120, 'proofs': 37}
+x86_64 {'sources': 30, 'ir': 120, 'asm': 120, 'obj': 120, 'proofs': 37}
+wasm32 {'E07': 21, 'sources': 9, 'proofs': 18, 'ir': 36, 'asm': 36, 'obj': 36}
+after a91f89420114727734947a652e6757bd88a2b1ee
+aarch64 {'sources': 30, 'ir': 120, 'asm': 120, 'obj': 120, 'proofs': 37}
+riscv64 {'sources': 30, 'ir': 120, 'asm': 120, 'obj': 120, 'proofs': 37}
+x86_64 {'sources': 30, 'ir': 120, 'asm': 120, 'obj': 120, 'proofs': 37}
+wasm32 {'E07': 21, 'sources': 9, 'proofs': 18, 'ir': 36, 'asm': 36, 'obj': 36}
+full byte comparison passed 1515 {'.asm': 396, '.ir': 396, '.obj': 396, '.json': 99, '.ll': 99, '.smt2': 129}
+manifest digest bfdf25984a7ba1601f74ddcbd0cd2e60457f12fb2bd03a87bdc774ac3e23044d
+object bytes 301658
+exit 0

@@ -22,7 +22,8 @@ from aidllvm import emit_bundle, resolve_simd, version
 from audit import closed
 from bundle import generate
 from check import compile_source
-from objectinfo import elf_sections, functions, require
+from objectinfo import elf_sections, functions, inspect_elf, require
+from simd import machine_evidence
 from verification.frontend import checked_ir
 from verification.native import native_target
 from verification.proof_cases import reader
@@ -51,13 +52,20 @@ def code(data, target):
     }
 
 
-def object_info(data, target):
+def object_info(data, target, profile):
     closed(data)
     sections = elf_sections(data, target)
+    decoded = {}
+
+    def observe(name, assembly):
+        decoded[name] = machine_evidence(target, assembly)
+
+    inspect_elf(data, target, {}, simd=profile, inspect_code=observe)
     return dict(
         sha256=sha(data),
         bytes=len(data),
         functions=code(data, target),
+        machine=decoded,
         rodata=sum(s.size for s in sections if s.name.startswith('.rodata')),
     )
 
@@ -88,7 +96,7 @@ def compile_aid(src, target, opt, profile):
         'expected four volatile reads and two ordered releases',
     )
     data = files['module.o']
-    meta = object_info(data, target)
+    meta = object_info(data, target, profile)
     meta.update(proof=proof, identical_without_ensures=True, frontends_equal=True)
     if profile:
         rows = info['simd']['functions']
@@ -281,7 +289,7 @@ def measure(work, src, target, profile, opt, args):
     )
     flags = rust_flags(target, opt, profile)
     subprocess.run(['rustc', 'dispatch.rs', *flags, '--emit=obj=rust.o'], cwd=work, check=True, timeout=60)
-    rust = object_info((work / 'rust.o').read_bytes(), target)
+    rust = object_info((work / 'rust.o').read_bytes(), target, profile)
     scalar = scalar_control(work, src, target, opt, original)
     info = dict(aid=selected, aid_default=original, rust=rust, rust_flags=flags, comparisons={})
     offset = selected['functions']['aid_deliver']['offset']

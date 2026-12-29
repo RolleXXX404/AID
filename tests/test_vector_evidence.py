@@ -1,13 +1,18 @@
 """Negative controls for vector equivalence, executable relocations and timing."""
 
+from contextlib import redirect_stdout
+from io import StringIO
+import json
+from pathlib import Path
 from struct import pack
+from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import Mock
 
 from aidllvm import emit
 from check import compile_source
 from verification.vector.checks import program
-from verification.vector import bounds
+from verification.vector import bounds, replay
 from verification.vector.dispatch import summarize
 from verification.vector.equivalence import Interpreter, run, z3_api
 from verification.vector.linked import _verify
@@ -151,3 +156,24 @@ class IndependentEvidence(unittest.TestCase):
         for key, bad in (('sum', '2'), ('pair', 1), ('first', 'aid'), ('calls', 1)):
             with self.subTest(key=key), self.assertRaises(ValueError):
                 summarize([{**rows[0], key: bad}, *rows[1:]], 4, 1)
+
+    def test_archived_measurements_and_negative_controls(self):
+        root = Path(__file__).resolve().parents[1] / 'verification/logs/2026-12-29-simd'
+        benchmarks, objects, arrays = [
+            json.loads((root / (name + '.json')).read_bytes()) for name in ('summary', 'objects', 'kernels')
+        ]
+        with redirect_stdout(StringIO()):
+            for level in ('O2', 'O3'):
+                self.assertEqual(replay.dispatch(root, benchmarks, level), 768)
+                self.assertEqual(replay.kernels(arrays, level), 1024)
+        replay.compilation(objects)
+        with TemporaryDirectory() as work:
+            (Path(work) / 'O2-rust-0.csv').write_bytes(b'damaged')
+            with self.assertRaisesRegex(ValueError, 'checksum'):
+                replay.dispatch(Path(work), benchmarks, 'O2')
+        objects['O2_emission']['backend']['base_ms']['median'] = 0
+        with self.assertRaisesRegex(ValueError, 'compile time'):
+            replay.compilation(objects)
+        arrays['O3']['summary']['bias7']['winner'] = 'simd'
+        with self.assertRaisesRegex(ValueError, 'timing mismatch'):
+            replay.kernels(arrays, 'O3')
