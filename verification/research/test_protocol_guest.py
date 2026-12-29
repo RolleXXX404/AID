@@ -19,11 +19,20 @@ class GuestTests(unittest.TestCase):
         self.assertEqual(len(CASES), 11)
 
     def test_published_runs(self):
-        for suffix, expected in [('matrix', (372, 0, 0, 0)), ('mixed', (180, 6, 87, 99))]:
+        for suffix, expected in [
+            ('matrix', (372, 0, 0, 0)),
+            ('mixed', (180, 6, 87, 99)),
+            ('one-shot', (175, 11, 56, 130)),
+        ]:
             log = ROOT / f'verification/logs/2026-12-29-notification-{suffix}.txt'
             text = log.read_text(encoding='utf-8')
             totals = verify(text)
-            self.assertEqual((totals['sq'], totals['cq'], totals['protocol_rings']), (31566, 31566, 42))
+            counts = (totals['sq'], totals['cq'], totals['protocol_rings'])
+            if suffix == 'one-shot':
+                self.assertEqual(counts, (31656, 31656, 72))
+                self.assertEqual(totals['policy'], 'one-shot')
+            else:
+                self.assertEqual(counts, (31566, 31566, 42))
             race = totals['race']
             self.assertEqual(race['controls'], {'cancel': 6, 'signal': 6})
             self.assertEqual(
@@ -45,12 +54,31 @@ class GuestTests(unittest.TestCase):
                 ('PASS P3 A0', 'PASS P3 A2'),
                 ('init SHA-256 ', 'init SHA-256 0'),
                 ('EL0 probe SHA-256 ', 'EL0 probe SHA-256 0'),
-                ('init passed=619', 'init passed=618'),
+                ('init passed=', 'init passed=0'),
                 ('exit 0', 'exit 1'),
             ]:
                 self.assertIn(old, text)
                 with self.subTest(suffix=suffix, old=old), self.assertRaises(ValueError):
                     verify(text.replace(old, new, 1))
+
+    def test_isolation_evidence_is_required_in_every_boot(self):
+        log = ROOT / 'verification/logs/2026-12-29-notification-one-shot.txt'
+        text = log.read_text(encoding='utf-8')
+        for old, new in [
+            (ADAPTER, '0' * 64),
+            ('late_pending=0', 'late_pending=1'),
+            ('shared-notify old_signal=1 pending=0', 'shared-notify old_signal=1 pending=1'),
+            ('burst old_signal=3', 'burst old_signal=1'),
+            ('silent old_signal=0', 'silent old_signal=1'),
+            ('early-cancel early=0 cancel=1', 'early-cancel early=0 cancel=0'),
+            ('accepted_new=1', 'accepted_new=0'),
+            ('SQ=97 CQ=97', 'SQ=97 CQ=96'),
+        ]:
+            # Corrupt only the final occurrence, including the UEFI run.
+            prefix, found, suffix = text.rpartition(old)
+            self.assertTrue(found)
+            with self.subTest(field=old), self.assertRaises(ValueError):
+                verify(prefix + new + suffix)
 
     def test_guest_event_controls(self):
         valid = ['@aid:user name=init text="AID live SQ/CQ n=256 sq=518"']
