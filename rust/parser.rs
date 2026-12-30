@@ -339,6 +339,7 @@ impl<'s> Parser<'s> {
         } else {
             None
         };
+        let contract_start = self.exprs.len();
         let mut ensures = Vec::new();
         let mut families = BTreeMap::new();
         let mut requires = Vec::new();
@@ -372,6 +373,12 @@ impl<'s> Parser<'s> {
             }
             self.in_post = false;
         }
+        let contract_reads = self.exprs[contract_start..].iter().any(|e| {
+            matches!(
+                e.kind,
+                Expr::Index(..) | Expr::Old(..) | Expr::Member(..) | Expr::RowField(..)
+            )
+        });
         let body = if internal && !effectful && self.current.text == "=" {
             let at = self.take()?;
             let id = self.expr(1, 0)?;
@@ -401,6 +408,7 @@ impl<'s> Parser<'s> {
             slices: std::mem::take(&mut self.slices),
             internal,
             effectful,
+            contract_reads,
             requires,
             name,
             params,
@@ -429,7 +437,10 @@ impl<'s> Parser<'s> {
             self.take()?;
         }
         let (_, mut ty) = self.param_type(name)?;
-        if ty.block && !matches!(mode, Mode::Loan | Mode::Edit) {
+        if ty.buffer && mode == Mode::Plain {
+            return Err(name.error("E94", "a buffer needs loan, edit or own"));
+        }
+        if ty.block && !ty.buffer && !matches!(mode, Mode::Loan | Mode::Edit) {
             return Err(name.error("E94", "a block of records requires loan or edit"));
         }
         if mode != Mode::Plain
@@ -443,7 +454,11 @@ impl<'s> Parser<'s> {
     }
 
     fn param_type(&mut self, name: Token<'s>) -> Result<(Token<'s>, Type)> {
+        let buffer = self.current.text == "buffer"
+            && !self.layouts.contains_key("buffer")
+            && !self.domains.contains_key("buffer");
         let kind = match self.current.text {
+            "buffer" if buffer => Kind::View,
             "view" => Kind::View,
             "slot" => Kind::Slot,
             "receipt" => Kind::Receipt,
@@ -459,11 +474,18 @@ impl<'s> Parser<'s> {
             let mut ty = self.resource_type(kind)?;
             if kind == Kind::View && self.accept(",")? {
                 let n = self.nat()?;
-                if !(1..=64).contains(&n) {
+                let stride = self.records[ty.record.expect("record array")].bytes as u64;
+                if buffer && !(1..=(i32::MAX as u64 / stride)).contains(&n) {
+                    return Err(name.error("E04", "buffer byte length must be in 1..2147483647"));
+                }
+                if !buffer && !(1..=64).contains(&n) {
                     return Err(name.error("E04", "record count must be 1..64"));
                 }
                 ty.block = true;
-                ty.count = n as u8;
+                ty.buffer = buffer;
+                ty.count = n as u32;
+            } else if buffer {
+                return Err(name.error("E04", "a buffer needs an element count"));
             }
             self.expect(">")?;
             return Ok((name, ty));
@@ -481,10 +503,13 @@ impl<'s> Parser<'s> {
         } else {
             self.expect(",")?;
             let n = self.nat()?;
-            if !(1..=64).contains(&n) {
+            if buffer && !(1..=(i32::MAX as u64 / u64::from(element.width / 8))).contains(&n) {
+                return Err(name.error("E04", "buffer byte length must be in 1..2147483647"));
+            }
+            if !buffer && !(1..=64).contains(&n) {
                 return Err(name.error("E04", "array length must be 1..64"));
             }
-            n as u8
+            n as u32
         };
         self.expect(">")?;
         Ok((
@@ -495,6 +520,7 @@ impl<'s> Parser<'s> {
                 width: element.width,
                 count,
                 block: false,
+                buffer,
                 record: None,
                 domain: element.domain,
             },

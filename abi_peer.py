@@ -27,7 +27,7 @@ def projected(data):
     if (
         data['format'] != 'aid.module'
         or type(data['version']) is not int
-        or data['version'] not in (1, 2, 3, 4, 5)
+        or data['version'] not in (1, 2, 3, 4, 5, 6)
     ):
         raise ValueError('unsupported AID ABI document')
     physical = data['target']
@@ -44,9 +44,10 @@ def projected(data):
     profile = target_info(target)
     declarations = [*data['procedures'], *data.get('functions', [])]
     blocks = any('record' in p and 'count' in p for d in declarations for p in d['parameters'])
-    if blocks != (data['version'] == 5):
+    buffers = any(p.get('kind') == 'buffer' for d in declarations for p in d['parameters'])
+    if buffers != (data['version'] == 6) or not buffers and blocks != (data['version'] == 5):
         raise ValueError('invalid ABI version for record blocks')
-    if data['version'] == 4 or (blocks and any(d.get('fp') for d in declarations)):
+    if data['version'] == 4 or ((blocks or buffers) and any(d.get('fp') for d in declarations)):
         expected = FEATURES[target].split(',') if FEATURES[target] else []
         if physical.get('fp_features') != expected:
             raise ValueError(f'invalid {target} FP profile')

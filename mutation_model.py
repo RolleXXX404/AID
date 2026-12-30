@@ -41,6 +41,8 @@ def default_word(ty):
 
 def arguments(proc, scalars, streams):
     """Use one FFI-valid representative for cursors not read by the body."""
+    if sum(ty.cells for _, ty in proc.params if ty.buffer) > 1_048_576:
+        raise Inconclusive('concrete buffer replay exceeds 1048576 words')
     def scalar(key,ty):
         value=scalars.get(key,default_word(ty))
         return value if fm.real(ty.domain) else int(value)
@@ -328,6 +330,8 @@ class ReplayObligations(Obligations):
 class Side:
     def __init__(self, module, name, prefix, *, local=(), hidden=()):
         proc = module.exports[name]
+        if any(ty.buffer for _,ty in proc.params):
+            raise Inconclusive('the equivalence relation needs a sparse buffer projection')
         graph = module.graphs[name]
         self.prefix = prefix
         # Both modules have already passed the real obligations. We need the
@@ -556,6 +560,37 @@ def compare(left, right, name, timeout=5000):
     return 'different', pair, meta
 
 
+def buffer_pins(ob, token, ty, value, inputs):
+    """Constrain only observed valid addresses to words from the actual replay.
+
+    An address outside the buffer cannot contribute a defined observation.
+    Never grant the solver an unconstrained in-range word.
+    """
+    available = {}
+    pattern = re.compile(re.escape(token.s) + r'\[(\d+)\](?:\.(\w+))?')
+    columns = {f.name.s: i for i,f in enumerate(ty.record.fields)} if ty.block else {None:0}
+    for label in inputs:
+        match = pattern.fullmatch(label)
+        if match and match[2] in columns and int(match[1]) < ty.size:
+            available.setdefault(columns[match[2]],set()).add(int(match[1]))
+    stride = len(columns)
+    budget = 262_144
+    for marker,(base,_,column) in ob.buffers.offsets.items():
+        key = marker.removeprefix('addr_')
+        if base != token.s or key not in ob.inputs:
+            continue
+        indices = available.get(column,())
+        budget -= len(indices)
+        if budget < 0:
+            raise Inconclusive('sparse buffer replay budget exceeded')
+        options = [f'(bvuge {marker} {word(ty.size,64)})']
+        for i in sorted(indices):
+            flat = i*stride+column
+            actual = ob.encode_word(key,ty.cell_value(value,flat),ty.element(flat).width)
+            options.append(f'(and (= {marker} {word(i,64)}) (= {key} {actual}))')
+        yield any_of(options)
+
+
 def confirm_violation(source, module, name, error, args, *, archived=None):
     """Pin the failed condition to a concrete input, including *executed* reads.
 
@@ -636,6 +671,8 @@ def confirm_violation(source, module, name, error, args, *, archived=None):
                     for j, v in enumerate(samples)
                 ]
                 terms.append(f'(=> (= {site.active} #x00000001) {any_of(cases)})')
+        elif ty.buffer:
+            terms.extend(buffer_pins(ob, token, ty, value, example['inputs']))
         else:
             row = value if ty.kind == 'view' else value['row']
             for j in range(ty.cells):
@@ -651,6 +688,7 @@ def confirm_violation(source, module, name, error, args, *, archived=None):
     pin = f'(assert {both(*terms)})\n'
     program = ob.program() + pin
     keys = ['coverage', 'site', 'ret', *(site.active for site in ob.reads[:limit]), *ob.argument_keys]
+    keys.extend(ob.buffers.offsets)
     keys.extend(key for c in completed for key in (c.active, c.result, *c.operands))
     failure = solver_bridge.replay_claim(program, index, keys)
     if failure is None and completed:
@@ -662,8 +700,8 @@ def confirm_violation(source, module, name, error, args, *, archived=None):
     if order != example.get('acquire_order', []):
         raise Inconclusive('the observed order differs on replay')
     if error.code == 'E76':
-        actual = {label: str(ob.decode_word(key, model[key])) for key, (n, label) in ob.argument_keys.items()
-                  if n == call[4][0]}
+        actual = {shown: str(ob.decode_word(key, model[key])) for key, (n, label) in ob.argument_keys.items()
+                  if n == call[4][0] and (shown:=ob.buffers.label(key,label,model)) is not None}
         if actual != example['arguments']:
             raise Inconclusive('the invalid arguments did not replay')
     elif ob.exits[model['site']][1].token.line != example['exit_line']:

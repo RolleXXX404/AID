@@ -1215,3 +1215,44 @@ fn subranges_are_bounded_on_success_and_cannot_escape() {
         "E94",
     );
 }
+
+#[test]
+fn buffer_coordinates_are_global_and_counterexamples_are_sparse() {
+    let source = include_str!("../examples/arithmetic/spectrum.aid");
+    for width in ["f32", "f64"] {
+        let good = source.replace("f32", width);
+        let ir = compile(&good, Target::Wasm32).unwrap().llvm_ir();
+        assert_eq!(ir.matches("load ").count(), 2);
+        let wrong = good.replace(
+            "let first = (bin >> 6) << 6;",
+            "let first:u32 = when {bin==511 -> 384;else -> (bin >> 6) << 6;};",
+        );
+        let failure = compile(&wrong, Target::Wasm32).err().unwrap();
+        assert_eq!(failure.code, "E72");
+        let model = failure.counterexample.unwrap();
+        assert_eq!(model.inputs["bin"], "511");
+        assert!(model.inputs.contains_key("spectrum[447].re"));
+        assert!(model.inputs.contains_key("spectrum[511].re"));
+    }
+}
+
+#[test]
+fn buffer_size_does_not_unroll_the_solver_model() {
+    let text = include_str!("../examples/systems/buffers.aid");
+    for size in ["64", "36864", "65536", "536870911"] {
+        let source = text.replace("36864", size);
+        let m = compile(&source, Target::Aarch64).unwrap();
+        for (_, query) in m.postconditions_smt2().unwrap() {
+            assert!(query.len() < 10000 && !query.contains("Array") && !query.contains("forall"));
+        }
+    }
+    error(&text.replace("36864", "536870912"), "E04");
+    error(&text.replace("probe != index", "probe == index"), "E72");
+    let mut body =
+        "proc f(data:loan buffer<u32,8192>)->u32 uses[read(data)] ensures[result==0]{".to_owned();
+    for i in 0..730 {
+        body.push_str(&format!("let v{i}=data[{i}];"));
+    }
+    body.push_str("return 0;}");
+    error(&body, "E81");
+}

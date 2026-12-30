@@ -40,6 +40,7 @@ impl Module<'_> {
                     ty.domain.is_some()
                         || ty.record.is_some()
                         || ty.mode == Mode::Own
+                        || ty.buffer
                         || !matches!(ty.kind, Kind::View | Kind::Int)
                 })
             {
@@ -54,7 +55,7 @@ impl Module<'_> {
             if ty.kind != Kind::View
                 || ty.mode != Mode::Loan
                 || !columns.is_power_of_two()
-                || u16::from(rows) * u16::from(columns) != u16::from(ty.count)
+                || u32::from(rows) * u32::from(columns) != ty.count
             {
                 return Err("window requires a matching loan with power-of-two row width".into());
             }

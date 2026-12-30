@@ -1,0 +1,24 @@
+const PIXELS: u64 = 36864;
+
+internal proc replace_cell(cell: edit view<u32,1>, value: u32) -> u32
+    uses [read(cell), write(cell)]
+    ensures [result == 0, cell[0] == value, !unwritten(cell)] {
+    cell[0] = value;
+    return 0;
+}
+
+proc replace_then_read(image: edit buffer<u32,PIXELS>, index: u64, value: u32, probe: u64) -> u32
+    uses [read(image), write(image)]
+    ensures [
+        index >= PIXELS || probe >= PIXELS => result == 0 && unwritten(image),
+        index < PIXELS && probe < PIXELS =>
+            image[index] == value && result == image[probe] && !unwritten(image),
+        probe < PIXELS && probe != index => image[probe] == old(image[probe])
+    ] {
+    guard probe < PIXELS else return 0;
+    let selected = slice_mut(image, index, 1) else return 0;
+    let rc = replace_cell(selected, value);
+    drop selected;
+    guard rc == 0 else return 0;
+    return image[probe];
+}

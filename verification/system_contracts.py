@@ -41,6 +41,7 @@ from test_blocks import cases as block_cases
 from test_internal_procs import cases as internal_cases
 from test_edit_blocks import cases as edit_block_cases
 from test_slices import cases as slice_cases
+from test_buffers import cases as buffer_cases
 
 EXAMPLES = ROOT / 'examples/systems'
 
@@ -114,6 +115,7 @@ def cases():
     yield from internal_cases()
     yield from edit_block_cases()
     yield from slice_cases()
+    yield from buffer_cases()
     for path in sorted(EXAMPLES.glob('*.aid')):
         yield path.read_text(encoding='ascii'), 'OK'
     address = (EXAMPLES / 'address.aid').read_text(encoding='ascii')

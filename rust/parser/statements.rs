@@ -52,7 +52,8 @@ impl<'s> Parser<'s> {
         };
         let view = Type {
             mode,
-            count: count as u8,
+            count: count as u32,
+            buffer: false,
             ..ty
         };
         let site = (name.line, name.column);

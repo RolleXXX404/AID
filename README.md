@@ -85,6 +85,8 @@ python3 -B aidc.py run examples/completion.aid --proc accept_cqe \
 
 ## Срезы памяти
 
+Для [больших буферов](docs/buffers.md) тип `edit buffer<u32,36864>` задаёт ёмкость изображения 192 × 192. Компилятор связывает локальные обращения с глобальными индексами. В [примере из Scan](examples/arithmetic/spectrum.aid) подмена страницы при частоте 511 даёт `E72` с адресами 447 и 511, хотя оба локальных индекса равны 63.
+
 В [примере со срезами](examples/systems/slices.aid) `let block = slice(src, offset, 2) else return 1;` выбирает два элемента. `slice_mut` даёт исключительный доступ к выходу. Размер проверяется при передаче в процедуру, конфликтующие займы отвергаются. [Границы, вложенные срезы и время жизни](docs/slices.md)
 
 ## Четыре попытки найти строку
@@ -268,4 +270,4 @@ python3 -B verification/aid_core.py ../aid-core --live --modular --smp 1
 
 Для второй команды нужны [локальная копия AID Core и инструменты](docs/aid-core.md#подготовка). Флаг [`--modular`](docs/live.md#модульный-клиент) выбирает фиксированную раскладку, владение и проверенный опрос CQ при N = 8. Проект находится на стадии прототипа. Испытания на физической плате и DMA остаются открытыми.
 
-[Полный отчёт с AID Core](verification/logs/2026-12-30-tested-full.md) · [Гонка отмены в QEMU](verification/logs/2026-12-30-tested-one-shot.txt) · [Методика SQ/CQ](docs/live.md) · [Все режимы проверки](docs/testing.md) · [Журнал результатов](TESTS.md) · [Знак проекта](docs/brand/)
+[Полный отчёт с AID Core](verification/logs/2026-12-30-slices-full.md) · [Гонка отмены в QEMU](verification/logs/2026-12-30-tested-one-shot.txt) · [Методика SQ/CQ](docs/live.md) · [Все режимы проверки](docs/testing.md) · [Журнал результатов](TESTS.md) · [Знак проекта](docs/brand/)

@@ -692,7 +692,7 @@ impl<'s> Checker<'_, 's> {
             .filter(|i| bits & (1u64 << i) != 0)
             .map(|i| {
                 ty.record
-                    .map(|r| self.records[r].fields[usize::from(i)].name.to_string())
+                    .map(|r| self.records[r].fields[i as usize].name.to_string())
                     .unwrap_or_else(|| i.to_string())
             })
             .collect::<Vec<_>>()
@@ -1203,6 +1203,7 @@ impl<'s> Checker<'_, 's> {
                             s.kind == Kind::View
                                 && s.domain == ty.domain
                                 && s.block == ty.block
+                                && s.buffer == ty.buffer
                                 && (s.record, s.width, s.count) == (ty.record, ty.width, ty.count)
                         }) {
                             return Err(name.error("E77", "loan type or extent mismatch"));
@@ -1892,12 +1893,15 @@ impl<'s> Checker<'_, 's> {
                                 )
                                 .note(self.parameter(slot.text), "resource declared here"));
                         }
-                        if ty.kind == Kind::Receipt && state.observed[slot.text] != mask(ty.count) {
+                        if ty.kind == Kind::Receipt
+                            && state.observed[slot.text] != mask(ty.count as u8)
+                        {
                             let missing = self.fields(slot.text, !state.observed[slot.text]);
                             return Err(op.error("E38", format!("receipt fields not read on every live path [{missing}] in {}",slot.text))
                                     .note(self.parameter(slot.text),"receipt declared here"));
                         }
-                        if ty.kind == Kind::Slot && state.pending[slot.text] != mask(ty.count) {
+                        if ty.kind == Kind::Slot && state.pending[slot.text] != mask(ty.count as u8)
+                        {
                             let missing = self.fields(slot.text, !state.pending[slot.text]);
                             return Err(op
                                 .error(

@@ -200,6 +200,7 @@ class Type:
     record: Record | None = None
     mode: str | None = None
     block: bool = False
+    buffer: bool = False
 
     @property
     def writable(self):
@@ -233,6 +234,9 @@ class Type:
     def text(self):
         if self.mode:
             return self.mode+' '+replace(self,mode=None).text()
+        if self.buffer:
+            element = self.record.name.s if self.record else self.domain.name.s if self.domain else f'u{self.width}'
+            return f'buffer<{element},{self.size}>'
         if self.kind == 'int':
             return self.domain.name.s if self.domain else f'u{self.width}'
         if self.record:
@@ -645,7 +649,9 @@ class Parser:
         self.take(':')
         qualifier = self.take() if self.cur.s in ('own','loan','edit') else None
         _,ty=self.param_type(name)
-        if ty.block and (qualifier is None or qualifier.s not in ('loan', 'edit')):
+        if ty.buffer and qualifier is None:
+            name.fail('E94', 'a buffer needs loan, edit or own')
+        if ty.block and not ty.buffer and (qualifier is None or qualifier.s not in ('loan', 'edit')):
             name.fail('E94', 'a block of records requires loan or edit')
         if qualifier:
             if ty.kind!='view' and not (qualifier.s=='own' and ty.kind in ('slot','receipt')):
@@ -654,23 +660,30 @@ class Parser:
         return name,ty
 
     def param_type(self,name):
-        if self.cur.s not in ('view', 'slot', 'signal', 'receipt'):
+        buffer = self.cur.s == 'buffer' and 'buffer' not in self.records and 'buffer' not in self.domains
+        if not buffer and self.cur.s not in ('view', 'slot', 'signal', 'receipt'):
             if self.cur.s in self.records:
                 rec = self.records[self.take().s]
                 return name, Type('view', rec.width, len(rec.fields), record=rec)
             w, domain = self.scalar()
             return name, Type('int', w, domain=domain)
         k = self.take().s
+        if buffer:
+            k = 'view'
         self.take('<')
         if self.cur.s in self.records and k != 'signal':
             rec = self.records[self.take().s]
             if k == 'view' and self.cur.s == ',':
                 self.take(',')
                 count = self.nat()
-                if not 1 <= count <= 64:
+                if buffer and not 1 <= count <= 0x7fff_ffff // rec.size:
+                    name.fail('E04', 'buffer byte length must be in 1..2147483647')
+                if not buffer and not 1 <= count <= 64:
                     name.fail('E04', 'record count must be 1..64')
                 self.take('>')
-                return name, Type(k, rec.width, count, record=rec, block=True)
+                return name, Type(k, rec.width, count, record=rec, block=True, buffer=buffer)
+            if buffer:
+                name.fail('E04', 'a buffer needs an element count')
             self.take('>')
             return name, Type(k, rec.width, len(rec.fields), record=rec)
         domain = None
@@ -682,10 +695,12 @@ class Parser:
         if k != 'signal':
             self.take(',')
             size = self.nat()
-            if not 1 <= size <= 64:
+            if buffer and not 1 <= size <= 0x7fff_ffff // (w // 8):
+                name.fail('E04', 'buffer byte length must be in 1..2147483647')
+            if not buffer and not 1 <= size <= 64:
                 name.fail('E04', 'array length must be 1..64')
         self.take('>')
-        return name, Type(k, w, size, domain=domain)
+        return name, Type(k, w, size, domain=domain, buffer=buffer)
 
     def member(self, base, *, block=False):
         self.take('.')
@@ -1095,7 +1110,7 @@ class Parser:
         if not 1 <= count <= min(64, ty.size):
             length.t.fail('E04', 'slice length must fit the source and be in 1..64')
         mode = 'edit' if expr.t.s == 'slice_mut' else 'loan'
-        view = replace(ty, size=count, mode=mode)
+        view = replace(ty, size=count, mode=mode, buffer=False)
         if dest.s in self.params and (
             self.slices.get(dest.s) != (root, view) or self.slice_sites[dest.s] != dest
         ):

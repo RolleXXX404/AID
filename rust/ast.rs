@@ -19,10 +19,11 @@ pub struct Type {
     pub mode: Mode,
     pub kind: Kind,
     pub width: u8,
-    pub count: u8,
+    pub count: u32,
     pub domain: Option<usize>,
     pub record: Option<usize>,
     pub block: bool,
+    pub buffer: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -47,6 +48,7 @@ impl Type {
             domain,
             record: None,
             block: false,
+            buffer: false,
         }
     }
 
@@ -273,6 +275,7 @@ pub struct Procedure<'s> {
     pub slices: BTreeMap<&'s str, (&'s str, Type)>,
     pub internal: bool,
     pub effectful: bool,
+    pub contract_reads: bool,
     pub requires: Vec<Id>,
     pub name: Token<'s>,
     pub params: Vec<(Token<'s>, Type)>,

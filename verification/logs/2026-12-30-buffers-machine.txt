@@ -1,0 +1,103 @@
+UTC 2026-12-30T15:31:58Z, local changes to e1ff832a7b415f0e3980369dfc49b3bcabc5fd5e, Linux AArch64
+$ python3 -B -m verification.buffers
+PASS Python f32 wrong page E72 bin=511 actual=447 {"bin": "511", "out.im": "0x00000000", "out.re": "0x00000000", "spectrum[447].im": "0x00000000", "spectrum[447].re": "0xca731df7", "spectrum[511].im": "0x00000000", "spectrum[511].re": "0x2aa32fe1"} {'logic': 'QF_FPBV', 'condition': 3, 'cause': 'false', 'bytes': 5139, 'queries': 1, 'sha256': '417bafc17ab34e030002fdf9095e1391d3d5de8c29566b900b4422e5c66a84dd'}
+PASS Rust f32 wrong page E72 bin=511 actual=447 {"bin": "511", "out.im": "0x00000000", "out.re": "0x00000000", "spectrum[447].im": "0x00000000", "spectrum[447].re": "0x7ffffffd", "spectrum[511].im": "0x00000000", "spectrum[511].re": "0x80000000"} {'logic': 'QF_FPBV', 'condition': 3, 'cause': 'false', 'bytes': 5141, 'queries': 1, 'sha256': 'aec6ddbb422c49ceaa74cce10097406edb20ae659a4aa61d9daf54bb04d7ce0f'}
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 f32 O0 1248 bytes 5befdc44298f09975d5d82d0e828d075d162ca9eab02eaaa7446824f98dd6801
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 f32 O1 688 bytes be1d20d3b64efe84da947bf8b297c6946cce838805095f22d6d166f650c61ab5
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 f32 O2 688 bytes be1d20d3b64efe84da947bf8b297c6946cce838805095f22d6d166f650c61ab5
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 f32 O3 688 bytes be1d20d3b64efe84da947bf8b297c6946cce838805095f22d6d166f650c61ab5
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 f32 O0 1640 bytes f6d2321e36edff428e4df5d61366ffa6a1cba5edb713ebbe9cf11d4d9c5c52d4
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 f32 O1 872 bytes d4635e6f560e3a6fc0ab3be5b755cfd390916ea2a18900c2485dadccc18eb255
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 f32 O2 872 bytes d4635e6f560e3a6fc0ab3be5b755cfd390916ea2a18900c2485dadccc18eb255
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 f32 O3 872 bytes d4635e6f560e3a6fc0ab3be5b755cfd390916ea2a18900c2485dadccc18eb255
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 f32 O0 1200 bytes c61420c72f803af59809c1138a87c664040d18dd9e73ec9647e014da10775fc3
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 f32 O1 664 bytes 185e0c9d0c94ef75436c1cddfcc19dcb6183af0d8ca59404c36525900a01fea5
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 f32 O2 664 bytes 185e0c9d0c94ef75436c1cddfcc19dcb6183af0d8ca59404c36525900a01fea5
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 f32 O3 664 bytes 185e0c9d0c94ef75436c1cddfcc19dcb6183af0d8ca59404c36525900a01fea5
+PASS Node Wasm32 C11 guest, zero imports
+PASS exact end of Wasm memory, 36864 pixels and 512 complex coefficients
+PASS wasm32 f32 O0 649 bytes 63133c3649a4af72c333b3c07bb2e5b819869d435273c29a9e1d5a6f2e37f8f1
+PASS Node Wasm32 C11 guest, zero imports
+PASS exact end of Wasm memory, 36864 pixels and 512 complex coefficients
+PASS wasm32 f32 O1 350 bytes 4d2f2e65895577fb55885be13b1ddbb13c455cac72c2f899f8cd77931a4828fe
+PASS Node Wasm32 C11 guest, zero imports
+PASS exact end of Wasm memory, 36864 pixels and 512 complex coefficients
+PASS wasm32 f32 O2 344 bytes 078de8b76e6b9d29455215be0a3f6cd1091dfa5855188a9a767a52ec8182f943
+PASS Node Wasm32 C11 guest, zero imports
+PASS exact end of Wasm memory, 36864 pixels and 512 complex coefficients
+PASS wasm32 f32 O3 344 bytes 078de8b76e6b9d29455215be0a3f6cd1091dfa5855188a9a767a52ec8182f943
+PASS Python f64 wrong page E72 bin=511 actual=447 {"bin": "511", "out.im": "0x0000000000000000", "out.re": "0x0000000000000000", "spectrum[447].im": "0x0000000000000000", "spectrum[447].re": "0x7ff8000000000000", "spectrum[511].im": "0x0000000000000000", "spectrum[511].re": "0x8007ffffffffffff"} {'logic': 'QF_FPBV', 'condition': 3, 'cause': 'false', 'bytes': 5185, 'queries': 1, 'sha256': 'ac458ebbbefed4d729230d5cf0e30af33c67d1c88de3b83eef63adb019fe42ec'}
+PASS Rust f64 wrong page E72 bin=511 actual=447 {"bin": "511", "out.im": "0x0000000000000000", "out.re": "0x0000000000000000", "spectrum[447].im": "0x0000000000000000", "spectrum[447].re": "0x7ffffffffffffff7", "spectrum[511].im": "0x0000000000000000", "spectrum[511].re": "0x8000000000000000"} {'logic': 'QF_FPBV', 'condition': 3, 'cause': 'false', 'bytes': 5185, 'queries': 1, 'sha256': 'dafc570356c74b9b1e8ab03999cb270c0814e926db3cc6ad013a96ae27caae92'}
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 f64 O0 1248 bytes dafa0e93649c7a19027768121143b20143131ef05becc36055ae81ab18da507d
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 f64 O1 688 bytes 88ff621e1bf8786c161d8d3598745920aca0accf71ab0751502b5715933ddc88
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 f64 O2 688 bytes 88ff621e1bf8786c161d8d3598745920aca0accf71ab0751502b5715933ddc88
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 f64 O3 688 bytes 88ff621e1bf8786c161d8d3598745920aca0accf71ab0751502b5715933ddc88
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 f64 O0 1640 bytes 8d10f8a201cb90ba8b462cfe9705867a7e2b68c790e24386db96009cdc7163da
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 f64 O1 872 bytes c6b25deacbc9f4164b33ca6c274a98a7c405bed3cdc7b8243cd8282130fe698d
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 f64 O2 872 bytes c6b25deacbc9f4164b33ca6c274a98a7c405bed3cdc7b8243cd8282130fe698d
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 f64 O3 872 bytes c6b25deacbc9f4164b33ca6c274a98a7c405bed3cdc7b8243cd8282130fe698d
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 f64 O0 1208 bytes c80b2825ad1e90760457ac5100ac71e1155b801237f4151ebae35a9c76367904
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 f64 O1 664 bytes 57102ef00192531f3a4f66ae315b7911f58be09504ba6fda390503d191d4287d
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 f64 O2 664 bytes 57102ef00192531f3a4f66ae315b7911f58be09504ba6fda390503d191d4287d
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 f64 O3 664 bytes 57102ef00192531f3a4f66ae315b7911f58be09504ba6fda390503d191d4287d
+PASS Node Wasm32 C11 guest, zero imports
+PASS exact end of Wasm memory, 36864 pixels and 512 complex coefficients
+PASS wasm32 f64 O0 649 bytes b6ed0504237bd0e92c25c15590c885427f829cb8d13ed437f8c34209b296ccec
+PASS Node Wasm32 C11 guest, zero imports
+PASS exact end of Wasm memory, 36864 pixels and 512 complex coefficients
+PASS wasm32 f64 O1 350 bytes 79b9314039e3525a6e9fa9e63202fdb3b73ed5a6cb47df83b3950605fd2e7598
+PASS Node Wasm32 C11 guest, zero imports
+PASS exact end of Wasm memory, 36864 pixels and 512 complex coefficients
+PASS wasm32 f64 O2 344 bytes 0142078aebf234bfc1c3778de816c27bc3ab6879d21e49a9cb10e7bfea0e7173
+PASS Node Wasm32 C11 guest, zero imports
+PASS exact end of Wasm memory, 36864 pixels and 512 complex coefficients
+PASS wasm32 f64 O3 344 bytes 0142078aebf234bfc1c3778de816c27bc3ab6879d21e49a9cb10e7bfea0e7173
+UTC 2026-12-30T15:32:26Z, exit 0
+
+UTC 2026-12-30T15:31:58Z, local changes to e1ff832a7b415f0e3980369dfc49b3bcabc5fd5e, Linux AArch64
+$ taskset -c 6 python3 -B -m verification.buffers --samples 20
+count=64 Python 4178 bytes 3 queries median 54.996 ms p95 67.475 ms samples 50.389,53.048,61.839,58.504,48.417,54.308,56.954,67.475,74.601,62.466,54.239,60.963,59.313,52.215,50.963,52.860,55.986,51.287,48.374,55.683
+count=64 Rust 4157 bytes 3 queries median 46.481 ms p95 56.257 ms samples 44.036,44.582,44.598,41.653,52.056,50.705,44.689,47.987,52.491,80.159,56.257,47.246,54.286,47.016,50.994,42.991,42.715,41.908,44.648,45.947
+count=512 Python 4189 bytes 3 queries median 42.782 ms p95 52.631 ms samples 77.079,51.346,52.631,48.031,50.231,40.077,45.059,38.164,42.668,45.746,39.344,48.157,41.131,40.345,43.720,40.372,42.703,40.063,42.860,40.129
+count=512 Rust 4168 bytes 3 queries median 40.079 ms p95 44.115 ms samples 38.259,39.419,40.344,42.485,44.115,38.817,42.049,39.814,40.654,39.315,38.976,42.744,38.822,36.806,39.339,40.908,46.249,41.268,39.209,41.770
+count=36864 Python 4211 bytes 3 queries median 41.406 ms p95 67.178 ms samples 67.178,83.514,39.513,40.275,43.122,41.260,40.597,41.876,42.638,44.188,41.293,47.000,39.817,42.883,40.984,38.816,41.518,38.780,38.654,43.828
+count=36864 Rust 4190 bytes 3 queries median 42.843 ms p95 52.179 ms samples 43.654,44.560,41.087,38.438,45.622,45.287,44.787,52.179,55.559,47.826,37.800,38.563,42.934,42.792,42.893,39.778,40.852,42.791,38.227,40.183
+count=65536 Python 4211 bytes 3 queries median 39.378 ms p95 43.743 ms samples 41.535,37.178,37.268,42.211,39.434,50.630,39.322,39.673,42.918,43.145,41.905,41.763,43.743,37.909,39.107,36.702,35.340,36.084,38.543,37.248
+count=65536 Rust 4190 bytes 3 queries median 41.893 ms p95 46.665 ms samples 39.068,38.812,37.959,38.760,37.713,43.700,42.876,40.530,37.956,40.288,44.182,41.431,42.214,46.665,48.345,43.318,42.082,42.354,43.067,41.705
+count=1048576 Python 4233 bytes 3 queries median 39.966 ms p95 42.435 ms samples 36.618,45.219,41.827,37.870,42.114,41.710,37.234,38.792,36.391,40.575,37.127,38.002,40.867,39.333,37.562,39.507,40.425,41.662,42.435,40.560
+count=1048576 Rust 4212 bytes 3 queries median 41.329 ms p95 43.934 ms samples 39.899,39.120,41.107,43.231,37.046,39.771,41.352,38.294,42.945,41.306,42.136,43.934,42.381,41.463,40.525,42.891,40.797,41.271,42.060,57.503
+count=536870911 Python 4255 bytes 3 queries median 49.639 ms p95 69.440 ms samples 48.671,47.939,43.150,47.221,42.751,44.523,44.046,44.322,46.790,51.979,50.607,69.440,90.285,60.062,64.059,63.417,52.444,51.955,58.673,45.634
+count=536870911 Rust 4234 bytes 3 queries median 44.374 ms p95 49.093 ms samples 46.868,46.416,44.472,44.276,40.574,56.250,46.761,42.674,42.488,49.093,48.245,47.116,43.905,41.327,42.758,43.543,42.250,43.226,47.565,45.553
+UTC 2026-12-30T15:32:11Z, exit 0

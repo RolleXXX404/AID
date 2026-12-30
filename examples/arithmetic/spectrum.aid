@@ -1,0 +1,23 @@
+use f32 as Real;
+
+record Complex {
+    re: Real;
+    im: Real;
+}
+
+proc fetch_bin(spectrum: loan buffer<Complex,512>, bin: u32, out: edit Complex) -> u32
+    uses [fp, read(spectrum), read(out), write(out)]
+    ensures [
+        bin >= 512 => result == 1 && unwritten(out),
+        bin < 512 => result == 0 && !unwritten(out),
+        bin < 512 => out.re == spectrum[bin].re || (is_nan(out.re) && is_nan(spectrum[bin].re)),
+        bin < 512 => out.im == spectrum[bin].im || (is_nan(out.im) && is_nan(spectrum[bin].im))
+    ] {
+    guard bin < 512 else return 1;
+    let first = (bin >> 6) << 6;
+    let page = slice(spectrum, first, 64);
+    let slot_index = bin & 63;
+    out.re = page[slot_index].re;
+    out.im = page[slot_index].im;
+    return 0;
+}

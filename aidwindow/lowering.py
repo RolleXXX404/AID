@@ -53,7 +53,7 @@ def layout(module, requests):
         if not proc or f'aid_window_{name}' in module.procs:
             raise ValueError(f'unknown or conflicting window entry point: {name}')
         if proc.returns or any(
-            ty.kind not in ('int', 'view') or ty.record or ty.domain or ty.mode == 'own'
+            ty.kind not in ('int', 'view') or ty.record or ty.buffer or ty.domain or ty.mode == 'own'
             for _, ty in proc.params
         ):
             raise ValueError('window ABI supports only plain unsigned words and views')

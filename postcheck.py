@@ -14,6 +14,7 @@ import signedmath as sm
 import floatmath as fm
 import floatproof
 import casts
+import bufferproof
 from syntax import INTEGER_TARGETS
 
 from flow import Branch, Checked, Compute, Finish, Jump, Phi, ScalarPhi, Stage
@@ -284,6 +285,9 @@ class Obligations:
         self.edit_args = {}
         self.regions = {}
         self.region_events = {}
+        self.buffers = bufferproof.Memory()
+        self.contract_reads = {}
+        self.in_call_post = False
         self.block_loans = {}
         self.params = {name.s: (i, ty) for i, (name, ty) in enumerate(proc.params)}
         self.effects = {(op.s, n.s) for op, n, _ in proc.effects}
@@ -372,6 +376,16 @@ class Obligations:
         }
         for i, ((n, ty), x) in enumerate(zip(fn.params, inst.args, strict=True)):
             if isinstance(x, LoanRef):
+                if ty.buffer:
+                    self.buffers.bindings[n.s] = (x.resource, self.buffers.version(x.resource),
+                                                  i if fn.requires else None)
+                    continue
+                if x.resource in self.regions and self.params[self.backing(x.resource)][1].buffer:
+                    if fn.name.s not in self.contract_reads:
+                        self.contract_reads[fn.name.s] = bufferproof.observes_contents(fn)
+                    if not self.contract_reads[fn.name.s]:
+                        self.loan_args[n.s] = (ty, ())
+                        continue
                 if ty.block and x.resource in self.params and not self.params[x.resource][1].writable:
                     # The entry state suffices only for an immutable root.
                     # A loan of an edit block must see preceding stores.
@@ -383,7 +397,7 @@ class Obligations:
         if fn.requires:
             for i, (name, ty) in enumerate(fn.params):
                 key = f'arg{self.call_count}_{i}'
-                if name.s in self.block_loans:
+                if name.s in self.block_loans or ty.buffer:
                     continue
                 if name.s in self.loan_args:
                     for j,term in enumerate(self.loan_args[name.s][1]):
@@ -416,13 +430,20 @@ class Obligations:
             for i, ((n, ty), arg) in enumerate(zip(fn.params, inst.args, strict=True)):
                 if ty.mode != 'edit':
                     continue
-                before = self.loan_args[n.s][1]
+                before = () if ty.buffer else self.loan_args[n.s][1]
                 if n.s not in written:
                     self.edit_args[n.s] = ('false', before)
                     continue
                 flag = f'write{self.call_count}_{i}'
                 self.lines.append(f'(declare-const {flag} Bool)')
                 self.store_paths.setdefault(self.backing(arg.resource), {})[both(on, flag)] = None
+                if ty.buffer:
+                    self.buffers.write(self,arg.resource,None,0,'',both(on,flag))
+                elif not before:
+                    # The verified contract refers only to the status or effect.
+                    # A later load still sees an arbitrary new value in the slice.
+                    base, start, _ = self.regions[arg.resource]
+                    self.buffers.write(self, base, None, 0, '', both(on,flag), (start,ty.size))
                 after = []
                 for j, prior in enumerate(before):
                     field = ty.element(j)
@@ -430,13 +451,16 @@ class Obligations:
                     label = f'{fn.name.s}()#{self.call_count}.{ty.label(n.s, j)}'
                     value = self.input(key, field, label)
                     term = self.share(f'(ite {flag} {value} {prior})', field.width)
-                    self.write_cell(fields, arg.resource, j, term)
+                    self.write_cell(fields, arg.resource, j, term, on)
                     after.append(term)
                 self.edit_args[n.s] = (flag, after)
+        self.in_call_post = True
         for clause in fn.ensures:
             v = self.expression(clause, (1, None))
             self.lines.append(f'(assert (=> {allowed} {both(v.valid, v.term)}))')
         self.bindings = None
+        self.in_call_post = False
+        self.buffers.bindings.clear()
         self.loan_args.clear()
         self.edit_args.clear()
         self.block_loans.clear()
@@ -505,6 +529,8 @@ class Obligations:
                 yield (root, i * stride + index), f'(= {start} {word(i,64)})'
 
     def read_cell(self, fields, name, index):
+        if self.params[self.backing(name)][1].buffer:
+            return self.buffers.read(self,*self.buffers.locate(self,name,index))
         if name not in self.regions:
             return fields[name,index] if (name,index) in fields else self.memory(name,index)
         width = self.view_type(name).element(index).width
@@ -512,7 +538,10 @@ class Obligations:
                    for key, path in self.positions(name, index)]
         return self.share(choose(options, word(0,width)),width)
 
-    def write_cell(self, fields, name, index, value):
+    def write_cell(self, fields, name, index, value, on):
+        if self.params[self.backing(name)][1].buffer:
+            self.buffers.write(self,*self.buffers.locate(self,name,index),value,on)
+            return
         if name not in self.regions:
             fields[name,index] = value
             return
@@ -694,6 +723,10 @@ class Obligations:
 
             if type(index.key) is int:
                 return read(index.key)
+            if self.params[self.backing(name)][1].buffer:
+                dynamic = values[0] if index.width == 64 else f'((_ zero_extend 32) {values[0]})'
+                column = inst.args[1].key if op=='row_field' else 0
+                return self.buffers.read(self,*self.buffers.locate(self,name,column,dynamic))
             choices = [
                 (f'(= {values[0]} {word(i, index.width)})', read(i))
                 for i in range(ty.size)
@@ -744,7 +777,7 @@ class Obligations:
                     # The verified store already carries the root of a move
                     # or edit. Reaching the block executes all of its stores.
                     self.store_paths.setdefault(self.backing(inst.resource), {})[on] = None
-                    self.write_cell(fields,inst.resource,inst.index,self.ref(inst.value))
+                    self.write_cell(fields,inst.resource,inst.index,self.ref(inst.value),on)
                 elif isinstance(inst, Stage):
                     fields[inst.slot, inst.index] = self.ref(inst.value)
                 elif isinstance(inst,ScalarPhi):
@@ -786,8 +819,49 @@ class Obligations:
             self.cache[key] = self.share(guard, 1)
         return self.cache[key]
 
+    def buffer_access(self, expr, old):
+        name = expr.t.s
+        if name in self.buffers.bindings:
+            root, version, parameter = self.buffers.bindings[name]
+            if self.in_call_post and not old:
+                version = None
+        else:
+            if ('read', name) not in self.effects:
+                expr.t.fail('E21', f'missing effect read({name})')
+            root, version, parameter = name, 0 if old else None, None
+        ty = self.params[root][1]
+        sub = expr.args[0]
+        column = expr.args[1] if expr.op=='row_field' else 0
+        field = ty.element(column)
+        if sub.op=='lit' or sub.op=='const' and not sub.args[0].domain:
+            k = sub.args[0] if sub.op=='lit' else sub.args[0].value
+            if not 0 <= k < ty.size:
+                expr.t.fail('E24','postcondition index outside buffer')
+            address, valid = bufferproof.Address(None,k), 'true'
+        else:
+            index = self.expression(sub)
+            if index.domain or index.width not in (32,64):
+                sub.t.fail('E71', 'buffer index must be u32 or u64')
+            term = index.term if index.width==64 else f'((_ zero_extend 32) {index.term})'
+            address = bufferproof.Address(term)
+            valid = both(index.valid, f'(bvult {index.term} {word(ty.size,index.width)})')
+        value = self.buffers.read(self,root,address,column,version)
+        if parameter is not None and not self.in_call_post:
+            key=f'arg{self.call_count}_{parameter}_b{len(self.argument_keys)}'
+            self.define(key,field.width,value)
+            self.argument_keys[key] = self.call_count, key
+            self.buffers.show(self,key,name,ty,address,column)
+            if sm.signed(field.domain):
+                self.signed_names[key] = field.width
+            elif fm.real(field.domain):
+                self.float_names[key] = field.width
+        return Value(value,field.width,field.domain,valid)
+
     def access(self, expr, *, old=False):
         name = expr.t.s
+        if name in self.buffers.bindings or (self.bindings is None
+                and name in self.params and self.params[name][1].buffer):
+            return self.buffer_access(expr,old)
         if name in self.block_loans:
             ty = self.block_loans[name][0]
         elif name in self.loan_args:
@@ -1277,6 +1351,7 @@ class Obligations:
         program = self.program()
         names = [
             *self.inputs,
+            *self.buffers.offsets,
             *(site.active for site in self.reads),
             *self.argument_keys,
             'ret',
@@ -1351,9 +1426,12 @@ class Obligations:
         if self.float_names or self.signed_names or sm.signed(self.proc.returns):
             values = {key: self.decode_word(key, value) for key, value in values.items()}
         _, end, _ = self.exits[values['site']]
-        example = {
-            label: str(values[key]) for key, label in self.inputs.items() if not key.startswith(('c', 'a'))
-        }
+        example = {}
+        for key, label in self.inputs.items():
+            if not key.startswith(('c','a')):
+                actual_label = self.buffers.label(key,label,values)
+                if actual_label is not None:
+                    example[actual_label] = str(values[key])
         observations = {name: [] for name, (_, ty) in self.params.items() if ty.kind == 'signal'}
         order = []
         for site in self.reads[:limit]:
@@ -1373,9 +1451,12 @@ class Obligations:
         cause = 'false' if values[f'd{index}'] else 'undefined'
         if index < len(self.calls):
             token, callee, clause, number, (call_id, _) = self.calls[index]
-            arguments = {
-                label: str(values[k]) for k, (i, label) in self.argument_keys.items() if i == call_id
-            }
+            arguments = {}
+            for key, (i,label) in self.argument_keys.items():
+                if i == call_id:
+                    actual_label = self.buffers.label(key,label,values)
+                    if actual_label is not None:
+                        arguments[actual_label] = str(values[key])
             actual = ', '.join(f'{k}={v}' for k, v in arguments.items())
             error = AidError(
                 token,

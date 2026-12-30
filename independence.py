@@ -259,7 +259,6 @@ def analyze(
         raise ValueError('expected a solver timeout between 1 and 5000 ms')
     if strategy not in ('default', 'simplify', 'compare'):
         raise ValueError('unknown relation strategy')
-    rule = policy(module.exports[name], secret, local, public_words, assume)
     report = dict(
         format='aid.independence',
         version=1,
@@ -284,6 +283,9 @@ def analyze(
     )
     start = perf_counter_ns()
     try:
+        if any(ty.buffer for _,ty in module.exports[name].params):
+            raise Inconclusive('the two-execution observer needs a sparse buffer projection')
+        rule = policy(module.exports[name], secret, local, public_words, assume)
         query = relation(module, name, rule, timeout)
         if strategy == 'compare':
             scripts = []

@@ -585,7 +585,7 @@ impl<'s> Writer<'_, 's> {
         for i in 0..ty.count {
             let w = ty.element(&self.module.program.records, u64::from(i)).width;
             let (base, offset) =
-                layout.map_or((w, usize::from(i)), |r| (8, r.fields[i as usize].offset));
+                layout.map_or((w, i as usize), |r| (8, r.fields[i as usize].offset));
             let ptr = self.fresh(format!("getelementptr i{base}, ptr %p{p}, i32 {offset}"));
             let v = &state.staged[&(slot, u64::from(i))];
             self.lines

@@ -479,10 +479,11 @@ impl<'s> Parser<'s> {
             mode: Mode::Plain,
             kind,
             width: rec.alignment * 8,
-            count: rec.fields.len() as u8,
+            count: rec.fields.len() as u32,
             record: Some(index),
             domain: None,
             block: false,
+            buffer: false,
         })
     }
 

@@ -28,6 +28,8 @@ def select(text, params):
         raise ValueError(f'unknown parameter or invalid word selection {text!r}')
     key = match[1]
     _, ty = params[key]
+    if ty.buffer:
+        raise Inconclusive('buffer projection is unavailable in this observer')
     if match[2] is None:
         return key, tuple(range(ty.cells))
     if ty.kind != 'view' or ty.record:

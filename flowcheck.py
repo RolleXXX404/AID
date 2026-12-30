@@ -668,7 +668,7 @@ class Verifier:
             require(alias not in names and alias not in proc.aliases and base is not None
                     and base.kind == ty.kind == 'view' and (not base.record or base.block)
                     and ty.mode in ('loan', 'edit') and (not ty.writable or base.writable)
-                    and ty.size <= base.size and ty.width == base.width and ty.block == base.block
+                    and not ty.buffer and ty.size <= base.size and ty.width == base.width and ty.block == base.block
                     and ty.record == base.record and ty.domain == base.domain,
                     'invalid derived view')
             self.resources[alias] = ty
@@ -889,6 +889,7 @@ class Verifier:
                         and (not r.mutable or actual.writable)
                         and actual.domain == ty.domain
                         and actual.block == ty.block
+                        and actual.buffer == ty.buffer
                         and (actual.width, actual.size, actual.record) == (ty.width, ty.size, ty.record),
                         'borrowed object type mismatch',
                     )
@@ -927,7 +928,7 @@ class Verifier:
             if op == 'row_field':
                 require(
                     ty.block
-                    and ty.mode in ('loan', 'edit')
+                    and (ty.mode in ('loan', 'edit') or ty.buffer)
                     and ty.kind == 'view'
                     and len(args) == 2
                     and args[0].width in INTEGERS

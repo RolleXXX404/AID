@@ -146,6 +146,8 @@ def describe(module, *, simd=None):
         params = []
         for token, ty in proc.params:
             item = dict(name=token.s, kind=ty.kind, width=ty.width)
+            if ty.buffer:
+                item['kind'] = 'buffer'
             if ty.mode:
                 item['access']=ty.mode
             if ty.record:
@@ -284,6 +286,8 @@ def describe(module, *, simd=None):
         data['target']['fp_features'] = FEATURES[target].split(',') if FEATURES[target] else []
     if any(ty.block for p in module.procs.values() for _, ty in p.params):
         data['version'] = 5
+    if any(ty.buffer for p in module.procs.values() for _, ty in p.params):
+        data['version'] = 6
     return data
 
 

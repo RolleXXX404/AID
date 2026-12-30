@@ -136,7 +136,8 @@ class Representation:
             and type(ty.kind) is str
             and integer(ty.width)
             and type(ty.size) is int
-            and 1 <= ty.size <= 64
+            and type(ty.buffer) is bool
+            and 1 <= ty.size <= (0x7fff_ffff // 4 if ty.buffer else 64)
             and (ty.kind not in ('int', 'signal') or ty.size == 1),
             'invalid parameter layout',
         )
@@ -147,9 +148,15 @@ class Representation:
             'invalid access mode',
         )
         self.domain(ty.domain, ty.width)
+        if ty.buffer:
+            require(ty.kind == 'view' and ty.mode is not None
+                    and (ty.record is None or (type(ty.record) is Record and ty.block and type(ty.record.size) is int))
+                    and ty.size*(ty.record.size if ty.record else ty.width//8) <= 0x7fff_ffff,
+                    'invalid buffer extent')
         require(
             type(ty.block) is bool
-            and (not ty.block or (ty.kind == 'view' and ty.mode in ('loan','edit') and ty.record is not None)),
+            and (not ty.block or (ty.kind == 'view' and (ty.mode in ('loan','edit') or ty.buffer)
+                                  and ty.record is not None)),
             'invalid record block',
         )
         require(ty.domain is None or ty.kind == 'int'

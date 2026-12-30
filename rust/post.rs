@@ -4,6 +4,7 @@ use crate::ast::*;
 use crate::lexer::Token;
 use crate::numeric::{self, Widths, floating, signed};
 mod float;
+mod memory;
 use crate::{MAX_DEPTH, Result, solver};
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
@@ -73,6 +74,7 @@ pub struct Snapshot<'s> {
 
 enum Argument<'s> {
     Word(String),
+    Buffer(&'s str, usize),
     Loan(Vec<String>),
     Block(&'s str),
 }
@@ -147,6 +149,7 @@ struct Proof<'a, 's> {
     edits: BTreeMap<&'s str, Edited>,
     block_loans: BTreeMap<&'s str, BlockLoan<'s>>,
     regions: BTreeMap<&'s str, Region<'s>>,
+    buffers: memory::Memory<'s>,
     obligations: Vec<Requirement<'s>>,
     bindings: BTreeMap<&'s str, Symbol>,
     program: &'a Program<'s>,
@@ -578,6 +581,9 @@ impl<'a, 's> Proof<'a, 's> {
     fn read_cell(&mut self, state: &State<'s>, name: &'s str, index: u64) -> String {
         let root = self.proc.root(name);
         let base = self.backing(root);
+        if self.params[base].1.buffer {
+            return self.buffer_load(root, index, None);
+        }
         if root == base {
             return self.original_cell(state, root, index);
         }
@@ -595,6 +601,10 @@ impl<'a, 's> Proof<'a, 's> {
 
     fn write_cell(&mut self, state: &mut State<'s>, root: &'s str, index: u64, value: String) {
         let base = self.backing(root);
+        if self.params[base].1.buffer {
+            self.buffer_store(root, index, value, state.on.clone());
+            return;
+        }
         if root == base {
             state.memory.insert((root, index), value);
             return;
@@ -635,8 +645,10 @@ impl<'a, 's> Proof<'a, 's> {
                     unreachable!("checked edit argument")
                 };
                 let root = self.proc.root(token.text);
-                let Argument::Loan(before) = &actual[i] else {
-                    unreachable!("missing call entry memory")
+                let before: &[String] = match &actual[i] {
+                    Argument::Loan(values) => values,
+                    Argument::Buffer(..) => &[],
+                    _ => unreachable!("missing call entry memory"),
                 };
                 let writes = f
                     .effects
@@ -647,7 +659,7 @@ impl<'a, 's> Proof<'a, 's> {
                         formal.text,
                         Edited {
                             written: "false".into(),
-                            cells: before.clone(),
+                            cells: before.to_vec(),
                         },
                     );
                     continue;
@@ -661,6 +673,17 @@ impl<'a, 's> Proof<'a, 's> {
                     .entry(backing)
                     .or_default()
                     .push(format!("(and {} {written})", state.on));
+                if ty.buffer {
+                    self.buffers
+                        .forget(root, format!("(and {} {written})", state.on), None);
+                } else if before.is_empty() {
+                    let start = self.regions[root].start.clone();
+                    self.buffers.forget(
+                        backing,
+                        format!("(and {} {written})", state.on),
+                        Some((start, ty.count)),
+                    );
+                }
                 let mut cells = Vec::with_capacity(before.len());
                 for (j, prior) in before.iter().enumerate() {
                     let cell = ty.element(&self.program.records, j as u64);
@@ -759,7 +782,17 @@ impl<'a, 's> Proof<'a, 's> {
                 for (&id, (_, ty)) in args.iter().zip(&f.params) {
                     actual.push(
                         if let Expr::Reference(token, _) = self.program.exprs[id].kind {
-                            if ty.block
+                            if ty.buffer {
+                                let root = self.proc.root(token.text);
+                                Argument::Buffer(root, self.buffers.version(root))
+                            } else if !f.contract_reads
+                                && self.regions.contains_key(self.proc.root(token.text))
+                                && self.params[self.backing(self.proc.root(token.text))]
+                                    .1
+                                    .buffer
+                            {
+                                Argument::Loan(Vec::new())
+                            } else if ty.block
                                 && self
                                     .params
                                     .get(self.proc.root(token.text))
@@ -827,6 +860,10 @@ impl<'a, 's> Proof<'a, 's> {
                     return self.read_cell(state, name, k * count + *field);
                 }
                 let sub = self.program_value(state, *index);
+                let root = self.proc.root(name);
+                if self.params[self.backing(root)].1.buffer {
+                    return self.buffer_load(root, *field, Some((sub, self.widths[*index])));
+                }
                 let mut value = bv(0, w);
                 for i in 0..u64::from(ty.count) {
                     let item = self.read_cell(state, name, i * count + *field);
@@ -845,6 +882,10 @@ impl<'a, 's> Proof<'a, 's> {
                     return self.read_cell(state, x.at.text, k);
                 }
                 let sub = self.program_value(state, *index);
+                let root = self.proc.root(x.at.text);
+                if self.params[self.backing(root)].1.buffer {
+                    return self.buffer_load(root, 0, Some((sub, self.widths[*index])));
+                }
                 let mut value = bv(0, w);
                 for i in 0..self.view_type(self.proc.root(x.at.text)).count {
                     let item = self.read_cell(state, x.at.text, i.into());
@@ -1357,7 +1398,7 @@ impl<'a, 's> Proof<'a, 's> {
         Ok(row * n + field)
     }
 
-    fn contract_leaf(&mut self, id: Id, expected: Option<Type>) -> Result<Symbol> {
+    fn contract_leaf(&mut self, id: Id, expected: Option<Type>, next: usize) -> Result<Symbol> {
         let expr = &self.program.exprs[id];
         let at = expr.at;
         Ok(match &expr.kind {
@@ -1435,6 +1476,12 @@ impl<'a, 's> Proof<'a, 's> {
             Expr::Old(id) => {
                 let inner = &self.program.exprs[*id];
                 let idx = match inner.kind {
+                    Expr::RowField(index, field) if self.buffer_binding(inner.at.text) => {
+                        return self.buffer_contract(inner.at, index, field, true, next);
+                    }
+                    Expr::Index(index) if self.buffer_binding(inner.at.text) => {
+                        return self.buffer_contract(inner.at, index, 0, true, next);
+                    }
                     Expr::Member(idx) => idx,
                     Expr::RowField(index, field) => self.block_word(inner.at, index, field)?,
                     Expr::Index(i) => {
@@ -1457,6 +1504,12 @@ impl<'a, 's> Proof<'a, 's> {
                 self.access(inner.at, idx, true)?
             }
             Expr::Member(idx) => self.access(at, *idx, false)?,
+            Expr::RowField(index, field) if self.buffer_binding(at.text) => {
+                self.buffer_contract(at, *index, *field, false, next)?
+            }
+            Expr::Index(index) if self.buffer_binding(at.text) => {
+                self.buffer_contract(at, *index, 0, false, next)?
+            }
             Expr::RowField(index, field) => {
                 let flat = self.block_word(at, *index, *field)?;
                 self.access(at, flat, false)?
@@ -1848,7 +1901,7 @@ impl<'a, 's> Proof<'a, 's> {
             | Expr::Old(..)
             | Expr::Index(..)
             | Expr::RowField(..)
-            | Expr::Member(..) => self.contract_leaf(id, expected)?,
+            | Expr::Member(..) => self.contract_leaf(id, expected, next)?,
         };
         if floating(value.ty.domain) && !self.proc.fp {
             return Err(at.error("E18", "floating expression requires uses [fp]"));
@@ -2080,6 +2133,22 @@ impl<'a, 's> Proof<'a, 's> {
             {
                 let term = match argument {
                     Argument::Word(term) => term,
+                    Argument::Buffer(root, before) => {
+                        let writes = function
+                            .effects
+                            .iter()
+                            .any(|e| e.name.text == token.text && e.at.text == "write");
+                        self.buffers.formals.insert(
+                            token.text,
+                            memory::Snapshot {
+                                root,
+                                before,
+                                after: before + usize::from(writes),
+                                position: (!function.requires.is_empty()).then_some((call_id, i)),
+                            },
+                        );
+                        continue;
+                    }
                     Argument::Block(root) => {
                         self.block_loans.insert(
                             token.text,
@@ -2151,6 +2220,7 @@ impl<'a, 's> Proof<'a, 's> {
             }
             let guard = guards.join(" ");
             self.edits = call.edits;
+            self.buffers.post = true;
             for &id in &function.ensures {
                 let v = self.contract(id, Some(bool_ty()), 0)?;
                 writeln!(
@@ -2161,6 +2231,8 @@ impl<'a, 's> Proof<'a, 's> {
                 .unwrap();
             }
             self.bindings.clear();
+            self.buffers.formals.clear();
+            self.buffers.post = false;
             self.loans.clear();
             self.edits.clear();
             self.block_loans.clear();
@@ -2178,6 +2250,7 @@ impl<'a, 's> Proof<'a, 's> {
             loans: BTreeMap::new(),
             edits: BTreeMap::new(),
             regions: BTreeMap::new(),
+            buffers: memory::Memory::default(),
             block_loans: BTreeMap::new(),
             arguments: BTreeMap::new(),
             signed_names: BTreeMap::new(),
@@ -2287,6 +2360,7 @@ impl<'a, 's> Proof<'a, 's> {
             cursor.last = proof.define(ty.width, cursor.last);
             proof.cursors.insert(name, cursor);
         }
+        proof.buffers.check(proc.name)?;
         proof.check_calls()?;
         if proc.ensures.is_empty() && proof.obligations.is_empty() {
             proof.claim(0, Symbol::new("true".into(), bool_ty()));
@@ -2300,6 +2374,7 @@ impl<'a, 's> Proof<'a, 's> {
             }
             proof.claim(i + proof.obligations.len(), cond);
         }
+        proof.buffers.check(proc.name)?;
         Ok(proof)
     }
 }
@@ -2323,6 +2398,7 @@ pub fn verify<'s>(
         .input
         .keys()
         .cloned()
+        .chain(proof.buffers.labels.keys().cloned())
         .chain(proof.reads.iter().map(|read| read.active.clone()))
         .chain(proof.arguments.keys().cloned())
         .chain(["ret".into(), "site".into(), "coverage".into()])
@@ -2405,7 +2481,11 @@ pub fn verify<'s>(
             .input
             .iter()
             .filter(|(k, _)| !k.starts_with(['c', 'a']))
-            .map(|(key, name)| (name.clone(), render(key)))
+            .filter_map(|(key, name)| {
+                proof
+                    .buffer_label(key, name, &model)
+                    .map(|label| (label, render(key)))
+            })
             .collect();
         let mut observations: BTreeMap<String, Vec<String>> = proof
             .params
@@ -2471,7 +2551,11 @@ pub fn verify<'s>(
                 .arguments
                 .iter()
                 .filter(|(_, pair)| pair.0 == req.call_id)
-                .map(|(key, (_, name))| (name.to_string(), render(key)))
+                .filter_map(|(key, (_, name))| {
+                    proof
+                        .buffer_label(key, name, &model)
+                        .map(|label| (label, render(key)))
+                })
                 .collect();
             let actual = arguments
                 .iter()
