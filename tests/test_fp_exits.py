@@ -14,6 +14,16 @@ from syntax import AidError
 EXAMPLE = Path(__file__).resolve().parents[1] / 'examples/arithmetic/inverse.aid'
 
 
+def quotients(ty):
+    correct = EXAMPLE.read_text('ascii').replace('double', ty)
+    site = 'dst.value = 1.0 / x;'
+    assert correct.count(site) == 1
+    for expr in ('1.0 / 2.0', 'x / 1.0', '1.0 / 0.25'):
+        yield correct.replace(site, f'dst.value = {expr};')
+    # Only x=1 can violate this formula. Neither fixed input pattern finds it.
+    yield correct.replace(site, 'if x==1.0 {dst.value=1.0/2.0; return Status.Ok;}\n    ' + site)
+
+
 def cases():
     for ty in ('f32', 'f64'):
         cell = 'out[0]'
@@ -87,10 +97,35 @@ def cases():
     program = EXAMPLE.read_text('ascii')
     yield program, 'OK'
     yield program.replace('return Status.Bad;', '{dst.value = 1.0; return Status.Bad;}'), 'E72'
-    yield program.replace('1.0 / x;', '1.0 / 2.0;'), 'E72'
+    for ty in ('double', 'float'):
+        for mutant in quotients(ty):
+            yield mutant, 'E72'
 
 
 class ExitTests(unittest.TestCase):
+    def test_different_quotients_and_single_failing_denominator(self):
+        for ty in ('float', 'double'):
+            correct = EXAMPLE.read_text('ascii').replace('double', ty)
+            self.assertNotIn('; aid: scalar quotients', compile_with_proofs(correct)[1][0].query)
+            for size in (1, 8):
+                for i, text in enumerate(quotients(ty)):
+                    with self.subTest(ty=ty, group=size, edit=i), group_claims(size):
+                        with self.assertRaises(AidError) as err:
+                            compile_source(text)
+                        self.assertEqual(err.exception.code, 'E72')
+                        example = err.exception.counterexample
+                        self.assertEqual((example['cause'], example['condition']), ('false', 1))
+                        body = compile_source(text[: text.index('ensures')] + '{' + text.split('] {', 1)[1])
+                        args = arguments(body.procs['inverse'], example['inputs'], {})
+                        if i == 3:
+                            self.assertEqual(
+                                args[0], '0x3f800000' if ty == 'float' else '0x3ff0000000000000'
+                            )
+                        self.assertEqual(
+                            confirm_violation(text, body, 'inverse', err.exception, args)['logic'],
+                            'QF_FPBV',
+                        )
+
     def test_decisions(self):
         for text, expected in cases():
             with self.subTest(source=text):

@@ -31,13 +31,21 @@ fn magnitude(w: u8, x: &str) -> String {
     format!("(bvand {x} {})", bv((1u64 << (w - 1)) - 1, w))
 }
 
-fn nan(w: u8, x: &str) -> String {
+fn infinity(w: u8) -> String {
     let infinity = if w == 32 {
         0x7f80_0000
     } else {
         0x7ff0_0000_0000_0000
     };
-    format!("(bvugt {} {})", magnitude(w, x), bv(infinity, w))
+    bv(infinity, w)
+}
+
+fn nan(w: u8, x: &str) -> String {
+    format!("(bvugt {} {})", magnitude(w, x), infinity(w))
+}
+
+fn finite(w: u8, x: &str) -> String {
+    format!("(bvult {} {})", magnitude(w, x), infinity(w))
 }
 
 fn equality(w: u8, x: &str, y: &str) -> String {
@@ -48,6 +56,81 @@ fn equality(w: u8, x: &str, y: &str) -> String {
         magnitude(w, x),
         magnitude(w, y)
     )
+}
+
+fn ordered(op: &str, w: u8, x: &str, y: &str) -> String {
+    let pred = match op {
+        "<" => "bvult",
+        "<=" => "bvule",
+        ">" => "bvugt",
+        ">=" => "bvuge",
+        _ => unreachable!("ordered predicate"),
+    };
+    let zero = bv(0, w);
+    let high = bv(1u64 << (w - 1), w);
+    let key = |v: &str| {
+        format!(
+            "(ite (= {} {zero}) {high} (ite (bvslt {v} {zero}) (bvnot {v}) (bvor {v} {high})))",
+            magnitude(w, v)
+        )
+    };
+    format!(
+        "(and (not {}) (not {}) ({pred} {} {}))",
+        nan(w, x),
+        nan(w, y),
+        key(x),
+        key(y)
+    )
+}
+
+/// Delay the expensive FP assertions until the selected tactic is active.
+/// For each claim C, ¬(H => C) has precisely the original models H ∧ ¬C.
+/// Entry feasibility precedes this section and keeps its own assumptions.
+pub(super) fn scope_premises(
+    program: &mut String,
+    start: usize,
+    count: usize,
+) -> std::result::Result<(), &'static str> {
+    let body = &program[start..];
+    let mut scoped = String::new();
+    let mut required = Vec::new();
+    let mut claims = Vec::new();
+    for line in body.lines() {
+        if let Some(assertion) = line.strip_prefix("(assert ") {
+            required.push(
+                assertion
+                    .strip_suffix(')')
+                    .ok_or("malformed proof premise")?,
+            );
+        } else if line.starts_with("(define-fun claim") {
+            claims.push(line);
+        } else {
+            writeln!(scoped, "{line}").unwrap();
+        }
+    }
+    if required.is_empty() {
+        return Ok(());
+    }
+    if claims.len() != count {
+        return Err("incomplete pointwise proof");
+    }
+    writeln!(
+        scoped,
+        "; aid: scoped premises\n(define-fun premises () Bool (and {}))",
+        required.join(" ")
+    )
+    .unwrap();
+    for (i, c) in claims.iter().enumerate() {
+        let header = format!("(define-fun claim{i} () Bool ");
+        let expr = c
+            .strip_prefix(&header)
+            .and_then(|s| s.strip_suffix(')'))
+            .ok_or("malformed pointwise claim")?;
+        writeln!(scoped, "{header}(=> premises {expr}))").unwrap();
+    }
+    program.truncate(start);
+    program.push_str(&scoped);
+    Ok(())
 }
 
 fn examples<'a>(inputs: impl Iterator<Item = (&'a String, &'a u8)>) -> Vec<String> {
@@ -68,6 +151,12 @@ fn examples<'a>(inputs: impl Iterator<Item = (&'a String, &'a u8)>) -> Vec<Strin
     vec![a, b]
 }
 
+fn cover(cases: &[String]) -> Option<String> {
+    // Cover every remaining input, even when all earlier cases are infeasible.
+    let p = cases.join(" ");
+    (!p.is_empty()).then(|| format!("(assert (or {p} (not (or {p}))))"))
+}
+
 fn partition<'a>(
     mut cases: Vec<String>,
     cells: impl Iterator<Item = (&'a String, &'a u8)>,
@@ -79,12 +168,61 @@ fn partition<'a>(
     if !zero.is_empty() {
         cases.push(format!("(and {})", zero.join(" ")));
     }
-    // Cover every remaining input, even when all earlier cases are infeasible.
-    let p = cases.join(" ");
-    (!p.is_empty()).then(|| format!("(assert (or {p} (not (or {p}))))"))
+    cover(&cases)
 }
 
 impl Proof<'_, '_> {
+    /// Keep a bounded set of entry words compared to literals by a branch.
+    /// These are candidates only. IEEE equality still distinguishes NaN
+    /// and equates the two zero encodings according to the original law.
+    pub(super) fn literal_case(&mut self, a: &str, b: &str) {
+        if self.fp_equalities.len() >= 8 {
+            return;
+        }
+        for (key, literal) in [(a, b), (b, a)] {
+            if self.float_names.contains_key(key)
+                && self.input.contains_key(key)
+                && literal.starts_with("(_ bv")
+            {
+                let test = format!("(= {key} {literal})");
+                if !self.fp_equalities.contains(&test) {
+                    self.fp_equalities.push(test);
+                }
+            }
+        }
+    }
+
+    fn scalar_quotients(&mut self) {
+        let mut pairs = self.quotients.values();
+        let Some(first) = pairs.next() else { return };
+        if pairs.all(|other| other == first) {
+            return;
+        }
+        let names = self
+            .float_names
+            .iter()
+            .filter(|(k, _)| self.input.contains_key(*k) && k.starts_with(['m', 'p']));
+        let mut fractions = Vec::new();
+        let mut integers = Vec::new();
+        for (i, (key, &w)) in names.take(8).enumerate() {
+            let n = crate::real::integer(i as u64 + 2, false, w).unwrap();
+            fractions.push(format!("(= {key} {})", quarter(w)));
+            integers.push(format!("(= {key} {})", bv(n, w)));
+        }
+        if !fractions.is_empty() {
+            let a = format!("(and {})", fractions.join(" "));
+            let b = format!("(and {})", integers.join(" "));
+            let mut cases = vec![a, b];
+            cases.extend(self.fp_equalities.iter().cloned());
+            writeln!(
+                self.smt,
+                "; aid: scalar quotients\n{}",
+                cover(&cases).unwrap()
+            )
+            .unwrap();
+        }
+    }
+
     fn alternating(&self) -> Option<String> {
         if !self.input.contains_key("ordinal") || self.points.as_ref()?.addresses.is_empty() {
             return None;
@@ -93,18 +231,13 @@ impl Proof<'_, '_> {
         // 2**precision and 1/4 are exactly representable. Address parity
         // ensures consistency between reads, including symbolic aliases.
         let mut terms = Vec::new();
+        // m... are initial cells only. A later bound cell or a call
+        // summary must remain independent of the entry state.
         let names = self.float_names.iter().filter(|(k, _)| {
-            self.input.contains_key(*k) && (k.starts_with("buf") || k.starts_with('p'))
+            self.input.contains_key(*k) && (k.starts_with("buf") || k.starts_with(['p', 'm']))
         });
         for (key, &w) in names.take(32) {
-            let small = bv(
-                if w == 32 {
-                    0x3e80_0000
-                } else {
-                    0x3fd0_0000_0000_0000
-                },
-                w,
-            );
+            let small = quarter(w);
             let value = if key.starts_with("buf")
                 && !self.buffers.labels[&format!("addr_{key}")].1.writable()
             {
@@ -125,6 +258,46 @@ impl Proof<'_, '_> {
             }
         }
         terms.push(format!("(= ordinal {})", bv(0, 32)));
+        Some(format!("(and {})", terms.join(" ")))
+    }
+
+    /// Attempt a nonzero index after preceding counted loops. Keep
+    /// shape parameters and all intermediate memory unconstrained.
+    fn later_step(&self) -> Option<String> {
+        if self.points.as_ref()?.addresses.is_empty()
+            || !self.input.contains_key("ordinal")
+            || self.fp_counters.len() > 16
+        {
+            return None;
+        }
+        let ((counter, _), previous) = self.fp_counters.split_last()?;
+        let names = self.float_names.iter().filter(|(k, _)| {
+            self.input.contains_key(*k) && (k.starts_with("buf") || k.starts_with('p'))
+        });
+        if previous.is_empty() && names.clone().filter(|(k, _)| k.starts_with('p')).count() < 2 {
+            return None;
+        }
+        let mut terms = Vec::new();
+        let mut scale = 0_u64;
+        for (key, &w) in names.take(64) {
+            let value = if key.starts_with('p') {
+                // Exact powers 1/4, 1/2, 1, 2, 4 and 8 expose swapped coefficients.
+                let (bias, fraction) = if w == 32 { (127, 23) } else { (1023, 52) };
+                let word = (bias - 2 + scale % 6) << fraction;
+                scale += 1;
+                bv(word, w)
+            } else {
+                let large = bv(crate::real::integer(3, false, w).unwrap(), w);
+                let small = quarter(w);
+                format!("(ite (= ((_ extract 0 0) addr_{key}) #b0) {large} {small})")
+            };
+            terms.push(format!("(= {key} {value})"));
+        }
+        terms.push(format!("(= ordinal {})", bv(1, 32)));
+        for (name, bound) in previous {
+            terms.push(format!("(= {name} {bound})"));
+        }
+        terms.push(format!("(= {counter} {})", bv(1, 32)));
         Some(format!("(and {})", terms.join(" ")))
     }
 
@@ -151,28 +324,70 @@ impl Proof<'_, '_> {
         self.define(width, text)
     }
 
-    pub(super) fn finish_points(&mut self) {
-        let alternating = self.alternating();
-        let Some(points) = &mut self.points else {
-            return;
+    pub(super) fn finish_points(&mut self, after_entry: usize) -> Result<()> {
+        if !self.proc.fp {
+            return Ok(());
+        }
+        if self.points.is_none() && self.steps.is_empty() {
+            self.scalar_quotients();
+            return Ok(());
+        }
+        let count = self.count();
+        let body = &self.smt[after_entry..];
+        let costly = body.contains("(fp.sqrt ") || body.contains("(fp.div ");
+        let detailed = self
+            .points
+            .as_ref()
+            .is_some_and(|p| !p.operations.is_empty());
+        let control = !self.steps.is_empty()
+            && !detailed
+            && (costly || body.contains("(fp.mul ") && body.contains("(fp.isInfinite "));
+        if costly
+            || self
+                .points
+                .as_ref()
+                .is_some_and(|p| detailed && !p.addresses.is_empty())
+        {
+            scope_premises(&mut self.smt, after_entry, count)
+                .map_err(|why| self.proc.name.error("E74", why))?;
+        }
+        let cases = if control {
+            self.smt.push_str("; aid: guarded FP loop\n");
+            let names = self
+                .float_names
+                .iter()
+                .filter(|(k, _)| self.input.contains_key(*k));
+            let scalars = names.clone().filter(|(k, _)| k.starts_with('p'));
+            let cells = names.filter(|(k, _)| k.starts_with("buf"));
+            examples(scalars.chain(cells))
+        } else if detailed {
+            let alternating = self.alternating();
+            let later = self.later_step();
+            let points = self.points.as_mut().expect("pointwise operations");
+            if let Some(case) = alternating {
+                points.cases.insert(0, case);
+            }
+            if let Some(case) = later {
+                points.cases.insert(0, case);
+            }
+            std::mem::take(&mut points.cases)
+        } else {
+            return Ok(());
         };
-        if points.operations.is_empty() {
-            return;
-        }
-        if let Some(case) = alternating {
-            points.cases.insert(0, case);
-        }
         let cells = self.float_names.iter().filter(|(k, _)| {
             self.input.contains_key(*k) && (k.starts_with("buf") || k.starts_with("cbuf"))
         });
-        if let Some(assertion) = partition(std::mem::take(&mut points.cases), cells) {
+        if let Some(assertion) = partition(cases, cells) {
             writeln!(self.smt, "{assertion}").unwrap();
         }
+        Ok(())
     }
 
     pub(super) fn real_unary(&self, op: &str, w: u8, x: &str) -> String {
         if self.points.is_some() && op == "is_nan" {
             nan(w, x)
+        } else if self.points.is_some() && op == "is_finite" {
+            finite(w, x)
         } else {
             unary(op, w, x)
         }
@@ -186,6 +401,7 @@ impl Proof<'_, '_> {
         match op {
             "==" => return equality(w, a, b),
             "!=" => return format!("(not {})", equality(w, a, b)),
+            "<" | "<=" | ">" | ">=" => return ordered(op, w, a, b),
             "+" | "-" | "*" => {}
             _ => return binary(op, w, a, b),
         }
@@ -275,6 +491,16 @@ impl Proof<'_, '_> {
             self.define(width, term)
         }
     }
+}
+fn quarter(w: u8) -> String {
+    bv(
+        if w == 32 {
+            0x3e80_0000
+        } else {
+            0x3fd0_0000_0000_0000
+        },
+        w,
+    )
 }
 fn quiet_nan(w: u8) -> String {
     bv(
@@ -383,6 +609,82 @@ impl<'s> Proof<'_, 's> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn unsigned_keys_match_the_four_ordered_ieee_relations() {
+        for w in [32, 64] {
+            let mut query = format!(
+                "(set-logic QF_FPBV)\n(set-option :timeout {})\n(declare-const x {})\n(declare-const y {})\n",
+                crate::solver::TIMEOUT_MS,
+                sort(w),
+                sort(w)
+            );
+            for (i, op) in ["<", "<=", ">", ">="].iter().enumerate() {
+                writeln!(
+                    query,
+                    "(define-fun claim{i} () Bool (= {} {}))",
+                    ordered(op, w, "x", "y"),
+                    binary(op, w, "x", "y")
+                )
+                .unwrap();
+            }
+            assert!(
+                crate::solver::solve(&query, 4, &["x".into(), "y".into()])
+                    .unwrap()
+                    .is_none()
+            );
+        }
+    }
+
+    #[test]
+    fn deferred_obligations_have_the_same_failure_condition() {
+        let entry = "(set-logic QF_BV)\n(set-option :timeout 5000)\n(declare-const p (_ BitVec 32))\n(assert (bvult p (_ bv32 32)))\n(check-sat)\n";
+        let mut query = entry.to_string();
+        for word in ["x", "y", "a", "b"] {
+            writeln!(query, "(declare-const {word} Bool)").unwrap();
+        }
+        query.push_str("(assert x)\n(define-fun claim0 () Bool a)\n(assert y)\n(define-fun claim1 () Bool b)\n");
+        scope_premises(&mut query, entry.len(), 2).unwrap();
+        assert!(query.starts_with(entry));
+        for (i, (new, old)) in [
+            ("claim0", "a"),
+            ("claim1", "b"),
+            ("(and claim0 claim1)", "(and a b)"),
+        ]
+        .iter()
+        .enumerate()
+        {
+            writeln!(
+                query,
+                "(define-fun claim{} () Bool (= (not {new}) (and x y (not {old}))))",
+                i + 2
+            )
+            .unwrap();
+        }
+        assert!(
+            crate::solver::diagnose(&query, 2..5, &["p".into()])
+                .unwrap()
+                .is_none()
+        );
+    }
+
+    #[test]
+    fn exponent_classification_includes_subnormals_but_excludes_both_infinities() {
+        for w in [32, 64] {
+            let query = format!(
+                "(set-logic QF_FPBV)\n(set-option :timeout {})\n(declare-const x {})\n(define-fun claim0 () Bool (= {} {}))\n",
+                crate::solver::TIMEOUT_MS,
+                sort(w),
+                finite(w, "x"),
+                unary("is_finite", w, "x")
+            );
+            assert!(
+                crate::solver::solve(&query, 1, &["x".into()])
+                    .unwrap()
+                    .is_none()
+            );
+        }
+    }
 
     #[test]
     fn bit_predicates_and_partition_hold_for_arbitrary_ieee_inputs() {

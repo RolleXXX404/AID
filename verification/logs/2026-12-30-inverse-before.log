@@ -1,0 +1,95 @@
+Linux AArch64, CPU affinity 0-2. Earlier in-progress scalar division test before implementing quotient cases. Exit 1.
+UTC 2026-12-30T20:52:57Z, local changes to d0fb9c7181fe0a040dd3af7faabb9f2ecc6ca526, Linux AArch64
+$ PYTHONPATH=tests python3 -B -m unittest -v test_fp_pointwise test_fp_addresses test_fp_preprocess test_fp_exits test_unknown_profile test_unknown test_workspaces
+test_direct_and_grouped (test_fp_pointwise.PointwiseTests.test_direct_and_grouped) ... ok
+test_entry_checks_and_false_root_claim (test_fp_pointwise.PointwiseTests.test_entry_checks_and_false_root_claim) ... ok
+test_exact_equations_and_limiting_congruences (test_fp_pointwise.PointwiseTests.test_exact_equations_and_limiting_congruences) ... ok
+test_exact_ieee_predicates_and_exhaustive_split (test_fp_pointwise.PointwiseTests.test_exact_ieee_predicates_and_exhaustive_split) ... ok
+test_incomplete_premises_never_reach_the_solver (test_fp_pointwise.PointwiseTests.test_incomplete_premises_never_reach_the_solver) ... ok
+test_no_retry_after_unknown (test_fp_pointwise.PointwiseTests.test_no_retry_after_unknown) ... ok
+test_numeric_guards_with_counter_invariants (test_fp_pointwise.PointwiseTests.test_numeric_guards_with_counter_invariants) ... ok
+test_premises_preserve_every_counterexample_in_each_group (test_fp_pointwise.PointwiseTests.test_premises_preserve_every_counterexample_in_each_group) ... ok
+test_scoped_unknown_keeps_entry_and_query_index (test_fp_pointwise.PointwiseTests.test_scoped_unknown_keeps_entry_and_query_index) ... ok
+test_signed_zeros_infinities_and_nan_in_ordered_conditions (test_fp_pointwise.PointwiseTests.test_signed_zeros_infinities_and_nan_in_ordered_conditions) ... ok
+test_strict_finiteness_of_all_bit_patterns (test_fp_pointwise.PointwiseTests.test_strict_finiteness_of_all_bit_patterns) ... ok
+test_strict_order_for_arbitrary_ieee_words (test_fp_pointwise.PointwiseTests.test_strict_order_for_arbitrary_ieee_words) ... ok
+test_unsampled_weight_has_concrete_witness (test_fp_pointwise.PointwiseTests.test_unsampled_weight_has_concrete_witness) ... ok
+test_alternating_assignment_is_only_a_search_hint (test_fp_addresses.AddressProofs.test_alternating_assignment_is_only_a_search_hint) ... ok
+test_equal_subscripts_do_not_need_new_smt_inputs (test_fp_addresses.AddressProofs.test_equal_subscripts_do_not_need_new_smt_inputs) ... ok
+test_later_step_preserves_the_complement_and_separates_coefficients (test_fp_addresses.AddressProofs.test_later_step_preserves_the_complement_and_separates_coefficients) ... ok
+test_record_field_in_hint_does_not_authorize_an_early_stop (test_fp_addresses.AddressProofs.test_record_field_in_hint_does_not_authorize_an_early_stop) ... ok
+test_stale_value_rejected_after_call (test_fp_addresses.AddressProofs.test_stale_value_rejected_after_call) ... ok
+test_both_failures_reproduce_in_the_model (test_fp_preprocess.PreprocessTests.test_both_failures_reproduce_in_the_model) ... ok
+test_ordinary_profiles_keep_their_commands (test_fp_preprocess.PreprocessTests.test_ordinary_profiles_keep_their_commands) ... ok
+test_unknown_stays_a_single_failure_and_old_transcripts_are_readable (test_fp_preprocess.PreprocessTests.test_unknown_stays_a_single_failure_and_old_transcripts_are_readable) ... ok
+test_decisions (test_fp_exits.ExitTests.test_decisions) ...
+  test_decisions (test_fp_exits.ExitTests.test_decisions) (source='error Status:u32 { Ok=0; Bad=1; }\nrecord Output { value:double; }\n\nproc inverse(x:double, dst:edit Output) -> Status\n    uses [fp, read(dst), write(dst)]\n    ensures [\n        result == Status.Ok => x >= 0.25 && x <= 8.0 && dst.value == 1.0 / x,\n        result == Status.Bad => !(x >= 0.25 && x <= 8.0),\n        result == Status.Ok => !unwritten(dst),\n        result != Status.Ok => unwritten(dst),\n        result != Status.Ok => dst.value == old(dst.value)\n            || (is_nan(dst.value) && is_nan(old(dst.value)))\n    ] {\n    guard x >= 0.25 else return Status.Bad;\n    guard x <= 8.0 else return Status.Bad;\n    dst.value = 1.0 / 2.0;\n    return Status.Ok;\n}\n') ... FAIL
+test_failure_written_then_replayed (test_fp_exits.ExitTests.test_failure_written_then_replayed) ... ok
+test_numerical_contract_is_erased_and_unknown_blocks (test_fp_exits.ExitTests.test_numerical_contract_is_erased_and_unknown_blocks) ... ok
+test_cli_retains_failure_and_refuses_to_replace_a_report (test_unknown_profile.ProfileTests.test_cli_retains_failure_and_refuses_to_replace_a_report) ... ok
+test_isolated_timeout_cannot_be_a_proof (test_unknown_profile.ProfileTests.test_isolated_timeout_cannot_be_a_proof) ... ok
+test_known_shapes (test_unknown_profile.ProfileTests.test_known_shapes) ... ok
+test_rejects_noncanonical_transcripts_before_any_replay (test_unknown_profile.ProfileTests.test_rejects_noncanonical_transcripts_before_any_replay) ... ok
+test_replay_does_not_change_unknown (test_unknown_profile.ProfileTests.test_replay_does_not_change_unknown) ... ok
+test_batch_continues_after_unknown_without_producing_an_object (test_unknown.UnknownTests.test_batch_continues_after_unknown_without_producing_an_object) ... ok
+test_exact_unproved_item_and_no_object (test_unknown.UnknownTests.test_exact_unproved_item_and_no_object) ... ok
+test_missing_reason_never_moves_the_location_or_creates_a_witness (test_unknown.UnknownTests.test_missing_reason_never_moves_the_location_or_creates_a_witness) ... ok
+test_abi_is_nominal_and_preserves_old_versions (test_workspaces.WorkspaceTests.test_abi_is_nominal_and_preserves_old_versions) ... ok
+test_decisions (test_workspaces.WorkspaceTests.test_decisions) ... ok
+test_distinct_ownership_and_whole_borrow (test_workspaces.WorkspaceTests.test_distinct_ownership_and_whole_borrow) ... ok
+test_graph_rechecks_layout_and_borrow_origins (test_workspaces.WorkspaceTests.test_graph_rechecks_layout_and_borrow_origins) ... ok
+test_local_aliases_and_chunk_segments (test_workspaces.WorkspaceTests.test_local_aliases_and_chunk_segments) ... ok
+test_mutation_counterexample_keeps_aggregate_shape (test_workspaces.WorkspaceTests.test_mutation_counterexample_keeps_aggregate_shape) ... ok
+test_padding_and_build_provenance (test_workspaces.WorkspaceTests.test_padding_and_build_provenance) ... ok
+test_precondition_at_the_group_call (test_workspaces.WorkspaceTests.test_precondition_at_the_group_call) ... ok
+test_projection_and_replay (test_workspaces.WorkspaceTests.test_projection_and_replay) ... ok
+
+======================================================================
+FAIL: test_decisions (test_fp_exits.ExitTests.test_decisions) (source='error Status:u32 { Ok=0; Bad=1; }\nrecord Output { value:double; }\n\nproc inverse(x:double, dst:edit Output) -> Status\n    uses [fp, read(dst), write(dst)]\n    ensures [\n        result == Status.Ok => x >= 0.25 && x <= 8.0 && dst.value == 1.0 / x,\n        result == Status.Bad => !(x >= 0.25 && x <= 8.0),\n        result == Status.Ok => !unwritten(dst),\n        result != Status.Ok => unwritten(dst),\n        result != Status.Ok => dst.value == old(dst.value)\n            || (is_nan(dst.value) && is_nan(old(dst.value)))\n    ] {\n    guard x >= 0.25 else return Status.Bad;\n    guard x <= 8.0 else return Status.Bad;\n    dst.value = 1.0 / 2.0;\n    return Status.Ok;\n}\n')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<checkout>/postcheck.py", line 1586, in check
+    failure = self.issue(program, names)
+  File "<checkout>/postcheck.py", line 1431, in issue
+    return solver_bridge.solve(program, self.count, names)
+           ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<checkout>/solver_bridge.py", line 237, in solve
+    return _check(program, range(count), names, mode=mode, timings=timings)
+  File "<checkout>/solver_bridge.py", line 397, in _check
+    raise why
+solver_bridge.Unknown: unknown on claim 1 (canceled)
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "<checkout>/tests/test_fp_exits.py", line 98, in test_decisions
+    compile_source(text)
+    ~~~~~~~~~~~~~~^^^^^^
+  File "<checkout>/check.py", line 1577, in compile_source
+    module, _ = compile_with_proofs(source, target, fuse_guards=fuse_guards, keep_going=keep_going,loops=loops)
+                ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<checkout>/check.py", line 1621, in compile_with_proofs
+    verified = verify_graph(p, graph, target, functions)
+  File "<checkout>/flowcheck.py", line 1360, in verify_graph
+    proof = Obligations(proc, graph, verifier.called).check()
+  File "<checkout>/postcheck.py", line 1617, in check
+    raise self.unknown(program, exc, refinement) from exc
+syntax.AidError: 7:29: E74: solver returned unknown (canceled) in inverse, postcondition 1, query 1, (check-sat-using (then simplify fpa2bv simplify solve-eqs qfbv)), budget 5000 ms
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "<checkout>/tests/test_fp_exits.py", line 100, in test_decisions
+    self.assertEqual(ex.code, expected, str(ex))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 'E74' != 'E72'
+- E74
+?   ^
++ E72
+?   ^
+ : 7:29: E74: solver returned unknown (canceled) in inverse, postcondition 1, query 1, (check-sat-using (then simplify fpa2bv simplify solve-eqs qfbv)), budget 5000 ms
+
+----------------------------------------------------------------------
+Ran 41 tests in 90.881s
+
+FAILED (failures=1)

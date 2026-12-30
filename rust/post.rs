@@ -192,6 +192,7 @@ struct Proof<'a, 's> {
     exits: Vec<Exit<'s>>,
     steps: Vec<String>,
     invariants: Vec<InvariantCheck<'s>>,
+    fp_counters: Vec<(String, String)>,
     loop_names: Option<BTreeMap<String, Symbol>>,
     loop_memory: BTreeMap<(&'s str, u64), String>,
     prefix_root: Option<Id>,
@@ -201,6 +202,7 @@ struct Proof<'a, 's> {
     // Scoped to the right-hand side of a lazy FP postcondition.
     status_filters: Vec<(u64, bool)>,
     quotients: BTreeMap<String, (u8, String, String)>,
+    fp_equalities: Vec<String>,
     points: Option<float::Pointwise>,
     store_paths: BTreeMap<&'s str, Vec<String>>,
     unwritten: BTreeMap<&'s str, String>,
@@ -961,6 +963,9 @@ impl<'a, 's> Proof<'a, 's> {
                     if x.at.text == "/" {
                         return self.quotient(w, &a, &b);
                     }
+                    if self.points.is_none() && matches!(x.at.text, "==" | "!=") {
+                        self.literal_case(&a, &b);
+                    }
                     self.real_pair(x.at.text, self.widths[*l], &a, &b)
                 } else if self.widths.signed(*l) {
                     signed_apply(x.at.text, &a, &b)
@@ -1360,6 +1365,10 @@ impl<'a, 's> Proof<'a, 's> {
             |n| state.names[n.text].clone(),
         );
         let test = if contract.is_some() {
+            // A seventeenth counter disables the optional sample.
+            if self.proc.fp && self.fp_counters.len() <= 16 {
+                self.fp_counters.push((k.clone(), bound.clone()));
+            }
             self.invariant(state, stmt, "invariant_base", &k, bv(0, 32))?;
             "bvule"
         } else {
@@ -2819,6 +2828,7 @@ impl<'a, 's> Proof<'a, 's> {
             exits: Vec::new(),
             steps: Vec::new(),
             invariants: Vec::new(),
+            fp_counters: Vec::new(),
             loop_names: None,
             loop_memory: BTreeMap::new(),
             prefix_root: None,
@@ -2827,7 +2837,8 @@ impl<'a, 's> Proof<'a, 's> {
             members: BTreeMap::new(),
             status_filters: Vec::new(),
             quotients: BTreeMap::new(),
-            points: None,
+            fp_equalities: Vec::new(),
+            points: (proc.fp && !proc.projections.is_empty()).then(float::Pointwise::default),
             store_paths: BTreeMap::new(),
             unwritten: BTreeMap::new(),
             serial: 0,
@@ -2876,6 +2887,7 @@ impl<'a, 's> Proof<'a, 's> {
             };
             writeln!(proof.smt, "{check}").unwrap();
         }
+        let after_entry = proof.smt.len();
         if proof.walk(state, &proc.body)?.is_some() || proof.exits.is_empty() {
             return Err(proc.name.error("E74", "incomplete symbolic execution"));
         }
@@ -2956,7 +2968,7 @@ impl<'a, 's> Proof<'a, 's> {
             proof.claim(i + proof.leading(), cond);
         }
         proof.buffers.check(proc.name)?;
-        proof.finish_points();
+        proof.finish_points(after_entry)?;
         Ok(proof)
     }
 }

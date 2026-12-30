@@ -63,6 +63,10 @@ def nan_word(value, width):
     return f'(bvugt {magnitude(value, width)} (_ bv{infinity(width)} {width}))'
 
 
+def finite_word(value, width):
+    return f'(bvult {magnitude(value, width)} (_ bv{infinity(width)} {width}))'
+
+
 def equal_words(a, b, width):
     """Equal non-NaN words or zeros of either sign. Check all bits before
     using equality of words to transport the result of a rounded operation.
@@ -70,6 +74,92 @@ def equal_words(a, b, width):
     x, y = magnitude(a, width), magnitude(b, width)
     zeros = f'(and (= {x} (_ bv0 {width})) (= {y} (_ bv0 {width})))'
     return f'(or (and (= {a} {b}) (not {nan_word(a, width)})) {zeros})'
+
+
+def ordered_words(op, a, b, width):
+    """Monotone unsigned key for every non-NaN IEEE word, with one zero."""
+    zero = f'(_ bv0 {width})'
+    sign = f'(_ bv{1 << (width - 1)} {width})'
+
+    def key(x):
+        return (
+            f'(ite (= {magnitude(x, width)} {zero}) {sign} '
+            f'(ite (bvslt {x} {zero}) (bvnot {x}) (bvor {x} {sign})))'
+        )
+
+    predicate = {'<': 'bvult', '<=': 'bvule', '>': 'bvugt', '>=': 'bvuge'}[op]
+    return f'(and (not {nan_word(a, width)}) (not {nan_word(b, width)}) ({predicate} {key(a)} {key(b)}))'
+
+
+def scope_premises(lines, start, count):
+    """For expensive pointwise goals keep the entry query exactly as emitted.
+
+    The solver otherwise starts lowering the full set of FP assertions on
+    push, before the selected tactic gets the goal. After entry each test
+    now asks for ¬(H => C), exactly H ∧ ¬C, including grouped tests. No
+    condition is discarded. Only compiler-generated single-line commands
+    pass here. A split hint, if any, is emitted later.
+    """
+    tail = lines[start:]
+    fixed, assumptions, claims = [], [], []
+    for line in tail:
+        if line.startswith('(assert '):
+            if not line.endswith(')'):
+                raise ValueError('malformed pointwise premise')
+            assumptions.append(line[len('(assert ') : -1])
+        elif line.startswith('(define-fun claim'):
+            claims.append(line)
+        else:
+            fixed.append(line)
+    if not assumptions:
+        return
+    if len(claims) != count:
+        raise ValueError('incomplete pointwise proof')
+    fixed.append('; aid: scoped premises')
+    fixed.append('(define-fun premises () Bool (and ' + ' '.join(assumptions) + '))')
+    for i, line in enumerate(claims):
+        header = f'(define-fun claim{i} () Bool '
+        if not line.startswith(header) or not line.endswith(')'):
+            raise ValueError('unexpected pointwise claim')
+        fixed.append(header + '(=> premises ' + line[len(header) :] + ')')
+    lines[start:] = fixed
+
+
+def split_cases(ctx, cases):
+    """Expose candidates to split-clause together with their full complement."""
+    parts = ['(and ' + ' '.join(case) + ')' for case in cases if case]
+    if parts:
+        p = ' '.join(parts)
+        ctx.lines.append(f'(assert (or {p} (not (or {p}))))')
+
+
+def literal_case(ctx, a, b):
+    """Suggest exact words from branch tests, without rewriting IEEE equality."""
+    if len(ctx.fp_equalities) >= 8:
+        return
+    for key, value in ((a, b), (b, a)):
+        if key in ctx.float_names and key in ctx.inputs and value.startswith('(_ bv'):
+            term = f'(= {key} {value})'
+            if term not in ctx.fp_equalities:
+                ctx.fp_equalities.append(term)
+
+
+def scalar_quotients(ctx):
+    """Different quotient operands may need a concrete distinguishing input."""
+    pairs = iter(ctx.quotients.values())
+    first = next(pairs, None)
+    if not any(item != first for item in pairs):
+        return
+    names = sorted(k for k in ctx.float_names if k in ctx.inputs and k.startswith(('m', 'p')))
+    if not names:
+        return
+    fraction, integers = [], []
+    for i, key in enumerate(names[:8], start=2):
+        w = ctx.float_names[key]
+        fraction.append(f'(= {key} (_ bv{bits(0.25, w)} {w}))')
+        integers.append(f'(= {key} (_ bv{bits(i, w)} {w}))')
+    ctx.lines.append('; aid: scalar quotients')
+    split_cases(ctx, (fraction, integers, *([term] for term in ctx.fp_equalities)))
 
 
 class Pointwise:
@@ -96,7 +186,9 @@ class Pointwise:
         """
         if not self.addresses or 'ordinal' not in ctx.inputs:
             return []
-        names = sorted(k for k in ctx.float_names if k in ctx.inputs and k.startswith(('buf', 'p')))
+        # Include the initial fields of a state record. Later versions of
+        # the same object may be arbitrary and must not be equated to them.
+        names = sorted(k for k in ctx.float_names if k in ctx.inputs and k.startswith(('buf', 'p', 'm')))
         terms = []
         for key in names[:32]:
             w = ctx.float_names[key]
@@ -113,6 +205,39 @@ class Pointwise:
         )
         return [*terms, '(= ordinal (_ bv0 32))']
 
+    def later_step(self, ctx):
+        """Try the second element after earlier loops have finished.
+
+        Index zero is fixed by many permutations. Equal coefficients
+        also hide swaps. Leave lengths, prior writes and intermediate
+        words free. A short or unreachable loop just makes this case
+        infeasible, and the complement still covers the full input.
+        """
+        if not self.addresses or 'ordinal' not in ctx.inputs:
+            return []
+        heads = [x.loop for x in ctx.invariants if x.phase == 'invariant_base' and x.number == 1]
+        if not 1 <= len(heads) <= 16:
+            return []
+        names = sorted(k for k in ctx.float_names if k in ctx.inputs and k.startswith(('buf', 'p')))
+        if len(heads) == 1 and sum(k.startswith('p') for k in names) < 2:
+            return []
+        terms = []
+        power = 0
+        for key in names[:64]:
+            w = ctx.float_names[key]
+            if key.startswith('p'):
+                value = f'(_ bv{bits(2.0 ** (power % 6 - 2), w)} {w})'
+                power += 1
+            else:
+                big = f'(_ bv{bits(3, w)} {w})'
+                small = f'(_ bv{bits(0.25, w)} {w})'
+                value = f'(ite (= ((_ extract 0 0) addr_{key}) #b0) {big} {small})'
+            terms.append(f'(= {key} {value})')
+        terms.append('(= ordinal (_ bv1 32))')
+        terms.extend(f'(= {ctx.ref(loop.result)} {ctx.ref(loop.count)})' for loop in heads[:-1])
+        terms.append(f'(= {ctx.ref(heads[-1].result)} (_ bv1 32))')
+        return terms
+
     def partition(self, ctx):
         # Try distinct non-identity values, NaNs, then a zero buffer with
         # unrestricted scalars. The final alternative covers EVERY other
@@ -125,18 +250,19 @@ class Pointwise:
             exceptional.append(f'(= {key} (_ bv{nan(w)} {w}))')
         cells = sorted(k for k in ctx.float_names if k in ctx.inputs and k.startswith(('buf', 'cbuf')))
         zero = [f'(= {key} (_ bv0 {ctx.float_names[key]}))' for key in cells[:16]]
-        cases = (self.alternating(ctx), finite, exceptional, zero)
-        parts = ['(and ' + ' '.join(case) + ')' for case in cases if case]
-        if parts:
-            p = ' '.join(parts)
-            ctx.lines.append(f'(assert (or {p} (not (or {p}))))')
+        cases = (self.later_step(ctx), self.alternating(ctx), finite, exceptional, zero)
+        split_cases(ctx, cases)
 
     def emit(self, ctx, op, width, a, b=None):
         if op == 'is_nan':
             return nan_word(a, width)
+        if op == 'is_finite':
+            return finite_word(a, width)
         if op in ('==', '!='):
             equal = equal_words(a, b, width)
             return equal if op == '==' else f'(not {equal})'
+        if op in ('<', '<=', '>', '>='):
+            return ordered_words(op, a, b, width)
         if op not in ('+', '-', '*'):
             return term(op, width, a, b)
         key = op, width, a, b
@@ -158,6 +284,41 @@ class Pointwise:
         lines.append(f'(assert (= {name} {term(op, width, a, b)}))')
         self.known[key] = name
         return name
+
+
+def finish_points(ctx, after_entry):
+    """Choose one proof strategy before solving any of the claims."""
+    points = ctx.points
+    if points is None and not ctx.steps:
+        scalar_quotients(ctx)
+        return
+    detailed = points is not None and bool(points.known)
+    body = ctx.lines[after_entry:]
+    costly = any('(fp.div ' in line or '(fp.sqrt ' in line for line in body)
+    # A scalar invariant may still have an FP guard after erasing numerical laws.
+    guarded = (
+        bool(ctx.steps)
+        and not detailed
+        and (
+            costly
+            or (
+                any('(fp.mul ' in line for line in body) and any('(fp.isInfinite ' in line for line in body)
+            )
+        )
+    )
+    # A direct prefix benefits from the incremental context for grouped errors.
+    if costly or (detailed and points.addresses):
+        try:
+            scope_premises(ctx.lines, after_entry, ctx.count)
+        except ValueError as exc:
+            ctx.proc.name.fail('E74', str(exc))
+    if guarded:
+        ctx.lines.append('; aid: guarded FP loop')
+        hints = Pointwise()
+        hints.seed = hints.initial_words(ctx)
+        hints.partition(ctx)
+    elif detailed:
+        points.partition(ctx)
 
 
 def term(op, width, a, b=None):

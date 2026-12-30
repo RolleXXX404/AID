@@ -182,7 +182,10 @@ fn large_context(program: &str) -> bool {
 
 pub(crate) fn check_command(program: &str) -> &'static str {
     if program.starts_with("(set-logic QF_FPBV)") {
-        if program.contains("; aid: fp pointwise\n") {
+        if program.contains("; aid: fp pointwise\n")
+            || program.contains("; aid: guarded FP loop\n")
+            || program.contains("; aid: scalar quotients\n")
+        {
             return concat!(
                 "(check-sat-using (or-else (then simplify bit-blast sat fail-if-undecided) ",
                 "(then (or-else split-clause skip) simplify solve-eqs propagate-values propagate-bv-bounds simplify ",

@@ -339,7 +339,8 @@ class Obligations:
         # definedness obligations, result and counterexample site stay global.
         self.memory_paths = None
         self.quotients = {}
-        self.points = None
+        self.fp_equalities = []
+        self.points = floatproof.Pointwise() if proc.fp and proc.workspaces else None
         self.store_paths = {}
         self.reads: list[Acquisition] = []
         self.cursors = {}
@@ -359,6 +360,7 @@ class Obligations:
                 v = self.expression(predicate, (1, None))
                 self.lines.append(f'(assert {both(v.valid, v.term)})')
             self.lines.append(solver_bridge.PRODUCT_CHECK if self.has_symbolic_product else '(check-sat)')
+        after_entry = len(self.lines)
         self.lower(graph)
         # A default in the ite chain must never stand in for an actual exit.
         # Check totality and disjointness along with the user's claims.
@@ -402,8 +404,8 @@ class Obligations:
             self.claim(0, Value('true', 1))
             self.count = 1
         self.group_size = _group_size.get()
-        if self.points is not None and self.points.known:
-            self.points.partition(self)
+        if proc.fp:
+            floatproof.finish_points(self, after_entry)
         self.windows = (
             solver_bridge.groups(self.count, self.leading, self.group_size)
             if self.group_size > 1
@@ -787,6 +789,8 @@ class Obligations:
         if inst.args and fm.real(inst.args[0].domain):
             if op == '/':
                 self.quotients[inst.result.key] = (w, *values)
+            elif op in ('==', '!=') and self.points is None:
+                floatproof.literal_case(self, *values)
             return self.float_term(op, inst.args[0].width, *values)
         if op == 'acquire':
             return self.acquire(inst, on)

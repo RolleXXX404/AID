@@ -164,7 +164,7 @@ def large_context(program):
 
 def check_command(program):
     if program.startswith('(set-logic QF_FPBV)'):
-        if '; aid: fp pointwise\n' in program:
+        if any(f'; aid: {tag}\n' in program for tag in ('fp pointwise', 'guarded FP loop', 'scalar quotients')):
             return FP_POINT_CHECK
         # A guard can decide an exit before the product or its conversion
         # is evaluated. Discard partial Boolean preprocessing: conversion

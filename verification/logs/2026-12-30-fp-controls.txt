@@ -1,0 +1,110 @@
+UTC 2026-12-30T20:51:09Z, local changes to d0fb9c7181fe0a040dd3af7faabb9f2ecc6ca526, Linux AArch64
+$ taskset -c 4 python3 -B -m verification.arithmetic.step_points --samples 20
+source 9c84b883e83d27753207dbd2524e39cef890fb353d4d9c1c725aa53bd7f5caa8
+f32 Python 15367 bytes 87ad9ede3f18d7c42f31bec1ba75ed31c361f129124f390c361af6ec826e454c
+accumulate-f32 Python 15367 bytes 8 queries median 442.738 ms p95 490.561 ms samples 520.883,446.470,438.863,427.840,469.355,444.962,446.272,448.597,490.561,447.683,426.572,449.411,440.514,423.604,431.222,449.337,432.124,436.944,427.738,409.276
+f32 Rust 15374 bytes c8f936d7144092816757714bde60dcb3db75bc9197e7d30e307bbf0b3f3738ea
+accumulate-f32 Rust 15374 bytes 8 queries median 459.281 ms p95 566.450 ms samples 412.130,461.713,423.371,425.817,451.695,420.787,456.033,427.693,458.599,405.763,435.051,471.773,468.304,492.184,523.716,577.309,535.388,459.962,566.450,541.664
+PASS f32 Python add group 1 E88 i=183 of 192, expected=0x41300000 actual=0x41100000
+PASS f32 Rust add group 1 E88 i=191 of 192, expected=0x41300000 actual=0x41100000
+PASS f32 Python add group 8 E88 i=183 of 192, expected=0x41300000 actual=0x41100000
+PASS f32 Rust add group 8 E88 i=191 of 192, expected=0x41300000 actual=0x41100000
+PASS f32 Python subtract group 1 E88 i=77 of 134, expected=0x41300000 actual=0x3f800000
+PASS f32 Rust subtract group 1 E88 i=111 of 174, expected=0x41300000 actual=0x3f800000
+PASS f32 Python subtract group 8 E88 i=77 of 134, expected=0x41300000 actual=0x3f800000
+PASS f32 Rust subtract group 8 E88 i=111 of 174, expected=0x41300000 actual=0x3f800000
+PASS f32 Python index group 1 E88 i=31 of 168, expected=0x41300000 actual=0xf86a38e5
+PASS f32 Rust index group 1 E88 i=15 of 64, expected=0x41300000 actual=0x7fc00000
+PASS f32 Python index group 8 E88 i=31 of 168, expected=0x41300000 actual=0xf86a38e5
+PASS f32 Rust index group 8 E88 i=15 of 64, expected=0x41300000 actual=0x7fc00000
+PASS f32 Python drop-weight group 1 E88 i=151 of 154, expected=0x41300000 actual=0x40e00000
+PASS f32 Rust drop-weight group 1 E88 i=191 of 192, expected=0x41300000 actual=0x40e00000
+PASS f32 Python drop-weight group 8 E88 i=151 of 154, expected=0x41300000 actual=0x40e00000
+PASS f32 Rust drop-weight group 8 E88 i=191 of 192, expected=0x41300000 actual=0x40e00000
+PASS f32 Python quiet group 1 E88 i=29 of 52, expected=0x7fc00000 actual=0x0
+PASS f32 Rust quiet group 1 E88 i=165 of 174, expected=0x7fc00000 actual=0x0
+PASS f32 Python quiet group 8 E88 i=29 of 52, expected=0x7fc00000 actual=0x0
+PASS f32 Rust quiet group 8 E88 i=165 of 174, expected=0x7fc00000 actual=0x0
+PASS f32 Python no-nan-clause group 1 E88 i=128 of 192, expected=0x7fc00000 actual=0x7fc00000
+PASS f32 Rust no-nan-clause group 1 E88 i=0 of 191, expected=0x7fc00000 actual=0x7fc00000
+PASS f32 Python no-nan-clause group 8 E88 i=128 of 192, expected=0x7fc00000 actual=0x7fc00000
+PASS f32 Rust no-nan-clause group 8 E88 i=0 of 191, expected=0x7fc00000 actual=0x7fc00000
+PASS f32 Python complement group 1 E72 weight=0.25
+PASS f32 Rust complement group 1 E72 weight=0.25
+PASS f32 Python complement group 8 E72 weight=0.25
+PASS f32 Rust complement group 8 E72 weight=0.25
+f64 Python 15879 bytes ea6fb24af3914f86abfeca3479f5df5709e6245ddf6dad5d9ecd0e567ce525da
+accumulate-f64 Python 15879 bytes 8 queries median 1118.777 ms p95 1207.230 ms samples 983.030,949.208,1083.177,1086.160,1039.961,1077.111,1141.543,1149.863,1139.932,1183.370,1135.547,1092.179,1102.007,1034.272,1187.572,1170.714,1529.083,1163.388,1207.230,1022.398
+f64 Rust 15886 bytes 6b40322f5cc185377389e03beef54b223d3df67c0fc05555deeb605384c0dec3
+accumulate-f64 Rust 15886 bytes 8 queries median 1135.525 ms p95 1245.184 ms samples 1130.437,1140.613,1163.701,1098.403,1003.787,1050.526,1083.739,1068.140,1123.180,1366.022,1196.231,1201.472,1152.992,1245.184,1187.027,1201.137,1109.401,1129.056,1129.194,1170.361
+PASS f64 Python add group 1 E88 i=127 of 184, expected=0x4026000000000000 actual=0x4022000000000000
+PASS f64 Rust add group 1 E88 i=108 of 131, expected=0x4026000000000000 actual=0x4022000000000000
+PASS f64 Python add group 8 E88 i=127 of 184, expected=0x4026000000000000 actual=0x4022000000000000
+PASS f64 Rust add group 8 E88 i=108 of 131, expected=0x4026000000000000 actual=0x4022000000000000
+PASS f64 Python subtract group 1 E88 i=122 of 189, expected=0x4026000000000000 actual=0x3ff0000000000000
+PASS f64 Rust subtract group 1 E88 i=145 of 166, expected=0x4026000000000000 actual=0x3ff0000000000000
+PASS f64 Python subtract group 8 E88 i=122 of 189, expected=0x4026000000000000 actual=0x3ff0000000000000
+PASS f64 Rust subtract group 8 E88 i=145 of 166, expected=0x4026000000000000 actual=0x3ff0000000000000
+PASS f64 Python index group 1 E88 i=152 of 184, expected=0x4026000000000000 actual=0xc17fffffd775fbe2
+PASS f64 Rust index group 1 E88 i=129 of 168, expected=0x4026000000000000 actual=0x401232a2917418b3
+PASS f64 Python index group 8 E88 i=152 of 184, expected=0x4026000000000000 actual=0xc17fffffd775fbe2
+PASS f64 Rust index group 8 E88 i=129 of 168, expected=0x4026000000000000 actual=0x401232a2917418b3
+PASS f64 Python drop-weight group 1 E88 i=79 of 192, expected=0x4026000000000000 actual=0x401c000000000000
+PASS f64 Rust drop-weight group 1 E88 i=136 of 176, expected=0x4026000000000000 actual=0x401c000000000000
+PASS f64 Python drop-weight group 8 E88 i=79 of 192, expected=0x4026000000000000 actual=0x401c000000000000
+PASS f64 Rust drop-weight group 8 E88 i=136 of 176, expected=0x4026000000000000 actual=0x401c000000000000
+PASS f64 Python quiet group 1 E88 i=117 of 120, expected=0x7ff8000000000000 actual=0x0
+PASS f64 Rust quiet group 1 E88 i=47 of 136, expected=0x7ff8000000000000 actual=0x0
+PASS f64 Python quiet group 8 E88 i=117 of 120, expected=0x7ff8000000000000 actual=0x0
+PASS f64 Rust quiet group 8 E88 i=47 of 136, expected=0x7ff8000000000000 actual=0x0
+PASS f64 Python no-nan-clause group 1 E88 i=191 of 192, expected=0x7ff8000000000000 actual=0x7ff8000000000000
+PASS f64 Rust no-nan-clause group 1 E88 i=191 of 192, expected=0x7ff8000000000000 actual=0x7ff8000000000000
+PASS f64 Python no-nan-clause group 8 E88 i=191 of 192, expected=0x7ff8000000000000 actual=0x7ff8000000000000
+PASS f64 Rust no-nan-clause group 8 E88 i=191 of 192, expected=0x7ff8000000000000 actual=0x7ff8000000000000
+PASS f64 Python complement group 1 E72 weight=0.25
+PASS f64 Rust complement group 1 E72 weight=0.25
+PASS f64 Python complement group 8 E72 weight=0.25
+PASS f64 Rust complement group 8 E72 weight=0.25
+UTC 2026-12-30T20:53:20Z, exit 0
+
+UTC 2026-12-30T20:53:20Z, local changes to d0fb9c7181fe0a040dd3af7faabb9f2ecc6ca526, Linux AArch64
+$ taskset -c 4 python3 -B -m verification.tomography --controls
+PASS 320 offsets × 512 detector positions, exact order of separate multiply and add operations
+f32 source 8706 b6cb7c15dd1a15ce855e9934f0588095e26db841280b8a802068b7ab4717c049
+PASS f32 Python operator E88 from=2 at=3 bin=3 weight=0x3e800000 expected=0x4a800000 actual=0xcb800000
+PASS f32 Rust operator E88 from=2 at=3 bin=3 weight=0x3e800000 expected=0x4a800000 actual=0xcb800000
+PASS f32 Python neighbour E88 from=2 at=3 bin=3 weight=0x3e800000 expected=0x4a800000 actual=0x3f000000
+PASS f32 Rust neighbour E88 from=2 at=3 bin=3 weight=0x3e800000 expected=0x4a800000 actual=0x3f000000
+PASS f32 Python rounding E88 from=2 at=3 bin=3 weight=0x3e800000 expected=0x4a800000 actual=0x4a800001
+PASS f32 Rust rounding E88 from=2 at=3 bin=3 weight=0x3e800000 expected=0x4a800000 actual=0x4a800001
+PASS f32 Python left E72 from=2 at=3 bin=2 weight=0x3e800000 expected=0x4b400000 actual=0x4a800000
+PASS f32 Rust left E72 from=2 at=3 bin=2 weight=0x3e800000 expected=0x4b400000 actual=0x4a800000
+PASS f32 Python right E72 from=2 at=3 bin=194 weight=0x3e800000 expected=0x3ea00000 actual=0x3ee00000
+PASS f32 Rust right E72 from=2 at=3 bin=194 weight=0x3e800000 expected=0x3ea00000 actual=0x3ee00000
+PASS f32 Python frame E72 from=2 at=3 bin=0 weight=0x3e800000 expected=0x3e800000 actual=0x429a0000
+PASS f32 Rust frame E72 from=2 at=3 bin=0 weight=0x3e800000 expected=0x3e800000 actual=0x429a0000
+f64 source 8706 7c227a143d51e1c2b44587b4bba0ae6531cb1b6222cc2570b09ab2ab0ee64ca2
+PASS f64 Python operator E88 from=2 at=3 bin=3 weight=0x3fd0000000000000 expected=0x4320000000000000 actual=0xc340000000000000
+PASS f64 Rust operator E88 from=2 at=3 bin=3 weight=0x3fd0000000000000 expected=0x4320000000000000 actual=0xc340000000000000
+PASS f64 Python neighbour E88 from=2 at=3 bin=3 weight=0x3fd0000000000000 expected=0x4320000000000000 actual=0x3fe0000000000000
+PASS f64 Rust neighbour E88 from=2 at=3 bin=3 weight=0x3fd0000000000000 expected=0x4320000000000000 actual=0x3fe0000000000000
+PASS f64 Python rounding E88 from=2 at=3 bin=3 weight=0x3fd0000000000000 expected=0x4320000000000000 actual=0x4320000000000001
+PASS f64 Rust rounding E88 from=2 at=3 bin=3 weight=0x3fd0000000000000 expected=0x4320000000000000 actual=0x4320000000000001
+PASS f64 Python left E72 from=2 at=3 bin=2 weight=0x3fd0000000000000 expected=0x4338000000000000 actual=0x4320000000000000
+PASS f64 Rust left E72 from=2 at=3 bin=2 weight=0x3fd0000000000000 expected=0x4338000000000000 actual=0x4320000000000000
+PASS f64 Python right E72 from=2 at=3 bin=194 weight=0x3fd0000000000000 expected=0x3fd4000000000000 actual=0x3fdc000000000000
+PASS f64 Rust right E72 from=2 at=3 bin=194 weight=0x3fd0000000000000 expected=0x3fd4000000000000 actual=0x3fdc000000000000
+PASS f64 Python frame E72 from=2 at=3 bin=0 weight=0x3fd0000000000000 expected=0x3fd0000000000000 actual=0x4053400000000000
+PASS f64 Rust frame E72 from=2 at=3 bin=0 weight=0x3fd0000000000000 expected=0x3fd0000000000000 actual=0x4053400000000000
+UTC 2026-12-30T20:55:37Z, exit 0
+
+UTC 2026-12-30T21:01:35Z, local changes to d0fb9c7181fe0a040dd3af7faabb9f2ecc6ca526, Linux AArch64
+$ PYTHONPATH=tests python3 -B -m unittest -v test_fp_exits.ExitTests.test_different_quotients_and_single_failing_denominator test_fp_pointwise.PointwiseTests.test_scalar_quotient_search_covers_inputs_outside_every_hint
+test_different_quotients_and_single_failing_denominator (test_fp_exits.ExitTests.test_different_quotients_and_single_failing_denominator) ... ok
+test_scalar_quotient_search_covers_inputs_outside_every_hint (test_fp_pointwise.PointwiseTests.test_scalar_quotient_search_covers_inputs_outside_every_hint) ... ok
+
+----------------------------------------------------------------------
+Ran 2 tests in 6.180s
+
+OK
+UTC 2026-12-30T21:01:52Z, exit 0
