@@ -1,0 +1,11 @@
+// Fixed capacities for a 192 x 192 image and up to 256 views of 512 bins.
+const IMAGE_WORDS: u32 = 36864;
+const PLANES: u32 = 73728;
+const RAY_COUNT: u32 = 49152;
+const DETECTOR_WORDS: u32 = 131072;
+
+record Ray {
+    weight: Real;
+    base: u32;
+    vertical: u32;
+}

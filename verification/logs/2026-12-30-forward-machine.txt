@@ -1,0 +1,202 @@
+UTC 2026-12-30T19:15:00Z, local changes to f94b2c107218c8ff065793cdd03a39b7f88a6af4, Linux AArch64
+$ taskset -c 7 python3 -B -m verification.tomography --controls
+PASS 320 offsets × 512 detector positions, exact order of separate multiply and add operations
+f32 source 8706 b6cb7c15dd1a15ce855e9934f0588095e26db841280b8a802068b7ab4717c049
+PASS f32 Python operator E88 from=2 at=3 bin=3 weight=0x3e800000 expected=0x4a800000 actual=0xcb800000
+PASS f32 Rust operator E88 from=2 at=3 bin=3 weight=0x3e800000 expected=0x4a800000 actual=0xcb800000
+PASS f32 Python neighbour E88 from=2 at=3 bin=3 weight=0x3e800000 expected=0x4a800000 actual=0x3f000000
+PASS f32 Rust neighbour E88 from=2 at=3 bin=3 weight=0x3e800000 expected=0x4a800000 actual=0x3f000000
+PASS f32 Python rounding E88 from=2 at=3 bin=3 weight=0x3e800000 expected=0x4a800000 actual=0x4a800001
+PASS f32 Rust rounding E88 from=2 at=3 bin=3 weight=0x3e800000 expected=0x4a800000 actual=0x4a800001
+PASS f32 Python left E72 from=2 at=3 bin=2 weight=0x3e800000 expected=0x4b400000 actual=0x4a800000
+PASS f32 Rust left E72 from=2 at=3 bin=2 weight=0x3e800000 expected=0x4b400000 actual=0x4a800000
+PASS f32 Python right E72 from=2 at=3 bin=194 weight=0x3e800000 expected=0x3ea00000 actual=0x3ee00000
+PASS f32 Rust right E72 from=2 at=3 bin=194 weight=0x3e800000 expected=0x3ea00000 actual=0x3ee00000
+PASS f32 Python frame E72 from=2 at=3 bin=0 weight=0x3e800000 expected=0x3e800000 actual=0x429a0000
+PASS f32 Rust frame E72 from=2 at=3 bin=0 weight=0x3e800000 expected=0x3e800000 actual=0x429a0000
+f64 source 8706 7c227a143d51e1c2b44587b4bba0ae6531cb1b6222cc2570b09ab2ab0ee64ca2
+PASS f64 Python operator E88 from=2 at=3 bin=3 weight=0x3fd0000000000000 expected=0x4320000000000000 actual=0xc340000000000000
+PASS f64 Rust operator E88 from=2 at=3 bin=3 weight=0x3fd0000000000000 expected=0x4320000000000000 actual=0xc340000000000000
+PASS f64 Python neighbour E88 from=2 at=3 bin=3 weight=0x3fd0000000000000 expected=0x4320000000000000 actual=0x3fe0000000000000
+PASS f64 Rust neighbour E88 from=2 at=3 bin=3 weight=0x3fd0000000000000 expected=0x4320000000000000 actual=0x3fe0000000000000
+PASS f64 Python rounding E88 from=2 at=3 bin=3 weight=0x3fd0000000000000 expected=0x4320000000000000 actual=0x4320000000000001
+PASS f64 Rust rounding E88 from=2 at=3 bin=3 weight=0x3fd0000000000000 expected=0x4320000000000000 actual=0x4320000000000001
+PASS f64 Python left E72 from=2 at=3 bin=2 weight=0x3fd0000000000000 expected=0x4338000000000000 actual=0x4320000000000000
+PASS f64 Rust left E72 from=2 at=3 bin=2 weight=0x3fd0000000000000 expected=0x4338000000000000 actual=0x4320000000000000
+PASS f64 Python right E72 from=2 at=3 bin=194 weight=0x3fd0000000000000 expected=0x3fd4000000000000 actual=0x3fdc000000000000
+PASS f64 Rust right E72 from=2 at=3 bin=194 weight=0x3fd0000000000000 expected=0x3fd4000000000000 actual=0x3fdc000000000000
+PASS f64 Python frame E72 from=2 at=3 bin=0 weight=0x3fd0000000000000 expected=0x3fd0000000000000 actual=0x4053400000000000
+PASS f64 Rust frame E72 from=2 at=3 bin=0 weight=0x3fd0000000000000 expected=0x3fd0000000000000 actual=0x4053400000000000
+UTC 2026-12-30T19:17:02Z, exit 0
+
+UTC 2026-12-30T19:20:00Z, local changes to f94b2c107218c8ff065793cdd03a39b7f88a6af4, Linux AArch64
+$ taskset -c 7 python3 -B -m verification.tomography_machine
+checking 32 aarch64 None 0
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS pair 32 aarch64 None 0 2488 410819c78792692159cc729f1b33476f28312fd29be92fef010bff06670bc282 {'aid.fn.plan_prefix': 1, 'aid.fn.turn_image': 2, 'aid.fn.deposit': 1, 'aid.fn.project_pass': 3, 'forward': 0}
+checking 32 aarch64 None 1
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS pair 32 aarch64 None 1 1024 fa298bc6eb5334f9d82e99343fc50d0d0c63747ae0c91f790dfb57f723d71422 {'forward': 7}
+checking 32 aarch64 None 2
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS pair 32 aarch64 None 2 1024 1bd8bf7917ddd5de73fca28fab07d20ef48d2e725d195b28aab8ae3bdd178fe5 {'forward': 7}
+checking 32 aarch64 None 3
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS pair 32 aarch64 None 3 1024 1bd8bf7917ddd5de73fca28fab07d20ef48d2e725d195b28aab8ae3bdd178fe5 {'forward': 7}
+checking 32 aarch64 neon 2
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS pair 32 aarch64 neon 2 1152 99fc9bf28459cb818563ec1f8a2dce11a08595bdad6d096f8592de753844aa95 {'forward': 8}
+checking 32 aarch64 neon 3
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS pair 32 aarch64 neon 3 1168 8c4af6131038e45598e887cf8594b11645b6b5d7609826332c060bf35dae6f3b {'forward': 8}
+checking 32 riscv64 None 0
+PASS QEMU user riscv64 3 CPU profiles
+PASS pair 32 riscv64 None 0 3384 05892ff81510321b06758852a7390e57a94f73099df5a486b4b665dfed6d8feb {'aid.fn.plan_prefix': 1, 'aid.fn.turn_image': 2, 'aid.fn.deposit': 1, 'aid.fn.project_pass': 3, 'forward': 0}
+checking 32 riscv64 None 1
+PASS QEMU user riscv64 3 CPU profiles
+PASS pair 32 riscv64 None 1 1400 0cc3576832b4f34ebb384a7ff93e3a63977ad0a309218d067093af572e047a70 {'forward': 7}
+checking 32 riscv64 None 2
+PASS QEMU user riscv64 3 CPU profiles
+PASS pair 32 riscv64 None 2 1392 7f4921c8f4edbafb2bb94f13660ce1e10406a7ca71400ed9a81aab25af84dee9 {'forward': 7}
+checking 32 riscv64 None 3
+PASS QEMU user riscv64 3 CPU profiles
+PASS pair 32 riscv64 None 3 1392 7f4921c8f4edbafb2bb94f13660ce1e10406a7ca71400ed9a81aab25af84dee9 {'forward': 7}
+checking 32 riscv64 rvv 2
+PASS QEMU user riscv64 3 CPU profiles
+PASS pair 32 riscv64 rvv 2 1456 61a36f29d4a699984c3bf2413c8c9b2068c90619be55d43fbfa95f94c3494168 {'forward': 7}
+checking 32 riscv64 rvv 3
+PASS QEMU user riscv64 3 CPU profiles
+PASS pair 32 riscv64 rvv 3 1456 61a36f29d4a699984c3bf2413c8c9b2068c90619be55d43fbfa95f94c3494168 {'forward': 7}
+checking 32 x86_64 None 0
+PASS QEMU user x86_64 1 CPU profiles
+PASS pair 32 x86_64 None 0 2632 6d3aa1d9dee3bbb52d0009e1ab9441de1f34a091ac54bc23a45d9850599748e0 {'aid.fn.plan_prefix': 1, 'aid.fn.turn_image': 2, 'aid.fn.deposit': 1, 'aid.fn.project_pass': 3, 'forward': 0}
+checking 32 x86_64 None 1
+PASS QEMU user x86_64 1 CPU profiles
+PASS pair 32 x86_64 None 1 1360 f0407aa58c192fa914066f05369ab7cc7e08d287e59a8b905413c98c9e9fa407 {'forward': 7}
+checking 32 x86_64 None 2
+PASS QEMU user x86_64 1 CPU profiles
+PASS pair 32 x86_64 None 2 1328 7e58df154b2711490ac716a7ddd0b767a16b0cc22ca7d5941ec178fe938c0743 {'forward': 7}
+checking 32 x86_64 None 3
+PASS QEMU user x86_64 1 CPU profiles
+PASS pair 32 x86_64 None 3 1328 7e58df154b2711490ac716a7ddd0b767a16b0cc22ca7d5941ec178fe938c0743 {'forward': 7}
+checking 32 x86_64 sse2 2
+PASS QEMU user x86_64 1 CPU profiles
+PASS pair 32 x86_64 sse2 2 1448 c967bddd1f95b512c134c64276ce53595167b4c1308cf15916d44da197ca7c69 {'forward': 8}
+checking 32 x86_64 sse2 3
+PASS QEMU user x86_64 1 CPU profiles
+PASS pair 32 x86_64 sse2 3 1448 c967bddd1f95b512c134c64276ce53595167b4c1308cf15916d44da197ca7c69 {'forward': 8}
+checking 32 x86_64 avx2 2
+PASS QEMU user x86_64 1 CPU profiles
+PASS pair 32 x86_64 avx2 2 2096 3dcac2678067a709d3a5dedb6a74f9f54a7ba92f98c92c6a4889ae2bc630caed {'forward': 8}
+checking 32 x86_64 avx2 3
+PASS QEMU user x86_64 1 CPU profiles
+PASS pair 32 x86_64 avx2 3 2096 3dcac2678067a709d3a5dedb6a74f9f54a7ba92f98c92c6a4889ae2bc630caed {'forward': 8}
+checking 32 wasm32 None 0
+PASS Node Wasm32 C11 guest, zero imports
+PASS pair 32 wasm32 None 0 2102 45542bf2fcbc41f3c01f630976b406324ba4ca2bd30ecd9ad34d36ac87ce36ee {'aid.fn.plan_prefix': 1, 'aid.fn.turn_image': 2, 'aid.fn.deposit': 1, 'aid.fn.project_pass': 3, 'forward': 0}
+checking 32 wasm32 None 1
+PASS Node Wasm32 C11 guest, zero imports
+PASS pair 32 wasm32 None 1 870 1100d5bb50b42332f0150b182d8c13bae2df4b0d44e282a6b128b2e9e1938772 {'forward': 7}
+checking 32 wasm32 None 2
+PASS Node Wasm32 C11 guest, zero imports
+PASS pair 32 wasm32 None 2 786 d4067d57219afa6abc2b24bbcf85dbf1b897d8c55dc9878fda97cb0d87e13958 {'forward': 7}
+checking 32 wasm32 None 3
+PASS Node Wasm32 C11 guest, zero imports
+PASS pair 32 wasm32 None 3 786 d4067d57219afa6abc2b24bbcf85dbf1b897d8c55dc9878fda97cb0d87e13958 {'forward': 7}
+checking 32 wasm32 simd128 2
+PASS Node Wasm32 C11 guest, zero imports
+PASS pair 32 wasm32 simd128 2 925 57bc0b2e0287e3d01f52e2b81c212fd3f193b43a6c7cfcd481bc0c966e8ccaaa {'forward': 8}
+checking 32 wasm32 simd128 3
+PASS Node Wasm32 C11 guest, zero imports
+PASS pair 32 wasm32 simd128 3 925 57bc0b2e0287e3d01f52e2b81c212fd3f193b43a6c7cfcd481bc0c966e8ccaaa {'forward': 8}
+checking 64 aarch64 None 0
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS pair 64 aarch64 None 0 2472 590778a456dec8e0a85a013379e7fef40a8dcee2cf33fb8a62ecc81b49d49953 {'aid.fn.plan_prefix': 1, 'aid.fn.turn_image': 2, 'aid.fn.deposit': 1, 'aid.fn.project_pass': 3, 'forward': 0}
+checking 64 aarch64 None 1
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS pair 64 aarch64 None 1 1024 fbc5b38cc21edb14fbd7746bd8d9c9129602d8164c7d2de89c1a3a65b923bea7 {'forward': 7}
+checking 64 aarch64 None 2
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS pair 64 aarch64 None 2 1024 efde2f33bdb1a30f3c33549bc0f9dbdeb0dbdba261d621a6cda6b06908b52605 {'forward': 7}
+checking 64 aarch64 None 3
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS pair 64 aarch64 None 3 1024 efde2f33bdb1a30f3c33549bc0f9dbdeb0dbdba261d621a6cda6b06908b52605 {'forward': 7}
+checking 64 aarch64 neon 2
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS pair 64 aarch64 neon 2 1152 731aafa6bb6cffab3a308aebe7b1ac48138bcdcea452b214fbeebb54168e0c3a {'forward': 8}
+checking 64 aarch64 neon 3
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS pair 64 aarch64 neon 3 1168 e58fad8ee12364f4c5f1a9de7530999f5957a36e875e8fc38c2b5558ceaaf0e4 {'forward': 8}
+checking 64 riscv64 None 0
+PASS QEMU user riscv64 3 CPU profiles
+PASS pair 64 riscv64 None 0 3680 385d78dfa1cfe1c8f0f7024cfa8a1e8e4d095371bac44ea2fffe7e458f9e2118 {'aid.fn.plan_prefix': 1, 'aid.fn.turn_image': 2, 'aid.fn.deposit': 1, 'aid.fn.project_pass': 3, 'forward': 0}
+checking 64 riscv64 None 1
+PASS QEMU user riscv64 3 CPU profiles
+PASS pair 64 riscv64 None 1 1704 b0a9ea73302bf5f09eec3825927d24aabb5a6581a8e1629934730d2e6364c7c8 {'forward': 7}
+checking 64 riscv64 None 2
+PASS QEMU user riscv64 3 CPU profiles
+PASS pair 64 riscv64 None 2 1704 64fbd878a35681d3450a7f13291a08629bc68f77a23c6a686a5d3bf88f32559b {'forward': 7}
+checking 64 riscv64 None 3
+PASS QEMU user riscv64 3 CPU profiles
+PASS pair 64 riscv64 None 3 1704 64fbd878a35681d3450a7f13291a08629bc68f77a23c6a686a5d3bf88f32559b {'forward': 7}
+checking 64 riscv64 rvv 2
+PASS QEMU user riscv64 3 CPU profiles
+PASS pair 64 riscv64 rvv 2 1768 ad705646d9758226a4ded4c2b9a0e147077e3d0da2144cd8ca8b09f7fe2d86b4 {'forward': 7}
+checking 64 riscv64 rvv 3
+PASS QEMU user riscv64 3 CPU profiles
+PASS pair 64 riscv64 rvv 3 1768 ad705646d9758226a4ded4c2b9a0e147077e3d0da2144cd8ca8b09f7fe2d86b4 {'forward': 7}
+checking 64 x86_64 None 0
+PASS QEMU user x86_64 1 CPU profiles
+PASS pair 64 x86_64 None 0 2640 23e6e0e56eacb2d4c533fd494587833009e9216379b70f58e1ffe81a7b57d788 {'aid.fn.plan_prefix': 1, 'aid.fn.turn_image': 2, 'aid.fn.deposit': 1, 'aid.fn.project_pass': 3, 'forward': 0}
+checking 64 x86_64 None 1
+PASS QEMU user x86_64 1 CPU profiles
+PASS pair 64 x86_64 None 1 1360 751dc90f468998723a0f453235292371490018a802f5f8b39436f3f6628b7082 {'forward': 7}
+checking 64 x86_64 None 2
+PASS QEMU user x86_64 1 CPU profiles
+PASS pair 64 x86_64 None 2 1336 07eec2256b2a86538097c5ebd5c51be45d91f500123bd98d66a473dba01b922d {'forward': 7}
+checking 64 x86_64 None 3
+PASS QEMU user x86_64 1 CPU profiles
+PASS pair 64 x86_64 None 3 1336 07eec2256b2a86538097c5ebd5c51be45d91f500123bd98d66a473dba01b922d {'forward': 7}
+checking 64 x86_64 sse2 2
+PASS QEMU user x86_64 1 CPU profiles
+PASS pair 64 x86_64 sse2 2 1456 fbd44dd37f0d7d266d2b42f4c2261d32e9c7ac0d81fb32268766139dd46fedd3 {'forward': 8}
+checking 64 x86_64 sse2 3
+PASS QEMU user x86_64 1 CPU profiles
+PASS pair 64 x86_64 sse2 3 1456 fbd44dd37f0d7d266d2b42f4c2261d32e9c7ac0d81fb32268766139dd46fedd3 {'forward': 8}
+checking 64 x86_64 avx2 2
+PASS QEMU user x86_64 1 CPU profiles
+PASS pair 64 x86_64 avx2 2 1912 2126d9cd0d175c66cd17324c012f9845056721ae1841af0ed1baf8f892b4984f {'forward': 8}
+checking 64 x86_64 avx2 3
+PASS QEMU user x86_64 1 CPU profiles
+PASS pair 64 x86_64 avx2 3 1912 2126d9cd0d175c66cd17324c012f9845056721ae1841af0ed1baf8f892b4984f {'forward': 8}
+checking 64 wasm32 None 0
+PASS Node Wasm32 C11 guest, zero imports
+PASS pair 64 wasm32 None 0 2110 138d1e57f6eb43a49ccdb585221325427060301018ad3ccedc4a9538b7bf4448 {'aid.fn.plan_prefix': 1, 'aid.fn.turn_image': 2, 'aid.fn.deposit': 1, 'aid.fn.project_pass': 3, 'forward': 0}
+checking 64 wasm32 None 1
+PASS Node Wasm32 C11 guest, zero imports
+PASS pair 64 wasm32 None 1 882 a1cd69d76c010cfed80f43658cd7294ef6e9ee7cbc79f7f3cd3bf9493e633ad9 {'forward': 7}
+checking 64 wasm32 None 2
+PASS Node Wasm32 C11 guest, zero imports
+PASS pair 64 wasm32 None 2 798 119b4134e041ff51b2ac4cc44de0664d0fefa8bc08450468ffe387a444423d55 {'forward': 7}
+checking 64 wasm32 None 3
+PASS Node Wasm32 C11 guest, zero imports
+PASS pair 64 wasm32 None 3 798 119b4134e041ff51b2ac4cc44de0664d0fefa8bc08450468ffe387a444423d55 {'forward': 7}
+checking 64 wasm32 simd128 2
+PASS Node Wasm32 C11 guest, zero imports
+PASS pair 64 wasm32 simd128 2 937 b25b8dfe61bc1d4f48f71aebd866e392948261fadf50a1ba3d212b32d721fde7 {'forward': 8}
+checking 64 wasm32 simd128 3
+PASS Node Wasm32 C11 guest, zero imports
+PASS pair 64 wasm32 simd128 3 937 b25b8dfe61bc1d4f48f71aebd866e392948261fadf50a1ba3d212b32d721fde7 {'forward': 8}
+UTC 2026-12-30T19:25:08Z, exit 0

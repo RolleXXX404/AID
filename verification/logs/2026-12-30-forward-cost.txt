@@ -1,0 +1,110 @@
+UTC 2026-12-30T19:17:51Z, local changes to f94b2c107218c8ff065793cdd03a39b7f88a6af4, Linux AArch64
+$ taskset -c 6 python3 -B -m verification.tomography --samples 20
+PASS 320 offsets × 512 detector positions, exact order of separate multiply and add operations
+f32 source 8706 b6cb7c15dd1a15ce855e9934f0588095e26db841280b8a802068b7ab4717c049
+f32 Python plan_prefix 8 claims 6 queries 10089 bytes 27683e37802ff3123ee93f5733d669760aa3341020dd169b9b8d4afb39767c4f
+f32 Rust plan_prefix 8 claims 6 queries 10148 bytes 2331e7f35d40fa42f21ee286a93ab90fee4e752246dedd7281ed3440aca474aa
+f32 Python turn_image 11 claims 9 queries 22756 bytes cc24977b090a98b8c412e40edcccf5d2d851b9af50ead85d5bccdde933edd7e7
+f32 Rust turn_image 11 claims 9 queries 22853 bytes 2090e1a40a72f013e0a259567c51a5518b71135b4832e35b92b94f92b0b98b23
+f32 Python deposit 10 claims 6 queries 43205 bytes 12ea97c3e213027ce5d9628e103897c523c0a24979bbc8f5280ded787115b306
+f32 Rust deposit 10 claims 6 queries 43793 bytes c13adfa036e738e15dba1b770104175e5b02453452ad01a91e7d1fa0accd55ae
+f32 Python project_pass 15 claims 15 queries 41006 bytes b7db5e991f0552e4d9fbc5e9b47c0c1a33a8b3d7b381e4b17c6565ae0b5f6306
+f32 Rust project_pass 15 claims 15 queries 40860 bytes 00661ec170aeb316b62fc820a391eee8e34fd1471860adf3584e953c55728369
+f32 Python forward 11 claims 4 queries 17837 bytes 723304a1a3176e76163de8d895fe7f58498d333bbbf78e40519658a82354a71c
+f32 Rust forward 11 claims 4 queries 19145 bytes 767372cd3280d412b39ff9917810a4ffe3714bab254054ab778be0f0ba2f847b
+f32 Python 1 4571.359 ms
+f32 Rust 1 4039.215 ms
+f32 Rust 2 4053.622 ms
+f32 Python 2 4535.008 ms
+f32 Python 3 4542.838 ms
+f32 Rust 3 4073.047 ms
+f32 Rust 4 4050.235 ms
+f32 Python 4 4548.519 ms
+f32 Python 5 4554.403 ms
+f32 Rust 5 4057.362 ms
+f32 Rust 6 4040.449 ms
+f32 Python 6 4544.137 ms
+f32 Python 7 4640.844 ms
+f32 Rust 7 4078.765 ms
+f32 Rust 8 4069.443 ms
+f32 Python 8 4550.035 ms
+f32 Python 9 4552.422 ms
+f32 Rust 9 4053.017 ms
+f32 Rust 10 4047.115 ms
+f32 Python 10 4672.473 ms
+f32 Python 11 4577.388 ms
+f32 Rust 11 4152.960 ms
+f32 Rust 12 4082.276 ms
+f32 Python 12 4712.891 ms
+f32 Python 13 4940.045 ms
+f32 Rust 13 4454.082 ms
+f32 Rust 14 4280.604 ms
+f32 Python 14 4745.370 ms
+f32 Python 15 4851.701 ms
+f32 Rust 15 4280.620 ms
+f32 Rust 16 4300.549 ms
+f32 Python 16 4789.346 ms
+f32 Python 17 4721.326 ms
+f32 Rust 17 4108.252 ms
+f32 Rust 18 4113.376 ms
+f32 Python 18 4673.224 ms
+f32 Python 19 5395.723 ms
+f32 Rust 19 4584.119 ms
+f32 Rust 20 4563.057 ms
+f32 Python 20 5496.750 ms
+PASS f32 Python 40 queries 134893 bytes median 4656.658 ms p95 5395.723 ms
+PASS f32 Rust 40 queries 136799 bytes median 4080.520 ms p95 4563.057 ms
+f64 source 8706 7c227a143d51e1c2b44587b4bba0ae6531cb1b6222cc2570b09ab2ab0ee64ca2
+f64 Python plan_prefix 8 claims 6 queries 10167 bytes 42d2304daf6dc16cfbf05aa6c890e41d9aee8663337eedace1c78e775e31d92b
+f64 Rust plan_prefix 8 claims 6 queries 10226 bytes 0e903e66edba1887f49a6751bddad775aa7601ade8283fe00aff70616e723f5d
+f64 Python turn_image 11 claims 9 queries 23332 bytes 949f0f51080e5a69fe21a2cdaabf3a9d49ed0a8825dd17f5c14b1a516b8dea93
+f64 Rust turn_image 11 claims 9 queries 23429 bytes 9b83a019d769e4e76ce274e13170da91adb04fd37b0322b7b0d057bc3682e5d2
+f64 Python deposit 10 claims 6 queries 44519 bytes 5ab0d7fc44d578a90c542dcf59f1799f5fcdb8afc78a3aa3d6c87f0910302502
+f64 Rust deposit 10 claims 6 queries 45107 bytes 5709f3c63c89674bf5dd5bff5a05c996dd6faa5f675ee8000e3282b3cc458d40
+f64 Python project_pass 15 claims 15 queries 41932 bytes 1640f4fdfd9913ede4e9053457e5443a3cf49d4ae7006841ccb8925bdef2f70c
+f64 Rust project_pass 15 claims 15 queries 41786 bytes ef918185d0ffa9246620a16b04a201d8c32a4c977dae818574dbfe004ddbe56c
+f64 Python forward 11 claims 4 queries 18190 bytes 309bb0b7c88dbf0acc9c817ca1d8a931c7469d34fb9ceecd0ce038c725936d02
+f64 Rust forward 11 claims 4 queries 19498 bytes 688d5b51d7e862f56a1888a15ef4aeb14edd03ed0d749b844aca0e483ebdd135
+f64 Python 1 10475.864 ms
+f64 Rust 1 10025.930 ms
+f64 Rust 2 10625.517 ms
+f64 Python 2 10335.386 ms
+f64 Python 3 10436.625 ms
+f64 Rust 3 9959.696 ms
+f64 Rust 4 9640.115 ms
+f64 Python 4 10347.922 ms
+f64 Python 5 9525.728 ms
+f64 Rust 5 10357.514 ms
+f64 Rust 6 10216.529 ms
+f64 Python 6 10077.300 ms
+f64 Python 7 9965.985 ms
+f64 Rust 7 10404.756 ms
+f64 Rust 8 10161.184 ms
+f64 Python 8 10097.641 ms
+f64 Python 9 10215.995 ms
+f64 Rust 9 9495.153 ms
+f64 Rust 10 9459.001 ms
+f64 Python 10 9423.650 ms
+f64 Python 11 9389.302 ms
+f64 Rust 11 9769.598 ms
+f64 Rust 12 9552.730 ms
+f64 Python 12 9519.657 ms
+f64 Python 13 9467.348 ms
+f64 Rust 13 9512.157 ms
+f64 Rust 14 9452.814 ms
+f64 Python 14 9390.057 ms
+f64 Python 15 9281.542 ms
+f64 Rust 15 9440.911 ms
+f64 Rust 16 9412.596 ms
+f64 Python 16 10250.027 ms
+f64 Python 17 10228.072 ms
+f64 Rust 17 9784.466 ms
+f64 Rust 18 9620.468 ms
+f64 Python 18 9100.143 ms
+f64 Python 19 9182.032 ms
+f64 Rust 19 9040.186 ms
+f64 Rust 20 8929.549 ms
+f64 Python 20 8976.798 ms
+PASS f64 Python 40 queries 138140 bytes median 9745.857 ms p95 10436.625 ms
+PASS f64 Rust 40 queries 140046 bytes median 9630.291 ms p95 10404.756 ms
+UTC 2026-12-30T19:28:45Z, exit 0

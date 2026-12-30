@@ -1,0 +1,188 @@
+// Return the length of the valid prefix. The first refusal precedes all output stores.
+fn plan_prefix(rays: loan buffer<Ray,RAY_COUNT>, rows: u32) -> u32
+    uses [fp, read(rays)]
+    requires [rows <= RAY_COUNT]
+    ensures [
+        result <= RAY_COUNT,
+        result <= rows,
+        all k in 0..result limit RAY_COUNT {
+            rays[k].base < 320 && rays[k].vertical <= 1
+            && rays[k].weight >= 0.0 && rays[k].weight < 1.0
+        },
+        result < rows => !(rays[result].base < 320 && rays[result].vertical <= 1
+            && rays[result].weight >= 0.0 && rays[result].weight < 1.0)
+    ] {
+    for row in 0..rows limit RAY_COUNT invariant [
+        row <= rows,
+        all j in 0..row {
+            rays[j].base < 320 && rays[j].vertical <= 1
+            && rays[j].weight >= 0.0 && rays[j].weight < 1.0
+        }
+    ] {
+        guard rays[row].base < 320 else return row;
+        guard rays[row].vertical <= 1 else return row;
+        guard rays[row].weight >= 0.0 else return row;
+        guard rays[row].weight < 1.0 else return row;
+    }
+    return rows;
+}
+
+// Keep both orientations in caller-owned storage. Select one contiguous
+// row per ray, including vertical views, without a pointer-valued branch.
+internal proc turn_image(pixels: loan buffer<Real,IMAGE_WORDS>,
+                         scratch: edit buffer<Real,PLANES>) -> u32
+    uses [fp, read(pixels), read(scratch), write(scratch)]
+    ensures [
+        result == 0,
+        all j in 0..IMAGE_WORDS limit IMAGE_WORDS {
+            scratch[j] == pixels[j] || (is_nan(scratch[j]) && is_nan(pixels[j]))
+        },
+        all k in 0..IMAGE_WORDS limit IMAGE_WORDS {
+            scratch[IMAGE_WORDS+k] == pixels[(k % 192) * 192 + k / 192]
+            || (is_nan(scratch[IMAGE_WORDS+k]) && is_nan(pixels[(k % 192) * 192 + k / 192]))
+        }
+    ] {
+    for i in 0..IMAGE_WORDS invariant [
+        i <= IMAGE_WORDS,
+        all j in 0..i {
+            scratch[j] == pixels[j] || (is_nan(scratch[j]) && is_nan(pixels[j]))
+        }
+    ] {
+        scratch[i] = pixels[i];
+    }
+    for j in 0..IMAGE_WORDS invariant [
+        j <= IMAGE_WORDS,
+        all k in 0..j {
+            scratch[IMAGE_WORDS+k] == pixels[(k % 192) * 192 + k / 192]
+            || (is_nan(scratch[IMAGE_WORDS+k]) && is_nan(pixels[(k % 192) * 192 + k / 192]))
+        }
+    ] {
+        let src = (j % 192) * 192 + j / 192;
+        let vertical = IMAGE_WORDS + j;
+        scratch[vertical] = pixels[src];
+    }
+    return 0;
+}
+
+// "at" is the first shared detector bin. In each shared bin, apply the
+// right contribution before the next left one, including strip boundaries.
+// Endpoints are disjoint from the interior and can be evaluated last.
+internal proc deposit(pixels: loan buffer<Real,PLANES>,
+                      detector: edit buffer<Real,DETECTOR_WORDS>,
+                      from: u32, at: u32, weight: Real) -> u32
+    uses [fp, read(pixels), read(detector), write(detector)]
+    requires [from <= 73536, at > 0, at <= 130880]
+    ensures [
+        result == 0,
+        all t in 0..65536 limit 65536 {
+            t + 1 < at || t >= at + 192 =>
+                detector[t] == old(detector[t]) || (is_nan(detector[t]) && is_nan(old(detector[t])))
+        },
+        all t in 0..65536 limit 65536 {
+            t + 65537 < at || t + 65536 >= at + 192 =>
+                detector[t+65536] == old(detector[t+65536])
+                || (is_nan(detector[t+65536]) && is_nan(old(detector[t+65536])))
+        },
+        detector[at-1] == old(detector[at-1]) + (1.0 - weight) * pixels[from]
+            || (is_nan(detector[at-1]) && is_nan(old(detector[at-1]) + (1.0 - weight) * pixels[from])),
+        detector[at+191] == old(detector[at+191]) + weight * pixels[from+191]
+            || (is_nan(detector[at+191]) && is_nan(old(detector[at+191]) + weight * pixels[from+191])),
+        all j in 0..191 limit 191 {
+            detector[at+j] == (old(detector[at+j]) + weight * pixels[from+j])
+                              + (1.0 - weight) * pixels[from+j+1]
+            || (is_nan(detector[at+j])
+                && is_nan((old(detector[at+j]) + weight * pixels[from+j])
+                          + (1.0 - weight) * pixels[from+j+1]))
+        }
+    ] {
+    let left = 1.0 - weight;
+    for k in 0..191 invariant [
+        k <= 191,
+        all j in 0..k {
+            detector[at+j] == (old(detector[at+j]) + weight * pixels[from+j])
+                              + (1.0 - weight) * pixels[from+j+1]
+            || (is_nan(detector[at+j])
+                && is_nan((old(detector[at+j]) + weight * pixels[from+j])
+                          + (1.0 - weight) * pixels[from+j+1]))
+        }
+    ] {
+        let index = at + k;
+        detector[index] = (detector[index] + weight * pixels[from+k]) + left * pixels[from+k+1];
+    }
+    let first = at - 1;
+    detector[first] = detector[first] + left * pixels[from];
+    let last = at + 191;
+    detector[last] = detector[last] + weight * pixels[from+191];
+    return 0;
+}
+
+internal proc project_pass(detector: edit buffer<Real,DETECTOR_WORDS>,
+                           rays: loan buffer<Ray,RAY_COUNT>, views: u32,
+                           scratch: loan buffer<Real,PLANES>) -> u32
+    uses [fp, read(detector), write(detector), read(rays), read(scratch)]
+    requires [views > 0 && views <= 256]
+    ensures [result == 0, !unwritten(detector)] {
+    for angle in 0..views limit 256 invariant [
+        angle <= views, angle > 0 => !unwritten(detector)
+    ] {
+        let start = angle * 512;
+        for bin in 0..512 invariant [bin <= 512, bin > 0 => !unwritten(detector)] {
+            let at_bin = start + bin;
+            detector[at_bin] = 0.0;
+        }
+        for row in 0..192 invariant [row <= 192] {
+            let ray = angle * 192 + row;
+            let position = rays[ray].base;
+            // Keep the address safe even when checking this private body
+            // in isolation. The public entry rejects all invalid positions.
+            let base: u32 = when { position < 320 -> position; else -> 0; };
+            let origin = start + base;
+            let vertical = rays[ray].vertical;
+            let right = rays[ray].weight;
+            let from: u32 = when { vertical == 0 -> row * 192; else -> IMAGE_WORDS + row * 192; };
+            let at = origin + 1;
+            let sent = deposit(&scratch, &mut detector, from, at, right);
+        }
+    }
+    return 0;
+}
+
+// 0 means success, 1 rejects the view count, 2 + i identifies the
+// first invalid ray. Neither output is touched when validation fails.
+proc forward(pixels: loan buffer<Real,IMAGE_WORDS>,
+             detector: edit buffer<Real,DETECTOR_WORDS>,
+             rays: loan buffer<Ray,RAY_COUNT>, views: u32,
+             scratch: edit buffer<Real,PLANES>) -> u32
+    uses [fp, read(pixels), read(detector), write(detector), read(rays), read(scratch), write(scratch)]
+    ensures [
+        result == 1 => views == 0 || views > 256,
+        views == 0 || views > 256 => result == 1,
+        result > 1 => result - 2 < views * 192
+            && !(rays[result-2].base < 320 && rays[result-2].vertical <= 1
+                 && rays[result-2].weight >= 0.0 && rays[result-2].weight < 1.0),
+        result > 1 => all k in 0..(result-2) limit RAY_COUNT {
+            rays[k].base < 320 && rays[k].vertical <= 1
+            && rays[k].weight >= 0.0 && rays[k].weight < 1.0
+        },
+        result != 0 => unwritten(detector) && unwritten(scratch),
+        result == 0 => !unwritten(detector),
+        result == 0 => all j in 0..IMAGE_WORDS limit IMAGE_WORDS {
+            scratch[j] == pixels[j] || (is_nan(scratch[j]) && is_nan(pixels[j]))
+        },
+        result == 0 => all k in 0..IMAGE_WORDS limit IMAGE_WORDS {
+            scratch[IMAGE_WORDS+k] == pixels[(k % 192) * 192 + k / 192]
+            || (is_nan(scratch[IMAGE_WORDS+k]) && is_nan(pixels[(k % 192) * 192 + k / 192]))
+        },
+        result == 0 => all k in 0..(views * 192) limit RAY_COUNT {
+            rays[k].base < 320 && rays[k].vertical <= 1
+            && rays[k].weight >= 0.0 && rays[k].weight < 1.0
+        }
+    ] {
+    guard views > 0 else return 1;
+    guard views <= 256 else return 1;
+    let rows = views * 192;
+    let accepted = plan_prefix(&rays, rows);
+    guard accepted == rows else return accepted + 2;
+    let transposed = turn_image(&pixels, &mut scratch);
+    return project_pass(&mut detector, &rays, views, &scratch);
+}
