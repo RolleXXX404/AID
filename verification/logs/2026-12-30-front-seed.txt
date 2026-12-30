@@ -1,0 +1,256 @@
+Front test on local AArch64. Only measurements and diagnostics are included. Archived case base 74119c3.
+UTC 2026-12-30T12:35:10Z, AID 6082dea87ce3575f5afcd568bb43598a54c2acbc, local Front fixture
+$ python3 -B build.py --native --cross --rust
+wasm32 f64 4909 bytes {'seed': 3, 'quantize': 4, 'locate': 3}
+x86_64 f64 9528 bytes {'seed': 3, 'quantize': 4, 'locate': 3}
+aarch64 f64 4592 bytes {'seed': 3, 'quantize': 4, 'locate': 3}
+riscv64 f64 9064 bytes {'seed': 3, 'quantize': 4, 'locate': 3}
+wasm32 f32 4418 bytes {'seed': 3, 'quantize': 4, 'locate': 3}
+x86_64 f32 8664 bytes {'seed': 3, 'quantize': 4, 'locate': 3}
+aarch64 f32 4000 bytes {'seed': 3, 'quantize': 4, 'locate': 3}
+riscv64 f32 6176 bytes {'seed': 3, 'quantize': 4, 'locate': 3}
+wasm32 clock 531 bytes {'reserve': 6, 'settle': 7}
+x86_64 clock 736 bytes {'reserve': 6, 'settle': 7}
+aarch64 clock 832 bytes {'reserve': 6, 'settle': 7}
+riscv64 clock 952 bytes {'reserve': 6, 'settle': 7}
+wasm32 sod 1394 bytes {}
+x86_64 sod 3560 bytes {}
+aarch64 sod 2184 bytes {}
+riscv64 sod 4720 bytes {}
+Checkpoint 670 0.5547226667404175 [
+  1.4452799479166667,
+  0.25188805474175346,
+  -1.640162534183926e-9,
+  2.789592013888889,
+  0.9008992513020834
+] 0
+Front.html
+PASS identical HTML
+cb9cac831f211c39e89d37d3a097638d83b14f581ca1f850e4797514b917b426  Front.html
+$ node tests/run.cjs
+PASS 30 native/Wasm runs, 1374 frames, 569088 cell records, 30840672 bytes
+PASS 2880 reservations, 8 late NaN + stale commit tests
+PASS stationary contacts, quantization, reference profiles, convergence, periodic conservation
+$ python3 -B tests/check.py
+PASS general pressure root, 201 profiles, 5 regions, max error 1.4432899320127035e-15
+PASS model/native f32 initialization, 6 fluxes, 2 RK stages, bad states, locate, tangent, quantize, integration
+PASS model/native f64 initialization, 6 fluxes, 2 RK stages, bad states, locate, tangent, quantize, integration
+REJECT negative coordinate E72
+REJECT early change E72
+REJECT zero ticks E72
+REJECT one past the end E24
+REJECT missing precision E55
+REJECT stale answer E72
+REJECT advance on failure E72
+REJECT do not reduce E72
+REJECT allow busy E72
+REJECT miss target E72
+PASS
+$ python3 -B tests/pressure.py
+PASS exactly representable inputs, u=363, p=1/1024 { e: 65884.5, restored: 0, error: 1, internal: 0.00244140625, code: 4 } {
+  e: 65884.50244140625,
+  restored: 0.0009765625,
+  error: 0,
+  internal: 0.00244140625,
+  code: 0
+}
+{'precision': 'f32', 'exponent': -3, 'rejected': 955, 'zero': 638, 'first_zero': 363}
+{'precision': 'f64', 'exponent': -3, 'rejected': 0, 'zero': 0, 'first_zero': None}
+PASS 18018 round trips and admissions, Wasm, native and independent scalar rounding.
+$ node tests/sweep.cjs
+shear f32 0 339 0 0.99113 0.95236 0.04000 0.9600
+shear f32 1 364 0 0.87922 0.54429 0.04000 0.9600
+shear f32 2 346 0 0.96937 0.84899 0.04004 0.9600
+shear f64 0 339 0 0.99113 0.95236 0.04000 0.9600
+shear f64 1 364 0 0.87922 0.54429 0.04000 0.9600
+shear f64 2 346 0 0.96937 0.84899 0.04004 0.9600
+cross f32 0 120 0 0.13800 0.02900 0.000 1.000
+cross f32 1 126 0 0.13800 0.02900 0.000 1.000
+cross f32 2 123 0 0.13800 0.02900 0.000 1.000
+cross f64 0 120 0 0.13800 0.02900 0.000 1.000
+cross f64 1 126 0 0.13800 0.02900 0.000 1.000
+cross f64 2 123 0 0.13800 0.02900 0.000 1.000
+bubble f32 0 257 0 0.77858 1.00000 0.000 0.4390
+bubble f32 1 278 0 0.43406 1.00000 0.000 0.9190
+bubble f32 2 275 0 0.48307 1.00000 3.766e-36 0.8028
+bubble f64 0 257 0 0.77858 1.00000 0.000 0.4390
+bubble f64 1 278 0 0.43406 1.00000 0.000 0.9190
+bubble f64 2 275 0 0.48307 1.00000 4.463e-53 0.8028
+swirl f32 0 569 0 0.96573 2.84945 0.02516 0.9748
+swirl f32 1 637 0 0.93399 1.70432 0.02267 0.9773
+swirl f32 2 632 0 0.93920 1.77320 0.1478 0.8522
+swirl f64 0 569 0 0.96573 2.84945 0.02516 0.9748
+swirl f64 1 637 0 0.93399 1.70432 0.02267 0.9773
+swirl f64 2 632 0 0.93920 1.77320 0.1478 0.8522
+$ node tests/drift.cjs
+shear 0.25 null 3.279e-6 1.356e-6
+shear 0.5 { step: 210, ticks: [ 6180121, 6180120 ] } 2.589e-6 1.938e-6
+shear 0.75 { step: 210, ticks: [ 6180121, 6180120 ] } 6.671e-6 4.087e-6
+shear 1 { step: 210, ticks: [ 6180121, 6180120 ] } 1.221e-4 5.428e-6
+cross 0.25 null 1.053e-6 6.073e-7
+cross 0.5 null 2.058e-6 1.523e-6
+cross 0.75 null 2.667e-6 3.047e-6
+cross 1 { step: 140, ticks: [ 3506290, 3506289 ] } 3.332e-6 4.117e-6
+bubble 0.25 null 1.361e-6 8.905e-8
+bubble 0.5 { step: 84, ticks: [ 1504982, 1504981 ] } 3.053e-6 1.520e-6
+bubble 0.75 { step: 84, ticks: [ 1504982, 1504981 ] } 7.131e-6 2.614e-6
+bubble 1 { step: 84, ticks: [ 1504982, 1504981 ] } 1.454e-5 1.577e-6
+swirl 0.25 { step: 126, ticks: [ 2256934, 2256935 ] } 2.351e-6 2.870e-6
+swirl 0.5 { step: 126, ticks: [ 2256934, 2256935 ] } 2.432e-6 4.955e-6
+swirl 0.75 { step: 126, ticks: [ 2256934, 2256935 ] } 1.803e-6 4.249e-6
+swirl 1 { step: 126, ticks: [ 2256934, 2256935 ] } 2.174e-6 4.276e-6
+$ python3 -B tests/browser.py
+Chromium 159.0.8154.58 Шаг 670 t = 0,5547
+Шаг отклонён. Совпали все 1 089 216 байт. Время сохранилось. Следующий шаг ≤ 6 600 тактов.
+
+Initial Playwright run on CPUs 0-5: CSV wait exceeded 12000 ms. Retested unchanged on all online CPUs, same 12000 ms UI timeout.
+Chromium 159.0.8154.58 Шаг 670 t = 0,5547
+Шаг отклонён. Совпали все 1 089 216 байт. Время сохранилось. Следующий шаг ≤ 6 600 тактов.
+PASS 4 presets, views, veto, restart, sensor, guide, seek, PNG, CSV, Sod, 207 pressure cells, six widths, no network.
+
+Frame SHA-256 c74d059ffe9d8b496e6ac9f56185e946e528f06b644e5b701b102283ca04165d
+Local repetition of the packaged status experiment with AID 6082dea
+original double 1 Python OK 0.82
+original double 1 Rust OK 0.673
+original double 8 Python OK 0.815
+original double 8 Rust OK 0.316
+original float 1 Python OK 0.753
+original float 1 Rust OK 0.301
+original float 8 Python OK 0.685
+original float 8 Rust OK 0.235
+early double 1 Python E72 1.706 postcondition 3 is false for a reachable input
+early double 1 Rust E72 2.312 postcondition 3 is false for a reachable input
+early double 8 Python E72 2.413 postcondition 3 is false for a reachable input
+early double 8 Rust E72 2.651 postcondition 3 is false for a reachable input
+early float 1 Python E72 0.887 postcondition 3 is false for a reachable input
+early float 1 Rust E72 0.871 postcondition 3 is false for a reachable input
+early float 8 Python E72 1.0 postcondition 3 is false for a reachable input
+early float 8 Rust E72 1.12 postcondition 3 is false for a reachable input
+
+Supplementary isolated queries at CPU 5, milliseconds. Shape comparison only.
+orig 1 11861 ('unsat', 230.58)
+orig 2 11861 ('unsat', 698.06)
+orig 3 11861 ('sat', 687.33)
+orig group 11881 1 sat 386.66
+orig group 11881 2 sat 362.26
+orig group 11881 3 sat 359.44
+orig group 11881 4 sat 353.22
+orig group 11881 5 sat 375.49
+orig group 11881 6 sat 351.96
+orig group 11881 7 sat 358.64
+orig group 11881 8 sat 375.89
+orig median and max of sat only 360.85 386.66
+collapsed 1 11585 ('unsat', 246.41)
+collapsed 2 11585 ('unsat', 636.23)
+collapsed 3 11585 ('sat', 342.67)
+collapsed group 11605 1 sat 720.19
+collapsed group 11605 2 sat 726.63
+collapsed group 11605 3 sat 694.04
+collapsed group 11605 4 sat 718.69
+collapsed group 11605 5 sat 707.2
+collapsed group 11605 6 sat 697.1
+collapsed group 11605 7 sat 721.14
+collapsed group 11605 8 sat 687.75
+collapsed median and max of sat only 712.945 726.63
+
+Exploratory solver commands at CPU 5, milliseconds. Rows: group 1-3, claim 1, claim 2, claim 3. UNKNOWN never accepted.
+0 sat_1350.4 unsat_168.5 unsat_196.7 sat_2462.0 (check-sat)
+1 sat_814.5 unsat_712.1 unsat_774.3 sat_722.0 qffpbv
+2 sat_894.4 unsat_332.6 unsat_696.8 sat_782.3 (then simplify qffpbv)
+3 sat_813.9 unsat_278.1 unsat_651.1 sat_805.7 (then simplify solve-eqs qffpbv)
+4 sat_800.4 unsat_78.3 unsat_691.1 unknown_5224.0 (then simplify fpa2bv qfbv)
+5 sat_437.2 unsat_271.5 unsat_636.6 sat_708.4 (then simplify fpa2bv simplify qfbv)
+6 sat_374.0 unsat_245.7 unsat_611.3 sat_709.7 (then simplify solve-eqs fpa2bv simplify qfbv)
+7 sat_364.5 unsat_268.7 unsat_616.3 sat_659.0 (then simplify fpa2bv simplify solve-eqs qfbv)
+8 sat_362.1 unsat_276.4 unsat_641.7 sat_702.9 (then simplify solve-eqs simplify fpa2bv simplify qfbv)
+9 sat_387.8 unsat_258.8 unsat_627.8 sat_683.4 (then simplify solve-eqs fpa2bv simplify solve-eqs qfbv)
+10 sat_2890.7 unsat_2372.1 unsat_2088.5 sat_2561.0 (then simplify fpa2bv simplify solve-eqs smt)
+11 sat_841.9 unsat_78.9 unsat_663.6 sat_725.0 (then simplify elim-term-ite simplify fpa2bv simplify solve-eqs qfbv)
+12 sat_394.1 unsat_244.6 unsat_640.0 sat_668.0 (then (using-params simplify :pull-cheap-ite true) fpa2bv simplify solve-eqs qfbv)
+13 sat_781.0 unsat_369.1 unsat_657.6 sat_703.6 (then simplify fpa2bv (using-params simplify :elim-and true) aig qfbv)
+14 sat_377.7 unsat_269.7 unsat_589.2 sat_653.1 (then simplify (using-params ctx-simplify :max-steps 1000) fpa2bv simplify qfbv)
+
+Original query versus alternative output selectors, same column order.
+current 11881 sat_406.65 unsat_283.83 unsat_679.88 sat_678.03
+current-ctx 11925 sat_701.65 unsat_54.09 unsat_341.93 sat_694.19
+current-prop 11907 sat_607.51 unsat_148.35 unsat_969.74 sat_1540.05
+current-simplify 11881 sat_299.16 unsat_185.33 unsat_514.11 sat_564.04
+explicit 11835 sat_751.45 unsat_375.54 unsat_365.48 sat_770.56
+explicit-ctx 11879 sat_408.97 unsat_63.58 unsat_692.79 sat_883.86
+explicit-prop 11861 sat_1448.99 unsat_232.97 unsat_651.15 sat_907.68
+explicit-simplify 11835 sat_742.76 unsat_412.56 unsat_343.31 sat_803.89
+explicit-short 11559 unknown_5063.96 unsat_408.86 unsat_399.33 sat_1322.9
+explicit-short-ctx 11603 sat_889.75 unsat_63.33 unsat_733.46 sat_1170.35
+explicit-short-prop 11585 sat_763.77 unsat_233.71 unsat_679.61 sat_773.82
+explicit-short-simplify 11559 unknown_5070.37 unsat_405.77 unsat_404.65 sat_1338.4
+
+Twenty unit and negative tests of UNKNOWN isolation and group diagnosis
+test_cli_retains_failure_and_refuses_to_replace_a_report (test_unknown_profile.ProfileTests.test_cli_retains_failure_and_refuses_to_replace_a_report) ... ok
+test_isolated_timeout_cannot_be_a_proof (test_unknown_profile.ProfileTests.test_isolated_timeout_cannot_be_a_proof) ... ok
+test_known_shapes (test_unknown_profile.ProfileTests.test_known_shapes) ... ok
+test_rejects_noncanonical_transcripts_before_any_replay (test_unknown_profile.ProfileTests.test_rejects_noncanonical_transcripts_before_any_replay) ... ok
+test_replay_does_not_change_unknown (test_unknown_profile.ProfileTests.test_replay_does_not_change_unknown) ... ok
+test_batch_continues_after_unknown_without_producing_an_object (test_unknown.UnknownTests.test_batch_continues_after_unknown_without_producing_an_object) ... ok
+test_exact_unproved_item_and_no_object (test_unknown.UnknownTests.test_exact_unproved_item_and_no_object) ... ok
+test_missing_reason_never_moves_the_location_or_creates_a_witness (test_unknown.UnknownTests.test_missing_reason_never_moves_the_location_or_creates_a_witness) ... ok
+test_exact_prefix_no_solver_retry (test_unknown_export.UnknownExportTests.test_exact_prefix_no_solver_retry) ... ok
+test_existing_file_and_symlink_not_overwritten (test_unknown_export.UnknownExportTests.test_existing_file_and_symlink_not_overwritten) ... ok
+test_multiple_diagnostics_choose_first_unknown_in_source_order (test_unknown_export.UnknownExportTests.test_multiple_diagnostics_choose_first_unknown_in_source_order) ... ok
+test_success_and_false_have_no_diagnostic_dump (test_unknown_export.UnknownExportTests.test_success_and_false_have_no_diagnostic_dump) ... ok
+test_complete_ordered_partition_and_last_partial_group (test_proof_groups.GroupTests.test_complete_ordered_partition_and_last_partial_group) ... ok
+test_entry_and_call_requirements_are_not_grouped (test_proof_groups.GroupTests.test_entry_and_call_requirements_are_not_grouped) ... ok
+test_first_false_or_undefined_member_and_real_input (test_proof_groups.GroupTests.test_first_false_or_undefined_member_and_real_input) ... ok
+test_inconclusive_refinement_has_its_own_exact_context (test_proof_groups.GroupTests.test_inconclusive_refinement_has_its_own_exact_context) ... ok
+test_profile_and_cache_are_scoped_by_schedule (test_proof_groups.GroupTests.test_profile_and_cache_are_scoped_by_schedule) ... ok
+test_profile_does_not_cache_partial_group_results (test_proof_groups.GroupTests.test_profile_does_not_cache_partial_group_results) ... ok
+test_queries_and_code (test_proof_groups.GroupTests.test_queries_and_code) ... ok
+test_unknown_stops_at_group_without_refinement (test_proof_groups.GroupTests.test_unknown_stops_at_group_without_refinement) ... ok
+
+----------------------------------------------------------------------
+Ran 20 tests in 3.743s
+
+OK
+
+Preserved E74 from independent CLI profile, exit code 1.
+E74: original result remains UNKNOWN. Diagnostic only, no build authorized.
+
+Static output preservation versus unwritten. Compiler wall times are single runs.
+UTC 2026-12-30T12:51:02Z, changes to 2f3c63d8741be75a65ba40b810b6766eb03c4b88, local fixture
+$ python3 -B -m verification.arithmetic.front ../Front --cross
+f64
+PASS manual witness r=1 u=1001 v=0 p=1 q=0 BadMotion dst.p 1 -> 0
+original f64 group=1 value Python OK 284.413 ms Rust OK 630.292 ms
+early f64 group=1 value Python E72 970.114 ms Rust E72 2016.783 ms
+f64 group=1 value Python 11841 bytes, 3 queries
+original f64 group=1 unwritten Python OK 354.532 ms Rust OK 633.612 ms
+early f64 group=1 unwritten Python E72 841.801 ms Rust E72 2049.704 ms
+f64 group=1 unwritten Python 8588 bytes, 3 queries
+original f64 group=8 value Python OK 255.305 ms Rust OK 264.247 ms
+early f64 group=8 value Python E72 1604.601 ms Rust E72 2447.282 ms
+f64 group=8 value Python 11653 bytes, 1 queries
+original f64 group=8 unwritten Python OK 233.670 ms Rust OK 471.033 ms
+early f64 group=8 unwritten Python E72 1887.363 ms Rust E72 2622.139 ms
+f64 group=8 unwritten Python 8400 bytes, 1 queries
+PASS f64 aarch64 same IR/assembly/object O0-O3
+PASS f64 riscv64 same IR/assembly/object O0-O3
+PASS f64 x86_64 same IR/assembly/object O0-O3
+PASS f64 wasm32 same IR/assembly/object O0-O3
+f32
+PASS manual witness r=1 u=1001 v=0 p=1 q=0 BadMotion dst.p 1 -> 0
+original f32 group=1 value Python OK 200.663 ms Rust OK 335.905 ms
+early f32 group=1 value Python E72 242.550 ms Rust E72 895.478 ms
+f32 group=1 value Python 11538 bytes, 3 queries
+original f32 group=1 unwritten Python OK 177.141 ms Rust OK 258.204 ms
+early f32 group=1 unwritten Python E72 311.367 ms Rust E72 738.627 ms
+f32 group=1 unwritten Python 8321 bytes, 3 queries
+original f32 group=8 value Python OK 120.586 ms Rust OK 309.871 ms
+early f32 group=8 value Python E72 453.070 ms Rust E72 1358.844 ms
+f32 group=8 value Python 11350 bytes, 1 queries
+original f32 group=8 unwritten Python OK 140.051 ms Rust OK 209.155 ms
+early f32 group=8 unwritten Python E72 483.966 ms Rust E72 1012.497 ms
+f32 group=8 unwritten Python 8133 bytes, 1 queries
+PASS f32 aarch64 same IR/assembly/object O0-O3
+PASS f32 riscv64 same IR/assembly/object O0-O3
+PASS f32 x86_64 same IR/assembly/object O0-O3
+PASS f32 wasm32 same IR/assembly/object O0-O3
+UTC 2026-12-30T12:51:44Z, exit 0
