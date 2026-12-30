@@ -10,6 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 from collections import Counter
 from hashlib import sha256
+import json
 import re
 
 from flow import Branch, Checked, Compute, Finish, Jump, Store
@@ -92,7 +93,10 @@ def observable(out):
 
 def query_size(program, index, *, first=None):
     """Canonical SMT-LIB including the failed-clause check, without get-value."""
-    check = solver_bridge.check_command(program)
+    return _fingerprint(program, index, solver_bridge.check_command(program), first)
+
+
+def _fingerprint(program, index, check, first=None):
     start = index if first is None else first
     data = (
         program
@@ -482,7 +486,7 @@ def compare(left, right, name, timeout=5000):
     return 'different', pair, meta
 
 
-def confirm_violation(source, module, name, error, args):
+def confirm_violation(source, module, name, error, args, *, archived=None):
     """Pin the failed condition to a concrete input, including *executed* reads.
 
     Build a test-only obligation set, with no route to code generation. For
@@ -571,7 +575,8 @@ def confirm_violation(source, module, name, error, args):
     terms.append(f'(= d{index} {word(int(example["cause"] == "false"), 32)})')
     if error.code == 'E72':
         terms.append(f'(= ret {word(int(example["result"]), proc.result)})')
-    program = ob.program() + f'(assert {both(*terms)})\n'
+    pin = f'(assert {both(*terms)})\n'
+    program = ob.program() + pin
     keys = ['coverage', 'site', 'ret', *(site.active for site in ob.reads[:limit]), *ob.argument_keys]
     keys.extend(key for c in completed for key in (c.active, c.result, *c.operands))
     failure = solver_bridge.replay_claim(program, index, keys)
@@ -599,4 +604,46 @@ def confirm_violation(source, module, name, error, args):
         result['completed_calls'] = [row for c in completed if (row := c.replay(module, model)) is not None]
     if selection is not None:
         result['expanded_call'] = selection
+    if archived is not None:
+        verify_recheck_stamp(archived, result, ob, graph, pin, index)
     return result
+
+
+class _ArchiveScan(Obligations):
+    """Recreate pre-indexing bytes for hashing only. Never used to solve a claim."""
+
+    def candidates(self, name, width, sub):
+        for i, site in enumerate(self.reads, 1):
+            if site.signal == name:
+                yield i, site
+
+
+def verify_recheck_stamp(archived, current, ob, graph, pin, index):
+    """Match the exact version 1 bytes only after a successful current replay.
+
+    The historical ctx-simplify command predates the local preprocessing cap.
+    It is used only for hashing. No report-supplied tactic or code is executed.
+    """
+
+    def same(record):
+        return json.dumps(record, sort_keys=True) == json.dumps(archived, sort_keys=True)
+
+    if same(current):
+        return
+    program = ob.program() + pin
+    if ob.has_indexed_history and not ob.call_count and not ob.proc.requires:
+        # Only the contract's selectors may change. The input labels, reads
+        # and all symbols used by the pin must have the same definitions.
+        if len(ob.reads) * len(ob.selections) > 65536:
+            raise Inconclusive('archived history projection budget exceeded')
+        scan = _ArchiveScan(ob.proc, graph)
+        if (scan.inputs, scan.reads, scan.count) != (ob.inputs, ob.reads, ob.count):
+            raise Inconclusive('archived history inputs changed')
+        program = scan.program() + pin
+    elif solver_bridge.check_command(program) != solver_bridge.BOUNDED_CONTEXT:
+        raise Inconclusive('recorded violation query did not replay')
+    old = '(check-sat)'
+    if '; aid: scalar joins\n' in program or '; aid: event order\n' in program:
+        old = '(check-sat-using (then ctx-simplify solve-eqs qfbv))'
+    if not same({**current, **_fingerprint(program, index, old)}):
+        raise Inconclusive('recorded violation query did not replay')

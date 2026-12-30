@@ -4,6 +4,8 @@
 
 Исходный проект использовал `fd4d04c`. Проверены 122 записи его `SHA256SUMS`. SHA-256 самого списка — `d04e49231d1b6315bec0a64a3d06b981fd098afa6f013f43eb869a8162f4aa72`. Все изменения условий и тел для опытов выполнялись в памяти либо в отдельной временной копии. В репозитории языка хранятся [стенд](../verification/vesper.py), результаты и задачи. Исходная поставка Vesper остаётся у владельца.
 
+В [проверке архивных отчётов](../verification/logs/2026-12-30-coverage-archive.txt) восстановлены все 400 записей с проверкой Python и Rust. Для 116 отказов по контракту потребовалась [сверка прежнего отпечатка](mutations.md#архивные-отчёты-версии-1). У `M0080` сохранились формула, вход, трасса и пункт 13. Отличие в 31 байт объясняется ограничением числа шагов упрощения. У `M0051` изменился также способ выбора значения из истории. Оба исходных отчёта остались неизменными.
+
 ## Приоритет одновременных отказов
 
 Для [200 пар сохранённых правок](../verification/logs/2026-12-29-vesper-replay.txt) статические проверки отклонили одни и те же 84 варианта при обоих контрактах. При двух условиях все остальные 116 изменений допущены и имеют воспроизводимое различие. Из них 42 изменили код возврата, в 10 вместо отказа получен `Ready`. При 22 условиях все 116 отклонены по контракту. Эти числа относятся к заданному семейству правок и одному представителю входов для каждой из них.
@@ -123,6 +125,7 @@ cargo build --offline --locked --example check_corpus --bin aidc-rs
 cargo build --offline --locked --release --example check_corpus --bin aidc-rs
 python3 -B verification/vesper.py ../Vesper --rust --reports
 python3 -B verification/vesper_mutations.py ../Vesper --rust
+python3 -B verification/vesper_mutations.py ../Vesper --rust --archive
 python3 -B aidc.py replay ../Vesper/reports/weak.json --case M0080 --rust
 python3 -B aidc.py replay ../Vesper/reports/dispatch.json --case M0080 --rust
 ```

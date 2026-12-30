@@ -13,6 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from objectinfo import require
+from semantic_verify import replay
 from verification.frame_gate import command
 from verification.proof_cases import reader
 from verification.vector.kernels import VESPER
@@ -174,12 +175,45 @@ def verify(folder, source, proc, operator, inspect, expected, full, rust):
     return data['frontends']['python'].get('ir_sha256')
 
 
+def archive(read, rust):
+    """Recheck the original version 1 records including every violation stamp."""
+    for stem, expected in (('weak', 'different'), ('dispatch', 'contract_rejected')):
+        report = json.loads(read(f'reports/{stem}.json'))
+        rows = report['mutations']
+        require(len(rows) == 200 and report['status'] == 'complete', 'incomplete archived report')
+        counts = Counter()
+        historical = 0
+        for item in rows:
+            try:
+                check = replay(report, item['id'], rust)
+            except Exception as error:
+                raise ValueError(f'{stem} {item["id"]} did not replay') from error
+            require(
+                check['verified'] and check['classification'] == item['classification'], 'changed result'
+            )
+            require(
+                check['checked_frontends'] == (['python', 'rust'] if rust else ['python']),
+                'missing frontend',
+            )
+            counts[check['classification']] += 1
+            historical += len(check.get('current_rechecks', {}))
+        require(counts == {'static_rejected': 84, expected: 116}, 'unexpected classification counts')
+        print(
+            f'PASS {stem} 200 archived replays {dict(counts)}, {historical} previous command fingerprints',
+            flush=True,
+        )
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('project', type=Path)
     parser.add_argument('--rust', action='store_true')
+    parser.add_argument('--archive', action='store_true', help='only replay all 400 historical mutations')
     args = parser.parse_args()
     read = reader(args.project, VESPER)
+    if args.archive:
+        archive(read, args.rust)
+        return
     queue = read('aid/queue.aid')
     terrain = read('aid/terrain.aid')
     strip = terrain[terrain.index('fn rgba') : terrain.index('proc map_cell')]

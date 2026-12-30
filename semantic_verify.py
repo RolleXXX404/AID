@@ -129,7 +129,7 @@ def rejected_fixture(body, changed, error):
     return None
 
 
-def rejection(body, changed, name, error, compilers, right):
+def rejection(body, changed, name, error, compilers, right, *, recorded=None):
     left = body.module
     code = error.code
     if code in ('E74', 'E90'):
@@ -137,6 +137,7 @@ def rejection(body, changed, name, error, compilers, right):
     if code not in ('E72', 'E76'):
         return dict(classification='static_rejected')
     evidence = {}
+    current = {}
     for lang, info in compilers.items():
         ex = AidError(error.token, error.code, error.message, error.notes)
         ex.counterexample = info['counterexample']
@@ -152,9 +153,16 @@ def rejection(body, changed, name, error, compilers, right):
                 arguments=c['arguments'],
                 acquire_order=c.get('acquire_order', []),
             )
-        pair['recheck'] = confirm_violation(changed, left, name, ex, args)
+        prior = recorded[lang]['recheck'] if recorded is not None else None
+        stamp = confirm_violation(changed, left, name, ex, args, archived=prior)
+        if prior is not None and prior != stamp:
+            current[lang] = stamp
+        pair['recheck'] = prior if prior is not None else stamp
         evidence[lang] = pair
-    return dict(classification='contract_rejected', counterexamples=evidence)
+    result = dict(classification='contract_rejected', counterexamples=evidence)
+    if current:
+        result['current_rechecks'] = current
+    return result
 
 
 def describe_job(body, job, changed):
@@ -372,7 +380,9 @@ def replay(report, case, rust=False):
                 if entry['counterexample']['condition'] != error.counterexample['condition']:
                     raise ValueError('failed condition changed')
         right = rejected_fixture(body, changed, error)
-        evidence = rejection(body, changed, name, error, item['frontends'], right)
+        evidence = rejection(
+            body, changed, name, error, item['frontends'], right, recorded=item.get('counterexamples')
+        )
         if evidence['classification'] != item['classification'] or evidence.get(
             'counterexamples'
         ) != item.get('counterexamples'):
