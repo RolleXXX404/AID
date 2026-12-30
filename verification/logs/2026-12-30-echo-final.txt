@@ -1,0 +1,81 @@
+Local Echo b7e20b45de0cac7e6a42d4e514fa68cb18d0ccd9, UTC 2026-12-30T11:20:57Z
+$ cargo build --offline --locked --release --bin aidc-rs
+   Compiling aidc v0.1.0 (<checkout>/)
+    Finished `release` profile [optimized] target(s) in 30.59s
+$ PYTHONPATH=tests python3 -B -m unittest -v test_echo
+test_address_limits (test_echo.GateTests.test_address_limits) ... ok
+test_histories_and_precedence (test_echo.GateTests.test_histories_and_precedence) ... ok
+test_reject_mutations (test_echo.GateTests.test_reject_mutations) ... ok
+test_absorption_and_pulse (test_echo.WaveTests.test_absorption_and_pulse) ... ok
+test_clipping_is_not_invertible (test_echo.WaveTests.test_clipping_is_not_invertible) ... ok
+test_first_peak_and_ties (test_echo.WaveTests.test_first_peak_and_ties) ... ok
+test_ring_spacing (test_echo.WaveTests.test_ring_spacing) ... ok
+test_signed_stencil (test_echo.WaveTests.test_signed_stencil) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 10.474s
+
+OK
+$ python3 -B aidc.py outcomes examples/echo/gate.aid --proc arm --rust --summary -o arm.json
+arm complete
+0 (Arm.Ok) reachable generation min=2 max=5 available min=1 max=1
+1 (Arm.BadAddress) reachable generation min=0 max=0 available min=0 max=0
+2 (Arm.Busy) reachable generation min=4 max=4 available min=0 max=0
+3 (Arm.Stale) reachable generation min=1 max=4 available min=0 max=0
+4 (Arm.Changed) reachable generation min=2 max=5 available min=1 max=1
+5 (Arm.Short) reachable generation min=2 max=5 available min=1 max=1
+other unreachable
+$ python3 -B examples/echo/build.py --rust
+<checkout>/.html (986 bytes of Wasm)
+$ python3 -B -m verification.echo.checks --rust
+scene source.x source.y mics peak.x peak.y amplitude
+open 74 82 832 74 82 4167608
+open 74 82 208 74 82 958219
+open 74 82 52 74 82 180253
+open 74 82 13 74 82 42453
+open 153 32 832 153 32 4162138
+open 153 32 208 153 32 958305
+open 153 32 52 153 32 181426
+open 153 32 13 153 32 39948
+open 44 136 832 44 136 4149847
+open 44 136 208 44 136 958097
+open 44 136 52 44 136 180725
+open 44 136 13 43 136 46275
+open 210 120 832 210 120 4153789
+open 210 120 208 210 120 958162
+open 210 120 52 210 120 180711
+open 210 120 13 210 120 43291
+slits 74 82 832 74 82 4168317
+slits 74 82 208 74 82 958204
+slits 74 82 52 74 82 174664
+slits 74 82 13 74 83 39290
+slits 153 32 832 153 32 4161705
+slits 153 32 208 153 32 957817
+slits 153 32 52 153 32 169412
+slits 153 32 13 154 34 34896
+slits 44 136 832 44 136 4150046
+slits 44 136 208 44 136 958534
+slits 44 136 52 44 136 178010
+slits 44 136 13 43 136 44554
+slits 210 120 832 210 120 4153973
+slits 210 120 208 210 120 958808
+slits 210 120 52 210 120 177622
+slits 210 120 13 211 121 40708
+posts 74 82 832 74 82 4090853
+posts 74 82 208 74 82 946640
+posts 74 82 52 74 82 171378
+posts 74 82 13 74 82 39126
+posts 153 32 832 153 32 4125386
+posts 153 32 208 153 32 945153
+posts 153 32 52 153 32 171518
+posts 153 32 13 153 32 39665
+posts 44 136 832 44 136 4114424
+posts 44 136 208 44 136 949018
+posts 44 136 52 44 136 177817
+posts 44 136 13 43 136 45665
+posts 210 120 832 210 120 4101766
+posts 210 120 208 210 120 950451
+posts 210 120 52 210 120 174833
+posts 210 120 13 210 120 44501
+PASS: 36 of 36 exact, 6 of 12 sparse exact, silence, identical fields and peaks
+UTC 2026-12-30T11:23:50Z, exit 0
