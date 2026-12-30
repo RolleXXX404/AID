@@ -29,6 +29,58 @@ class LoanRef:
     mutable: bool = False
 
 
+class SumLimits:
+    """Upper bounds on sums of immutable SSA words. Rows are copy-on-write.
+
+    A checked comparison establishes x+y <= M. A new copy of x inherits
+    the row, while an iteration i<x inherits i+y <= M-1. No relation is
+    transferred from an old memory cell to a later load of that cell.
+    """
+    __slots__ = ('rows',)
+
+    def __init__(self):
+        self.rows: dict[Ref, dict[Ref, int]] = {}
+
+    def fork(self):
+        other = SumLimits()
+        other.rows = self.rows.copy()
+        return other
+
+    def learn(self, x, y, upper):
+        if upper < 0:
+            return
+        for a, b in ((x, y), (y, x)):
+            row = self.rows.get(a, {})
+            if upper < row.get(b, upper + 1):
+                self.rows[a] = row | {b: upper}
+
+    def copy(self, new, old, *, below=False):
+        # The target is a fresh SSA definition. Nonpositive limits have
+        # no valid index; do not manufacture a wrapped upper bound.
+        if self.rows and (row := self.rows.get(old)):
+            self.rows[new] = {k: v - 1 for k, v in row.items() if v > 0} if below else row
+
+    def add(self, x, y, low, high):
+        if not self.rows:
+            return low, high
+        for a, b in ((x, y), (y, x)):
+            if (row := self.rows.get(a)) and low <= row.get(b, high) < high:
+                high = row[b]
+        return low, high
+
+    @classmethod
+    def join(cls, inputs):
+        result = cls()
+        if not inputs or not all(f.rows for f in inputs):
+            return result
+        for x in set.intersection(*(set(f.rows) for f in inputs)):
+            rows = [f.rows[x] for f in inputs]
+            row = {y: max(r[y] for r in rows) for y in set.intersection(*(set(r) for r in rows))}
+            if row:
+                result.rows[x] = row
+        return result
+
+
 @dataclass(frozen=True, slots=True)
 class Compute:
     token: Token

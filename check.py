@@ -9,7 +9,7 @@ import floatmath as fm
 from syntax import F32, F64, INTEGER_TARGETS, has_fp_type
 import casts
 from ownership import Rights
-from flow import Store, Change, LoanRef, Slice, Walk, Repeat, Step
+from flow import Store, Change, LoanRef, Slice, Walk, Repeat, Step, SumLimits
 
 from flow import Block, Branch, Checked, Compute, Finish, Graph, Jump, Phi, ScalarPhi, Ref, Stage
 from aidopt import fuse_guards as optimize_prefix
@@ -135,6 +135,7 @@ class State:
     comparison: tuple[Node, Value, Value] | None = None
     divisions: frozenset[tuple[Ref, Ref]] = frozenset()
     ordered: frozenset[tuple[Ref, Ref, bool]] = frozenset()
+    sums: SumLimits = field(default_factory=SumLimits)
 
     def fork(self):
         return State(
@@ -149,6 +150,7 @@ class State:
             self.comparison,
             self.divisions,
             self.ordered,
+            self.sums.fork(),
         )
 
     def remember_order(self, left, right, op):
@@ -167,6 +169,25 @@ class State:
             self.ordered |= {(a, b, False), (b, a, False)}
         elif op != '!=':
             self.ordered |= {(a, b, False), (a, b, op in ('<', '>'))}
+
+    def remember_extent(self, left, right, op):
+        # Subtraction has already been checked on this exact edge. Accept
+        # only a plain literal capacity and two immutable unsigned names.
+        if op in ('>', '>=') or (op == '==' and left.op == '-'):
+            left, right = right, left
+            op = {'>': '<', '>=': '<=', '==': '=='}[op]
+        if op not in ('<', '<=', '==') or left.op != 'name' or right.op != '-':
+            return
+        capacity, base = right.args
+        limit = literal(capacity)
+        if limit is None or base.op != 'name':
+            return
+        x, y = left.t.s, base.t.s
+        if x in self.mutable or y in self.mutable:
+            return
+        a, b = self.names[x].ref, self.names[y].ref
+        if a.domain is None and b.domain is None and a.width == b.width and a.width in (32, 64):
+            self.sums.learn(a, b, limit - int(op == '<'))
 
     def place(self, node):
         if node.op == 'name':
@@ -458,6 +479,7 @@ def narrow(env, cond, truth):
         pair, env.comparison = env.comparison, None
         if pair is not None and pair[0] is cond:
             narrow_pair(env, cond, op, *pair[1:])
+            env.remember_extent(a, b, op)
         return
     table, key = env.place(a)
     if key not in table:
@@ -962,7 +984,7 @@ class Checker:
         w, full = a.w, (1 << a.w) - 1
         lo, hi = 0, full
         if op == '+':
-            lo, hi = a.lo + b.lo, a.hi + b.hi
+            lo, hi = env.sums.add(a.ref, b.ref, a.lo + b.lo, a.hi + b.hi)
         elif op == '-':
             lo, hi = a.lo - b.hi, a.hi - b.lo
         elif op == '*':
@@ -1193,6 +1215,7 @@ class Checker:
             live = list(paths.values())
         result.divisions = frozenset.intersection(*(p.divisions for p in live))
         result.ordered = frozenset.intersection(*(p.ordered for p in live))
+        result.sums = SumLimits.join([p.sums for p in live])
         common = set.intersection(*(set(p.cells) for p in live))
         result.cells = {
             k: Value.joined([p.cells[k] for p in live], live[0].cells[k].ref, None) for k in common
@@ -1384,6 +1407,7 @@ class Checker:
             exit_state.names[index.s] = Value(counter,stop.lo,stop.hi)
             inner.names[index.s] = Value(counter,0,max(0,stop.hi-1))
             inner.dead |= stop.hi == 0
+            inner.sums.copy(counter, stop.ref, below=True)
             self.refine_invariant(inner,clauses)
             self.refine_invariant(exit_state,clauses)
         after = self.block(inner, statements, st.t, fallthrough=True)
@@ -1467,6 +1491,7 @@ class Checker:
                 if value.w==1 or value.ref.domain or value.hi>stop:
                     env.fail(st.t,'E83',f'loop needs an integer upper bound <= {stop}, got {value.interval}',value)
                 ref=self.operation(st.t,'limit',value.w,[value.ref,Ref(min(stop,(1<<value.w)-1),value.w)])
+                env.sums.copy(ref, value.ref)
                 env.names[name.s]=replace(value,ref=ref)
             elif op=='assign':
                 name,rhs=args
@@ -1485,6 +1510,8 @@ class Checker:
                         name.fail('E82','mutable bindings need a word type')
                     env.mutable.add(name.s)
                 ref = self.operation(name, 'bind', val.w, [val.ref], domain=val.ref.domain)
+                if op == 'let' and rhs.op == 'name':
+                    env.sums.copy(ref, val.ref)
                 if fm.real(val.ref.domain):
                     note = DefaultChoice if (
                         op == 'let' and annotation is None and val.ref.domain == F64 and decimal_arms(rhs)

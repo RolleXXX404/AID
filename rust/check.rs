@@ -1,6 +1,7 @@
 //! Typecheck expressions once and keep the inferred widths for subsequent passes.
 //! Slots use a per-path bit set. No source operation can turn one into a scalar.
 use std::collections::{BTreeMap, BTreeSet};
+use std::rc::Rc;
 
 use crate::ast::*;
 use crate::lexer::Token;
@@ -125,6 +126,9 @@ enum Relation {
 
 #[derive(Clone, Default)]
 struct State<'s> {
+    // At key x, row[y] is an upper bound on the unsigned sum x+y.
+    // Rows of immutable copies are shared until new evidence is added.
+    sums: BTreeMap<&'s str, Rc<BTreeMap<&'s str, u64>>>,
     pairs: BTreeSet<(&'s str, &'s str, Relation)>,
     compared: Option<Compared>,
     dead: bool,
@@ -139,6 +143,56 @@ struct State<'s> {
 }
 
 impl<'s> State<'s> {
+    fn extent(&mut self, nodes: &[Expression<'s>], a: Id, b: Id, op: &str, truth: bool) {
+        let (size, diff, strict) = match (op, truth) {
+            ("<", true) | (">=", false) => (a, b, true),
+            ("<=", true) | (">", false) => (a, b, false),
+            (">", true) | ("<=", false) => (b, a, true),
+            (">=", true) | ("<", false) => (b, a, false),
+            ("==", true) | ("!=", false) if matches!(nodes[a].kind, Expr::Name) => (a, b, false),
+            ("==", true) | ("!=", false) => (b, a, false),
+            _ => return,
+        };
+        let Expr::Binary(capacity, base) = nodes[diff].kind else {
+            return;
+        };
+        if nodes[diff].at.text != "-"
+            || !matches!(nodes[size].kind, Expr::Name)
+            || !matches!(nodes[base].kind, Expr::Name)
+        {
+            return;
+        }
+        let (x, y) = (nodes[size].at.text, nodes[base].at.text);
+        for key in [x, y] {
+            if self.mutable.contains(key)
+                || !self
+                    .scalars
+                    .get(key)
+                    .is_some_and(|s| s.domain.is_none() && s.w != 1)
+            {
+                return;
+            }
+        }
+        let Some(maximum) =
+            literal(&nodes[capacity]).and_then(|n| n.checked_sub(u64::from(strict)))
+        else {
+            return;
+        };
+        for (lhs, rhs) in [(x, y), (y, x)] {
+            let row = Rc::make_mut(self.sums.entry(lhs).or_default());
+            row.entry(rhs)
+                .and_modify(|old| *old = (*old).min(maximum))
+                .or_insert(maximum);
+        }
+    }
+
+    fn sum_bound(&self, x: &str, y: &str) -> Option<u64> {
+        [(x, y), (y, x)]
+            .into_iter()
+            .filter_map(|(lhs, rhs)| self.sums.get(lhs)?.get(rhs).copied())
+            .min()
+    }
+
     fn order(&mut self, a: &Expression<'s>, b: &Expression<'s>, operation: &str, truth: bool) {
         let x = a.at.text;
         let y = b.at.text;
@@ -238,6 +292,32 @@ impl<'s> State<'s> {
             self.pairs = first;
         } else {
             self.pairs.clear();
+        }
+        // A scope can recycle a local name after the join. Keep both
+        // operands in the enclosing scope and take the weakest common cap.
+        if incoming.iter().any(|arm| !arm.sums.is_empty()) {
+            let mut limits = active.clone().next().expect("nonempty join").sums.clone();
+            limits.retain(|name, row| {
+                if !self.scalars.contains_key(name) {
+                    return false;
+                }
+                Rc::make_mut(row).retain(|key, n| {
+                    if !self.scalars.contains_key(key) {
+                        return false;
+                    }
+                    for other in active.clone().skip(1) {
+                        let Some(limit) = other.sums.get(name).and_then(|r| r.get(key)) else {
+                            return false;
+                        };
+                        *n = (*n).max(*limit);
+                    }
+                    true
+                });
+                !row.is_empty()
+            });
+            self.sums = limits;
+        } else {
+            self.sums.clear();
         }
         let mut cells = active.clone().next().expect("nonempty join").cells.clone();
         for arm in active.clone().skip(1) {
@@ -544,6 +624,7 @@ fn refine<'s>(nodes: &[Expression<'s>], state: &mut State<'s>, cond: Id, truth: 
                 && pair.id == cond
             {
                 refine_pair(nodes, state, [a, b], op, truth, pair);
+                state.extent(nodes, a, b, op, truth);
             }
             return;
         }
@@ -1548,7 +1629,18 @@ impl<'s> Checker<'_, 's> {
         let named = matches!(self.nodes[*left].kind, Expr::Name)
             && matches!(self.nodes[*right].kind, Expr::Name);
         let (x, y) = (self.nodes[*left].at.text, self.nodes[*right].at.text);
-        let mut value = if at.text == "-"
+        let mut value = if at.text == "+"
+            && named
+            && a.domain.is_none()
+            && let Some(bound) = state.sum_bound(x, y)
+            && let Some(lo) = a.lo.checked_add(b.lo).filter(|&v| v <= bound)
+        {
+            Range {
+                lo,
+                hi: a.hi.saturating_add(b.hi).min(bound),
+                ..Range::full(a.w)
+            }
+        } else if at.text == "-"
             && named
             && (x == y || state.pairs.contains(&(x, y, Relation::AtLeast)))
         {
@@ -1822,6 +1914,12 @@ impl<'s> Checker<'_, 's> {
                     annotation.and_then(|ty| ty.domain),
                     0,
                 )?;
+                if !*mutable
+                    && matches!(self.nodes[*value].kind, Expr::Name)
+                    && let Some(row) = state.sums.get(self.nodes[*value].at.text)
+                {
+                    state.sums.insert(name.text, Rc::clone(row));
+                }
                 if *mutable {
                     if range.w == 1 {
                         return Err(name.error("E82", "mutable bindings need a word type"));
@@ -2321,6 +2419,15 @@ impl<'s> Checker<'_, 's> {
                 },
             );
             inner.dead |= stop.hi == 0;
+            if let Some(bound) = spec.bound
+                && let Some(row) = state.sums.get(bound.text)
+            {
+                let below = row
+                    .iter()
+                    .filter_map(|(&k, &end)| end.checked_sub(1).map(|v| (k, v)))
+                    .collect();
+                inner.sums.insert(index.text, Rc::new(below));
+            }
             self.refine_invariant(&mut inner, &spec.clauses);
             self.refine_invariant(&mut out, &spec.clauses);
             Some(out)

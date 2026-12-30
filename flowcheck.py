@@ -15,7 +15,7 @@ from syntax import has_fp_type
 
 from flow import Branch, Change, Checked, Compute, Finish, Graph, Jump, LoanRef, Phi, ScalarPhi, Ref, Slice, Stage, Store
 from flowshape import InvalidGraph, Representation, require
-from flow import Walk, Repeat, Step
+from flow import Walk, Repeat, Step, SumLimits
 from syntax import MAX_STEPS, MAX_WALK
 from ownership import Rights
 from syntax import MAX_CALL_DEPTH, MAX_CALLS, AidError, Domain, Procedure, Token
@@ -196,6 +196,7 @@ class Frame:
     divisions: frozenset[tuple[Ref, Ref]] = frozenset()
     ordered: frozenset[tuple[Ref, Ref, bool]] = frozenset()
     fitted: frozenset[tuple[Ref, str]] = frozenset()
+    sums: SumLimits = field(default_factory=SumLimits)
 
     def fork(self):
         return Frame(
@@ -211,6 +212,7 @@ class Frame:
             self.divisions,
             self.ordered,
             self.fitted,
+            self.sums.fork(),
         )
 
     def difference(self, left, right):
@@ -247,6 +249,8 @@ class Frame:
             self.fitted = frozenset(
                 (r, k) for r, k in self.fitted if type(r.key) is int or r in self.scalars
             )
+        if self.sums.rows:
+            self.sums.rows = {k: v for k, v in self.sums.rows.items() if k in self.scalars}
 
     def invalidate(self, resource, alias=None, member=None):
         self.cells = {
@@ -413,6 +417,18 @@ def refine(frame, comparison, truth, producers=None):
             var, bound = bound, var
             a, b, c, d = c, d, a, b
             op = '<' if op == '>' else '<='
+        if producers and op in ('<', '<=', '==') and var.domain is None:
+            # Recover the *actual* subtraction in the verified CFG. A
+            # modular difference, another origin or another comparison
+            # cannot establish this bound.
+            pairs = ((var, bound), (bound, var)) if op == '==' else ((var, bound),)
+            for length, remaining in pairs:
+                sub = producers.get(remaining)
+                if sub is not None and sub.op == '-':
+                    capacity, base = sub.args
+                    if (type(capacity.key) is int and type(base.key) is str
+                            and capacity.domain is None and base.domain is None):
+                        frame.sums.learn(length, base, capacity.key - int(op == '<'))
         if op in ('<', '<='):
             strict = int(op == '<')
             frame.ordered |= {(bound, var, False), (bound, var, bool(strict))}
@@ -767,6 +783,7 @@ class Verifier:
         merged.divisions = frozenset.intersection(*(f.divisions for f in possible))
         merged.ordered = frozenset.intersection(*(f.ordered for f in possible))
         merged.fitted = frozenset.intersection(*(f.fitted for f in possible))
+        merged.sums = SumLimits.join([f.sums for f in possible])
         for key in set.intersection(*(set(f.cells) for f in possible)):
             cells = [f.cells[key] for f in possible]
             head = cells[0]
@@ -1065,7 +1082,7 @@ class Verifier:
         require(w == args[0].width, 'binary result width mismatch')
         (a, b), (c, d) = bounds
         if op == '+':
-            return a + c, b + d
+            return frame.sums.add(*args, a + c, b + d)
         if op == '-':
             return frame.difference(*args)
         if op == '*':
@@ -1160,7 +1177,9 @@ class Verifier:
                 path = frame.fork()
                 refine(path, producer, truth, self.producers)
                 if inductive:
-                    if not truth:
+                    if truth:
+                        path.sums.copy(header.result, header.count, below=True)
+                    else:
                         path.scalars[header.result] = frame.bounds(header.count)
                     refs = dict(header.captures)
                     refs.update((name,ref) for name,_,ref in header.carried)
@@ -1265,6 +1284,8 @@ class Verifier:
                     self.open_walk(frame, inst, incoming, block)
                 elif isinstance(inst, Compute):
                     self.define(frame, inst.result, self.operation(frame, inst))
+                    if inst.op in ('bind', 'limit'):
+                        frame.sums.copy(inst.result, inst.args[0])
                     if inst.op in ('bind', 'raw', 'wrap', 'code', 'limit'):
                         operand = inst.args[0]
                         if operand not in frame.scalars and operand.domain and type(operand.key) is str:
