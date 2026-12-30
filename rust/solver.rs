@@ -129,6 +129,22 @@ fn long_product(program: &str) -> bool {
     false
 }
 
+fn multiplies_difference(program: &str) -> bool {
+    if !program.contains("(bvsub (_ bv") || !program.contains("(bvmul ") {
+        return false;
+    }
+    let mut operands = std::collections::BTreeSet::new();
+    for (name, body) in definitions(program) {
+        if body.contains("(bvmul ") && symbols(body).any(|s| operands.contains(s)) {
+            return true;
+        }
+        if body.contains("(bvsub (_ bv") {
+            operands.insert(name);
+        }
+    }
+    false
+}
+
 // Each line defines one term over earlier names. Count visits to ite and
 // Boolean or separately. Reconverging branches can double the number of
 // visits to a shared path condition without duplicating any scalar ite.
@@ -192,8 +208,12 @@ pub(crate) fn check_command(program: &str) -> &'static str {
         "(check-sat-using (then ctx-simplify solve-eqs qfbv))"
     } else if program.contains("; aid: symbolic product\n") {
         PRODUCT_CHECK
+    } else if program.contains("(bvudiv ") && program.contains("(bvmul ") {
+        "(check-sat-using (then simplify (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))"
     } else if long_product(program) {
         CHAIN_CHECK
+    } else if multiplies_difference(program) {
+        "(check-sat-using (then simplify solve-eqs simplify qfbv))"
     } else {
         "(check-sat)"
     }

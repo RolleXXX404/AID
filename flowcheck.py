@@ -80,7 +80,7 @@ def signed_operation(inst, bounds, frame):
     if op == '+':
         return a + c, b + d
     if op == '-':
-        return a - d, b - c
+        return frame.difference(*args)
     if op == '*':
         products = [x * y for x in (a, b) for y in (c, d)]
         return min(products), max(products)
@@ -174,6 +174,7 @@ class Frame:
     cells: dict[tuple[str, str, int], Cell] = field(default_factory=dict)
     excluded: dict[Ref, int] = field(default_factory=dict)
     divisions: frozenset[tuple[Ref, Ref]] = frozenset()
+    ordered: frozenset[tuple[Ref, Ref, bool]] = frozenset()
 
     def fork(self):
         return Frame(
@@ -187,7 +188,18 @@ class Frame:
             self.cells.copy(),
             self.excluded.copy(),
             self.divisions,
+            self.ordered,
         )
+
+    def difference(self, left, right):
+        a, b = self.bounds(left)
+        c, d = self.bounds(right)
+        if left == right or ((left, right, False) in self.ordered and (right, left, False) in self.ordered):
+            return 0, 0
+        minimum = a - d
+        if (left, right, False) in self.ordered:
+            minimum = max(minimum, int((left, right, True) in self.ordered))
+        return minimum, b - c
 
     def retire(self, last_use: dict[str, int], position: int):
         """Forget only scalar facts with no possible downstream consumer."""
@@ -207,6 +219,8 @@ class Frame:
             self.excluded = {ref: v for ref, v in self.excluded.items() if ref in self.scalars}
         if self.divisions:
             self.divisions = frozenset(pair for pair in self.divisions if all(v in self.scalars for v in pair))
+        if self.ordered:
+            self.ordered = frozenset(p for p in self.ordered if p[0] in self.scalars and p[1] in self.scalars)
 
     def invalidate(self, resource, alias=None):
         self.cells = {
@@ -366,8 +380,10 @@ def refine(frame, comparison, truth, producers=None):
             op = '<' if op == '>' else '<='
         if op in ('<', '<='):
             strict = int(op == '<')
+            frame.ordered |= {(bound, var, False), (bound, var, bool(strict))}
             vl, vr, bl, br = a, min(b, d - strict), max(c, a + strict), d
         elif op == '==':
+            frame.ordered |= {(var, bound, False), (bound, var, False)}
             vl = bl = max(a, c)
             vr = br = min(b, d)
         else:
@@ -455,7 +471,7 @@ def refine_inputs(entry, inputs, requires):
                 elif arg.op == 'const':
                     (c,) = arg.args
                     pair.append(Ref(c.value, c.width, c.domain))
-            if len(pair) == 2 and any(type(x.key) is int for x in pair):
+            if len(pair) == 2 and (pair[0].width == pair[1].width or any(type(x.key) is int for x in pair)):
                 refine(entry, Compute(clause.t, clause.op, condition, tuple(pair)), True)
 
 
@@ -611,6 +627,7 @@ class Verifier:
             merged.scalars[ref] = merged.inherit(ref, [(f, ref) for f in frames])
         possible = [f for f in frames if not f.dead] or frames
         merged.divisions = frozenset.intersection(*(f.divisions for f in possible))
+        merged.ordered = frozenset.intersection(*(f.ordered for f in possible))
         for key in set.intersection(*(set(f.cells) for f in possible)):
             cells = [f.cells[key] for f in possible]
             head = cells[0]
@@ -799,7 +816,7 @@ class Verifier:
         if op == '+':
             return a + c, b + d
         if op == '-':
-            return a - d, b - c
+            return frame.difference(*args)
         if op == '*':
             return a * c, b * d
         if op in ('/', '%'):
@@ -855,6 +872,14 @@ class Verifier:
                         'invalid checked arithmetic')
             self.edge(end.failure, frame.fork())
             bounds = full(w, end.result.domain)
+            if end.op in ('add', 'sub', 'mul'):
+                x, y = frame.bounds(end.left), frame.bounds(end.right)
+                candidates = [i+j if end.op == 'add' else i-j if end.op == 'sub' else i*j for i in x for j in y]
+                first, last = max(min(candidates), bounds[0]), min(max(candidates), bounds[1])
+                if first <= last:
+                    bounds = first, last
+                if end.op == 'sub' and end.left.domain is None:
+                    frame.ordered |= {(end.left, end.right, False)}
             if end.op in ('div', 'rem') and sm.signed(end.result.domain):
                 holes = frame.excluded.get(end.right, 0)
                 bounds = signed_division(end.op == 'div', frame.bounds(end.left), frame.bounds(end.right),

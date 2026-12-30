@@ -106,6 +106,7 @@ class State:
     cells: dict[tuple[str, int], Value] = field(default_factory=dict)
     comparison: tuple[Node, Value, Value] | None = None
     divisions: frozenset[tuple[Ref, Ref]] = frozenset()
+    ordered: frozenset[tuple[Ref, Ref, bool]] = frozenset()
 
     def fork(self):
         return State(
@@ -119,7 +120,25 @@ class State:
             self.cells.copy(),
             self.comparison,
             self.divisions,
+            self.ordered,
         )
+
+    def remember_order(self, left, right, op):
+        if (left.op != 'name' or right.op != 'name'
+                or left.t.s in self.mutable or right.t.s in self.mutable):
+            return
+        x, y = self.names.get(left.t.s), self.names.get(right.t.s)
+        if not x or not y or x.w != y.w or x.ref.domain != y.ref.domain:
+            return
+        if x.ref.domain and not sm.signed(x.ref.domain):
+            return
+        a, b = x.ref, y.ref
+        if op in ('<', '<='):
+            a, b = b, a
+        if op == '==':
+            self.ordered |= {(a, b, False), (b, a, False)}
+        elif op != '!=':
+            self.ordered |= {(a, b, False), (a, b, op in ('<', '>'))}
 
     def place(self, node):
         if node.op == 'name':
@@ -362,6 +381,7 @@ def narrow(env, cond, truth):
     k = literal(b)
     op = op if truth else {'==': '!=', '!=': '==', '<': '>=', '>': '<=', '<=': '>', '>=': '<'}[op]
     if k is None:
+        env.remember_order(a, b, op)
         pair, env.comparison = env.comparison, None
         if pair is not None and pair[0] is cond:
             narrow_pair(env, cond, op, *pair[1:])
@@ -734,6 +754,16 @@ class Checker:
             if (a.ref.domain is None or sm.signed(a.ref.domain)) and all(x.op not in ('lit', 'const') for x in args):
                 env.comparison = (n, a, b)
             return top(self.operation(t, op, 1, [a.ref, b.ref]))
+        if op == '-' and (a.ref == b.ref or (a.ref, b.ref, False) in env.ordered):
+            lo, hi = max(0, a.lo - b.hi), a.hi - b.lo
+            if a.ref == b.ref or (b.ref, a.ref, False) in env.ordered:
+                lo = hi = 0
+            elif (a.ref, b.ref, True) in env.ordered:
+                lo = max(1, lo)
+            maximum = a.ref.domain.high if a.ref.domain else (1 << a.w) - 1
+            if not lo <= hi <= maximum:
+                env.fail(t, 'E16', 'ordered difference may exceed the result type', a, b)
+            return Value(self.operation(t, op, a.w, [a.ref, b.ref], domain=a.ref.domain), lo, hi)
         if sm.signed(a.ref.domain):
             if op in ('/', '%') and (a.ref, b.ref) in env.divisions:
                 lo, hi = sm.division_range(op, (a.lo, a.hi), (b.lo, b.hi), a.w, b.excluded)
@@ -799,6 +829,20 @@ class Checker:
         self.block(failed, failure, st.t)
         self.current = ok
         env.names[name.s] = top(result)
+        if op in ('add', 'sub', 'mul'):
+            if op == 'add':
+                lo, hi = x.lo + y.lo, x.hi + y.hi
+            elif op == 'sub':
+                lo, hi = x.lo - y.hi, x.hi - y.lo
+                if domain is None:
+                    env.remember_order(left, right, '>=')
+            else:
+                corners = x.lo * y.lo, x.lo * y.hi, x.hi * y.lo, x.hi * y.hi
+                lo, hi = min(corners), max(corners)
+            limit = env.names[name.s]
+            lo, hi = max(lo, limit.lo), min(hi, limit.hi)
+            if lo <= hi:
+                env.names[name.s] = Value(result, lo, hi)
         if op in ('div', 'rem'):
             symbol = '/' if op == 'div' else '%'
             bounds = (sm.division_range(symbol, (x.lo, x.hi), (y.lo, y.hi), x.w, y.excluded)
@@ -932,6 +976,7 @@ class Checker:
         if not live:
             live = list(paths.values())
         result.divisions = frozenset.intersection(*(p.divisions for p in live))
+        result.ordered = frozenset.intersection(*(p.ordered for p in live))
         common = set.intersection(*(set(p.cells) for p in live))
         result.cells = {
             k: Value.joined([p.cells[k] for p in live], live[0].cells[k].ref, None) for k in common

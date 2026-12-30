@@ -29,6 +29,7 @@ from test_limits import depth_cases
 from test_products import product_cases
 from test_division import cases as division_cases, EXAMPLE as DIVISION
 from test_signed import cases as signed_cases, EXAMPLE as SIGNED
+from test_ordered_math import cases as order_cases, SCALE
 
 EXAMPLES = ROOT / 'examples/systems'
 
@@ -85,6 +86,8 @@ def cases():
     for width in (32, 64):
         yield from division_cases(width)
         yield from signed_cases(width)
+        yield from order_cases(width)
+    yield SCALE, 'OK'
     yield DIVISION.read_text(encoding='ascii'), 'OK'
     yield SIGNED.read_text(encoding='ascii'), 'OK'
     for path in sorted(EXAMPLES.glob('*.aid')):

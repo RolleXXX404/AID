@@ -5,12 +5,86 @@
 use super::{Range, comparison};
 use crate::Result;
 use crate::lexer::Token;
-use crate::numeric::sign;
+use crate::numeric::{sign, signed};
 
 pub(super) const ZERO: u8 = 1;
 pub(super) const MINUS_ONE: u8 = 2;
 
 impl Range {
+    pub(super) fn ordered_sub(
+        self,
+        at: Token<'_>,
+        rhs: Self,
+        equal: bool,
+        strict: bool,
+    ) -> Result<Self> {
+        if self.w == 1 {
+            return Err(at.error("E12", "integer operand required"));
+        }
+        let zero = if signed(self.domain) { sign(self.w) } else { 0 };
+        let (lo, hi) = if equal {
+            (zero, zero)
+        } else {
+            let maximum = self
+                .hi
+                .checked_sub(rhs.lo)
+                .and_then(|v| v.checked_add(zero))
+                .ok_or_else(|| at.error("E16", "ordered difference exceeds the result type"))?;
+            (
+                zero + self.lo.saturating_sub(rhs.hi).max(u64::from(strict)),
+                maximum,
+            )
+        };
+        if hi > crate::ast::mask(self.w) || lo > hi {
+            return Err(at.error("E16", "ordered difference exceeds the result type"));
+        }
+        Ok(Self {
+            lo,
+            hi,
+            ..self.signed_full()
+        })
+    }
+
+    pub(super) fn checked_interval(self, op: &str, rhs: Self) -> Self {
+        let full = self.signed_full();
+        if signed(self.domain) {
+            let (a, b) = self.ends();
+            let (c, d) = rhs.ends();
+            let (low, high) = match op {
+                "add_checked" => (a + c, b + d),
+                "sub_checked" => (a - d, b - c),
+                "mul_checked" => {
+                    let p = [a * c, b * c, a * d, b * d];
+                    (*p.iter().min().unwrap(), *p.iter().max().unwrap())
+                }
+                _ => unreachable!("checked integer operation"),
+            };
+            let (min, max) = full.ends();
+            if high < min || low > max {
+                return full;
+            }
+            return Self {
+                lo: (low.max(min) - min) as u64,
+                hi: (high.min(max) - min) as u64,
+                ..full
+            };
+        }
+        let (low, high) = match op {
+            "add_checked" => (self.lo.checked_add(rhs.lo), self.hi.saturating_add(rhs.hi)),
+            "sub_checked" if self.hi < rhs.lo => return full,
+            "sub_checked" => (Some(self.lo.saturating_sub(rhs.hi)), self.hi - rhs.lo),
+            "mul_checked" => (self.lo.checked_mul(rhs.lo), self.hi.saturating_mul(rhs.hi)),
+            _ => unreachable!("checked integer operation"),
+        };
+        match low {
+            Some(lo) if lo <= full.hi => Self {
+                lo,
+                hi: high.min(full.hi),
+                ..full
+            },
+            _ => full,
+        }
+    }
     pub(super) fn signed_full(self) -> Self {
         Self {
             domain: self.domain,

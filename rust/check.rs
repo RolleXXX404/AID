@@ -116,9 +116,16 @@ struct Compared {
     bounds: [(u64, u64); 2],
 }
 
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum Relation {
+    Division,
+    AtLeast,
+    Greater,
+}
+
 #[derive(Clone, Default)]
 struct State<'s> {
-    divisions: BTreeSet<(&'s str, &'s str)>,
+    pairs: BTreeSet<(&'s str, &'s str, Relation)>,
     compared: Option<Compared>,
     dead: bool,
     rights: crate::ownership::Rights<'s>,
@@ -130,6 +137,42 @@ struct State<'s> {
 }
 
 impl<'s> State<'s> {
+    fn order(&mut self, a: &Expression<'s>, b: &Expression<'s>, operation: &str, truth: bool) {
+        let x = a.at.text;
+        let y = b.at.text;
+        if !matches!(a.kind, Expr::Name)
+            || !matches!(b.kind, Expr::Name)
+            || self.mutable.contains(x)
+            || self.mutable.contains(y)
+        {
+            return;
+        }
+        let (Some(lhs), Some(rhs)) = (self.scalars.get(x), self.scalars.get(y)) else {
+            return;
+        };
+        if lhs.w != rhs.w
+            || lhs.domain != rhs.domain
+            || (lhs.domain.is_some() && !signed(lhs.domain))
+        {
+            return;
+        }
+        let (left, right, strict) = match (operation, truth) {
+            (">=", true) | ("<", false) => (x, y, false),
+            ("<=", true) | (">", false) => (y, x, false),
+            (">", true) | ("<=", false) => (x, y, true),
+            ("<", true) | (">=", false) => (y, x, true),
+            ("==", true) | ("!=", false) => {
+                self.pairs.insert((y, x, Relation::AtLeast));
+                (x, y, false)
+            }
+            _ => return,
+        };
+        self.pairs.insert((left, right, Relation::AtLeast));
+        if strict {
+            self.pairs.insert((left, right, Relation::Greater));
+        }
+    }
+
     fn place(&mut self, nodes: &[Expression<'s>], id: Id) -> Option<&mut Range> {
         let expr = &nodes[id];
         let name = expr.at.text;
@@ -179,21 +222,16 @@ impl<'s> State<'s> {
         let active = incoming.iter().filter(|s| self.dead || !s.dead);
         // Only immutable bindings in the enclosing scope can carry a
         // two-operand witness across a join or the end of an iteration.
-        if incoming.iter().any(|arm| !arm.divisions.is_empty()) {
-            let mut first = active
-                .clone()
-                .next()
-                .expect("nonempty join")
-                .divisions
-                .clone();
+        if incoming.iter().any(|arm| !arm.pairs.is_empty()) {
+            let mut first = active.clone().next().expect("nonempty join").pairs.clone();
             first.retain(|pair| {
                 self.scalars.contains_key(pair.0)
                     && self.scalars.contains_key(pair.1)
-                    && active.clone().all(|arm| arm.divisions.contains(pair))
+                    && active.clone().all(|arm| arm.pairs.contains(pair))
             });
-            self.divisions = first;
+            self.pairs = first;
         } else {
-            self.divisions.clear();
+            self.pairs.clear();
         }
         let mut cells = active.clone().next().expect("nonempty join").cells.clone();
         for arm in active.clone().skip(1) {
@@ -488,6 +526,7 @@ fn refine<'s>(nodes: &[Expression<'s>], state: &mut State<'s>, cond: Id, truth: 
             (b, k)
         }
         _ => {
+            state.order(&nodes[a], &nodes[b], op, truth);
             if let Some(pair) = state.compared.take()
                 && pair.id == cond
             {
@@ -1289,13 +1328,23 @@ impl<'s> Checker<'_, 's> {
                 if a.domain.is_some() && !signed(a.domain) && !matches!(at.text, "==" | "!=") {
                     return Err(at.error("E55", "only nominal equality is allowed"));
                 }
-                let mut value = if signed(a.domain)
+                let named = matches!(self.nodes[*left].kind, Expr::Name)
+                    && matches!(self.nodes[*right].kind, Expr::Name);
+                let (x, y) = (self.nodes[*left].at.text, self.nodes[*right].at.text);
+                let mut value = if at.text == "-"
+                    && named
+                    && (x == y || state.pairs.contains(&(x, y, Relation::AtLeast)))
+                {
+                    a.ordered_sub(
+                        at,
+                        b,
+                        x == y || state.pairs.contains(&(y, x, Relation::AtLeast)),
+                        state.pairs.contains(&(x, y, Relation::Greater)),
+                    )?
+                } else if signed(a.domain)
                     && matches!(at.text, "/" | "%")
-                    && matches!(self.nodes[*left].kind, Expr::Name)
-                    && matches!(self.nodes[*right].kind, Expr::Name)
-                    && state
-                        .divisions
-                        .contains(&(self.nodes[*left].at.text, self.nodes[*right].at.text))
+                    && named
+                    && state.pairs.contains(&(x, y, Relation::Division))
                 {
                     a.signed_div(at, b, true)?
                 } else {
@@ -1568,7 +1617,7 @@ impl<'s> Checker<'_, 's> {
             return if matches!(at.text, "div_checked" | "rem_checked") {
                 a.signed_div(at, b, true)
             } else {
-                Ok(a.signed_full())
+                Ok(a.checked_interval(at.text, b))
             };
         }
         if a.domain.is_some() {
@@ -1580,7 +1629,7 @@ impl<'s> Checker<'_, 's> {
         if matches!(at.text, "div_checked" | "rem_checked") {
             return Ok(a.quotient(b, at.text == "rem_checked"));
         }
-        Ok(Range::full(a.w))
+        Ok(a.checked_interval(at.text, b))
     }
 
     fn retry(
@@ -1715,6 +1764,9 @@ impl<'s> Checker<'_, 's> {
                 } => {
                     let result = self.checked_operands(&mut state, stmt)?;
                     self.block(state.clone(), failure, at, false)?;
+                    if at.text == "sub_checked" && result.domain.is_none() {
+                        state.order(&self.nodes[*left], &self.nodes[*right], ">=", true);
+                    }
                     if matches!(at.text, "div_checked" | "rem_checked")
                         && let Some(place) = state.place(self.nodes, *right)
                     {
@@ -1726,7 +1778,7 @@ impl<'s> Checker<'_, 's> {
                                 && !state.mutable.contains(pair.0)
                                 && !state.mutable.contains(pair.1)
                             {
-                                state.divisions.insert(pair);
+                                state.pairs.insert((pair.0, pair.1, Relation::Division));
                             }
                         } else if place.hi != 0 {
                             place.lo = place.lo.max(1);

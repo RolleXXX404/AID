@@ -107,6 +107,19 @@ def long_product(program):
     return False
 
 
+def multiplies_difference(program):
+    """A constant minus a computed word later feeds a product."""
+    if '(bvsub (_ bv' not in program or '(bvmul ' not in program:
+        return False
+    differences = set()
+    for name, body in definitions(program):
+        if '(bvmul ' in body and not differences.isdisjoint(_SYMBOL.findall(body)):
+            return True
+        if '(bvsub (_ bv' in body:
+            differences.add(name)
+    return False
+
+
 def large_context(program):
     """Estimate repeated visits to selections and joins in the shared DAG.
 
@@ -167,8 +180,14 @@ def check_command(program):
         return '(check-sat-using (then ctx-simplify solve-eqs qfbv))'
     if '; aid: symbolic product\n' in program:
         return PRODUCT_CHECK
+    # Bounded contextual simplification can eliminate common scale factors
+    # and equal operands before bit-blasting unsigned division.
+    if '(bvudiv ' in program and '(bvmul ' in program:
+        return '(check-sat-using (then simplify (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))'
     if long_product(program):
         return CHAIN_CHECK
+    if multiplies_difference(program):
+        return '(check-sat-using (then simplify solve-eqs simplify qfbv))'
     return '(check-sat)'
 
 
