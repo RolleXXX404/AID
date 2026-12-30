@@ -1,0 +1,29 @@
+use f32 as Real;
+
+// One multiply and one addition, with rounding after each operation.
+proc accumulate(x: loan buffer<Real,192>, y: edit buffer<Real,192>,
+                weight: Real, count: u32) -> u32
+    uses [fp, read(x), read(y), write(y)]
+    ensures [
+        count > 192 => result == 1 && unwritten(y),
+        count <= 192 => result == 0,
+        result == 0 => all j in 0..count limit 192 {
+            y[j] == old(y[j]) + weight * x[j]
+            || (is_nan(y[j]) && is_nan(old(y[j]) + weight * x[j]))
+        },
+        all k in 0..192 limit 192 {
+            k >= count => y[k] == old(y[k]) || (is_nan(y[k]) && is_nan(old(y[k])))
+        }
+    ] {
+    guard count <= 192 else return 1;
+    for i in 0..count limit 192 invariant [
+        i <= count,
+        all j in 0..i {
+            y[j] == old(y[j]) + weight * x[j]
+            || (is_nan(y[j]) && is_nan(old(y[j]) + weight * x[j]))
+        }
+    ] {
+        y[i] = y[i] + weight * x[i];
+    }
+    return 0;
+}

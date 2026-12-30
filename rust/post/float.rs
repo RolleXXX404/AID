@@ -13,7 +13,153 @@ fn as_float(word: &str, w: u8) -> String {
     format!("((_ to_fp {}) {word})", layout(w))
 }
 
+#[derive(Default)]
+pub(super) struct Pointwise {
+    operations: Vec<Operation>,
+    cases: Vec<String>,
+}
+
+struct Operation {
+    width: u8,
+    op: String,
+    left: String,
+    right: String,
+}
+
+fn magnitude(w: u8, x: &str) -> String {
+    format!("(bvand {x} {})", bv((1u64 << (w - 1)) - 1, w))
+}
+
+fn nan(w: u8, x: &str) -> String {
+    let infinity = if w == 32 {
+        0x7f80_0000
+    } else {
+        0x7ff0_0000_0000_0000
+    };
+    format!("(bvugt {} {})", magnitude(w, x), bv(infinity, w))
+}
+
+fn equality(w: u8, x: &str, y: &str) -> String {
+    let zero = bv(0, w);
+    format!(
+        "(or (and (= {x} {y}) (not {})) (and (= {} {zero}) (= {} {zero})))",
+        nan(w, x),
+        magnitude(w, x),
+        magnitude(w, y)
+    )
+}
+
+fn examples<'a>(inputs: impl Iterator<Item = (&'a String, &'a u8)>) -> Vec<String> {
+    // Sample only the input cells observed so far. Later addresses may
+    // alias them and must not be forced to hold different values.
+    let mut finite = Vec::new();
+    let mut exceptional = Vec::new();
+    for (i, (key, &w)) in inputs.take(8).enumerate() {
+        let word = crate::real::integer(i as u64 + 2, false, w).unwrap();
+        finite.push(format!("(= {key} {})", bv(word, w)));
+        exceptional.push(format!("(= {key} {})", quiet_nan(w)));
+    }
+    if finite.is_empty() {
+        return Vec::new();
+    }
+    let a = format!("(and {})", finite.join(" "));
+    let b = format!("(and {})", exceptional.join(" "));
+    vec![a, b]
+}
+
+fn partition<'a>(
+    mut cases: Vec<String>,
+    cells: impl Iterator<Item = (&'a String, &'a u8)>,
+) -> Option<String> {
+    let zero: Vec<_> = cells
+        .take(16)
+        .map(|(key, &w)| format!("(= {key} {})", bv(0, w)))
+        .collect();
+    if !zero.is_empty() {
+        cases.push(format!("(and {})", zero.join(" ")));
+    }
+    // Cover every remaining input, even when all earlier cases are infeasible.
+    let p = cases.join(" ");
+    (!p.is_empty()).then(|| format!("(assert (or {p} (not (or {p}))))"))
+}
+
 impl Proof<'_, '_> {
+    pub(super) fn finish_points(&mut self) {
+        let Some(points) = &mut self.points else {
+            return;
+        };
+        if points.operations.is_empty() {
+            return;
+        }
+        let cells = self.float_names.iter().filter(|(k, _)| {
+            self.input.contains_key(*k) && (k.starts_with("buf") || k.starts_with("cbuf"))
+        });
+        if let Some(assertion) = partition(std::mem::take(&mut points.cases), cells) {
+            writeln!(self.smt, "{assertion}").unwrap();
+        }
+    }
+
+    pub(super) fn real_unary(&self, op: &str, w: u8, x: &str) -> String {
+        if self.points.is_some() && op == "is_nan" {
+            nan(w, x)
+        } else {
+            unary(op, w, x)
+        }
+    }
+
+    pub(super) fn real_pair(&mut self, op: &str, w: u8, a: &str, b: &str) -> String {
+        let Some(points) = &mut self.points else {
+            return binary(op, w, a, b);
+        };
+        let known = &mut points.operations;
+        match op {
+            "==" => return equality(w, a, b),
+            "!=" => return format!("(not {})", equality(w, a, b)),
+            "+" | "-" | "*" => {}
+            _ => return binary(op, w, a, b),
+        }
+        let same = |p: &Operation| p.width == w && p.op == op;
+        if let Some(i) = known
+            .iter()
+            .position(|p| same(p) && p.left == a && p.right == b)
+        {
+            return format!("rounded{i}");
+        }
+        if known.len() >= 64 {
+            return binary(op, w, a, b);
+        }
+        if known.is_empty() {
+            let names = self
+                .float_names
+                .iter()
+                .filter(|(k, _)| self.input.contains_key(*k));
+            let scalars = names.clone().filter(|(k, _)| k.starts_with('p'));
+            let cells = names.filter(|(k, _)| k.starts_with("buf"));
+            points.cases = examples(scalars.chain(cells));
+            self.smt.push_str("; aid: fp pointwise\n");
+        }
+        let result = format!("rounded{}", known.len());
+        writeln!(self.smt, "(declare-const {result} {})", sort(w)).unwrap();
+        for (i, p) in known.iter().enumerate().filter(|(_, p)| same(p)) {
+            // Require identical input words in order. In particular two
+            // numerically equal zeros with opposite signs do not qualify.
+            writeln!(
+                self.smt,
+                "(assert (=> (and (= {a} {}) (= {b} {})) (= {result} rounded{i})))",
+                p.left, p.right
+            )
+            .unwrap();
+        }
+        writeln!(self.smt, "(assert (= {result} {}))", binary(op, w, a, b)).unwrap();
+        known.push(Operation {
+            width: w,
+            op: op.into(),
+            left: a.into(),
+            right: b.into(),
+        });
+        result
+    }
+
     pub(super) fn quotient(&mut self, w: u8, a: &str, b: &str) -> String {
         let name = self.define(w, binary("/", w, a, b));
         self.quotients.insert(name.clone(), (w, a.into(), b.into()));
@@ -50,18 +196,27 @@ impl Proof<'_, '_> {
                 },
             );
         }
-        self.define(width, binary(op, a.ty.width, &a.raw, &b.raw))
+        let term = self.real_pair(op, a.ty.width, &a.raw, &b.raw);
+        if term.starts_with("rounded") {
+            // The SSA name already has its own exact defining equation.
+            term
+        } else {
+            self.define(width, term)
+        }
     }
 }
-fn as_word(term: String, w: u8) -> String {
-    let qnan = bv(
+fn quiet_nan(w: u8) -> String {
+    bv(
         if w == 32 {
             0x7fc0_0000
         } else {
             0x7ff8_0000_0000_0000
         },
         w,
-    );
+    )
+}
+fn as_word(term: String, w: u8) -> String {
+    let qnan = quiet_nan(w);
     format!("(let ((r {term})) (ite (fp.isNaN r) {qnan} (fp.to_ieee_bv r)))")
 }
 pub(super) fn convert(word: &str, w: u8, fp: bool, signed: bool, target: u8) -> String {
@@ -144,12 +299,70 @@ impl<'s> Proof<'_, 's> {
             } else {
                 value.ty
             };
-            (ty, unary(at.text, w, &value.raw))
+            (ty, self.real_unary(at.text, w, &value.raw))
         };
         Ok(Symbol {
             raw: self.define(ty.width, term),
             ty,
             defined: value.defined,
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn bit_predicates_and_partition_hold_for_arbitrary_ieee_inputs() {
+        for w in [32, 64] {
+            let mut query = format!(
+                "(set-logic QF_FPBV)\n(set-option :timeout {})\n",
+                crate::solver::TIMEOUT_MS
+            );
+            for name in ["x", "y"] {
+                writeln!(query, "(declare-const {name} {})", sort(w)).unwrap();
+            }
+            let names = BTreeMap::from([("x".to_string(), w), ("y".to_string(), w)]);
+            let split = partition(examples(names.iter()), names.iter()).unwrap();
+            let tautology = split
+                .strip_prefix("(assert ")
+                .unwrap()
+                .strip_suffix(')')
+                .unwrap();
+            writeln!(query, "(define-fun claim0 () Bool {tautology})").unwrap();
+            writeln!(
+                query,
+                "(define-fun claim1 () Bool (= {} {}))",
+                nan(w, "x"),
+                unary("is_nan", w, "x")
+            )
+            .unwrap();
+            writeln!(
+                query,
+                "(define-fun claim2 () Bool (= {} {}))",
+                equality(w, "x", "y"),
+                binary("==", w, "x", "y")
+            )
+            .unwrap();
+            assert!(
+                crate::solver::solve(&query, 3, &["x".into(), "y".into()])
+                    .unwrap()
+                    .is_none()
+            );
+            // A witness outside all preferred assignments must still be found.
+            writeln!(query, "{split}\n; aid: fp pointwise").unwrap();
+            writeln!(
+                query,
+                "(define-fun claim3 () Bool (not (and (= x {}) (= y {}))))",
+                bv(1, w),
+                bv(3, w)
+            )
+            .unwrap();
+            let (claim, model) = crate::solver::solve(&query, 4, &["x".into(), "y".into()])
+                .unwrap()
+                .unwrap();
+            assert_eq!((claim, model["x"], model["y"]), (3, 1, 3));
+        }
     }
 }

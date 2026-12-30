@@ -184,6 +184,7 @@ struct Proof<'a, 's> {
     // Scoped to the right-hand side of a lazy FP postcondition.
     status_filters: Vec<(u64, bool)>,
     quotients: BTreeMap<String, (u8, String, String)>,
+    points: Option<float::Pointwise>,
     store_paths: BTreeMap<&'s str, Vec<String>>,
     unwritten: BTreeMap<&'s str, String>,
     serial: usize,
@@ -852,7 +853,7 @@ impl<'a, 's> Proof<'a, 's> {
                         w,
                     )
                 } else {
-                    float::unary(x.at.text, width, &arg)
+                    self.real_unary(x.at.text, width, &arg)
                 }
             }
             Expr::Decimal(digits) => {
@@ -943,7 +944,7 @@ impl<'a, 's> Proof<'a, 's> {
                     if x.at.text == "/" {
                         return self.quotient(w, &a, &b);
                     }
-                    float::binary(x.at.text, self.widths[*l], &a, &b)
+                    self.real_pair(x.at.text, self.widths[*l], &a, &b)
                 } else if self.widths.signed(*l) {
                     signed_apply(x.at.text, &a, &b)
                 } else {
@@ -2254,6 +2255,9 @@ impl<'a, 's> Proof<'a, 's> {
                 "symbolic all must be a whole claim or the conclusion of an implication",
             ));
         }
+        if self.points.is_none() && self.proc.fp && self.loop_names.is_some() {
+            self.points = Some(float::Pointwise::default());
+        }
         if self
             .loop_names
             .as_ref()
@@ -2746,6 +2750,7 @@ impl<'a, 's> Proof<'a, 's> {
             members: BTreeMap::new(),
             status_filters: Vec::new(),
             quotients: BTreeMap::new(),
+            points: None,
             store_paths: BTreeMap::new(),
             unwritten: BTreeMap::new(),
             serial: 0,
@@ -2874,6 +2879,7 @@ impl<'a, 's> Proof<'a, 's> {
             proof.claim(i + proof.leading(), cond);
         }
         proof.buffers.check(proc.name)?;
+        proof.finish_points();
         Ok(proof)
     }
 }

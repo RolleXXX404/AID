@@ -9,6 +9,13 @@ from time import perf_counter_ns
 
 TIMEOUT_MS = 5000
 FP_CHECK = '(check-sat-using (then simplify fpa2bv simplify solve-eqs qfbv))'
+# Propagate equality of rounded words first. An undecided propositional
+# abstraction falls through to the complete IEEE equations in the same check.
+FP_POINT_CHECK = (
+    '(check-sat-using (or-else (then simplify bit-blast sat fail-if-undecided) '
+    '(then (or-else split-clause skip) simplify solve-eqs propagate-values propagate-bv-bounds simplify '
+    'fpa2bv simplify solve-eqs ackermannize_bv simplify bit-blast sat)))'
+)
 FP_CAST_CHECK = (
     '(check-sat-using (then simplify (or-else (then sat-preprocess fail-if-undecided) skip) '
     'ctx-simplify aig simplify ctx-simplify fpa2bv simplify solve-eqs ackermannize_bv simplify bit-blast sat))'
@@ -157,6 +164,8 @@ def large_context(program):
 
 def check_command(program):
     if program.startswith('(set-logic QF_FPBV)'):
+        if '; aid: fp pointwise\n' in program:
+            return FP_POINT_CHECK
         # A guard can decide an exit before the product or its conversion
         # is evaluated. Discard partial Boolean preprocessing: conversion
         # goals still need the exact FP/BV terms. One solver request/budget.

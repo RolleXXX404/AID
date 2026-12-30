@@ -339,6 +339,7 @@ class Obligations:
         # definedness obligations, result and counterexample site stay global.
         self.memory_paths = None
         self.quotients = {}
+        self.points = None
         self.store_paths = {}
         self.reads: list[Acquisition] = []
         self.cursors = {}
@@ -401,6 +402,8 @@ class Obligations:
             self.claim(0, Value('true', 1))
             self.count = 1
         self.group_size = _group_size.get()
+        if self.points is not None and self.points.known:
+            self.points.partition(self)
         self.windows = (
             solver_bridge.groups(self.count, self.leading, self.group_size)
             if self.group_size > 1
@@ -744,6 +747,11 @@ class Obligations:
             valid = both(valid, f'(distinct {selected} #x00000000)')
         return Value(selected, bits, valid=valid)
 
+    def float_term(self, op, width, a, b=None):
+        if self.points is None:
+            return floatproof.term(op, width, a, b)
+        return self.points.emit(self, op, width, a, b)
+
     def compute(self, inst, fields, on):
         op, name = inst.op, inst.resource
         values = [self.ref(a) for a in inst.args]
@@ -769,7 +777,7 @@ class Obligations:
         if inst.args and fm.real(inst.args[0].domain):
             if op == '/':
                 self.quotients[inst.result.key] = (w, *values)
-            return floatproof.term(op, inst.args[0].width, *values)
+            return self.float_term(op, inst.args[0].width, *values)
         if op == 'acquire':
             return self.acquire(inst, on)
         if op in ('index', 'member', 'row_field'):
@@ -1127,6 +1135,8 @@ class Obligations:
         if expr is not self.prefix_root or self.ordinal_name is not None:
             expr.t.fail('E70','symbolic all must be a whole claim or the conclusion of an implication')
         binder, upper, maximum, body = expr.args
+        if self.points is None and self.proc.fp and self.loop_names is not None:
+            self.points = floatproof.Pointwise()
         if self.loop_names is not None and binder.s in self.loop_names:
             binder.fail('E11','all index shadows a live loop binding')
         if type(maximum) is not int or not 0 <= maximum <= 65536:
@@ -1195,7 +1205,7 @@ class Obligations:
                 t.fail('E71',f'{op} requires a floating operand')
             boolean=op in fm.PREDICATES
             w=1 if boolean else x.width
-            term=self.share(floatproof.term(op,x.width,x.term),w)
+            term=self.share(self.float_term(op,x.width,x.term),w)
             return Value(term,w,None if boolean else x.domain,x.valid)
         if op == 'lit':
             width = expected[0] if expected else 64
@@ -1341,8 +1351,9 @@ class Obligations:
             if op in ('==', '!=') and division is not None and division == self.quotients.get(b.term):
                 formula = floatproof.compare_quotients(op, *division)
             else:
-                formula = floatproof.term(op, a.width, a.term, b.term)
-            term = self.share(formula, w)
+                formula = self.float_term(op, a.width, a.term, b.term)
+            # Named pointwise operations already have an exact definition.
+            term = formula if formula.startswith('rounded') else self.share(formula, w)
             if op == '/':
                 self.quotients[term] = (w, a.term, b.term)
             return Value(term,w,None if w==1 else a.domain,both(a.valid,b.valid))

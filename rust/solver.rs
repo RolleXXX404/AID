@@ -182,6 +182,13 @@ fn large_context(program: &str) -> bool {
 
 pub(crate) fn check_command(program: &str) -> &'static str {
     if program.starts_with("(set-logic QF_FPBV)") {
+        if program.contains("; aid: fp pointwise\n") {
+            return concat!(
+                "(check-sat-using (or-else (then simplify bit-blast sat fail-if-undecided) ",
+                "(then (or-else split-clause skip) simplify solve-eqs propagate-values propagate-bv-bounds simplify ",
+                "fpa2bv simplify solve-eqs ackermannize_bv simplify bit-blast sat)))"
+            );
+        }
         if program.contains("(fp.mul ")
             && (program.contains("(_ fp.to_ubv ") || program.contains("(_ fp.to_sbv "))
         {
