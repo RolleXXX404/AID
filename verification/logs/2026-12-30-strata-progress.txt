@@ -1,0 +1,38 @@
+Host Linux aarch64, Python 3.13.5, Z3 version 4.13.3 - 64 bit, LLVM 19.1.7
+AID baseline 75d6a43, original Strata hub, read-only observer
+$ PYTHONPATH=tests python3 -B -m unittest -v test_strata_ticks
+test_distance_reference_and_borders (test_strata_ticks.StrataTicksTests.test_distance_reference_and_borders) ... ok
+test_free_closer_neighbor_is_sufficient (test_strata_ticks.StrataTicksTests.test_free_closer_neighbor_is_sufficient) ... ok
+test_medians_include_unfinished_work_separately (test_strata_ticks.StrataTicksTests.test_medians_include_unfinished_work_separately) ... ok
+test_replay_first_round_trip_and_all_decisions (test_strata_ticks.StrataTicksTests.test_replay_first_round_trip_and_all_decisions) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.033s
+
+OK
+$ python3 -B -m verification.strata.progress ../AID-Strata --json report.json
+$ python3 -B -m verification.strata.progress ../AID-Strata --replay report.json
+PASS aarch64 7 logical interfaces, two frontends, reference O3 hashes
+PASS 90 native series, original counters matched, {'deliveries': 227767, 'unfinished': 5189, 'cargo_moves': 14782676, 'stationary': 32932435, 'nondecreasing': 4083734, 'roundtrips': 1164067, 'transitions': 138240000}
+{'layout': 0, 'n': 128, 'away_percent': 26.094, 'deliveries': 4672, 'unfinished': 67, 'oldest': 282, 'p50': 129, 'p95': 263, 'cargo_moves': 264059, 'stationary': 397073, 'nondecreasing': 68904, 'roundtrips': 24015}
+{'layout': 0, 'n': 384, 'away_percent': 40.583, 'deliveries': 622, 'unfinished': 112, 'oldest': 3667, 'p50': 970, 'p95': 2337, 'cargo_moves': 94007, 'stationary': 689862, 'nondecreasing': 38151, 'roundtrips': 2762}
+{'layout': 1, 'n': 128, 'away_percent': 30.669, 'deliveries': 4417, 'unfinished': 88, 'oldest': 495, 'p50': 151, 'p95': 409, 'cargo_moves': 309261, 'stationary': 507893, 'nondecreasing': 94847, 'roundtrips': 29868}
+{'layout': 1, 'n': 384, 'away_percent': 32.616, 'deliveries': 1302, 'unfinished': 74, 'oldest': 1635, 'p50': 409, 'p95': 1002, 'cargo_moves': 102133, 'stationary': 541045, 'nondecreasing': 32973, 'roundtrips': 3541}
+{'layout': 2, 'n': 128, 'away_percent': 26.167, 'deliveries': 3482, 'unfinished': 66, 'oldest': 800, 'p50': 139, 'p95': 421, 'cargo_moves': 239664, 'stationary': 381626, 'nondecreasing': 62640, 'roundtrips': 17528}
+{'layout': 2, 'n': 384, 'away_percent': 44.894, 'deliveries': 799, 'unfinished': 180, 'oldest': 6653, 'p50': 1260, 'p95': 3882, 'cargo_moves': 261538, 'stationary': 1247349, 'nondecreasing': 116409, 'roundtrips': 10279}
+PASS 280 decisions since reset, all 16 rows at ticks 16, 17, 18; robot 15
+170 -> 169 -> 170, distance 17 -> 18 -> 17
+PASS conditional decrease, stronger unconditional claim rejected by Python and Rust at the observed input
+PASS aarch64 7 logical interfaces, two frontends, reference O3 hashes
+PASS 90 native series, original counters matched, {'deliveries': 227767, 'unfinished': 5189, 'cargo_moves': 14782676, 'stationary': 32932435, 'nondecreasing': 4083734, 'roundtrips': 1164067, 'transitions': 138240000}
+{'layout': 0, 'n': 128, 'away_percent': 26.094, 'deliveries': 4672, 'unfinished': 67, 'oldest': 282, 'p50': 129, 'p95': 263, 'cargo_moves': 264059, 'stationary': 397073, 'nondecreasing': 68904, 'roundtrips': 24015}
+{'layout': 0, 'n': 384, 'away_percent': 40.583, 'deliveries': 622, 'unfinished': 112, 'oldest': 3667, 'p50': 970, 'p95': 2337, 'cargo_moves': 94007, 'stationary': 689862, 'nondecreasing': 38151, 'roundtrips': 2762}
+{'layout': 1, 'n': 128, 'away_percent': 30.669, 'deliveries': 4417, 'unfinished': 88, 'oldest': 495, 'p50': 151, 'p95': 409, 'cargo_moves': 309261, 'stationary': 507893, 'nondecreasing': 94847, 'roundtrips': 29868}
+{'layout': 1, 'n': 384, 'away_percent': 32.616, 'deliveries': 1302, 'unfinished': 74, 'oldest': 1635, 'p50': 409, 'p95': 1002, 'cargo_moves': 102133, 'stationary': 541045, 'nondecreasing': 32973, 'roundtrips': 3541}
+{'layout': 2, 'n': 128, 'away_percent': 26.167, 'deliveries': 3482, 'unfinished': 66, 'oldest': 800, 'p50': 139, 'p95': 421, 'cargo_moves': 239664, 'stationary': 381626, 'nondecreasing': 62640, 'roundtrips': 17528}
+{'layout': 2, 'n': 384, 'away_percent': 44.894, 'deliveries': 799, 'unfinished': 180, 'oldest': 6653, 'p50': 1260, 'p95': 3882, 'cargo_moves': 261538, 'stationary': 1247349, 'nondecreasing': 116409, 'roundtrips': 10279}
+PASS 280 decisions since reset, all 16 rows at ticks 16, 17, 18; robot 15
+170 -> 169 -> 170, distance 17 -> 18 -> 17
+PASS conditional decrease, stronger unconditional claim rejected by Python and Rust at the observed input
+PASS exact replay including inputs, bindings, outcomes and traces
+exit 0
