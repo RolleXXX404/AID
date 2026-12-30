@@ -1,0 +1,67 @@
+// An inactive bank has 24 occupancy words, the waiting count and the next
+// ordinal. One row is eight unsigned words. Only position and age are used.
+proc clear_set(state:edit view<u32,26>)->u32
+    uses [read(state), write(state)]
+    ensures [result==0, all j in 0..26 { state[j]==0 }] {
+    for j in 0..26 { state[j]=0; }
+    return 0;
+}
+
+proc append_row(state:edit view<u32,26>, row:loan view<u32,8>, n:u32)->u32
+    uses [read(state), write(state), read(row)]
+    ensures [
+        result<=3,
+        result==0 => n<384 && old(state[25])==n && old(state[24])<=n && row[0]<768,
+        result==0 => state[25]==n+1 && state[24]<=state[25],
+        result==0 && row[5]==0 => state[24]==old(state[24]),
+        result==0 && row[5]!=0 => state[24]==old(state[24])+1,
+        all j in 0..24 {
+            result==0 && (row[0]>>5)==j =>
+                (old(state[j]) & (1 << (row[0]&31)))==0 &&
+                state[j]==(old(state[j]) | (1 << (row[0]&31)))
+        },
+        all j in 0..24 { result==0 && (row[0]>>5)!=j => state[j]==old(state[j]) },
+        all j in 0..24 {
+            n<384 && old(state[25])==n && old(state[24])<=n && row[0]<768 &&
+                (row[0]>>5)==j && (old(state[j]) & (1 << (row[0]&31)))==0 => result==0
+        },
+        all j in 0..26 { result!=0 => state[j]==old(state[j]) }
+    ] {
+    guard n<384 else return 1;
+    guard state[25]==n else return 1;
+    let waiting = state[24];
+    guard waiting<=n else return 1;
+    let cell = row[0];
+    guard cell<768 else return 2;
+    let band = cell >> 5;
+    let bit = 1 << (cell & 31);
+    guard (state[band] & bit)==0 else return 3;
+    for j in 0..24 {
+        if band==j { state[j] |= bit; }
+    }
+    if row[5]!=0 { state[24]=waiting+1; }
+    state[25]=n+1;
+    return 0;
+}
+
+// Only the final consumer of the successful result may install the choice.
+proc seal_set(state:loan view<u32,26>, total:u32, declared:u32,
+              active:u32, choice:edit view<u32,1>)->u32
+    uses [read(state), read(choice), write(choice)]
+    ensures [
+        result<=1,
+        result==0 => total>0 && total<=384 && state[25]==total && state[24]==declared &&
+                     declared<=total && active<2 && choice[0]==(active^1),
+        total>0 && total<=384 && state[25]==total && state[24]==declared &&
+            declared<=total && active<2 => result==0,
+        result!=0 => choice[0]==old(choice[0])
+    ] {
+    guard total>0 else return 1;
+    guard total<=384 else return 1;
+    guard state[25]==total else return 1;
+    guard state[24]==declared else return 1;
+    guard declared<=total else return 1;
+    guard active<2 else return 1;
+    choice[0]=active^1;
+    return 0;
+}

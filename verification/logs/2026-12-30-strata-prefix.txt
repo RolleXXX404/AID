@@ -1,0 +1,68 @@
+Linux aarch64, Python 3.13.5, Z3 version 4.13.3 - 64 bit, LLVM 19.1.7
+AID handoff and Strata prefix experiment, branch before publication
+$ PYTHONPATH=tests python3 -B -m unittest -v test_strata_prefix
+test_different_positions_on_both_sides_of_each_word_boundary (test_strata_prefix.PrefixTests.test_different_positions_on_both_sides_of_each_word_boundary) ... ok
+test_exact_completion_after_crossing_a_page (test_strata_prefix.PrefixTests.test_exact_completion_after_crossing_a_page) ... ok
+test_invalid_state_rejected_without_writing (test_strata_prefix.PrefixTests.test_invalid_state_rejected_without_writing) ... ok
+test_stale_claim_and_status_bypasses (test_strata_prefix.PrefixTests.test_stale_claim_and_status_bypasses) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 2.113s
+
+OK
+$ python3 -B -m verification.strata.prefix --all-counts --json report.json
+$ python3 -B -m verification.strata.prefix --all-counts --replay report.json
+Host aarch64, all counts json
+PASS 134 source conditions, two frontends and 3 independent QF_BV induction steps
+PASS 384 bank sizes, 2534784 word links and independent backward checks
+PASS 47 cross-page duplicates, 69 vs 68 waiters, invalid positions and active bank; 26 stale words and 6 schedule changes refused
+Host aarch64, all counts replay
+PASS 134 source conditions, two frontends and 3 independent QF_BV induction steps
+PASS 384 bank sizes, 2534784 word links and independent backward checks
+PASS 47 cross-page duplicates, 69 vs 68 waiters, invalid positions and active bank; 26 stale words and 6 schedule changes refused
+PASS exact replay including inputs, bindings, outcomes and traces
+$ python3 -B -m verification.strata.prefix_machine --cross
+PASS append_row E72 condition 6, two concrete replays
+PASS append_row E72 condition 4, two concrete replays
+PASS append_row E72 condition 6, two concrete replays
+PASS seal_set E72 condition 2, two concrete replays
+PASS seal_set E72 condition 2, two concrete replays
+PASS seal_set E72 condition 2, two concrete replays
+aarch64 O0 default 2656 bytes, no-builtins 2656 bytes
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+aarch64 O1 default 1424 bytes, no-builtins 1336 bytes
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+aarch64 O2 default 1352 bytes, no-builtins 1256 bytes
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+aarch64 O3 default 1352 bytes, no-builtins 1256 bytes
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+riscv64 O0 default 3104 bytes, no-builtins 3104 bytes
+PASS QEMU user riscv64 3 CPU profiles
+riscv64 O1 default 1568 bytes, no-builtins 1520 bytes
+PASS QEMU user riscv64 3 CPU profiles
+riscv64 O2 default 1488 bytes, no-builtins 1440 bytes
+PASS QEMU user riscv64 3 CPU profiles
+riscv64 O3 default 1488 bytes, no-builtins 1440 bytes
+PASS QEMU user riscv64 3 CPU profiles
+x86_64 O0 default 2128 bytes, no-builtins 2128 bytes
+PASS QEMU user x86_64 1 CPU profiles
+x86_64 O1 default 1208 bytes, no-builtins 1208 bytes
+PASS QEMU user x86_64 1 CPU profiles
+x86_64 O2 default 1144 bytes, no-builtins 1144 bytes
+PASS QEMU user x86_64 1 CPU profiles
+x86_64 O3 default 1144 bytes, no-builtins 1144 bytes
+PASS QEMU user x86_64 1 CPU profiles
+wasm32 O0 default 3604 bytes, no-builtins 3604 bytes
+PASS Node Wasm32 C11 guest, zero imports
+wasm32 O1 default 889 bytes, no-builtins 970 bytes
+PASS Node Wasm32 C11 guest, zero imports
+wasm32 O2 default 843 bytes, no-builtins 924 bytes
+PASS Node Wasm32 C11 guest, zero imports
+wasm32 O3 default 843 bytes, no-builtins 924 bytes
+PASS Node Wasm32 C11 guest, zero imports
+PASS 384 sizes, every early seal, 47 boundary duplicates, wrong count, invalid final cell and next valid bank
+exit 0

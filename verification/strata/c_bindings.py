@@ -82,11 +82,10 @@ def prepare(folder, read, target, baseline):
     return objects
 
 
-def exercise(folder, target, objects, cross, host):
+def exercise(folder, target, objects, cross, host, *, driver=HERE / 'caller.c'):
     guest = target == 'wasm32'
     cc = shutil.which('clang-19') or shutil.which('clang')
     require(cc, 'missing Clang')
-    driver = HERE / 'caller.c'
     common = [*CFLAGS, *FREESTANDING, '-I.']
     if target == host:
         execute(folder, 'cc', *CFLAGS, '-I.', '-no-pie', driver, *objects, '-o', 'native')
@@ -101,7 +100,7 @@ def exercise(folder, target, objects, cross, host):
             folder, 'wasm-ld', '--no-entry', '--export=test_abi', 'guest.o', *objects, '-o', 'test.wasm'
         )
         execute(folder, 'node', '-e', SCRIPT)
-        print('PASS Node Wasm32 C11 guest, zero imports, atomic stream rejected with E07', flush=True)
+        print('PASS Node Wasm32 C11 guest, zero imports', flush=True)
     elif cross:
         opts = [cc, f'--target={target}-linux-gnu', *FLAGS[target], *common, '-fno-pie', '-c']
         execute(folder, *opts, driver, '-o', 'client.o')
@@ -128,7 +127,7 @@ def main():
             objects = prepare(folder, read, target, baseline)
             exercise(folder, target, objects, args.cross, native_target())
     print(
-        'PASS each execution checked 384 archive limits, 384 robot records, 768 wave origins and wrong-target compilation controls'
+        'PASS 384 archive limits, 384 robot records, 768 wave origins, wrong-target controls and atomic stream E07'
     )
 
 

@@ -1,0 +1,656 @@
+{
+  "all_counts": true,
+  "controls": {
+    "forgery": {
+      "input": {
+        "active": [
+          0
+        ],
+        "choice": [
+          0
+        ],
+        "declared": [
+          8
+        ],
+        "ledger": [
+          4294967295,
+          4294967295,
+          4294967295,
+          4294967295,
+          4294967295,
+          4294967295,
+          4294967295,
+          4294967295,
+          4294967295,
+          4294967295,
+          4294967295,
+          4294967295,
+          4294967295,
+          4294967295,
+          4294967295,
+          4294967295,
+          4294967295,
+          4294967295,
+          4294967295,
+          4294967295,
+          4294967295,
+          4294967295,
+          4294967295,
+          4294967295,
+          4294967295,
+          4294967295
+        ],
+        "page0": [
+          31,
+          0,
+          0,
+          180,
+          0,
+          1,
+          31,
+          0,
+          228,
+          0,
+          1,
+          180,
+          0,
+          1,
+          228,
+          0,
+          425,
+          0,
+          2,
+          180,
+          0,
+          1,
+          425,
+          0,
+          622,
+          0,
+          3,
+          180,
+          0,
+          1,
+          622,
+          0,
+          51,
+          0,
+          0,
+          180,
+          0,
+          1,
+          51,
+          0,
+          248,
+          0,
+          1,
+          180,
+          0,
+          1,
+          248,
+          0,
+          445,
+          0,
+          2,
+          180,
+          0,
+          1,
+          445,
+          0,
+          642,
+          0,
+          3,
+          180,
+          0,
+          1,
+          642,
+          0
+        ],
+        "page1": [
+          71,
+          0,
+          0,
+          180,
+          0,
+          1,
+          71,
+          0
+        ]
+      },
+      "modified": {
+        "events": [
+          {
+            "procedure": "clear_set",
+            "site": "start",
+            "status": 0
+          },
+          {
+            "procedure": "append_row",
+            "site": "row0",
+            "status": 0
+          },
+          {
+            "procedure": "append_row",
+            "site": "row1",
+            "status": 0
+          },
+          {
+            "procedure": "append_row",
+            "site": "row2",
+            "status": 0
+          },
+          {
+            "procedure": "append_row",
+            "site": "row3",
+            "status": 0
+          },
+          {
+            "procedure": "append_row",
+            "site": "row4",
+            "status": 0
+          },
+          {
+            "procedure": "append_row",
+            "site": "row5",
+            "status": 0
+          },
+          {
+            "procedure": "append_row",
+            "site": "row6",
+            "status": 0
+          },
+          {
+            "procedure": "append_row",
+            "site": "row7",
+            "status": 0
+          },
+          {
+            "procedure": "append_row",
+            "site": "row8",
+            "status": 0
+          },
+          {
+            "at": {
+              "area": "ledger",
+              "start": 24,
+              "via": null
+            },
+            "label": "lie",
+            "next": "seal",
+            "op": "write",
+            "value": 8
+          },
+          {
+            "procedure": "seal_set",
+            "site": "seal",
+            "status": 0
+          }
+        ],
+        "stop": "switch",
+        "storage": {
+          "active": [
+            0
+          ],
+          "choice": [
+            1
+          ],
+          "declared": [
+            8
+          ],
+          "ledger": [
+            2147483648,
+            524288,
+            128,
+            0,
+            0,
+            0,
+            0,
+            16777232,
+            0,
+            0,
+            0,
+            0,
+            0,
+            536871424,
+            0,
+            0,
+            0,
+            0,
+            0,
+            16384,
+            4,
+            0,
+            0,
+            0,
+            8,
+            9
+          ],
+          "page0": [
+            31,
+            0,
+            0,
+            180,
+            0,
+            1,
+            31,
+            0,
+            228,
+            0,
+            1,
+            180,
+            0,
+            1,
+            228,
+            0,
+            425,
+            0,
+            2,
+            180,
+            0,
+            1,
+            425,
+            0,
+            622,
+            0,
+            3,
+            180,
+            0,
+            1,
+            622,
+            0,
+            51,
+            0,
+            0,
+            180,
+            0,
+            1,
+            51,
+            0,
+            248,
+            0,
+            1,
+            180,
+            0,
+            1,
+            248,
+            0,
+            445,
+            0,
+            2,
+            180,
+            0,
+            1,
+            445,
+            0,
+            642,
+            0,
+            3,
+            180,
+            0,
+            1,
+            642,
+            0
+          ],
+          "page1": [
+            71,
+            0,
+            0,
+            180,
+            0,
+            1,
+            71,
+            0
+          ]
+        }
+      },
+      "original": {
+        "events": [
+          {
+            "procedure": "clear_set",
+            "site": "start",
+            "status": 0
+          },
+          {
+            "procedure": "append_row",
+            "site": "row0",
+            "status": 0
+          },
+          {
+            "procedure": "append_row",
+            "site": "row1",
+            "status": 0
+          },
+          {
+            "procedure": "append_row",
+            "site": "row2",
+            "status": 0
+          },
+          {
+            "procedure": "append_row",
+            "site": "row3",
+            "status": 0
+          },
+          {
+            "procedure": "append_row",
+            "site": "row4",
+            "status": 0
+          },
+          {
+            "procedure": "append_row",
+            "site": "row5",
+            "status": 0
+          },
+          {
+            "procedure": "append_row",
+            "site": "row6",
+            "status": 0
+          },
+          {
+            "procedure": "append_row",
+            "site": "row7",
+            "status": 0
+          },
+          {
+            "procedure": "append_row",
+            "site": "row8",
+            "status": 0
+          },
+          {
+            "procedure": "seal_set",
+            "site": "seal",
+            "status": 1
+          }
+        ],
+        "stop": "reject",
+        "storage": {
+          "active": [
+            0
+          ],
+          "choice": [
+            0
+          ],
+          "declared": [
+            8
+          ],
+          "ledger": [
+            2147483648,
+            524288,
+            128,
+            0,
+            0,
+            0,
+            0,
+            16777232,
+            0,
+            0,
+            0,
+            0,
+            0,
+            536871424,
+            0,
+            0,
+            0,
+            0,
+            0,
+            16384,
+            4,
+            0,
+            0,
+            0,
+            9,
+            9
+          ],
+          "page0": [
+            31,
+            0,
+            0,
+            180,
+            0,
+            1,
+            31,
+            0,
+            228,
+            0,
+            1,
+            180,
+            0,
+            1,
+            228,
+            0,
+            425,
+            0,
+            2,
+            180,
+            0,
+            1,
+            425,
+            0,
+            622,
+            0,
+            3,
+            180,
+            0,
+            1,
+            622,
+            0,
+            51,
+            0,
+            0,
+            180,
+            0,
+            1,
+            51,
+            0,
+            248,
+            0,
+            1,
+            180,
+            0,
+            1,
+            248,
+            0,
+            445,
+            0,
+            2,
+            180,
+            0,
+            1,
+            445,
+            0,
+            642,
+            0,
+            3,
+            180,
+            0,
+            1,
+            642,
+            0
+          ],
+          "page1": [
+            71,
+            0,
+            0,
+            180,
+            0,
+            1,
+            71,
+            0
+          ]
+        }
+      },
+      "refused": [
+        "seal.state[24]: missing version of row8.state[24]",
+        "seal: overwritten or expired at lie"
+      ]
+    },
+    "rejected": {
+      "early_switch": [
+        "switch: missing success of seal",
+        "switch: path bypasses seal"
+      ],
+      "ignore_rejection": [
+        "switch: missing success of seal",
+        "switch: failure of seal reaches the receiver"
+      ],
+      "late_write": [
+        "switch.choice[0]: missing version of seal.choice[0]",
+        "switch: overwritten or expired at after"
+      ],
+      "previous_page": [
+        "row8.row[0]: missing version of input.page1[0]",
+        "physical range was redirected"
+      ],
+      "reused_ordinal": [
+        "row8: changed fixed argument",
+        "changed fixed input"
+      ]
+    }
+  },
+  "examples": {
+    "coincident": {
+      "choice": [
+        0
+      ],
+      "last": {
+        "procedure": "append_row",
+        "site": "row8",
+        "status": 3
+      },
+      "state": [
+        2147483648,
+        524288,
+        0,
+        0,
+        0,
+        0,
+        0,
+        16777232,
+        0,
+        0,
+        0,
+        0,
+        0,
+        536871424,
+        0,
+        0,
+        0,
+        0,
+        0,
+        16384,
+        4,
+        0,
+        0,
+        0,
+        8,
+        8
+      ],
+      "steps": 10,
+      "stop": "reject"
+    },
+    "underreported": {
+      "choice": [
+        0
+      ],
+      "last": {
+        "procedure": "seal_set",
+        "site": "seal",
+        "status": 1
+      },
+      "state": [
+        2763444811,
+        2530888045,
+        3662245284,
+        1231922326,
+        1839503066,
+        2761349705,
+        2530888045,
+        3679006132,
+        1227732114,
+        766808795,
+        3029523273,
+        2463844653,
+        1531522484,
+        1764079250,
+        632722011,
+        3063044969,
+        2455464229,
+        1533617590,
+        1764079250,
+        615961163,
+        3067235181,
+        3528158500,
+        1265444022,
+        1831122642,
+        69,
+        384
+      ],
+      "steps": 386,
+      "stop": "reject"
+    },
+    "valid": {
+      "choice": [
+        1
+      ],
+      "last": {
+        "procedure": "seal_set",
+        "site": "seal",
+        "status": 0
+      },
+      "state": [
+        2763444811,
+        2530888045,
+        3662245284,
+        1231922326,
+        1839503066,
+        2761349705,
+        2530888045,
+        3679006132,
+        1227732114,
+        766808795,
+        3029523273,
+        2463844653,
+        1531522484,
+        1764079250,
+        632722011,
+        3063044969,
+        2455464229,
+        1533617590,
+        1764079250,
+        615961163,
+        3067235181,
+        3528158500,
+        1265444022,
+        1831122642,
+        69,
+        384
+      ],
+      "steps": 386,
+      "stop": "switch"
+    }
+  },
+  "format": "aid.strata.prefix",
+  "lemmas": {
+    "base": {
+      "bytes": 549,
+      "sha256": "d8cbac1b54d2858961cef8c1136bc2b9e8152f550e86d62c665d8e9188a42a89"
+    },
+    "count": {
+      "bytes": 537,
+      "sha256": "a75bf996c4fef036928323d61f8afdf13cedfa2495b981c91f7a7b9a1c76fcdd"
+    },
+    "insert": {
+      "bytes": 634,
+      "sha256": "b9c3264b8b48b07b16f1cbb47327f4d0ccd7a4c5c8aaec6ea43e35ee949a8a5f"
+    }
+  },
+  "model_sha256": "f9b618a2a85e64941b6554ac285d66b84f756ede7b8426013531d5a9f9c9317c",
+  "proofs": {
+    "bytes": 145827,
+    "clauses": 134,
+    "queries": 134,
+    "sha256": "f8a6841f77ee1eae0a7326ddc7f375ff1c4282ef0dcb8d03b654110481443346"
+  },
+  "target": "aarch64",
+  "transferred": 2534784,
+  "version": 1
+}
