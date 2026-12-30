@@ -186,6 +186,11 @@ def render(proc, graph: Graph) -> str:
                 return f'{value(inst.result)} = call {inst.resource}({params})'
             if inst.op == 'member':
                 return f'{value(inst.result)} = read {field(inst.resource, inst.args[0].key)}'
+            if inst.op == 'row_field':
+                index, column = inst.args
+                record = resources[inst.resource].record
+                member = record.fields[column.key].name.s
+                return f'{value(inst.result)} = read {inst.resource}[{value(index)}].{member}'
             args = [value(a) for a in inst.args]
             if inst.resource:
                 args.insert(0, inst.resource)

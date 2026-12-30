@@ -27,7 +27,7 @@ def projected(data):
     if (
         data['format'] != 'aid.module'
         or type(data['version']) is not int
-        or data['version'] not in (1, 2, 3, 4)
+        or data['version'] not in (1, 2, 3, 4, 5)
     ):
         raise ValueError('unsupported AID ABI document')
     physical = data['target']
@@ -42,7 +42,11 @@ def projected(data):
     ):
         raise ValueError('incompatible ABI target')
     profile = target_info(target)
-    if data['version'] == 4:
+    declarations = [*data['procedures'], *data.get('functions', [])]
+    blocks = any('record' in p and 'count' in p for d in declarations for p in d['parameters'])
+    if blocks != (data['version'] == 5):
+        raise ValueError('invalid ABI version for record blocks')
+    if data['version'] == 4 or (blocks and any(d.get('fp') for d in declarations)):
         expected = FEATURES[target].split(',') if FEATURES[target] else []
         if physical.get('fp_features') != expected:
             raise ValueError(f'invalid {target} FP profile')
@@ -53,7 +57,7 @@ def projected(data):
     def argument(arg):
         if arg['type'] == 'pointer':
             return arg
-        fp = arg['type'] in ('f32', 'f64') and data['version'] == 4
+        fp = arg['type'] in ('f32', 'f64') and data['version'] >= 4
         if (not fp and arg['type'] not in ('u32', 'u64', 'i32', 'i64')) or arg['extension'] != (
                 None if fp else extension(int(arg['type'][1:]), target)):
             raise ValueError(f'invalid scalar extension for {target}')

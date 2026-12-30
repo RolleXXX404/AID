@@ -165,6 +165,8 @@ def render_clause(expr, proc, substitutions=None):
             return n.t.s
         if op == 'member':
             return f'{n.t.s}.{params[n.t.s].field(args[0])}'
+        if op == 'row_field':
+            return f'{n.t.s}[{show(args[0])}].{params[n.t.s].field(args[1])}'
         if op == 'index':
             return f'{n.t.s}[{show(args[0])}]'
         if op in ('outcome', 'unwritten'):
@@ -279,6 +281,7 @@ class Obligations:
         self.argument_keys = {}
         self.bindings = None
         self.loan_args={}
+        self.block_loans = {}
         self.params = {name.s: (i, ty) for i, (name, ty) in enumerate(proc.params)}
         self.effects = {(op.s, n.s) for op, n, _ in proc.effects}
         self.logic = 'QF_FPBV' if proc.fp else 'QF_BV'
@@ -364,18 +367,27 @@ class Obligations:
             for (n, ty), x in zip(fn.params, inst.args, strict=True)
             if not isinstance(x,LoanRef)
         }
-        for (n,ty),x in zip(fn.params,inst.args,strict=True):
-            if isinstance(x,LoanRef):
-                cells=[fields[x.resource,i] if (x.resource,i) in fields else self.memory(x.resource,i)
-                       for i in range(ty.size)]
-                self.loan_args[n.s]=(ty,cells)
+        for i, ((n, ty), x) in enumerate(zip(fn.params, inst.args, strict=True)):
+            if isinstance(x, LoanRef):
+                if ty.block:
+                    # A record block can only be borrowed immutably. Keep its
+                    # identity and materialize just the cells a contract uses.
+                    self.block_loans[n.s] = (ty, x.resource, i if fn.requires else None)
+                    continue
+                cells = [
+                    fields[x.resource, i] if (x.resource, i) in fields else self.memory(x.resource, i)
+                    for i in range(ty.cells)
+                ]
+                self.loan_args[n.s] = (ty, cells)
         self.bindings['result'] = Value(result, fn.result, fn.returns)
         if fn.requires:
             for i, (name, ty) in enumerate(fn.params):
                 key = f'arg{self.call_count}_{i}'
+                if name.s in self.block_loans:
+                    continue
                 if name.s in self.loan_args:
                     for j,term in enumerate(self.loan_args[name.s][1]):
-                        label=f'{name.s}.{ty.field(j)}' if ty.record else f'{name.s}[{j}]'
+                        label=ty.label(name.s, j)
                         self.argument_keys[f'{key}_{j}']=(self.call_count,label)
                         if sm.signed(ty.element(j).domain):
                             self.signed_names[f'{key}_{j}'] = ty.element(j).width
@@ -401,6 +413,7 @@ class Obligations:
             self.lines.append(f'(assert (=> {allowed} {both(v.valid, v.term)}))')
         self.bindings = None
         self.loan_args.clear()
+        self.block_loans.clear()
         return result
 
     def flag(self, name, test):
@@ -430,7 +443,7 @@ class Obligations:
 
     def memory(self, name, index):
         i, ty = self.params[name]
-        key = f'{name}.{ty.field(index)}' if ty.record else f'{name}[{index}]'
+        key = ty.label(name, index)
         return self.input(f'm{i}_{index}', ty.element(index), key)
 
     def decode_word(self, name, value):
@@ -592,10 +605,15 @@ class Obligations:
             return floatproof.term(op, inst.args[0].width, *values)
         if op == 'acquire':
             return self.acquire(inst, on)
-        if op in ('index', 'member'):
-            (index,) = inst.args
+        if op in ('index', 'member', 'row_field'):
+            index = inst.args[0]
+            ty = self.params[name][1]
+
             def read(i):
-                return fields[name,i] if (name,i) in fields else self.memory(name,i)
+                if op == 'row_field':
+                    i = i * len(ty.record.fields) + inst.args[1].key
+                return fields[name, i] if (name, i) in fields else self.memory(name, i)
+
             if type(index.key) is int:
                 return read(index.key)
             choices = [
@@ -688,9 +706,14 @@ class Obligations:
 
     def access(self, expr, *, old=False):
         name = expr.t.s
-        if name not in self.params and name not in self.loan_args:
+        if name in self.block_loans:
+            ty = self.block_loans[name][0]
+        elif name in self.loan_args:
+            ty = self.loan_args[name][0]
+        elif name in self.params:
+            ty = self.params[name][1]
+        else:
             expr.t.fail('E70', f'unknown resource {name}')
-        ty=self.loan_args[name][0] if name in self.loan_args else self.params[name][1]
         if old and ty.kind!='view':
             expr.t.fail('E70','old() requires a memory object')
         if ty.kind not in ('view', 'slot', 'receipt'):
@@ -698,7 +721,7 @@ class Obligations:
         if expr.op == 'member':
             index = expr.args[0]
         else:
-            (sub,) = expr.args
+            sub = expr.args[0]
             if sub.op == 'lit':
                 index = sub.args[0]
             elif sub.op == 'const' and not sub.args[0].domain:
@@ -707,7 +730,22 @@ class Obligations:
                 sub.t.fail('E70', 'postcondition index must be an integer constant')
         if not 0 <= index < ty.size:
             expr.t.fail('E24', 'postcondition index outside row')
+        if expr.op == 'row_field':
+            index = index * len(ty.record.fields) + expr.args[1]
         element = ty.element(index)
+        if name in self.block_loans:
+            _, root, parameter = self.block_loans[name]
+            term = self.memory(root, index)
+            if parameter is not None:
+                key = f'arg{self.call_count}_{parameter}_{index}'
+                if key not in self.argument_keys:
+                    self.argument_keys[key] = (self.call_count, ty.label(name, index))
+                    if sm.signed(element.domain):
+                        self.signed_names[key] = element.width
+                    elif fm.real(element.domain):
+                        self.float_names[key] = element.width
+                    self.define(key, element.width, term)
+            return Value(term, element.width, element.domain)
         if name in self.loan_args:
             return Value(self.loan_args[name][1][index],element.width,element.domain)
         if ty.kind == 'slot':
@@ -893,7 +931,7 @@ class Obligations:
             if name not in self.params or self.params[name][1].kind != kind:
                 args[0].fail('E70', f'{t.s} requires a {kind}')
             return Value(self.outcome(action, name), 1)
-        if op in ('member', 'index'):
+        if op in ('member', 'index', 'row_field'):
             return self.access(expr)
         if op=='old':
             return self.access(args[0],old=True)

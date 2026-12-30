@@ -79,6 +79,7 @@ TOTAL = {
     'name',
     'member',
     'index',
+    'row_field',
     'raw',
     'code',
     'field',
@@ -104,9 +105,11 @@ def dependencies(expressions):
     todo = list(expressions)
     while todo:
         node = todo.pop()
-        if node.op not in TOTAL or (node.op == 'index' and node.args[0].op not in ('lit', 'const')):
+        if node.op not in TOTAL or (
+            node.op in ('index', 'row_field') and node.args[0].op not in ('lit', 'const')
+        ):
             return None
-        if node.op in ('name', 'index', 'member'):
+        if node.op in ('name', 'index', 'member', 'row_field'):
             names.add(node.t.s)
         todo.extend(a for a in node.args if isinstance(a, Node))
     return names

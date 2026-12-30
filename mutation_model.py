@@ -52,6 +52,13 @@ def arguments(proc, scalars, streams):
             args.append(scalar(name,ty))
         elif ty.kind == 'signal':
             args.append({'reads': list(map(int, streams.get(name, ())))})
+        elif ty.block:
+            args.append(
+                [
+                    {f.name.s: scalar(f'{name}[{i}].{f.name.s}', f) for f in ty.record.fields}
+                    for i in range(ty.size)
+                ]
+            )
         else:
             fields = {}
             for index in range(ty.size):
@@ -366,11 +373,15 @@ class Side:
             for inst in block.instructions:
                 if isinstance(inst, Compute) and inst.op == 'acquire':
                     event('acquire', inst.resource)
-                elif isinstance(inst, Compute) and inst.op in ('member', 'index'):
+                elif isinstance(inst, Compute) and inst.op in ('member', 'index', 'row_field'):
                     idx = inst.args[0]
                     sub = self.p.ref(idx)
                     if idx.width == 32:
                         sub = f'((_ zero_extend 32) {sub})'
+                    if inst.op == 'row_field':
+                        stride = len(by_name[inst.resource].record.fields)
+                        offset = inst.args[1].key
+                        sub = f'(bvadd (bvmul {sub} {word(stride, 64)}) {word(offset, 64)})'
                     event('read', inst.resource, sub)
                 elif isinstance(inst, Store):
                     event('store', inst.resource, word(inst.index, 64))
@@ -382,10 +393,11 @@ class Side:
                     event('release' if op in ('consume', 'publish') else op, key)
 
     def pack_events(self, capacity):
-        # A nonzero tag for (operation, parameter) plus the 6-bit field
-        # index already verified below 64. Capacity bounds the whole path,
-        # so left-padding with zeros is injective, including empty traces.
-        unit = 6 + max(1, (len(self.p.params) * len(TAGS)).bit_length())
+        # A block may expose up to 64 rows of 64 fields. Keep the original
+        # six-bit encoding for scalar rows, and all address bits for blocks.
+        extent = max((ty.cells for _, ty in self.p.params.values()), default=1)
+        index_bits = max(6, (extent - 1).bit_length())
+        unit = index_bits + max(1, (len(self.p.params) * len(TAGS)).bit_length())
         width = unit * max(1, capacity)
         zero = word(0, width)
         incoming = {'entry': [('true', zero)]}
@@ -395,9 +407,9 @@ class Side:
             state = options[0][1] if len(options) == 1 else self.p.share(choose(options, zero), width)
             for op, key, index in self.events.get(block.label, []):
                 tag = 1 + self.p.params[key][0] * len(TAGS) + TAGS.index(op)
-                item = word(tag << 6, width)
+                item = word(tag << index_bits, width)
                 if index is not None:
-                    number = f'((_ zero_extend {width - 6}) ((_ extract 5 0) {index}))'
+                    number = f'((_ zero_extend {width - index_bits}) ((_ extract {index_bits-1} 0) {index}))'
                     item = f'(bvor {item} {number})'
                 state = self.p.share(f'(bvor (bvshl {state} {word(unit, width)}) {item})', width)
             on = 'reach_' + block.label
@@ -614,10 +626,12 @@ def confirm_violation(source, module, name, error, args, *, archived=None):
                 terms.append(f'(=> (= {site.active} #x00000001) {any_of(cases)})')
         else:
             row = value if ty.kind == 'view' else value['row']
-            for j in range(ty.size):
+            for j in range(ty.cells):
                 sym = f'm{i}_{j}'
                 if sym in ob.inputs:
-                    terms.append(f'(= {sym} {ob.encode_word(sym, row[ty.field(j)], ty.element(j).width)})')
+                    terms.append(
+                        f'(= {sym} {ob.encode_word(sym, ty.cell_value(row, j), ty.element(j).width)})'
+                    )
     terms.append(f'(= d{index} {word(int(example["cause"] == "false"), 32)})')
     if error.code == 'E72':
         expected = example['result'] if fm.real(proc.returns) else int(example['result'])

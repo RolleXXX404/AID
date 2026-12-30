@@ -101,6 +101,8 @@ def main(args):
             step('-m', 'verification.wasm_exports', *frontend, timeout=180)
             if args.rust:
                 step('-m', 'verification.arithmetic.angles', timeout=300)
+                step('-m', 'verification.blocks', timeout=300)
+                step('-m', 'verification.block_scale', '--samples', '1', timeout=90)
             step('verification/listings.py')
             step('verification/joins_native.py', *frontend, timeout=360)
             step('verification/cross.py', *frontend, timeout=600)

@@ -154,10 +154,17 @@ class _Activation:
                     records = self.slots if ty.kind == 'slot' else self.receipts
                     records[key] = arg
                 if ty.record:
-                    ok = isinstance(row, dict) and set(row) == {m.name.s for m in ty.record.fields}
+                    items = row if ty.block else [row]
+                    names = {m.name.s for m in ty.record.fields}
+                    ok = (
+                        isinstance(items, list)
+                        and len(items) == (ty.size if ty.block else 1)
+                        and all(isinstance(item, dict) and set(item) == names for item in items)
+                    )
                     if ok:
-                        for m in ty.record.fields:
-                            row[m.name.s] = scalar(row[m.name.s], m, output_row=ty.kind == 'slot')
+                        for item in items:
+                            for m in ty.record.fields:
+                                item[m.name.s] = scalar(item[m.name.s], m, output_row=ty.kind == 'slot')
                 elif fm.real(ty.domain):
                     ok = isinstance(row, list) and len(row) == ty.size
                     if ok:
@@ -258,6 +265,12 @@ class _Activation:
                     raise AssertionError('unchecked wire field overflow')
                 result |= part << field.start
             return result
+        if op == 'row_field':
+            key = self.root(n.t.s)
+            index = yield from self.expr(a[0])
+            field = self.types[key].field(a[1])
+            self.events.append(['read', key, index, field])
+            return self.env[key][index][field]
         if op in ('index', 'member'):
             key = self.root(n.t.s)
             i = (yield from self.expr(a[0])) if op == 'index' else self.types[key].field(a[0])

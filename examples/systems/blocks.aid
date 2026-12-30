@@ -1,0 +1,43 @@
+// A loan covers all six records. The caller chooses how many are active.
+const CAPACITY:u32 = 6;
+struct Sample layout(size=32, align=16) {
+    id:u32 at 4;
+    reading:u64 at 16;
+}
+
+fn first_id(src:loan view<Sample,CAPACITY>) -> u32
+    uses [read(src)]
+    ensures [result == src[0].id]
+    = src[0].id;
+
+proc first(src:loan view<Sample,CAPACITY>) -> u32
+    uses [read(src)]
+    ensures [result == src[0].id] {
+    return first_id(&src);
+}
+
+proc pick(src:loan view<Sample,CAPACITY>, index:u32) -> u64
+    uses [read(src)]
+    ensures [
+        index >= CAPACITY => result == 0,
+        all i in 0..CAPACITY { index == i => result == src[i].reading }
+    ] {
+    guard index < CAPACITY else return 0;
+    return src[index].reading;
+}
+
+proc extract(src:loan view<Sample,CAPACITY>, active:u32, dst:edit view<u64,CAPACITY>) -> u32
+    uses [read(src), read(dst), write(dst)]
+    ensures [
+        active > CAPACITY => result == 1 && unwritten(dst),
+        active <= CAPACITY => result == 0,
+        active == 0 => unwritten(dst),
+        all i in 0..CAPACITY { active <= CAPACITY && active > i => dst[i] == src[i].reading },
+        all i in 0..CAPACITY { active <= i => dst[i] == old(dst[i]) }
+    ] {
+    guard active <= CAPACITY else return 1;
+    for i in 0..active limit CAPACITY {
+        dst[i] = src[i].reading;
+    }
+    return 0;
+}

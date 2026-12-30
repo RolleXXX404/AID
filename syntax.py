@@ -199,16 +199,36 @@ class Type:
     domain: Domain | None = None
     record: Record | None = None
     mode: str | None = None
+    block: bool = False
 
     @property
     def writable(self):
         return self.kind=='view' and self.mode in ('own','edit')
 
+    @property
+    def cells(self):
+        """Scalar proof inputs. The public extent of a block counts records."""
+        return self.size * len(self.record.fields) if self.block else self.size
+
     def element(self, index):
+        if self.block:
+            return self.record.fields[index % len(self.record.fields)]
         return self.record.fields[index] if self.record else self
 
     def field(self, index):
+        if self.block:
+            return self.element(index).name.s
         return self.record.fields[index].name.s if self.record else index
+
+    def label(self, name, index):
+        if self.block:
+            return f'{name}[{index // len(self.record.fields)}].{self.field(index)}'
+        return f'{name}.{self.field(index)}' if self.record else f'{name}[{index}]'
+
+    def cell_value(self, data, index):
+        if self.block:
+            data = data[index // len(self.record.fields)]
+        return data[self.field(index)]
 
     def text(self):
         if self.mode:
@@ -216,6 +236,8 @@ class Type:
         if self.kind == 'int':
             return self.domain.name.s if self.domain else f'u{self.width}'
         if self.record:
+            if self.block:
+                return f'view<{self.record.name.s},{self.size}>'
             return f'{self.kind}<{self.record.name.s}>'
         count = '' if self.kind == 'signal' else f',{self.size}'
         element = self.domain.name.s if self.domain else f'u{self.width}'
@@ -620,6 +642,8 @@ class Parser:
         self.take(':')
         qualifier = self.take() if self.cur.s in ('own','loan','edit') else None
         _,ty=self.param_type(name)
+        if ty.block and (qualifier is None or qualifier.s != 'loan'):
+            name.fail('E94', 'a block of records requires a shared loan')
         if qualifier:
             if ty.kind!='view' and not (qualifier.s=='own' and ty.kind in ('slot','receipt')):
                 qualifier.fail('E94','expected a memory object or an owned linear endpoint')
@@ -637,6 +661,13 @@ class Parser:
         self.take('<')
         if self.cur.s in self.records and k != 'signal':
             rec = self.records[self.take().s]
+            if k == 'view' and self.cur.s == ',':
+                self.take(',')
+                count = self.nat()
+                if not 1 <= count <= 64:
+                    name.fail('E04', 'record count must be 1..64')
+                self.take('>')
+                return name, Type(k, rec.width, count, record=rec, block=True)
             self.take('>')
             return name, Type(k, rec.width, len(rec.fields), record=rec)
         domain = None
@@ -653,19 +684,22 @@ class Parser:
         self.take('>')
         return name, Type(k, w, size, domain=domain)
 
-    def member(self, base):
+    def member(self, base, *, block=False):
         self.take('.')
         key = self.name()
         ty = self.params.get(base.s)
         if ty is None or ty.record is None:
             key.fail('E51', f'{base.s} is not a record')
+        if ty.block != block:
+            key.fail('E51', 'select a record by index before selecting its field')
         return ty.record.index(key)
 
-    def indexed(self, base):
+    def indexed(self, base, *, read=False):
         ty = self.params.get(base.s)
-        if ty and ty.record:
+        if ty and ty.record and not (ty.block and read):
             base.fail('E51', f'select a named field of {ty.record.name.s}')
         self.take('[')
+        return bool(ty and ty.block)
 
     def effect(self):
         t = self.take()
@@ -1317,7 +1351,7 @@ class Parser:
                 self.take()
                 arg=self.expr(depth=child)
                 self.take(')')
-                if arg.op not in ('member','index'):
+                if arg.op not in ('member', 'index', 'row_field'):
                     name.fail('E70','old() expects a memory field or cell')
                 n=Node(name,'old',(arg,))
             elif (
@@ -1362,15 +1396,20 @@ class Parser:
             elif self.cur.s == '.':
                 n = self.wire_expr(name, child)
             elif self.cur.s == '[':
-                self.indexed(name)
+                block = self.indexed(name, read=True)
                 if self.in_post and self.cur.s in self.indices:
                     source = self.cur
                     value, _ = self.static_subscript()
                     sub = Node(source, 'lit', (value,))
                 else:
                     sub = self.expr(depth=child)
-                n = Node(name, 'index', (sub,))
                 self.take(']')
+                if block:
+                    if self.cur.s != '.':
+                        name.fail('E51', 'a block read needs an indexed record and a field')
+                    n = Node(name, 'row_field', (sub, self.member(name, block=True)))
+                else:
+                    n = Node(name, 'index', (sub,))
             elif self.cur.s == '(':
                 if self.in_post:
                     name.fail('E70','contracts cannot call executable functions')

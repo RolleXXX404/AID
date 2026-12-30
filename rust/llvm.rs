@@ -453,6 +453,22 @@ impl<'s> Writer<'_, 's> {
                 let value = self.value(state, *inner);
                 self.membership(value, *domain, *negative)
             }
+            Expr::RowField(index, field) => {
+                let (p, ty) = self.resources[self.proc.root(node.at.text)];
+                let rec = &self.module.program.records[ty.record.expect("checked record block")];
+                let offset = rec.fields[*field as usize].offset;
+                let stride = rec.bytes;
+                let iw = self.module.widths[*index];
+                let idx = self.value(state, *index);
+                let address = self.fresh(format!(
+                    "getelementptr [{stride} x i8], ptr %p{p}, i{iw} {idx}, i32 {offset}"
+                ));
+                self.fresh(format!(
+                    "load {}, ptr {address}, align {}",
+                    self.module.widths.llvm(id),
+                    w / 8
+                ))
+            }
             Expr::Member(index) => {
                 let (p, ty) = self.resources[self.proc.root(node.at.text)];
                 let layout = &self.module.program.records[ty.record.expect("checked record")];

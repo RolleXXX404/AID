@@ -29,7 +29,7 @@ def select(text, params):
     key = match[1]
     _, ty = params[key]
     if match[2] is None:
-        return key, tuple(range(ty.size))
+        return key, tuple(range(ty.cells))
     if ty.kind != 'view' or ty.record:
         raise ValueError('only a fixed array view accepts word selections')
     indices = tuple(int(s) for s in match[2].split(','))
@@ -79,9 +79,8 @@ class Policy:
                 continue
             if ty.kind not in ('int', 'view'):
                 raise Inconclusive('different public signal or endpoint')
-            for i in range(ty.size):
-                field = ty.field(i)
-                if ty.kind == 'view' and left[field] == right[field]:
+            for i in range(ty.cells):
+                if ty.kind == 'view' and ty.cell_value(left, i) == ty.cell_value(right, i):
                     continue
                 if (t.s, i) not in self.private:
                     raise Inconclusive('different public input word')
@@ -113,8 +112,8 @@ def policy(proc, secret, local=(), public=(), assume=()):
             if not ty.writable or key in seen:
                 raise ValueError('select each writable view once, using --local or --public')
             seen.add(key)
-            cells = set(range(ty.size)) - set(indices) if visible else set(indices)
-            if len(cells) == ty.size:
+            cells = set(range(ty.cells)) - set(indices) if visible else set(indices)
+            if len(cells) == ty.cells:
                 omitted.add(key)
             else:
                 hidden.update((key, i) for i in cells)

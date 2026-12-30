@@ -181,6 +181,9 @@ impl<'s> State<'s> {
         match expr.kind {
             Expr::Name => self.scalars.get_mut(name),
             Expr::Member(index) => self.cells.get_mut(&(name, index)),
+            Expr::RowField(i, field) => self
+                .cells
+                .get_mut(&(name, literal(&nodes[i])? * 64 + field)),
             Expr::Index(i) => self.cells.get_mut(&(name, literal(&nodes[i])?)),
             _ => None,
         }
@@ -1075,6 +1078,7 @@ impl<'s> Checker<'_, 's> {
                         if !self.resources.get(key.text).is_some_and(|s| {
                             s.kind == Kind::View
                                 && s.domain == ty.domain
+                                && s.block == ty.block
                                 && (s.record, s.width, s.count) == (ty.record, ty.width, ty.count)
                         }) {
                             return Err(name.error("E77", "loan type or extent mismatch"));
@@ -1185,7 +1189,7 @@ impl<'s> Checker<'_, 's> {
                 v.view()
             }
             Expr::Acquire(name) => Range::full(self.resource(*name, Kind::Signal, true)?.width),
-            Expr::Index(index) => {
+            Expr::Index(index) | Expr::RowField(index, _) => {
                 let at = state.rights.access(self.proc, at, "read")?;
                 let ty = self.resource(at, Kind::View, true)?;
                 let i = self.value(state, *index, None, depth + 1)?;
@@ -1198,11 +1202,20 @@ impl<'s> Checker<'_, 's> {
                 if ty.kind == Kind::Receipt && i.lo == i.hi {
                     *state.observed.get_mut(at.text).expect("receipt") |= 1u64 << i.lo;
                 }
-                let initial = Range {
-                    domain: ty.domain,
-                    ..Range::full(ty.width)
+                let (element, key) = if let Expr::RowField(_, field) = expr.kind {
+                    let layout = &self.records[ty.record.expect("checked record block")];
+                    (
+                        layout.fields[field as usize].ty,
+                        literal(&self.nodes[*index]).map(|k| k * 64 + field),
+                    )
+                } else {
+                    (ty, literal(&self.nodes[*index]))
                 };
-                if let Some(k) = literal(&self.nodes[*index]) {
+                let initial = Range {
+                    domain: element.domain,
+                    ..Range::full(element.width)
+                };
+                if let Some(k) = key {
                     state
                         .cells
                         .entry((expr.at.text, k))
@@ -1527,6 +1540,7 @@ impl<'s> Checker<'_, 's> {
             | Expr::Constant(..)
             | Expr::Code(..)
             | Expr::Member(..)
+            | Expr::RowField(..)
             | Expr::Name
             | Expr::Acquire(..)
             | Expr::Index(..)

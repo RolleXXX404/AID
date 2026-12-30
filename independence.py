@@ -27,7 +27,7 @@ class Observer(Side):
         self.private = set()
         for token, ty in module.exports[name].params:
             key = token.s
-            for i in range(ty.size):
+            for i in range(ty.cells):
                 if (key, i) not in rule.private:
                     continue
                 # Model differences even in currently unused cells. The domain

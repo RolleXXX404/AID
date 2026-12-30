@@ -462,6 +462,10 @@ impl<'s> Parser<'s> {
             at: name,
             fields,
             alignment,
+            bytes: layout.map_or_else(
+                || offset.next_multiple_of(usize::from(alignment)),
+                |(_, size, _)| size as usize,
+            ),
             padding,
         });
         Ok(())
@@ -478,12 +482,24 @@ impl<'s> Parser<'s> {
             count: rec.fields.len() as u8,
             record: Some(index),
             domain: None,
+            block: false,
         })
     }
 
     pub(super) fn member(&mut self, base: Token<'s>) -> Result<u64> {
+        self.member_at(base, false)
+    }
+
+    pub(super) fn member_at(&mut self, base: Token<'s>, block: bool) -> Result<u64> {
         self.expect(".")?;
         let field = self.name()?;
+        if self
+            .params
+            .get(base.text)
+            .is_some_and(|ty| ty.block != block)
+        {
+            return Err(field.error("E51", "select the record index before its field"));
+        }
         let layout = self
             .params
             .get(base.text)

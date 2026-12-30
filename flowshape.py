@@ -146,6 +146,11 @@ class Representation:
             'invalid access mode',
         )
         self.domain(ty.domain, ty.width)
+        require(
+            type(ty.block) is bool
+            and (not ty.block or (ty.kind == 'view' and ty.mode == 'loan' and ty.record is not None)),
+            'invalid record block',
+        )
         require(ty.domain is None or ty.kind == 'int'
                 or ty.kind == 'view' and not ty.record and ty.domain.kind in ('signed','float'), 'wrong parameter domain')
         rec = ty.record
@@ -156,7 +161,8 @@ class Representation:
             and identifier(rec.name)
             and ty.kind in ('slot', 'view', 'receipt')
             and type(rec.fields) is tuple
-            and len(rec.fields) == ty.size
+            and 1 <= len(rec.fields) <= 64
+            and (ty.block or len(rec.fields) == ty.size)
             and type(rec.fixed) is bool
             and type(rec.size) is int
             and type(rec.alignment) is int

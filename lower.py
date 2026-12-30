@@ -129,9 +129,15 @@ class Emitter:
         if op == 'acquire':
             _, ptr = self.resources[inst.resource]
             return self.fresh(f'load atomic i{w}, ptr {ptr} acquire, align {w // 8}')
-        if op in ('index', 'member'):
+        if op in ('index', 'member', 'row_field'):
             ty, ptr = self.resources[inst.resource]
-            if op == 'member':
+            if op == 'row_field':
+                record = ty.record
+                offset = record.fields[args[1].key].offset
+                addr = self.fresh(
+                    f'getelementptr [{record.size} x i8], ptr {ptr}, {self.typed(args[0])}, i32 {offset}'
+                )
+            elif op == 'member':
                 offset = ty.element(args[0].key).offset
                 addr = self.fresh(f'getelementptr i8, ptr {ptr}, i32 {offset}')
             else:

@@ -71,15 +71,23 @@ pub struct Snapshot<'s> {
     pub query: String,
 }
 
-enum Argument {
+enum Argument<'s> {
     Word(String),
     Loan(Vec<String>),
+    Block(&'s str),
+}
+
+#[derive(Clone, Copy)]
+struct BlockLoan<'s> {
+    ty: Type,
+    root: &'s str,
+    diagnostic: Option<(usize, usize)>,
 }
 
 struct Call<'s> {
     at: Token<'s>,
     path: String,
-    actual: Vec<Argument>,
+    actual: Vec<Argument<'s>>,
     result: String,
     reads: usize,
 }
@@ -124,6 +132,7 @@ struct Proof<'a, 's> {
     pending: Vec<Call<'s>>,
     arguments: BTreeMap<String, (usize, String)>,
     loans: BTreeMap<&'s str, (Type, Vec<String>)>,
+    block_loans: BTreeMap<&'s str, BlockLoan<'s>>,
     obligations: Vec<Requirement<'s>>,
     bindings: BTreeMap<&'s str, Symbol>,
     program: &'a Program<'s>,
@@ -472,14 +481,7 @@ impl<'a, 's> Proof<'a, 's> {
     fn cell(&mut self, name: &'s str, idx: u64) -> String {
         let (p, ty) = self.params[name];
         let field = ty.element(&self.program.records, idx);
-        let label = if let Some(layout) = ty.record {
-            format!(
-                "{name}.{}",
-                self.program.records[layout].fields[idx as usize].name
-            )
-        } else {
-            format!("{name}[{idx}]")
-        };
+        let label = ty.cell_label(&self.program.records, name, idx as usize);
         self.variable(format!("m{p}_{idx}"), field, label)
     }
 
@@ -558,10 +560,14 @@ impl<'a, 's> Proof<'a, 's> {
                 for (&id, (_, ty)) in args.iter().zip(&f.params) {
                     actual.push(
                         if let Expr::Reference(token) = self.program.exprs[id].kind {
-                            let cells = (0..ty.count)
-                                .map(|i| self.read_cell(state, token.text, u64::from(i)))
-                                .collect();
-                            Argument::Loan(cells)
+                            if ty.block {
+                                Argument::Block(self.proc.root(token.text))
+                            } else {
+                                let cells = (0..ty.cells(&self.program.records))
+                                    .map(|i| self.read_cell(state, token.text, i))
+                                    .collect();
+                                Argument::Loan(cells)
+                            }
                         } else {
                             Argument::Word(self.program_value(state, id))
                         },
@@ -620,6 +626,26 @@ impl<'a, 's> Proof<'a, 's> {
             Expr::Old(_) => unreachable!("old outside contract"),
             Expr::Member(k) => return self.read_cell(state, x.at.text, *k),
             Expr::Acquire(name) => return self.acquire(state, name.text, w),
+            Expr::RowField(index, field) => {
+                let name = x.at.text;
+                let ty = self.params[self.proc.root(name)].1;
+                let count = self.program.records[ty.record.expect("checked block")]
+                    .fields
+                    .len() as u64;
+                if let Expr::Literal(k) | Expr::Constant(k, _) = self.program.exprs[*index].kind {
+                    return self.read_cell(state, name, k * count + *field);
+                }
+                let sub = self.program_value(state, *index);
+                let mut value = bv(0, w);
+                for i in 0..u64::from(ty.count) {
+                    let item = self.read_cell(state, name, i * count + *field);
+                    value = format!(
+                        "(ite (= {sub} {}) {item} {value})",
+                        bv(i, self.widths[*index])
+                    );
+                }
+                value
+            }
             Expr::Index(index) => {
                 // The checker already proved the extent and the index type.
                 // These two leaves cannot read memory or produce events.
@@ -1005,6 +1031,36 @@ impl<'a, 's> Proof<'a, 's> {
 
     fn access(&mut self, at: Token<'s>, idx: u64, old: bool) -> Result<Symbol> {
         let name = at.text;
+        if let Some(loan) = self.block_loans.get(name).copied() {
+            // Blocks cannot be edited or moved. The input word remains the
+            // same at every call and is needed only for a referenced field.
+            if idx >= loan.ty.cells(&self.program.records) {
+                return Err(at.error("E24", "invalid loan index"));
+            }
+            let term = self.cell(loan.root, idx);
+            let field = loan.ty.element(&self.program.records, idx);
+            if let Some((call, parameter)) = loan.diagnostic {
+                let key = format!("arg{}_{parameter}_{idx}", call + 1);
+                if !self.arguments.contains_key(&key) {
+                    let label = loan
+                        .ty
+                        .cell_label(&self.program.records, name, idx as usize);
+                    writeln!(
+                        self.smt,
+                        "(define-fun {key} () {} {term})",
+                        sort(field.width)
+                    )
+                    .unwrap();
+                    if signed(field.domain) {
+                        self.signed_names.insert(key.clone(), field.width);
+                    } else if floating(field.domain) {
+                        self.float_names.insert(key.clone(), field.width);
+                    }
+                    self.arguments.insert(key, (call, label));
+                }
+            }
+            return Ok(Symbol::new(term, field));
+        }
         if let Some((ty, fields)) = self.loans.get(name) {
             let raw = fields
                 .get(idx as usize)
@@ -1024,7 +1080,7 @@ impl<'a, 's> Proof<'a, 's> {
         if !matches!(ty.kind, Kind::View | Kind::Receipt | Kind::Slot) {
             return Err(at.error("E70", "expected an input or output row"));
         }
-        if idx >= u64::from(ty.count) {
+        if idx >= ty.cells(&self.program.records) {
             return Err(at.error("E24", "postcondition index outside row"));
         }
         let field = ty.element(&self.program.records, idx);
@@ -1072,6 +1128,31 @@ impl<'a, 's> Proof<'a, 's> {
             return Ok(Symbol::new(self.define(field.width, raw), field));
         }
         Ok(Symbol::new(self.cell(name, idx), field))
+    }
+
+    fn block_word(&self, base: Token<'s>, index: Id, field: u64) -> Result<u64> {
+        let ty = self
+            .block_loans
+            .get(base.text)
+            .map(|p| p.ty)
+            .or_else(|| self.params.get(base.text).map(|p| p.1))
+            .ok_or_else(|| base.error("E70", "unknown record block"))?;
+        let sub = &self.program.exprs[index];
+        let row = match sub.kind {
+            Expr::Literal(k) if sub.at.text == "-" && k != 0 => {
+                return Err(base.error("E24", "negative record index"));
+            }
+            Expr::Literal(k) => k,
+            Expr::Constant(k, t) if t.domain.is_none() => k,
+            _ => return Err(sub.at.error("E70", "expected a constant record index")),
+        };
+        if row >= u64::from(ty.count) {
+            return Err(base.error("E24", "contract index outside block"));
+        }
+        let n = self.program.records[ty.record.expect("checked record block")]
+            .fields
+            .len() as u64;
+        Ok(row * n + field)
     }
 
     fn contract_leaf(&mut self, id: Id, expected: Option<Type>) -> Result<Symbol> {
@@ -1153,6 +1234,7 @@ impl<'a, 's> Proof<'a, 's> {
                 let inner = &self.program.exprs[*id];
                 let idx = match inner.kind {
                     Expr::Member(idx) => idx,
+                    Expr::RowField(index, field) => self.block_word(inner.at, index, field)?,
                     Expr::Index(i) => {
                         let sub = &self.program.exprs[i];
                         match sub.kind {
@@ -1173,6 +1255,10 @@ impl<'a, 's> Proof<'a, 's> {
                 self.access(inner.at, idx, true)?
             }
             Expr::Member(idx) => self.access(at, *idx, false)?,
+            Expr::RowField(index, field) => {
+                let flat = self.block_word(at, *index, *field)?;
+                self.access(at, flat, false)?
+            }
             Expr::Index(index) => {
                 let sub = &self.program.exprs[*index];
                 let idx = match sub.kind {
@@ -1559,6 +1645,7 @@ impl<'a, 's> Proof<'a, 's> {
             | Expr::Outcome(..)
             | Expr::Old(..)
             | Expr::Index(..)
+            | Expr::RowField(..)
             | Expr::Member(..) => self.contract_leaf(id, expected)?,
         };
         if floating(value.ty.domain) && !self.proc.fp {
@@ -1791,18 +1878,22 @@ impl<'a, 's> Proof<'a, 's> {
             {
                 let term = match argument {
                     Argument::Word(term) => term,
+                    Argument::Block(root) => {
+                        self.block_loans.insert(
+                            token.text,
+                            BlockLoan {
+                                ty: *ty,
+                                root,
+                                diagnostic: (!function.requires.is_empty()).then_some((call_id, i)),
+                            },
+                        );
+                        continue;
+                    }
                     Argument::Loan(fields) => {
                         if !function.requires.is_empty() {
                             for (j, term) in fields.iter().enumerate() {
                                 let key = format!("arg{}_{i}_{j}", call_id + 1);
-                                let label = if let Some(r) = ty.record {
-                                    format!(
-                                        "{}.{}",
-                                        token.text, self.program.records[r].fields[j].name
-                                    )
-                                } else {
-                                    format!("{}[{j}]", token.text)
-                                };
+                                let label = ty.cell_label(&self.program.records, token.text, j);
                                 let field = ty.element(&self.program.records, j as u64);
                                 writeln!(
                                     self.smt,
@@ -1868,6 +1959,7 @@ impl<'a, 's> Proof<'a, 's> {
             }
             self.bindings.clear();
             self.loans.clear();
+            self.block_loans.clear();
         }
         Ok(())
     }
@@ -1880,6 +1972,7 @@ impl<'a, 's> Proof<'a, 's> {
         let mut proof = Self {
             pending: Vec::new(),
             loans: BTreeMap::new(),
+            block_loans: BTreeMap::new(),
             arguments: BTreeMap::new(),
             signed_names: BTreeMap::new(),
             float_names: BTreeMap::new(),

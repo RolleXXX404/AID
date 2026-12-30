@@ -408,6 +408,9 @@ impl<'s> Parser<'s> {
             self.take()?;
         }
         let (_, mut ty) = self.param_type(name)?;
+        if ty.block && mode != Mode::Loan {
+            return Err(name.error("E94", "a block of records requires a shared loan"));
+        }
         if mode != Mode::Plain
             && ty.kind != Kind::View
             && !(mode == Mode::Own && matches!(ty.kind, Kind::Slot | Kind::Receipt))
@@ -432,7 +435,15 @@ impl<'s> Parser<'s> {
         self.take()?;
         self.expect("<")?;
         if kind != Kind::Signal && self.layouts.contains_key(self.current.text) {
-            let ty = self.resource_type(kind)?;
+            let mut ty = self.resource_type(kind)?;
+            if kind == Kind::View && self.accept(",")? {
+                let n = self.nat()?;
+                if !(1..=64).contains(&n) {
+                    return Err(name.error("E04", "record count must be 1..64"));
+                }
+                ty.block = true;
+                ty.count = n as u8;
+            }
             self.expect(">")?;
             return Ok((name, ty));
         }
@@ -462,6 +473,7 @@ impl<'s> Parser<'s> {
                 kind,
                 width: element.width,
                 count,
+                block: false,
                 record: None,
                 domain: element.domain,
             },
@@ -941,7 +953,10 @@ impl<'s> Parser<'s> {
             } else if self.in_post && name.text == "old" && self.accept("(")? {
                 let id = self.expr(1, depth + 1)?;
                 self.expect(")")?;
-                if !matches!(self.exprs[id].kind, Expr::Member(_) | Expr::Index(_)) {
+                if !matches!(
+                    self.exprs[id].kind,
+                    Expr::Member(_) | Expr::Index(_) | Expr::RowField(..)
+                ) {
                     return Err(name.error("E70", "old() expects a memory field or cell"));
                 }
                 self.push(name, Expr::Old(id))
@@ -1002,7 +1017,12 @@ impl<'s> Parser<'s> {
             } else if self.current.text == "." {
                 self.wire_expr(name, depth + 1)?
             } else if self.current.text == "[" {
-                self.indexed(name)?;
+                let block = self.params.get(name.text).is_some_and(|ty| ty.block);
+                if block {
+                    self.expect("[")?;
+                } else {
+                    self.indexed(name)?;
+                }
                 let index = if self.in_post && self.indices.contains_key(self.current.text) {
                     let source = self.take()?;
                     let value = self.displaced_index(self.indices[source.text])?;
@@ -1011,7 +1031,17 @@ impl<'s> Parser<'s> {
                     self.expr(1, depth + 1)?
                 };
                 self.expect("]")?;
-                self.push(name, Expr::Index(index))
+                if block {
+                    if self.current.text != "." {
+                        return Err(
+                            name.error("E51", "a block read needs an indexed record and a field")
+                        );
+                    }
+                    let field = self.member_at(name, true)?;
+                    self.push(name, Expr::RowField(index, field))
+                } else {
+                    self.push(name, Expr::Index(index))
+                }
             } else if self.current.text == "(" {
                 if self.in_post {
                     return Err(name.error("E70", "contracts cannot call executable functions"));

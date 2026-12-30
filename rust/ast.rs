@@ -22,6 +22,7 @@ pub struct Type {
     pub count: u8,
     pub domain: Option<usize>,
     pub record: Option<usize>,
+    pub block: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -45,12 +46,42 @@ impl Type {
             count: 1,
             domain,
             record: None,
+            block: false,
         }
     }
 
     pub fn element(self, records: &[Record<'_>], index: u64) -> Self {
-        self.record
-            .map_or(self, |r| records[r].fields[index as usize].ty)
+        self.record.map_or(self, |r| {
+            let fields = &records[r].fields;
+            let n = index as usize;
+            fields[if self.block { n % fields.len() } else { n }].ty
+        })
+    }
+
+    pub fn cells(self, records: &[Record<'_>]) -> u64 {
+        let fields = if self.block {
+            records[self.record.expect("record block")].fields.len() as u64
+        } else {
+            1
+        };
+        u64::from(self.count) * fields
+    }
+
+    pub fn cell_label(self, records: &[Record<'_>], name: &str, index: usize) -> String {
+        if let Some(layout) = self.record {
+            let fields = &records[layout].fields;
+            if self.block {
+                format!(
+                    "{name}[{}].{}",
+                    index / fields.len(),
+                    fields[index % fields.len()].name
+                )
+            } else {
+                format!("{name}.{}", fields[index].name)
+            }
+        } else {
+            format!("{name}[{index}]")
+        }
     }
 }
 
@@ -80,6 +111,7 @@ pub struct Record<'s> {
     pub at: Token<'s>,
     pub fields: Vec<Member<'s>>,
     pub alignment: u8,
+    pub bytes: usize,
     pub padding: Vec<usize>,
 }
 
@@ -130,6 +162,7 @@ pub enum Expr<'s> {
     Constant(u64, Type),
     Code(Id),
     Member(u64),
+    RowField(Id, u64),
     Outcome(Token<'s>),
     Not(Id),
     Neg(Id),

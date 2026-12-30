@@ -51,6 +51,7 @@ class Argument:
     count: int = 1
     record: Record | None = None
     domain: Domain | None = None
+    block: bool = False
 
     @property
     def indirect(self):
@@ -77,9 +78,16 @@ class Argument:
     def descriptor(self, target):
         result = dict(name=self.name, source=self.source, role=self.role)
         if self.record:
-            result.update(type='pointer', element=self.record.name.s, count=1,
-                          alignment=self.record.alignment, bytes=self.record.size,
-                          writable=self.writable, atomic=False)
+            count = self.count if self.block else 1
+            result.update(
+                type='pointer',
+                element=self.record.name.s,
+                count=count,
+                alignment=self.record.alignment,
+                bytes=self.record.size * count,
+                writable=self.writable,
+                atomic=False,
+            )
         elif self.indirect:
             result.update(type='pointer', element=word_type(self.width, self.domain), count=self.count,
                           alignment=self.width // 8, bytes=self.count * self.width // 8,
@@ -117,7 +125,7 @@ def arguments(proc: Procedure):
             yield Argument(key + 'next', name.s, 'next', 32)
         else:
             role = 'value' if ty.kind == 'int' else ty.mode or ty.kind
-            yield Argument(key, name.s, role, ty.width, ty.size, ty.record, ty.domain)
+            yield Argument(key, name.s, role, ty.width, ty.size, ty.record, ty.domain, ty.block)
 
 
 def target_info(target, *, simd=None):
@@ -143,6 +151,8 @@ def describe(module, *, simd=None):
             if ty.record:
                 del item['width']
                 item['record'] = ty.record.name.s
+                if ty.block:
+                    item['count'] = ty.size
             elif signed(ty.domain) or real(ty.domain):
                 item['type'] = ty.domain.name.s
                 if ty.kind == 'view':
@@ -270,6 +280,8 @@ def describe(module, *, simd=None):
     if any(p.fp for p in module.procs.values()):
         data['version'] = 4
         data['target']['fp_features'] = FEATURES[target].split(',') if FEATURES[target] else []
+    if any(ty.block for p in module.procs.values() for _, ty in p.params):
+        data['version'] = 5
     return data
 
 
@@ -296,7 +308,10 @@ def annotations(proc):
     for name, ty in proc.params:
         if ty.record:
             rec = ty.record
-            yield f'{name.s}: {ty.kind} of {rec.name.s}, {rec.size} bytes, alignment {rec.alignment}'
+            if ty.block:
+                yield f'{name.s}: {ty.size} consecutive {rec.name.s} records, stride {rec.size} bytes, alignment {rec.alignment}'
+            else:
+                yield f'{name.s}: {ty.kind} of {rec.name.s}, {rec.size} bytes, alignment {rec.alignment}'
             if ty.kind != 'slot':
                 for member in rec.fields:
                     if member.domain and member.domain.value_class:
@@ -313,6 +328,8 @@ def annotations(proc):
             yield f'{name.s} requires an initialized exclusive object disjoint from all other arguments'
             if ty.mode=='own':
                 yield f'drop ends the right to {name.s} without freeing its backing storage'
+        elif ty.block:
+            yield f'{name.s} requires {ty.size} stable, initialized records'
         elif ty.record and ty.kind == 'view':
             yield f'{name.s} requires one stable, initialized record'
         elif ty.record and ty.kind == 'slot':

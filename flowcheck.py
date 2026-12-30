@@ -174,7 +174,7 @@ class Frame:
     casts: dict[Ref, Domain] = field(default_factory=dict)
     bits: dict[Ref, tuple[int, int]] = field(default_factory=dict)
     dead: bool = False
-    cells: dict[tuple[str, str, int], Cell] = field(default_factory=dict)
+    cells: dict[tuple[str, str, int | tuple[int, int]], Cell] = field(default_factory=dict)
     excluded: dict[Ref, int] = field(default_factory=dict)
     divisions: frozenset[tuple[Ref, Ref]] = frozenset()
     ordered: frozenset[tuple[Ref, Ref, bool]] = frozenset()
@@ -242,6 +242,8 @@ class Frame:
         index = inst.args[0].key
         if type(index) is not int:
             return
+        if inst.op == 'row_field':
+            index = (index, inst.args[1].key)
         key = inst.resource, inst.token.s, index
         value = inst.result
         cell = self.cells.get(key)
@@ -749,7 +751,7 @@ class Verifier:
                     and fm.real(inst.result.domain) and not (inst.spans or inst.tested or inst.resource),
                     'invalid floating conversion')
             return full(w)
-        if op not in ('call','bind','index','member') and args and fm.real(args[0].domain):
+        if op not in ('call','bind','index','member','row_field') and args and fm.real(args[0].domain):
             unary = op in fm.FUNCTIONS or op=='neg'
             boolean = op in fm.PREDICATES or op in COMPARISONS
             require(self.proc.fp and (unary or op in fm.OPERATORS or op in COMPARISONS)
@@ -799,9 +801,13 @@ class Verifier:
                     require(frame.rights.check(self.proc,r.token,r.token.s,'loan')==r.resource,
                             'invalid call borrow')
                     actual=self.resources[r.resource]
-                    require(actual.kind=='view' and actual.domain==ty.domain
-                            and (actual.width,actual.size,actual.record)==(ty.width,ty.size,ty.record),
-                            'borrowed object type mismatch')
+                    require(
+                        actual.kind == 'view'
+                        and actual.domain == ty.domain
+                        and actual.block == ty.block
+                        and (actual.width, actual.size, actual.record) == (ty.width, ty.size, ty.record),
+                        'borrowed object type mismatch',
+                    )
             require((w,inst.result.domain)==(fn.result,fn.returns), 'invalid call result')
             require(self.proc.fp or not fn.fp, 'call crosses the FP profile boundary')
             self.called[inst.resource] = fn
@@ -809,22 +815,47 @@ class Verifier:
             return callee.bounds
         if args and sm.signed(args[0].domain) and op not in ('bind', 'raw', 'code'):
             return signed_operation(inst, bounds, frame)
-        if op not in ('member', 'index', 'bind'):
+        if op not in ('member', 'index', 'row_field', 'bind'):
             require(inst.result.domain is None, 'forged nominal result')
         if op in ('==', '!='):
             require(len(args) == 2 and args[0].domain == args[1].domain, 'comparison of different domains')
         elif op not in ('bind', 'code', 'raw'):
             require(all(arg.domain is None for arg in args), 'nominal operand in integer operation')
-        if op in ('acquire', 'index', 'member'):
+        if op in ('acquire', 'index', 'member', 'row_field'):
             name = inst.resource
             if op!='acquire':
                 require(frame.rights.check(self.proc,inst.token,inst.token.s,'read')==name,'invalid read alias')
             effect = 'acquire' if op == 'acquire' else 'read'
             require((effect, name) in self.effects, 'access without declared effect')
             ty = self.resources[name]
+            if op == 'row_field':
+                require(
+                    ty.block
+                    and ty.mode == 'loan'
+                    and ty.kind == 'view'
+                    and len(args) == 2
+                    and args[0].width in INTEGERS
+                    and 0 <= bounds[0][0] <= bounds[0][1] < ty.size,
+                    'unproven record index',
+                )
+                index = args[1].key
+                require(
+                    type(index) is int and args[1].width == 32 and 0 <= index < len(ty.record.fields),
+                    'invalid block field',
+                )
+                field = ty.record.fields[index]
+                require((field.width, field.domain) == (w, inst.result.domain), 'wrong block field type')
+                return full(w, field.domain)
             if op == 'member':
-                require(ty.record and len(args) == 1 and type(args[0].key) is int
-                        and args[0].width == 32 and args[0].key < ty.size, 'invalid member select')
+                require(
+                    ty.record
+                    and not ty.block
+                    and len(args) == 1
+                    and type(args[0].key) is int
+                    and args[0].width == 32
+                    and args[0].key < ty.size,
+                    'invalid member select',
+                )
                 index = args[0].key
                 field = ty.element(index)
                 require(field.width == w and field.domain == inst.result.domain, 'wrong member type')
@@ -1026,7 +1057,7 @@ class Verifier:
                             frame.bits[inst.result] = frame.bits[operand]
                         if operand in frame.excluded:
                             frame.excluded[inst.result] = frame.excluded[operand]
-                    if inst.op in ('member', 'index'):
+                    if inst.op in ('member', 'index', 'row_field'):
                         frame.read(inst)
                     self.producers[inst.result] = inst
                 elif isinstance(inst,Change):

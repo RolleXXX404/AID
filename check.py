@@ -130,7 +130,7 @@ class State:
     mutable: set[str] = field(default_factory=set)
     rights: Rights = field(default_factory=Rights)
     dead: bool = False
-    cells: dict[tuple[str, int], Value] = field(default_factory=dict)
+    cells: dict[tuple[str, int | tuple[int, int]], Value] = field(default_factory=dict)
     comparison: tuple[Node, Value, Value] | None = None
     divisions: frozenset[tuple[Ref, Ref]] = frozenset()
     ordered: frozenset[tuple[Ref, Ref, bool]] = frozenset()
@@ -172,6 +172,8 @@ class State:
             return self.names, node.t.s
         if node.op == 'member':
             return self.cells, (node.t.s, node.args[0])
+        if node.op == 'row_field' and (index := literal(node.args[0])) is not None:
+            return self.cells, (node.t.s, (index, node.args[1]))
         if node.op == 'index' and (index := literal(node.args[0])) is not None:
             return self.cells, (node.t.s, index)
         # A new acquire has no stable place, even for the same signal.
@@ -565,7 +567,7 @@ class Checker:
             self.value_depth -= 1
         # Each read has a fresh SSA definition. Only facts can survive
         # re-reading a stable place during the same ownership interval.
-        if n.op in ('member', 'index'):
+        if n.op in ('member', 'index', 'row_field'):
             table, key = env.place(n)
             if key is not None:
                 v = replace(table.get(key, v), ref=v.ref)
@@ -802,7 +804,7 @@ class Checker:
                 env.observed.add((root, index))
             return top(self.operation(t, op, member.width, [Ref(index, 32)],
                                       resource=root, domain=member.domain))
-        if op == 'index':
+        if op in ('index', 'row_field'):
             root=env.rights.check(self.p,t,t.s,'read')
             ty = self.resource(replace(t,s=root), EFFECTS['read'], 'read')
             i = self.value(env, args[0])
@@ -813,6 +815,13 @@ class Checker:
                 env.fail(t, 'E24', f'index not proven within 0..{ty.size-1}, got {got}', i)
             if ty.kind == 'receipt' and i.lo == i.hi:
                 env.observed.add((root, i.lo))
+            if op == 'row_field':
+                field = ty.record.fields[args[1]]
+                return top(
+                    self.operation(
+                        t, op, field.width, [i.ref, Ref(args[1], 32)], resource=root, domain=field.domain
+                    )
+                )
             return top(self.operation(t, op, ty.width, [i.ref], resource=root, domain=ty.domain))
         context = None if op in CMP else expected
         if context is None and args[0].op in ('lit','real') and args[1].op in ('lit','real') and (
