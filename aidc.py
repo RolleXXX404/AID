@@ -42,6 +42,9 @@ def dump_unknown(errors, path):
 
 
 def main():
+    if sys.argv[1:2] == ['guide']:
+        from aidguide import main as guide
+        sys.exit(guide(sys.argv[2:]))
     if len(sys.argv)>1 and sys.argv[1]=='diagnose-unknown':
         from unknown_profile import main as profile_unknown
         sys.exit(profile_unknown(sys.argv[2:]))
@@ -60,8 +63,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('action', choices=('check', 'run', 'flow', 'abi', 'raw', 'ir', 'asm', 'obj',
                                           'build', 'batch', 'specialize', 'prove', 'explain', 'verify', 'replay',
-                                          'outcomes', 'independent', 'window', 'handoff', 'diagnose-unknown'))
-    parser.add_argument('source', type=Path, help='AID source, JSONL / - for batch, or error code for explain')
+                                          'outcomes', 'independent', 'window', 'handoff', 'diagnose-unknown', 'guide'))
+    parser.add_argument('source', type=Path, help='AID source (- for check/prove), JSONL for batch, or help topic')
     parser.add_argument('--module',type=Path,action='append',default=[],metavar='FILE',
                         help='prepend this explicit module source in command-line order, repeatable')
     parser.add_argument('--target', choices=TARGETS, default='aarch64')
@@ -216,7 +219,8 @@ def execute(parser,args):
     if args.action == 'run' and not args.proc:
         parser.error('run requires --proc NAME')
     try:
-        paths=[*args.module,args.source]
+        stdin = args.action in ('check','prove') and args.source == Path('-')
+        paths = [*args.module] if stdin else [*args.module,args.source]
         if args.dump_unknown and args.out and args.dump_unknown.resolve() == args.out.resolve():
             parser.error('the UNKNOWN diagnostic and compilation output must have different paths')
         if args.out and any(path.resolve() == args.out.resolve()
@@ -228,6 +232,9 @@ def execute(parser,args):
         ):
             parser.error('refusing to overwrite the reference ABI')
         inputs=[path.read_bytes() for path in paths]
+        if stdin:
+            paths.append(args.source)
+            inputs.append(sys.stdin.buffer.read())
         parts = [normalize_source(data.decode('utf-8')) for data in inputs]
         source='\n'.join(parts)
         original=source.encode('utf-8') if args.module else inputs[0]

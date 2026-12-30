@@ -1,0 +1,247 @@
+@start|Первый запуск|hello basics proc check run начало|docs/start.md|E01 E02 E03 E06 E11
+Сохраните пример в main.aid. Проверьте его и передайте два числа интерпретатору.
+  aid check main.aid
+  aid run main.aid --proc smaller --args '[8,3]'
+Ожидаемый результат 3. Имена в AID состоят из символов ASCII. В комментарии // допустим UTF-8.
+===
+proc smaller(a: u32, b: u32) -> u32 uses [] {
+    if a < b { return a; }
+    return b;
+}
+@integers|Целые числа и переполнение|int long i32 i64 u32 u64 arithmetic checked add_checked div_checked арифметика|docs/arithmetic.md|E04 E10 E12 E14 E15 E16 E17 E19
+Обычные операции требуют доказанной границы. Сложение +% явно разрешает перенос по модулю. Формы add_checked и div_checked передают управление в ветвь отказа. Для деления учитывайте ноль и переполнение минимума знакового типа при делении на −1.
+===
+proc bump(x: u32) -> u32 uses [] {
+    let n = add_checked(x, 1) else return 0;
+    return n;
+}
+@bounds|Границы индекса|guard view index egress границы индекс|docs/guards.md|E24
+Для длины 4 докажите i < 4 по каждому пути к чтению. Проверьте тот же экземпляр значения, которым индексируете массив. После нового acquire нужна новая проверка. В контракте предварительное условие можно поставить слева от =>.
+===
+proc at(a: loan view<u32,4>, i: u32) -> u32 uses [read(a)]
+    ensures [all j in 0..4 { i == j => result == a[j] }, i >= 4 => result == 0] {
+    guard i < 4 else return 0;
+    return a[i];
+}
+@contracts|Постусловия и отказы без записи|ensures old result unwritten postconditions контракты|docs/postconditions.md|E70 E71 E72 E90
+Опишите успешный и ошибочный выходы. old читает входное значение, unwritten исключает даже запись с последующим восстановлением. В E72 причина false означает ложный закон, undefined означает недоказанную определённость. Модель вызова может допускать больше вариантов, чем конкретное тело помощника.
+  aid prove main.aid --group-claims 8
+===
+proc put(a: edit view<u32,1>, x: u32) -> u32 uses [read(a), write(a)]
+    ensures [x > 7 => result == 1 && unwritten(a),
+             x <= 7 => result == 0 && a[0] == x] {
+    guard x <= 7 else return 1;
+    a[0] = x;
+    return 0;
+}
+@proof|Диагностика доказательства|prove unknown z3 smt2 --group-claims --profile диагноз|docs/proof-profile.md|E74
+При E74 выпуск остановлен. Сохраните запрос до изменения программы. Диагностический повтор не разрешает сборку. Для поиска дорогого условия у уже доказанного модуля используйте --profile в Python.
+  aid prove main.aid --dump-unknown failed.smt2
+  aid diagnose-unknown failed.smt2
+Выберите новое имя файла. В проверенной программе файл отказа не создаётся.
+===
+proc keep(x: u64) -> u64 uses [] ensures [result == x] {
+    return x;
+}
+@calls|Функции и внутренние процедуры|fn internal requires effects uses вызов эффекты|docs/internal.md|E05 E13 E20 E21 E23 E75 E76 E77 E78 E79
+Объявите помощника раньше вызова. Передайте заём через & или &mut и разрешите эффекты в обеих сигнатурах. Вызывающая сторона обязана доказать requires. После возврата она может использовать только объявленные гарантии помощника. Рекурсия запрещена.
+===
+internal proc save(a: edit view<u32,1>, x: u32) -> u32
+    uses [read(a), write(a)] requires [x < 4]
+    ensures [result == 0, a[0] == x] {
+    a[0] = x;
+    return 0;
+}
+proc submit(a: edit view<u32,1>, n: u32) -> u32
+    uses [read(a), write(a)] ensures [result == 0 => a[0] == n] {
+    guard n < 4 else return 1;
+    return save(&mut a, n);
+}
+@modules|Области имён и импорт|module use pub namespace модули импорт|docs/modules.md|E84 E85 E86 E87 E89
+Определите открытые имена внутри module. Полный путь разделяется ::. Для короткого имени используйте use с необязательным as. Дополнительные исходники указывайте через --module в порядке зависимостей.
+===
+module board {
+    pub const WIDTH: u32 = 24;
+}
+use board::WIDTH as W;
+proc column(cell: u32) -> u32 uses [] {
+    return cell % W;
+}
+@values|Классы значений и уточнение типа|value class is !is smart casts типы|docs/choices.md|E91 E93
+Индексу можно дать собственный тип и допустимый диапазон. Проверка is уточняет тип неизменяемого слова до конца пути, где условие доказано. Новое чтение сигнала получает самостоятельное значение.
+===
+value class Lane(val index: u32) in 0..4;
+proc lane(n: u32) -> u32 uses [] {
+    guard n is Lane else return 4;
+    return n.index;
+}
+@when|Выбор варианта и коды ошибок|enum error const code choice выбор перечисление|docs/choices.md|E52 E53 E55 E92
+Укажите каждое значение перечисления или завершите выбор ветвью else. У выражения when все ветви дают один тип. Для грубой численной границы используйте in, для проверки домена используйте is.
+===
+enum Mode: u32 { Slow = 1; Fast = 2; }
+proc delay(m: Mode) -> u32 uses [] {
+    return when (m) {
+        Mode.Slow -> 160;
+        Mode.Fast -> 90;
+    };
+}
+@resources|Линейные ресурсы и порядок завершения|finish ordered slot receipt cancel publish consume retain stage ресурс|docs/multiple.md|E22 E30 E31 E32 E33 E34 E35 E36 E37 E38 E60 E61
+Каждый слот публикуется или отменяется. Каждая квитанция потребляется или сохраняется. Перед публикацией подготовьте каждое поле ровно один раз. Перед потреблением прочитайте все поля. Для нескольких ресурсов перечислите решения в порядке ordered на каждом выходе.
+===
+proc relay(src: receipt<u32,1>, dst: slot<u32,1>) -> u32
+    uses [read(src), publish(dst) on 0, consume(src) on 0] ordered [dst, src] {
+    let x = src[0];
+    guard x != 0 else { finish [cancel dst, retain src] -> 1; }
+    stage dst[0] = x;
+    finish [publish dst, consume src] -> 0;
+}
+@retry|Повтор с пределом числа попыток|do exhausted retrying повтор|docs/retry.md|E99
+Тело исполняется хотя бы один раз. Истинное when требует новой попытки, а после последней переводит в exhausted. Допускается от 1 до 256 попыток. Обычный выход сохраняет отрицание условия для той же версии значения.
+===
+proc sample(s: signal<u32>) -> u32 uses [acquire(s)] {
+    let mut x: u32 = 0;
+    do { x = acquire(s); } when x > 6 limit 4 exhausted return 7;
+    return x + 1;
+}
+@observations|История чтений и их порядок|acquire signal reads observed before порядок чтения|docs/before.md|E07
+reads считает исполненные чтения сигнала за вызов. Для observed и before требуется существующий номер начиная с нуля. before задаёт строгий локальный порядок. Из него нельзя вывести межпоточную синхронизацию. Для атомарных сигналов выберите нативную цель.
+===
+proc sample(a: signal<u32>, b: signal<u32>) -> u32
+    uses [acquire(a), acquire(b)]
+    ensures [reads(a) == 1 && reads(b) == 1, before(a, 0, b, 0),
+             result == observed(b, 0)] {
+    let first = acquire(a);
+    return acquire(b);
+}
+@wire|Побитовый формат слова|pack bits mask маска биты упаковка|docs/wire.md|E40 E41 E42 E43 E44 E45 E46
+В wire укажите непересекающиеся полуоткрытые диапазоны и резерв _. У pack перечислите все именованные поля. До вызова докажите, что каждое значение помещается в своё поле.
+===
+wire Pair: u32 { low: 0..8; _: 8..24; high: 24..32; }
+proc edges(x: u32) -> u32 uses [] {
+    return Pair.pack(low=Pair.low(x), high=Pair.high(x));
+}
+@records|Именованные поля и раскладка|record struct layout fields запись поля|docs/records.md|E50 E51 E56 E57
+record описывает именованные поля. Для точных смещений внешнего формата используйте struct с layout и at. Запись соседнего поля сохраняет доказанное ограничение неизменённого счётчика. Передача всей записи в edit может его снять.
+===
+record State { tick: u32; score: u32; }
+proc step(s: edit State) -> u32 uses [read(s), write(s)]
+    ensures [result != 0 => unwritten(s),
+             result == 0 => s.tick == old(s.tick) + 1] {
+    guard s.tick < 512 else return 1;
+    s.score = 0;
+    s.tick += 1;
+    return 0;
+}
+@address|Типизированные адреса|raw offset_checked distance_checked адрес|docs/systems.md|E58
+Имена адресных пространств различаются. Расстояние вычисляется для двух адресов одного типа. Для беззнакового слова представления используйте raw. При выходе за диапазон offset_checked или distance_checked выполняет явную ветвь отказа.
+===
+address Bus: u64;
+proc distance(first: Bus, last: Bus) -> u64 uses [] {
+    let n = distance_checked(last, first) else return 0;
+    return n;
+}
+@ownership|Владение и заимствование|own move drop loan edit borrow заём владение|docs/ownership.md|E94 E95 E96 E97 E98
+loan даёт общее чтение, edit требует исключительного доступа. move передаёт владение новому имени. После drop объект использовать нельзя. На соединении ветвей должны совпасть живые владельцы и действующие займы. Хост отвечает за непересечение несовместимых аргументов при входе.
+===
+record Sample { value: u32; }
+proc clear(s: own Sample) -> u32 uses [read(s), write(s)] {
+    let owned = move s;
+    edit owned as out { out.value = 0; }
+    drop owned;
+    return 0;
+}
+@slices|Срезы и смещения|slice slice_mut buffer срез буфер|docs/slices.md|
+У среза статическая длина. Когда смещение неизвестно заранее, укажите ветвь отказа. Сначала проверяйте base <= capacity, затем count <= capacity - base. Пересекающиеся изменяемые займы запрещены. Срок жизни среза ограничен исходным заёмом.
+===
+internal proc pair(v: edit view<u32,2>) -> u32 uses [write(v)] {
+    v[0] = 4;
+    v[1] = 5;
+    return 0;
+}
+proc place(a: edit buffer<u32,32>, start: u32) -> u32 uses [write(a)] {
+    let target = slice_mut(a, start, 2) else return 1;
+    return pair(target);
+}
+@loops|Ограниченные циклы|for limit mut --loops цикл|docs/loops.md|E80 E81 E82 E83
+Статическая верхняя граница не включается в диапазон. Для переменной длины задайте предел limit и докажите его до входа. Для обычного цикла --loops keep сохраняет обратное ребро в LLVM IR, --loops 4 запрашивает частичную развёртку.
+===
+proc prefix(n: u32) -> u32 uses [] {
+    guard n <= 8 else return 9;
+    let mut count: u32 = 0;
+    for i in 0..n limit 8 { count += 1; }
+    return count;
+}
+@invariants|Индукция и префикс массива|invariant all prefix инвариант префикс|docs/symbolic-all.md|E88
+Проверьте три шага. Инвариант должен быть истинен на входе, сохраняться на каждом переходе и позволять вывести постусловие при выходе. Диапазон 0..i не включает i. Для пустого префикса all истинен. Условие об обработанной части не говорит, что сохранилось за её границей.
+===
+proc fill(dst: edit buffer<u32,1024>, v: u32) -> u32
+    uses [read(dst), write(dst)]
+    ensures [all j in 0..1024 limit 1024 { dst[j] == v }] {
+    for i in 0..1024 invariant [all j in 0..i { dst[j] == v }] {
+        dst[i] = v;
+    }
+    return 0;
+}
+@chunks|Обход полных блоков|chunks_mut blocks блоки|docs/chunks.md|
+Размер блока фиксирован, ёмкость делится на него без остатка. chunks берёт заём для чтения, chunks_mut разрешает изменение текущего блока. Поздний выход сохраняет записи из уже обработанных блоков.
+===
+proc clear(a: edit buffer<u32,128>) -> u32 uses [write(a)] {
+    for block in chunks_mut(a, 8) {
+        for i in 0..8 { block[i] = 0; }
+    }
+    return 0;
+}
+@workspace|Рабочие буферы и состояние|workspaces state solver состояние память|docs/workspaces.md|
+workspace объединяет массивы в одном объекте с фиксированной раскладкой. Выделите память на стороне хоста. Разделите постоянное состояние и пробные данные. Если ошибка должна оставлять решение доступным, проверяйте unwritten для постоянной области.
+===
+workspace Work {
+    src: loan buffer<u32,8>;
+    dst: buffer<u32,8>;
+}
+proc first(w: edit Work) -> u32 uses [read(w), write(w)]
+    ensures [w.dst[0] == w.src[0]] {
+    w.dst[0] = w.src[0];
+    return 0;
+}
+@floating|Вещественные числа и NaN|float double f32 f64 fp nan equal_or_both_nan округление|docs/floating.md|E18
+Выберите точность и укажите uses [fp]. Обычное равенство с NaN ложно. В контрактах equal_or_both_nan допускает пару NaN. Оба вида сравнения считают нули разных знаков равными. Деление различает их. Порядок операций и отдельные округления существенны.
+===
+proc copy(x: double) -> double uses [fp]
+    ensures [equal_or_both_nan(result, x)] {
+    return x;
+}
+@sumsq|Последовательная сумма квадратов|--require-sumsq energy norm норма свёртка|docs/sumsq.md|E73
+Запросите проверку явным флагом. Проверяются нулевое начало, индексы по порядку, умножение и сложение с раздельным округлением, возврат накопителя. Выбор правильных координат до вызова проверяется отдельно.
+  aid prove main.aid --require-sumsq power
+===
+proc power(a: loan buffer<f32,8>) -> f32 uses [fp, read(a)] {
+    let mut total: f32 = 0.0;
+    for i in 0..8 invariant [i <= 8] {
+        total += a[i] * a[i];
+    }
+    return total;
+}
+@simd|Векторизация и машинный код|--simd llvm vectorization оптимизация|docs/simd.md|
+Выберите цель и профиль, затем проверьте готовый объект. --require-simd останавливает сборку, если выбранная процедура не удовлетворяет проверке векторизации. Сравните время на одинаковых входах. Число инструкций само по себе не даёт ускорения.
+  aid build main.aid --target aarch64 --simd neon -O3 --explain-simd -o out
+===
+proc invert(src: loan view<u32,8>, dst: edit view<u32,8>) -> u32
+    uses [read(src), write(dst)] {
+    for i in 0..8 { dst[i] = src[i] ^ 0xffffffff; }
+    return 0;
+}
+@wasm|Вызовы из браузера|wasm32 --wasm-export javascript typescript браузер|docs/wasm-host.md|
+Передайте каждое открытое имя явно. Для хоста проверьте объявление памяти, типы аргументов и расположение полей в поставке. Вызов Wasm не проверяет на стороне хоста взаимное расположение переданных указателей.
+  aid build main.aid --target wasm32 --wasm-export column -O3 -o out
+===
+proc column(cell: u32) -> u32 uses [] {
+    return cell % 24;
+}
+@mutations|Проверка полноты контракта|verify mutate --mutate replay мутации|docs/mutations.md|
+Сначала проверьте исходную процедуру. Затем меняйте только тело. Различие двух доказанных реализаций показывает, что контракт допускает оба поведения. Сравните их с исходной задачей. UNKNOWN оставляет вопрос открытым.
+  aid verify main.aid --mutate --proc choose -o cases.json
+===
+proc choose(x: u32) -> u32 uses [] ensures [result <= 1] {
+    if x < 5 { return 1; }
+    return 0;
+}

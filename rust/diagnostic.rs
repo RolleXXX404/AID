@@ -159,7 +159,7 @@ fn nearby(a: &str, b: &str) -> bool {
             && a[first + 2..] == b[first + 2..])
 }
 
-fn quoted(s: &str) -> String {
+pub(crate) fn quoted(s: &str) -> String {
     let mut out = String::from("\"");
     for c in s.chars() {
         match c {

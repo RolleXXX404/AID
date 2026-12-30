@@ -1,0 +1,14 @@
+#!/usr/bin/env python3
+"""Local command for the AID tools. No installation or build is required."""
+
+import sys
+
+if __name__ == '__main__':
+    sys.dont_write_bytecode = True
+    if sys.argv[1:2] == ['guide']:
+        from aidguide import main
+
+        sys.exit(main(sys.argv[2:]))
+    from aidc import main
+
+    sys.exit(main())

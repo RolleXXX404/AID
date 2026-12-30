@@ -14,6 +14,7 @@ Usage: aidc-rs <check|raw|prove> FILE [--target aarch64|riscv64|x86_64|wasm32] [
               [--module FILE ...] [--diagnostic-format text|json] [--no-guard-fusion]
               [--dump-unknown NEW_FILE] [--group-claims 1..8] [--require-sumsq NAME ...]
        aidc-rs explain ERROR_CODE
+       aidc-rs guide [TOPIC|ERROR_CODE|--search WORD ...] [--json|--example]
   check   Validate the source and print its procedure names [--keep-going]
   raw     Emit textual IR before LLVM optimization [--simd[=auto|neon|sse2|avx2|rvv|simd128]]
           [--loops expand|auto|keep|2|4|8|16] [--loop-at LABEL=POLICY | LINE:COLUMN=POLICY ...]
@@ -58,6 +59,19 @@ fn options() -> Result<Option<Options>, String> {
         }
         Some("-V" | "--version") => {
             println!("aidc-rs {}", env!("CARGO_PKG_VERSION"));
+            return Ok(None);
+        }
+        Some("guide") => {
+            let words = args
+                .map(|s| {
+                    s.into_string()
+                        .map_err(|_| "expected UTF-8 guide arguments")
+                })
+                .collect::<Result<Vec<_>, _>>()?;
+            let text = aidc::guide::render(&words)?;
+            io::stdout()
+                .write_all(text.as_bytes())
+                .map_err(|e| e.to_string())?;
             return Ok(None);
         }
         Some("explain") => {

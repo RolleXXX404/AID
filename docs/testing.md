@@ -4,6 +4,8 @@
 
 ## Быстрый прогон
 
+Первый локальный пример можно проверить через `./aid guide retry --example | ./aid check -`. Для [сверки всей справки](guide.md) после сборки обеих версий `aidc-rs` запустите `python3 -B -m verification.guide`.
+
 ```bash
 python3 -B verify.py --portable --report build/portable.md
 ```

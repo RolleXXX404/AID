@@ -3,6 +3,7 @@ mod ast;
 mod casts;
 mod check;
 mod diagnostic;
+pub mod guide;
 mod lexer;
 mod llvm;
 mod namespaces;
