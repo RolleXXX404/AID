@@ -95,6 +95,8 @@
 
 ## В каких ревизиях искать изменения
 
+В [`1d0e818`](https://github.com/RolleXXX404/AID/commit/1d0e81871d669ee166539db5dd80e34c9bf9e63d) изменён сканер Python. Сверены [240 438 потоков токенов](../verification/logs/2026-12-30-lexer-check.txt), [63 файла внешних проектов](../verification/logs/2026-12-30-lexer-inputs.txt), [минимальные версии инструментов](../verification/logs/2026-12-30-lexer-minimum.txt) и [3 553 файла сборок](../verification/logs/2026-12-30-lexer-laws.txt).
+
 Сохранены отдельные отчёты [о повторении 409, 412 и 603 исторических тестов](../verification/logs/2026-12-29-advice-legacy.txt), [о неизменности 3 553 файлов](../verification/logs/2026-12-29-advice-confirmed-baseline.txt) и [о проверке матриц и окон](../verification/logs/2026-12-29-advice-laws.txt). При аварийном завершении использовался [отдельный гость Ark](ark-power.md). В [проверке отмены на AID Core](ipc-model.md#повторение-после-разбора-внешних-проектов) ядро запускалось по другому сценарию.
 
 | Область | Коммиты в AID |
