@@ -12,6 +12,7 @@ mod ownership;
 mod parser;
 mod post;
 mod real;
+pub mod revisions;
 mod solver;
 mod sumsq;
 
@@ -153,10 +154,11 @@ pub fn check_all_grouped(
     )
 }
 
-struct Laws<'s> {
+struct Laws<'s, 'c> {
     group_size: usize,
     required: &'s [String],
     names: Option<&'s std::collections::BTreeMap<String, String>>,
+    cache: Option<&'c mut revisions::Cache>,
 }
 
 /// Additional named laws are checked after all ordinary obligations.
@@ -170,10 +172,33 @@ pub fn compile_with_requirements<'s>(
     group_size: usize,
     required: &[String],
 ) -> std::result::Result<Module<'s>, Vec<Diagnostic>> {
+    compile_request(
+        source,
+        target,
+        keep_going,
+        options,
+        named,
+        Laws {
+            group_size,
+            required,
+            names: None,
+            cache: None,
+        },
+    )
+}
+
+fn compile_request<'s>(
+    source: &'s str,
+    target: Target,
+    keep_going: bool,
+    options: CodegenOptions,
+    named: &std::collections::BTreeMap<String, LoopPolicy>,
+    laws: Laws<'_, '_>,
+) -> std::result::Result<Module<'s>, Vec<Diagnostic>> {
     let first = lexer::Lexer::new(source)
         .next_token()
         .map_err(|e| vec![*e])?;
-    if !(1..=8).contains(&group_size) {
+    if !(1..=8).contains(&laws.group_size) {
         return Err(vec![
             *first.error("E74", "claim groups must contain 1..8 conditions"),
         ]);
@@ -199,9 +224,8 @@ pub fn compile_with_requirements<'s>(
             |p| lexer::Lexer::prepared(&p.words),
         );
         let laws = Laws {
-            group_size,
-            required,
             names: package.as_ref().map(|p| &p.names),
+            ..laws
         };
         let mut compiled = compile_unit(lex, &pool, target, keep_going, options, named, laws)
             .map_err(|mut errors| {
@@ -238,11 +262,7 @@ pub fn compile_with_requirements<'s>(
             keep_going,
             options,
             named,
-            Laws {
-                group_size,
-                required,
-                names: None,
-            },
+            laws,
         )
     }
 }
@@ -254,7 +274,7 @@ fn compile_unit<'s>(
     keep_going: bool,
     mut options: CodegenOptions,
     named: &std::collections::BTreeMap<String, LoopPolicy>,
-    laws: Laws<'_>,
+    laws: Laws<'_, '_>,
 ) -> std::result::Result<Module<'s>, Vec<Diagnostic>> {
     let program = if pool.is_empty() {
         parser::parse(lex)
@@ -263,7 +283,7 @@ fn compile_unit<'s>(
     }
     .map_err(|e| vec![*e])?;
     let check::Verified { widths, proofs } =
-        check::verify(&program, target, keep_going, laws.group_size)?;
+        check::verify(&program, target, keep_going, laws.group_size, laws.cache)?;
     let squares = sumsq::check(&program, &widths, laws.required, laws.names)?;
     for (name, &policy) in named {
         let matches: Vec<_> = program

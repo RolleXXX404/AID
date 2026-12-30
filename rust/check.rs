@@ -384,6 +384,7 @@ pub fn verify<'s>(
     target: Target,
     keep_going: bool,
     group_size: usize,
+    mut cache: Option<&mut crate::revisions::Cache>,
 ) -> std::result::Result<Verified, Vec<crate::Diagnostic>> {
     let mut names = BTreeMap::new();
     let mut errors = Vec::new();
@@ -430,7 +431,13 @@ pub fn verify<'s>(
         let steps = checker.steps;
         let checked = typed.and_then(|_| {
             if obligations {
-                proofs.push(crate::post::verify(program, proc, &widths, group_size)?);
+                proofs.push(crate::post::verify(
+                    program,
+                    proc,
+                    &widths,
+                    group_size,
+                    cache.as_deref_mut(),
+                )?);
             }
             Ok(())
         });

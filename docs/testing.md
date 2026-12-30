@@ -6,6 +6,8 @@
 
 Первый локальный пример можно проверить через `./aid guide retry --example | ./aid check -`. Для [сверки всей справки](guide.md) после сборки обеих версий `aidc-rs` запустите `python3 -B -m verification.guide`.
 
+Для [инкрементальных проверок](incremental.md) запустите `python3 -B -m verification.proof_edits`. Сценарий проверяет оба профиля Rust и Python, изменения зависимостей между запросами, отказы и отсутствие повторного использования после `UNKNOWN`. Дополнительный вариант `--serpent ../Serpent` требует локальную поставку игры.
+
 ```bash
 python3 -B verify.py --portable --report build/portable.md
 ```

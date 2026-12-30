@@ -3029,6 +3029,7 @@ pub fn verify<'s>(
     proc: &Procedure<'s>,
     widths: &Widths,
     group_size: usize,
+    mut cache: Option<&mut crate::revisions::Cache>,
 ) -> Result<Snapshot> {
     let proof = Proof::build(program, proc, widths)?;
     let count = proof.count();
@@ -3053,6 +3054,27 @@ pub fn verify<'s>(
         .collect();
     let groups = solver::Groups::new(count, proof.leading(), group_size)
         .map_err(|message| origin.error("E74", message))?;
+    let snapshot = || Snapshot {
+        name: proc.name.text.to_owned(),
+        invariant_checks: proof.invariants.len(),
+        count,
+        query: if let Some(layout) = groups.as_ref() {
+            solver::queries_for(&proof.smt, 0..layout.spans.len(), Some(layout))
+        } else {
+            solver::queries(&proof.smt, count)
+        },
+    };
+    // The full typed proof has already been regenerated. Only an exact
+    // match can suppress a solver call. Reuse no AST, widths or IR.
+    let prepared = if let Some(cache) = cache.as_deref_mut() {
+        let current = snapshot();
+        if cache.lookup(&current, &names, proof.leading()) {
+            return Ok(current);
+        }
+        Some(current)
+    } else {
+        None
+    };
     let mut refinement = None;
     let answer = match &groups {
         None => solver::solve(&proof.smt, count, &names),
@@ -3313,16 +3335,11 @@ pub fn verify<'s>(
         });
         return Err(error);
     }
-    Ok(Snapshot {
-        name: proc.name.text.to_owned(),
-        invariant_checks: proof.invariants.len(),
-        count,
-        query: if let Some(layout) = groups.as_ref() {
-            solver::queries_for(&proof.smt, 0..layout.spans.len(), Some(layout))
-        } else {
-            solver::queries(&proof.smt, count)
-        },
-    })
+    let verified = prepared.unwrap_or_else(snapshot);
+    if let Some(cache) = cache {
+        cache.admit(&verified, &names, proof.leading());
+    }
+    Ok(verified)
 }
 
 #[cfg(test)]
@@ -3332,7 +3349,7 @@ mod tests {
 
     fn lower(source: &str) -> String {
         let program = parser::parse(Lexer::new(source)).unwrap();
-        let checked = check::verify(&program, Target::Aarch64, false, 1).unwrap();
+        let checked = check::verify(&program, Target::Aarch64, false, 1, None).unwrap();
         assert!(checked.proofs.is_empty());
         Proof::build(&program, &program.procs[0], &checked.widths)
             .unwrap()
@@ -3348,7 +3365,7 @@ mod tests {
             let z=acquire(b); return acquire(a);
         }";
         let program = parser::parse(Lexer::new(source)).unwrap();
-        let checked = check::verify(&program, Target::Aarch64, false, 1).unwrap();
+        let checked = check::verify(&program, Target::Aarch64, false, 1, None).unwrap();
         let proof = Proof::build(&program, &program.procs[0], &checked.widths).unwrap();
         assert_eq!(proof.reads.len(), 18);
         assert_eq!(

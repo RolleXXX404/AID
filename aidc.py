@@ -42,6 +42,9 @@ def dump_unknown(errors, path):
 
 
 def main():
+    if sys.argv[1:2] == ['prove'] and '--incremental' in sys.argv[2:]:
+        from revisions import main as revisions
+        sys.exit(revisions(sys.argv[2:]))
     if sys.argv[1:2] == ['guide']:
         from aidguide import main as guide
         sys.exit(guide(sys.argv[2:]))
@@ -73,6 +76,7 @@ def main():
     parser.add_argument('--wasm-export', action='append', default=[], metavar='PROC',
                         help='export this public procedure in module.wasm with imported memory (repeatable)')
     parser.add_argument('--profile', action='store_true',help='include per-query solver timings in prove JSON')
+    parser.add_argument('--incremental', action='store_true', help='prove a sequence of revisions in one process')
     parser.add_argument('--group-claims', type=int, choices=range(1,9), default=1,
                         help='check adjacent postconditions together, with ordered diagnosis on SAT')
     simd_choices = ('auto', *SIMD_FEATURES)
@@ -130,6 +134,8 @@ def main():
 
 
 def execute(parser,args):
+    if args.incremental:
+        parser.error('--incremental requires prove')
     if args.also_target and args.action!='build':
         parser.error('--also-target requires build')
     if args.wasm_export and (args.action != 'build' or 'wasm32' not in (args.target, *args.also_target)):

@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use aidc::{CodegenOptions, LoopPolicy, Target, compile_with_requirements, explain};
+mod revision_cli;
 
 const HELP: &str = "aidc-rs (experimental AID Language front end)
 Usage: aidc-rs <check|raw|prove> FILE [--target aarch64|riscv64|x86_64|wasm32] [-o FILE]
@@ -15,6 +16,7 @@ Usage: aidc-rs <check|raw|prove> FILE [--target aarch64|riscv64|x86_64|wasm32] [
               [--dump-unknown NEW_FILE] [--group-claims 1..8] [--require-sumsq NAME ...]
        aidc-rs explain ERROR_CODE
        aidc-rs guide [TOPIC|ERROR_CODE|--search WORD ...] [--json|--example]
+       aidc-rs prove --incremental SOURCE ... [--cache-bytes N]
   check   Validate the source and print its procedure names [--keep-going]
   raw     Emit textual IR before LLVM optimization [--simd[=auto|neon|sse2|avx2|rvv|simd128]]
           [--loops expand|auto|keep|2|4|8|16] [--loop-at LABEL=POLICY | LINE:COLUMN=POLICY ...]
@@ -467,6 +469,11 @@ fn execute(options: Options) -> Result<(), String> {
 }
 
 fn main() -> ExitCode {
+    if env::args_os().nth(1).as_deref() == Some(OsStr::new("prove"))
+        && env::args_os().skip(2).any(|s| s == "--incremental")
+    {
+        return revision_cli::main();
+    }
     match options() {
         Ok(None) => ExitCode::SUCCESS,
         Ok(Some(opts)) => match execute(opts) {

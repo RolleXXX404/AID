@@ -7,6 +7,7 @@ conclusive proof. Neither persisted artifacts nor user keys are accepted.
 from __future__ import annotations
 
 from collections import OrderedDict
+from contextlib import contextmanager
 from hashlib import sha256
 import json
 from pathlib import Path
@@ -63,10 +64,36 @@ class Session:
         return self
 
     def __exit__(self, *_):
-        self.__table.clear()
-        self.__size = 0
         self._active = False
         _active_session.reset(self._token)
+        self.clear()
+
+    def clear(self):
+        if self._active:
+            raise RuntimeError('cannot clear an active proof session')
+        self.__table.clear()
+        self.__size = 0
+
+    @contextmanager
+    def revision(self):
+        """One editor request. Keep no history of input text or old telemetry.
+
+        Immutable keys make a shallow checkpoint sufficient. A later
+        rejection restores even the earlier LRU order and evicted entries.
+        No caller gets a way to supply entries to the private table.
+        """
+        previous, size = self.__table.copy(), self.__size
+        self.__enter__()
+        try:
+            yield self
+        except BaseException:
+            self.__table, self.__size = previous, size
+            raise
+        finally:
+            self.records = []
+            self._active = False
+            _active_session.reset(self._token)
+            del self._token
 
     def check(self, query, program, count, names):
         if not self._active or _active_session.get() is not self:
@@ -76,6 +103,9 @@ class Session:
         except (AttributeError, OSError) as exc:
             raise solver_bridge.SolverError('cannot identify the solver in this session') from exc
         strategy = solver_bridge.check_command(program)
+        if program != query.program():
+            raise solver_bridge.SolverError('mismatched proof context')
+        script = query.smt2()
         # Compare full strings, even if a digest or a procedure name matches.
         # The program contains entry assumptions, dependency summaries, all
         # active path guards, definedness, and the per-query timeout.
@@ -83,7 +113,7 @@ class Session:
             version,
             strategy,
             query.proc.name.s,
-            program,
+            script,
             count,
             tuple(names),
             query.group_size,
@@ -96,7 +126,9 @@ class Session:
             timeout_ms=solver_bridge.TIMEOUT_MS,
             definitions_bytes=len(program),
             claims=count,
-            query_sha256=sha256(query.smt2().encode('ascii')).hexdigest(),
+            query_sha256=sha256(script.encode('ascii')).hexdigest(),
+            query_bytes=len(script),
+            query_count=script.count('(check-sat'),
         )
         if query.group_size > 1:
             row['group_size'] = query.group_size
@@ -137,7 +169,7 @@ class Session:
                     continue
             c.update(query=index, **location(query, c.get('claim')))
         self.records.append(dict(row, reused=False, checks=checks, solver_ns=elapsed))
-        size = len(program) + sum(map(len, names)) + len(strategy)
+        size = len(script) + len(query.proc.name.s) + sum(map(len, names)) + len(strategy) + len(version)
         if self.reuse and size <= self.capacity:
             while self.__table and (len(self.__table) >= 64 or self.__size + size > self.capacity):
                 _, (_, previous) = self.__table.popitem(last=False)
