@@ -1,0 +1,107 @@
+Host Linux aarch64, Python 3.13.5, Z3 version 4.13.3 - 64 bit, LLVM 19.1.7
+AID baseline 8f6511a. Checking grouping before publication.
+$ cargo test --offline --locked --all-features
+test solver::tests::groups_cover_the_exact_sequence_once_and_preserve_calls ... ok
+test result: ok. 22 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.95s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 47 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.19s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+$ cargo clippy --offline --locked --all-targets --all-features -- -D warnings
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 29.33s
+$ PYTHONPATH=tests python3 -B -m unittest -v test_proof_groups test_proof_profile test_unknown test_unknown_export test_products test_handoff_plan
+test_complete_ordered_partition_and_last_partial_group (test_proof_groups.GroupTests.test_complete_ordered_partition_and_last_partial_group) ... ok
+test_entry_and_call_requirements_are_not_grouped (test_proof_groups.GroupTests.test_entry_and_call_requirements_are_not_grouped) ... ok
+test_first_false_or_undefined_member_and_real_input (test_proof_groups.GroupTests.test_first_false_or_undefined_member_and_real_input) ... ok
+test_inconclusive_refinement_has_its_own_exact_context (test_proof_groups.GroupTests.test_inconclusive_refinement_has_its_own_exact_context) ... ok
+test_profile_and_cache_are_scoped_by_schedule (test_proof_groups.GroupTests.test_profile_and_cache_are_scoped_by_schedule) ... ok
+test_profile_does_not_cache_partial_group_results (test_proof_groups.GroupTests.test_profile_does_not_cache_partial_group_results) ... ok
+test_queries_and_code (test_proof_groups.GroupTests.test_queries_and_code) ... ok
+test_unknown_stops_at_group_without_refinement (test_proof_groups.GroupTests.test_unknown_stops_at_group_without_refinement) ... ok
+test_cli_build_group_and_atomic_refusal (test_proof_profile.ProfileTests.test_cli_build_group_and_atomic_refusal) ... ok
+test_exact_program_only_and_no_cross_session_hits (test_proof_profile.ProfileTests.test_exact_program_only_and_no_cross_session_hits) ... ok
+test_identical_rendering_is_required_on_all_targets (test_proof_profile.ProfileTests.test_identical_rendering_is_required_on_all_targets) ... ok
+test_proof_timings_cover_entry_and_call_and_families (test_proof_profile.ProfileTests.test_proof_timings_cover_entry_and_call_and_families) ... ok
+test_requirements_and_unknown_are_never_reused_as_proofs (test_proof_profile.ProfileTests.test_requirements_and_unknown_are_never_reused_as_proofs) ... ok
+test_batch_continues_after_unknown_without_producing_an_object (test_unknown.UnknownTests.test_batch_continues_after_unknown_without_producing_an_object) ... ok
+test_exact_unproved_item_and_no_object (test_unknown.UnknownTests.test_exact_unproved_item_and_no_object) ... ok
+test_missing_reason_never_moves_the_location_or_creates_a_witness (test_unknown.UnknownTests.test_missing_reason_never_moves_the_location_or_creates_a_witness) ... ok
+test_exact_prefix_no_solver_retry (test_unknown_export.UnknownExportTests.test_exact_prefix_no_solver_retry) ... ok
+test_existing_file_and_symlink_not_overwritten (test_unknown_export.UnknownExportTests.test_existing_file_and_symlink_not_overwritten) ... ok
+test_multiple_diagnostics_choose_first_unknown_in_source_order (test_unknown_export.UnknownExportTests.test_multiple_diagnostics_choose_first_unknown_in_source_order) ... ok
+test_success_and_false_have_no_diagnostic_dump (test_unknown_export.UnknownExportTests.test_success_and_false_have_no_diagnostic_dump) ... ok
+test_entry_sat_and_infeasible_are_distinct (test_products.ProductTests.test_entry_sat_and_infeasible_are_distinct) ... ok
+test_fixed_point_has_the_same_executable_and_a_real_negative_control (test_products.ProductTests.test_fixed_point_has_the_same_executable_and_a_real_negative_control) ... ok
+test_no_tactic_change_for_literal_or_wrapping_multiply (test_products.ProductTests.test_no_tactic_change_for_literal_or_wrapping_multiply) ... ok
+test_overflow_is_undefined_at_full_width (test_products.ProductTests.test_overflow_is_undefined_at_full_width) ... ok
+test_serial_and_parallel_depth (test_products.ProductTests.test_serial_and_parallel_depth) ... ok
+test_serial_product_preserves_concrete_witnesses (test_products.ProductTests.test_serial_product_preserves_concrete_witnesses) ... ok
+test_unknown_still_blocks_emission_without_a_second_attempt (test_products.ProductTests.test_unknown_still_blocks_emission_without_a_second_attempt) ... ok
+test_explicit_bounds_and_concrete_failure (test_handoff_plan.PlanTests.test_explicit_bounds_and_concrete_failure) ... ok
+test_rejected_bound_must_match_a_supplied_path (test_handoff_plan.PlanTests.test_rejected_bound_must_match_a_supplied_path) ... ok
+test_reports_are_new_files_and_replay_is_exact (test_handoff_plan.PlanTests.test_reports_are_new_files_and_replay_is_exact) ... ok
+test_strict_shape_and_limits (test_handoff_plan.PlanTests.test_strict_shape_and_limits) ... ok
+test_unconditional_paths_and_scope_invalidations (test_handoff_plan.PlanTests.test_unconditional_paths_and_scope_invalidations) ... ok
+
+----------------------------------------------------------------------
+Ran 32 tests in 14.285s
+
+OK
+$ python3 -B verification/grouped_proofs.py --corpus
+PASS release native: 18 exact failures, E76, history and ordered selectors
+PASS release embedded: 18 exact failures, E76, history and ordered selectors
+PASS release: terminal group UNKNOWN, refinement UNKNOWN, contradictory responses
+PASS debug native: 18 exact failures, E76, history and ordered selectors
+PASS debug embedded: 18 exact failures, E76, history and ordered selectors
+PASS debug: terminal group UNKNOWN, refinement UNKNOWN, contradictory responses
+PASS 44 identical O0-O3 IR, assembly and object triples
+PASS Python separate vs grouped: 759 cases, 77 unchanged violation locations
+PASS release: 759 cases, 242 identical IR, 517 identical codes and positions (49 error codes)
+PASS debug: 759 cases, 242 identical IR, 517 identical codes and positions (49 error codes)
+$ taskset -c 7 python3 -B -m verification.mosaic.first_proof ../AID-Mosaic --rounds 8 --json report.json
+pair 1/8 python group=1 35042.7 ms
+pair 1/8 python group=8 11959.3 ms
+pair 1/8 rust group=1 37797.7 ms
+pair 1/8 rust group=8 10903.7 ms
+pair 2/8 rust group=8 10396.1 ms
+pair 2/8 rust group=1 36754.5 ms
+pair 2/8 python group=8 11080.6 ms
+pair 2/8 python group=1 34674.6 ms
+pair 3/8 rust group=1 34867.3 ms
+pair 3/8 rust group=8 9642.6 ms
+pair 3/8 python group=1 34569.2 ms
+pair 3/8 python group=8 10935.1 ms
+pair 4/8 python group=8 11003.0 ms
+pair 4/8 python group=1 34368.9 ms
+pair 4/8 rust group=8 9582.0 ms
+pair 4/8 rust group=1 34809.0 ms
+pair 5/8 python group=1 34330.0 ms
+pair 5/8 python group=8 10941.0 ms
+pair 5/8 rust group=1 35264.8 ms
+pair 5/8 rust group=8 9617.1 ms
+pair 6/8 rust group=8 10229.3 ms
+pair 6/8 rust group=1 35526.1 ms
+pair 6/8 python group=8 11060.8 ms
+pair 6/8 python group=1 36720.7 ms
+pair 7/8 rust group=1 37477.3 ms
+pair 7/8 rust group=8 10442.5 ms
+pair 7/8 python group=1 37437.8 ms
+pair 7/8 python group=8 11929.7 ms
+pair 8/8 python group=8 11784.2 ms
+pair 8/8 python group=1 35386.3 ms
+pair 8/8 rust group=8 10275.8 ms
+pair 8/8 rust group=1 37415.9 ms
+python: median paired speedup 3.134, faster 8/8
+rust: median paired speedup 3.602, faster 8/8
+$ python3 -B -m verification.mosaic.grouped_objects ../AID-Mosaic
+Mosaic SHA256SUMS a07870736d50625706b9bc443ec79d11f429b3ed40fb6381018794d6dd7e61a5
+PASS aarch64 group 1: 265 checks, IR 2aa1ac0ee3397ea4e2e3eda21c5c4dd586f156af238ea60006a7c067e0968b0d
+PASS riscv64 group 1: 265 checks, IR 6711321a36b6dc0547b506ba2135d93c229e060993ae7545e20da2936b15a7e2
+PASS x86_64 group 1: 265 checks, IR 2aa1ac0ee3397ea4e2e3eda21c5c4dd586f156af238ea60006a7c067e0968b0d
+PASS wasm32 group 1: 265 checks, IR 2aa1ac0ee3397ea4e2e3eda21c5c4dd586f156af238ea60006a7c067e0968b0d
+PASS aarch64 group 8: 34 checks, IR 2aa1ac0ee3397ea4e2e3eda21c5c4dd586f156af238ea60006a7c067e0968b0d
+PASS riscv64 group 8: 34 checks, IR 6711321a36b6dc0547b506ba2135d93c229e060993ae7545e20da2936b15a7e2
+PASS x86_64 group 8: 34 checks, IR 2aa1ac0ee3397ea4e2e3eda21c5c4dd586f156af238ea60006a7c067e0968b0d
+PASS wasm32 group 8: 34 checks, IR 2aa1ac0ee3397ea4e2e3eda21c5c4dd586f156af238ea60006a7c067e0968b0d
+PASS 4 ABIs, 4 raw IR pairs, complete obligation definitions, 16 identical IR, assembly and object triples
+exit 0

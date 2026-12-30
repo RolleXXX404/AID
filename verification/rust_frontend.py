@@ -99,8 +99,9 @@ class Corpus:
         except AidError:
             pass
 
-    def compare(self, binary, *, keep_ir=False):
-        proc = subprocess.run([binary], input=self.payload, stdout=subprocess.PIPE,
+    def compare(self, binary, *, keep_ir=False, group_size=1):
+        opts = ['--group-claims',str(group_size)] if group_size != 1 else []
+        proc = subprocess.run([binary,*opts], input=self.payload, stdout=subprocess.PIPE,
                               cwd=ROOT, check=True, timeout=180)
         stream = io.BytesIO(proc.stdout)
         accepted = []

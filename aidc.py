@@ -30,7 +30,10 @@ def dump_unknown(errors, path):
             f"timeout_ms {info['timeout_ms']}\n"
         )
         try:
-            data = header + Obligations.queries(error.unproved_program, info.get('claim', 0))
+            script = getattr(error, 'unproved_queries', None)
+            if script is None:
+                script = Obligations.queries(error.unproved_program, info.get('claim', 0))
+            data = header + script
             with open(path, 'x', encoding='ascii', opener=lambda p, flags: os.open(p, flags, 0o600)) as stream:
                 stream.write(data)
         except OSError as exc:
@@ -62,6 +65,8 @@ def main():
     parser.add_argument('--also-target', choices=TARGETS, action='append',default=[],
                         help='build additional targets in one checked proof session')
     parser.add_argument('--profile', action='store_true',help='include per-query solver timings in prove JSON')
+    parser.add_argument('--group-claims', type=int, choices=range(1,9), default=1,
+                        help='check adjacent postconditions together, with ordered diagnosis on SAT')
     simd_choices = ('auto', *SIMD_FEATURES)
     parser.add_argument('--simd', nargs='?', const='auto', choices=simd_choices,
                         help='opt into userspace SIMD for the target (automatic vectorization at O2/O3)')
@@ -105,6 +110,16 @@ def main():
         if value == '--simd' and (i+1 == len(argv) or argv[i+1] not in simd_choices):
             argv[i] = '--simd=auto'
     args = parser.parse_args(argv)
+    if args.group_claims>1 and (args.reviewed or args.action in ('explain','specialize')):
+        parser.error('--group-claims is unavailable for --reviewed, explain or specialize')
+    if args.group_claims==1:
+        return execute(parser,args)
+    from postcheck import group_claims
+    with group_claims(args.group_claims):
+        return execute(parser,args)
+
+
+def execute(parser,args):
     if args.also_target and args.action!='build':
         parser.error('--also-target requires build')
     if args.no_builtins and (args.reviewed or args.action not in ('ir','asm','obj','build','batch')):

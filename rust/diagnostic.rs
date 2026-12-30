@@ -42,6 +42,10 @@ pub struct InconclusiveProof {
     pub phase: &'static str,
     pub query: usize,
     pub claim: Option<usize>,
+    pub last_claim: Option<usize>,
+    pub first_condition: Option<usize>,
+    pub last_condition: Option<usize>,
+    pub refinement: bool,
     pub condition: Option<usize>,
     pub requirements: Option<usize>,
     pub call: Option<usize>,
@@ -65,7 +69,7 @@ impl InconclusiveProof {
     /// The original context through the first UNKNOWN, including any entry check.
     /// This is deliberately separate from the verified proof snapshots.
     pub fn diagnostic_smt2(&self) -> String {
-        let body = crate::solver::queries(&self.unproved_program, self.claim.unwrap_or(0));
+        let body = &self.unproved_program;
         format!(
             "; AID UNKNOWN diagnostic only. This file authorizes no build.\n\
              ; procedure {} phase {} query {} timeout_ms {}\n{}",
@@ -84,6 +88,9 @@ impl InconclusiveProof {
         );
         for (key, value) in [
             ("claim", self.claim),
+            ("last_claim", self.last_claim),
+            ("first_condition", self.first_condition),
+            ("last_condition", self.last_condition),
             ("condition", self.condition),
             ("requirements", self.requirements),
             ("call", self.call),
@@ -91,6 +98,9 @@ impl InconclusiveProof {
             if let Some(n) = value {
                 write!(out, r#","{key}":{n}"#).unwrap();
             }
+        }
+        if self.refinement {
+            out.push_str(r#","refinement":true"#);
         }
         out.push_str(&family_json(&self.family));
         if let Some(name) = &self.callee {

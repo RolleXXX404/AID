@@ -2,10 +2,17 @@
 //! user identifiers never appear in the SMT terms. Never accept unknown.
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::{self, Write};
+use std::ops::Range;
 use std::process::{Command, Stdio};
 
 type Values = BTreeMap<String, u64>;
 type Answer = Result<Option<(usize, Values)>, Failure>;
+type Scheduled = Result<Option<Hit>, Failure>;
+
+pub(crate) enum Hit {
+    Member(usize, Values),
+    Group(Range<usize>),
+}
 
 pub(crate) const TIMEOUT_MS: u32 = 5000;
 
@@ -193,15 +200,60 @@ pub(crate) fn check_command(program: &str) -> &'static str {
 }
 
 pub fn queries(program: &str, count: usize) -> String {
-    queries_for(program, 0..count)
+    queries_for(program, 0..count, None)
 }
 
-fn queries_for(program: &str, indices: std::ops::Range<usize>) -> String {
+pub(crate) struct Groups {
+    size: usize,
+    leading: usize,
+    count: usize,
+    pub spans: Vec<Range<usize>>,
+}
+
+impl Groups {
+    pub fn new(count: usize, leading: usize, size: usize) -> Result<Option<Self>, &'static str> {
+        if count == 0 || leading > count || !(1..=8).contains(&size) {
+            return Err("invalid proof grouping");
+        }
+        if size == 1 || count - leading < 2 {
+            return Ok(None);
+        }
+        let mut spans = Vec::new();
+        let mut first = 0;
+        while first < count {
+            let end = (first + if first < leading { 1 } else { size }).min(count);
+            spans.push(first..end);
+            first = end;
+        }
+        Ok(Some(Self {
+            size,
+            leading,
+            count,
+            spans,
+        }))
+    }
+}
+
+fn selector(index: usize, groups: Option<&Groups>) -> String {
+    let span = groups.map_or(index..index + 1, |g| g.spans[index].clone());
+    if span.len() == 1 {
+        return format!("claim{}", span.start);
+    }
+    let mut term = String::from("(and");
+    for i in span {
+        term.push_str(&format!(" claim{i}"));
+    }
+    term.push(')');
+    term
+}
+
+pub(crate) fn queries_for(program: &str, indices: Range<usize>, groups: Option<&Groups>) -> String {
     let mut input = program.to_owned();
     let check = check_command(program);
     for index in indices {
+        let test = selector(index, groups);
         input.push_str(&format!(
-            "(push 1)\n(assert (not claim{index}))\n{check}\n(pop 1)\n"
+            "(push 1)\n(assert (not {test}))\n{check}\n(pop 1)\n"
         ));
     }
     input
@@ -290,9 +342,18 @@ fn model(program: &str, names: &[String], out: &str, entry: bool) -> Result<Valu
 // No unsafe FFI in the Rust compiler. A standalone z3 executable is sufficient.
 // On machines with only libz3, the same small C API adapter as in aidc.py runs
 // in isolated Python. It receives SMT-LIB, not AID source.
-fn bridge(program: &str, indices: std::ops::Range<usize>, names: &[String]) -> Answer {
-    let task = if indices.start == 0 {
+fn bridge(
+    program: &str,
+    indices: Range<usize>,
+    names: &[String],
+    groups: Option<&Groups>,
+) -> Scheduled {
+    let task = if let Some(g) = groups {
+        format!("group {} {} {}", g.size, g.leading, g.count)
+    } else if indices.start == 0 {
         indices.end.to_string()
+    } else if indices.len() > 1 {
+        format!("span {} {}", indices.start, indices.end)
     } else {
         format!("replay {}", indices.start)
     };
@@ -303,7 +364,25 @@ fn bridge(program: &str, indices: std::ops::Range<usize>, names: &[String]) -> A
         &input,
     )
     .map_err(|e| format!("need z3 or Python 3 with libz3.so.4: {e}"))?;
-    bridge_answer(program, indices, names, &out)
+    if let Some(position) = out.trim().strip_prefix("group ") {
+        let part = position
+            .parse::<usize>()
+            .ok()
+            .and_then(|i| groups?.spans.get(i))
+            .filter(|range| range.len() > 1)
+            .ok_or("invalid failed group from the embedded adapter")?;
+        return Ok(Some(Hit::Group(part.clone())));
+    }
+    let response = bridge_answer(program, indices, names, &out)?;
+    if let Some((index, words)) = response {
+        let member = match groups {
+            None => index,
+            Some(plan) if plan.spans[index].len() == 1 => plan.spans[index].start,
+            Some(_) => return Err("unexpected model for a composite group".into()),
+        };
+        return Ok(Some(Hit::Member(member, words)));
+    }
+    Ok(None)
 }
 
 fn bridge_answer(
@@ -368,15 +447,32 @@ fn bridge_answer(
 }
 
 pub fn solve(program: &str, count: usize, names: &[String]) -> Answer {
-    check(program, 0..count, names)
+    diagnose(program, 0..count, names)
+}
+
+pub fn solve_grouped(program: &str, names: &[String], groups: &Groups) -> Scheduled {
+    check(program, 0..groups.spans.len(), names, Some(groups))
+}
+
+pub fn diagnose(program: &str, span: Range<usize>, names: &[String]) -> Answer {
+    match check(program, span, names, None)? {
+        None => Ok(None),
+        Some(Hit::Member(index, values)) => Ok(Some((index, values))),
+        Some(Hit::Group(_)) => Err("unexpected group for an individual check".into()),
+    }
 }
 
 /// Search for a shorter witness only after an actual rejection.
 pub fn replay_claim(program: &str, index: usize, names: &[String]) -> Answer {
-    check(program, index..index + 1, names)
+    diagnose(program, index..index + 1, names)
 }
 
-fn check(program: &str, indices: std::ops::Range<usize>, names: &[String]) -> Answer {
+fn check(
+    program: &str,
+    indices: Range<usize>,
+    names: &[String],
+    groups: Option<&Groups>,
+) -> Scheduled {
     if indices.is_empty() {
         return Err("missing proof obligations".into());
     }
@@ -392,7 +488,7 @@ fn check(program: &str, indices: std::ops::Range<usize>, names: &[String]) -> An
         return Err("invalid model fields".into());
     }
     let args = ["-in", "-smt2"];
-    let result = match invoke("z3", &args, &queries_for(program, indices.clone())) {
+    let result = match invoke("z3", &args, &queries_for(program, indices.clone(), groups)) {
         // A non-directory component of PATH may make execvp return ENOTDIR
         // when there is no executable. A solver that ran and failed must
         // still fail the build.
@@ -402,7 +498,7 @@ fn check(program: &str, indices: std::ops::Range<usize>, names: &[String]) -> An
                 io::ErrorKind::NotFound | io::ErrorKind::NotADirectory
             ) =>
         {
-            return bridge(program, indices, names);
+            return bridge(program, indices, names, groups);
         }
         Err(e) => return Err(format!("Z3 failed: {e}").into()),
         Ok(answer) => answer,
@@ -444,13 +540,23 @@ fn check(program: &str, indices: std::ops::Range<usize>, names: &[String]) -> An
             "sat" => {}
             _ => return Err(format!("inconclusive postcondition check: {status}").into()),
         }
+        if let Some(plan) = groups
+            && plan.spans[index].len() > 1
+        {
+            return Ok(Some(Hit::Group(plan.spans[index].clone())));
+        }
         let check = check_command(program);
+        let term = selector(index, groups);
         let query = format!(
-            "{program}(assert (not claim{index}))\n{check}\n(get-value ({}))\n",
+            "{program}(assert (not {term}))\n{check}\n(get-value ({}))\n",
             names.join(" ")
         );
         let out = invoke("z3", &args, &query).map_err(|e| format!("model unavailable: {e}"))?;
-        return Ok(Some((index, model(program, names, &out, entry)?)));
+        let member = groups.map_or(index, |g| g.spans[index].start);
+        return Ok(Some(Hit::Member(
+            member,
+            model(program, names, &out, entry)?,
+        )));
     }
     Ok(None)
 }
@@ -461,6 +567,35 @@ mod tests {
 
     const QUERY: &str =
         "(declare-const x (_ BitVec 64))\n(define-fun y () (_ BitVec 32) #x00000001)\n";
+
+    #[test]
+    fn groups_cover_the_exact_sequence_once_and_preserve_calls() {
+        for size in 1..=8 {
+            for count in 1..=32 {
+                for leading in 0..=count {
+                    if let Some(plan) = Groups::new(count, leading, size).unwrap() {
+                        assert_eq!(
+                            plan.spans.iter().cloned().flatten().collect::<Vec<_>>(),
+                            (0..count).collect::<Vec<_>>()
+                        );
+                        assert!(
+                            plan.spans
+                                .iter()
+                                .all(|r| r.len() <= size && (r.start >= leading || r.len() == 1))
+                        );
+                    } else {
+                        assert!(size == 1 || count - leading < 2);
+                    }
+                }
+            }
+        }
+        for (total, calls, size) in [(0, 0, 1), (3, 4, 8), (2, 0, 0), (2, 0, 9)] {
+            assert!(Groups::new(total, calls, size).is_err());
+        }
+        let plan = Groups::new(12, 1, 8).unwrap().unwrap();
+        assert_eq!(selector(0, Some(&plan)), "claim0");
+        assert_eq!(selector(2, Some(&plan)), "(and claim9 claim10 claim11)");
+    }
 
     #[test]
     fn select_product_strategy_before_solving_and_keep_join_priority() {

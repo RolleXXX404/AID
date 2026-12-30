@@ -192,12 +192,54 @@ def solve(program, count, names, *, mode='default', timings=None):
     return _check(program, range(count), names, mode=mode, timings=timings)
 
 
+def groups(count, leading, size):
+    """Partition a checked list, keeping all call requirements separate."""
+    if (
+        any(type(n) is not int for n in (count, leading, size))
+        or not 1 <= size <= 8
+        or count < 1
+        or not 0 <= leading <= count
+    ):
+        raise SolverError('invalid proof grouping')
+    if size == 1 or count - leading < 2:
+        return None
+    return tuple((i, i + 1) for i in range(leading)) + tuple(
+        (i, min(i + size, count)) for i in range(leading, count, size)
+    )
+
+
+def selector(first, stop):
+    if stop == first + 1:
+        return f'claim{first}'
+    return '(and ' + ' '.join(f'claim{i}' for i in range(first, stop)) + ')'
+
+
+def grouped_queries(program, windows):
+    check = check_command(program)
+    return program + ''.join(
+        f'(push 1)\n(assert (not {selector(a, b)}))\n{check}\n(pop 1)\n' for a, b in windows
+    )
+
+
+def solve_grouped(program, count, names, size, leading, *, timings=None):
+    """Return a physical query index. Only singleton checks can diagnose a clause."""
+    windows = groups(count, leading, size)
+    if windows is None:
+        return solve(program, count, names, timings=timings)
+    return _check(program, range(len(windows)), names, windows=windows, timings=timings)
+
+
+def solve_span(program, first, stop, names):
+    """After group SAT, locate the first failing member in a fresh context."""
+    return _check(program, range(first, stop), names)
+
+
 def replay_claim(program, index, names):
     """Reproduce one already rejected claim. Never used to authorize emission."""
     return _check(program, range(index, index + 1), names)
 
 
-def _check(program, indices, names, *, mode='default', timings=None):
+def _check(program, indices, names, *, mode='default', timings=None, windows=None):
     if (
         not indices
         or indices.start < 0
@@ -295,9 +337,12 @@ def _check(program, indices, names, *, mode='default', timings=None):
         # The tactic depends on the program, not on the current assertion.
         check = strategy(program, mode)
         for index in indices:
-            command = f'(push 1) (assert (not claim{index})) {check}'
+            term = f'claim{index}' if windows is None else selector(*windows[index])
+            command = f'(push 1) (assert (not {term})) {check}'
             status = timed(command, 'claim', check, index) if timings is not None else request(command)
             if status == 'sat':
+                if windows is not None and windows[index][1] - windows[index][0] > 1:
+                    return index, None
                 model = request(f'(get-value ({" ".join(names)}))')
                 return index, decode_model(program, names, model)
             if status == 'unknown':
@@ -318,16 +363,19 @@ if __name__ == '__main__':
     # The Rust compiler creates the formula itself, then uses just this adapter.
     # No AID text is parsed, compiled, or evaluated by the adapter.
     task = sys.stdin.readline().split()
-    if len(task) == 1:
-        run = solve
-    elif len(task) == 2 and task[0] == 'replay':
-        run = replay_claim
-    else:
-        sys.exit('invalid solver operation')
-    count = int(task[-1])
     names = sys.stdin.readline().split()
+    program = sys.stdin.read()
     try:
-        answer = run(sys.stdin.read(), count, names)
+        if len(task) == 1:
+            answer = solve(program, int(task[0]), names)
+        elif len(task) == 2 and task[0] == 'replay':
+            answer = replay_claim(program, int(task[1]), names)
+        elif len(task) == 3 and task[0] == 'span':
+            answer = solve_span(program, int(task[1]), int(task[2]), names)
+        elif len(task) == 4 and task[0] == 'group':
+            answer = solve_grouped(program, int(task[3]), names, int(task[1]), int(task[2]))
+        else:
+            sys.exit('invalid solver operation')
     except Infeasible:
         print('infeasible')
         sys.exit(0)
@@ -340,4 +388,7 @@ if __name__ == '__main__':
         print('unsat')
     else:
         index, model = answer
-        print('sat', index, *(f'{name}={value}' for name, value in model.items()))
+        if model is None:
+            print('group', index)
+        else:
+            print('sat', index, *(f'{name}={value}' for name, value in model.items()))

@@ -75,7 +75,16 @@ class Session:
         # Compare full strings, even if a digest or a procedure name matches.
         # The program contains entry assumptions, dependency summaries, all
         # active path guards, definedness, and the per-query timeout.
-        key = (version, strategy, query.proc.name.s, program, count, tuple(names))
+        key = (
+            version,
+            strategy,
+            query.proc.name.s,
+            program,
+            count,
+            tuple(names),
+            query.group_size,
+            len(query.calls),
+        )
         row = dict(
             procedure=query.proc.name.s,
             z3=version,
@@ -83,8 +92,10 @@ class Session:
             timeout_ms=solver_bridge.TIMEOUT_MS,
             definitions_bytes=len(program),
             claims=count,
-            query_sha256=sha256(query.queries(program, count).encode('ascii')).hexdigest(),
+            query_sha256=sha256(query.smt2().encode('ascii')).hexdigest(),
         )
+        if query.group_size > 1:
+            row['group_size'] = query.group_size
         if self.target is not None:
             row['target'] = self.target
         if key in self.__table:
@@ -94,17 +105,32 @@ class Session:
             return None
         checks = []
         start = perf_counter_ns()
-        failure = solver_bridge.solve(program, count, names, timings=checks)
+        failure = query.issue(program, names, timings=checks)
         elapsed = perf_counter_ns() - start
         if failure is not None:
             return failure
-        expected = int(bool(query.proc.requires)) + count
+        physical = len(query.windows) if query.windows else count
+        expected = int(bool(query.proc.requires)) + physical
         if (
             len(checks) != expected
-            or [c['status'] for c in checks] != (['sat'] if query.proc.requires else []) + ['unsat'] * count
+            or [c['status'] for c in checks]
+            != (['sat'] if query.proc.requires else []) + ['unsat'] * physical
+            or [c.get('claim') for c in checks]
+            != ([None] if query.proc.requires else []) + list(range(1, physical + 1))
         ):
             raise solver_bridge.SolverError('incomplete proof transcript')
         for index, c in enumerate(checks, 1):
+            if query.windows and 'claim' in c:
+                start, stop = query.windows[c['claim'] - 1]
+                c['claim'] = start + 1
+                if stop > start + 1:
+                    c.update(
+                        query=index,
+                        phase='ensures_group',
+                        last_claim=stop,
+                        members=[dict(claim=n, **location(query, n)) for n in range(start + 1, stop + 1)],
+                    )
+                    continue
             c.update(query=index, **location(query, c.get('claim')))
         self.records.append(dict(row, reused=False, checks=checks, solver_ns=elapsed))
         size = len(program) + sum(map(len, names)) + len(strategy)
@@ -126,6 +152,12 @@ class Session:
             rows.append(entry)
             entry['checks'] = [dict(c) for c in row['checks']]
             for check in entry['checks']:
+                if 'members' in check:
+                    check['members'] = [dict(m) for m in check['members']]
+                    if sources:
+                        for item in check['members']:
+                            item['file'], item['line'] = sources[item['line'] - 1]
+                    continue
                 if 'callee' in check:
                     check['callee'] = module.source_name(check['callee'])
                 if sources:

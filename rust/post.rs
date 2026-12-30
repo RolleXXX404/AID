@@ -1175,15 +1175,36 @@ impl<'a, 's> Proof<'a, 's> {
         (self.obligations.len() + self.proc.ensures.len()).max(1)
     }
 
-    fn unknown(self, index: Option<usize>, reason: Option<String>) -> Box<crate::Diagnostic> {
+    fn unknown(
+        self,
+        position: Option<usize>,
+        reason: Option<String>,
+        groups: Option<&solver::Groups>,
+        refinement: Option<&std::ops::Range<usize>>,
+    ) -> Box<crate::Diagnostic> {
         let proc = self.proc;
+        // A failed group is diagnosed in a fresh singleton context. Only
+        // export the context that actually returned UNKNOWN.
+        let grouped = groups.filter(|_| refinement.is_none());
+        let start = refinement.map_or(0, |r| r.start);
+        let span = position.map(|i| grouped.map_or(i..i + 1, |g| g.spans[i].clone()));
+        let index = span.as_ref().map(|r| r.start);
+        let last = span.as_ref().filter(|r| r.len() > 1).map(|r| r.end);
         let mut info = crate::InconclusiveProof {
-            unproved_program: String::new(),
+            unproved_program: solver::queries_for(
+                &self.smt,
+                start..position.map_or(start, |i| i + 1),
+                grouped,
+            ),
             family: None,
             procedure: proc.name.text.to_owned(),
             phase: "entry",
             query: 1,
             claim: index.map(|i| i + 1),
+            last_claim: last,
+            first_condition: None,
+            last_condition: None,
+            refinement: refinement.is_some(),
             condition: None,
             requirements: None,
             call: None,
@@ -1193,8 +1214,18 @@ impl<'a, 's> Proof<'a, 's> {
             reason_unknown: reason,
         };
         let (at, subject) = if let Some(i) = index {
-            info.query = i + 1 + usize::from(!proc.requires.is_empty());
-            if let Some(req) = self.obligations.get(i) {
+            info.query = position.unwrap() - start + 1 + usize::from(!proc.requires.is_empty());
+            if let Some(end) = last {
+                let first = i + 1 - self.obligations.len();
+                let stop = end - self.obligations.len();
+                info.phase = "ensures_group";
+                info.first_condition = Some(first);
+                info.last_condition = Some(stop);
+                (
+                    self.program.exprs[proc.ensures[first - 1]].at,
+                    format!("postconditions {first}..{stop}"),
+                )
+            } else if let Some(req) = self.obligations.get(i) {
                 info.phase = "call";
                 info.condition = Some(req.number);
                 info.call = Some(req.call_id + 1);
@@ -1249,7 +1280,12 @@ impl<'a, 's> Proof<'a, 's> {
                 info.procedure, info.query, info.strategy, info.timeout_ms
             ),
         );
-        if let Some(req) = index.and_then(|i| self.obligations.get(i)) {
+        if let Some(end) = info.last_condition {
+            err = err.note(
+                self.program.exprs[proc.ensures[end - 1]].at,
+                "last member of this proof group",
+            );
+        } else if let Some(req) = index.and_then(|i| self.obligations.get(i)) {
             err = err.note(
                 req.declaration,
                 format!("requirement {} declared here", req.number),
@@ -1262,7 +1298,6 @@ impl<'a, 's> Proof<'a, 's> {
                 );
             }
         }
-        info.unproved_program = self.smt;
         err.proof = Some(Box::new(info));
         err
     }
@@ -1552,6 +1587,7 @@ pub fn verify<'s>(
     program: &Program<'s>,
     proc: &Procedure<'s>,
     widths: &[u8],
+    group_size: usize,
 ) -> Result<Snapshot<'s>> {
     let proof = Proof::build(program, proc, widths)?;
     let count = proof.count();
@@ -1571,12 +1607,39 @@ pub fn verify<'s>(
         .chain(["ret".into(), "site".into(), "coverage".into()])
         .chain((0..count).map(|i| format!("d{i}")))
         .collect();
-    let result = match solver::solve(&proof.smt, count, &names) {
+    let groups = solver::Groups::new(count, proof.obligations.len(), group_size)
+        .map_err(|message| origin.error("E74", message))?;
+    let mut refinement = None;
+    let answer = match &groups {
+        None => solver::solve(&proof.smt, count, &names),
+        Some(plan) => match solver::solve_grouped(&proof.smt, &names, plan) {
+            Err(error) => Err(error),
+            Ok(None) => Ok(None),
+            Ok(Some(solver::Hit::Member(index, words))) => Ok(Some((index, words))),
+            Ok(Some(solver::Hit::Group(span))) => {
+                refinement = Some(span.clone());
+                match solver::diagnose(&proof.smt, span.clone(), &names) {
+                    Ok(Some((i, words))) if span.contains(&i) => Ok(Some((i, words))),
+                    Err(error) => Err(error),
+                    _ => {
+                        return Err(origin
+                            .error("E74", "group failure not confirmed by an individual claim"));
+                    }
+                }
+            }
+        },
+    };
+    let result = match answer {
         Ok(result) => result,
         Err(solver::Failure::Infeasible) => {
+            if refinement.is_some() {
+                return Err(origin.error("E74", "entry became infeasible during group diagnosis"));
+            }
             return Err(origin.error("E75", "unsatisfiable precondition"));
         }
-        Err(solver::Failure::Unknown { index, reason }) => return Err(proof.unknown(index, reason)),
+        Err(solver::Failure::Unknown { index, reason }) => {
+            return Err(proof.unknown(index, reason, groups.as_ref(), refinement.as_ref()));
+        }
         Err(solver::Failure::Error(message)) => return Err(origin.error("E74", message)),
     };
     if let Some((index, model)) = result {
@@ -1726,7 +1789,11 @@ pub fn verify<'s>(
     Ok(Snapshot {
         name: proc.name.text,
         count,
-        query: solver::queries(&proof.smt, count),
+        query: if let Some(layout) = groups.as_ref() {
+            solver::queries_for(&proof.smt, 0..layout.spans.len(), Some(layout))
+        } else {
+            solver::queries(&proof.smt, count)
+        },
     })
 }
 
@@ -1737,7 +1804,7 @@ mod tests {
 
     fn lower(source: &str) -> String {
         let program = parser::parse(Lexer::new(source)).unwrap();
-        let checked = check::verify(&program, Target::Aarch64, false).unwrap();
+        let checked = check::verify(&program, Target::Aarch64, false, 1).unwrap();
         assert!(checked.proofs.is_empty());
         Proof::build(&program, &program.procs[0], &checked.widths)
             .unwrap()
@@ -1753,7 +1820,7 @@ mod tests {
             let z=acquire(b); return acquire(a);
         }";
         let program = parser::parse(Lexer::new(source)).unwrap();
-        let checked = check::verify(&program, Target::Aarch64, false).unwrap();
+        let checked = check::verify(&program, Target::Aarch64, false, 1).unwrap();
         let proof = Proof::build(&program, &program.procs[0], &checked.widths).unwrap();
         assert_eq!(proof.reads.len(), 18);
         assert_eq!(

@@ -7,6 +7,7 @@ keeps sequential diamonds linear in the graph even when their paths multiply.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from contextlib import contextmanager
 from contextvars import ContextVar
 from hashlib import sha256
 
@@ -17,6 +18,19 @@ from syntax import MAX_DEPTH, AidError, Domain, Note, OUTCOMES
 
 # No session is active during ordinary single-target compilation.
 _active_session = ContextVar('aid_proof_session', default=None)
+_group_size = ContextVar('aid_proof_group_size', default=1)
+
+
+@contextmanager
+def group_claims(size):
+    """Choose one finite schedule before any proof, scoped to this compilation."""
+    if type(size) is not int or not 1 <= size <= 8:
+        raise ValueError('claim groups must contain 1..8 conditions')
+    token = _group_size.set(size)
+    try:
+        yield
+    finally:
+        _group_size.reset(token)
 
 OPERATORS = {
     '+': 'bvadd',
@@ -204,6 +218,7 @@ class VerifiedPostconditions:
     query: str
     entry_requirements: int = 0
     call_checks: int = 0
+    group_size: int = 1
 
     def summary(self):
         data = dict(
@@ -220,6 +235,8 @@ class VerifiedPostconditions:
                 call_checks=self.call_checks,
                 entry_sat=True if self.entry_requirements else None,
             )
+        if self.group_size > 1:
+            data.update(group_size=self.group_size, solver_queries=self.query.count('(check-sat'))
         return data
 
 
@@ -287,6 +304,12 @@ class Obligations:
                 raise ValueError('no postconditions to prove')
             self.claim(0, Value('true', 1))
             self.count = 1
+        self.group_size = _group_size.get()
+        self.windows = (
+            solver_bridge.groups(self.count, len(self.calls), self.group_size)
+            if self.group_size > 1
+            else None
+        )
 
     def claim(self, i, value):
         self.flag(f'd{i}', value.valid)
@@ -769,7 +792,18 @@ class Obligations:
         return program + ''.join(checks)
 
     def smt2(self):
+        if self.windows:
+            return solver_bridge.grouped_queries(self.program(), self.windows)
         return self.queries(self.program(), self.count)
+
+    def issue(self, program, names, timings=None):
+        if self.windows:
+            return solver_bridge.solve_grouped(
+                program, self.count, names, self.group_size, len(self.calls), timings=timings
+            )
+        if timings is not None:
+            return solver_bridge.solve(program, self.count, names, timings=timings)
+        return solver_bridge.solve(program, self.count, names)
 
     def summary(self):
         # A newly assembled query is not itself evidence of a proof.
@@ -815,15 +849,26 @@ class Obligations:
             high = length(candidate)
         return values
 
-    def unknown(self, program, failure):
+    def unknown(self, program, failure, refinement=None):
         """Recover the source obligation, not just the first token of the proof."""
         i = failure.index
         proc = self.proc
         details = dict(procedure=proc.name.s, status='unknown', timeout_ms=solver_bridge.TIMEOUT_MS)
         notes = []
+        prefix = None
+        last = None
+        if refinement is not None:
+            details['refinement'] = True
+            if i is not None:
+                prefix = tuple((n, n + 1) for n in range(refinement[0], i + 1))
+        elif self.windows and i is not None:
+            prefix = self.windows[: i + 1]
+            i, last = prefix[-1]
         if i is None:
             token = proc.requires[0].t
-            strategy = solver_bridge.PRODUCT_CHECK if solver_bridge.PRODUCT_CHECK in program else '(check-sat)'
+            strategy = (
+                solver_bridge.PRODUCT_CHECK if solver_bridge.PRODUCT_CHECK in program else '(check-sat)'
+            )
             details.update(phase='entry', query=1, requirements=len(proc.requires), strategy=strategy)
             if len(proc.requires) == 1:
                 details['condition'] = 1
@@ -831,9 +876,24 @@ class Obligations:
             subject = 'entry feasibility'
         else:
             claim = i + 1
-            details.update(claim=claim, query=claim + int(bool(proc.requires)),
-                           strategy=solver_bridge.check_command(program))
-            if i < len(self.calls):
+            details.update(
+                claim=claim,
+                query=(len(prefix) if prefix else claim) + int(bool(proc.requires)),
+                strategy=solver_bridge.check_command(program),
+            )
+            if last is not None and last > claim:
+                first_condition = claim - len(self.calls)
+                last_condition = last - len(self.calls)
+                token = proc.ensures[first_condition - 1].t
+                details.update(
+                    phase='ensures_group',
+                    last_claim=last,
+                    first_condition=first_condition,
+                    last_condition=last_condition,
+                )
+                subject = f'postconditions {first_condition}..{last_condition}'
+                notes.append(Note(proc.ensures[last_condition - 1].t, 'last member of this proof group'))
+            elif i < len(self.calls):
                 token, callee, clause, number, (call_id, _) = self.calls[i]
                 details.update(phase='call', callee=callee.name.s, call=call_id, condition=number)
                 notes.append(Note(clause.t, f'requirement {number} declared here'))
@@ -854,14 +914,16 @@ class Obligations:
             details['reason_unknown'] = failure.reason
         reason = f' ({failure.reason})' if failure.reason else ''
         message = (
-            f"solver returned unknown{reason} in {proc.name.s}, {subject}, query {details['query']}, "
-            f"{details['strategy']}, budget {details['timeout_ms']} ms"
+            f'solver returned unknown{reason} in {proc.name.s}, {subject}, query {details["query"]}, '
+            f'{details["strategy"]}, budget {details["timeout_ms"]} ms'
         )
         error = AidError(token, 'E74', message, notes)
         error.proof = details
         # Retain exactly the original definitions on UNKNOWN. A CLI export
         # reconstructs only the solver command prefix, without a second solve.
         error.unproved_program = program
+        if prefix:
+            error.unproved_queries = solver_bridge.grouped_queries(program, prefix)
         return error
 
     def check(self) -> VerifiedPostconditions:
@@ -883,20 +945,42 @@ class Obligations:
             'coverage',
             *(f'd{i}' for i in range(count)),
         ]
+        refinement = None
         try:
             session = _active_session.get()
             if session is None:
-                failure = solver_bridge.solve(program, count, names)
+                failure = self.issue(program, names)
             else:
                 failure = session.check(self, program, count, names)
+            if self.windows and failure is not None:
+                group, values = failure
+                if type(group) is not int or not 0 <= group < len(self.windows):
+                    raise solver_bridge.SolverError('invalid failed group')
+                start, stop = self.windows[group]
+                if start + 1 == stop:
+                    if values is None:
+                        raise solver_bridge.SolverError('missing singleton witness')
+                    failure = start, values
+                else:
+                    # A SAT conjunction identifies no particular false member.
+                    # Check just this range in a new context, in source order.
+                    refinement = start, stop
+                    failure = solver_bridge.solve_span(program, start, stop, names)
+                    if failure is None or not start <= failure[0] < stop:
+                        raise solver_bridge.SolverError(
+                            'group failure not confirmed by an individual claim'
+                        )
         except solver_bridge.Infeasible:
+            if refinement:
+                at.fail('E74', 'entry became infeasible during group diagnosis')
             at.fail('E75', 'no input satisfies the function requirements')
         except solver_bridge.Unknown as exc:
+            lo, hi = refinement or (0, len(self.windows) if self.windows else count)
             if (exc.index is None and not self.proc.requires) or (
-                exc.index is not None and (type(exc.index) is not int or not 0 <= exc.index < count)
+                exc.index is not None and (type(exc.index) is not int or not lo <= exc.index < hi)
             ):
                 at.fail('E74', 'unknown result for an invalid proof position')
-            raise self.unknown(program, exc) from exc
+            raise self.unknown(program, exc, refinement) from exc
         except solver_bridge.SolverError as exc:
             at.fail('E74', str(exc))
         if failure is None:
@@ -904,9 +988,12 @@ class Obligations:
                 self.proc.name.s,
                 len(self.exits),
                 count,
-                self.queries(program, count),
+                solver_bridge.grouped_queries(program, self.windows)
+                if self.windows
+                else self.queries(program, count),
                 len(self.proc.requires),
                 len(self.calls),
+                self.group_size,
             )
         index, values = failure
         if (

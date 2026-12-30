@@ -7,12 +7,14 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use aidc::{CodegenOptions, LoopPolicy, Target, check_all, compile_with_named_loops, explain};
+use aidc::{
+    CodegenOptions, LoopPolicy, Target, check_all_grouped, compile_with_proof_groups, explain,
+};
 
 const HELP: &str = "aidc-rs (experimental AID Language front end)
 Usage: aidc-rs <check|raw|prove> FILE [--target aarch64|riscv64|x86_64|wasm32] [-o FILE]
               [--module FILE ...] [--diagnostic-format text|json] [--no-guard-fusion]
-              [--dump-unknown NEW_FILE]
+              [--dump-unknown NEW_FILE] [--group-claims 1..8]
        aidc-rs explain ERROR_CODE
   check   Validate the source and print its procedure names [--keep-going]
   raw     Emit textual IR before LLVM optimization [--simd[=auto|neon|sse2|avx2|rvv|simd128]]
@@ -30,6 +32,7 @@ enum Action {
 
 struct Options {
     action: Action,
+    group_size: usize,
     json_diagnostics: bool,
     keep_going: bool,
     smt2: bool,
@@ -87,6 +90,7 @@ fn options() -> Result<Option<Options>, String> {
     let mut windows = Vec::new();
     let mut json_diagnostics = false;
     let mut keep_going = false;
+    let mut group_size = 1;
     let mut smt2 = false;
     let mut proc = None;
     let mut target = Target::Aarch64;
@@ -97,6 +101,15 @@ fn options() -> Result<Option<Options>, String> {
             }
             Some(s) if s.starts_with("--module=") => modules.push(PathBuf::from(&s[9..])),
             Some("--keep-going") if action == Action::Check => keep_going = true,
+            Some(s) if s == "--group-claims" || s.starts_with("--group-claims=") => {
+                group_size = s
+                    .strip_prefix("--group-claims=")
+                    .map(String::from)
+                    .or_else(|| args.next()?.into_string().ok())
+                    .and_then(|v| v.parse::<usize>().ok())
+                    .filter(|n| (1..=8).contains(n))
+                    .ok_or("claim groups must contain 1..8 conditions")?;
+            }
             Some("--dump-unknown") => {
                 dump_unknown = Some(PathBuf::from(args.next().ok_or("missing diagnostic path")?));
             }
@@ -228,6 +241,7 @@ fn options() -> Result<Option<Options>, String> {
     }
     Ok(Some(Options {
         action,
+        group_size,
         json_diagnostics,
         keep_going,
         smt2,
@@ -344,7 +358,7 @@ fn execute(options: Options) -> Result<(), String> {
         }
     };
     let module = if options.keep_going {
-        check_all(&text, options.target).map_err(|mut errors| {
+        check_all_grouped(&text, options.target, options.group_size).map_err(|mut errors| {
             dump_unknown(&mut errors, options.dump_unknown.as_deref());
             let items = errors.iter().map(diagnostics).collect::<Vec<_>>();
             if options.json_diagnostics {
@@ -354,7 +368,7 @@ fn execute(options: Options) -> Result<(), String> {
             }
         })?
     } else {
-        compile_with_named_loops(
+        compile_with_proof_groups(
             &text,
             options.target,
             CodegenOptions {
@@ -363,6 +377,7 @@ fn execute(options: Options) -> Result<(), String> {
                 loop_at: options.loop_at,
             },
             &options.named,
+            options.group_size,
         )
         .map_err(|mut e| {
             dump_unknown(
@@ -401,9 +416,16 @@ fn execute(options: Options) -> Result<(), String> {
                 .ok_or("no matching postcondition query")?
         } else {
             // Procedure identifiers are restricted to ASCII letters, '_' and digits.
-            let summaries = proofs.into_iter().map(|(name,count)| format!(
-                r#"{{"procedure":"{name}","status":"proved","logic":"QF_BV","conditions":{count}}}"#
-            )).collect::<Vec<_>>().join(",\n");
+            let summaries = proofs.into_iter().map(|(name,count)| {
+                let grouped=if options.group_size>1{
+                    let size=options.group_size;
+                    let queries=module.proof_queries(name).expect("snapshot for checked procedure");
+                    format!(r#","group_size":{size},"solver_queries":{queries}"#)
+                }else{String::new()};
+                format!(
+                    r#"{{"procedure":"{name}","status":"proved","logic":"QF_BV","conditions":{count}{grouped}}}"#
+                )
+            }).collect::<Vec<_>>().join(",\n");
             format!("[{summaries}]\n")
         }
     } else {

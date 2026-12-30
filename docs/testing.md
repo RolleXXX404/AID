@@ -279,6 +279,10 @@ python3 -B aidc.py replay frame-run/FrameGate.json --case buffer --rust
 
 После сборки `aidc-rs` в режиме release запустите `python3 -B verification/vesper_mutations.py ../Vesper --rust`. [Этот стенд](../verification/vesper_mutations.py) сверяет манифест и два исходника, создаёт четыре отчёта, проверяет 40 сочетаний конфликтов и воспроизводит все 138 случаев через CLI. Для проверки без внешней поставки есть [пример copy3](mutations.md#приоритет-отказов-и-запись-в-одной-итерации).
 
+## Группы условий
+
+После сборки `aidc-rs` и `check_corpus` в debug и release запустите `python3 -B verification/grouped_proofs.py --corpus`. Стенд сверяет отдельные и групповые ответы, имитирует `UNKNOWN` и проверяет точный контекст диагностики Rust. Для Python используются `test_proof_groups` и `test_unknown_export`. [Порядок запуска, включая изолированные процессы на Mosaic](proof-groups.md#повторение).
+
 ## Проверка передачи данных
 
 Для [контроля на двух процедурах](handoff.md#запуск-без-внешнего-проекта) запустите `PYTHONPATH=tests python3 -B -m unittest -v test_handoff test_handoff_plan`. Команда `python3 -B aidc.py handoff verification/lab/Handoff.aid --plan verification/lab/Handoff.json --rust` добавляет независимый компилятор. Для [четырёх целей OnAir](onair.md#проверка-передачи-слов) нужны внешняя поставка и исследовательский драйвер матриц.

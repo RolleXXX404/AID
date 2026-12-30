@@ -209,6 +209,7 @@ pub fn verify<'s>(
     program: &Program<'s>,
     target: Target,
     keep_going: bool,
+    group_size: usize,
 ) -> std::result::Result<Verified<'s>, Vec<crate::Diagnostic>> {
     let mut names = BTreeMap::new();
     let mut errors = Vec::new();
@@ -252,7 +253,7 @@ pub fn verify<'s>(
         let (depth, work) = (checker.depth, checker.work);
         let checked = typed.and_then(|_| {
             if obligations {
-                proofs.push(crate::post::verify(program, proc, &widths)?);
+                proofs.push(crate::post::verify(program, proc, &widths, group_size)?);
             }
             Ok(())
         });

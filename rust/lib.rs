@@ -109,19 +109,39 @@ pub fn compile_with_named_loops<'s>(
     options: CodegenOptions,
     named: &std::collections::BTreeMap<String, LoopPolicy>,
 ) -> Result<Module<'s>> {
-    compile_inner(source, target, false, options, named)
+    compile_with_proof_groups(source, target, options, named, 1)
+}
+
+/// Keep every original claim. Only the solver query schedule changes.
+pub fn compile_with_proof_groups<'s>(
+    source: &'s str,
+    target: Target,
+    options: CodegenOptions,
+    named: &std::collections::BTreeMap<String, LoopPolicy>,
+    group_size: usize,
+) -> Result<Module<'s>> {
+    compile_inner(source, target, false, options, named, group_size)
         .map_err(|mut items| Box::new(items.pop().expect("nonempty diagnostics")))
 }
 
 /// Check independent procedures in source order. Parse errors stop the pass.
 /// A partially checked module is never returned, even in this mode.
 pub fn check_all(source: &str, target: Target) -> std::result::Result<Module<'_>, Vec<Diagnostic>> {
+    check_all_grouped(source, target, 1)
+}
+
+pub fn check_all_grouped(
+    source: &str,
+    target: Target,
+    group_size: usize,
+) -> std::result::Result<Module<'_>, Vec<Diagnostic>> {
     compile_inner(
         source,
         target,
         true,
         CodegenOptions::default(),
         &Default::default(),
+        group_size,
     )
 }
 
@@ -131,10 +151,16 @@ fn compile_inner<'s>(
     keep_going: bool,
     options: CodegenOptions,
     named: &std::collections::BTreeMap<String, LoopPolicy>,
+    group_size: usize,
 ) -> std::result::Result<Module<'s>, Vec<Diagnostic>> {
     let first = lexer::Lexer::new(source)
         .next_token()
         .map_err(|e| vec![*e])?;
+    if !(1..=8).contains(&group_size) {
+        return Err(vec![
+            *first.error("E74", "claim groups must contain 1..8 conditions"),
+        ]);
+    }
     if matches!(first.text, "module" | "use") {
         let package = namespaces::link(source).map_err(|e| vec![*e])?;
         let mut compiled = compile_unit(
@@ -143,6 +169,7 @@ fn compile_inner<'s>(
             keep_going,
             options,
             named,
+            group_size,
         )
         .map_err(|mut errors| {
             for e in &mut errors {
@@ -174,6 +201,7 @@ fn compile_inner<'s>(
             keep_going,
             options,
             named,
+            group_size,
         )
     }
 }
@@ -184,9 +212,11 @@ fn compile_unit<'s>(
     keep_going: bool,
     mut options: CodegenOptions,
     named: &std::collections::BTreeMap<String, LoopPolicy>,
+    group_size: usize,
 ) -> std::result::Result<Module<'s>, Vec<Diagnostic>> {
     let program = parser::parse(lex).map_err(|e| vec![*e])?;
-    let check::Verified { widths, proofs } = check::verify(&program, target, keep_going)?;
+    let check::Verified { widths, proofs } =
+        check::verify(&program, target, keep_going, group_size)?;
     for (name, &policy) in named {
         let matches: Vec<_> = program
             .procs
@@ -242,6 +272,13 @@ impl Module<'_> {
     /// Only available after every declared contract has been proved.
     pub fn postconditions(&self) -> impl Iterator<Item = (&str, usize)> + '_ {
         self.proofs.iter().map(|(name, n, _)| (name.as_str(), *n))
+    }
+
+    pub fn proof_queries(&self, name: &str) -> Option<usize> {
+        self.proofs
+            .iter()
+            .find(|(symbol, _, _)| symbol == name)
+            .map(|(_, _, text)| text.matches("(check-sat").count())
     }
 
     pub fn postconditions_smt2(&self) -> Result<Vec<(&str, String)>> {
