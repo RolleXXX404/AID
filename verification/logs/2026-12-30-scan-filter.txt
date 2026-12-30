@@ -1,0 +1,96 @@
+Scan.html: 92816 -> 96862 bytes. With filter_spectrum, before/after solver change identical e967d2a5b70f90661638055ccfdb4256c50c887012a15ec5b1471be14159772b
+build/f32/module.wasm: 2222 -> 2586 bytes. With filter_spectrum, before/after solver change identical 9ffa076eb095a5ac4522193dc5887333a2a7b470cc7e1818e09d023453bff2f7
+build/f64/module.wasm: 2330 -> 2710 bytes. With filter_spectrum, before/after solver change identical 425ab002113d91ab8e8dc3557b8e7ab5dfb412a866216c55b4cb894c428be0ff
+build/native-f32/module.o: 2440 -> 2640 bytes. With filter_spectrum, before/after solver change identical 793bebe103ace2276016a06decf2e76ab897845adca4f55005a458512bb8f2db
+build/native-f64/module.o: 2816 -> 3024 bytes. With filter_spectrum, before/after solver change identical 8df574346baae66912191cdebeef4ac5acfc65ed98529435979e6626f401ed93
+
+UTC 2026-12-30T16:16:03Z, local changes to 96aab5fcc9347856d1d77f1e1ae123f52c2d0385, Linux AArch64
+$ PYTHONPATH=tests python3 -B -m unittest -v test_filter512
+test_incorrect_permutation_and_missing_effect (test_filter512.SpectrumTests.test_incorrect_permutation_and_missing_effect) ... ok
+test_scatter_reference_matches_page_gather (test_filter512.SpectrumTests.test_scatter_reference_matches_page_gather) ... ok
+
+----------------------------------------------------------------------
+Ran 2 tests in 2.069s
+
+OK
+UTC 2026-12-30T16:16:06Z, exit 0
+
+UTC 2026-12-30T16:12:38Z, Linux AArch64 and Node, changes to 96aab5fcc9347856d1d77f1e1ae123f52c2d0385, local Scan variant filter-complete
+$ python3 -B build.py --native
+note: wasm32 O3 keep loops: reachable backedges raw=10, target=10
+note: wasm32 O3 module.wasm exports rotor, chart, locate, butterfly, ramp, readout, filter_spectrum, energy, ratio, axpy, direction, discrepancy, unpack, pack_header, sample, project, back, memory supplied by env.__linear_memory
+OK: <Scan-filter>/build/<tmp>/bundle/report.json
+note: aarch64 O3 keep loops: reachable backedges raw=10, target=10
+OK: <Scan-filter>/build/<tmp>/bundle/report.json
+note: wasm32 O3 keep loops: reachable backedges raw=10, target=10
+note: wasm32 O3 module.wasm exports rotor, chart, locate, butterfly, ramp, readout, filter_spectrum, energy, ratio, axpy, direction, discrepancy, unpack, pack_header, sample, project, back, memory supplied by env.__linear_memory
+OK: <Scan-filter>/build/<tmp>/bundle/report.json
+note: aarch64 O3 keep loops: reachable backedges raw=10, target=10
+OK: <Scan-filter>/build/<tmp>/bundle/report.json
+OK: <Scan-filter>/build/<tmp>/bundle/report.json
+Scan.html 96862 bytes
+e967d2a5b70f90661638055ccfdb4256c50c887012a15ec5b1471be14159772b  Scan.html
+$ python3 -B tests/ir.py
+f32 20493 bytes identical
+f32 [('sin_small', 1), ('cos_small', 1), ('rotor', 5), ('chart', 3), ('locate', 4), ('ramp', 2), ('readout', 66), ('reverse_bin', 10), ('filter_page', 2), ('filter_spectrum', 10), ('ratio', 6), ('unpack', 6), ('pack_header', 2), ('sample', 3)]
+f64 21003 bytes identical
+f64 [('sin_small', 1), ('cos_small', 1), ('rotor', 5), ('chart', 3), ('locate', 4), ('ramp', 2), ('readout', 66), ('reverse_bin', 10), ('filter_page', 2), ('filter_spectrum', 10), ('ratio', 6), ('unpack', 6), ('pack_header', 2), ('sample', 3)]
+native-f32 21393 bytes identical
+native-f64 21903 bytes identical
+dispatch 1499 bytes identical
+dispatch [('dispatch', 13)]
+$ node tests/numeric.mjs
+f32 complete 5.644530640669387e-7 0.00047929643269099635 [
+  {
+    iter: 64,
+    residual: 0.00011232186207199826,
+    error: 0.1109042169424259
+  },
+  {
+    iter: 7,
+    residual: 0.04339755578390651,
+    error: 0.19077324822826433
+  }
+]
+f64 complete 9.992007221626409e-16 2.231233857652276e-11 [
+  {
+    iter: 64,
+    residual: 0.00010109500353823503,
+    error: 0.11083093145741343
+  },
+  {
+    iter: 7,
+    residual: 0.043392846645106974,
+    error: 0.19078115437043405
+  }
+]
+d3e558541543dd38f2b436c8e984377e1b010256c615cbbc8f689326d42a50cc  reports/numeric.json
+abe9be2e64e2a014fef02671350448a0158dc9c0e34307e16c8c1a00da55c0ed  examples/gear.aidscan
+$ python3 -B tests/reference.py
+f32 forward 4.243751489657242e-07
+f32 mass 1.4690545130800908e-07
+f32 adjoint 1.586023043765553e-07
+f32 fft 1.7339056552940563e-07
+f32 fbp 6.989086058598655e-06
+f32 cgls3 1.244027010718994e-06
+f64 forward 1.3846440758627853e-15
+f64 mass 1.9193965010988444e-16
+f64 adjoint 2.6833824622425405e-16
+f64 fft 4.8105014870753115e-16
+f64 fbp 1.3192448232903268e-14
+f64 cgls3 1.07396228629152e-14
+PASS numeric.json and gear.aidscan byte-identical to source fixture, reference.json unchanged from local control
+UTC 2026-12-30T16:15:17Z, exit 0
+
+UTC 2026-12-30T15:39:24Z, local browser, offline, headless=new
+e967d2a5b70f90661638055ccfdb4256c50c887012a15ec5b1471be14159772b  Scan.html
+$ python3 -B tests/browser.py
+Chromium 159.0.8154.58
+7 Ошибка 19,08% Невязка 4,34%
+64 Ошибка 53,98% Невязка 3,63%
+PASS set_content, no network requests, PNG, 5 sizes, twin plates, CGLS, defect, late refusal and roundtrip
+abe9be2e64e2a014fef02671350448a0158dc9c0e34307e16c8c1a00da55c0ed  build/original.aidscan
+abe9be2e64e2a014fef02671350448a0158dc9c0e34307e16c8c1a00da55c0ed  build/after-error.aidscan
+09b1ee3745db3e7a1f6c681e53f2056ea25a9502546f458a72be4fb1f29719fb  reports/desktop.png
+36eb380b74b0e02da9b01d300d513e15557c172d88f767ad4dc6f576c48da52c  reports/mobile.png
+UTC 2026-12-30T15:39:58Z, exit 0
