@@ -1,13 +1,15 @@
 """Regression tests for the ABI and QEMU checks. No external checkout required."""
 from pathlib import Path
+import json
 import struct
+import subprocess
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
 from aidllvm import emit
 from verification.aid_core import example_ir
-from verification.el0 import MARKER, UEFI, check_report, install_probe
+from verification.el0 import MARKER, UEFI, aidctl, check_report, check_stock, install_probe, poll_details
 from verification.ipc_elf import check_elf, extract_init
 
 
@@ -55,6 +57,26 @@ class IntegrationInputs(unittest.TestCase):
 
 
 class GuestReports(unittest.TestCase):
+    def test_poll_details_survive_truncated_standard_output(self):
+        with TemporaryDirectory() as work:
+            root = Path(work)
+            path = root / 'target/aidctl/last-report.json'
+            path.parent.mkdir(parents=True)
+
+            def failing(*args, **kwargs):
+                line = '@aid:user name=init text="@poll ok_bits=103 sq_advanced=1312"'
+                path.write_text(json.dumps({'data': {'log': [line]}}))
+                return subprocess.CompletedProcess(args, 1, stdout='unrelated\n' * 50)
+
+            with patch('verification.el0.subprocess.run', side_effect=failing):
+                with self.assertRaisesRegex(RuntimeError, 'ok_bits=103 sq_advanced=1312 missing=seen,no_bad_link'):
+                    aidctl(root, {}, 'run')
+            self.assertEqual(len(poll_details(path, ['@poll ok_bits=103 sq_advanced=1312'])), 1)
+            path.write_text('{')
+            self.assertEqual(poll_details(path, ['@poll ok_bits=128 sq_advanced=0']), [])
+            self.assertEqual(poll_details(path, ['@poll ok_bits=123 sq_advanced=12']),
+                             ['@poll ok_bits=123 sq_advanced=12 missing=laps'])
+
     def setUp(self):
         self.log = [
             '@aid:mm mmu=on early=1 el=1 granule=4K',
@@ -77,6 +99,17 @@ class GuestReports(unittest.TestCase):
 
     def test_success(self):
         self.assertEqual(check_report(self.report, 1), 595)
+
+    def test_control_and_client_are_not_interchangeable(self):
+        with self.assertRaisesRegex(ValueError, 'client present'):
+            check_stock(self.report, 1)
+        del self.log[2]
+        self.assertEqual(check_stock(self.report, 1), 595)
+        with self.assertRaisesRegex(ValueError, 'guest event'):
+            check_report(self.report, 1)
+        self.log.insert(2, '@aid:user name=init text="AID live FAIL"')
+        with self.assertRaisesRegex(ValueError, 'client present'):
+            check_stock(self.report, 1)
 
     def test_every_event_is_required(self):
         for i in range(len(self.log)):

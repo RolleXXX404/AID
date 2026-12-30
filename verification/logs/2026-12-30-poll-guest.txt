@@ -1,0 +1,195 @@
+UTC 2026-12-30T18:28:35Z, local changes to ce54c5543894a86060fc13eaa4064e8ed5adcc73, Linux AArch64
+$ PYTHONPATH=tests python3 -B -m unittest -v test_aid_core
+test_control_and_client_are_not_interchangeable (test_aid_core.GuestReports.test_control_and_client_are_not_interchangeable) ... ok
+test_every_event_is_required (test_aid_core.GuestReports.test_every_event_is_required) ... ok
+test_inconsistent_granule_or_cpu (test_aid_core.GuestReports.test_inconsistent_granule_or_cpu) ... ok
+test_poll_details_survive_truncated_standard_output (test_aid_core.GuestReports.test_poll_details_survive_truncated_standard_output) ... $ cargo aidctl run
+ok
+test_success (test_aid_core.GuestReports.test_success) ... ok
+test_uefi_requires_firmware_handoff_and_acpi (test_aid_core.GuestReports.test_uefi_requires_firmware_handoff_and_acpi) ... ok
+test_wrong_machine_or_timeout (test_aid_core.GuestReports.test_wrong_machine_or_timeout) ... ok
+test_wrong_order_or_duplicate (test_aid_core.GuestReports.test_wrong_order_or_duplicate) ... ok
+test_wrong_origin (test_aid_core.GuestReports.test_wrong_origin) ... ok
+test_boot_package (test_aid_core.IntegrationInputs.test_boot_package) ... ok
+test_incompatible_ffi_rejected (test_aid_core.IntegrationInputs.test_incompatible_ffi_rejected) ... ok
+test_known_instructions_and_negative_control (test_aid_core.IntegrationInputs.test_known_instructions_and_negative_control) ... ok
+test_overlay_requires_expected_source (test_aid_core.IntegrationInputs.test_overlay_requires_expected_source) ... ok
+test_wrong_target (test_aid_core.IntegrationInputs.test_wrong_target) ... ok
+
+----------------------------------------------------------------------
+Ran 14 tests in 0.381s
+
+OK
+UTC 2026-12-30T18:28:37Z, exit 0
+
+UTC 2026-12-30T18:19:22Z ce54c55 local QEMU, 4 vCPU controls and complete matrix
+aid-core 029271e23f08f4e0363bcae946bce5f2f9e3bf10 (Git archive)
+stock-build $ cargo aidctl build --release --level a0
+stock init 3ff3794fe25f809472dd8ed5d47d04f5a2bf42ed661dfd33c7e6312d18a4661d core 34cfbafaedfe08fff92a339a190be5bc4529cf214112fde8d90ffe3205fe241e
+aid-core 029271e23f08f4e0363bcae946bce5f2f9e3bf10 (Git archive)
+PASS modular live SQ/CQ: 14 ring and 9 observation postconditions, fixed 64/32-byte records, reviewed AArch64 code and exact CQ distance and acquire count
+live-build $ cargo aidctl build --release --level a0
+live init 4feb654b17731a4749256060bd531f91f485ddbda00cfcd6ca6a42b32d5b1d62 core 34cfbafaedfe08fff92a339a190be5bc4529cf214112fde8d90ffe3205fe241e
+01-stock-A0-4 $ cargo aidctl run --release --cpu cortex-a53 --level a0 --smp 4 --timeout 300
+01-stock-A0-4
+rc
+0
+@aid:smp online=4 cores=4 failed=0 held=0
+[init] проверки: пройдено 610, провалено 0; дескрипторов до исчерпания CSpace: 242
+@aid:user name=init text="проверки: пройдено 610, провалено 0; дескрипторов до исчерпания CSpace: 242"
+@aid:init exit=0
+@aid:done status=ok
+PASS 01-stock-A0-4 stock without language client
+02-live-A0-4 $ cargo aidctl run --release --cpu cortex-a53 --level a0 --smp 4 --timeout 300
+02-live-A0-4
+rc
+0
+@aid:smp online=4 cores=4 failed=0 held=0
+[init] проверки: пройдено 620, провалено 0; дескрипторов до исчерпания CSpace: 242
+@aid:user name=init text="проверки: пройдено 620, провалено 0; дескрипторов до исчерпания CSpace: 242"
+@aid:init exit=0
+@aid:done status=ok
+PASS 02-live-A0-4 init 620 sq 5179 cq 5179 wake 129
+03-live-A0-4 $ cargo aidctl run --release --cpu cortex-a53 --level a0 --smp 4 --timeout 300
+03-live-A0-4
+rc
+0
+@aid:smp online=4 cores=4 failed=0 held=0
+[init] проверки: пройдено 620, провалено 0; дескрипторов до исчерпания CSpace: 242
+@aid:user name=init text="проверки: пройдено 620, провалено 0; дескрипторов до исчерпания CSpace: 242"
+@aid:init exit=0
+@aid:done status=ok
+PASS 03-live-A0-4 init 620 sq 5179 cq 5179 wake 4
+04-stock-A0-4 $ cargo aidctl run --release --cpu cortex-a53 --level a0 --smp 4 --timeout 300
+04-stock-A0-4
+rc
+0
+@aid:smp online=4 cores=4 failed=0 held=0
+[init] проверки: пройдено 610, провалено 0; дескрипторов до исчерпания CSpace: 242
+@aid:user name=init text="проверки: пройдено 610, провалено 0; дескрипторов до исчерпания CSpace: 242"
+@aid:init exit=0
+@aid:done status=ok
+PASS 04-stock-A0-4 stock without language client
+05-stock-A0-4 $ cargo aidctl run --release --cpu cortex-a53 --level a0 --smp 4 --timeout 300
+05-stock-A0-4
+rc
+0
+@aid:smp online=4 cores=4 failed=0 held=0
+[init] проверки: пройдено 610, провалено 0; дескрипторов до исчерпания CSpace: 242
+@aid:user name=init text="проверки: пройдено 610, провалено 0; дескрипторов до исчерпания CSpace: 242"
+@aid:init exit=0
+@aid:done status=ok
+PASS 05-stock-A0-4 stock without language client
+06-live-A0-4 $ cargo aidctl run --release --cpu cortex-a53 --level a0 --smp 4 --timeout 300
+06-live-A0-4
+rc
+0
+@aid:smp online=4 cores=4 failed=0 held=0
+[init] проверки: пройдено 620, провалено 0; дескрипторов до исчерпания CSpace: 242
+@aid:user name=init text="проверки: пройдено 620, провалено 0; дескрипторов до исчерпания CSpace: 242"
+@aid:init exit=0
+@aid:done status=ok
+PASS 06-live-A0-4 init 620 sq 5179 cq 5179 wake 3
+07-live-A0-1 $ cargo aidctl run --release --cpu cortex-a53 --level a0 --smp 1 --timeout 300
+07-live-A0-1
+rc
+0
+@aid:smp online=1 cores=1 failed=0 held=0
+[init] проверки: пройдено 604, провалено 0; дескрипторов до исчерпания CSpace: 242
+@aid:user name=init text="проверки: пройдено 604, провалено 0; дескрипторов до исчерпания CSpace: 242"
+@aid:init exit=0
+@aid:done status=ok
+PASS 07-live-A0-1 init 604 sq 5179 cq 5179 wake 2
+08-live-A0-2 $ cargo aidctl run --release --cpu cortex-a53 --level a0 --smp 2 --timeout 300
+08-live-A0-2
+rc
+0
+@aid:smp online=2 cores=2 failed=0 held=0
+[init] проверки: пройдено 615, провалено 0; дескрипторов до исчерпания CSpace: 242
+@aid:user name=init text="проверки: пройдено 615, провалено 0; дескрипторов до исчерпания CSpace: 242"
+@aid:init exit=0
+@aid:done status=ok
+PASS 08-live-A0-2 init 615 sq 5179 cq 5179 wake 3
+09-live-A0-4 $ cargo aidctl run --release --cpu cortex-a53 --level a0 --smp 4 --timeout 300
+09-live-A0-4
+rc
+0
+@aid:smp online=4 cores=4 failed=0 held=0
+[init] проверки: пройдено 620, провалено 0; дескрипторов до исчерпания CSpace: 242
+@aid:user name=init text="проверки: пройдено 620, провалено 0; дескрипторов до исчерпания CSpace: 242"
+@aid:init exit=0
+@aid:done status=ok
+PASS 09-live-A0-4 init 620 sq 5179 cq 5179 wake 12
+10-live-A0-8 $ cargo aidctl run --release --cpu cortex-a53 --level a0 --smp 8 --timeout 300
+10-live-A0-8
+rc
+0
+@aid:smp online=8 cores=8 failed=0 held=0
+[init] проверки: пройдено 620, провалено 0; дескрипторов до исчерпания CSpace: 242
+@aid:user name=init text="проверки: пройдено 620, провалено 0; дескрипторов до исчерпания CSpace: 242"
+@aid:init exit=0
+@aid:done status=ok
+PASS 10-live-A0-8 init 620 sq 5179 cq 5179 wake 3
+11-live-A0-12 $ cargo aidctl run --release --cpu cortex-a53 --level a0 --smp 12 --timeout 300
+11-live-A0-12
+rc
+0
+@aid:smp online=12 cores=12 failed=0 held=0
+[init] проверки: пройдено 620, провалено 0; дескрипторов до исчерпания CSpace: 242
+@aid:user name=init text="проверки: пройдено 620, провалено 0; дескрипторов до исчерпания CSpace: 242"
+@aid:init exit=0
+@aid:done status=ok
+PASS 11-live-A0-12 init 620 sq 5179 cq 5179 wake 15
+12-live-A2-12 $ cargo aidctl run --release --cpu neoverse-n2 --level a2 --smp 12 --timeout 420 --acpi --append aid.granule=16k
+12-live-A2-12
+rc
+0
+@aid:smp online=12 cores=12 failed=0 held=0
+[init] проверки: пройдено 593, провалено 0; дескрипторов до исчерпания CSpace: 242
+@aid:user name=init text="проверки: пройдено 593, провалено 0; дескрипторов до исчерпания CSpace: 242"
+@aid:init exit=0
+@aid:done status=ok
+PASS 12-live-A2-12 init 593 sq 5179 cq 5179 wake 18
+UTC 2026-12-30T18:28:48Z failures []
+exit 0
+
+UTC 2026-12-30T18:29:25Z strict audit of twelve raw QEMU reports and final UEFI images
+01-stock-A0-4 stock 610
+02-live-A0-4 live 620 SQ=CQ 5179 wake 129
+03-live-A0-4 live 620 SQ=CQ 5179 wake 4
+04-stock-A0-4 stock 610
+05-stock-A0-4 stock 610
+06-live-A0-4 live 620 SQ=CQ 5179 wake 3
+07-live-A0-1 live 604 SQ=CQ 5179 wake 2
+08-live-A0-2 live 615 SQ=CQ 5179 wake 3
+09-live-A0-4 live 620 SQ=CQ 5179 wake 12
+10-live-A0-8 live 620 SQ=CQ 5179 wake 3
+11-live-A0-12 live 620 SQ=CQ 5179 wake 15
+UEFI image and boot package identical
+12-live-A2-12 live 593 SQ=CQ 5179 wake 18
+exit 0
+
+UTC 2026-12-30T18:36:37Z, local changes to ce54c5543894a86060fc13eaa4064e8ed5adcc73, Linux AArch64
+$ taskset -c 4,5,7 python3 -B -m verification.poll_control ../aid-core --stock-only 6
+aid-core 029271e23f08f4e0363bcae946bce5f2f9e3bf10 (Git archive)
+$ cargo aidctl build --release --level a0
+stock init 3ff3794fe25f809472dd8ed5d47d04f5a2bf42ed661dfd33c7e6312d18a4661d core 34cfbafaedfe08fff92a339a190be5bc4529cf214112fde8d90ffe3205fe241e
+run 1 stock
+$ cargo aidctl run --release --cpu cortex-a53 --level a0 --smp 4 --timeout 300
+PASS stock init=610
+run 2 stock
+$ cargo aidctl run --release --cpu cortex-a53 --level a0 --smp 4 --timeout 300
+PASS stock init=610
+run 3 stock
+$ cargo aidctl run --release --cpu cortex-a53 --level a0 --smp 4 --timeout 300
+PASS stock init=610
+run 4 stock
+$ cargo aidctl run --release --cpu cortex-a53 --level a0 --smp 4 --timeout 300
+PASS stock init=610
+run 5 stock
+$ cargo aidctl run --release --cpu cortex-a53 --level a0 --smp 4 --timeout 300
+PASS stock init=610
+run 6 stock
+$ cargo aidctl run --release --cpu cortex-a53 --level a0 --smp 4 --timeout 300
+PASS stock init=610
+UTC 2026-12-30T18:40:12Z, exit 0

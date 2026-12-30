@@ -1,0 +1,85 @@
+UTC 2026-12-30T18:29:05Z, local changes to ce54c5543894a86060fc13eaa4064e8ed5adcc73, Linux AArch64
+$ python3 -B -m verification.poll_control ../aid-core --pairs 3
+PASS modular live SQ/CQ: 14 ring and 9 observation postconditions, fixed 64/32-byte records, reviewed AArch64 code and exact CQ distance and acquire count
+aid-core 029271e23f08f4e0363bcae946bce5f2f9e3bf10 (Git archive)
+$ cargo aidctl build --release --level a0
+stock init 3ff3794fe25f809472dd8ed5d47d04f5a2bf42ed661dfd33c7e6312d18a4661d core 34cfbafaedfe08fff92a339a190be5bc4529cf214112fde8d90ffe3205fe241e
+aid-core 029271e23f08f4e0363bcae946bce5f2f9e3bf10 (Git archive)
+$ cargo aidctl build --release --level a0
+live init 4feb654b17731a4749256060bd531f91f485ddbda00cfcd6ca6a42b32d5b1d62 core 34cfbafaedfe08fff92a339a190be5bc4529cf214112fde8d90ffe3205fe241e
+pair 1 stock
+$ cargo aidctl run --release --cpu cortex-a53 --level a0 --smp 4 --timeout 300
+PASS stock init=610
+pair 1 live
+$ cargo aidctl run --release --cpu cortex-a53 --level a0 --smp 4 --timeout 300
+PASS live init=620 sq=5179 cq=5179 wake=1
+pair 2 live
+$ cargo aidctl run --release --cpu cortex-a53 --level a0 --smp 4 --timeout 300
+PASS live init=620 sq=5179 cq=5179 wake=12
+pair 2 stock
+$ cargo aidctl run --release --cpu cortex-a53 --level a0 --smp 4 --timeout 300
+PASS stock init=610
+pair 3 stock
+$ cargo aidctl run --release --cpu cortex-a53 --level a0 --smp 4 --timeout 300
+PASS stock init=610
+pair 3 live
+$ cargo aidctl run --release --cpu cortex-a53 --level a0 --smp 4 --timeout 300
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "<checkout>/verification/poll_control.py", line 86, in <module>
+    main()
+    ~~~~^^
+  File "<checkout>/verification/poll_control.py", line 82, in main
+    compare(args.repository, Path(folder), args.pairs)
+    ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<checkout>/verification/poll_control.py", line 44, in compare
+    report = aidctl(
+        core,
+    ...<10 lines>...
+        '300',
+    )
+  File "<checkout>/verification/el0.py", line 168, in aidctl
+    raise RuntimeError(f'aidctl exited with {process.returncode}, expected {expected_exit}\n' +
+                       '\n'.join(evidence[-10:] + poll_details(report, lines) + lines[-36:]))
+RuntimeError: aidctl exited with 1, expected 0
+│ [init] ПРОВАЛ: опрос: цепочка с UNDO на границе прохода дорабатывается, а не откатывается
+│ @aid:user name=init text="ПРОВАЛ: опрос: цепочка с UNDO на границе прохода дорабатывается, а не откатывается"
+@poll ok_bits=111 sq_advanced=1338 missing=no_bad_link
+│ @aid:diag section=dev n=23 kind=1 base=0xa002e00 size=0x200 intid=71 ids=0x0 flags=coherent owner=- owner_gen=0
+│ @aid:diag section=dev n=24 kind=1 base=0xa003000 size=0x200 intid=72 ids=0x0 flags=coherent owner=- owner_gen=0
+│ @aid:diag section=dev n=25 kind=1 base=0xa003200 size=0x200 intid=73 ids=0x0 flags=coherent owner=- owner_gen=0
+│ @aid:diag section=dev n=26 kind=1 base=0xa003400 size=0x200 intid=74 ids=0x0 flags=coherent owner=- owner_gen=0
+│ @aid:diag section=dev n=27 kind=1 base=0xa003600 size=0x200 intid=75 ids=0x0 flags=coherent owner=- owner_gen=0
+│ @aid:diag section=dev n=28 kind=1 base=0xa003800 size=0x200 intid=76 ids=0x0 flags=coherent owner=- owner_gen=0
+│ @aid:diag section=dev n=29 kind=1 base=0xa003a00 size=0x200 intid=77 ids=0x0 flags=coherent owner=- owner_gen=0
+│ @aid:diag section=dev n=30 kind=1 base=0xa003c00 size=0x200 intid=78 ids=0x0 flags=coherent owner=- owner_gen=0
+│ @aid:diag section=dev n=31 kind=1 base=0xa003e00 size=0x200 intid=79 ids=0x0 flags=coherent owner=- owner_gen=0
+│ @aid:diag section=dev n=32 kind=4 base=0x9000000 size=0x1000 intid=33 ids=0x0 flags=- owner=- owner_gen=0
+│ @aid:diag section=dev n=33 kind=3 base=0x4010000000 size=0x10000000 intid=0 ids=0x0 flags=bridge owner=- owner_gen=0
+│ @aid:diag event=end reason=exit sections=9 records=61 busy=0
+│ Проверки init завершились с ошибкой, код 1
+│ @aid:done status=init-failed code=1
+aidctl run
+  ✓ состав ядра — A0 · сверено с Cargo, файлов Rust и ассемблера 144
+  ✓ сборка A0 — target/aid/aid-a0-release.img — 2592 КиБ, image_size 0x460000, релокаций 1537; пакет target/aid/boot-release.pkg — программ 26, 2626 КиБ; 1.4 с
+  ✓ virtio-console — драйвер перезапущен, оболочка выполнила сценарий — target/aidctl/vcon.out (684 байт)
+  ✓ block — запись через раздел в секторе 1297, соседние секторы целы
+  ✓ virtio-blk — запись init через драйвер дошла до образа — target/aidctl/vblk.img (секторы 64–71)
+  ✓ самопроверка brk — ok
+  ✓ самопроверка frames — ok
+  ✓ самопроверка mem — ok
+  ✓ самопроверка irq — ok
+  ✓ самопроверка timers — ok
+  ✓ самопроверка smp — ok
+  ✓ самопроверка ports — ok
+  ✓ IPC ping-pong — 67519 нс за круг на одном ЦП-ядре, 1491298 нс между ЦП-ядрами
+  ✓ IPC между процессами — 62868 нс за круг на одном ЦП-ядре, 429145 нс между ЦП-ядрами
+  ✓ кольца — 85933 нс за вход с 32 операциями (83203 — на зарегистрированном дескрипторе), 221292 нс за 32 системных вызова
+  ✓ стек ядра — 20952 из 65536 байт (31%), ЦП-ядро 0
+  ✗ AID-RUN-0005 init: код выхода 1
+      [init] ПРОВАЛ: опрос: цепочка с UNDO на границе прохода дорабатывается, а не откатывается
+      как исправить: Найти проверку по строке «ПРОВАЛ:» в находке и разобрать её в user/init.
+Итог: ошибок 1, предупреждений 0 → код выхода 1 (подробно: aidctl explain <код>)
+Отчёт: target/aidctl/last-report.json
+exit 1

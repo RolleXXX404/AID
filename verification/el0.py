@@ -70,6 +70,15 @@ def source_stamp(core: Path) -> str:
 
 
 def check_report(report: dict, smp: int, profile: BootProfile = DIRECT) -> int:
+    return _check_boot(report, smp, profile, client=True)
+
+
+def check_stock(report: dict, smp: int) -> int:
+    """Negative control only. Never accept a client boot as the baseline."""
+    return _check_boot(report, smp, DIRECT, client=False)
+
+
+def _check_boot(report: dict, smp: int, profile: BootProfile, *, client: bool) -> int:
     if report['command'] != 'run' or report['status'] != 'ok' or report['exit_code'] != 0:
         raise ValueError('aidctl did not report a successful run')
     data = report['data']
@@ -102,10 +111,13 @@ def check_report(report: dict, smp: int, profile: BootProfile = DIRECT) -> int:
         raise ValueError('expected direct boot')
     required = [
         f'@aid:smp online={smp} cores={smp} failed=0 held=0',
-        f'@aid:user name=init text="{MARKER}"',
         '@aid:init exit=0',
         '@aid:done status=ok',
     ]
+    if client:
+        required.insert(1, f'@aid:user name=init text="{MARKER}"')
+    elif any(MARKER in line or 'AID live ' in line for line in log):
+        raise ValueError('language client present in stock control')
     for line in required:
         if log.count(line) != 1:
             raise ValueError(f'expected exactly one guest event: {line}')
@@ -119,6 +131,31 @@ def check_report(report: dict, smp: int, profile: BootProfile = DIRECT) -> int:
     return int(counts[0])
 
 
+POLL_DETAIL = re.compile(r'@poll ok_bits=([0-9]{1,3}) sq_advanced=([0-9]{1,10})\b')
+
+
+def poll_details(path: Path, output: list[str]) -> list[str]:
+    """Keep the original init's seven condition flags even if aidctl truncates stdout."""
+    messages = list(output)
+    try:
+        report = json.loads(path.read_text(encoding='utf-8'))
+        log = report['data']['log']
+        if isinstance(log, list):
+            messages.extend(line for line in log if isinstance(line, str))
+    except (OSError, ValueError, TypeError, KeyError, RecursionError):
+        # A missing optional transcript cannot mask the process failure.
+        pass
+    names = ('first', 'popped', 'laps', 'seen', 'no_bad_link', 'feeder_done', 'poll_off')
+    details = {}
+    for line in messages:
+        if match := POLL_DETAIL.search(line):
+            flags = int(match[1])
+            if flags < 128 and int(match[2]) < 1 << 32:
+                missing = ','.join(key for i, key in enumerate(names) if not flags & (1 << i))
+                details[f'{match[0]} missing={missing or "none"}'] = None
+    return list(details)[-4:]
+
+
 def aidctl(core: Path, env: dict, *args: str, expected_exit=0) -> dict:
     report = core / 'target/aidctl/last-report.json'
     report.unlink(missing_ok=True)
@@ -129,7 +166,7 @@ def aidctl(core: Path, env: dict, *args: str, expected_exit=0) -> dict:
         lines = process.stdout.splitlines()
         evidence = [s for s in lines[:-36] if 'AID live FAIL' in s or 'ПРОВАЛ:' in s]
         raise RuntimeError(f'aidctl exited with {process.returncode}, expected {expected_exit}\n' +
-                           '\n'.join(evidence[-10:] + lines[-36:]))
+                           '\n'.join(evidence[-10:] + poll_details(report, lines) + lines[-36:]))
     return json.loads(report.read_text(encoding='utf-8'))
 
 
