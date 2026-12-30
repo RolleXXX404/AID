@@ -98,6 +98,19 @@ def exercise(directory, rust, all_sites):
             data = json.loads(full.read_text(encoding='utf-8'))
             print(f'{stem} full {data["status"]}: {data["counts"]}', flush=True)
             check_full(report, data, outcome)
+            strong = stem == 'FrameGateHistory'
+            require(
+                len(data['mutations']) == 83
+                and data['counts']
+                == dict(
+                    static_rejected=28,
+                    contract_rejected=55 if strong else 17,
+                    different=0 if strong else 38,
+                    equivalent=0,
+                    UNKNOWN=0,
+                ),
+                f'{stem}: changed default generator or classifications',
+            )
     for tool, item in seen['FrameGate']['frontends'].items():
         other = seen['FrameGateHistory']['frontends'][tool]
         if tool == 'python':

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from hashlib import sha256
 import re
 
@@ -24,6 +24,8 @@ OPERATORS = (
     'publish',
     'finish',
 )
+# Preserve the version 1 default enumeration, including plan and replay IDs.
+EXTRA_OPERATORS = ('priority', 'store_bit')
 
 
 def digest(text):
@@ -41,6 +43,7 @@ class Edit:
 class Candidate:
     operator: str
     edits: tuple[Edit, ...]
+    site: dict | None = field(default=None, hash=False)
 
 
 class Body:
@@ -166,13 +169,25 @@ class Body:
 
     def generate(self, allowed=OPERATORS):
         seen = set()
-        for candidate in self._sites():
+        for candidate in self._selected(allowed):
             if candidate.operator not in allowed or candidate.edits in seen:
                 continue
             if all(self.text[e.start : e.end] == e.replacement for e in candidate.edits):
                 continue
             seen.add(candidate.edits)
             yield candidate
+
+    def _selected(self, allowed):
+        if any(op in allowed for op in OPERATORS):
+            yield from self._sites()
+        if 'priority' in allowed:
+            from mutation_coverage import priorities
+
+            yield from priorities(self)
+        if 'store_bit' in allowed:
+            from mutation_coverage import stores
+
+            yield from stores(self)
 
     def _sites(self):
         def one(kind, i, j, value):

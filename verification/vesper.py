@@ -146,10 +146,9 @@ def projection(text, rust):
     same_code(text, prefix + body, (*NATIVE, 'wasm32'))
 
 
-def channels(text, rust):
+def with_channels(text):
     anchor = '(dst[15] & 255) == bits(src[15],16,8)'
-    loop = 'for k in 0..16 { store dst[k] = rgba(src[k]); }'
-    require(text.count(anchor) == text.count(loop) == 1, 'changed convert16 fixture')
+    require(text.count(anchor) == 1, 'changed convert16 contract')
     # Explicit fixture specification, independent of the implementation of rgba.
     clauses = []
     for i in range(16):
@@ -157,7 +156,13 @@ def channels(text, rust):
         for left, right in ((0, 16), (8, 8), (16, 0)):
             checks.append(f'bits(dst[{i}],{left},8) == bits(src[{i}],{right},8)')
         clauses.append(' && '.join(checks))
-    strong = text.replace(anchor, anchor + ',\n' + ',\n'.join(clauses))
+    return text.replace(anchor, anchor + ',\n' + ',\n'.join(clauses))
+
+
+def channels(text, rust):
+    loop = 'for k in 0..16 { store dst[k] = rgba(src[k]); }'
+    require(text.count(loop) == 1, 'changed convert16 fixture')
+    strong = with_channels(text)
     same_code(text, strong, (*NATIVE, 'wasm32'))
     rows = [f'store dst[{i}] = rgba(src[{i}]);' for i in range(16)]
     for src in (text, strong):

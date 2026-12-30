@@ -1,0 +1,79 @@
+Host Linux aarch64  |  Python 3.13.5  |  Z3 version 4.13.3 - 64 bit
+Baseline ad2e521. Structural coverage, before publication. Independent aidc-rs release.
+$ PYTHONPATH=tests python3 -B -m unittest -v test_mutation test_mutation_limits test_mutation_calls test_mutation_coverage
+test_acquire_swap_and_proof_order (test_mutation.MutationTests.test_acquire_swap_and_proof_order) ... ok
+test_budgets_and_missing_plan_do_not_succeed (test_mutation.MutationTests.test_budgets_and_missing_plan_do_not_succeed) ... ok
+test_cli_writes_new_files_and_replays (test_mutation.MutationTests.test_cli_writes_new_files_and_replays) ... ok
+test_comments_are_not_mutation_sites (test_mutation.MutationTests.test_comments_are_not_mutation_sites) ... ok
+test_comparison_agrees_with_a_finite_oracle (test_mutation.MutationTests.test_comparison_agrees_with_a_finite_oracle) ... ok
+test_data_writes_and_discarded_inputs (test_mutation.MutationTests.test_data_writes_and_discarded_inputs) ... ok
+test_different_signals_use_the_same_inputs (test_mutation.MutationTests.test_different_signals_use_the_same_inputs) ... ok
+test_equivalent_requires_unsat_and_a_nonempty_domain (test_mutation.MutationTests.test_equivalent_requires_unsat_and_a_nonempty_domain) ... ok
+test_helpers_and_preconditions_are_independent (test_mutation.MutationTests.test_helpers_and_preconditions_are_independent) ... ok
+test_incomplete_frame_scan_is_not_a_changed_plan_result (test_mutation.MutationTests.test_incomplete_frame_scan_is_not_a_changed_plan_result) ... ok
+test_incomplete_solver_cannot_authorize_a_replay (test_mutation.MutationTests.test_incomplete_solver_cannot_authorize_a_replay) ... ok
+test_limitations_must_not_look_like_equivalence (test_mutation.MutationTests.test_limitations_must_not_look_like_equivalence) ... ok
+test_only_body_and_correlated_selections (test_mutation.MutationTests.test_only_body_and_correlated_selections) ... ok
+test_static_rejection_and_contract_failure_are_distinct (test_mutation.MutationTests.test_static_rejection_and_contract_failure_are_distinct) ... ok
+test_witness_tampering_is_rejected (test_mutation.MutationTests.test_witness_tampering_is_rejected) ... ok
+test_comparison_and_finish_share_name_resolution (test_mutation_limits.LimitTests.test_comparison_and_finish_share_name_resolution) ... ok
+test_complete_generator_for_five_spellings (test_mutation_limits.LimitTests.test_complete_generator_for_five_spellings) ... ok
+test_finish_requires_a_whole_numeric_result (test_mutation_limits.LimitTests.test_finish_requires_a_whole_numeric_result) ... ok
+test_full_scan_and_replay_qualified (test_mutation_limits.LimitTests.test_full_scan_and_replay_qualified) ... ok
+test_namespace_beats_root_spelling (test_mutation_limits.LimitTests.test_namespace_beats_root_spelling) ... ok
+test_nested_path_and_multiline_reference (test_mutation_limits.LimitTests.test_nested_path_and_multiline_reference) ... ok
+test_nominal_constants_are_not_integer_mutations (test_mutation_limits.LimitTests.test_nominal_constants_are_not_integer_mutations) ... ok
+test_out_of_range_mutants_are_checked_not_clamped (test_mutation_limits.LimitTests.test_out_of_range_mutants_are_checked_not_clamped) ... ok
+test_prefix_retry_and_dynamic_for (test_mutation_limits.LimitTests.test_prefix_retry_and_dynamic_for) ... ok
+test_call_after_an_abstract_return_is_still_inconclusive (test_mutation_calls.CallTests.test_call_after_an_abstract_return_is_still_inconclusive) ... ok
+test_completed_helpers_before_a_violation (test_mutation_calls.CallTests.test_completed_helpers_before_a_violation) ... ok
+test_expansion_budget_remains_unknown (test_mutation_calls.CallTests.test_expansion_budget_remains_unknown) ... ok
+test_interpreter_disagreement_never_confirms_a_failure (test_mutation_calls.CallTests.test_interpreter_disagreement_never_confirms_a_failure) ... ok
+test_leaf_name_is_insufficient_and_coordinates_matter (test_mutation_calls.CallTests.test_leaf_name_is_insufficient_and_coordinates_matter) ... ok
+test_requirements_by_definition (test_mutation_calls.CallTests.test_requirements_by_definition) ... ok
+test_skip_inactive_previous_call (test_mutation_calls.CallTests.test_skip_inactive_previous_call) ... ok
+test_unrolled_call_uses_the_actual_failed_obligation (test_mutation_calls.CallTests.test_unrolled_call_uses_the_actual_failed_obligation) ... ok
+test_wrong_earlier_or_later_copy_is_not_a_witness (test_mutation_calls.CallTests.test_wrong_earlier_or_later_copy_is_not_a_witness) ... ok
+test_conflict_timeout_and_tampering (test_mutation_coverage.PriorityTests.test_conflict_timeout_and_tampering) ... ok
+test_no_lifetime_dataflow_or_effect_barriers_crossed (test_mutation_coverage.PriorityTests.test_no_lifetime_dataflow_or_effect_barriers_crossed) ... ok
+test_priority_and_all_conflict_subsets (test_mutation_coverage.PriorityTests.test_priority_and_all_conflict_subsets) ... ok
+test_public_example_and_stricter_requirements (test_mutation_coverage.PriorityTests.test_public_example_and_stricter_requirements) ... ok
+test_refusal_precedence_is_an_explicit_author_requirement (test_mutation_coverage.PriorityTests.test_refusal_precedence_is_an_explicit_author_requirement) ... ok
+test_unreachable_and_read_only_difference (test_mutation_coverage.PriorityTests.test_unreachable_and_read_only_difference) ... ok
+test_default_framegate_ids_text_and_order_match_ad2e521 (test_mutation_coverage.StoreBitTests.test_default_framegate_ids_text_and_order_match_ad2e521) ... ok
+test_dynamic_read_after_edit_survives_overwrite (test_mutation_coverage.StoreBitTests.test_dynamic_read_after_edit_survives_overwrite) ... ok
+test_empty_dynamic_compound_and_constant_store_are_excluded (test_mutation_coverage.StoreBitTests.test_empty_dynamic_compound_and_constant_store_are_excluded) ... ok
+test_legacy_defaults_and_budget (test_mutation_coverage.StoreBitTests.test_legacy_defaults_and_budget) ... ok
+test_nested_coordinates_change_one_write (test_mutation_coverage.StoreBitTests.test_nested_coordinates_change_one_write) ... ok
+test_shifted_alias_u64_preserves_acquires (test_mutation_coverage.StoreBitTests.test_shifted_alias_u64_preserves_acquires) ... ok
+
+----------------------------------------------------------------------
+Ran 45 tests in 28.096s
+
+OK
+$ python3 -B verification/frame_gate.py --rust --all-sites
+PASS FrameGate buffer: different, replay verified
+PASS FrameGate plane: different, replay verified
+PASS FrameGate short-buffer: different, replay verified
+PASS FrameGate short-plane: different, replay verified
+PASS FrameGate wrong-cause: different, replay verified
+PASS FrameGate extra-ready: different, replay verified
+PASS FrameGate early-route: different, replay verified
+FrameGate full complete: {'static_rejected': 28, 'contract_rejected': 17, 'different': 38, 'equivalent': 0, 'UNKNOWN': 0}
+PASS FrameGateHistory buffer: contract_rejected, replay verified
+PASS FrameGateHistory plane: contract_rejected, replay verified
+PASS FrameGateHistory short-buffer: contract_rejected, replay verified
+PASS FrameGateHistory short-plane: contract_rejected, replay verified
+PASS FrameGateHistory wrong-cause: contract_rejected, replay verified
+PASS FrameGateHistory extra-ready: contract_rejected, replay verified
+PASS FrameGateHistory early-route: contract_rejected, replay verified
+FrameGateHistory full complete: {'static_rejected': 28, 'contract_rejected': 55, 'different': 0, 'equivalent': 0, 'UNKNOWN': 0}
+PASS 14 CLI replays, 7 distinct changes and 7 contract rejections
+$ python3 -B verification/vesper_mutations.py ../Vesper --rust
+Vesper SHA256SUMS d04e49231d1b6315bec0a64a3d06b981fd098afa6f013f43eb869a8162f4aa72
+{"case": "dispatch_original", "cli_replays": 5, "conflicts": {"bytes": 134310, "queries": 60}, "counts": {"different": 5}, "frontends": ["python", "rust"], "module_proof": {"ir_sha256": "3281fae3c7d5c0c2510e770af59bc060c795ffb64ef0ec5a301dd0f195309e79", "proof_bytes": 42118, "queries": 37, "status": "accepted"}, "pinned": {"bytes": 0, "queries": 0}, "relation": {"bytes": 151075, "queries": 10}, "timings": {"measured": 5, "median_ms": 1402.455729, "p95_ms": 1532.180051}}
+{"case": "dispatch_strong", "cli_replays": 5, "conflicts": {"bytes": 134310, "queries": 60}, "counts": {"contract_rejected": 5}, "frontends": ["python", "rust"], "module_proof": {"ir_sha256": "3281fae3c7d5c0c2510e770af59bc060c795ffb64ef0ec5a301dd0f195309e79", "proof_bytes": 43099, "queries": 39, "status": "accepted"}, "pinned": {"bytes": 232699, "queries": 10}, "relation": {"bytes": 0, "queries": 0}, "timings": {"measured": 5, "median_ms": 1514.318645, "p95_ms": 1882.361197}}
+{"case": "convert16_original", "cli_replays": 64, "conflicts": {"bytes": 0, "queries": 0}, "counts": {"contract_rejected": 2, "different": 62}, "frontends": ["python", "rust"], "module_proof": {"ir_sha256": "aaade0edc8b7c7bedc16044de6ecf8b7c36408f5d1944aa90d1d00780be7e7bb", "proof_bytes": 16465, "queries": 7, "status": "accepted"}, "pinned": {"bytes": 228304, "queries": 4}, "relation": {"bytes": 5165692, "queries": 124}, "timings": {"measured": 64, "median_ms": 234.2262765, "p95_ms": 296.690989}}
+{"case": "convert16_strong", "cli_replays": 64, "conflicts": {"bytes": 0, "queries": 0}, "counts": {"contract_rejected": 64}, "frontends": ["python", "rust"], "module_proof": {"ir_sha256": "aaade0edc8b7c7bedc16044de6ecf8b7c36408f5d1944aa90d1d00780be7e7bb", "proof_bytes": 34199, "queries": 23, "status": "accepted"}, "pinned": {"bytes": 9469964, "queries": 128}, "relation": {"bytes": 0, "queries": 0}, "timings": {"measured": 64, "median_ms": 487.340755, "p95_ms": 917.522708}}
+PASS 138 CLI replays, 40 simultaneous failure scenarios, 128 individual bit changes
+exit 0

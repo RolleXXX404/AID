@@ -19,7 +19,7 @@ from aidllvm import TARGETS
 from check import compile_source, compile_with_proofs
 from diagnostics import diagnostic
 from mutation_model import Inconclusive, arguments, compare, confirm_violation, paired, replay_rejection
-from mutation_sites import Body, Candidate, OPERATORS, digest
+from mutation_sites import Body, Candidate, EXTRA_OPERATORS, OPERATORS, digest
 import solver_bridge
 from syntax import AidError
 
@@ -121,18 +121,21 @@ def checked(source, target, rust):
     return module, err, compilers
 
 
-def rejection(body, changed, name, error, compilers):
+def rejected_fixture(body, changed, error):
+    # No rejected module is returned or emitted. The interpreter receives
+    # only an independently rechecked, contract-free test fixture.
+    if error.code == 'E72':
+        return compile_source(body.interpreted_source(changed), body.module.target)
+    return None
+
+
+def rejection(body, changed, name, error, compilers, right):
     left = body.module
     code = error.code
     if code in ('E74', 'E90'):
         return dict(classification='UNKNOWN', reason=error.message)
     if code not in ('E72', 'E76'):
         return dict(classification='static_rejected')
-    right = None
-    if code == 'E72':
-        # No rejected module is returned or emitted. The interpreter receives
-        # only an independently rechecked, contract-free test fixture.
-        right = compile_source(body.interpreted_source(changed), left.target)
     evidence = {}
     for lang, info in compilers.items():
         ex = AidError(error.token, error.code, error.message, error.notes)
@@ -154,22 +157,31 @@ def rejection(body, changed, name, error, compilers):
     return dict(classification='contract_rejected', counterexamples=evidence)
 
 
-def evaluate(body, job, name, *, rust, timeout):
-    changed = body.apply(job.change)
+def describe_job(body, job, changed):
     item = dict(
         id=job.label,
         operator=job.change.operator,
         edits=body.describe(job.change),
         mutant_sha256=digest(changed),
     )
+    if job.change.site is not None:
+        item['site'] = job.change.site
+    return item
+
+
+def evaluate(body, job, name, *, rust, timeout):
+    changed = body.apply(job.change)
+    item = describe_job(body, job, changed)
     start = time.monotonic_ns()
     try:
         mutant, error, tools = checked(changed, body.module.target, rust)
         item['frontends'] = tools
         if error is not None:
-            item.update(rejection(body, changed, name, error, tools))
+            right = rejected_fixture(body, changed, error)
+            item.update(rejection(body, changed, name, error, tools, right))
         else:
             baseline = body.module
+            right = mutant
             result, pair, proof = compare(baseline, mutant, name, timeout)
             item.update(classification=result, relation=proof)
             if job.args is not None:
@@ -185,9 +197,25 @@ def evaluate(body, job, name, *, rust, timeout):
                 item['witness'] = pair
             if result == 'UNKNOWN':
                 item['reason'] = proof['reason']
+        if job.change.operator == 'priority' and right is not None and item['classification'] != 'UNKNOWN':
+            from mutation_priority import conflicts
+
+            rows = conflicts(body.module, right, name, job.change.site, timeout)
+            item['conflicts'] = rows
+            for row in rows:
+                if row['status'] != 'reachable':
+                    continue
+                example = row['witness']
+                if example['changed'] and item['classification'] == 'equivalent':
+                    raise Inconclusive('priority witness contradicts the relational query')
+                if item['classification'] == 'different' and 'result' in example['changed']:
+                    if job.args is None:
+                        item['witness'] = example
+                    break
     except (
         ValueError,
         RuntimeError,
+        AssertionError,
         solver_bridge.SolverError,
         subprocess.TimeoutExpired,
         RecursionError,
@@ -243,10 +271,7 @@ def analyze(
         if i >= max_mutants or time.monotonic_ns() >= deadline:
             results.append(
                 dict(
-                    id=job.label,
-                    operator=job.change.operator,
-                    edits=body.describe(job.change),
-                    mutant_sha256=digest(body.apply(job.change)),
+                    **describe_job(body, job, body.apply(job.change)),
                     classification='UNKNOWN',
                     reason='mutation count budget' if i >= max_mutants else 'analysis time budget',
                 )
@@ -322,11 +347,17 @@ def replay(report, case, rust=False):
     ]
     if len(candidates) != 1:
         raise ValueError('mutation outside the regenerated candidate set')
-    changed = body.apply(candidates[0])
+    candidate = candidates[0]
+    if json.dumps(candidate.site, sort_keys=True) != json.dumps(item.get('site'), sort_keys=True):
+        raise ValueError('mutation site changed')
+    changed = body.apply(candidate)
     if digest(changed) != item['mutant_sha256']:
         raise ValueError('mutant checksum mismatch')
     result = {'case': case, 'classification': item['classification']}
+    if candidate.site is not None:
+        result['site'] = candidate.site
     mutant, error, tools = checked(changed, report['target'], rust)
+    right = mutant
     if error is not None:
         if (error.code, error.token.line, error.token.col) != tuple(
             item['frontends']['python'][k] for k in ('code', 'line', 'column')
@@ -340,7 +371,8 @@ def replay(report, case, rust=False):
             for entry in item['frontends'].values():
                 if entry['counterexample']['condition'] != error.counterexample['condition']:
                     raise ValueError('failed condition changed')
-        evidence = rejection(body, changed, name, error, item['frontends'])
+        right = rejected_fixture(body, changed, error)
+        evidence = rejection(body, changed, name, error, item['frontends'], right)
         if evidence['classification'] != item['classification'] or evidence.get(
             'counterexamples'
         ) != item.get('counterexamples'):
@@ -360,6 +392,21 @@ def replay(report, case, rust=False):
         raise ValueError('incompatible original and replay outcome')
     if 'example' in item and paired(left, mutant, name, item['example']['input']) != item['example']:
         raise ValueError('additional example changed')
+    if candidate.operator == 'priority' and right is not None:
+        from mutation_priority import conflicts
+
+        if not isinstance(item.get('conflicts'), list):
+            raise ValueError('missing priority conflicts')
+        result['conflicts'] = conflicts(
+            left,
+            right,
+            name,
+            candidate.site,
+            report['options']['comparison_timeout_ms'],
+            recorded=item['conflicts'],
+        )
+    elif 'conflicts' in item:
+        raise ValueError('unexpected priority evidence')
     result['verified'] = True
     result['checked_frontends'] = list(tools)
     return result
@@ -381,7 +428,12 @@ def main(argv):
         parser.add_argument('--target', choices=TARGETS, default='aarch64')
         parser.add_argument('--proc')
         parser.add_argument('--plan', type=Path)
-        parser.add_argument('--operator', choices=OPERATORS, action='append')
+        parser.add_argument(
+            '--operator',
+            choices=OPERATORS + EXTRA_OPERATORS,
+            action='append',
+            help='select one or more operators, priority and store_bit are opt-in',
+        )
         parser.add_argument('--max-mutants', type=int, default=128)
         parser.add_argument('--budget-ms', type=int, default=120000)
         parser.add_argument(
@@ -431,9 +483,21 @@ def main(argv):
                 for item in report['mutations']:
                     if item['classification'] in ('different', 'UNKNOWN'):
                         start = item['edits'][0]['start']
+                        detail = ''
+                        if item['operator'] == 'store_bit':
+                            site = item['site']
+                            start = site['store']
+                            path = ','.join(f'{t["binder"]}={t["value"]}' for t in site['iterations'])
+                            detail = f' {path} {site["resource"]}[{site["index"]}] bit={site["bit"]}'
+                        elif item['operator'] == 'priority':
+                            site = item['site']
+                            detail = ' order=' + ','.join(map(str, site['order']))
+                            if 'witness' in item:
+                                w = item['witness']
+                                detail += f' result={w["original"]["result"]}->{w["mutant"]["result"]}'
                         print(
                             f'{item["id"]} {item["classification"]} {item["operator"]} '
-                            f'{start["line"]}:{start["column"]}'
+                            f'{start["line"]}:{start["column"]}{detail}'
                         )
         else:
             sys.stdout.write(data)
@@ -444,6 +508,7 @@ def main(argv):
         OSError,
         KeyError,
         IndexError,
+        AssertionError,
         TypeError,
         subprocess.TimeoutExpired,
         solver_bridge.SolverError,

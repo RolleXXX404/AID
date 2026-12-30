@@ -1,0 +1,22 @@
+// Deliberately partial contract. Neither the order of failures nor
+// words 1 and 2 of a successful copy are specified.
+error Copy: u32 { Done=0; Disabled=1; WrongSize=2; Wrap=3; }
+
+proc copy3(enabled:u32, count:u32, start:u32,
+           src:loan view<u32,3>, dst:edit view<u32,3>) -> Copy
+    uses [read(src), read(dst), write(dst)]
+    ensures [
+        result == Copy.Disabled => enabled == 0,
+        result == Copy.WrongSize => count != 3,
+        result == Copy.Wrap => start > 0xffffffff - count,
+        result == Copy.Done => dst[0] == src[0]
+    ] {
+    guard enabled != 0 else return Copy.Disabled;
+    guard count == 3 else return Copy.WrongSize;
+    let end = add_checked(start, count) else return Copy.Wrap;
+
+    for i in 0..3 {
+        store dst[i] = src[i];
+    }
+    return Copy.Done;
+}
