@@ -1,0 +1,54 @@
+UTC 2026-12-30T17:34:23Z, local changes to a594ed88714189a6aaa89fc435b745eb6c1f34dd, Linux AArch64
+$ PYTHONPATH=tests python3 -B -m unittest -v test_liveness test_invariants test_chunks test_flow test_retry_facts
+test_cell_facts_are_not_last_uses_of_a_temporary (test_liveness.LivenessTests.test_cell_facts_are_not_last_uses_of_a_temporary) ... ok
+test_inductive_header_retains_only_the_outer_bindings_at_exit (test_liveness.LivenessTests.test_inductive_header_retains_only_the_outer_bindings_at_exit) ... ok
+test_predicate_dependencies_cross_block_boundaries (test_liveness.LivenessTests.test_predicate_dependencies_cross_block_boundaries) ... ok
+test_retired_name_is_still_defined (test_liveness.LivenessTests.test_retired_name_is_still_defined) ... ok
+test_scaling_and_identical_ir (test_liveness.LivenessTests.test_scaling_and_identical_ir) ... ok
+test_counterexamples_locate_the_failed_phase (test_invariants.InductiveTests.test_counterexamples_locate_the_failed_phase) ... ok
+test_interpreter_zero_bound_early_exit_and_frozen_length (test_invariants.InductiveTests.test_interpreter_zero_bound_early_exit_and_frozen_length) ... ok
+test_mutation_never_edits_the_loop_contract (test_invariants.InductiveTests.test_mutation_never_edits_the_loop_contract) ... ok
+test_no_forged_test_bound_latch_or_capture (test_invariants.InductiveTests.test_no_forged_test_bound_latch_or_capture) ... ok
+test_obligations_are_separated_and_profiled (test_invariants.InductiveTests.test_obligations_are_separated_and_profiled) ... ok
+test_programs (test_invariants.InductiveTests.test_programs) ... ok
+test_unknown_does_not_authorize_output (test_invariants.InductiveTests.test_unknown_does_not_authorize_output) ... ok
+test_failure_after_prefix_and_wrapping_accumulator (test_chunks.ChunkTests.test_failure_after_prefix_and_wrapping_accumulator) ... ok
+test_independent_latch_checks (test_chunks.ChunkTests.test_independent_latch_checks) ... ok
+test_intermediate_call_is_not_masked_by_the_last_step (test_chunks.ChunkTests.test_intermediate_call_is_not_masked_by_the_last_step) ... ok
+test_nested_counters_and_partial_unroll (test_chunks.ChunkTests.test_nested_counters_and_partial_unroll) ... ok
+test_one_representative_and_one_backedge (test_chunks.ChunkTests.test_one_representative_and_one_backedge) ... ok
+test_programs (test_chunks.ChunkTests.test_programs) ... ok
+test_cancel_code (test_flow.FlowTests.test_cancel_code) ... ok
+test_check_does_not_render_ir (test_flow.FlowTests.test_check_does_not_render_ir) ... ok
+test_checked_value_not_on_failure_edge (test_flow.FlowTests.test_checked_value_not_on_failure_edge) ... ok
+test_cycle_or_join (test_flow.FlowTests.test_cycle_or_join) ... ok
+test_domain_validation_is_local_and_preserves_full_reference_identity (test_flow.FlowTests.test_domain_validation_is_local_and_preserves_full_reference_identity) ... ok
+test_index_guard_recomputed (test_flow.FlowTests.test_index_guard_recomputed) ... ok
+test_invalid_graph_structure_fails_with_a_verifier_error (test_flow.FlowTests.test_invalid_graph_structure_fails_with_a_verifier_error) ... ok
+test_invalid_layout_cannot_reach_the_emitter (test_flow.FlowTests.test_invalid_layout_cannot_reach_the_emitter) ... ok
+test_live_slot_return (test_flow.FlowTests.test_live_slot_return) ... ok
+test_lost_field (test_flow.FlowTests.test_lost_field) ... ok
+test_missing_effect_and_wasm (test_flow.FlowTests.test_missing_effect_and_wasm) ... ok
+test_no_definition_twice (test_flow.FlowTests.test_no_definition_twice) ... ok
+test_numeric_equality_cannot_forge_a_typed_identity (test_flow.FlowTests.test_numeric_equality_cannot_forge_a_typed_identity) ... ok
+test_orphan_or_duplicate_block (test_flow.FlowTests.test_orphan_or_duplicate_block) ... ok
+test_pack_width_and_overlap (test_flow.FlowTests.test_pack_width_and_overlap) ... ok
+test_publish_code (test_flow.FlowTests.test_publish_code) ... ok
+test_repeated_field (test_flow.FlowTests.test_repeated_field) ... ok
+test_reverify_before_lowering (test_flow.FlowTests.test_reverify_before_lowering) ... ok
+test_shift_range_recomputed (test_flow.FlowTests.test_shift_range_recomputed) ... ok
+test_unproven_arithmetic_after_swapped_edges (test_flow.FlowTests.test_unproven_arithmetic_after_swapped_edges) ... ok
+test_valid_refs_do_not_format_diagnostics_on_the_fast_path (test_flow.FlowTests.test_valid_refs_do_not_format_diagnostics_on_the_fast_path) ... ok
+test_whole_module_checked_before_first_emission (test_flow.FlowTests.test_whole_module_checked_before_first_emission) ... ok
+test_examples (test_retry_facts.RetryEdges.test_examples) ... ok
+test_graph_rechecks_each_test (test_retry_facts.RetryEdges.test_graph_rechecks_each_test) ... ok
+test_graph_rechecks_version_and_store (test_retry_facts.RetryEdges.test_graph_rechecks_version_and_store) ... ok
+test_independent_observations (test_retry_facts.RetryEdges.test_independent_observations) ... ok
+test_normal_and_exhausted (test_retry_facts.RetryEdges.test_normal_and_exhausted) ... ok
+test_sample_checked_addition (test_retry_facts.RetryEdges.test_sample_checked_addition) ... ok
+
+----------------------------------------------------------------------
+Ran 46 tests in 10.942s
+
+OK
+UTC 2026-12-30T17:34:37Z, exit 0

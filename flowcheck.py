@@ -629,6 +629,7 @@ class Verifier:
         self.budget = (0, 0)
         self.steps = 0
         self.walks = {}
+        self.walk_exits = {}
         self.nesting = {'entry': ()}
         require(not proc.requires or proc.internal, 'unverified external caller')
         require(proc.fp or (not fm.real(proc.returns) and not any(has_fp_type(t) for _, t in proc.params)),
@@ -726,7 +727,7 @@ class Verifier:
         self.keys.add(ref.key)
         frame.scalars[ref] = bounds
 
-    def edge(self, label, frame, *, jump=False, leave=False):
+    def edge(self, label, frame, *, jump=False):
         require(type(label) is str and BLOCK_NAME.fullmatch(label)
                 and (label not in self.labels or
                      (jump and label in self.joins and label in self.incoming)),
@@ -738,7 +739,7 @@ class Verifier:
                 self.joins.add(label)
         require(self.current not in self.incoming[label], 'duplicate predecessor')
         pending = tuple(self.walks)
-        if leave:
+        if self.walk_exits.get(self.current) == label:
             pending = pending[:-1]
         require(self.nesting.setdefault(label, pending) == pending,
                 'edge crosses a counted region')
@@ -1096,7 +1097,7 @@ class Verifier:
             test = block.instructions[1]
             require(isinstance(test,Compute) and test.op=='<' and test.args==(inst.result,inst.count)
                     and test.result==block.end.condition, 'invalid induction guard')
-            self.has_invariants = True
+            self.walk_exits[self.current] = block.end.no
         else:
             require(not inst.captures, 'implicit loop cannot introduce captured words')
         captured = {inst.index.s}
@@ -1152,7 +1153,7 @@ class Verifier:
                     refs[header.index.s] = header.result
                     refine_inputs(path,refs,header.invariants)
                 path.remember()
-                self.edge(label, path, leave=inductive and not truth)
+                self.edge(label, path)
         elif isinstance(end, Checked):
             frame.bounds(end.left)
             frame.bounds(end.right)
@@ -1235,7 +1236,6 @@ class Verifier:
 
     def verify(self, graph: Graph):
         self.shape.graph(graph)
-        self.has_invariants = False
         self.last_use = last_scalar_uses(graph)
         for position, block in enumerate(graph.blocks):
             self.position = position
@@ -1342,7 +1342,7 @@ def verify_graph(proc: Procedure, graph: Graph, target: str, functions=None) -> 
         verifier = Verifier(proc, target, functions)
         verifier.verify(graph)
         proof = None
-        if proc.ensures or proc.requires or verifier.has_invariants or any(fn.requires for fn in verifier.called.values()):
+        if proc.ensures or proc.requires or verifier.walk_exits or any(fn.requires for fn in verifier.called.values()):
             from postcheck import Obligations
             proof = Obligations(proc, graph, verifier.called).check()
         # A failed proof must never contribute a return interval or call budget.

@@ -39,6 +39,22 @@ def peak_entries(module):
 
 
 class LivenessTests(TestCase):
+    def test_inductive_header_retains_only_the_outer_bindings_at_exit(self):
+        source = """proc f(n:u32)->u32 uses[] ensures[n<=65536=>result==n] {
+            let mut x:u32=0;
+            for i in 0..n limit 65536 invariant[x==i] {
+                let temporary=i;
+                x=temporary+1;
+            } else return 0;
+            return x;
+        }"""
+        module=compile_source(source)
+        ir=module.ir
+        pruned=peak_entries(module)
+        with patch('flowcheck.last_scalar_uses', return_value=None):
+            self.assertLess(pruned,peak_entries(module))
+            self.assertEqual(ir,module.ir)
+
     def test_scaling_and_identical_ir(self):
         for limit in (16, 64, 256):
             for source, bound in ((retry(limit), limit + 1), (diamonds(limit), 5)):
