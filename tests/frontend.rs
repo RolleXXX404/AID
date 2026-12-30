@@ -453,6 +453,17 @@ fn contracts_reject_invalid_types_before_solving() {
 }
 
 #[test]
+fn logical_connectives_in_executable_tests_have_a_specific_hint() {
+    for op in ["&&", "||"] {
+        let text =
+            format!("proc f(a:u32,b:u32)->u32 uses[]{{if a==0 {op} b==0 {{return 1;}}return 0;}}");
+        let err = compile(&text, Target::Aarch64).err().unwrap();
+        assert_eq!(err.code, "E02");
+        assert!(err.json("branch.aid").contains("separate when arms"));
+    }
+}
+
+#[test]
 fn decimal_choices_get_an_actionable_type_hint() {
     let src = "proc mix(t:f32,n:u32)->float uses[fp]{\nlet gain=when{n<2 -> 0.125;else -> -0.75;};\nreturn t*gain;}";
     assert!(

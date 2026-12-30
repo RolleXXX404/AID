@@ -389,7 +389,11 @@ class Parser:
             if self.expanded_tokens>131072:
                 t.fail('E81','loop expansion exceeds 131072 tokens')
         if t.s == '<eof>' or (expected is not None and t.s != expected):
-            t.fail('E02', f"expected {expected or 'token'}, got {t.s}")
+            hint = None
+            if not self.in_post and t.s in ('&&', '||'):
+                hint = ('Use separate when arms for alternatives or nested if statements for successive tests. '
+                        'The && and || operators are available in contracts.')
+            t.fail('E02', f"expected {expected or 'token'}, got {t.s}", hint=hint)
         self.cur = next(self.stream)
         return t
 

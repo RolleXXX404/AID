@@ -1,0 +1,13 @@
+// An unsigned index test also needs the sign of the original coordinate.
+proc read_at(x:double, row:loan view<u32,4>, out:edit view<u32,1>)->u32
+    uses [fp, read(row), write(out)]
+    ensures [
+        result == 0 => x >= 0.0 && fits_u32(x) && u32(x) < 4 && !unwritten(out),
+        result != 0 => unwritten(out)
+    ] {
+    guard x >= 0.0 else return 1;
+    let i:u32 = fit(x) else return 1;
+    guard i < 4 else return 2;
+    out[0] = row[i];
+    return 0;
+}

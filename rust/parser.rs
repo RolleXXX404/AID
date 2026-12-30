@@ -182,9 +182,16 @@ impl<'s> Parser<'s> {
 
     fn expect(&mut self, text: &str) -> Result<()> {
         if self.current.text != text {
-            return Err(self
+            let mut err = self
                 .current
-                .error("E02", format!("expected {text}, got {}", self.current.text)));
+                .error("E02", format!("expected {text}, got {}", self.current.text));
+            if !self.in_post && matches!(self.current.text, "&&" | "||") {
+                err.hint = Some(concat!(
+                    "Use separate when arms for alternatives or nested if statements for successive tests. ",
+                    "The && and || operators are available in contracts."
+                ).into());
+            }
+            return Err(err);
         }
         self.take()?;
         Ok(())
