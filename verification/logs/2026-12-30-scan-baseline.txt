@@ -1,0 +1,154 @@
+Scan. External fixture, AID Language 94eb386bcd6481f1a86d1fe75488f30c56538cc2, all tests local.
+1264 manifest entries checked: 2e6499c89e11190d080ece1cfd80ec650ea89d206e18366cf84888dbd2a1b737
+PASS numeric.json identical to supplied, maximum absolute difference in reported NumPy relative norms 2.7117759806346425e-17
+PASS f32: 11 procedures and functions, 99 conditions, identical module.wasm, module.mjs, module.d.mts
+PASS f64: 11 procedures and functions, 99 conditions, identical module.wasm, module.mjs, module.d.mts
+
+UTC 2026-12-30T14:05:00Z, Scan portable application, AID 94eb386bcd6481f1a86d1fe75488f30c56538cc2
+2e6499c89e11190d080ece1cfd80ec650ea89d206e18366cf84888dbd2a1b737
+$ python3 -B build.py
+note: wasm32 O3 keep loops: reachable backedges raw=8, target=8
+note: wasm32 O3 module.wasm exports rotor, chart, locate, butterfly, ramp, readout, energy, ratio, axpy, direction, discrepancy, unpack, pack_header, sample, project, back, memory supplied by env.__linear_memory
+OK: <Scan>/build/<tmp>/bundle/report.json
+note: wasm32 O3 keep loops: reachable backedges raw=8, target=8
+note: wasm32 O3 module.wasm exports rotor, chart, locate, butterfly, ramp, readout, energy, ratio, axpy, direction, discrepancy, unpack, pack_header, sample, project, back, memory supplied by env.__linear_memory
+OK: <Scan>/build/<tmp>/bundle/report.json
+Scan.html 92816 bytes
+59a231fd0754dbcdd0a2c974f3a95a0e75a44019cf804e16e7597f41ef035c70  Scan.html
+68caecf2ebff70fa26f681e4647bfd16d6e0022c0c35e28a5f7cb37a275c117e  build/f32/module.wasm
+5484f13af3ffe1bd2dfdd2ea6ab6c439e60d3316a2d0eae4b7969ee935cba0be  build/f64/module.wasm
+$ python3 -B tests/negative.py
+f32 64 nested aliases rejected and 64 independent destinations accepted
+[['read', 'src', 63, 're'], ['store', 'dst', 're'], ['read', 'src', 63, 'im'], ['store', 'dst', 'im']]
+f64 64 nested aliases rejected and 64 independent destinations accepted
+[['read', 'src', 63, 're'], ['store', 'dst', 're'], ['read', 'src', 63, 'im'], ['store', 'dst', 'im']]
+restore with old OK OK
+restore with unwritten E72 E72
+lane 64 E24 E24
+mutable block E94 E94
+wrong component E72 E72
+readout off by one E72 E72
+wrong release order E61 E61
+lost width guard E72 E72
+invalid conjunction E02 E02
+$ bash tests/dispatch.sh
+<language> | x86_64 | <Scan>/src/dispatch.aid
+OK: dispatch
+[
+  {
+    "procedure": "dispatch",
+    "status": "proved",
+    "logic": "QF_BV",
+    "exits": 6,
+    "conditions": 13,
+    "query_sha256": "f2475038362a6e36e51b061c5115b4659279b4082785efd980e5b7497471e32a"
+  }
+]
+PASS raw IR matches aidc-rs (1499 bytes)
+RUN 1 dispatch последний шанс
+RUN 2 dispatch перенос
+RUN 3 dispatch приоритет номера
+RUN 4 dispatch граница
+RUN 5 dispatch ширина
+RUN 6 dispatch тайм-аут
+PASS 6 interpreter cases
+$ bash tests/skill.sh
+OK: rotor, chart, locate, butterfly, ramp, readout, energy, ratio, axpy, direction, discrepancy, unpack, pack_header, sample, project, back
+PASS raw IR matches aidc-rs (136026 bytes)
+PASS 14 interpreter cases
+OK: rotor, chart, locate, butterfly, ramp, readout, energy, ratio, axpy, direction, discrepancy, unpack, pack_header, sample, project, back
+PASS raw IR matches aidc-rs (131757 bytes)
+PASS 14 interpreter cases
+UTC 2026-12-30T14:15:12Z, exit 0
+
+UTC 2026-12-30T14:05:38Z, Linux AArch64 and Node, compiler 94eb386bcd6481f1a86d1fe75488f30c56538cc2, only local application target switched x86_64 to aarch64
+$ python3 -B build.py --native
+note: wasm32 O3 keep loops: reachable backedges raw=8, target=8
+note: wasm32 O3 module.wasm exports rotor, chart, locate, butterfly, ramp, readout, energy, ratio, axpy, direction, discrepancy, unpack, pack_header, sample, project, back, memory supplied by env.__linear_memory
+OK: <Scan-local>/build/<tmp>/bundle/report.json
+note: aarch64 O3 keep loops: reachable backedges raw=8, target=8
+OK: <Scan-local>/build/<tmp>/bundle/report.json
+note: wasm32 O3 keep loops: reachable backedges raw=8, target=8
+note: wasm32 O3 module.wasm exports rotor, chart, locate, butterfly, ramp, readout, energy, ratio, axpy, direction, discrepancy, unpack, pack_header, sample, project, back, memory supplied by env.__linear_memory
+OK: <Scan-local>/build/<tmp>/bundle/report.json
+note: aarch64 O3 keep loops: reachable backedges raw=8, target=8
+OK: <Scan-local>/build/<tmp>/bundle/report.json
+OK: <Scan-local>/build/<tmp>/bundle/report.json
+Scan.html 92816 bytes
+59a231fd0754dbcdd0a2c974f3a95a0e75a44019cf804e16e7597f41ef035c70  Scan.html
+$ python3 -B tests/ir.py
+f32 17245 bytes identical
+f32 [('sin_small', 1), ('cos_small', 1), ('rotor', 5), ('chart', 3), ('locate', 4), ('ramp', 2), ('readout', 66), ('ratio', 6), ('unpack', 6), ('pack_header', 2), ('sample', 3)]
+f64 17684 bytes identical
+f64 [('sin_small', 1), ('cos_small', 1), ('rotor', 5), ('chart', 3), ('locate', 4), ('ramp', 2), ('readout', 66), ('ratio', 6), ('unpack', 6), ('pack_header', 2), ('sample', 3)]
+native-f32 18045 bytes identical
+native-f64 18484 bytes identical
+dispatch 1499 bytes identical
+dispatch [('dispatch', 13)]
+$ cc -std=c11 -O2 -Wall -Wextra -Werror -Ibuild tests/descriptor.c build/dispatch/module.o -o build/descriptor
+native dispatch: sent=32896 order=265224 outside=133640 width=65792 busy=32896
+$ node tests/numeric.mjs
+f32 complete 5.644530640669387e-7 0.00047929643269099635 [
+  {
+    iter: 64,
+    residual: 0.00011232186207199826,
+    error: 0.1109042169424259
+  },
+  {
+    iter: 7,
+    residual: 0.04339755578390651,
+    error: 0.19077324822826433
+  }
+]
+f64 complete 9.992007221626409e-16 2.231233857652276e-11 [
+  {
+    iter: 64,
+    residual: 0.00010109500353823503,
+    error: 0.11083093145741343
+  },
+  {
+    iter: 7,
+    residual: 0.043392846645106974,
+    error: 0.19078115437043405
+  }
+]
+d3e558541543dd38f2b436c8e984377e1b010256c615cbbc8f689326d42a50cc  reports/numeric.json
+abe9be2e64e2a014fef02671350448a0158dc9c0e34307e16c8c1a00da55c0ed  examples/gear.aidscan
+$ python3 -B tests/reference.py
+NumPy 2.5.4
+f32 forward 4.243751489657242e-07
+f32 mass 1.4690545130800908e-07
+f32 adjoint 1.586023043765553e-07
+f32 fft 1.7339056552940563e-07
+f32 fbp 6.989086058598655e-06
+f32 cgls3 1.244027010718994e-06
+f64 forward 1.3846440758627853e-15
+f64 mass 1.9193965010988444e-16
+f64 adjoint 2.6833824622425405e-16
+f64 fft 4.8105014870753115e-16
+f64 fbp 1.3192448232903268e-14
+f64 cgls3 1.07396228629152e-14
+UTC 2026-12-30T14:10:12Z, exit 0
+
+UTC 2026-12-30T14:06:28Z, local browser, offline, headless=new
+59a231fd0754dbcdd0a2c974f3a95a0e75a44019cf804e16e7597f41ef035c70  Scan.html
+$ python3 -B tests/browser.py
+Chromium 159.0.8154.58
+7 Ошибка 19,08% Невязка 4,34%
+64 Ошибка 53,98% Невязка 3,63%
+PASS set_content, no network requests, PNG, 5 sizes, twin plates, CGLS, defect, late refusal and roundtrip
+abe9be2e64e2a014fef02671350448a0158dc9c0e34307e16c8c1a00da55c0ed  build/original.aidscan
+abe9be2e64e2a014fef02671350448a0158dc9c0e34307e16c8c1a00da55c0ed  build/after-error.aidscan
+09b1ee3745db3e7a1f6c681e53f2056ea25a9502546f458a72be4fb1f29719fb  reports/desktop.png
+cb7f05ad9a8cf58c5cb088cfbcdabcd8f9dbbd68eba4aac7dc75baa1417c0207  reports/mobile.png
+UTC 2026-12-30T14:07:30Z, exit 0
+
+UTC 2026-12-30T14:13:01Z, Linux AArch64, compiler 94eb386bcd6481f1a86d1fe75488f30c56538cc2, local compilation only
+Use source.aid from the checked local Scan build, --loops keep -O3, dispatch expanded.
+PASS dispatch x86_64 raw IR matches both frontends, logical ABI, 640 object bytes 3b90c14fd0d04f5637bf7700b05a68b74155a9fa2a7c121b10072b8f0f4d3406 same assembly and object as supplied
+PASS dispatch riscv64 raw IR matches both frontends, logical ABI, 840 object bytes dc561c8b91cc1a2c6418f2b17ef96777e788c57f05f46f6b40e0ed898fcd2d82 local target
+PASS native-f32 x86_64 raw IR matches both frontends, logical ABI, 4984 object bytes 8d330edf1af7ac3701477d002924f8c6efd0ac6e2f2c0ad186ebde4197c3e1e0 same assembly and object as supplied
+PASS native-f32 riscv64 raw IR matches both frontends, logical ABI, 3872 object bytes f190ec31f54a594bef31e47c36a623642926a3dac0be81c5f943f097753dc217 local target
+PASS native-f64 x86_64 raw IR matches both frontends, logical ABI, 5216 object bytes 04d0b4eab755183732a8b45015724be2e2011b9f88bab097e1093a19fea2013d same assembly and object as supplied
+PASS native-f64 riscv64 raw IR matches both frontends, logical ABI, 5344 object bytes ae5249783b5201348631c0986eadfd76ac4cc55e45964bb4a457d14b5a6362be local target
+UTC 2026-12-30T14:15:22Z, exit 0
