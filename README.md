@@ -106,6 +106,8 @@ python3 -B aidc.py replay verification/logs/2026-12-28-framegate.json --case buf
 python3 -B aidc.py handoff verification/lab/Handoff.aid --plan verification/lab/Handoff.json
 ```
 
+Для [адаптера C11](docs/handoff.md#сверка-с-адаптером-c11) добавьте `--adapter-c verification/lab/Handoff.c --exit-code done=0 --exit-code reject=1`. Проверка сравнит с планом обращения к памяти, аргументы и обе ветви каждого вызова в LLVM IR.
+
 ## Протокол с проверяемым результатом
 
 В [relay](examples/contracts/relay.aid) клиент принимает запись с меткой и счётчиком. Он проверяет метку, увеличивает счётчик и публикует новую запись до подтверждения входа. При ошибке метки или переполнении сохраняются обе строки и оба курсора.

@@ -1,0 +1,301 @@
+AID Language, local changes to a6361f6, Linux AArch64, UTC 2026-12-30
+$ PYTHONPATH=tests python3 -B -m unittest -v test_handoff_adapter test_handoff_plan test_handoff verification.handoff.test_adapter
+test_abi_and_target (test_handoff_adapter.AdapterTests.test_abi_and_target) ... ok
+test_both_polarities_and_return_phi_by_predecessor (test_handoff_adapter.AdapterTests.test_both_polarities_and_return_phi_by_predecessor) ... ok
+test_byte_offsets_reads_and_unplanned_calls (test_handoff_adapter.AdapterTests.test_byte_offsets_reads_and_unplanned_calls) ... ok
+test_codes_and_source_profile (test_handoff_adapter.AdapterTests.test_codes_and_source_profile) ... ok
+test_full_cfg_including_unexercised_failure (test_handoff_adapter.AdapterTests.test_full_cfg_including_unexercised_failure) ... ok
+test_scope_and_budget_do_not_fall_back_to_the_plan (test_handoff_adapter.AdapterTests.test_scope_and_budget_do_not_fall_back_to_the_plan) ... ok
+test_explicit_bounds_and_concrete_failure (test_handoff_plan.PlanTests.test_explicit_bounds_and_concrete_failure) ... ok
+test_rejected_bound_must_match_a_supplied_path (test_handoff_plan.PlanTests.test_rejected_bound_must_match_a_supplied_path) ... ok
+test_reports_are_new_files_and_replay_is_exact (test_handoff_plan.PlanTests.test_reports_are_new_files_and_replay_is_exact) ... ok
+test_strict_shape_and_limits (test_handoff_plan.PlanTests.test_strict_shape_and_limits) ... ok
+test_unconditional_paths_and_scope_invalidations (test_handoff_plan.PlanTests.test_unconditional_paths_and_scope_invalidations) ... ok
+test_borrow_end_does_not_restore_stale_proof (test_handoff.HandoffTests.test_borrow_end_does_not_restore_stale_proof) ... ok
+test_budgets_and_model_identity (test_handoff.HandoffTests.test_budgets_and_model_identity) ... ok
+test_consumption_during_a_live_lease (test_handoff.HandoffTests.test_consumption_during_a_live_lease) ... ok
+test_partial_transfer_and_replay (test_handoff.HandoffTests.test_partial_transfer_and_replay) ... ok
+test_reject_lease_conflicts_and_unresolved_lifetimes (test_handoff.HandoffTests.test_reject_lease_conflicts_and_unresolved_lifetimes) ... ok
+test_success_only_and_intersection_of_all_reachable_paths (test_handoff.HandoffTests.test_success_only_and_intersection_of_all_reachable_paths) ... ok
+test_terminal_words_must_remain_unchanged (test_handoff.HandoffTests.test_terminal_words_must_remain_unchanged) ... ok
+test_wrong_branch_width_range_procedure_and_fixed_argument (test_handoff.HandoffTests.test_wrong_branch_width_range_procedure_and_fixed_argument) ... ok
+test_wrong_version_even_when_values_match (test_handoff.HandoffTests.test_wrong_version_even_when_values_match) ... ok
+test_absence_of_compiler_evidence_is_inconclusive (verification.handoff.test_adapter.EntryTests.test_absence_of_compiler_evidence_is_inconclusive) ... ok
+test_all_targets_both_widths_orientations_and_maximum_return (verification.handoff.test_adapter.EntryTests.test_all_targets_both_widths_orientations_and_maximum_return) ... ok
+test_area_named_entry_does_not_confuse_the_first_block (verification.handoff.test_adapter.EntryTests.test_area_named_entry_does_not_confuse_the_first_block) ... ok
+test_cli_and_exact_bytes (verification.handoff.test_adapter.EntryTests.test_cli_and_exact_bytes) ... ok
+test_false_exit_even_when_failing_take_is_impossible_with_actual_fill (verification.handoff.test_adapter.EntryTests.test_false_exit_even_when_failing_take_is_impossible_with_actual_fill) ... ok
+test_nonzero_acceptance_and_scalar_literal (verification.handoff.test_adapter.EntryTests.test_nonzero_acceptance_and_scalar_literal) ... ok
+test_only_a_positive_result_returns_ir (verification.handoff.test_adapter.EntryTests.test_only_a_positive_result_returns_ir) ... ok
+
+----------------------------------------------------------------------
+Ran 27 tests in 35.611s
+
+OK
+$ taskset -c 6 python3 -B -m verification.handoff.checks --pairs 20
+PASS aarch64 exact v1/v2 replay, identical plan evidence, Python SMT 36 queries 20876 bytes
+  adapter 2043 bytes, SHA-256 baa1543c1515b741d083cd1673f52a3c67a64900163db7351061bdbc176fb3ed
+PASS riscv64 exact v1/v2 replay, identical plan evidence, Python SMT 36 queries 20876 bytes
+  adapter 5284 bytes, SHA-256 38cbfc5e07e089568315341eedfbf09319622fabd5e47f23601024a6a8cc09b1
+PASS x86_64 exact v1/v2 replay, identical plan evidence, Python SMT 36 queries 20876 bytes
+  adapter 2179 bytes, SHA-256 fd04fd1845818208912c53a7d84a4c4d04285537e18f174c5f644c7824e12aff
+PASS wasm32 exact v1/v2 replay, identical plan evidence, Python SMT 36 queries 20876 bytes
+  adapter 1956 bytes, SHA-256 a30964f70d315fe8e7ef1fcb40885a1885b66358f180d0eafcd70c86729cb3b1
+CPU affinity [6]
+pair 1 first=0 plan=1357.340312 ms bound=1458.225312 ms
+pair 2 first=1 plan=1296.998646 ms bound=1472.705260 ms
+pair 3 first=0 plan=1330.866353 ms bound=1494.346302 ms
+pair 4 first=1 plan=1402.418125 ms bound=1402.212031 ms
+pair 5 first=0 plan=1336.421510 ms bound=1489.734948 ms
+pair 6 first=1 plan=1320.240677 ms bound=1451.155885 ms
+pair 7 first=0 plan=1354.158854 ms bound=1472.286927 ms
+pair 8 first=1 plan=1354.144166 ms bound=1462.109583 ms
+pair 9 first=0 plan=1350.991978 ms bound=1478.636093 ms
+pair 10 first=1 plan=1354.603541 ms bound=1439.557812 ms
+pair 11 first=0 plan=1317.734427 ms bound=1452.715208 ms
+pair 12 first=1 plan=1448.127968 ms bound=1571.796561 ms
+pair 13 first=0 plan=1396.292759 ms bound=1459.419218 ms
+pair 14 first=1 plan=1368.049114 ms bound=1462.966874 ms
+pair 15 first=0 plan=1377.234218 ms bound=1447.826562 ms
+pair 16 first=1 plan=1307.213229 ms bound=1528.845780 ms
+pair 17 first=0 plan=1362.954010 ms bound=1447.630000 ms
+pair 18 first=1 plan=1326.495208 ms bound=1476.722552 ms
+pair 19 first=0 plan=1405.533697 ms bound=1451.917239 ms
+pair 20 first=1 plan=1346.961405 ms bound=1485.899270 ms
+plan median 1354.151510 ms p95 1405.533697 ms
+bound median 1462.538229 ms p95 1528.845780 ms
+Documented example, last command expected to fail with code 1
+proved 2 links, 3 words, C adapter 4 status edges
+PASS exact replay including inputs, bindings, outcomes and traces
+proved 2 links, 3 words, C adapter 4 status edges
+invalid handoff: read: different arguments or offsets
+$ python3 -B -m verification.handoff.machine --onair ../AID-OnAir-1.0
+OnAir SHA256SUMS f8f992915eef2947372261b3ce764ff32e9197dda699c2fffaea58cf59fae606
+aarch64 lab schedule 230c51c64b9bcd6cb313d79a439d3766c20bebeb293aa83a3c2b7ba034dc2b75
+PASS 6 blocks, 4 edges, IR baa1543c1515b741d083cd1673f52a3c67a64900163db7351061bdbc176fb3ed
+aarch64 lab O0 adapter 960 bytes 6faab1b30e93a8e5f2d4e3ebefb13ab8f164d8313e24d782bc1153e7a5f159c4
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 lab O0 36 scripted, 260 real calls per runtime, same adapter
+aarch64 lab O1 adapter 920 bytes 0f87737e5ad6e8fbf051a478663c84da75b91cdda8e5f247295e869d9957608a
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 lab O1 36 scripted, 260 real calls per runtime, same adapter
+aarch64 lab O2 adapter 920 bytes 0f87737e5ad6e8fbf051a478663c84da75b91cdda8e5f247295e869d9957608a
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 lab O2 36 scripted, 260 real calls per runtime, same adapter
+aarch64 lab O3 adapter 928 bytes 4344939f964c889f5b23d7593135cec4e27b6c8b4a2ee70a67daba35870b78a7
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 lab O3 36 scripted, 260 real calls per runtime, same adapter
+riscv64 lab schedule 64471a3e15b2581661b9a49c69bcf58f6f7f01e72a2654f2c4d5e8a8845f2dd4
+PASS 6 blocks, 4 edges, IR 38cbfc5e07e089568315341eedfbf09319622fabd5e47f23601024a6a8cc09b1
+riscv64 lab O0 adapter 1144 bytes a7f98ff5936756963e923194c49fb870166c9f9d42f823ddc61b0460055fef53
+PASS QEMU user riscv64 3 CPU profiles
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 lab O0 36 scripted, 260 real calls per runtime, same adapter
+riscv64 lab O1 adapter 1096 bytes d845156daa8364c6f7ba52c46d3f60313ad467a53ff8c2138a6259c6053e9c2a
+PASS QEMU user riscv64 3 CPU profiles
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 lab O1 36 scripted, 260 real calls per runtime, same adapter
+riscv64 lab O2 adapter 1096 bytes d845156daa8364c6f7ba52c46d3f60313ad467a53ff8c2138a6259c6053e9c2a
+PASS QEMU user riscv64 3 CPU profiles
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 lab O2 36 scripted, 260 real calls per runtime, same adapter
+riscv64 lab O3 adapter 1096 bytes d845156daa8364c6f7ba52c46d3f60313ad467a53ff8c2138a6259c6053e9c2a
+PASS QEMU user riscv64 3 CPU profiles
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 lab O3 36 scripted, 260 real calls per runtime, same adapter
+x86_64 lab schedule 016e264dad1051464cf43d67128403d3c7e1986c7dbae823861b240e48ffca1b
+PASS 6 blocks, 4 edges, IR fd04fd1845818208912c53a7d84a4c4d04285537e18f174c5f644c7824e12aff
+x86_64 lab O0 adapter 896 bytes fb9504a16791b456af8d79b0163eec2eea7332c3074c7c67c62bf29e1d6ec4cd
+PASS QEMU user x86_64 1 CPU profiles
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 lab O0 36 scripted, 260 real calls per runtime, same adapter
+x86_64 lab O1 adapter 864 bytes 6cda8c32283959eb7c614aa6041ee5786ce6fc40c39933f05ed2645824df65a7
+PASS QEMU user x86_64 1 CPU profiles
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 lab O1 36 scripted, 260 real calls per runtime, same adapter
+x86_64 lab O2 adapter 864 bytes 6cda8c32283959eb7c614aa6041ee5786ce6fc40c39933f05ed2645824df65a7
+PASS QEMU user x86_64 1 CPU profiles
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 lab O2 36 scripted, 260 real calls per runtime, same adapter
+x86_64 lab O3 adapter 872 bytes 771e05fda89bb2f8c43e3af90c7c833c0a3b43b1bd12a521fb3b9346ae0b588f
+PASS QEMU user x86_64 1 CPU profiles
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 lab O3 36 scripted, 260 real calls per runtime, same adapter
+wasm32 lab schedule 46a99ead735f0bf8b404dfbefd3ef556b5e862af6131d8867902ddbe9de206a6
+PASS 6 blocks, 4 edges, IR a30964f70d315fe8e7ef1fcb40885a1885b66358f180d0eafcd70c86729cb3b1
+wasm32 lab O0 adapter 404 bytes eeef1ffc45d0b4739dc311cab3771cdeff150c6fb2aa46c13b2b8daca662765d
+PASS Node Wasm32 C11 guest, zero imports
+PASS Node Wasm32 C11 guest, zero imports
+PASS wasm32 lab O0 36 scripted, 260 real calls per runtime, same adapter
+wasm32 lab O1 adapter 342 bytes 29d7da4181128f0273cc1ed94964861cc29303f232a551be5688dda62a3ef9d4
+PASS Node Wasm32 C11 guest, zero imports
+PASS Node Wasm32 C11 guest, zero imports
+PASS wasm32 lab O1 36 scripted, 260 real calls per runtime, same adapter
+wasm32 lab O2 adapter 342 bytes 29d7da4181128f0273cc1ed94964861cc29303f232a551be5688dda62a3ef9d4
+PASS Node Wasm32 C11 guest, zero imports
+PASS Node Wasm32 C11 guest, zero imports
+PASS wasm32 lab O2 36 scripted, 260 real calls per runtime, same adapter
+wasm32 lab O3 adapter 342 bytes 29d7da4181128f0273cc1ed94964861cc29303f232a551be5688dda62a3ef9d4
+PASS Node Wasm32 C11 guest, zero imports
+PASS Node Wasm32 C11 guest, zero imports
+PASS wasm32 lab O3 36 scripted, 260 real calls per runtime, same adapter
+PASS arm.accepted_plan: 49 claims, quantize: 34 claims, 4 padding edits and 8 replays
+PASS 6 OnAir adapter mutations, including a within-bounds pointer swap
+aarch64 OnAir schedule 951c99008f671ad69ff02d6315d0f46e940cbf46f543b75f63a52208dd073c83
+PASS 8 blocks, 6 edges, IR 2d3c804d315070cda98479f5f102882d824ba3fc2252e75c88f5f14609b67b24
+aarch64 OnAir O0 adapter 1072 bytes 4b0541af8a02f064f6950c5741b63d7dbd1c5c6b456c5c0185a317c48ce76e4e
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 OnAir O0 216 scripted, 259 real calls per runtime, same adapter
+aarch64 OnAir O1 adapter 1024 bytes 494bf3d16c9030a9cf8e6bff57bab4330cef3266f356fb199d0f8aa6b39709fd
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 OnAir O1 216 scripted, 259 real calls per runtime, same adapter
+aarch64 OnAir O2 adapter 1024 bytes 494bf3d16c9030a9cf8e6bff57bab4330cef3266f356fb199d0f8aa6b39709fd
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 OnAir O2 216 scripted, 259 real calls per runtime, same adapter
+aarch64 OnAir O3 adapter 1056 bytes c89fecbcdd5e68b9a0193fa5411c956fce764033218574224d72e0297cbb6f9f
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 OnAir O3 216 scripted, 259 real calls per runtime, same adapter
+PASS arm.accepted_plan: 49 claims, quantize: 34 claims, 4 padding edits and 8 replays
+PASS 6 OnAir adapter mutations, including a within-bounds pointer swap
+riscv64 OnAir schedule 23d2be10281fe841f4a318c5eedfa4b026e6561784251647179ec4bcd3474470
+PASS 8 blocks, 6 edges, IR 0b49e1bc8d93ffc66bb30f34bba3d9557f22db8eaaa421ea00c2dd59d8d726d7
+riscv64 OnAir O0 adapter 1248 bytes b35f97b2f7a4207292dcd93879ed4b3473b8237143882aad419fcff895d52877
+PASS QEMU user riscv64 3 CPU profiles
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 OnAir O0 216 scripted, 259 real calls per runtime, same adapter
+riscv64 OnAir O1 adapter 1224 bytes 8d5d2176cd6f2641d261c73e40865c26592197dec7285a1a45e471d0f60b3928
+PASS QEMU user riscv64 3 CPU profiles
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 OnAir O1 216 scripted, 259 real calls per runtime, same adapter
+riscv64 OnAir O2 adapter 1224 bytes 8d5d2176cd6f2641d261c73e40865c26592197dec7285a1a45e471d0f60b3928
+PASS QEMU user riscv64 3 CPU profiles
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 OnAir O2 216 scripted, 259 real calls per runtime, same adapter
+riscv64 OnAir O3 adapter 1224 bytes 8d5d2176cd6f2641d261c73e40865c26592197dec7285a1a45e471d0f60b3928
+PASS QEMU user riscv64 3 CPU profiles
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 OnAir O3 216 scripted, 259 real calls per runtime, same adapter
+PASS arm.accepted_plan: 49 claims, quantize: 34 claims, 4 padding edits and 8 replays
+PASS 6 OnAir adapter mutations, including a within-bounds pointer swap
+x86_64 OnAir schedule 054305ccc126d4d7e5691dbbb8e42ede953d438355557211c5ceb23086a2bac4
+PASS 8 blocks, 6 edges, IR c883269157eeba7c8c6ac83b410a8d4b323189bd91b7195688192550422752d3
+x86_64 OnAir O0 adapter 992 bytes caa70c45f5d4adf32f88944d6e2aa288c017c80bad59e3b8d7f9d3b9eb1648b7
+PASS QEMU user x86_64 1 CPU profiles
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 OnAir O0 216 scripted, 259 real calls per runtime, same adapter
+x86_64 OnAir O1 adapter 960 bytes d440e863308567ad83947eed3fe49f345ceb67c8ccb1c4418306982b691486f5
+PASS QEMU user x86_64 1 CPU profiles
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 OnAir O1 216 scripted, 259 real calls per runtime, same adapter
+x86_64 OnAir O2 adapter 960 bytes d440e863308567ad83947eed3fe49f345ceb67c8ccb1c4418306982b691486f5
+PASS QEMU user x86_64 1 CPU profiles
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 OnAir O2 216 scripted, 259 real calls per runtime, same adapter
+x86_64 OnAir O3 adapter 960 bytes d440e863308567ad83947eed3fe49f345ceb67c8ccb1c4418306982b691486f5
+PASS QEMU user x86_64 1 CPU profiles
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 OnAir O3 216 scripted, 259 real calls per runtime, same adapter
+PASS arm.accepted_plan: 49 claims, quantize: 34 claims, 4 padding edits and 8 replays
+PASS 6 OnAir adapter mutations, including a within-bounds pointer swap
+wasm32 OnAir schedule a086f8678c6904a22c11fbd002a6b27f8bbc6ddb54fa71db2dc15c4959a5067e
+PASS 8 blocks, 6 edges, IR 0f35a5ac57cf141d8226801fe84334e1439fd561f05354a2095e021ddeab705b
+wasm32 OnAir O0 adapter 472 bytes b3e4679688b75715cc8f4bb360f86a1cb42398f7ce7855d0a4a08f1104eb380b
+PASS Node Wasm32 C11 guest, zero imports
+PASS Node Wasm32 C11 guest, zero imports
+PASS wasm32 OnAir O0 216 scripted, 259 real calls per runtime, same adapter
+wasm32 OnAir O1 adapter 404 bytes a5a31cb3e3d750c2b271d5b51d80bd0541c54c68391d3070cd2f0ef0b39e103b
+PASS Node Wasm32 C11 guest, zero imports
+PASS Node Wasm32 C11 guest, zero imports
+PASS wasm32 OnAir O1 216 scripted, 259 real calls per runtime, same adapter
+wasm32 OnAir O2 adapter 399 bytes 83283af187abccebeca26fa6ece6d214e98955dc9525ce2498d7a4686df74de2
+PASS Node Wasm32 C11 guest, zero imports
+PASS Node Wasm32 C11 guest, zero imports
+PASS wasm32 OnAir O2 216 scripted, 259 real calls per runtime, same adapter
+wasm32 OnAir O3 adapter 399 bytes 83283af187abccebeca26fa6ece6d214e98955dc9525ce2498d7a4686df74de2
+PASS Node Wasm32 C11 guest, zero imports
+PASS Node Wasm32 C11 guest, zero imports
+PASS wasm32 OnAir O3 216 scripted, 259 real calls per runtime, same adapter
+PASS byte-identical machine transcripts in both runs, 32 objects including all status edges
+PASS per run 3084 host, 15420 QEMU user and 3084 Wasm32 calls
+Shared C11 client, regression on Strata
+$ python3 -B -m verification.strata.c_bindings ../AID-Strata --cross
+Strata SHA256SUMS 58598cb438e0d6c40b476f77e896559a3c836d3d2e4c57db0b9a341c7271d489
+PASS aarch64 7 logical interfaces, two frontends, reference O3 hashes
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS riscv64 7 logical interfaces, two frontends, reference O3 hashes
+PASS QEMU user riscv64 3 CPU profiles
+PASS x86_64 7 logical interfaces, two frontends, reference O3 hashes
+PASS QEMU user x86_64 1 CPU profiles
+PASS wasm32 6 logical interfaces, two frontends, reference O3 hashes
+PASS Node Wasm32 C11 guest, zero imports
+PASS 384 archive limits, 384 robot records, 768 wave origins, wrong-target controls and atomic stream E07
+$ python3 -B -m verification.strata.prefix_machine --cross
+PASS append_row E72 condition 6, two concrete replays
+PASS append_row E72 condition 4, two concrete replays
+PASS append_row E72 condition 6, two concrete replays
+PASS seal_set E72 condition 2, two concrete replays
+PASS seal_set E72 condition 2, two concrete replays
+PASS seal_set E72 condition 2, two concrete replays
+aarch64 O0 default 2656 bytes, no-builtins 2656 bytes
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+aarch64 O1 default 1424 bytes, no-builtins 1336 bytes
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+aarch64 O2 default 1352 bytes, no-builtins 1256 bytes
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+aarch64 O3 default 1352 bytes, no-builtins 1256 bytes
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+riscv64 O0 default 3104 bytes, no-builtins 3104 bytes
+PASS QEMU user riscv64 3 CPU profiles
+riscv64 O1 default 1568 bytes, no-builtins 1520 bytes
+PASS QEMU user riscv64 3 CPU profiles
+riscv64 O2 default 1488 bytes, no-builtins 1440 bytes
+PASS QEMU user riscv64 3 CPU profiles
+riscv64 O3 default 1488 bytes, no-builtins 1440 bytes
+PASS QEMU user riscv64 3 CPU profiles
+x86_64 O0 default 2128 bytes, no-builtins 2128 bytes
+PASS QEMU user x86_64 1 CPU profiles
+x86_64 O1 default 1208 bytes, no-builtins 1208 bytes
+PASS QEMU user x86_64 1 CPU profiles
+x86_64 O2 default 1144 bytes, no-builtins 1144 bytes
+PASS QEMU user x86_64 1 CPU profiles
+x86_64 O3 default 1144 bytes, no-builtins 1144 bytes
+PASS QEMU user x86_64 1 CPU profiles
+wasm32 O0 default 3604 bytes, no-builtins 3604 bytes
+PASS Node Wasm32 C11 guest, zero imports
+wasm32 O1 default 889 bytes, no-builtins 970 bytes
+PASS Node Wasm32 C11 guest, zero imports
+wasm32 O2 default 843 bytes, no-builtins 924 bytes
+PASS Node Wasm32 C11 guest, zero imports
+wasm32 O3 default 843 bytes, no-builtins 924 bytes
+PASS Node Wasm32 C11 guest, zero imports
+PASS 384 sizes, every early seal, 47 boundary duplicates, wrong count, invalid final cell and next valid bank
+exit 0

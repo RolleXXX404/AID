@@ -170,18 +170,25 @@ def recheck(label, stage, extra, source, module, rust, examples):
     raise Inconclusive(f'{label}: no concrete path reproduced the modular counterexample')
 
 
-def analyze(source, text, *, target='aarch64', rust=False):
+def analyze(source, text, *, target='aarch64', rust=False, adapter=None, exits=None):
     module, err, frontends = checked(source, target, rust)
     if err:
         if err.code in ('E74', 'E90'):
             raise Inconclusive(str(err))
         raise err
     plan, contract, limits, samples = read_plan(source, module, text)
-    results = verify(plan, contract)
     stages = dict(contract.calls)
     examples = []
     reached = set()
     units = {p.symbol: (source, module) for p in stages.values()}
+    if adapter is not None:
+        from .adapter import bind_adapter
+
+        binding = bind_adapter(plan, contract, units, exits or {}, adapter)
+        results = binding.flow
+    else:
+        require(not exits, 'exit codes require a C adapter')
+        results = verify(plan, contract)
     for item in samples:
         record(item, ('input',), ('choices',))
         trace = execute(plan, units, item['input'], choices=item.get('choices'))
@@ -201,9 +208,9 @@ def analyze(source, text, *, target='aarch64', rust=False):
         if reached != set(stages):
             raise Inconclusive('examples must exercise every accepted call')
         status = 'proved' if proofs else 'preserved'
-    return dict(
+    report = dict(
         format='aid.handoff',
-        version=1,
+        version=1 if adapter is None else 2,
         source_sha256=digest(source),
         plan_sha256=digest(text),
         wiring_sha256=identity(plan, contract),
@@ -214,3 +221,8 @@ def analyze(source, text, *, target='aarch64', rust=False):
         proofs=proofs,
         status=status,
     )
+    if adapter is not None:
+        report['adapter'] = binding.report
+        if status in ('proved', 'preserved'):
+            report['adapter_ir'] = binding.ir
+    return report

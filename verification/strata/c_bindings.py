@@ -4,8 +4,6 @@ from __future__ import annotations
 
 import argparse
 from pathlib import Path
-import shutil
-import subprocess
 from tempfile import TemporaryDirectory
 
 from abi import interface
@@ -15,33 +13,13 @@ from audit import closed
 from check import compile_source
 from objectinfo import require
 from semantic_verify import checked
-from verification.cross import FLAGS
-from verification.frontend import ROOT, checked_ir
-from verification.loops.checks import PROFILES
+from verification.c11 import exercise
+from verification.frontend import checked_ir
 from verification.native import native_target
 from verification.strata import MANIFEST, TARGETS, case, check_files
-from verification.vector.checks import CFLAGS, FREESTANDING
 
 HERE = Path(__file__).parent
 UNITS = ('floor', 'archive', 'dispatch', 'fleet', 'routing', 'telemetry')
-SCRIPT = """const fs=require('fs');
-const moduleObj = new WebAssembly.Module(fs.readFileSync('test.wasm'));
-if (WebAssembly.Module.imports(moduleObj).length) throw Error('unexpected imports');
-const {test_abi}=new WebAssembly.Instance(moduleObj).exports;
-const code=test_abi();
-if(code!==0) throw Error('guest failure at line '+code);
-"""
-
-
-def execute(folder, *args, reject=None):
-    task = subprocess.run(args, cwd=folder, timeout=90, capture_output=True)
-    if reject is not None:
-        require(
-            task.returncode != 0 and reject in task.stderr,
-            f'wrong rejection from {args[0]}: {task.stderr[:200]!r}',
-        )
-    elif task.returncode:
-        raise ValueError(f'{args[0]} returned {task.returncode}, {task.stderr[:500]!r}')
 
 
 def prepare(folder, read, target, baseline):
@@ -82,36 +60,6 @@ def prepare(folder, read, target, baseline):
     return objects
 
 
-def exercise(folder, target, objects, cross, host, *, driver=HERE / 'caller.c'):
-    guest = target == 'wasm32'
-    cc = shutil.which('clang-19') or shutil.which('clang')
-    require(cc, 'missing Clang')
-    common = [*CFLAGS, *FREESTANDING, '-I.']
-    if target == host:
-        execute(folder, 'cc', *CFLAGS, '-I.', '-no-pie', driver, *objects, '-o', 'native')
-        execute(folder, folder / 'native')
-        print(f'PASS host {target} C11 caller', flush=True)
-    wrong = 'aarch64-linux-gnu' if guest else 'wasm32'
-    reason = b'AID guest declarations' if guest else b'AID requires 64-bit pointers'
-    execute(folder, cc, f'--target={wrong}', *common, '-fsyntax-only', driver, reject=reason)
-    if guest:
-        execute(folder, cc, '--target=wasm32', *common, '-c', driver, '-o', 'guest.o')
-        execute(
-            folder, 'wasm-ld', '--no-entry', '--export=test_abi', 'guest.o', *objects, '-o', 'test.wasm'
-        )
-        execute(folder, 'node', '-e', SCRIPT)
-        print('PASS Node Wasm32 C11 guest, zero imports', flush=True)
-    elif cross:
-        opts = [cc, f'--target={target}-linux-gnu', *FLAGS[target], *common, '-fno-pie', '-c']
-        execute(folder, *opts, driver, '-o', 'client.o')
-        execute(folder, *opts, ROOT / 'verification/cross.c', '-o', 'start.o')
-        execute(folder, 'ld.lld', '-static', '-e', '_start', 'start.o', 'client.o', *objects, '-o', 'test')
-        closed((folder / 'test').read_bytes())
-        for cpu in PROFILES[SIMD_DEFAULTS[target]]:
-            execute(folder, f'qemu-{target}', '-cpu', cpu, folder / 'test')
-        print(f'PASS QEMU user {target} {len(PROFILES[SIMD_DEFAULTS[target]])} CPU profiles', flush=True)
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('project', type=Path)
@@ -125,7 +73,7 @@ def main():
             folder = Path(work) / target
             folder.mkdir()
             objects = prepare(folder, read, target, baseline)
-            exercise(folder, target, objects, args.cross, native_target())
+            exercise(folder, target, objects, args.cross, native_target(), driver=HERE / 'caller.c')
     print(
         'PASS 384 archive limits, 384 robot records, 768 wave origins, wrong-target controls and atomic stream E07'
     )

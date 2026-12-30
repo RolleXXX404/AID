@@ -287,7 +287,17 @@ python3 -B aidc.py replay frame-run/FrameGate.json --case buffer --rust
 
 ## Проверка передачи данных
 
-Для [контроля на двух процедурах](handoff.md#запуск-без-внешнего-проекта) запустите `PYTHONPATH=tests python3 -B -m unittest -v test_handoff test_handoff_plan`. Команда `python3 -B aidc.py handoff verification/lab/Handoff.aid --plan verification/lab/Handoff.json --rust` добавляет независимый компилятор. Для [четырёх целей OnAir](onair.md#проверка-передачи-слов) нужны внешняя поставка и исследовательский драйвер матриц.
+Для [контроля на двух процедурах](handoff.md#запуск-без-внешнего-проекта) запустите `PYTHONPATH=tests python3 -B -m unittest -v test_handoff test_handoff_plan test_handoff_adapter`. Команда `python3 -B aidc.py handoff verification/lab/Handoff.aid --plan verification/lab/Handoff.json --rust` добавляет независимый компилятор.
+
+Для [проверки адаптера](handoff.md#сверка-с-адаптером-c11) нужны Clang 19 и LLVM 19.1. Для исполнения также нужны LLD, Node и QEMU user-mode. После сборки `aidc-rs` доступны команды
+
+```bash
+python3 -B -m unittest -v verification.handoff.test_adapter
+python3 -B -m verification.handoff.checks
+python3 -B -m verification.handoff.machine
+```
+
+К `checks` можно добавить `--pairs 20` для измерения двух режимов в отдельных процессах с чередующимся порядком. К `machine` можно добавить `--onair ../AID-OnAir-1.0` для [трёх вызовов](onair.md#проверка-передачи-слов). Последний вариант требует локальную поставку OnAir и исследовательский драйвер матриц.
 
 ## Внешний пример Strata
 

@@ -13,10 +13,10 @@ from mutation_model import confirm_violation, replay_rejection
 from mutation_sites import Body
 from objectinfo import inspect_wasm, require
 from semantic_verify import checked
+from verification.c11 import exercise
 from verification.frontend import checked_ir
 from verification.native import native_target
 from verification.strata import TARGETS
-from verification.strata.c_bindings import exercise
 from verification.strata.prefix import SOURCE
 
 
