@@ -1,0 +1,241 @@
+UTC 2026-12-30T21:07:35Z, local changes to d0fb9c7181fe0a040dd3af7faabb9f2ecc6ca526, Linux AArch64
+$ taskset -c 5 python3 -B -m verification.solver_machine
+source 32 ded67836bd32022413f5da9390bde5430eda10e3504e3f00daebb3986aca7cae
+PASS budget forward depth 2 calls 49155 steps 9691392
+PASS budget start_solver depth 1 calls 4 steps 5095936
+PASS budget advance depth 2 calls 49163 steps 15168512
+checking 32 aarch64 None
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS pair 32 aarch64 None 0 7432 edbf35fd4e7ea1c048427a250c4c15c4a428d71a65ed73fff4d1fe467896ef6f
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS pair 32 aarch64 None 1 3680 4cfd1beee92153fea14b2ba6ffab73f858daa3dbad1ecbb7473007c05360ab6a
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS pair 32 aarch64 None 2 3640 053c30201c53a420e337be096a88ffff34ca17a022067fed7e72a9a9b543a326
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS pair 32 aarch64 None 3 3896 1a03bb61246a22089158d3c48d0ef7302a0ac3a331804bbb4efb769392caa0aa
+checking 32 aarch64 neon
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS pair 32 aarch64 neon 2 4232 a2d48a46a94c3e2ee4e77ed631f45c74f70b6d7b405e8b0f4d748f315b11c9bf
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS pair 32 aarch64 neon 3 4632 5b64c06b2e1de9245ee7fc672d4d2995672ea35fe4473fe5bfa24d80b5f600ca
+checking 32 riscv64 None
+PASS QEMU user riscv64 3 CPU profiles
+PASS pair 32 riscv64 None 0 10248 782cbfed3f03b2ee3ee9c6966bd1300921dddc9ad85c9e3a1fc40388fb1a0ae0
+PASS QEMU user riscv64 3 CPU profiles
+PASS pair 32 riscv64 None 1 5200 116935e6e1bb700f937a3d2822c80a43687394c5094bc5d428a2c36fff51c3aa
+PASS QEMU user riscv64 3 CPU profiles
+PASS pair 32 riscv64 None 2 5224 7839b505f42bf4247a229cb9b58c798321ca77a5a7a35d6a86e8293fcd79ab2a
+PASS QEMU user riscv64 3 CPU profiles
+PASS pair 32 riscv64 None 3 5224 7839b505f42bf4247a229cb9b58c798321ca77a5a7a35d6a86e8293fcd79ab2a
+checking 32 riscv64 rvv
+PASS QEMU user riscv64 3 CPU profiles
+PASS pair 32 riscv64 rvv 2 5288 4abf9e9b7d631130f0b058cca1e38801e43f4385c1a7543febdf29aff85829ca
+PASS QEMU user riscv64 3 CPU profiles
+PASS pair 32 riscv64 rvv 3 5288 4abf9e9b7d631130f0b058cca1e38801e43f4385c1a7543febdf29aff85829ca
+checking 32 x86_64 None
+PASS QEMU user x86_64 1 CPU profiles
+PASS pair 32 x86_64 None 0 8240 b055ae5e0206917c842e737d1432bd9961954fb8b9dd98674e04b2eca1f30ee4
+PASS QEMU user x86_64 1 CPU profiles
+PASS pair 32 x86_64 None 1 4952 0617009eea1c8c5c3220518c18af3d4a27f159d933d614bc3418a8ee43ba48df
+PASS QEMU user x86_64 1 CPU profiles
+PASS pair 32 x86_64 None 2 4984 6a455f2450896ca8e7e7b4073e177b52427acb89fb17ad653579b3f06cfe5cb1
+PASS QEMU user x86_64 1 CPU profiles
+PASS pair 32 x86_64 None 3 5320 1d904378072c0682c95792dbf864d0eaa6a340fb5dc7d22de68c690d29931106
+checking 32 x86_64 sse2
+PASS QEMU user x86_64 1 CPU profiles
+PASS pair 32 x86_64 sse2 2 5416 4472ff91e78cc0ab928cfd40be13b6b43fec98f788939812685cc01f349e6e66
+PASS QEMU user x86_64 1 CPU profiles
+PASS pair 32 x86_64 sse2 3 5880 2cbed4b525a761fe2342e01db6a4e7f5de7de113e40d1f1258d5876afe1a94a1
+checking 32 x86_64 avx2
+PASS QEMU user x86_64 1 CPU profiles
+PASS pair 32 x86_64 avx2 2 6936 72b22279a00f8ae96069a89e50323572094975963f51ae7a5dd46c7dc9036e0d
+PASS QEMU user x86_64 1 CPU profiles
+PASS pair 32 x86_64 avx2 3 7384 feda53b0f2c61d99a382b11ead6ab7684cfd0e738af669336efdfcdbb3b2ca30
+checking 32 wasm32 None
+PASS Node Wasm32 C11 guest, zero imports
+PASS pair 32 wasm32 None 0 8749 e8022854b8229846dc97270474ab06ac0cbf22ac10273e6aa56e24d682e7752e
+PASS Node Wasm32 C11 guest, zero imports
+PASS pair 32 wasm32 None 1 4597 eb486291fcd492a1070df3a26e6d8be1eb93aa86aed840e895724e23633965a4
+PASS Node Wasm32 C11 guest, zero imports
+PASS pair 32 wasm32 None 2 4026 7cf26425fe0cc26ab3f98ffa44c75b838d8a786783d2cf89d062fc4ad743d3c7
+PASS Node Wasm32 C11 guest, zero imports
+PASS pair 32 wasm32 None 3 4341 f7937d2b47d951eb2234b372266265faf9fcfefdcbdf020185b890be37602c69
+checking 32 wasm32 simd128
+PASS Node Wasm32 C11 guest, zero imports
+PASS pair 32 wasm32 simd128 2 4555 cff85e2fc252d8b0bfa37fb2669c0dfa66381b561d4af614c3f60b0bea1032f8
+PASS Node Wasm32 C11 guest, zero imports
+PASS pair 32 wasm32 simd128 3 5001 5078811e4cee02cf86aa0452941832bbd108ab037502e07faad535b4c59a47cb
+source 64 9a7b862c91360ad6534f2212c657a58f9a3e9cfd0fb731ceda21c82ff514f1e9
+PASS budget forward depth 2 calls 49155 steps 9691392
+PASS budget start_solver depth 1 calls 4 steps 5095936
+PASS budget advance depth 2 calls 49163 steps 15168512
+checking 64 aarch64 None
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS pair 64 aarch64 None 0 7384 61a8bbe61b062357f3ec58644b9445d5124af9ef6ca7eced9e675d9bbf9760c5
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS pair 64 aarch64 None 1 3584 06a5ff672fcd921aa2f592856974ecf7837787d2e2c0f74a4d68c52525025003
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS pair 64 aarch64 None 2 3536 41da9820beb1289c7ca952201ec1cb187b882b3816697b95421527eb61241cb9
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS pair 64 aarch64 None 3 3784 2dc0fda8478014a8ba00d8d19bb7abc6f6e36424f420d90f572b8b358134ea4b
+checking 64 aarch64 neon
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS pair 64 aarch64 neon 2 4032 27f538c9a61b81416d10b03deff08b27210bc43351b63e3d0c4eee4b0fc49b5c
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS pair 64 aarch64 neon 3 4424 ee23406f3b442337ed9bbc40e2f304aedec296e385c5b1c0c5f671569c9def07
+checking 64 riscv64 None
+PASS QEMU user riscv64 3 CPU profiles
+PASS pair 64 riscv64 None 0 10416 f333630c80e465c011ab53f8e8a83745aa9811daffcbe3499f7041d59baed88c
+PASS QEMU user riscv64 3 CPU profiles
+PASS pair 64 riscv64 None 1 5496 c84baa272f74325acf29c4691ea7ce97305b4aa120457a4025ca1448486013bf
+PASS QEMU user riscv64 3 CPU profiles
+PASS pair 64 riscv64 None 2 5472 578cbb6e2fe12f2d6595581a89c1589e6c965871f0f91bcec8ad231a0a9d3b67
+PASS QEMU user riscv64 3 CPU profiles
+PASS pair 64 riscv64 None 3 5472 578cbb6e2fe12f2d6595581a89c1589e6c965871f0f91bcec8ad231a0a9d3b67
+checking 64 riscv64 rvv
+PASS QEMU user riscv64 3 CPU profiles
+PASS pair 64 riscv64 rvv 2 5536 98332fe545f96b2bb098bdc60a9e1b904701b86f53d78104682c540e92228f7e
+PASS QEMU user riscv64 3 CPU profiles
+PASS pair 64 riscv64 rvv 3 5536 98332fe545f96b2bb098bdc60a9e1b904701b86f53d78104682c540e92228f7e
+checking 64 x86_64 None
+PASS QEMU user x86_64 1 CPU profiles
+PASS pair 64 x86_64 None 0 8248 6c0c33da46f8bbd041e392792d471452115486237dd6b0ab1baa2bcd9e0d3687
+PASS QEMU user x86_64 1 CPU profiles
+PASS pair 64 x86_64 None 1 4824 a9aecb78f8765398a0cb76d35041ef3646c6e8e99560a54062447dce066149c2
+PASS QEMU user x86_64 1 CPU profiles
+PASS pair 64 x86_64 None 2 4792 8ba45c8301fe036419ddccbfea5ed435bcf9a6891edbfddcfef30cdd73c7313e
+PASS QEMU user x86_64 1 CPU profiles
+PASS pair 64 x86_64 None 3 5128 9cc665e7b27f3036c609f8f91b66ed4c8647f17a99048cb1485eb590f79865cf
+checking 64 x86_64 sse2
+PASS QEMU user x86_64 1 CPU profiles
+PASS pair 64 x86_64 sse2 2 5256 bbdd79951bf0a54bc416ea40006c05bc1b8d4b5449efcd6cb6fddea2fa8c1f8d
+PASS QEMU user x86_64 1 CPU profiles
+PASS pair 64 x86_64 sse2 3 5720 5acc0d98662db607a14f931f6ed5f5b164d35d8b2348b9f10340a78475fb8291
+checking 64 x86_64 avx2
+PASS QEMU user x86_64 1 CPU profiles
+PASS pair 64 x86_64 avx2 2 6160 d6d5a2dea082b4f7d2ae60eb287eca1233910d426e39ca8ad47239ba9a7eac69
+PASS QEMU user x86_64 1 CPU profiles
+PASS pair 64 x86_64 avx2 3 6624 f5ac303bb0d739f189f8326bb2a59b79a219249989ba77c416a0004af6114913
+checking 64 wasm32 None
+PASS Node Wasm32 C11 guest, zero imports
+PASS pair 64 wasm32 None 0 8800 fe0576803f167268cc48ab0e254b865b79c963d9b77679abac8ab8092bb3017b
+PASS Node Wasm32 C11 guest, zero imports
+PASS pair 64 wasm32 None 1 4611 84ec78b717aed15141cbae83d1229c9efd43ce681b5a2bf53290cc89ec086d8f
+PASS Node Wasm32 C11 guest, zero imports
+PASS pair 64 wasm32 None 2 4047 64e3fc234cb3e9d179ba8b39fb0a1b00a2a328a5aa5fff375c6303d62c87f1ad
+PASS Node Wasm32 C11 guest, zero imports
+PASS pair 64 wasm32 None 3 4366 1fef12c841a5304ea116285261bb556988a6a63383de0aa0c3992dc2e3321dec
+checking 64 wasm32 simd128
+PASS Node Wasm32 C11 guest, zero imports
+PASS pair 64 wasm32 simd128 2 4370 0dc50d9556ed51e0de628921375effff2275f1b65aa180f0dc0a32ea36bf4d81
+PASS Node Wasm32 C11 guest, zero imports
+PASS pair 64 wasm32 simd128 3 4820 b46db22656b6dacbdb681be66dd25bdfa940211b0e4c1a22d668e0644282532c
+UTC 2026-12-30T21:17:31Z, exit 0
+
+UTC 2026-12-30T20:51:55Z, local changes to d0fb9c7181fe0a040dd3af7faabb9f2ecc6ca526, Linux AArch64
+$ taskset -c 3 python3 -B -m verification.solver_controls
+f32 full source ded67836bd32022413f5da9390bde5430eda10e3504e3f00daebb3986aca7cae
+PASS f32 early_done weak contract accepted by both compilers
+PASS f32 Python early_done E72 53:35 {"actions":[],"cause":"false","condition":1,"exit_line":107,"inputs":{"image[0]":"0x3e800000","state.alpha":"0x3e800000","state.beta":"0x3e800000","state.converged":"0","state.gamma":"0x3fd0000000000000","state.goal":"0x3fd0000000000000","state.initial":"0x3fd0000000000000","state.iteration":"0","state.projected_energy":"0x3fd0000000000000","state.residual":"0x3fd0000000000000","state.views":"0","work.g[0]":"0x3e800000","work.p[0]":"0x3e800000","work.planes[0]":"0x3e800000","work.planes[36864]":"0x3e800000","work.q[0]":"0x3e800000","work.q[65536]":"0x3e800000","work.r[0]":"0x3e800000","work.r[65536]":"0x3e800000","work.rays[0].base":"0","work.rays[0].vertical":"0","work.rays[0].weight":"0x4b800000"},"result":"1"}
+PASS f32 Rust early_done E72 53:35 {"actions":[],"cause":"false","condition":1,"exit_line":107,"inputs":{"image[0]":"0x3e800000","state.alpha":"0x3e800000","state.beta":"0x3e800000","state.converged":"0","state.gamma":"0x3fd0000000000000","state.goal":"0x3fd0000000000000","state.initial":"0x3fd0000000000000","state.iteration":"0","state.projected_energy":"0x3fd0000000000000","state.residual":"0x3fd0000000000000","state.views":"0","work.g[0]":"0x3e800000","work.p[0]":"0x3e800000","work.planes[0]":"0x3e800000","work.planes[36864]":"0x3e800000","work.q[0]":"0x3e800000","work.q[65536]":"0x3e800000","work.r[0]":"0x3e800000","work.r[65536]":"0x3e800000","work.rays[0].base":"0","work.rays[0].vertical":"0","work.rays[0].weight":"0x4b800000"},"result":"1"}
+PASS f32 idle_step weak contract accepted by both compilers
+PASS f32 Python idle_step E72 60:36 {"actions":[],"cause":"false","condition":3,"exit_line":108,"inputs":{"image[0]":"0x3e800000","state.alpha":"0x3e800000","state.beta":"0x3e800000","state.converged":"0","state.gamma":"0x3fd0000000000000","state.goal":"0x3fd0000000000000","state.initial":"0x3fd0000000000000","state.iteration":"0","state.projected_energy":"0x3fd0000000000000","state.residual":"0x3fd0000000000000","state.views":"256","work.g[0]":"0x3e800000","work.p[0]":"0x3e800000","work.planes[0]":"0x3e800000","work.planes[36864]":"0x3e800000","work.q[0]":"0x3e800000","work.q[65536]":"0x3e800000","work.r[0]":"0x3e800000","work.r[65536]":"0x3e800000","work.rays[0].base":"0","work.rays[0].vertical":"0","work.rays[0].weight":"0x4b800000"},"result":"2"}
+PASS f32 Rust idle_step E72 60:36 {"actions":[],"cause":"false","condition":3,"exit_line":108,"inputs":{"image[0]":"0x3e800000","state.alpha":"0x3e800000","state.beta":"0x3e800000","state.converged":"0","state.gamma":"0x3fd0000000000000","state.goal":"0x3fd0000000000000","state.initial":"0x3fd0000000000000","state.iteration":"0","state.projected_energy":"0x3fd0000000000000","state.residual":"0x3fd0000000000000","state.views":"256","work.g[0]":"0x3e800000","work.p[0]":"0x3e800000","work.planes[0]":"0x3e800000","work.planes[36864]":"0x3e800000","work.q[0]":"0x3e800000","work.q[65536]":"0x3e800000","work.r[0]":"0x3e800000","work.r[65536]":"0x3e800000","work.rays[0].base":"0","work.rays[0].vertical":"0","work.rays[0].weight":"0x4b800000"},"result":"2"}
+PASS f32 idle_start weak contract accepted by both compilers
+PASS f32 Python idle_start E72 55:36 {"actions":[],"cause":"false","condition":2,"exit_line":75,"inputs":{"goal":"0x8000000000000000","image[0]":"0x00000000","state.alpha":"0x00000000","state.beta":"0x00000000","state.converged":"0","state.gamma":"0x0000000000000000","state.goal":"0x0000000000000000","state.initial":"0x0000000000000000","state.iteration":"0","state.projected_energy":"0x0000000000000000","state.residual":"0x0000000000000000","state.views":"0","views":"256","work.g[0]":"0x00000000","work.p[0]":"0x00000000","work.rays[0].base":"0","work.rays[0].vertical":"0","work.rays[0].weight":"0x00000000"},"result":"2"}
+PASS f32 Rust idle_start E72 55:36 {"actions":[],"cause":"false","condition":2,"exit_line":75,"inputs":{"goal":"0x8000000000000000","image[0]":"0x00000000","state.alpha":"0x00000000","state.beta":"0x00000000","state.converged":"0","state.gamma":"0x0000000000000000","state.goal":"0x0000000000000000","state.initial":"0x0000000000000000","state.iteration":"0","state.projected_energy":"0x0000000000000000","state.residual":"0x0000000000000000","state.views":"0","views":"256","work.g[0]":"0x00000000","work.p[0]":"0x00000000","work.rays[0].base":"0","work.rays[0].vertical":"0","work.rays[0].weight":"0x00000000"},"result":"2"}
+PASS f32 wrong_phase weak contract accepted by both compilers
+PASS f32 Python wrong_phase E72 54:46 {"actions":[],"cause":"false","condition":1,"exit_line":75,"inputs":{"goal":"0x0000000000000000","image[0]":"0x00000000","state.alpha":"0x00000000","state.beta":"0x00000000","state.converged":"0","state.gamma":"0x0000000000000000","state.goal":"0x0000000000000000","state.initial":"0x0000000000000000","state.iteration":"0","state.projected_energy":"0x0000000000000000","state.residual":"0x0000000000000000","state.views":"0","views":"0","work.g[0]":"0x00000000","work.p[0]":"0x00000000","work.rays[0].base":"0","work.rays[0].vertical":"0","work.rays[0].weight":"0x00000000"},"result":"4"}
+PASS f32 Rust wrong_phase E72 54:46 {"actions":[],"cause":"false","condition":1,"exit_line":75,"inputs":{"goal":"0x0000000000000000","image[0]":"0x00000000","state.alpha":"0x00000000","state.beta":"0x00000000","state.converged":"0","state.gamma":"0x0000000000000000","state.goal":"0x0000000000000000","state.initial":"0x0000000000000000","state.iteration":"0","state.projected_energy":"0x0000000000000000","state.residual":"0x0000000000000000","state.views":"0","views":"0","work.g[0]":"0x00000000","work.p[0]":"0x00000000","work.rays[0].base":"0","work.rays[0].vertical":"0","work.rays[0].weight":"0x00000000"},"result":"4"}
+PASS f32 Python sign_r E88 71:9 {"cause":"false","condition":2,"family":{"binder":"j","index":0},"inputs":{"i@69:5":"0","i@79:5":"998","minus_alpha":"0x3e800000","next[0]":"0x3e800000","next[65536]":"0x3e800000","q[0]":"0x4b800000","q[65536]":"0x4b800000","q[66534]":"0x4b800000","r[0]":"0x4b800000","r[65536]":"0x4b800000","r[66534]":"0x4b800000","views":"3"},"iteration":"0","modular":true,"phase":"invariant_step"}
+PASS f32 Rust sign_r E88 71:9 {"cause":"false","condition":2,"family":{"binder":"j","index":0},"inputs":{"i@69:5":"0","i@79:5":"2047","minus_alpha":"0x3e800000","next[0]":"0x3e800000","next[65536]":"0x3e800000","q[0]":"0x4b800000","q[65536]":"0x4b800000","q[67583]":"0x3e800000","r[0]":"0x4b800000","r[65536]":"0x4b800000","r[67583]":"0x3e800000","views":"3"},"iteration":"0","modular":true,"phase":"invariant_step"}
+PASS f32 Python upper_r E88 81:9 {"cause":"false","condition":2,"family":{"binder":"j","index":1},"inputs":{"i@69:5":"65536","i@79:5":"1","minus_alpha":"0x3e800000","next[1]":"0x3e800000","next[65537]":"0x3e800000","q[1]":"0x3e800000","q[65536]":"0x40400000","q[65537]":"0x3e800000","r[1]":"0x3e800000","r[65536]":"0x40400000","r[65537]":"0x3e800000","views":"154"},"iteration":"1","modular":true,"phase":"invariant_step"}
+PASS f32 Rust upper_r E88 81:9 {"cause":"false","condition":2,"family":{"binder":"j","index":1},"inputs":{"i@69:5":"65536","i@79:5":"1","minus_alpha":"0x3e800000","next[1]":"0x3e800000","next[65537]":"0x3e800000","q[1]":"0x3e800000","q[65536]":"0x40400000","q[65537]":"0x3e800000","r[1]":"0x3e800000","r[65536]":"0x40400000","r[65537]":"0x3e800000","views":"229"},"iteration":"1","modular":true,"phase":"invariant_step"}
+PASS f32 Python sign_x E88 65:9 {"cause":"false","condition":2,"family":{"binder":"j","index":1},"inputs":{"alpha":"0x3e800000","beta":"0x3f000000","g[1]":"0x3e800000","i@63:5":"1","image[1]":"0x3e800000","next[1]":"0x3e800000","next[36865]":"0x3e800000","p[1]":"0x3e800000"},"iteration":"1","modular":true,"phase":"invariant_step"}
+PASS f32 Rust sign_x E88 65:9 {"cause":"false","condition":2,"family":{"binder":"j","index":1},"inputs":{"alpha":"0x3e800000","beta":"0x3f000000","g[1]":"0x3e800000","i@63:5":"1","image[1]":"0x3e800000","next[1]":"0x3e800000","next[36865]":"0x3e800000","p[1]":"0x3e800000"},"iteration":"1","modular":true,"phase":"invariant_step"}
+PASS f32 Python scale_p E88 65:9 {"cause":"false","condition":2,"family":{"binder":"j","index":1},"inputs":{"alpha":"0x3e800000","beta":"0x3f000000","g[1]":"0x3e800000","i@63:5":"1","image[1]":"0x3e800000","next[1]":"0x3e800000","next[36865]":"0x3e800000","p[1]":"0x3e800000"},"iteration":"1","modular":true,"phase":"invariant_step"}
+PASS f32 Rust scale_p E88 65:9 {"cause":"false","condition":2,"family":{"binder":"j","index":1},"inputs":{"alpha":"0x3e800000","beta":"0x3f000000","g[1]":"0x3e800000","i@63:5":"1","image[1]":"0x3e800000","next[1]":"0x3e800000","next[36865]":"0x3e800000","p[1]":"0x3e800000"},"iteration":"1","modular":true,"phase":"invariant_step"}
+PASS f32 Python plane_p E88 65:9 {"cause":"false","condition":2,"family":{"binder":"j","index":1},"inputs":{"alpha":"0x3e800000","beta":"0x3f000000","g[1]":"0x3e800000","i@63:5":"1","image[1]":"0x3e800000","next[1]":"0x3e800000","next[36865]":"0x3e800000","p[1]":"0x3e800000"},"iteration":"1","modular":true,"phase":"invariant_step"}
+PASS f32 Rust plane_p E88 65:9 {"cause":"false","condition":2,"family":{"binder":"j","index":1},"inputs":{"alpha":"0x3e800000","beta":"0x3f000000","g[1]":"0x3e800000","i@63:5":"1","image[1]":"0x3e800000","next[1]":"0x3e800000","next[36865]":"0x3e800000","p[1]":"0x3e800000"},"iteration":"1","modular":true,"phase":"invariant_step"}
+PASS f32 Python copy_p E88 62:9 {"cause":"false","condition":2,"family":{"binder":"j","index":0},"inputs":{"i@60:5":"0","image[0]":"0xe6000000","next[0]":"0x59ca042b","next[36864]":"0x38d5db24","p[0]":"0xa7aaa441"},"iteration":"0","modular":true,"phase":"invariant_step"}
+PASS f32 Rust copy_p E88 62:9 {"cause":"false","condition":2,"family":{"binder":"j","index":4096},"inputs":{"i@60:5":"4096","image[4096]":"0x4330006d","next[40960]":"0x80000000","next[4096]":"0x88ce0000","p[4096]":"0x00000000"},"iteration":"4096","modular":true,"phase":"invariant_step"}
+PASS f32 Python read_r E88 79:9 {"cause":"false","condition":2,"family":{"binder":"j","index":32754},"inputs":{"candidate[32754]":"0xb796ec00","candidate[65536]":"0x67fb317e","candidate[98290]":"0x00000000","i@71:5":"65536","i@77:5":"32754","r[32754]":"0x00000000","r[98290]":"0x00000000","views":"215"},"iteration":"32754","modular":true,"phase":"invariant_step"}
+PASS f32 Rust read_r E88 79:9 {"cause":"false","condition":2,"family":{"binder":"j","index":24073},"inputs":{"candidate[24073]":"0x80000003","candidate[65536]":"0x7d5eb1d6","candidate[89609]":"0x00000000","i@71:5":"65536","i@77:5":"24073","r[24073]":"0x00000000","r[89609]":"0x00000000","views":"232"},"iteration":"24073","modular":true,"phase":"invariant_step"}
+PASS f32 Python write_r E88 79:9 {"cause":"false","condition":2,"family":{"binder":"j","index":0},"inputs":{"candidate[0]":"0x7fe000c0","candidate[65536]":"0x801fff3f","i@71:5":"65536","i@77:5":"0","r[0]":"0x00000000","r[65536]":"0x7fc00000","views":"256"},"iteration":"0","modular":true,"phase":"invariant_step"}
+PASS f32 Rust write_r E88 79:9 {"cause":"false","condition":2,"family":{"binder":"j","index":6146},"inputs":{"candidate[6146]":"0x7fc00000","candidate[65536]":"0xffc00000","candidate[71682]":"0x803fffff","i@71:5":"65536","i@77:5":"6146","r[6146]":"0x00000000","r[71682]":"0x7fc00000","views":"235"},"iteration":"6146","modular":true,"phase":"invariant_step"}
+PASS f32 Python short_r E72 56:9 {"actions":[],"cause":"false","condition":2,"exit_line":86,"family":{"binder":"k","index":38911},"inputs":{"candidate[104447]":"0x00000000","candidate[38836]":"0x00000000","candidate[38911]":"0x32e63c92","candidate[65536]":"0x00000000","i@71:5":"38836","i@77:5":"0","r[104447]":"0x00000000","r[38911]":"0xff8799c8","views":"76"},"modular":true,"result":"0"}
+PASS f32 Rust short_r E72 56:9 {"actions":[],"cause":"false","condition":2,"exit_line":86,"family":{"binder":"k","index":65439},"inputs":{"candidate[130975]":"0x00000000","candidate[65408]":"0xffffffff","candidate[65439]":"0xffffffff","candidate[65536]":"0x00000000","i@71:5":"65408","i@77:5":"0","r[130975]":"0x00000000","r[65439]":"0x00000000","views":"128"},"modular":true,"result":"0"}
+PASS f32 Python extra_r E83 77:5 null
+PASS f32 Rust extra_r E83 77:5 null
+PASS f32 Python turn_g E88 93:9 {"cause":"false","condition":3,"family":{"binder":"k","index":1},"inputs":{"angle@69:5":"128","detector[65632]":"0x40400000","detector[65633]":"0x3e800000","detector[65728]":"0x40400000","detector[65729]":"0x3e800000","gradient[1]":"0x3e800000","j@90:5":"1","k@64:5":"36864","k@81:13":"96","rays[24768].base":"0","rays[24768].vertical":"0","rays[24768].weight":"0x40400000","row@70:9":"192","scratch[192]":"0x40400000","scratch[1]":"0x3e800000","scratch[36865]":"0x3e800000","scratch[37056]":"0x40400000","scratch[96]":"0x40400000","views":"128"},"iteration":"1","modular":true,"phase":"invariant_step"}
+PASS f32 Rust turn_g E88 93:9 {"cause":"false","condition":3,"family":{"binder":"k","index":1},"inputs":{"angle@69:5":"64","detector[32864]":"0x40400000","detector[32865]":"0x3e800000","detector[32960]":"0x40400000","detector[32961]":"0x3e800000","gradient[1]":"0x3e800000","j@90:5":"1","k@64:5":"36864","k@81:13":"96","rays[12480].base":"0","rays[12480].vertical":"0","rays[12480].weight":"0x40400000","row@70:9":"192","scratch[1]":"0x3e800000","scratch[36865]":"0x3e800000","scratch[36960]":"0x40400000","scratch[37056]":"0x40400000","views":"64"},"iteration":"1","modular":true,"phase":"invariant_step"}
+PASS f32 host aarch64 paired controls, matching raw IR, object faa493bbe36962925807f9b7623d4ed06ddc16887b27c12d1d6539f8031436ea
+sign_r [0] reference=3 mutation=5
+upper_r [65536] reference=3 mutation=99
+sign_x [0] reference=5 mutation=3
+scale_p [36864] reference=1.5 mutation=2
+plane_p [36864] reference=1.5 mutation=5
+copy_p [0] reference=1.5 mutation=5
+read_r [65536] reference=11 mutation=2
+write_r [65536] reference=11 mutation=-7
+short_r [65535] reference=2 mutation=-7
+turn_g [1] reference=9 mutation=7
+f64 full source 9a7b862c91360ad6534f2212c657a58f9a3e9cfd0fb731ceda21c82ff514f1e9
+PASS f64 early_done weak contract accepted by both compilers
+PASS f64 Python early_done E72 53:35 {"actions":[],"cause":"false","condition":1,"exit_line":107,"inputs":{"image[0]":"0x3fd0000000000000","state.alpha":"0x3fd0000000000000","state.beta":"0x3fd0000000000000","state.converged":"0","state.gamma":"0x3fd0000000000000","state.goal":"0x3fd0000000000000","state.initial":"0x3fd0000000000000","state.iteration":"0","state.projected_energy":"0x3fd0000000000000","state.residual":"0x3fd0000000000000","state.views":"0","work.g[0]":"0x3fd0000000000000","work.p[0]":"0x3fd0000000000000","work.planes[0]":"0x3fd0000000000000","work.planes[36864]":"0x3fd0000000000000","work.q[0]":"0x3fd0000000000000","work.q[65536]":"0x3fd0000000000000","work.r[0]":"0x3fd0000000000000","work.r[65536]":"0x3fd0000000000000","work.rays[0].base":"0","work.rays[0].vertical":"0","work.rays[0].weight":"0x4340000000000000"},"result":"1"}
+PASS f64 Rust early_done E72 53:35 {"actions":[],"cause":"false","condition":1,"exit_line":107,"inputs":{"image[0]":"0x3fd0000000000000","state.alpha":"0x3fd0000000000000","state.beta":"0x3fd0000000000000","state.converged":"0","state.gamma":"0x3fd0000000000000","state.goal":"0x3fd0000000000000","state.initial":"0x3fd0000000000000","state.iteration":"0","state.projected_energy":"0x3fd0000000000000","state.residual":"0x3fd0000000000000","state.views":"0","work.g[0]":"0x3fd0000000000000","work.p[0]":"0x3fd0000000000000","work.planes[0]":"0x3fd0000000000000","work.planes[36864]":"0x3fd0000000000000","work.q[0]":"0x3fd0000000000000","work.q[65536]":"0x3fd0000000000000","work.r[0]":"0x3fd0000000000000","work.r[65536]":"0x3fd0000000000000","work.rays[0].base":"0","work.rays[0].vertical":"0","work.rays[0].weight":"0x4340000000000000"},"result":"1"}
+PASS f64 idle_step weak contract accepted by both compilers
+PASS f64 Python idle_step E72 60:36 {"actions":[],"cause":"false","condition":3,"exit_line":108,"inputs":{"image[0]":"0x3fd0000000000000","state.alpha":"0x3fd0000000000000","state.beta":"0x3fd0000000000000","state.converged":"0","state.gamma":"0x3fd0000000000000","state.goal":"0x3fd0000000000000","state.initial":"0x3fd0000000000000","state.iteration":"0","state.projected_energy":"0x3fd0000000000000","state.residual":"0x3fd0000000000000","state.views":"256","work.g[0]":"0x3fd0000000000000","work.p[0]":"0x3fd0000000000000","work.planes[0]":"0x3fd0000000000000","work.planes[36864]":"0x3fd0000000000000","work.q[0]":"0x3fd0000000000000","work.q[65536]":"0x3fd0000000000000","work.r[0]":"0x3fd0000000000000","work.r[65536]":"0x3fd0000000000000","work.rays[0].base":"0","work.rays[0].vertical":"0","work.rays[0].weight":"0x4340000000000000"},"result":"2"}
+PASS f64 Rust idle_step E72 60:36 {"actions":[],"cause":"false","condition":3,"exit_line":108,"inputs":{"image[0]":"0x3fd0000000000000","state.alpha":"0x3fd0000000000000","state.beta":"0x3fd0000000000000","state.converged":"0","state.gamma":"0x3fd0000000000000","state.goal":"0x3fd0000000000000","state.initial":"0x3fd0000000000000","state.iteration":"0","state.projected_energy":"0x3fd0000000000000","state.residual":"0x3fd0000000000000","state.views":"256","work.g[0]":"0x3fd0000000000000","work.p[0]":"0x3fd0000000000000","work.planes[0]":"0x3fd0000000000000","work.planes[36864]":"0x3fd0000000000000","work.q[0]":"0x3fd0000000000000","work.q[65536]":"0x3fd0000000000000","work.r[0]":"0x3fd0000000000000","work.r[65536]":"0x3fd0000000000000","work.rays[0].base":"0","work.rays[0].vertical":"0","work.rays[0].weight":"0x4340000000000000"},"result":"2"}
+PASS f64 idle_start weak contract accepted by both compilers
+PASS f64 Python idle_start E72 55:36 {"actions":[],"cause":"false","condition":2,"exit_line":75,"inputs":{"goal":"0x8000000000000000","image[0]":"0x0000000000000000","state.alpha":"0x0000000000000000","state.beta":"0x0000000000000000","state.converged":"0","state.gamma":"0x0000000000000000","state.goal":"0x0000000000000000","state.initial":"0x0000000000000000","state.iteration":"0","state.projected_energy":"0x0000000000000000","state.residual":"0x0000000000000000","state.views":"0","views":"256","work.g[0]":"0x0000000000000000","work.p[0]":"0x0000000000000000","work.rays[0].base":"0","work.rays[0].vertical":"0","work.rays[0].weight":"0x0000000000000000"},"result":"2"}
+PASS f64 Rust idle_start E72 55:36 {"actions":[],"cause":"false","condition":2,"exit_line":75,"inputs":{"goal":"0x8000000000000000","image[0]":"0x0000000000000000","state.alpha":"0x0000000000000000","state.beta":"0x0000000000000000","state.converged":"0","state.gamma":"0x0000000000000000","state.goal":"0x0000000000000000","state.initial":"0x0000000000000000","state.iteration":"0","state.projected_energy":"0x0000000000000000","state.residual":"0x0000000000000000","state.views":"0","views":"256","work.g[0]":"0x0000000000000000","work.p[0]":"0x0000000000000000","work.rays[0].base":"0","work.rays[0].vertical":"0","work.rays[0].weight":"0x0000000000000000"},"result":"2"}
+PASS f64 wrong_phase weak contract accepted by both compilers
+PASS f64 Python wrong_phase E72 54:46 {"actions":[],"cause":"false","condition":1,"exit_line":75,"inputs":{"goal":"0x0000000000000000","image[0]":"0x0000000000000000","state.alpha":"0x0000000000000000","state.beta":"0x0000000000000000","state.converged":"0","state.gamma":"0x0000000000000000","state.goal":"0x0000000000000000","state.initial":"0x0000000000000000","state.iteration":"0","state.projected_energy":"0x0000000000000000","state.residual":"0x0000000000000000","state.views":"0","views":"0","work.g[0]":"0x0000000000000000","work.p[0]":"0x0000000000000000","work.rays[0].base":"0","work.rays[0].vertical":"0","work.rays[0].weight":"0x0000000000000000"},"result":"4"}
+PASS f64 Rust wrong_phase E72 54:46 {"actions":[],"cause":"false","condition":1,"exit_line":75,"inputs":{"goal":"0x0000000000000000","image[0]":"0x0000000000000000","state.alpha":"0x0000000000000000","state.beta":"0x0000000000000000","state.converged":"0","state.gamma":"0x0000000000000000","state.goal":"0x0000000000000000","state.initial":"0x0000000000000000","state.iteration":"0","state.projected_energy":"0x0000000000000000","state.residual":"0x0000000000000000","state.views":"0","views":"0","work.g[0]":"0x0000000000000000","work.p[0]":"0x0000000000000000","work.rays[0].base":"0","work.rays[0].vertical":"0","work.rays[0].weight":"0x0000000000000000"},"result":"4"}
+PASS f64 Python sign_r E88 71:9 {"cause":"false","condition":2,"family":{"binder":"j","index":0},"inputs":{"i@69:5":"0","i@79:5":"1900","minus_alpha":"0x3fd0000000000000","next[0]":"0x3fd0000000000000","next[65536]":"0x3fd0000000000000","q[0]":"0x4340000000000000","q[65536]":"0x4340000000000000","q[67436]":"0x4340000000000000","r[0]":"0x4340000000000000","r[65536]":"0x4340000000000000","r[67436]":"0x4340000000000000","views":"3"},"iteration":"0","modular":true,"phase":"invariant_step"}
+PASS f64 Rust sign_r E88 71:9 {"cause":"false","condition":2,"family":{"binder":"j","index":0},"inputs":{"i@69:5":"0","i@79:5":"1794","minus_alpha":"0x3fd0000000000000","next[0]":"0x3fd0000000000000","next[65536]":"0x3fd0000000000000","q[0]":"0x4340000000000000","q[65536]":"0x4340000000000000","q[67330]":"0x4340000000000000","r[0]":"0x4340000000000000","r[65536]":"0x4340000000000000","r[67330]":"0x4340000000000000","views":"3"},"iteration":"0","modular":true,"phase":"invariant_step"}
+PASS f64 Python upper_r E88 81:9 {"cause":"false","condition":2,"family":{"binder":"j","index":1},"inputs":{"i@69:5":"65536","i@79:5":"1","minus_alpha":"0x3fd0000000000000","next[1]":"0x3fd0000000000000","next[65537]":"0x3fd0000000000000","q[1]":"0x3fd0000000000000","q[65536]":"0x4008000000000000","q[65537]":"0x3fd0000000000000","r[1]":"0x3fd0000000000000","r[65536]":"0x4008000000000000","r[65537]":"0x3fd0000000000000","views":"192"},"iteration":"1","modular":true,"phase":"invariant_step"}
+PASS f64 Rust upper_r E88 81:9 {"cause":"false","condition":2,"family":{"binder":"j","index":1},"inputs":{"i@69:5":"65536","i@79:5":"1","minus_alpha":"0x3fd0000000000000","next[1]":"0x3fd0000000000000","next[65537]":"0x3fd0000000000000","q[1]":"0x3fd0000000000000","q[65536]":"0x4008000000000000","q[65537]":"0x3fd0000000000000","r[1]":"0x3fd0000000000000","r[65536]":"0x4008000000000000","r[65537]":"0x3fd0000000000000","views":"240"},"iteration":"1","modular":true,"phase":"invariant_step"}
+PASS f64 Python sign_x E88 65:9 {"cause":"false","condition":2,"family":{"binder":"j","index":1},"inputs":{"alpha":"0x3fd0000000000000","beta":"0x3fe0000000000000","g[1]":"0x3fd0000000000000","i@63:5":"1","image[1]":"0x3fd0000000000000","next[1]":"0x3fd0000000000000","next[36865]":"0x3fd0000000000000","p[1]":"0x3fd0000000000000"},"iteration":"1","modular":true,"phase":"invariant_step"}
+PASS f64 Rust sign_x E88 65:9 {"cause":"false","condition":2,"family":{"binder":"j","index":1},"inputs":{"alpha":"0x3fd0000000000000","beta":"0x3fe0000000000000","g[1]":"0x3fd0000000000000","i@63:5":"1","image[1]":"0x3fd0000000000000","next[1]":"0x3fd0000000000000","next[36865]":"0x3fd0000000000000","p[1]":"0x3fd0000000000000"},"iteration":"1","modular":true,"phase":"invariant_step"}
+PASS f64 Python scale_p E88 65:9 {"cause":"false","condition":2,"family":{"binder":"j","index":1},"inputs":{"alpha":"0x3fd0000000000000","beta":"0x3fe0000000000000","g[1]":"0x3fd0000000000000","i@63:5":"1","image[1]":"0x3fd0000000000000","next[1]":"0x3fd0000000000000","next[36865]":"0x3fd0000000000000","p[1]":"0x3fd0000000000000"},"iteration":"1","modular":true,"phase":"invariant_step"}
+PASS f64 Rust scale_p E88 65:9 {"cause":"false","condition":2,"family":{"binder":"j","index":1},"inputs":{"alpha":"0x3fd0000000000000","beta":"0x3fe0000000000000","g[1]":"0x3fd0000000000000","i@63:5":"1","image[1]":"0x3fd0000000000000","next[1]":"0x3fd0000000000000","next[36865]":"0x3fd0000000000000","p[1]":"0x3fd0000000000000"},"iteration":"1","modular":true,"phase":"invariant_step"}
+PASS f64 Python plane_p E88 65:9 {"cause":"false","condition":2,"family":{"binder":"j","index":1},"inputs":{"alpha":"0x3fd0000000000000","beta":"0x3fe0000000000000","g[1]":"0x3fd0000000000000","i@63:5":"1","image[1]":"0x3fd0000000000000","next[1]":"0x3fd0000000000000","next[36865]":"0x3fd0000000000000","p[1]":"0x3fd0000000000000"},"iteration":"1","modular":true,"phase":"invariant_step"}
+PASS f64 Rust plane_p E88 65:9 {"cause":"false","condition":2,"family":{"binder":"j","index":1},"inputs":{"alpha":"0x3fd0000000000000","beta":"0x3fe0000000000000","g[1]":"0x3fd0000000000000","i@63:5":"1","image[1]":"0x3fd0000000000000","next[1]":"0x3fd0000000000000","next[36865]":"0x3fd0000000000000","p[1]":"0x3fd0000000000000"},"iteration":"1","modular":true,"phase":"invariant_step"}
+PASS f64 Python copy_p E88 62:9 {"cause":"false","condition":2,"family":{"binder":"j","index":36863},"inputs":{"i@60:5":"36863","image[36863]":"0x7ca0028420040008","next[36863]":"0x002206c4a807203d","next[73727]":"0x002206c0a805203d","p[36863]":"0x002206c0a805203d"},"iteration":"36863","modular":true,"phase":"invariant_step"}
+PASS f64 Rust copy_p E88 62:9 {"cause":"false","condition":2,"family":{"binder":"j","index":4096},"inputs":{"i@60:5":"4096","image[4096]":"0xfff6f8c97f71df8a","next[40960]":"0x800ffffffffd2d16","next[4096]":"0x7ff0000000020000","p[4096]":"0x800ffffffffd2d16"},"iteration":"4096","modular":true,"phase":"invariant_step"}
+PASS f64 Python read_r E88 79:9 {"cause":"false","condition":2,"family":{"binder":"j","index":65535},"inputs":{"candidate[131071]":"0x7df96c22e7cfa7cd","candidate[65535]":"0xfffdfc58cc0ceedf","candidate[65536]":"0xc04a87b40ad31121","i@71:5":"65536","i@77:5":"65535","r[131071]":"0xfe95b24080462267","r[65535]":"0x0000000000000000","views":"256"},"iteration":"65535","modular":true,"phase":"invariant_step"}
+PASS f64 Rust read_r E88 79:9 {"cause":"false","condition":2,"family":{"binder":"j","index":57343},"inputs":{"candidate[122879]":"0x80000000a0000000","candidate[57343]":"0x7ff8000000000000","candidate[65536]":"0x8ce9d5da3ee559e3","i@71:5":"65536","i@77:5":"57343","r[122879]":"0x80000000a0000000","r[57343]":"0xfff77e1fffefbfff","views":"256"},"iteration":"57343","modular":true,"phase":"invariant_step"}
+PASS f64 Python write_r E88 79:9 {"cause":"false","condition":2,"family":{"binder":"j","index":41022},"inputs":{"candidate[106558]":"0x10c0008000210000","candidate[41022]":"0x1040000000200000","candidate[65536]":"0x10c0008000210000","i@71:5":"65536","i@77:5":"41022","r[106558]":"0xbfc0000000000000","r[41022]":"0x6fb5b3df91f051c3","views":"256"},"iteration":"41022","modular":true,"phase":"invariant_step"}
+PASS f64 Rust write_r E88 79:9 {"cause":"false","condition":2,"family":{"binder":"j","index":2},"inputs":{"candidate[2]":"0x7ff8000000000000","candidate[65536]":"0x8007ffffffffffff","candidate[65538]":"0x8007ffffffffffff","i@71:5":"65536","i@77:5":"2","r[2]":"0x0000000000000000","r[65538]":"0x7ff8000000000000","views":"256"},"iteration":"2","modular":true,"phase":"invariant_step"}
+PASS f64 Python short_r E72 56:9 {"actions":[],"cause":"false","condition":2,"exit_line":86,"family":{"binder":"k","index":30675},"inputs":{"candidate[30660]":"0x124c65ec03891b8e","candidate[30675]":"0x2e93ea3684f19135","candidate[65536]":"0x00a89575724f4401","candidate[96211]":"0x00920d03c11080a4","i@71:5":"30660","i@77:5":"0","r[30675]":"0x6e93ea3684f19135","r[96211]":"0x296982201e620c10","views":"60"},"modular":true,"result":"0"}
+PASS f64 Rust short_r E72 56:9 {"actions":[],"cause":"false","condition":2,"exit_line":86,"family":{"binder":"k","index":47615},"inputs":{"candidate[113151]":"0x0000000000000000","candidate[47523]":"0xffffffffffffffff","candidate[47615]":"0xa9f7dba095773f5d","candidate[65536]":"0x0000000000000000","i@71:5":"47523","i@77:5":"0","r[113151]":"0x0000000000000000","r[47615]":"0x0000000000000000","views":"93"},"modular":true,"result":"0"}
+PASS f64 Python extra_r E83 77:5 null
+PASS f64 Rust extra_r E83 77:5 null
+PASS f64 Python turn_g E88 93:9 {"cause":"false","condition":3,"family":{"binder":"k","index":1},"inputs":{"angle@69:5":"255","detector[130656]":"0x4008000000000000","detector[130657]":"0x3fd0000000000000","detector[130752]":"0x4008000000000000","detector[130753]":"0x3fd0000000000000","gradient[1]":"0x3fd0000000000000","j@90:5":"1","k@64:5":"36864","k@81:13":"96","row@70:9":"192","scratch[192]":"0x4008000000000000","scratch[1]":"0x3fd0000000000000","scratch[36865]":"0x3fd0000000000000","scratch[37056]":"0x4008000000000000","scratch[96]":"0x4008000000000000","views":"255"},"iteration":"1","modular":true,"phase":"invariant_step"}
+PASS f64 Rust turn_g E88 93:9 {"cause":"false","condition":3,"family":{"binder":"k","index":1},"inputs":{"angle@69:5":"255","detector[130656]":"0x4008000000000000","detector[130657]":"0x3fd0000000000000","detector[130752]":"0x4008000000000000","detector[130753]":"0x3fd0000000000000","gradient[1]":"0x3fd0000000000000","j@90:5":"1","k@64:5":"36864","k@81:13":"96","row@70:9":"192","scratch[1]":"0x3fd0000000000000","scratch[36865]":"0x3fd0000000000000","scratch[36960]":"0x4008000000000000","scratch[37056]":"0x4008000000000000","views":"255"},"iteration":"1","modular":true,"phase":"invariant_step"}
+PASS f64 host aarch64 paired controls, matching raw IR, object 1bdb001cc65af74f6b87baf91bbedb247187df4c8c6b0dad96dfa96a53ab14de
+sign_r [0] reference=3 mutation=5
+upper_r [65536] reference=3 mutation=99
+sign_x [0] reference=5 mutation=3
+scale_p [36864] reference=1.5 mutation=2
+plane_p [36864] reference=1.5 mutation=5
+copy_p [0] reference=1.5 mutation=5
+read_r [65536] reference=11 mutation=2
+write_r [65536] reference=11 mutation=-7
+short_r [65535] reference=2 mutation=-7
+turn_g [1] reference=9 mutation=7
+UTC 2026-12-30T20:55:32Z, exit 0

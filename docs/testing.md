@@ -284,6 +284,8 @@ python3 -B verification/ordered_a64.py --rust
 
 ## Системные модули и повторы
 
+Для [полного шага CGLS](solver.md#как-повторить) доступны `python3 -B -m verification.solver_controls`, `python3 -B -m verification.solver_machine` и `python3 -B -m verification.solver_queries --samples 20`. Эти три стенда работают без внешнего проекта. Опция `--export` последней команды сохраняет полный набор SMT-LIB в новом каталоге. У проверок независимого численного решения и браузера свои зависимости.
+
 Для [буферов известной ёмкости](buffers.md) выполните `python3 -B -m verification.buffers`. Вариант `--samples 20` сравнивает размеры экспортов и время проверки при шести ёмкостях. Внешняя копия Scan для этих команд не требуется.
 
 Для [срезов памяти](slices.md) выполните `python3 -B -m verification.slices`. Вариант `--samples 20` проверяет экспортированные запросы в отдельных процессах Z3.

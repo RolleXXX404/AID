@@ -1,0 +1,34 @@
+// One state transition per external call. The stopping threshold is a
+// ratio of squared gradient norms. The residual is the norm of r.
+record SolverState {
+    iteration: u32;
+    views: u32;
+    gamma: double;
+    initial: double;
+    residual: double;
+    goal: double;
+    projected_energy: double;
+    alpha: Real;
+    beta: Real;
+    converged: u32;
+}
+
+error SolverCode: u32 {
+    Ok=0;
+    Done=1;
+    State=2;
+    Geometry=3;
+    Alpha=4;
+    Beta=5;
+    NonFinite=6;
+}
+
+workspace SolverWork {
+    rays: loan buffer<Ray,RAY_COUNT>;
+    p: buffer<Real,IMAGE_WORDS>;
+    r: buffer<Real,DETECTOR_WORDS>;
+    g: buffer<Real,IMAGE_WORDS>;
+    q: buffer<Real,DETECTOR_WORDS>;
+    candidate: buffer<Real,DETECTOR_WORDS>;
+    planes: buffer<Real,PLANES>;
+}

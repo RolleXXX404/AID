@@ -1,0 +1,57 @@
+// Accumulate horizontal and vertical views separately. Taking two
+// independent half-rows together retains the original FP order per pixel.
+internal proc back_project(detector: loan buffer<Real,DETECTOR_WORDS>,
+                           gradient: edit buffer<Real,IMAGE_WORDS>,
+                           rays: loan buffer<Ray,RAY_COUNT>, views: u32,
+                           scratch: edit buffer<Real,PLANES>) -> u32
+    uses [fp, read(detector), read(gradient), write(gradient), read(rays), read(scratch), write(scratch)]
+    requires [views > 0 && views <= 256]
+    ensures [
+        result == 0,
+        !unwritten(gradient),
+        all k in 0..IMAGE_WORDS limit IMAGE_WORDS {
+            gradient[k] == scratch[k] + scratch[IMAGE_WORDS + (k % 192) * 192 + k / 192]
+            || (is_nan(gradient[k])
+                && is_nan(scratch[k] + scratch[IMAGE_WORDS + (k % 192) * 192 + k / 192]))
+        }
+    ] {
+    for k in 0..IMAGE_WORDS invariant [k <= IMAGE_WORDS] {
+        let v = IMAGE_WORDS + k;
+        scratch[k] = 0.0;
+        scratch[v] = 0.0;
+    }
+    for angle in 0..views limit 256 invariant [angle <= views] {
+        for row in 0..192 invariant [row <= 192] {
+            let ray = angle * 192 + row;
+            let position = rays[ray].base;
+            let base: u32 = when { position < 320 -> position; else -> 0; };
+            let origin = angle * 512 + base;
+            let start: u32 = when {
+                rays[ray].vertical == 0 -> row * 192;
+                else -> IMAGE_WORDS + row * 192;
+            };
+            let right = rays[ray].weight;
+            let left = 1.0 - right;
+            for k in 0..96 invariant [k <= 96] {
+                let index = start + k;
+                let other = index + 96;
+                let at = origin + k;
+                scratch[index] = scratch[index] + (left * detector[at] + right * detector[at+1]);
+                scratch[other] = scratch[other] + (left * detector[at+96] + right * detector[at+97]);
+            }
+        }
+    }
+    for j in 0..IMAGE_WORDS invariant [
+        j <= IMAGE_WORDS,
+        j > 0 => !unwritten(gradient),
+        all k in 0..j {
+            gradient[k] == scratch[k] + scratch[IMAGE_WORDS + (k % 192) * 192 + k / 192]
+            || (is_nan(gradient[k])
+                && is_nan(scratch[k] + scratch[IMAGE_WORDS + (k % 192) * 192 + k / 192]))
+        }
+    ] {
+        let at = IMAGE_WORDS + (j % 192) * 192 + j / 192;
+        gradient[j] = scratch[j] + scratch[at];
+    }
+    return 0;
+}

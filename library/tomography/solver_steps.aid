@@ -1,0 +1,166 @@
+// Accumulate squared norms in double precision, in address order.
+fn norm_image(x: loan buffer<Real,IMAGE_WORDS>) -> double
+    uses [fp, read(x)] {
+    let mut total: double = 0.0;
+    for i in 0..IMAGE_WORDS invariant [i <= IMAGE_WORDS] {
+        let v = double(x[i]);
+        total = total + v * v;
+    }
+    return total;
+}
+
+fn norm_strips(x: loan buffer<Real,DETECTOR_WORDS>, views: u32) -> double
+    uses [fp, read(x)] requires [views > 0 && views <= 256] {
+    let mut total: double = 0.0;
+    for angle in 0..views limit 256 invariant [angle <= views] {
+        for bin in 0..512 invariant [bin <= 512] {
+            let v = double(x[angle*512+bin]);
+            total = total + v * v;
+        }
+    }
+    return total;
+}
+
+// A detector holds up to 131072 words. Two counted prefixes cover the
+// active views. Each one fits in the 65536-step induction domain.
+internal proc trial_residual(r: loan buffer<Real,DETECTOR_WORDS>,
+                             q: loan buffer<Real,DETECTOR_WORDS>,
+                             next: edit buffer<Real,DETECTOR_WORDS>,
+                             views: u32, minus_alpha: Real) -> u32
+    uses [fp, read(r), read(q), read(next), write(next)]
+    requires [views > 0 && views <= 256]
+    ensures [
+        result <= 1,
+        result == 0 => all k in 0..65536 limit 65536 {
+            k < views*512 => is_finite(next[k]) && next[k] == r[k] + minus_alpha*q[k]
+        },
+        result == 0 => all k in 0..65536 limit 65536 {
+            k+65536 < views*512 => is_finite(next[k+65536])
+                && next[k+65536] == r[k+65536] + minus_alpha*q[k+65536]
+        }
+    ] {
+    let first: u32 = when { views <= 128 -> views; else -> 128; };
+    let second: u32 = when { views > 128 -> views - 128; else -> 0; };
+    let low = first * 512;
+    let high = second * 512;
+    for i in 0..low limit 65536 invariant [
+        i <= low,
+        all j in 0..i {
+            is_finite(next[j]) && next[j] == r[j] + minus_alpha*q[j]
+        }
+    ] {
+        let value = r[i] + minus_alpha*q[i];
+        guard is_finite(value) else return 1;
+        next[i] = value;
+    }
+    for i in 0..high limit 65536 invariant [
+        i <= high,
+        all j in 0..i {
+            is_finite(next[j+65536]) && next[j+65536] == r[j+65536] + minus_alpha*q[j+65536]
+        }
+    ] {
+        let at = i + 65536;
+        let value = r[at] + minus_alpha*q[at];
+        guard is_finite(value) else return 1;
+        next[at] = value;
+    }
+    return 0;
+}
+
+// Both candidates live in scratch until all conversions and values pass.
+internal proc trial_image(image: loan buffer<Real,IMAGE_WORDS>,
+                          p: loan buffer<Real,IMAGE_WORDS>,
+                          g: loan buffer<Real,IMAGE_WORDS>,
+                          next: edit buffer<Real,PLANES>,
+                          alpha: Real, beta: Real) -> u32
+    uses [fp, read(image), read(p), read(g), read(next), write(next)]
+    ensures [
+        result <= 1,
+        result == 0 => all k in 0..IMAGE_WORDS limit IMAGE_WORDS {
+            is_finite(next[k]) && is_finite(next[k+IMAGE_WORDS])
+            && next[k] == image[k] + alpha*p[k]
+            && next[k+IMAGE_WORDS] == g[k] + beta*p[k]
+        }
+    ] {
+    for i in 0..IMAGE_WORDS invariant [
+        i <= IMAGE_WORDS,
+        all j in 0..i {
+            is_finite(next[j]) && is_finite(next[j+IMAGE_WORDS])
+            && next[j] == image[j] + alpha*p[j]
+            && next[j+IMAGE_WORDS] == g[j] + beta*p[j]
+        }
+    ] {
+        let x = image[i] + alpha*p[i];
+        let value = g[i] + beta*p[i];
+        guard is_finite(x) else return 1;
+        guard is_finite(value) else return 1;
+        let other = i + IMAGE_WORDS;
+        next[i] = x;
+        next[other] = value;
+    }
+    return 0;
+}
+
+internal proc commit_image(image: edit buffer<Real,IMAGE_WORDS>,
+                           p: edit buffer<Real,IMAGE_WORDS>,
+                           next: loan buffer<Real,PLANES>) -> u32
+    uses [fp, read(image), write(image), read(p), write(p), read(next)]
+    ensures [
+        result == 0,
+        all k in 0..IMAGE_WORDS limit IMAGE_WORDS {
+            (image[k] == next[k] || (is_nan(image[k]) && is_nan(next[k])))
+            && (p[k] == next[k+IMAGE_WORDS] || (is_nan(p[k]) && is_nan(next[k+IMAGE_WORDS])))
+        }
+    ] {
+    for i in 0..IMAGE_WORDS invariant [
+        i <= IMAGE_WORDS,
+        all j in 0..i {
+            (image[j] == next[j] || (is_nan(image[j]) && is_nan(next[j])))
+            && (p[j] == next[j+IMAGE_WORDS] || (is_nan(p[j]) && is_nan(next[j+IMAGE_WORDS])))
+        }
+    ] {
+        image[i] = next[i];
+        p[i] = next[i+IMAGE_WORDS];
+    }
+    return 0;
+}
+
+internal proc commit_residual(r: edit buffer<Real,DETECTOR_WORDS>,
+                              candidate: loan buffer<Real,DETECTOR_WORDS>,
+                              views: u32) -> u32
+    uses [fp, read(r), write(r), read(candidate)]
+    requires [views > 0 && views <= 256]
+    ensures [
+        result == 0,
+        all k in 0..65536 limit 65536 {
+            (k < views*512 => r[k] == candidate[k] || (is_nan(r[k]) && is_nan(candidate[k])))
+            && (k >= views*512 => r[k] == old(r[k]) || (is_nan(r[k]) && is_nan(old(r[k]))))
+        },
+        all k in 0..65536 limit 65536 {
+            (k+65536 < views*512 => r[k+65536] == candidate[k+65536]
+                || (is_nan(r[k+65536]) && is_nan(candidate[k+65536])))
+            && (k+65536 >= views*512 => r[k+65536] == old(r[k+65536])
+                || (is_nan(r[k+65536]) && is_nan(old(r[k+65536]))))
+        }
+    ] {
+    let first: u32 = when { views <= 128 -> views; else -> 128; };
+    let second: u32 = when { views > 128 -> views - 128; else -> 0; };
+    let low = first * 512;
+    let high = second * 512;
+    for i in 0..low limit 65536 invariant [
+        i <= low,
+        all j in 0..i {r[j] == candidate[j] || (is_nan(r[j]) && is_nan(candidate[j]))}
+    ] {
+        r[i] = candidate[i];
+    }
+    for i in 0..high limit 65536 invariant [
+        i <= high,
+        all j in 0..i {
+            r[j+65536] == candidate[j+65536] || (is_nan(r[j+65536]) && is_nan(candidate[j+65536]))
+        }
+    ] {
+        let at = i + 65536;
+        r[at] = candidate[at];
+    }
+    return 0;
+}

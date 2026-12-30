@@ -1,0 +1,189 @@
+// Load work.r with measured strips and work.rays with the geometry before
+// initialization. The application supplies the storage for every array.
+proc start_solver(state: edit SolverState, image: edit buffer<Real,IMAGE_WORDS>,
+                  work: edit SolverWork, views: u32, goal: double) -> SolverCode
+    uses [fp, read(state), write(state), read(image), write(image), read(work), write(work)]
+    ensures [
+        result == SolverCode.Ok || result == SolverCode.State
+            || result == SolverCode.Geometry || result == SolverCode.NonFinite,
+        result == SolverCode.State => !(views > 0 && views <= 256 && goal >= 0.0 && goal < 1.0),
+        result != SolverCode.State => views > 0 && views <= 256 && goal >= 0.0 && goal < 1.0,
+        result != SolverCode.State && result != SolverCode.Geometry =>
+            all k in 0..(views * 192) limit RAY_COUNT {
+                work.rays[k].base < 320 && work.rays[k].vertical <= 1
+                && work.rays[k].weight >= 0.0 && work.rays[k].weight < 1.0
+            },
+        result != SolverCode.Ok => unwritten(state) && unwritten(image) && unwritten(work.p),
+        unwritten(work.r) && unwritten(work.q) && unwritten(work.candidate),
+        result == SolverCode.State || result == SolverCode.Geometry => unwritten(work),
+        result == SolverCode.Ok => state.iteration == 0 && state.views == views
+            && state.gamma == state.initial && is_finite(state.gamma) && state.gamma >= 0.0
+            && state.projected_energy == 0.0 && state.alpha == 0.0 && state.beta == 0.0
+            && is_finite(state.residual) && state.goal == goal && state.converged <= 1,
+        result == SolverCode.Ok && state.gamma == 0.0 => state.converged == 1,
+        result == SolverCode.Ok && state.gamma > 0.0 => state.converged == 0,
+        result == SolverCode.Ok => all k in 0..IMAGE_WORDS limit IMAGE_WORDS {
+            image[k] == 0.0 && (work.p[k] == work.g[k] || (is_nan(work.p[k]) && is_nan(work.g[k])))
+        }
+    ] {
+    guard views > 0 else return SolverCode.State;
+    guard views <= 256 else return SolverCode.State;
+    guard goal >= 0.0 else return SolverCode.State;
+    guard goal < 1.0 else return SolverCode.State;
+    let rows = views * 192;
+    let accepted = plan_prefix(&work.rays, rows);
+    guard accepted == rows else return SolverCode.Geometry;
+
+    let squared = norm_strips(&work.r, views);
+    guard is_finite(squared) else return SolverCode.NonFinite;
+    guard squared >= 0.0 else return SolverCode.NonFinite;
+    let residual = sqrt(squared);
+    guard is_finite(residual) else return SolverCode.NonFinite;
+    let projected = back_project(&work.r, &mut work.g, &work.rays, views, &mut work.planes);
+    let initial = norm_image(&work.g);
+    guard is_finite(initial) else return SolverCode.NonFinite;
+    guard initial >= 0.0 else return SolverCode.NonFinite;
+    let done: u32 = when {initial == 0.0 -> 1; else -> 0;};
+
+    for i in 0..IMAGE_WORDS invariant [
+        i <= IMAGE_WORDS,
+        all j in 0..i {
+            image[j] == 0.0 && (work.p[j] == work.g[j] || (is_nan(work.p[j]) && is_nan(work.g[j])))
+        }
+    ] {
+        image[i] = 0.0;
+        work.p[i] = work.g[i];
+    }
+    state.iteration = 0;
+    state.views = views;
+    state.gamma = initial;
+    state.initial = initial;
+    state.residual = residual;
+    state.goal = goal;
+    state.projected_energy = 0.0;
+    state.alpha = 0.0;
+    state.beta = 0.0;
+    state.converged = done;
+    return SolverCode.Ok;
+}
+
+// A failed step may dirty scratch, never the estimate or the live recurrence.
+proc advance(state: edit SolverState, image: edit buffer<Real,IMAGE_WORDS>,
+             work: edit SolverWork) -> SolverCode
+    uses [fp, read(state), write(state), read(image), write(image), read(work), write(work)]
+    ensures [
+        result == SolverCode.Done => old(state.converged) == 1,
+        result != SolverCode.Done && result != SolverCode.State =>
+            old(state.converged) == 0 && old(state.iteration) < 4294967295
+            && old(state.views) > 0 && old(state.views) <= 256
+            && is_finite(old(state.gamma)) && old(state.gamma) > 0.0
+            && is_finite(old(state.initial)) && old(state.initial) > 0.0
+            && old(state.goal) >= 0.0 && old(state.goal) < 1.0,
+        result == SolverCode.State =>
+            !(old(state.converged) == 0 && old(state.iteration) < 4294967295
+            && old(state.views) > 0 && old(state.views) <= 256
+            && is_finite(old(state.gamma)) && old(state.gamma) > 0.0
+            && is_finite(old(state.initial)) && old(state.initial) > 0.0
+            && old(state.goal) >= 0.0 && old(state.goal) < 1.0),
+        result != SolverCode.Done && result != SolverCode.State && result != SolverCode.Geometry =>
+            all k in 0..(old(state.views) * 192) limit RAY_COUNT {
+                work.rays[k].base < 320 && work.rays[k].vertical <= 1
+                && work.rays[k].weight >= 0.0 && work.rays[k].weight < 1.0
+            },
+        result != SolverCode.Ok => unwritten(state) && unwritten(image)
+            && unwritten(work.p) && unwritten(work.r),
+        result == SolverCode.Done || result == SolverCode.State
+            || result == SolverCode.Geometry => unwritten(work),
+        old(state.converged) == 1 => result == SolverCode.Done,
+        result == SolverCode.Ok => state.iteration == old(state.iteration) + 1
+            && state.views == old(state.views) && state.views > 0 && state.views <= 256
+            && state.initial == old(state.initial) && state.goal == old(state.goal)
+            && is_finite(state.gamma) && state.gamma >= 0.0
+            && is_finite(state.residual) && state.converged <= 1,
+        result == SolverCode.Ok && state.gamma <= state.initial * state.goal => state.converged == 1,
+        result == SolverCode.Ok && state.gamma > state.initial * state.goal => state.converged == 0,
+        result == SolverCode.Ok => is_finite(state.projected_energy) && state.projected_energy > 0.0
+            && old(state.gamma) > 0.0 && is_finite(old(state.gamma))
+            && is_finite(state.alpha) && is_finite(state.beta)
+            && state.alpha == Real(old(state.gamma) / state.projected_energy)
+            && state.beta == Real(state.gamma / old(state.gamma)),
+        result == SolverCode.Ok => all k in 0..IMAGE_WORDS limit IMAGE_WORDS {
+            is_finite(image[k]) && is_finite(work.p[k])
+            && image[k] == work.planes[k] && work.p[k] == work.planes[k+IMAGE_WORDS]
+            && image[k] == old(image[k]) + state.alpha * old(work.p[k])
+            && work.p[k] == work.g[k] + state.beta * old(work.p[k])
+        },
+        result == SolverCode.Ok => all k in 0..65536 limit 65536 {
+            (k < state.views*512 => is_finite(work.r[k])
+                && work.r[k] == old(work.r[k]) + (-state.alpha) * work.q[k])
+            && (k >= state.views*512 => work.r[k] == old(work.r[k])
+                || (is_nan(work.r[k]) && is_nan(old(work.r[k]))))
+        },
+        result == SolverCode.Ok => all k in 0..65536 limit 65536 {
+            (k+65536 < state.views*512 => is_finite(work.r[k+65536])
+                && work.r[k+65536] == old(work.r[k+65536]) + (-state.alpha) * work.q[k+65536])
+            && (k+65536 >= state.views*512 => work.r[k+65536] == old(work.r[k+65536])
+                || (is_nan(work.r[k+65536]) && is_nan(old(work.r[k+65536]))))
+        }
+    ] {
+    guard state.converged != 1 else return SolverCode.Done;
+    guard state.converged == 0 else return SolverCode.State;
+    let iteration = state.iteration;
+    guard iteration < 4294967295 else return SolverCode.State;
+    let views = state.views;
+    guard views > 0 else return SolverCode.State;
+    guard views <= 256 else return SolverCode.State;
+    let gamma = state.gamma;
+    guard is_finite(gamma) else return SolverCode.State;
+    guard gamma > 0.0 else return SolverCode.State;
+    let initial = state.initial;
+    guard is_finite(initial) else return SolverCode.State;
+    guard initial > 0.0 else return SolverCode.State;
+    let goal = state.goal;
+    guard goal >= 0.0 else return SolverCode.State;
+    guard goal < 1.0 else return SolverCode.State;
+    let rows = views * 192;
+    let accepted = plan_prefix(&work.rays, rows);
+    guard accepted == rows else return SolverCode.Geometry;
+
+    let oriented = turn_image(&work.p, &mut work.planes);
+    let projected = project_pass(&mut work.q, &work.rays, views, &work.planes);
+    let denominator = norm_strips(&work.q, views);
+    guard is_finite(denominator) else return SolverCode.Alpha;
+    guard denominator > 0.0 else return SolverCode.Alpha;
+    let a = gamma / denominator;
+    guard is_finite(a) else return SolverCode.Alpha;
+    let alpha = Real(a);
+    guard is_finite(alpha) else return SolverCode.Alpha;
+
+    let trial = trial_residual(&work.r, &work.q, &mut work.candidate, views, -alpha);
+    guard trial == 0 else return SolverCode.NonFinite;
+    let squared = norm_strips(&work.candidate, views);
+    guard is_finite(squared) else return SolverCode.NonFinite;
+    guard squared >= 0.0 else return SolverCode.NonFinite;
+    let residual = sqrt(squared);
+    guard is_finite(residual) else return SolverCode.NonFinite;
+    let transposed = back_project(&work.candidate, &mut work.g, &work.rays, views, &mut work.planes);
+    let next = norm_image(&work.g);
+    guard is_finite(next) else return SolverCode.Beta;
+    guard next >= 0.0 else return SolverCode.Beta;
+    let b = next / gamma;
+    guard is_finite(b) else return SolverCode.Beta;
+    let beta = Real(b);
+    guard is_finite(beta) else return SolverCode.Beta;
+    let ready = trial_image(&image, &work.p, &work.g, &mut work.planes, alpha, beta);
+    guard ready == 0 else return SolverCode.NonFinite;
+    let done: u32 = when {next <= initial * goal -> 1; else -> 0;};
+
+    // No failure or exceptional control flow from this point.
+    let copied = commit_image(&mut image, &mut work.p, &work.planes);
+    let stored = commit_residual(&mut work.r, &work.candidate, views);
+    state.iteration = iteration + 1;
+    state.gamma = next;
+    state.residual = residual;
+    state.projected_energy = denominator;
+    state.alpha = alpha;
+    state.beta = beta;
+    state.converged = done;
+    return SolverCode.Ok;
+}

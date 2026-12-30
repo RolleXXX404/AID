@@ -1,0 +1,125 @@
+Unsuccessful stressed run, exit 1. No proof inferred from an incomplete batch.
+UTC 2026-12-30T20:53:04Z, local changes to d0fb9c7181fe0a040dd3af7faabb9f2ecc6ca526, Linux AArch64
+$ taskset -c 6 python3 -B -m verification.solver_machine
+source 32 ded67836bd32022413f5da9390bde5430eda10e3504e3f00daebb3986aca7cae
+PASS budget forward depth 2 calls 49155 steps 9691392
+PASS budget start_solver depth 1 calls 4 steps 5095936
+PASS budget advance depth 2 calls 49163 steps 15168512
+checking 32 aarch64 None
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS pair 32 aarch64 None 0 7432 edbf35fd4e7ea1c048427a250c4c15c4a428d71a65ed73fff4d1fe467896ef6f
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS pair 32 aarch64 None 1 3680 4cfd1beee92153fea14b2ba6ffab73f858daa3dbad1ecbb7473007c05360ab6a
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS pair 32 aarch64 None 2 3640 053c30201c53a420e337be096a88ffff34ca17a022067fed7e72a9a9b543a326
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS pair 32 aarch64 None 3 3896 1a03bb61246a22089158d3c48d0ef7302a0ac3a331804bbb4efb769392caa0aa
+checking 32 aarch64 neon
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS pair 32 aarch64 neon 2 4232 a2d48a46a94c3e2ee4e77ed631f45c74f70b6d7b405e8b0f4d748f315b11c9bf
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS pair 32 aarch64 neon 3 4632 5b64c06b2e1de9245ee7fc672d4d2995672ea35fe4473fe5bfa24d80b5f600ca
+checking 32 riscv64 None
+PASS QEMU user riscv64 3 CPU profiles
+PASS pair 32 riscv64 None 0 10248 782cbfed3f03b2ee3ee9c6966bd1300921dddc9ad85c9e3a1fc40388fb1a0ae0
+PASS QEMU user riscv64 3 CPU profiles
+PASS pair 32 riscv64 None 1 5200 116935e6e1bb700f937a3d2822c80a43687394c5094bc5d428a2c36fff51c3aa
+PASS QEMU user riscv64 3 CPU profiles
+PASS pair 32 riscv64 None 2 5224 7839b505f42bf4247a229cb9b58c798321ca77a5a7a35d6a86e8293fcd79ab2a
+PASS QEMU user riscv64 3 CPU profiles
+PASS pair 32 riscv64 None 3 5224 7839b505f42bf4247a229cb9b58c798321ca77a5a7a35d6a86e8293fcd79ab2a
+checking 32 riscv64 rvv
+PASS QEMU user riscv64 3 CPU profiles
+PASS pair 32 riscv64 rvv 2 5288 4abf9e9b7d631130f0b058cca1e38801e43f4385c1a7543febdf29aff85829ca
+PASS QEMU user riscv64 3 CPU profiles
+PASS pair 32 riscv64 rvv 3 5288 4abf9e9b7d631130f0b058cca1e38801e43f4385c1a7543febdf29aff85829ca
+checking 32 x86_64 None
+PASS QEMU user x86_64 1 CPU profiles
+PASS pair 32 x86_64 None 0 8240 b055ae5e0206917c842e737d1432bd9961954fb8b9dd98674e04b2eca1f30ee4
+PASS QEMU user x86_64 1 CPU profiles
+PASS pair 32 x86_64 None 1 4952 0617009eea1c8c5c3220518c18af3d4a27f159d933d614bc3418a8ee43ba48df
+PASS QEMU user x86_64 1 CPU profiles
+PASS pair 32 x86_64 None 2 4984 6a455f2450896ca8e7e7b4073e177b52427acb89fb17ad653579b3f06cfe5cb1
+PASS QEMU user x86_64 1 CPU profiles
+PASS pair 32 x86_64 None 3 5320 1d904378072c0682c95792dbf864d0eaa6a340fb5dc7d22de68c690d29931106
+checking 32 x86_64 sse2
+PASS QEMU user x86_64 1 CPU profiles
+PASS pair 32 x86_64 sse2 2 5416 4472ff91e78cc0ab928cfd40be13b6b43fec98f788939812685cc01f349e6e66
+PASS QEMU user x86_64 1 CPU profiles
+PASS pair 32 x86_64 sse2 3 5880 2cbed4b525a761fe2342e01db6a4e7f5de7de113e40d1f1258d5876afe1a94a1
+checking 32 x86_64 avx2
+PASS QEMU user x86_64 1 CPU profiles
+PASS pair 32 x86_64 avx2 2 6936 72b22279a00f8ae96069a89e50323572094975963f51ae7a5dd46c7dc9036e0d
+PASS QEMU user x86_64 1 CPU profiles
+PASS pair 32 x86_64 avx2 3 7384 feda53b0f2c61d99a382b11ead6ab7684cfd0e738af669336efdfcdbb3b2ca30
+checking 32 wasm32 None
+PASS Node Wasm32 C11 guest, zero imports
+PASS pair 32 wasm32 None 0 8749 e8022854b8229846dc97270474ab06ac0cbf22ac10273e6aa56e24d682e7752e
+PASS Node Wasm32 C11 guest, zero imports
+PASS pair 32 wasm32 None 1 4597 eb486291fcd492a1070df3a26e6d8be1eb93aa86aed840e895724e23633965a4
+PASS Node Wasm32 C11 guest, zero imports
+PASS pair 32 wasm32 None 2 4026 7cf26425fe0cc26ab3f98ffa44c75b838d8a786783d2cf89d062fc4ad743d3c7
+PASS Node Wasm32 C11 guest, zero imports
+PASS pair 32 wasm32 None 3 4341 f7937d2b47d951eb2234b372266265faf9fcfefdcbdf020185b890be37602c69
+checking 32 wasm32 simd128
+PASS Node Wasm32 C11 guest, zero imports
+PASS pair 32 wasm32 simd128 2 4555 cff85e2fc252d8b0bfa37fb2669c0dfa66381b561d4af614c3f60b0bea1032f8
+PASS Node Wasm32 C11 guest, zero imports
+PASS pair 32 wasm32 simd128 3 5001 5078811e4cee02cf86aa0452941832bbd108ab037502e07faad535b4c59a47cb
+source 64 9a7b862c91360ad6534f2212c657a58f9a3e9cfd0fb731ceda21c82ff514f1e9
+PASS budget forward depth 2 calls 49155 steps 9691392
+PASS budget start_solver depth 1 calls 4 steps 5095936
+PASS budget advance depth 2 calls 49163 steps 15168512
+checking 64 aarch64 None
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS pair 64 aarch64 None 0 7384 61a8bbe61b062357f3ec58644b9445d5124af9ef6ca7eced9e675d9bbf9760c5
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS pair 64 aarch64 None 1 3584 06a5ff672fcd921aa2f592856974ecf7837787d2e2c0f74a4d68c52525025003
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS pair 64 aarch64 None 2 3536 41da9820beb1289c7ca952201ec1cb187b882b3816697b95421527eb61241cb9
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS pair 64 aarch64 None 3 3784 2dc0fda8478014a8ba00d8d19bb7abc6f6e36424f420d90f572b8b358134ea4b
+checking 64 aarch64 neon
+-:124:16: E74: solver returned unknown in deposit, postconditions 1..6, query 6, (check-sat-using (or-else (then simplify bit-blast sat fail-if-undecided) (then (or-else split-clause skip) simplify solve-eqs propagate-values propagate-bv-bounds simplify fpa2bv simplify solve-eqs ackermannize_bv simplify bit-blast sat))), budget 5000 ms
+          result == 0,
+                 ^^
+-:138:9: note: last member of this proof group
+          all j in 0..191 limit 191 {
+          ^^^
+help: Obtain a conclusive Z3 result for every clause. Check solver availability and the exported query.
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "<checkout>/verification/solver_machine.py", line 167, in <module>
+    main()
+    ~~~~^^
+  File "<checkout>/verification/solver_machine.py", line 163, in main
+    run(Path(work), w, [args.target] if args.target else TARGETS)
+    ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<checkout>/verification/solver_machine.py", line 94, in run
+    raw = checked(text, module, profile)
+  File "<checkout>/verification/tomography_machine.py", line 50, in checked
+    rust = subprocess.check_output(
+        [RUST, 'raw', '-', '--target', module.target, '--loops=keep', '--group-claims=8', *flags],
+        input=text.encode(),
+        timeout=150,
+    )
+  File "/usr/lib/python3.13/subprocess.py", line 472, in check_output
+    return run(*popenargs, stdout=PIPE, timeout=timeout, check=True,
+           ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+               **kwargs).stdout
+               ^^^^^^^^^
+  File "/usr/lib/python3.13/subprocess.py", line 577, in run
+    raise CalledProcessError(retcode, process.args,
+                             output=stdout, stderr=stderr)
+subprocess.CalledProcessError: Command '[PosixPath('<checkout>/target/release/aidc-rs'), 'raw', '-', '--target', 'aarch64', '--loops=keep', '--group-claims=8', '--simd=neon']' returned non-zero exit status 1.

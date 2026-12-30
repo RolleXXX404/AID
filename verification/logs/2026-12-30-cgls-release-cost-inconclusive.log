@@ -1,0 +1,136 @@
+Unsuccessful stressed run, exit 1. No proof inferred from an incomplete batch.
+UTC 2026-12-30T20:49:43Z, local changes to d0fb9c7181fe0a040dd3af7faabb9f2ecc6ca526, Linux AArch64
+$ taskset -c 7 python3 -B -m verification.solver_queries --samples 20
+    Finished `release` profile [optimized] target(s) in 0.30s
+f32 ded67836bd32022413f5da9390bde5430eda10e3504e3f00daebb3986aca7cae
+f32 Python plan_prefix 8 claims 6 queries 15303 bytes 890ebb60867d16b1ded0c11cf3aaa530ac8df6d8c47c25c29169dff39abcc48c
+f32 Rust plan_prefix 8 claims 6 queries 15374 bytes af7f67a3af3083d199b77e79d69c4ee7b97b33c3fc8f5a6d734918786c2972df
+f32 Python turn_image 11 claims 9 queries 22756 bytes cc24977b090a98b8c412e40edcccf5d2d851b9af50ead85d5bccdde933edd7e7
+f32 Rust turn_image 11 claims 9 queries 22853 bytes 2090e1a40a72f013e0a259567c51a5518b71135b4832e35b92b94f92b0b98b23
+f32 Python deposit 10 claims 6 queries 42045 bytes ee6ee6569fdca15181d12608cfe5ed10cf8194f5718a390e18edded96894b659
+f32 Rust deposit 10 claims 6 queries 42633 bytes 438b18ab5131940cca6625b4f5893fb0efde387e1135b0443450360566f4c4d0
+f32 Python project_pass 15 claims 15 queries 42271 bytes 587d1ecc0497f173693076578fd69e0eea7265cc5f8b87570219192eba68992d
+f32 Rust project_pass 15 claims 15 queries 42127 bytes c792f47dcc4819f6dfb51c78e0d63d37362bb63f0a2bbe3ccac5d0e9157b182d
+f32 Python forward 11 claims 4 queries 22200 bytes c777ac7fb1ceb598971561fa493430cf333652dcc7bee2d88401620cefde1ccd
+f32 Rust forward 11 claims 4 queries 23508 bytes c6d40e2efa029b38ed1174c09250b7ffc1390ff704e0fabf5300fb76a70bb8a3
+f32 Python back_project 17 claims 16 queries 57526 bytes 7f18677860690aed81127345c0e5a8e9407d372f9e4a89c129776b403898ee95
+f32 Rust back_project 17 claims 16 queries 56078 bytes 54dd55630fb2e73de995a67b72035461ed3b6e91cc66f102df5b9c76c1b281c8
+f32 Python norm_image 2 claims 2 queries 2635 bytes 3305df88621470bda6d29704a341f3b88c279115f8f1f9a6560e8004e7635e58
+f32 Rust norm_image 2 claims 2 queries 2335 bytes dd6f044fd3ba420e76c0aa59c637e3eb6a0f347e616441badc6b302b6c8a0ea1
+f32 Python norm_strips 4 claims 5 queries 4432 bytes 7b96d4e3a554a10cfd9d83d823247bacc0cd4fa512c9c54c12bf4ceda770a4f5
+f32 Rust norm_strips 4 claims 5 queries 4033 bytes 00812354cfd854b944803b913c806d24b413b6a30c466d6e0e661a01e44bc581
+f32 Python trial_residual 11 claims 10 queries 32744 bytes 7a2dfb4e25f70eb62aeef8291d428ac8b6c5564ae00ee6bced4981a64005f574
+f32 Rust trial_residual 11 claims 10 queries 32012 bytes 388f7661162ea63cd8b69adf434ed16af835c0eaad1f168c1198d4287ae4b412
+f32 Python trial_image 6 claims 5 queries 21023 bytes a03630b931176ebc0da975c6f6241069219a97aad54164c7ad25876d7b538b5f
+f32 Rust trial_image 6 claims 5 queries 20940 bytes 4da5fdebfd4eee73249be4ebb4847237c2631f31b6ac0cf224b58d49b84c4f8a
+f32 Python commit_image 6 claims 5 queries 14267 bytes fc1ef093149335d36d309760628cfa76a2708a0800cbf436b2c9d51fa0eee205
+f32 Rust commit_image 6 claims 5 queries 14256 bytes 33bd643022a8ac7745881bb21caf5ba53b4c1c783c3821ff364de1acc1cca13a
+f32 Python commit_residual 11 claims 10 queries 27525 bytes 9c920e85f5bbcef33d7abd788535ede34c6c89ee8524a91a10aa35f013f443f1
+f32 Rust commit_residual 11 claims 10 queries 27076 bytes 20f8cf84bc21cff169a83abfa19f7014558f116a9ef0f135ca2ecffc04d06674
+f32 Python start_solver 18 claims 9 queries 45829 bytes 1f049785a8c9bb42cc2a84edc9f799fd67baea55473c3fb22d8861d32f745398
+f32 Rust start_solver 18 claims 9 queries 46353 bytes 891695ffe36242dc8a879484d3827dc7a96a75a6d5ae87c613171d6a8dc86c21
+f32 Python advance 21 claims 9 queries 90468 bytes 89f417fb63f6273d2d67e67474bbbd6b6a3df1e392eb0281a952693fbb3de985
+f32 Rust advance 21 claims 9 queries 89456 bytes 35e979d5d6165c9b0227a15b47c5e32abf547ffa92e0dbe59b64877f3ec76fff
+f32 Python 1 13759.018 ms
+f32 Rust 1 14362.504 ms
+f32 Rust 2 13520.351 ms
+f32 Python 2 11702.842 ms
+f32 Python 3 12202.241 ms
+f32 Rust 3 12084.044 ms
+f32 Rust 4 12327.979 ms
+f32 Python 4 11771.684 ms
+f32 Python 5 12589.793 ms
+f32 Rust 5 12986.869 ms
+f32 Rust 6 12608.612 ms
+f32 Python 6 13168.838 ms
+f32 Python 7 12838.371 ms
+f32 Rust 7 12855.631 ms
+f32 Rust 8 15433.531 ms
+f32 Python 8 14104.338 ms
+f32 Python 9 14461.199 ms
+f32 Rust 9 12773.937 ms
+f32 Rust 10 13200.310 ms
+f32 Python 10 13218.470 ms
+f32 Python 11 12945.948 ms
+f32 Rust 11 12729.098 ms
+f32 Rust 12 12580.147 ms
+f32 Python 12 12358.790 ms
+f32 Python 13 10804.174 ms
+f32 Rust 13 10627.447 ms
+f32 Rust 14 11390.199 ms
+f32 Python 14 11002.665 ms
+f32 Python 15 12261.055 ms
+f32 Rust 15 12024.467 ms
+f32 Rust 16 13549.866 ms
+f32 Python 16 11929.938 ms
+f32 Python 17 12339.594 ms
+f32 Rust 17 13686.997 ms
+f32 Rust 18 12740.137 ms
+f32 Python 18 15347.042 ms
+f32 Python 19 14565.047 ms
+f32 Rust 19 14484.154 ms
+f32 Rust 20 15537.308 ms
+f32 Python 20 12458.921 ms
+PASS f32 Python 151 claims 111 queries 441024 bytes median 12524.357 ms p95 14565.047 ms
+PASS f32 Rust 151 claims 111 queries 439034 bytes median 12814.784 ms p95 15433.531 ms
+f64 9a7b862c91360ad6534f2212c657a58f9a3e9cfd0fb731ceda21c82ff514f1e9
+f64 Python plan_prefix 8 claims 6 queries 16653 bytes 37521bc586d1c6d822a5102923e4f637ef27e1ede1444b77ad55dca42437437f
+f64 Rust plan_prefix 8 claims 6 queries 16724 bytes 89232c18c00413f15d8886d8e10f29e3988e242a9b50e3d6216cbc9ca46cb94a
+f64 Python turn_image 11 claims 9 queries 23332 bytes 949f0f51080e5a69fe21a2cdaabf3a9d49ed0a8825dd17f5c14b1a516b8dea93
+f64 Rust turn_image 11 claims 9 queries 23429 bytes 9b83a019d769e4e76ce274e13170da91adb04fd37b0322b7b0d057bc3682e5d2
+f64 Python deposit 10 claims 6 queries 43359 bytes 1cde10b4b290f5e5090e57b969c7939a8b002c9d4c68b19b1bf8b95a7edc766a
+f64 Rust deposit 10 claims 6 queries 43947 bytes ab190dd01b536da845bfefa12fc44c00507edd3b11b675d9035fb9f666b0ecb3
+f64 Python project_pass 15 claims 15 queries 43557 bytes e6e47cafd09b05354d21bc04592431c2a0570fece6a95e6789dd2ae9c64bfe95
+f64 Rust project_pass 15 claims 15 queries 43413 bytes 34dfc184195829c191c81f732a1744a92f0f8b08dbde7a4ab3bdd6649f5e58a4
+f64 Python forward 11 claims 4 queries 23613 bytes 6cee1f8f1911a5bbe1a19d3fbc858346d079ad93def224990b898e31d535653f
+f64 Rust forward 11 claims 4 queries 24921 bytes 217717fdbde110be1faf21481e2cec0952009d37f43a43f7b5249c38b59a710c
+f64 Python back_project 17 claims 16 queries 59047 bytes 9b850d417c89d452efbb6180112018c318c8bfb195ef8feee2bcbd20b7d479a3
+f64 Rust back_project 17 claims 16 queries 57599 bytes 29a2531742a2aca5ed3d62ecda5a19e101495f20e14bdbc506aa44711f5c7b8e
+f64 Python norm_image 2 claims 2 queries 2500 bytes b9fa8c4c84872886f2caf03761e16a06fdf5fc8ef7d1fe6392e4728fd207ce48
+f64 Rust norm_image 2 claims 2 queries 2218 bytes b901639b03e54b208a8a4a55e2df96c1a1da68ebde67ef58bda92506a20fed1e
+f64 Python norm_strips 4 claims 5 queries 4297 bytes f3df74cbb00b8fb2979f6c7c759554a8f93f71f1afbd6267bc71f72667ba2097
+f64 Rust norm_strips 4 claims 5 queries 3916 bytes 46cfb9281a9577b39d89f6009c6c783018723073039c97d78438eecca6c0f5dc
+f64 Python trial_residual 11 claims 10 queries 34164 bytes 6192d8ce37a65779dbf95da00ac6615ae2facf4aeacafee30c60c7892e1ec4ee
+f64 Rust trial_residual 11 claims 10 queries 33432 bytes cc3720affd52cd8103f504135a91281369741b7cc303fed8d53c8d29fb35a90d
+f64 Python trial_image 6 claims 5 queries 22407 bytes 6fb6fd80745f0da41a3e3700cb2a57e5cd0e3fca1e8bcc69818c441831f6049e
+f64 Rust trial_image 6 claims 5 queries 22324 bytes 2a7084cca8b37cb5c5b8b43e318c30097dc6fd3bf83524212515c39d75a841f1
+f64 Python commit_image 6 claims 5 queries 14843 bytes 6da106791357d718615e998c4130090f22cbbfb1747f23f4745728832c4c616a
+f64 Rust commit_image 6 claims 5 queries 14832 bytes 374c9a508e98896c6b4de77f08f4b23eb6f68c532efdee3e88b8013431cc90e7
+f64 Python commit_residual 11 claims 10 queries 28245 bytes 939838499c82713a359e6f0bcef082a38d497e3899684a7e11e6055d36e07b77
+f64 Rust commit_residual 11 claims 10 queries 27796 bytes 4d85526bf640577a01c2797e904e270463989a3a90d6747f67cfcde884b2bf57
+f64 Python start_solver 18 claims 9 queries 47498 bytes 1779cc9c0594ed39eea6a1df9920f5da37a93e868729cf37dccb52e9e2f7ce92
+f64 Rust start_solver 18 claims 9 queries 48094 bytes 4321200a2dffd9a545dba343e34d7107eb74b48925d66d4a9579d15427d87600
+f64 Python advance 21 claims 9 queries 93646 bytes cd76b45e2a735c840b02737a03361fdf89d97337a5d06167906bb06705dd036f
+f64 Rust advance 21 claims 9 queries 92058 bytes 2030d1520b5a901b93f85e28a0bee5edb5e0e4c576c86a443423fca5536623ce
+f64 Python 1 29186.343 ms
+f64 Rust 1 34162.782 ms
+f64 Rust 2 24758.213 ms
+f64 Python 2 28451.945 ms
+f64 Python 3 23340.873 ms
+f64 Rust 3 25730.754 ms
+f64 Rust 4 18505.770 ms
+f64 Python 4 21153.759 ms
+f64 Python 5 14190.646 ms
+f64 Rust 5 14773.979 ms
+f64 Rust 6 19330.971 ms
+f64 Python 6 14646.252 ms
+f64 Python 7 11794.584 ms
+f64 Rust 7 15547.401 ms
+f64 Rust 8 14712.392 ms
+f64 Python 8 14424.971 ms
+f64 Python 9 18999.446 ms
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "<checkout>/verification/solver_queries.py", line 129, in <module>
+    main()
+    ~~~~^^
+  File "<checkout>/verification/solver_queries.py", line 125, in main
+    measure(binary, width, args.samples)
+    ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<checkout>/verification/solver_queries.py", line 95, in measure
+    require(result.split() == expected, f'unexpected solver reply {result[:160]!r}')
+    ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<checkout>/objectinfo.py", line 19, in require
+    raise ValueError(message)
+ValueError: unexpected solver reply b'sat\nunsat\nunsat\nunsat\nunsat\nunsat\nunsat\nunsat\nunsat\nunsat\nunsat\nunsat\nunsat\nunsat\nunknown\nunsat\n'

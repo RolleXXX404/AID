@@ -1,0 +1,190 @@
+UTC 2026-12-30T21:17:43Z, Linux AArch64, CPU 4
+Verified 474 compiler, test, source and configuration entries against local d0fb9c7181fe0a040dd3af7faabb9f2ecc6ca526
+source 32 28464 bytes ded67836bd32022413f5da9390bde5430eda10e3504e3f00daebb3986aca7cae
+before 32 $ python3 -B aidc.py check $work/solver/previous/f32.aid --diagnostic-format=json --group-claims=8
+before 32 python wall seconds 15.734 CLI exit 1 E74 343 9 {'procedure': 'trial_residual', 'status': 'unknown', 'timeout_ms': 5000, 'claim': 4, 'query': 5, 'strategy': '(check-sat-using (or-else (then simplify bit-blast sat fail-if-undecided) (then (or-else split-clause skip) simplify solve-eqs propagate-values propagate-bv-bounds simplify fpa2bv simplify solve-eqs ackermannize_bv simplify bit-blast sat)))', 'phase': 'invariant_step', 'condition': 2, 'reason_unknown': 'canceled'}
+before 32 $ target/release/aidc-rs check $work/solver/previous/f32.aid --diagnostic-format=json --group-claims=8
+before 32 rust wall seconds 25.903 CLI exit 1 E74 343 9 {'status': 'unknown', 'procedure': 'trial_residual', 'phase': 'invariant_step', 'query': 5, 'strategy': '(check-sat-using (or-else (then simplify bit-blast sat fail-if-undecided) (then (or-else split-clause skip) simplify solve-eqs propagate-values propagate-bv-bounds simplify fpa2bv simplify solve-eqs ackermannize_bv simplify bit-blast sat)))', 'timeout_ms': 5000, 'claim': 4, 'condition': 2}
+current 32 $ python3 -B aidc.py check $work/solver/previous/f32.aid --diagnostic-format=json --group-claims=8
+current 32 python wall seconds 10.718 CLI exit 0 OK: forward, start_solver, advance
+current 32 $ target/release/aidc-rs check $work/solver/previous/f32.aid --diagnostic-format=json --group-claims=8
+current 32 rust wall seconds 10.779 CLI exit 0 OK: forward, start_solver, advance
+source 64 28464 bytes 9a7b862c91360ad6534f2212c657a58f9a3e9cfd0fb731ceda21c82ff514f1e9
+before 64 $ python3 -B aidc.py check $work/solver/previous/f64.aid --diagnostic-format=json --group-claims=8
+before 64 python wall seconds 26.187 CLI exit 1 E74 343 9 {'procedure': 'trial_residual', 'status': 'unknown', 'timeout_ms': 5000, 'claim': 4, 'query': 5, 'strategy': '(check-sat-using (or-else (then simplify bit-blast sat fail-if-undecided) (then (or-else split-clause skip) simplify solve-eqs propagate-values propagate-bv-bounds simplify fpa2bv simplify solve-eqs ackermannize_bv simplify bit-blast sat)))', 'phase': 'invariant_step', 'condition': 2, 'reason_unknown': 'canceled'}
+before 64 $ target/release/aidc-rs check $work/solver/previous/f64.aid --diagnostic-format=json --group-claims=8
+before 64 rust wall seconds 36.276 CLI exit 1 E74 343 9 {'status': 'unknown', 'procedure': 'trial_residual', 'phase': 'invariant_step', 'query': 5, 'strategy': '(check-sat-using (or-else (then simplify bit-blast sat fail-if-undecided) (then (or-else split-clause skip) simplify solve-eqs propagate-values propagate-bv-bounds simplify fpa2bv simplify solve-eqs ackermannize_bv simplify bit-blast sat)))', 'timeout_ms': 5000, 'claim': 4, 'condition': 2}
+current 64 $ python3 -B aidc.py check $work/solver/previous/f64.aid --diagnostic-format=json --group-claims=8
+current 64 python wall seconds 15.953 CLI exit 0 OK: forward, start_solver, advance
+current 64 $ target/release/aidc-rs check $work/solver/previous/f64.aid --diagnostic-format=json --group-claims=8
+current 64 rust wall seconds 15.331 CLI exit 0 OK: forward, start_solver, advance
+Before numbers include the first inconclusive obligation. No approval or timing ratio is inferred from UNKNOWN.
+UTC 2026-12-30T21:20:23Z, exit 0
+
+UTC 2026-12-30T21:10:31Z, local changes to d0fb9c7181fe0a040dd3af7faabb9f2ecc6ca526, Linux AArch64
+$ taskset -c 7 python3 -B -m verification.solver_queries --samples 20 --export $work/solver/exported
+    Finished `release` profile [optimized] target(s) in 0.14s
+f32 ded67836bd32022413f5da9390bde5430eda10e3504e3f00daebb3986aca7cae
+f32 Python plan_prefix 8 claims 6 queries 15303 bytes 890ebb60867d16b1ded0c11cf3aaa530ac8df6d8c47c25c29169dff39abcc48c
+f32 Rust plan_prefix 8 claims 6 queries 15374 bytes af7f67a3af3083d199b77e79d69c4ee7b97b33c3fc8f5a6d734918786c2972df
+f32 Python turn_image 11 claims 9 queries 22756 bytes cc24977b090a98b8c412e40edcccf5d2d851b9af50ead85d5bccdde933edd7e7
+f32 Rust turn_image 11 claims 9 queries 22853 bytes 2090e1a40a72f013e0a259567c51a5518b71135b4832e35b92b94f92b0b98b23
+f32 Python deposit 10 claims 6 queries 42045 bytes ee6ee6569fdca15181d12608cfe5ed10cf8194f5718a390e18edded96894b659
+f32 Rust deposit 10 claims 6 queries 42633 bytes 438b18ab5131940cca6625b4f5893fb0efde387e1135b0443450360566f4c4d0
+f32 Python project_pass 15 claims 15 queries 42271 bytes 587d1ecc0497f173693076578fd69e0eea7265cc5f8b87570219192eba68992d
+f32 Rust project_pass 15 claims 15 queries 42127 bytes c792f47dcc4819f6dfb51c78e0d63d37362bb63f0a2bbe3ccac5d0e9157b182d
+f32 Python forward 11 claims 4 queries 22200 bytes c777ac7fb1ceb598971561fa493430cf333652dcc7bee2d88401620cefde1ccd
+f32 Rust forward 11 claims 4 queries 23508 bytes c6d40e2efa029b38ed1174c09250b7ffc1390ff704e0fabf5300fb76a70bb8a3
+f32 Python back_project 17 claims 16 queries 57526 bytes 7f18677860690aed81127345c0e5a8e9407d372f9e4a89c129776b403898ee95
+f32 Rust back_project 17 claims 16 queries 56078 bytes 54dd55630fb2e73de995a67b72035461ed3b6e91cc66f102df5b9c76c1b281c8
+f32 Python norm_image 2 claims 2 queries 2635 bytes 3305df88621470bda6d29704a341f3b88c279115f8f1f9a6560e8004e7635e58
+f32 Rust norm_image 2 claims 2 queries 2335 bytes dd6f044fd3ba420e76c0aa59c637e3eb6a0f347e616441badc6b302b6c8a0ea1
+f32 Python norm_strips 4 claims 5 queries 4432 bytes 7b96d4e3a554a10cfd9d83d823247bacc0cd4fa512c9c54c12bf4ceda770a4f5
+f32 Rust norm_strips 4 claims 5 queries 4033 bytes 00812354cfd854b944803b913c806d24b413b6a30c466d6e0e661a01e44bc581
+f32 Python trial_residual 11 claims 10 queries 32744 bytes 7a2dfb4e25f70eb62aeef8291d428ac8b6c5564ae00ee6bced4981a64005f574
+f32 Rust trial_residual 11 claims 10 queries 32012 bytes 388f7661162ea63cd8b69adf434ed16af835c0eaad1f168c1198d4287ae4b412
+f32 Python trial_image 6 claims 5 queries 21023 bytes a03630b931176ebc0da975c6f6241069219a97aad54164c7ad25876d7b538b5f
+f32 Rust trial_image 6 claims 5 queries 20940 bytes 4da5fdebfd4eee73249be4ebb4847237c2631f31b6ac0cf224b58d49b84c4f8a
+f32 Python commit_image 6 claims 5 queries 14267 bytes fc1ef093149335d36d309760628cfa76a2708a0800cbf436b2c9d51fa0eee205
+f32 Rust commit_image 6 claims 5 queries 14256 bytes 33bd643022a8ac7745881bb21caf5ba53b4c1c783c3821ff364de1acc1cca13a
+f32 Python commit_residual 11 claims 10 queries 27525 bytes 9c920e85f5bbcef33d7abd788535ede34c6c89ee8524a91a10aa35f013f443f1
+f32 Rust commit_residual 11 claims 10 queries 27076 bytes 20f8cf84bc21cff169a83abfa19f7014558f116a9ef0f135ca2ecffc04d06674
+f32 Python start_solver 18 claims 9 queries 45829 bytes 1f049785a8c9bb42cc2a84edc9f799fd67baea55473c3fb22d8861d32f745398
+f32 Rust start_solver 18 claims 9 queries 46353 bytes 891695ffe36242dc8a879484d3827dc7a96a75a6d5ae87c613171d6a8dc86c21
+f32 Python advance 21 claims 9 queries 90468 bytes 89f417fb63f6273d2d67e67474bbbd6b6a3df1e392eb0281a952693fbb3de985
+f32 Rust advance 21 claims 9 queries 89456 bytes 35e979d5d6165c9b0227a15b47c5e32abf547ffa92e0dbe59b64877f3ec76fff
+f32 Python 1 10164.619 ms
+f32 Rust 1 9582.582 ms
+f32 Rust 2 10153.431 ms
+f32 Python 2 9741.850 ms
+f32 Python 3 10201.674 ms
+f32 Rust 3 9625.350 ms
+f32 Rust 4 9364.429 ms
+f32 Python 4 9673.325 ms
+f32 Python 5 9680.543 ms
+f32 Rust 5 9776.947 ms
+f32 Rust 6 9572.309 ms
+f32 Python 6 8022.908 ms
+f32 Python 7 8760.349 ms
+f32 Rust 7 14046.093 ms
+f32 Rust 8 9979.817 ms
+f32 Python 8 10159.058 ms
+f32 Python 9 9657.857 ms
+f32 Rust 9 10110.621 ms
+f32 Rust 10 9908.111 ms
+f32 Python 10 9638.632 ms
+f32 Python 11 9225.681 ms
+f32 Rust 11 8842.555 ms
+f32 Rust 12 9836.252 ms
+f32 Python 12 10030.115 ms
+f32 Python 13 9530.668 ms
+f32 Rust 13 11646.066 ms
+f32 Rust 14 9629.225 ms
+f32 Python 14 11578.936 ms
+f32 Python 15 9596.523 ms
+f32 Rust 15 10643.675 ms
+f32 Rust 16 10263.765 ms
+f32 Python 16 10214.902 ms
+f32 Python 17 9652.270 ms
+f32 Rust 17 9647.587 ms
+f32 Rust 18 9878.916 ms
+f32 Python 18 11566.371 ms
+f32 Python 19 10311.684 ms
+f32 Rust 19 9981.267 ms
+f32 Rust 20 10004.885 ms
+f32 Python 20 10189.278 ms
+PASS f32 Python 151 claims 111 queries 441024 bytes median 9711.197 ms p95 11566.371 ms
+PASS f32 Rust 151 claims 111 queries 439034 bytes median 9893.513 ms p95 11646.066 ms
+f64 9a7b862c91360ad6534f2212c657a58f9a3e9cfd0fb731ceda21c82ff514f1e9
+f64 Python plan_prefix 8 claims 6 queries 16653 bytes 37521bc586d1c6d822a5102923e4f637ef27e1ede1444b77ad55dca42437437f
+f64 Rust plan_prefix 8 claims 6 queries 16724 bytes 89232c18c00413f15d8886d8e10f29e3988e242a9b50e3d6216cbc9ca46cb94a
+f64 Python turn_image 11 claims 9 queries 23332 bytes 949f0f51080e5a69fe21a2cdaabf3a9d49ed0a8825dd17f5c14b1a516b8dea93
+f64 Rust turn_image 11 claims 9 queries 23429 bytes 9b83a019d769e4e76ce274e13170da91adb04fd37b0322b7b0d057bc3682e5d2
+f64 Python deposit 10 claims 6 queries 43359 bytes 1cde10b4b290f5e5090e57b969c7939a8b002c9d4c68b19b1bf8b95a7edc766a
+f64 Rust deposit 10 claims 6 queries 43947 bytes ab190dd01b536da845bfefa12fc44c00507edd3b11b675d9035fb9f666b0ecb3
+f64 Python project_pass 15 claims 15 queries 43557 bytes e6e47cafd09b05354d21bc04592431c2a0570fece6a95e6789dd2ae9c64bfe95
+f64 Rust project_pass 15 claims 15 queries 43413 bytes 34dfc184195829c191c81f732a1744a92f0f8b08dbde7a4ab3bdd6649f5e58a4
+f64 Python forward 11 claims 4 queries 23613 bytes 6cee1f8f1911a5bbe1a19d3fbc858346d079ad93def224990b898e31d535653f
+f64 Rust forward 11 claims 4 queries 24921 bytes 217717fdbde110be1faf21481e2cec0952009d37f43a43f7b5249c38b59a710c
+f64 Python back_project 17 claims 16 queries 59047 bytes 9b850d417c89d452efbb6180112018c318c8bfb195ef8feee2bcbd20b7d479a3
+f64 Rust back_project 17 claims 16 queries 57599 bytes 29a2531742a2aca5ed3d62ecda5a19e101495f20e14bdbc506aa44711f5c7b8e
+f64 Python norm_image 2 claims 2 queries 2500 bytes b9fa8c4c84872886f2caf03761e16a06fdf5fc8ef7d1fe6392e4728fd207ce48
+f64 Rust norm_image 2 claims 2 queries 2218 bytes b901639b03e54b208a8a4a55e2df96c1a1da68ebde67ef58bda92506a20fed1e
+f64 Python norm_strips 4 claims 5 queries 4297 bytes f3df74cbb00b8fb2979f6c7c759554a8f93f71f1afbd6267bc71f72667ba2097
+f64 Rust norm_strips 4 claims 5 queries 3916 bytes 46cfb9281a9577b39d89f6009c6c783018723073039c97d78438eecca6c0f5dc
+f64 Python trial_residual 11 claims 10 queries 34164 bytes 6192d8ce37a65779dbf95da00ac6615ae2facf4aeacafee30c60c7892e1ec4ee
+f64 Rust trial_residual 11 claims 10 queries 33432 bytes cc3720affd52cd8103f504135a91281369741b7cc303fed8d53c8d29fb35a90d
+f64 Python trial_image 6 claims 5 queries 22407 bytes 6fb6fd80745f0da41a3e3700cb2a57e5cd0e3fca1e8bcc69818c441831f6049e
+f64 Rust trial_image 6 claims 5 queries 22324 bytes 2a7084cca8b37cb5c5b8b43e318c30097dc6fd3bf83524212515c39d75a841f1
+f64 Python commit_image 6 claims 5 queries 14843 bytes 6da106791357d718615e998c4130090f22cbbfb1747f23f4745728832c4c616a
+f64 Rust commit_image 6 claims 5 queries 14832 bytes 374c9a508e98896c6b4de77f08f4b23eb6f68c532efdee3e88b8013431cc90e7
+f64 Python commit_residual 11 claims 10 queries 28245 bytes 939838499c82713a359e6f0bcef082a38d497e3899684a7e11e6055d36e07b77
+f64 Rust commit_residual 11 claims 10 queries 27796 bytes 4d85526bf640577a01c2797e904e270463989a3a90d6747f67cfcde884b2bf57
+f64 Python start_solver 18 claims 9 queries 47498 bytes 1779cc9c0594ed39eea6a1df9920f5da37a93e868729cf37dccb52e9e2f7ce92
+f64 Rust start_solver 18 claims 9 queries 48094 bytes 4321200a2dffd9a545dba343e34d7107eb74b48925d66d4a9579d15427d87600
+f64 Python advance 21 claims 9 queries 93646 bytes cd76b45e2a735c840b02737a03361fdf89d97337a5d06167906bb06705dd036f
+f64 Rust advance 21 claims 9 queries 92058 bytes 2030d1520b5a901b93f85e28a0bee5edb5e0e4c576c86a443423fca5536623ce
+f64 Python 1 15877.147 ms
+f64 Rust 1 16022.034 ms
+f64 Rust 2 16899.639 ms
+f64 Python 2 15686.466 ms
+f64 Python 3 14441.655 ms
+f64 Rust 3 15691.244 ms
+f64 Rust 4 15284.404 ms
+f64 Python 4 15305.738 ms
+f64 Python 5 14463.286 ms
+f64 Rust 5 13280.256 ms
+f64 Rust 6 16394.741 ms
+f64 Python 6 12240.498 ms
+f64 Python 7 13129.335 ms
+f64 Rust 7 14566.810 ms
+f64 Rust 8 13747.216 ms
+f64 Python 8 12982.534 ms
+f64 Python 9 13070.466 ms
+f64 Rust 9 14106.224 ms
+f64 Rust 10 13938.550 ms
+f64 Python 10 13287.113 ms
+f64 Python 11 12985.481 ms
+f64 Rust 11 13684.359 ms
+f64 Rust 12 13524.811 ms
+f64 Python 12 13019.033 ms
+f64 Python 13 12692.574 ms
+f64 Rust 13 13941.776 ms
+f64 Rust 14 13821.878 ms
+f64 Python 14 12986.258 ms
+f64 Python 15 12612.014 ms
+f64 Rust 15 14247.327 ms
+f64 Rust 16 14348.808 ms
+f64 Python 16 12853.232 ms
+f64 Python 17 12871.665 ms
+f64 Rust 17 13752.895 ms
+f64 Rust 18 13932.749 ms
+f64 Python 18 12903.495 ms
+f64 Python 19 12918.594 ms
+f64 Rust 19 14140.262 ms
+f64 Rust 20 13661.185 ms
+f64 Python 20 13415.451 ms
+PASS f64 Python 151 claims 111 queries 457161 bytes median 13002.646 ms p95 15686.466 ms
+PASS f64 Rust 151 claims 111 queries 454703 bytes median 14024.000 ms p95 16394.741 ms
+UTC 2026-12-30T21:27:22Z, exit 0
+
+UTC 2026-12-30T21:28:35Z, Linux AArch64, CPU 7, compiler 3b68608
+$ python3 -B aidc.py build library/tomography/solver.aid --module library/precision/f32.aid --module library/tomography/geometry.aid --module library/tomography/solver_types.aid --module library/tomography/forward.aid --module library/tomography/adjoint.aid --module library/tomography/solver_steps.aid --target aarch64 --loops keep --simd=neon --no-builtins --group-claims=8 --closed -O3 -o $work/solver/cli.kBnkm/f32
+note: aarch64 O3 keep loops: reachable backedges raw=22, target=39
+note: aarch64 O3 neon confirmed SIMD in project_pass, forward, back_project
+OK: $work/solver/cli.kBnkm/f32/report.json
+5b64c06b2e1de9245ee7fc672d4d2995672ea35fe4473fe5bfa24d80b5f600ca  module.o
+000dce8a5c3a485900489a992bb6b653e0a7fd66721f599779da0ea01638a7e7  raw.ll
+54de441a26d7ff9a4848e64eb0bb49552930d5ae575f3f1e96bb32d87a699107  target.ll
+785209a9b732adaf4e18a7ef1c1674b9635007a5d72bd8bbce60622b972e96bb  module.s
+PASS pair 32 aarch64 neon 3 4632 5b64c06b2e1de9245ee7fc672d4d2995672ea35fe4473fe5bfa24d80b5f600ca
+$ python3 -B aidc.py build library/tomography/solver.aid --module library/precision/f64.aid --module library/tomography/geometry.aid --module library/tomography/solver_types.aid --module library/tomography/forward.aid --module library/tomography/adjoint.aid --module library/tomography/solver_steps.aid --target aarch64 --loops keep --simd=neon --no-builtins --group-claims=8 --closed -O3 -o $work/solver/cli.kBnkm/f64
+note: aarch64 O3 keep loops: reachable backedges raw=22, target=39
+note: aarch64 O3 neon confirmed SIMD in project_pass, forward, back_project, start_solver, advance
+OK: $work/solver/cli.kBnkm/f64/report.json
+ee23406f3b442337ed9bbc40e2f304aedec296e385c5b1c0c5f671569c9def07  module.o
+a861afd860b3ec3005f3b1f5e2771fd4c93c4f70bf056b50547d36c7cee08681  raw.ll
+e01b8d38b129e51aaefaaa0bdb1a7419ed5c05823f43ef3ab6bf025940b762ce  target.ll
+1e9974d5492f9fa038dad3e2f8df8c35ea278cb97385a2d05c0ea03c06579759  module.s
+PASS pair 64 aarch64 neon 3 4424 ee23406f3b442337ed9bbc40e2f304aedec296e385c5b1c0c5f671569c9def07
+UTC 2026-12-30T21:29:25Z, exit 0
