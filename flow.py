@@ -69,6 +69,14 @@ class Change:
 
 
 @dataclass(frozen=True, slots=True)
+class Slice:
+    token: Token
+    source: str
+    name: str
+    offset: Ref
+
+
+@dataclass(frozen=True, slots=True)
 class ScalarPhi:
     token: Token
     name: str
@@ -129,7 +137,7 @@ class Finish:
 @dataclass(frozen=True, slots=True)
 class Block:
     label: str
-    instructions: tuple[Phi | ScalarPhi | Compute | Stage | Store | Change, ...]
+    instructions: tuple[Phi | ScalarPhi | Compute | Stage | Store | Change | Slice, ...]
     end: Branch | Checked | Jump | Finish
 
 
@@ -158,12 +166,16 @@ def render(proc, graph: Graph) -> str:
         return f'{name.s}:{ty.text()}'
 
     resources = {name.s: ty for name, ty in proc.params}
+    resources.update((name, ty) for name, (_, ty) in proc.slices.items())
 
     def field(name, index):
         ty = resources[name]
         return ty.label(name, index)
 
     def operation(inst):
+        if isinstance(inst, Slice):
+            parent, ty = proc.slices[inst.name]
+            return f'{inst.name} = {inst.token.s}({parent}, {value(inst.offset)}, {ty.size})'
         if isinstance(inst,Change):
             dest=f' as {inst.name}' if inst.name else ''
             return f'{inst.op} {inst.source}{dest} (root {inst.resource})'

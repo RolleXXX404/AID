@@ -953,6 +953,19 @@ impl<'s> Checker<'_, 's> {
                 .name
                 .error("E21", "linear resource requires a terminal contract"));
         }
+        for (&name, &(parent, ty)) in &proc.slices {
+            let mut root = parent;
+            while let Some(&(ancestor, _)) = proc.slices.get(root) {
+                root = ancestor;
+            }
+            self.resources.insert(name, ty);
+            if self.effects.contains(&("read", root)) {
+                self.effects.insert(("read", name));
+            }
+            if ty.writable() && self.effects.contains(&("write", root)) {
+                self.effects.insert(("write", name));
+            }
+        }
         let mut pending = proc.requires.clone();
         pending.reverse();
         while let Some(id) = pending.pop() {
@@ -2116,6 +2129,52 @@ impl<'s> Checker<'_, 's> {
         }
     }
 
+    fn open_slice(&mut self, state: &mut State<'s>, at: Token<'s>, part: &Slice<'s>) -> Result<()> {
+        let (root, ty) = self.proc.slices[part.name.text];
+        let parent = self.resources[root];
+        if ty.writable() && !parent.writable() {
+            return Err(part
+                .source
+                .error("E95", "slice_mut needs an exclusive backing object"));
+        }
+        let mode = if ty.writable() { "write" } else { "read" };
+        if !self.effects.contains(&(mode, root)) {
+            return Err(part
+                .source
+                .error("E21", format!("missing effect {mode}({root})")));
+        }
+        let range = self.value(state, part.offset, None, 0)?;
+        if range.domain.is_some() || !matches!(range.w, 32 | 64) {
+            return Err(self.nodes[part.offset]
+                .at
+                .error("E55", "slice offset must be u32 or u64"));
+        }
+        let last = u64::from(parent.count - ty.count);
+        if let Some(failure) = &part.failure {
+            self.block(state.clone(), failure, at, false)?;
+            if range.lo > last {
+                state.dead = true;
+            }
+        } else if range.hi > last {
+            return Err(self.nodes[part.offset].at.error(
+                "E24",
+                "slice offset is not proved in bounds, add an else exit",
+            ));
+        }
+        state.rights.region(
+            self.proc,
+            part.source,
+            part.name,
+            range.lo.min(last),
+            range.hi.min(last),
+        )?;
+        if ty.writable() {
+            state.invalidate(self.proc, root);
+        }
+        state.invalidate(self.proc, part.name.text);
+        Ok(())
+    }
+
     fn block(
         &mut self,
         mut state: State<'s>,
@@ -2124,6 +2183,7 @@ impl<'s> Checker<'_, 's> {
         fallthrough: bool,
     ) -> Result<Option<State<'s>>> {
         let mut done = false;
+        let mut opened = Vec::new();
         for (position, stmt) in body.iter().enumerate() {
             let at = stmt.at;
             self.statement_rhs = match &stmt.kind {
@@ -2136,6 +2196,10 @@ impl<'s> Checker<'_, 's> {
                 return Err(at.error("E34", "statement after terminal operation"));
             }
             match &stmt.kind {
+                Stmt::Slice(part) => {
+                    self.open_slice(&mut state, at, part)?;
+                    opened.push(part.name);
+                }
                 Stmt::Scope { .. } => done = self.scope(&mut state, stmt)?,
                 Stmt::Retry {
                     attempts,
@@ -2181,6 +2245,14 @@ impl<'s> Checker<'_, 's> {
         if done {
             Ok(None)
         } else if fallthrough {
+            for name in opened.into_iter().rev() {
+                if state.rights.live_region(name.text) {
+                    state
+                        .rights
+                        .change(self.proc, &self.resources, name, None, "drop")?;
+                    state.invalidate(self.proc, name.text);
+                }
+            }
             Ok(Some(state))
         } else {
             Err(origin.error(

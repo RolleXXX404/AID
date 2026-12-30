@@ -12,17 +12,29 @@ class Rights:
     holders: dict[str, str | None] = field(default_factory=dict)
     loans: dict[str, tuple[str, str]] = field(default_factory=dict)
     sites: dict[str, Token] = field(default_factory=dict)
+    # A region occupies [minimum_start, maximum_start + length).
+    regions: dict[str, tuple[str, bool, int, int, object]] = field(default_factory=dict)
 
     def fork(self):
-        return Rights(self.holders.copy(), self.loans.copy(), self.sites.copy())
+        return Rights(self.holders.copy(), self.loans.copy(), self.sites.copy(), self.regions.copy())
 
     def compatible(self, other: Rights) -> bool:
         # Ending a borrow pops the most recent binding. Equal dictionaries
         # alone would let one predecessor silently choose the other's stack.
-        return self.holders == other.holders and tuple(self.loans.items()) == tuple(other.loans.items())
+        return (self.holders == other.holders and self.regions == other.regions
+                and tuple(self.loans.items()) == tuple(other.loans.items()))
 
-    def check(self, proc, token, name, action):
+    def check(self, proc, token, name, action, span=None):
         root = proc.aliases.get(name, name)
+        if root in proc.slices and root not in self.regions:
+            token.fail('E94', f'{name} is outside its slice lifetime')
+        for alias, (parent, mutable, low, high, _) in self.regions.items():
+            if parent != root or (not mutable and action in ('read', 'loan')):
+                continue
+            if span and (high <= span[0] or span[1] <= low):
+                continue
+            token.fail('E95', f'{action} may overlap slice {alias} of {root}',
+                       notes=[Note(self.sites[alias], 'slice starts here')])
         holder = self.holders.get(root, root)
         loans = [(alias, mode) for alias, (source, mode) in self.loans.items() if source == root]
         if name != holder and name not in self.loans:
@@ -38,6 +50,20 @@ class Rights:
                 f'{action} conflicts with {mode} {alias} on {root}',
                 notes=[Note(self.sites[alias], 'borrow begins here')],
             )
+        return root
+
+    def region(self, proc, token, source, dest, low, high):
+        if dest in self.regions:
+            token.fail('E11', 'duplicate live slice binding')
+        parent, ty = proc.slices[dest]
+        span = low, high + ty.size
+        root = self.check(proc, token, source, 'write' if ty.writable else 'loan', span)
+        if root != parent:
+            token.fail('E94', 'slice source changed')
+        # A join must keep the same dominating binding, not merely two
+        # equal interval approximations for unrelated offsets.
+        self.regions[dest] = (root, ty.writable, *span, object())
+        self.sites[dest] = token
         return root
 
     def change(self, proc, resources, token, op, source, name):
@@ -57,6 +83,9 @@ class Rights:
         if not ty or ty.kind not in ('view', 'slot', 'receipt'):
             token.fail('E94', 'expected an object, slot or receipt')
         if op == 'drop':
+            if source == root and root in self.regions:
+                del self.regions[root]
+                return root
             if name is not None or not (ty.kind == 'view' and ty.mode == 'own'):
                 token.fail('E96', 'only an owned memory object may be dropped')
             self.holders[root] = None

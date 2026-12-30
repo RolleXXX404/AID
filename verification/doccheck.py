@@ -221,6 +221,14 @@ def check_guides():
     require(actual['objects']['data'] == [x / 2 for x in range(64)]
             and len(actual['events']) == 128, 'wrong internal procedure result or event count')
     print('PASS internal procedure guide: mutable call, 64 input and output words')
+    sliced, = examples('slices.md','proc copy_at(')
+    header = (ROOT / 'examples/systems/slices.aid').read_text('ascii').split('proc copy_at(')[0]
+    copying = compile_source(header + sliced)
+    for offset, code, dst in ((2, 0, [0,0,0,30,40]), (2**64-1, 1, [0]*5)):
+        answer = run(copying, 'copy_at', [[10,20,30,40,50],offset,[0]*5,3])
+        require(answer['result']==code and answer['objects']['dst']==dst, 'slice guide mismatch')
+        require(len(answer['events']) == (0 if code else 4), 'unexpected slice memory access')
+    print('PASS checked subranges, success and full u64 refusal before a load')
     clamp,copy,prefix_rule=examples('postconditions.md','proc clamp(','proc copy(','all i in 0..TRIES')
     family_examples(brief,copy,prefix_rule)
     require(clamp == (ROOT / 'examples/contracts/bounds.aid').read_text(encoding='ascii'),

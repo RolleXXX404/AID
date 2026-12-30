@@ -21,6 +21,7 @@ from flow import (
     Graph,
     Jump,
     LoanRef,
+    Slice,
     Phi,
     Ref,
     ScalarPhi,
@@ -250,6 +251,11 @@ class Representation:
                 type(contracts) is tuple and all(type(n) is Node for n in contracts),
                 'invalid contract list',
             )
+        require(type(proc.slices) in (dict, MappingProxyType), 'invalid slice table')
+        for alias, item in proc.slices.items():
+            require(name(alias) and type(item) is tuple and len(item)==2 and name(item[0]),
+                    'invalid slice binding')
+            self.layout(item[1])
 
     def reference(self, ref):
         require(
@@ -296,6 +302,10 @@ class Representation:
             for label, ref in inst.incoming:
                 require(type(label) is str, 'invalid phi predecessor')
                 self.reference(ref)
+        elif kind is Slice:
+            require(name(inst.source) and name(inst.name) and inst.token.s in ('slice','slice_mut'),
+                    'invalid slice operation')
+            self.reference(inst.offset)
         elif kind is Change:
             require(
                 name(inst.op)

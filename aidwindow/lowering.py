@@ -41,8 +41,8 @@ class Window:
 
 
 def layout(module, requests):
-    if not requests or module.package or any(p.internal for p in module.procs.values()):
-        raise ValueError('windows require explicit loans in a flat module with no helpers')
+    if not requests or module.package or any(p.internal or p.slices for p in module.procs.values()):
+        raise ValueError('windows require explicit loans in a flat module without helpers or contiguous slices')
     selected = {}
     for raw in requests:
         match = SPEC.fullmatch(raw)

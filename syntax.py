@@ -288,6 +288,8 @@ class Procedure:
     loop_labels: Mapping[str, Token] = field(default_factory=lambda: MappingProxyType({}))
     fp: bool = False
     effectful: bool = False
+    # Local view name -> (backing resource, statically known view type).
+    slices: Mapping[str, tuple[str, Type]] = field(default_factory=lambda: MappingProxyType({}))
 
     @property
     def symbol(self):
@@ -851,6 +853,8 @@ class Parser:
             self.take('->')
             self.params = {param.s: ty for param, ty in params}
             self.aliases={}
+            self.slices = {}
+            self.slice_sites = {}
             result, self.returns = self.scalar()
             self.result = result
             self.fp = False
@@ -911,7 +915,7 @@ class Parser:
                 name, tuple(params), result, tuple(effects), body, order, self.returns,
                 tuple(posts), internal, tuple(pres), tuple(self.loops),
                 MappingProxyType(self.aliases.copy()), tuple(self.retries), MappingProxyType(families),
-                MappingProxyType(self.loop_labels), self.fp, effectful,
+                MappingProxyType(self.loop_labels), self.fp, effectful, MappingProxyType(self.slices.copy()),
             ))
             if internal:
                 self.functions.add(name.s)
@@ -1073,6 +1077,40 @@ class Parser:
         self.aliases[dest.s]=root
         self.params[dest.s]=ty
 
+    def slice_binding(self, expr, dest, depth):
+        if len(expr.args) != 3 or expr.args[0].op != 'name':
+            expr.t.fail('E77', 'expected a source, an offset and a constant length')
+        source, offset, length = expr.args
+        token = source.t
+        root = self.aliases.get(token.s, token.s)
+        ty = self.params.get(root)
+        if not ty or ty.kind != 'view' or ty.record and not ty.block:
+            token.fail('E94', 'slice needs an array or a block of records')
+        if length.op == 'lit' and not length.loop:
+            count, = length.args
+        elif length.op == 'const' and not length.args[0].domain:
+            count = length.args[0].value
+        else:
+            length.t.fail('E04', 'slice length must be a constant')
+        if not 1 <= count <= min(64, ty.size):
+            length.t.fail('E04', 'slice length must fit the source and be in 1..64')
+        mode = 'edit' if expr.t.s == 'slice_mut' else 'loan'
+        view = replace(ty, size=count, mode=mode)
+        if dest.s in self.params and (
+            self.slices.get(dest.s) != (root, view) or self.slice_sites[dest.s] != dest
+        ):
+            dest.fail('E11', 'conflicting slice name')
+        self.slices[dest.s] = root, view
+        self.slice_sites[dest.s] = dest
+        self.params[dest.s] = view
+        if self.cur.s == 'else':
+            self.take()
+            failure = self.failure(depth)
+        else:
+            self.take(';')
+            failure = None
+        return Node(expr.t, 'slice', (token, dest, offset, failure))
+
     def statement(self, depth):
         if depth > MAX_DEPTH:
             self.cur.fail('E90', 'block nesting limit exceeded')
@@ -1141,6 +1179,11 @@ class Parser:
                 self.take('else')
                 return Node(fn, 'checked', (name, a, b, self.failure(depth), annotation))
             value = self.expr()
+            if (value.op == 'call' and value.t.s in ('slice', 'slice_mut')
+                    and (self.cur.s == 'else' or value.t.s not in self.functions)):
+                if op == 'var' or annotation:
+                    name.fail('E94', 'a slice needs a fresh immutable binding')
+                return self.slice_binding(value, name, depth)
             if self.cur.s == 'else' and value.op == 'call' and value.t.s == 'fit':
                 if op == 'var':
                     value.t.fail('E82', 'bind a checked result before using it as a mutable local')
@@ -1439,7 +1482,14 @@ class Parser:
                 if self.in_post:
                     name.fail('E70','contracts cannot call executable functions')
                 self.take()
-                n = Node(name, 'call', tuple(self.items(')', lambda: self.expr(depth=child))))
+                arguments = self.items(')', lambda: self.expr(depth=child))
+                if name.s not in ('slice', 'slice_mut') or name.s in self.functions:
+                    for j, argument in enumerate(arguments):
+                        if argument.op == 'name' and argument.t.s in self.slices:
+                            ty = self.slices[argument.t.s][1]
+                            mode = 'edit_ref' if ty.writable else 'reference'
+                            arguments[j] = Node(argument.t, mode, (argument.t,))
+                n = Node(name, 'call', tuple(arguments))
             else:
                 n = Node(name, 'name')
         if self.has_values and self.cur.s=='.':

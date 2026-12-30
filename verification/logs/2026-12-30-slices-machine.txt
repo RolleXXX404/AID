@@ -1,0 +1,177 @@
+UTC 2026-12-30T15:05:04Z, local changes to 9cde89f392bc9805c03267cd34ff5902d650af24, Linux AArch64
+$ python3 -B -m verification.slices
+aarch64 32 expand [('deposit', 2, 37206), ('add_band', 4, 174849), ('copy_pair', 4, 1509), ('copy_at', 13, 10186), ('duplicate_pair', 5, 2612)]
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 f32 expand O0 2632 1a6313e8c996c3085bba3d58de688182bdcf01f438b476d636ba3a4df0dd3773
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 f32 expand O1 1600 964e42535f952fd3ac465b84fd0a23128ca45ea864944d5a5a3951bb1d6a1d94
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 f32 expand O2 1600 964e42535f952fd3ac465b84fd0a23128ca45ea864944d5a5a3951bb1d6a1d94
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 f32 expand O3 1600 964e42535f952fd3ac465b84fd0a23128ca45ea864944d5a5a3951bb1d6a1d94
+aarch64 32 keep [('deposit', 2, 37206), ('add_band', 4, 174849), ('copy_pair', 4, 1509), ('copy_at', 13, 10186), ('duplicate_pair', 5, 2612)]
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 f32 keep O0 1680 34476270c39e8ed71fce0945573c706b32acf91fd3e47b802f9e396e0a81da88
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 f32 keep O1 824 317dca831915e37398ab3e653cbae5f87fd8dcefa6a0ded56ada85ed2e183109
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 f32 keep O2 808 d54fb454ae90b1d62d0bbd52575abf7ed1ede6925e024c9980306de74e20aba1
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 f32 keep O3 808 d54fb454ae90b1d62d0bbd52575abf7ed1ede6925e024c9980306de74e20aba1
+riscv64 32 expand [('deposit', 2, 37206), ('add_band', 4, 174849), ('copy_pair', 4, 1509), ('copy_at', 13, 10186), ('duplicate_pair', 5, 2612)]
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 f32 expand O0 3096 e4e2e9feb1c7fff5a907509f449f2433235af5d4a01eaa5e3e8ff83e91f939ae
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 f32 expand O1 1960 98bcffcd1edb404936339a9d75291909809c1958052beee49d0912dc74dc4382
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 f32 expand O2 1960 98bcffcd1edb404936339a9d75291909809c1958052beee49d0912dc74dc4382
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 f32 expand O3 1960 98bcffcd1edb404936339a9d75291909809c1958052beee49d0912dc74dc4382
+riscv64 32 keep [('deposit', 2, 37206), ('add_band', 4, 174849), ('copy_pair', 4, 1509), ('copy_at', 13, 10186), ('duplicate_pair', 5, 2612)]
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 f32 keep O0 2344 85e94dc43ededfc38fe69464fc63d68d105973604332d0b7e8de9d8d8903c415
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 f32 keep O1 1008 d6c88efc859f38345e68d48b6eba189b26e15230e9270ffedb04dc5053edfccb
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 f32 keep O2 984 e4143c837c31e32c402e4f13e40b5afd34a5511a8a21bd0afa80f4c58d9a30fa
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 f32 keep O3 984 e4143c837c31e32c402e4f13e40b5afd34a5511a8a21bd0afa80f4c58d9a30fa
+x86_64 32 expand [('deposit', 2, 37206), ('add_band', 4, 174849), ('copy_pair', 4, 1509), ('copy_at', 13, 10186), ('duplicate_pair', 5, 2612)]
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 f32 expand O0 4144 944093c29d8f91d6732690d5e513d8de60570a778478202e4477b39deccf5ba5
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 f32 expand O1 2152 edcc812ba91a05320265326351546ade2dd6b45e0d2929c489616eeee41376dc
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 f32 expand O2 2024 30b79edb516fb2c676e7a85cc3cbae53295b5a035d0e72b412d306d699060055
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 f32 expand O3 2024 30b79edb516fb2c676e7a85cc3cbae53295b5a035d0e72b412d306d699060055
+x86_64 32 keep [('deposit', 2, 37206), ('add_band', 4, 174849), ('copy_pair', 4, 1509), ('copy_at', 13, 10186), ('duplicate_pair', 5, 2612)]
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 f32 keep O0 1800 9a8748bfc3f7138d870820819bc2a3810cc960e57b5e521c11bdb33baf9d93ea
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 f32 keep O1 1024 ba7c45a8e82a6051a8f7da33092b52b737b17d709ceb64e3b8e6b580ae5f70b8
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 f32 keep O2 968 6979af369f36abbe0dd7e7f5c43a6756d1c29ad337d3406342c23bc336ef2af3
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 f32 keep O3 968 6979af369f36abbe0dd7e7f5c43a6756d1c29ad337d3406342c23bc336ef2af3
+wasm32 32 expand [('deposit', 2, 37206), ('add_band', 4, 174849), ('copy_pair', 4, 1509), ('copy_at', 13, 10186), ('duplicate_pair', 5, 2612)]
+PASS Node Wasm32 C11 guest, zero imports
+PASS wasm32 f32 expand O0 6325 db94fdee952dab20dcd0c81047decda6a626bd5c2a53453b5e33d81802b3a769
+PASS Node Wasm32 C11 guest, zero imports
+PASS wasm32 f32 expand O1 1816 2c40cdab2ec1114cc59f0b7cbad586794258c9a2ed0b0ea4bbc0ea051ee788c4
+PASS Node Wasm32 C11 guest, zero imports
+PASS wasm32 f32 expand O2 1816 2c40cdab2ec1114cc59f0b7cbad586794258c9a2ed0b0ea4bbc0ea051ee788c4
+PASS Node Wasm32 C11 guest, zero imports
+PASS wasm32 f32 expand O3 1816 2c40cdab2ec1114cc59f0b7cbad586794258c9a2ed0b0ea4bbc0ea051ee788c4
+wasm32 32 keep [('deposit', 2, 37206), ('add_band', 4, 174849), ('copy_pair', 4, 1509), ('copy_at', 13, 10186), ('duplicate_pair', 5, 2612)]
+PASS Node Wasm32 C11 guest, zero imports
+PASS wasm32 f32 keep O0 1059 ed1cab78641095da40211b96a9e93f3995636f3ba677f437691f9e7bc80d8534
+PASS Node Wasm32 C11 guest, zero imports
+PASS wasm32 f32 keep O1 544 0a75bda3138591a0a6968d1b8b45f3ef2942dc5b788b23bc108246342094411e
+PASS Node Wasm32 C11 guest, zero imports
+PASS wasm32 f32 keep O2 454 70aa32ea6c94652c063078b7d56de0be3d2233ce02d5150f3a29cc62f98d8513
+PASS Node Wasm32 C11 guest, zero imports
+PASS wasm32 f32 keep O3 454 70aa32ea6c94652c063078b7d56de0be3d2233ce02d5150f3a29cc62f98d8513
+aarch64 64 expand [('deposit', 2, 39254), ('add_band', 4, 174849), ('copy_pair', 4, 1509), ('copy_at', 13, 10186), ('duplicate_pair', 5, 2612)]
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 f64 expand O0 2632 5d64d34972a535803e58c026ac1e7057e2e007bb9dcba6a9f39c96e6ef301b78
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 f64 expand O1 1600 ea3e053ac59ca50837512816831731cbb2802c0ea8a802f6861630f992af6ab1
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 f64 expand O2 1600 ea3e053ac59ca50837512816831731cbb2802c0ea8a802f6861630f992af6ab1
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 f64 expand O3 1600 ea3e053ac59ca50837512816831731cbb2802c0ea8a802f6861630f992af6ab1
+aarch64 64 keep [('deposit', 2, 39254), ('add_band', 4, 174849), ('copy_pair', 4, 1509), ('copy_at', 13, 10186), ('duplicate_pair', 5, 2612)]
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 f64 keep O0 1680 4b174d3bbb730a2d7e82e62b31908fe9d86badfa324dba9414e7b49bad317aa5
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 f64 keep O1 824 a4d9eeb34b652410a7d87cefcd2382f2ed370e4177566f1dc42ec01391c6b230
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 f64 keep O2 808 79dc223e595fcc50d3feb6e1fa89ac81c7ced3ee888f7e4b38489c5ba9dde3f4
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 f64 keep O3 808 79dc223e595fcc50d3feb6e1fa89ac81c7ced3ee888f7e4b38489c5ba9dde3f4
+riscv64 64 expand [('deposit', 2, 39254), ('add_band', 4, 174849), ('copy_pair', 4, 1509), ('copy_at', 13, 10186), ('duplicate_pair', 5, 2612)]
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 f64 expand O0 3352 7330f4245c52f81c4535587213427b88884c6b5762bc53a58ab5a703b50f4806
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 f64 expand O1 2224 51f102e28b22c44ff248e541e3f6374b83e1721dff15b231032c5d2e0b281ca2
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 f64 expand O2 2224 51f102e28b22c44ff248e541e3f6374b83e1721dff15b231032c5d2e0b281ca2
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 f64 expand O3 2224 51f102e28b22c44ff248e541e3f6374b83e1721dff15b231032c5d2e0b281ca2
+riscv64 64 keep [('deposit', 2, 39254), ('add_band', 4, 174849), ('copy_pair', 4, 1509), ('copy_at', 13, 10186), ('duplicate_pair', 5, 2612)]
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 f64 keep O0 2600 0e2823037496a88d25f3c0e5ce88f203b77e798a690626f8b19fe78d862acee5
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 f64 keep O1 1272 69abdc8460b3c7494c5e5bdd402d45364eb7821604c1fe0c51f12226d727fdfa
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 f64 keep O2 1248 17c2b86e9da611902b16e2e49c58f423bad023dea09cb043f0b16ebf7505d34c
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 f64 keep O3 1248 17c2b86e9da611902b16e2e49c58f423bad023dea09cb043f0b16ebf7505d34c
+x86_64 64 expand [('deposit', 2, 39254), ('add_band', 4, 174849), ('copy_pair', 4, 1509), ('copy_at', 13, 10186), ('duplicate_pair', 5, 2612)]
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 f64 expand O0 4384 37b5dc6a987dbdbf93d41d8bcd810292e99179b568535a2af6fe179814275bd7
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 f64 expand O1 2384 0fe4791fadbac4567d7529a39170e2fb1c44386a991ecf24fff2dac1ccf3c4c6
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 f64 expand O2 2176 954717eadaf50eb399ee44f6f45999e003d9366cc489d678685f7ea5f394332a
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 f64 expand O3 2176 954717eadaf50eb399ee44f6f45999e003d9366cc489d678685f7ea5f394332a
+x86_64 64 keep [('deposit', 2, 39254), ('add_band', 4, 174849), ('copy_pair', 4, 1509), ('copy_at', 13, 10186), ('duplicate_pair', 5, 2612)]
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 f64 keep O0 1800 fe73171af393316da4134f81910c51e3d32b520ee1f0ba8a19a33e17e35d3d26
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 f64 keep O1 1032 f01a8cadd4f30bd1db95512b4d38abf52d09c46b2668a0d7081f8b4245fcaab9
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 f64 keep O2 976 4d8917251476ae086c04fb7b7a0f25e9f4d78f3ef8ca7e1106755b8f55a77d76
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 f64 keep O3 976 4d8917251476ae086c04fb7b7a0f25e9f4d78f3ef8ca7e1106755b8f55a77d76
+wasm32 64 expand [('deposit', 2, 39254), ('add_band', 4, 174849), ('copy_pair', 4, 1509), ('copy_at', 13, 10186), ('duplicate_pair', 5, 2612)]
+PASS Node Wasm32 C11 guest, zero imports
+PASS wasm32 f64 expand O0 6493 4a73d00cf1907a20e0e49f40db0e2d0cd71f5f55cb39dc4548e35f549e31bd9a
+PASS Node Wasm32 C11 guest, zero imports
+PASS wasm32 f64 expand O1 1836 0e4828b9d6f5248cb43c60f16961a9f56382219f3c38ffe93f0e4276d3c13fad
+PASS Node Wasm32 C11 guest, zero imports
+PASS wasm32 f64 expand O2 1836 0e4828b9d6f5248cb43c60f16961a9f56382219f3c38ffe93f0e4276d3c13fad
+PASS Node Wasm32 C11 guest, zero imports
+PASS wasm32 f64 expand O3 1836 0e4828b9d6f5248cb43c60f16961a9f56382219f3c38ffe93f0e4276d3c13fad
+wasm32 64 keep [('deposit', 2, 39254), ('add_band', 4, 174849), ('copy_pair', 4, 1509), ('copy_at', 13, 10186), ('duplicate_pair', 5, 2612)]
+PASS Node Wasm32 C11 guest, zero imports
+PASS wasm32 f64 keep O0 1063 734f6fdd45d12bdfcc88f47128352793ee376b1cdcb8be22a0c84c412ddcdd0c
+PASS Node Wasm32 C11 guest, zero imports
+PASS wasm32 f64 keep O1 548 84a4101cdd4bb32ed743cb24c41977b79924258a11f832d137ab0bc528b23b27
+PASS Node Wasm32 C11 guest, zero imports
+PASS wasm32 f64 keep O2 458 70119d677ae7f3ce6776b42a4ba0d8e02e329b6143dde5e6fffc18746b26044d
+PASS Node Wasm32 C11 guest, zero imports
+PASS wasm32 f64 keep O3 458 70119d677ae7f3ce6776b42a4ba0d8e02e329b6143dde5e6fffc18746b26044d
+UTC 2026-12-30T15:06:04Z, exit 0
+
+UTC 2026-12-30T15:06:23Z, local changes to 9cde89f392bc9805c03267cd34ff5902d650af24, Linux AArch64
+$ taskset -c 6 python3 -B -m verification.slices --samples 20
+deposit Python 37297 bytes 2 queries median 31.982 ms p95 46.275 ms samples 31.461,28.958,31.162,33.171,31.415,28.722,30.017,31.053,31.880,30.598,30.807,34.328,34.098,32.083,33.451,40.234,46.275,41.467,37.036,54.167
+deposit Rust 29316 bytes 2 queries median 30.500 ms p95 57.872 ms samples 41.647,39.691,59.636,57.609,57.242,55.110,57.872,47.663,53.606,27.546,27.663,28.830,29.012,29.981,28.379,27.835,27.488,28.993,30.536,30.465
+add_band Python 175134 bytes 4 queries median 66.855 ms p95 70.699 ms samples 65.279,63.809,68.226,66.900,69.148,64.977,69.189,65.978,65.130,70.082,74.621,68.107,68.457,70.699,67.445,65.811,65.023,66.811,64.590,65.617
+add_band Rust 153087 bytes 4 queries median 75.164 ms p95 87.396 ms samples 66.269,64.377,65.939,64.006,67.770,74.637,72.511,73.675,72.679,134.667,87.396,83.038,72.746,77.906,75.691,79.437,79.610,80.214,76.290,76.120
+copy_pair Python 1635 bytes 4 queries median 35.941 ms p95 54.099 ms samples 42.601,31.181,29.051,29.209,43.587,33.706,61.989,35.829,31.661,33.714,37.439,37.560,31.794,54.099,37.393,27.338,37.323,36.162,36.053,33.986
+copy_pair Rust 1540 bytes 4 queries median 34.855 ms p95 45.486 ms samples 39.222,31.572,33.330,34.628,42.725,33.823,36.433,30.233,42.605,40.381,31.538,41.070,33.873,34.746,29.754,40.259,32.750,45.486,46.047,34.964
+copy_at Python 10658 bytes 13 queries median 161.281 ms p95 397.929 ms samples 126.943,131.535,132.359,129.244,125.530,130.972,128.259,135.858,219.971,397.929,217.091,184.823,227.728,226.827,176.276,144.941,330.991,446.240,205.604,146.286
+copy_at Rust 10863 bytes 13 queries median 144.990 ms p95 170.983 ms samples 170.983,150.433,142.938,158.644,142.892,156.118,138.753,147.042,148.401,158.303,136.394,127.849,135.228,142.339,136.877,148.896,136.305,130.745,156.934,309.923
+duplicate_pair Python 2782 bytes 5 queries median 54.753 ms p95 151.024 ms samples 59.006,50.500,45.330,45.804,78.994,98.278,184.504,151.024,120.924,119.291,94.702,62.496,77.886,36.355,31.901,41.943,27.236,36.059,33.945,32.089
+duplicate_pair Rust 2923 bytes 5 queries median 31.678 ms p95 38.111 ms samples 31.306,38.139,32.890,31.563,29.171,28.306,30.759,30.439,33.919,33.114,29.780,33.302,36.565,32.498,27.257,30.615,38.111,30.298,31.793,32.403
+UTC 2026-12-30T15:06:41Z, exit 0

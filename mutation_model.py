@@ -378,13 +378,25 @@ class Side:
                     sub = self.p.ref(idx)
                     if idx.width == 32:
                         sub = f'((_ zero_extend 32) {sub})'
+                    key = inst.resource
+                    if id(inst) in self.p.region_events:
+                        key, start = self.p.region_events[id(inst)]
+                        sub = f'(bvadd {start} {sub})'
                     if inst.op == 'row_field':
-                        stride = len(by_name[inst.resource].record.fields)
+                        stride = len(by_name[key].record.fields)
                         offset = inst.args[1].key
                         sub = f'(bvadd (bvmul {sub} {word(stride, 64)}) {word(offset, 64)})'
-                    event('read', inst.resource, sub)
+                    event('read', key, sub)
                 elif isinstance(inst, Store):
-                    event('store', inst.resource, word(inst.index, 64))
+                    key, sub = inst.resource, word(inst.index, 64)
+                    if id(inst) in self.p.region_events:
+                        key, start = self.p.region_events[id(inst)]
+                        ty = by_name[key]
+                        stride = len(ty.record.fields) if ty.block else 1
+                        sub = f'(bvadd (bvmul {start} {word(stride,64)}) {sub})'
+                        if any(name == key for name, _ in hidden):
+                            raise Inconclusive('partial projection of a sliced store needs its absolute index')
+                    event('store', key, sub)
             if isinstance(block.end, Finish):
                 for op, key in block.end.decisions():
                     if op == 'publish':

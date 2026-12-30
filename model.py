@@ -87,7 +87,7 @@ class _Activation:
     """One suspended procedure. Visitors borrow the frame without capturing themselves."""
 
     __slots__ = ('module', 'proc', 'env', 'slots', 'receipts', 'fields', 'events', 'observations', 'types',
-                 'store_values')
+                 'store_values', 'slices')
 
     def __init__(self, module, name, args, *, store_values=False):
         if name not in module.procs:
@@ -99,6 +99,7 @@ class _Activation:
         self.module = module
         self.proc = p
         self.store_values = store_values
+        self.slices = {}
         self.env, self.slots, self.receipts = {}, {}, {}
         self.fields, self.events, self.observations = {}, [], {}
         self.types = {param.s: ty for param, ty in p.params}
@@ -106,6 +107,10 @@ class _Activation:
 
     def root(self, name):
         return self.proc.aliases.get(name, name)
+
+    def region(self, name):
+        root = self.root(name)
+        return self.slices.get(root, (root, 0, None))
 
     def bind(self, args):
         p = self.proc
@@ -214,22 +219,29 @@ class _Activation:
             references = {}
             for arg, (formal, _) in zip(a, self.module.procs[n.t.s].params, strict=True):
                 if arg.op in ('reference', 'edit_ref'):
-                    key = self.root(arg.args[0].s)
-                    references[formal.s] = key
-                    actual.append(self.env[key])
+                    key, start, count = self.region(arg.args[0].s)
+                    references[formal.s] = key, start, count
+                    value = self.env[key]
+                    actual.append(value if count is None else value[start:start+count])
                 else:
                     actual.append((yield from self.expr(arg)))
             called = yield (n.t.s, actual)
             for name, updated in called.get('objects', {}).items():
-                self.env[references[name]] = updated
+                key, start, count = references[name]
+                if count is None:
+                    self.env[key] = updated
+                else:
+                    self.env[key][start:start+count] = updated
             for event in called['events']:
-                if event[0] in ('loan', 'edit', 'end'):
+                if event[0] in ('loan', 'edit', 'end', 'drop'):
                     # These local names end inside the callee. Only its
                     # actual memory operations belong to the caller trace.
                     continue
                 if event[0] not in ('read', 'store'):
                     raise AssertionError('unexpected internal effect')
-                self.events.append([event[0], references[event[1]], *event[2:]])
+                key, start, count = references[event[1]]
+                position = event[2] if count is None else event[2] + start
+                self.events.append([event[0], key, position, *event[3:]])
             return called['result']
         if op == 'to_int':
             result = casts.fit((yield from self.expr(a[0])), a[1])
@@ -284,14 +296,14 @@ class _Activation:
                 result |= part << field.start
             return result
         if op == 'row_field':
-            key = self.root(n.t.s)
-            index = yield from self.expr(a[0])
+            key, start, _ = self.region(n.t.s)
+            index = start + (yield from self.expr(a[0]))
             field = self.types[key].field(a[1])
             self.events.append(['read', key, index, field])
             return self.env[key][index][field]
         if op in ('index', 'member'):
-            key = self.root(n.t.s)
-            i = (yield from self.expr(a[0])) if op == 'index' else self.types[key].field(a[0])
+            key, start, _ = self.region(n.t.s)
+            i = start + (yield from self.expr(a[0])) if op == 'index' else self.types[key].field(a[0])
             self.events.append(['read', key, i])
             if key in self.receipts:
                 return self.receipts[key]['row'][i]
@@ -325,6 +337,17 @@ class _Activation:
             op, a = st.op, st.args
             if op in ('let', 'var', 'assign'):
                 self.env[a[0].s] = yield from self.expr(a[1])
+            elif op == 'slice':
+                source, dest, offset, failure = a
+                root, start, size = self.region(source.s)
+                limit = self.types[root].size if size is None else size
+                count = self.proc.slices[dest.s][1].size
+                index = yield from self.expr(offset)
+                if not 0 <= index <= limit - count:
+                    if failure is None:
+                        raise AssertionError('unproved slice bound')
+                    return (yield from self.block(failure))
+                self.slices[dest.s] = root, start + index, count
             elif op in ('move', 'drop'):
                 self.events.append([op, *[v.s for v in a]])
             elif op == 'borrow':
@@ -397,15 +420,17 @@ class _Activation:
                 for local in self.env.keys() - outer:
                     del self.env[local]
             elif op == 'store':
-                key = self.root(a[0].s)
+                key, start, _ = self.region(a[0].s)
                 ty = self.types[key]
                 index = ty.field(a[1])
                 value = yield from self.expr(a[2])
                 if ty.block:
-                    row = a[1] // len(ty.record.fields)
+                    row = start + a[1] // len(ty.record.fields)
                     self.env[key][row][index] = value
                     self.events.append(['store', key, row, index])
                 else:
+                    if start:
+                        index += start
                     self.env[key][index] = value
                     self.events.append(['store', key, index])
                 if self.store_values:

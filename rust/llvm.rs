@@ -23,6 +23,7 @@ struct Writer<'a, 's> {
     declarations: &'a mut BTreeSet<String>,
     protected_calls: Option<&'a mut BTreeSet<&'s str>>,
     resources: BTreeMap<&'s str, (usize, Type)>,
+    pointers: BTreeMap<&'s str, String>,
     lines: Vec<String>,
     temp: usize,
     labels: usize,
@@ -59,6 +60,7 @@ fn render_with_layout(
             declarations: &mut declarations,
             protected_calls: block.then_some(&mut protected),
             resources: BTreeMap::new(),
+            pointers: BTreeMap::new(),
             lines: Vec::new(),
             temp: 0,
             labels: 0,
@@ -332,6 +334,14 @@ impl<'s> Writer<'_, 's> {
         }
     }
 
+    fn pointer(&self, name: &'s str) -> String {
+        let root = self.proc.root(name);
+        self.pointers
+            .get(root)
+            .cloned()
+            .unwrap_or_else(|| format!("%p{}", self.resources[root].0))
+    }
+
     fn value(&mut self, state: &State<'s>, id: Id) -> String {
         let node = &self.module.program.exprs[id];
         let w = self.module.widths[id];
@@ -397,8 +407,7 @@ impl<'s> Writer<'_, 's> {
                 let mut values = Vec::new();
                 for &arg in args {
                     if let Expr::Reference(name, _) = self.module.program.exprs[arg].kind {
-                        let (p, _) = self.resources[self.proc.root(name.text)];
-                        values.push(format!("ptr %p{p}"));
+                        values.push(format!("ptr {}", self.pointer(name.text)));
                         continue;
                     }
                     let ty = self.module.widths[arg];
@@ -454,14 +463,15 @@ impl<'s> Writer<'_, 's> {
                 self.membership(value, *domain, *negative)
             }
             Expr::RowField(index, field) => {
-                let (p, ty) = self.resources[self.proc.root(node.at.text)];
+                let (_, ty) = self.resources[self.proc.root(node.at.text)];
+                let pointer = self.pointer(node.at.text);
                 let rec = &self.module.program.records[ty.record.expect("checked record block")];
                 let offset = rec.fields[*field as usize].offset;
                 let stride = rec.bytes;
                 let iw = self.module.widths[*index];
                 let idx = self.value(state, *index);
                 let address = self.fresh(format!(
-                    "getelementptr [{stride} x i8], ptr %p{p}, i{iw} {idx}, i32 {offset}"
+                    "getelementptr [{stride} x i8], ptr {pointer}, i{iw} {idx}, i32 {offset}"
                 ));
                 self.fresh(format!(
                     "load {}, ptr {address}, align {}",
@@ -507,7 +517,8 @@ impl<'s> Writer<'_, 's> {
                     (iw, idx)
                 };
                 let unit = self.module.widths.llvm(id);
-                let ptr = self.fresh(format!("getelementptr {unit}, ptr %p{p}, i{iw} {idx}"));
+                let pointer = self.pointer(node.at.text);
+                let ptr = self.fresh(format!("getelementptr {unit}, ptr {pointer}, i{iw} {idx}"));
                 self.fresh(format!("load {access}{unit}, ptr {ptr}, align {}", w / 8))
             }
             Expr::Bits {
@@ -727,9 +738,69 @@ impl<'s> Writer<'_, 's> {
         }
     }
 
+    // Keep address formatting off the recursive block traversal stack.
+    fn store(
+        &mut self,
+        name: crate::lexer::Token<'s>,
+        index: u64,
+        value: Id,
+        induction: Option<IndexUse<'s>>,
+        v: String,
+    ) {
+        let (_, ty) = self.resources[self.proc.root(name.text)];
+        let pointer = self.pointer(name.text);
+        let w = ty.element(&self.module.program.records, index).width;
+        let tyname = self.module.widths.llvm(value);
+
+        let cell = if ty.block {
+            let rec = &self.module.program.records[ty.record.expect("record block")];
+            let count = rec.fields.len();
+            let offset = rec.fields[index as usize % count].offset;
+            let stride = rec.bytes;
+            let row = self.induction(induction, index / count as u64, 32);
+            self.fresh(format!(
+                "getelementptr [{stride} x i8], ptr {pointer}, i32 {row}, i32 {offset}"
+            ))
+        } else {
+            let (unit, offset) = ty.record.map_or((tyname, index as usize), |id| {
+                (
+                    "i8",
+                    self.module.program.records[id].fields[index as usize].offset,
+                )
+            });
+            let offset = self.induction(induction, offset as u64, 32);
+            self.fresh(format!("getelementptr {unit}, ptr {pointer}, i32 {offset}"))
+        };
+        self.lines
+            .push(format!("  store {tyname} {v}, ptr {cell}, align {}", w / 8));
+    }
+
     fn block(&mut self, mut state: State<'s>, body: &[Statement<'s>]) -> Option<State<'s>> {
         for stmt in body {
             match &stmt.kind {
+                Stmt::Slice(part) => {
+                    let (root, ty) = self.proc.slices[part.name.text];
+                    let (p, parent) = self.resources[root];
+                    let base = self.pointer(root);
+                    let index = self.value(&state, part.offset);
+                    let w = self.module.widths[part.offset];
+                    if let Some(failure) = &part.failure {
+                        let last = parent.count - ty.count;
+                        let test = self.fresh(format!("icmp ule i{w} {index}, {last}"));
+                        let (success, fail) = self.branch(&test);
+                        self.mark(fail);
+                        self.block(state.clone(), failure);
+                        self.mark(success);
+                    }
+                    let unit = if let Some(record) = ty.record {
+                        format!("[{} x i8]", self.module.program.records[record].bytes)
+                    } else {
+                        numeric::llvm_type(ty.width, numeric::floating(ty.domain)).to_string()
+                    };
+                    let ptr = self.fresh(format!("getelementptr {unit}, ptr {base}, i{w} {index}"));
+                    self.resources.insert(part.name.text, (p, ty));
+                    self.pointers.insert(part.name.text, ptr);
+                }
                 Stmt::Fit {
                     name,
                     dest,
@@ -747,31 +818,8 @@ impl<'s> Writer<'_, 's> {
                 }
                 Stmt::Move(..) | Stmt::Drop(..) => {}
                 Stmt::Store(name, index, value, induction) => {
-                    let (p, ty) = self.resources[self.proc.root(name.text)];
-                    let w = ty.element(&self.module.program.records, *index).width;
-                    let tyname = self.module.widths.llvm(*value);
                     let v = self.value(&state, *value);
-                    let cell = if ty.block {
-                        let rec = &self.module.program.records[ty.record.expect("record block")];
-                        let count = rec.fields.len();
-                        let offset = rec.fields[*index as usize % count].offset;
-                        let stride = rec.bytes;
-                        let row = self.induction(*induction, *index / count as u64, 32);
-                        self.fresh(format!(
-                            "getelementptr [{stride} x i8], ptr %p{p}, i32 {row}, i32 {offset}"
-                        ))
-                    } else {
-                        let (unit, offset) = ty.record.map_or((tyname, *index as usize), |id| {
-                            (
-                                "i8",
-                                self.module.program.records[id].fields[*index as usize].offset,
-                            )
-                        });
-                        let offset = self.induction(*induction, offset as u64, 32);
-                        self.fresh(format!("getelementptr {unit}, ptr %p{p}, i32 {offset}"))
-                    };
-                    self.lines
-                        .push(format!("  store {tyname} {v}, ptr {cell}, align {}", w / 8));
+                    self.store(*name, *index, *value, *induction, v);
                 }
                 Stmt::Limit(..) => {}
                 Stmt::Scope {

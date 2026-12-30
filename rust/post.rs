@@ -82,6 +82,12 @@ struct Edited {
     cells: Vec<String>,
 }
 
+struct Region<'s> {
+    backing: &'s str,
+    start: String,
+    fixed: Option<u64>,
+}
+
 #[derive(Clone, Copy)]
 struct BlockLoan<'s> {
     ty: Type,
@@ -140,6 +146,7 @@ struct Proof<'a, 's> {
     loans: BTreeMap<&'s str, (Type, Vec<String>)>,
     edits: BTreeMap<&'s str, Edited>,
     block_loans: BTreeMap<&'s str, BlockLoan<'s>>,
+    regions: BTreeMap<&'s str, Region<'s>>,
     obligations: Vec<Requirement<'s>>,
     bindings: BTreeMap<&'s str, Symbol>,
     program: &'a Program<'s>,
@@ -492,13 +499,198 @@ impl<'a, 's> Proof<'a, 's> {
         self.variable(format!("m{p}_{idx}"), field, label)
     }
 
-    fn read_cell(&mut self, state: &State<'s>, name: &'s str, index: u64) -> String {
-        let root = self.proc.root(name);
+    fn backing(&self, root: &'s str) -> &'s str {
+        self.regions.get(root).map_or(root, |slice| slice.backing)
+    }
+
+    fn view_type(&self, name: &'s str) -> Type {
+        self.proc
+            .slices
+            .get(name)
+            .map_or_else(|| self.params[name].1, |entry| entry.1)
+    }
+
+    fn begin_region(&mut self, part: &Slice<'s>, mut state: State<'s>) -> State<'s> {
+        let (parent, view) = self.proc.slices[part.name.text];
+        let w = self.widths[part.offset];
+        let mut start = self.program_value(&mut state, part.offset);
+        if let Some(failure) = &part.failure {
+            let maximum = self.view_type(parent).count - view.count;
+            let success = self.define(1, format!("(bvule {start} {})", bv(maximum.into(), w)));
+            let (yes, no) = self.split(state, &success);
+            self.walk(no, failure);
+            state = yes;
+        }
+        let mut fixed = match self.program.exprs[part.offset].kind {
+            Expr::Literal(k) | Expr::Constant(k, _) => Some(k),
+            _ => None,
+        };
+        if w == 32 {
+            start = format!("((_ zero_extend 32) {start})");
+        }
+        let backing = self.backing(parent);
+        if let Some(outer) = self.regions.get(parent) {
+            fixed = outer.fixed.zip(fixed).and_then(|(a, b)| a.checked_add(b));
+            start = format!("(bvadd {} {start})", outer.start);
+        }
+        // A statically impossible success edge can contain a huge literal.
+        // Do not form an out-of-range address even while encoding that edge.
+        let last = u64::from(self.params[backing].1.count - view.count);
+        fixed = fixed.filter(|&n| n <= last);
+        let start = self.define(64, start);
+        self.regions.insert(
+            part.name.text,
+            Region {
+                backing,
+                start,
+                fixed,
+            },
+        );
+        state
+    }
+
+    fn positions(&self, root: &'s str, index: u64) -> Vec<(u64, String)> {
+        let slice = &self.regions[root];
+        let ty = self.view_type(root);
+        let stride = ty.cells(&self.program.records) / u64::from(ty.count);
+        if let Some(offset) = slice.fixed {
+            return vec![(offset * stride + index, "true".into())];
+        }
+        let last = self.params[slice.backing].1.count - ty.count;
+        (0..=u64::from(last))
+            .map(|k| {
+                (
+                    k * stride + index,
+                    format!("(= {} {})", slice.start, bv(k, 64)),
+                )
+            })
+            .collect()
+    }
+
+    fn original_cell(&mut self, state: &State<'s>, root: &'s str, index: u64) -> String {
         state
             .memory
             .get(&(root, index))
             .cloned()
             .unwrap_or_else(|| self.cell(root, index))
+    }
+
+    fn read_cell(&mut self, state: &State<'s>, name: &'s str, index: u64) -> String {
+        let root = self.proc.root(name);
+        let base = self.backing(root);
+        if root == base {
+            return self.original_cell(state, root, index);
+        }
+        let width = self
+            .view_type(root)
+            .element(&self.program.records, index)
+            .width;
+        let mut value = bv(0, width);
+        for (i, test) in self.positions(root, index).into_iter().rev() {
+            let v = self.original_cell(state, base, i);
+            value = format!("(ite {test} {v} {value})");
+        }
+        self.define(width, value)
+    }
+
+    fn write_cell(&mut self, state: &mut State<'s>, root: &'s str, index: u64, value: String) {
+        let base = self.backing(root);
+        if root == base {
+            state.memory.insert((root, index), value);
+            return;
+        }
+        let width = self
+            .view_type(root)
+            .element(&self.program.records, index)
+            .width;
+        for (i, test) in self.positions(root, index) {
+            let term = if test == "true" {
+                value.clone()
+            } else {
+                let old = self.original_cell(state, base, i);
+                self.define(width, format!("(ite {test} {value} {old})"))
+            };
+            state.memory.insert((base, i), term);
+        }
+    }
+
+    // Build the memory summary only after all argument expressions have
+    // returned, outside the recursive expression evaluator.
+    fn finish_call(
+        &mut self,
+        state: &mut State<'s>,
+        at: Token<'s>,
+        f: &Procedure<'s>,
+        args: &[Id],
+        actual: Vec<Argument<'s>>,
+    ) -> String {
+        let n = self.pending.len() + 1;
+        let mut edits = BTreeMap::new();
+        if f.effectful {
+            for (i, ((formal, ty), &id)) in f.params.iter().zip(args).enumerate() {
+                if !ty.writable() {
+                    continue;
+                }
+                let Expr::Reference(token, true) = self.program.exprs[id].kind else {
+                    unreachable!("checked edit argument")
+                };
+                let root = self.proc.root(token.text);
+                let Argument::Loan(before) = &actual[i] else {
+                    unreachable!("missing call entry memory")
+                };
+                let writes = f
+                    .effects
+                    .iter()
+                    .any(|e| e.name.text == formal.text && e.at.text == "write");
+                if !writes {
+                    edits.insert(
+                        formal.text,
+                        Edited {
+                            written: "false".into(),
+                            cells: before.clone(),
+                        },
+                    );
+                    continue;
+                }
+                // Only the contract of the callee is available here.
+                // The effect bit distinguishes a write-back from no store.
+                let written = format!("write{n}_{i}");
+                writeln!(self.smt, "(declare-const {written} Bool)").unwrap();
+                let backing = self.backing(root);
+                self.store_paths
+                    .entry(backing)
+                    .or_default()
+                    .push(format!("(and {} {written})", state.on));
+                let mut cells = Vec::with_capacity(before.len());
+                for (j, prior) in before.iter().enumerate() {
+                    let cell = ty.element(&self.program.records, j as u64);
+                    let label = ty.cell_label(&self.program.records, formal.text, j);
+                    let output = self.variable(
+                        format!("c{n}_out{i}_{j}"),
+                        cell,
+                        format!("{}()#{n}.{label}", f.name.text),
+                    );
+                    let term = self.define(cell.width, format!("(ite {written} {output} {prior})"));
+                    self.write_cell(state, root, j as u64, term.clone());
+                    cells.push(term);
+                }
+                edits.insert(formal.text, Edited { written, cells });
+            }
+        }
+        let result = self.variable(
+            format!("c{n}"),
+            Type::scalar(f.result, f.returns),
+            format!("{}()#{n}", f.name.text),
+        );
+        self.pending.push(Call {
+            at,
+            path: state.on.clone(),
+            actual,
+            edits,
+            result: result.clone(),
+            reads: self.reads.len(),
+        });
+        result
     }
 
     fn program_value(&mut self, state: &mut State<'s>, id: Id) -> String {
@@ -567,7 +759,12 @@ impl<'a, 's> Proof<'a, 's> {
                 for (&id, (_, ty)) in args.iter().zip(&f.params) {
                     actual.push(
                         if let Expr::Reference(token, _) = self.program.exprs[id].kind {
-                            if ty.block && !self.params[self.proc.root(token.text)].1.writable() {
+                            if ty.block
+                                && self
+                                    .params
+                                    .get(self.proc.root(token.text))
+                                    .is_some_and(|p| !p.1.writable())
+                            {
                                 Argument::Block(self.proc.root(token.text))
                             } else {
                                 let cells = (0..ty.cells(&self.program.records))
@@ -580,73 +777,7 @@ impl<'a, 's> Proof<'a, 's> {
                         },
                     );
                 }
-                let n = self.pending.len() + 1;
-                let mut edits = BTreeMap::new();
-                if f.effectful {
-                    for (i, ((formal, ty), &id)) in f.params.iter().zip(args).enumerate() {
-                        if !ty.writable() {
-                            continue;
-                        }
-                        let Expr::Reference(token, true) = self.program.exprs[id].kind else {
-                            unreachable!("checked edit argument")
-                        };
-                        let root = self.proc.root(token.text);
-                        let Argument::Loan(before) = &actual[i] else {
-                            unreachable!("missing call entry memory")
-                        };
-                        let writes = f
-                            .effects
-                            .iter()
-                            .any(|e| e.name.text == formal.text && e.at.text == "write");
-                        if !writes {
-                            edits.insert(
-                                formal.text,
-                                Edited {
-                                    written: "false".into(),
-                                    cells: before.clone(),
-                                },
-                            );
-                            continue;
-                        }
-                        // Only the contract of the callee is available here.
-                        // The effect bit distinguishes a write-back from no store.
-                        let written = format!("write{n}_{i}");
-                        writeln!(self.smt, "(declare-const {written} Bool)").unwrap();
-                        self.store_paths
-                            .entry(root)
-                            .or_default()
-                            .push(format!("(and {} {written})", state.on));
-                        let mut cells = Vec::with_capacity(before.len());
-                        for (j, prior) in before.iter().enumerate() {
-                            let cell = ty.element(&self.program.records, j as u64);
-                            let label = ty.cell_label(&self.program.records, formal.text, j);
-                            let output = self.variable(
-                                format!("c{n}_out{i}_{j}"),
-                                cell,
-                                format!("{}()#{n}.{label}", f.name.text),
-                            );
-                            let term = self
-                                .define(cell.width, format!("(ite {written} {output} {prior})"));
-                            state.memory.insert((root, j as u64), term.clone());
-                            cells.push(term);
-                        }
-                        edits.insert(formal.text, Edited { written, cells });
-                    }
-                }
-                let result = self.variable(
-                    format!("c{n}"),
-                    Type::scalar(f.result, f.returns),
-                    format!("{}()#{n}", f.name.text),
-                );
-                self.pending.push(Call {
-                    at: x.at,
-                    path: state.on.clone(),
-                    actual,
-                    edits,
-                    result: result.clone(),
-                    reads: self.reads.len(),
-                });
-                return result;
+                return self.finish_call(state, x.at, f, args, actual);
             }
             Expr::Name => return state.names[x.at.text].clone(),
             Expr::Floating(inner) => {
@@ -688,7 +819,7 @@ impl<'a, 's> Proof<'a, 's> {
             Expr::Acquire(name) => return self.acquire(state, name.text, w),
             Expr::RowField(index, field) => {
                 let name = x.at.text;
-                let ty = self.params[self.proc.root(name)].1;
+                let ty = self.view_type(self.proc.root(name));
                 let count = self.program.records[ty.record.expect("checked block")]
                     .fields
                     .len() as u64;
@@ -715,7 +846,7 @@ impl<'a, 's> Proof<'a, 's> {
                 }
                 let sub = self.program_value(state, *index);
                 let mut value = bv(0, w);
-                for i in 0..self.params[self.proc.root(x.at.text)].1.count {
+                for i in 0..self.view_type(self.proc.root(x.at.text)).count {
                     let item = self.read_cell(state, x.at.text, i.into());
                     value = format!(
                         "(ite (= {sub} {}) {item} {value})",
@@ -901,14 +1032,16 @@ impl<'a, 's> Proof<'a, 's> {
         for stmt in body {
             match &stmt.kind {
                 Stmt::Move(..) | Stmt::Drop(..) => {}
+                Stmt::Slice(part) => state = self.begin_region(part, state),
                 Stmt::Store(name, index, value, _) => {
                     let v = self.program_value(&mut state, *value);
                     let root = self.proc.root(name.text);
-                    let paths = self.store_paths.entry(root).or_default();
+                    let backing = self.backing(root);
+                    let paths = self.store_paths.entry(backing).or_default();
                     if paths.last() != Some(&state.on) {
                         paths.push(state.on.clone());
                     }
-                    state.memory.insert((root, *index), v);
+                    self.write_cell(&mut state, root, *index, v);
                 }
                 Stmt::Limit(..) => {}
                 Stmt::Scope { body, discard, .. } => {
@@ -2044,6 +2177,7 @@ impl<'a, 's> Proof<'a, 's> {
             pending: Vec::new(),
             loans: BTreeMap::new(),
             edits: BTreeMap::new(),
+            regions: BTreeMap::new(),
             block_loans: BTreeMap::new(),
             arguments: BTreeMap::new(),
             signed_names: BTreeMap::new(),

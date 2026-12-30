@@ -1,0 +1,38 @@
+internal proc copy_pair(input: loan view<u32,2>, output: edit view<u32,2>) -> u32
+    uses [read(input), read(output), write(output)]
+    ensures [result == 0, !unwritten(output), all i in 0..2 { output[i] == input[i] }] {
+    for i in 0..2 {
+        output[i] = input[i];
+    }
+    return 0;
+}
+
+proc copy_at(src: loan view<u32,5>, offset: u64,
+             dst: edit view<u32,5>, position: u32) -> u32
+    uses [read(src), read(dst), write(dst)]
+    ensures [
+        offset > 3 => result == 1,
+        offset <= 3 && position > 3 => result == 2,
+        offset <= 3 && position <= 3 => result == 0 && !unwritten(dst),
+        result != 0 => unwritten(dst),
+        all i in 0..5 { result != 0 => dst[i] == old(dst[i]) },
+        all i in 0..4 {
+            result == 0 && offset == i && position == i =>
+                dst[i] == src[i] && dst[i+1] == src[i+1]
+        }
+    ] {
+    let block = slice(src, offset, 2) else return 1;
+    let target = slice_mut(dst, position, 2) else return 2;
+    return copy_pair(block, target);
+}
+
+proc duplicate_pair(data: edit view<u32,4>) -> u32
+    uses [read(data), write(data)]
+    ensures [
+        result == 0, data[2] == old(data[0]), data[3] == old(data[1]),
+        data[0] == old(data[0]), data[1] == old(data[1])
+    ] {
+    let left = slice(data, 0, 2);
+    let right = slice_mut(data, 2, 2);
+    return copy_pair(left, right);
+}

@@ -18,8 +18,8 @@ impl Module<'_> {
             return Err("window lowering requires a flat module".into());
         };
         let procs = &unit.program.procs;
-        if requests.is_empty() || procs.iter().any(|f| f.internal) {
-            return Err("select at least one window in a module without helper calls".into());
+        if requests.is_empty() || procs.iter().any(|f| f.internal || !f.slices.is_empty()) {
+            return Err("select a window in a module without helpers or contiguous slices".into());
         }
         let mut layout: BTreeMap<String, BTreeMap<usize, u8>> = BTreeMap::new();
         for token in requests {

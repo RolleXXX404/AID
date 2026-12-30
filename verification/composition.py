@@ -65,6 +65,24 @@ def run(target, text, width, loops, folder):
     return checked
 
 
+def replay_cost(name, frontend, data, proof, samples):
+    expected = ([b'sat'] if proof.entry_requirements else []) + [b'unsat'] * proof.conditions
+    require(data.count(b'(check-sat') == len(expected), 'wrong query count')
+    times = []
+    for _ in range(samples):
+        start = perf_counter_ns()
+        result = subprocess.check_output(['z3', '-in', '-smt2'], input=data, timeout=30)
+        times.append((perf_counter_ns() - start) / 1e6)
+        require(result.split() == expected, 'incomplete or failed standalone proof')
+    print(
+        f'{name} {frontend} {len(data)} bytes {len(expected)} queries '
+        f'median {median(times):.3f} ms p95 {sorted(times)[ceil(samples * 0.95) - 1]:.3f} ms',
+        'samples',
+        ','.join(f'{v:.3f}' for v in times),
+        flush=True,
+    )
+
+
 def measure(samples):
     """Recheck the call boundary after replacing one verified private body."""
     for path in ('systems/composition.aid', 'arithmetic/normalize.aid'):
@@ -88,21 +106,7 @@ def measure(samples):
                 )
                 print('PASS unchanged caller formula', name, flush=True)
             for frontend, data in [('Python', proof.query.encode('ascii')), ('Rust', queries[0])]:
-                expected = ([b'sat'] if proof.entry_requirements else []) + [b'unsat'] * proof.conditions
-                require(data.count(b'(check-sat') == len(expected), 'wrong query count')
-                times = []
-                for _ in range(samples):
-                    start = perf_counter_ns()
-                    result = subprocess.check_output(['z3', '-in', '-smt2'], input=data, timeout=30)
-                    times.append((perf_counter_ns() - start) / 1e6)
-                    require(result.split() == expected, 'incomplete or failed standalone proof')
-                print(
-                    f'{name} {frontend} {len(data)} bytes {len(expected)} queries '
-                    f'median {median(times):.3f} ms p95 {sorted(times)[ceil(samples * 0.95) - 1]:.3f} ms',
-                    'samples',
-                    ','.join(f'{v:.3f}' for v in times),
-                    flush=True,
-                )
+                replay_cost(name, frontend, data, proof, samples)
 
 
 def main():

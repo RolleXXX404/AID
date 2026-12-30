@@ -1169,3 +1169,49 @@ fn conjugation_requires_every_row_and_column() {
     );
     error(&source.replace("= -src[i].im;", "= src[i].im;"), "E72");
 }
+
+#[test]
+fn nested_slice_failures_and_expressions_keep_both_depth_budgets() {
+    let n = 124;
+    let mut text =
+        "proc deep(data:loan view<u32,2>,x:u32)->u32 uses[read(data)] ensures[result==result] {"
+            .to_owned();
+    for i in 0..n {
+        text.push_str(&format!("let s{i}=slice(data,x,1) else {{"));
+    }
+    text.push_str(&format!("return {}x;", "x | ".repeat(n)));
+    for i in (0..n).rev() {
+        text.push_str(&format!("}}return s{i}[0];"));
+    }
+    text.push('}');
+    let m = compile(&text, Target::Aarch64).unwrap();
+    let ir = m.llvm_ir();
+    assert_eq!(ir.matches("icmp ule i32").count(), n);
+    assert_eq!(ir.matches("or i32").count(), n);
+}
+
+#[test]
+fn subranges_are_bounded_on_success_and_cannot_escape() {
+    let copy = include_str!("../examples/systems/slices.aid");
+    for target in [Target::Aarch64, Target::Wasm32] {
+        let ir = compile(copy, target).unwrap().llvm_ir();
+        assert_eq!(ir.matches("icmp ule i64").count(), 1);
+        assert!(ir.contains("getelementptr i32, ptr %p0, i64 %p1"));
+        assert!(!ir.contains("add i64"));
+    }
+    error(
+        &copy.replace("slice_mut(data, 2, 2)", "slice_mut(data, 1, 2)"),
+        "E95",
+    );
+    error(
+        &copy.replace("slice(src, offset, 2)", "slice(src, offset, 3)"),
+        "E77",
+    );
+    error(
+        &copy.replace(
+            "return copy_pair(left, right);",
+            "drop right;return copy_pair(left, right);",
+        ),
+        "E94",
+    );
+}

@@ -4,6 +4,81 @@
 use super::*;
 
 impl<'s> Parser<'s> {
+    pub(super) fn slice_binding(
+        &mut self,
+        at: Token<'s>,
+        name: Token<'s>,
+        input: Id,
+        offset: Id,
+        length: Id,
+    ) -> Result<Slice<'s>> {
+        let source = self.exprs[input].at;
+        if !matches!(self.exprs[input].kind, Expr::Name) {
+            return Err(at.error("E77", "expected a source, an offset and a constant length"));
+        }
+        let root = self
+            .aliases
+            .get(source.text)
+            .copied()
+            .unwrap_or(source.text);
+        let Some(&ty) = self
+            .params
+            .get(root)
+            .filter(|ty| ty.kind == Kind::View && (ty.record.is_none() || ty.block))
+        else {
+            return Err(source.error("E94", "slice needs an array or a block of records"));
+        };
+        let len = &self.exprs[length];
+        let count = match len.kind {
+            Expr::Literal(n) if len.induction.is_none() => {
+                if len.at.text == "-" {
+                    0
+                } else {
+                    n
+                }
+            }
+            Expr::Constant(n, t) if t.domain.is_none() => n,
+            _ => return Err(len.at.error("E04", "slice length must be a constant")),
+        };
+        if !(1..=64).contains(&count) || count > u64::from(ty.count) {
+            return Err(len
+                .at
+                .error("E04", "slice length must fit the source and be in 1..64"));
+        }
+        let mode = if at.text == "slice_mut" {
+            Mode::Edit
+        } else {
+            Mode::Loan
+        };
+        let view = Type {
+            mode,
+            count: count as u8,
+            ..ty
+        };
+        let site = (name.line, name.column);
+        if self.params.contains_key(name.text)
+            && (self.slices.get(name.text) != Some(&(root, view))
+                || self.slice_sites.get(name.text) != Some(&site))
+        {
+            return Err(name.error("E11", "conflicting slice name"));
+        }
+        self.params.insert(name.text, view);
+        self.slice_sites.insert(name.text, site);
+        self.slices.insert(name.text, (root, view));
+        let failure = if self.accept("else")? {
+            Some(Vec::new())
+        } else {
+            self.expect(";")?;
+            None
+        };
+        Ok(Slice {
+            source,
+            name,
+            offset,
+            failure,
+        })
+    }
+
     pub(super) fn statement_head(&mut self) -> Result<Token<'s>> {
         let mut at = self.take()?;
         if self.current.text == ":"

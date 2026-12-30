@@ -120,6 +120,11 @@ pub(crate) fn unmatched(program: &Program<'_>, options: &CodegenOptions) -> Opti
                 Stmt::Guard(_, failure)
                 | Stmt::Checked { failure, .. }
                 | Stmt::Fit { failure, .. } => stack.push(failure),
+                Stmt::Slice(part) => {
+                    if let Some(failure) = &part.failure {
+                        stack.push(failure);
+                    }
+                }
                 Stmt::Retry {
                     attempts, failure, ..
                 } => {

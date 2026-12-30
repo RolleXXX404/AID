@@ -79,6 +79,8 @@ struct Parser<'s> {
     records: Vec<Record<'s>>,
     params: BTreeMap<&'s str, Type>,
     aliases: BTreeMap<&'s str, &'s str>,
+    slices: BTreeMap<&'s str, (&'s str, Type)>,
+    slice_sites: BTreeMap<&'s str, (usize, usize)>,
     result: Type,
     in_post: bool,
     fp: bool,
@@ -112,6 +114,8 @@ pub fn parse(mut lexer: Lexer<'_>) -> Result<Program<'_>> {
         records: Vec::new(),
         params: BTreeMap::new(),
         aliases: BTreeMap::new(),
+        slices: BTreeMap::new(),
+        slice_sites: BTreeMap::new(),
         result: Type::scalar(64, None),
         in_post: false,
         fp: false,
@@ -390,9 +394,11 @@ impl<'s> Parser<'s> {
                 .error("E61", "named finish must be used in the procedure"));
         }
         self.finishes.clear();
+        self.slice_sites.clear();
         Ok(Procedure {
             loop_labels: std::mem::take(&mut self.loop_labels),
             aliases: std::mem::take(&mut self.aliases),
+            slices: std::mem::take(&mut self.slices),
             internal,
             effectful,
             requires,
@@ -673,7 +679,22 @@ impl<'s> Parser<'s> {
         } else {
             let value = self.expr(1, 0)?;
             let node = &self.exprs[value];
-            if self.current.text == "else"
+            if matches!(node.at.text, "slice" | "slice_mut")
+                && (self.current.text == "else" || !self.functions.contains(node.at.text))
+                && let Expr::Call(args) = &node.kind
+            {
+                if mutable || annotation.is_some() {
+                    return Err(name.error("E94", "a slice needs a fresh immutable binding"));
+                }
+                at = node.at;
+                let [source, offset, length] = args.as_slice() else {
+                    return Err(
+                        at.error("E77", "expected a source, an offset and a constant length")
+                    );
+                };
+                let binding = self.slice_binding(at, name, *source, *offset, *length)?;
+                Stmt::Slice(Box::new(binding))
+            } else if self.current.text == "else"
                 && matches!(node.at.text, "div_checked" | "rem_checked" | "fit")
                 && let Expr::Call(args) = &node.kind
             {
@@ -753,6 +774,11 @@ impl<'s> Parser<'s> {
             "let" => {
                 let mut binding = self.binding(at)?;
                 if let Stmt::Checked { failure, .. } | Stmt::Fit { failure, .. } = &mut binding.kind
+                {
+                    *failure = self.failure(depth)?;
+                }
+                if let Stmt::Slice(part) = &mut binding.kind
+                    && let Some(failure) = &mut part.failure
                 {
                     *failure = self.failure(depth)?;
                 }
@@ -1063,6 +1089,17 @@ impl<'s> Parser<'s> {
                 }
                 self.take()?;
                 let args = self.list(")", |p| p.expr(1, depth + 1))?;
+                if !matches!(name.text, "slice" | "slice_mut") || self.functions.contains(name.text)
+                {
+                    for &arg in &args {
+                        let operand = &mut self.exprs[arg];
+                        if matches!(operand.kind, Expr::Name)
+                            && let Some((_, ty)) = self.slices.get(operand.at.text)
+                        {
+                            operand.kind = Expr::Reference(operand.at, ty.writable());
+                        }
+                    }
+                }
                 self.push(name, Expr::Call(args))
             } else {
                 self.push(name, Expr::Name)

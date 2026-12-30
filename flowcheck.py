@@ -13,7 +13,7 @@ import floatmath as fm
 import casts
 from syntax import has_fp_type
 
-from flow import Branch, Change, Checked, Compute, Finish, Graph, Jump, LoanRef, Phi, ScalarPhi, Ref, Stage, Store
+from flow import Branch, Change, Checked, Compute, Finish, Graph, Jump, LoanRef, Phi, ScalarPhi, Ref, Slice, Stage, Store
 from flowshape import InvalidGraph, Representation, require
 from ownership import Rights
 from syntax import MAX_CALL_DEPTH, MAX_CALLS, AidError, Domain, Procedure, Token
@@ -584,6 +584,8 @@ def last_scalar_uses(graph: Graph) -> dict[str, int] | None:
                     touch(operand, positions.get(predecessor, i) + 1)
             elif isinstance(inst, (Store, Stage)):
                 touch(inst.value, i)
+            elif isinstance(inst, Slice):
+                touch(inst.offset, i)
     return last
 
 
@@ -643,8 +645,6 @@ class Verifier:
             order = [t.s for t in proc.order]
             require(order and sorted(order) == sorted(self.linear), 'invalid resolution order')
             self.linear = order
-        require(all(alias not in names and root in self.resources and self.resources[root].kind!='signal'
-                    for alias,root in proc.aliases.items()),'invalid resource alias')
         kinds = {'read': {'view', 'receipt'}, 'acquire': {'signal'},'write':{'view'},
                  'publish': {'slot'}, 'consume': {'receipt'}}
         for effect, name, code in proc.effects:
@@ -663,6 +663,23 @@ class Verifier:
         for name, ty in self.resources.items():
             if ty.block and ty.writable:
                 require(('write',name) in self.effects, 'missing exclusive block effect')
+        for alias, (root, ty) in proc.slices.items():
+            base = self.resources.get(root)
+            require(alias not in names and alias not in proc.aliases and base is not None
+                    and base.kind == ty.kind == 'view' and (not base.record or base.block)
+                    and ty.mode in ('loan', 'edit') and (not ty.writable or base.writable)
+                    and ty.size <= base.size and ty.width == base.width and ty.block == base.block
+                    and ty.record == base.record and ty.domain == base.domain,
+                    'invalid derived view')
+            self.resources[alias] = ty
+            names.add(alias)
+            if ('read', root) in self.effects:
+                self.effects['read', alias] = None
+            if ty.writable and ('write', root) in self.effects:
+                self.effects['write', alias] = None
+            require(('write' if ty.writable else 'read', alias) in self.effects, 'missing slice effect')
+        require(all(alias not in names and root in self.resources and self.resources[root].kind!='signal'
+                    for alias,root in proc.aliases.items()),'invalid resource alias')
         for name in self.linear:
             op = 'publish' if self.resources[name].kind == 'slot' else 'consume'
             require((op, name) in self.effects, 'linear resource without terminal contract')
@@ -1139,6 +1156,18 @@ class Verifier:
                     if inst.op in ('member', 'index', 'row_field'):
                         frame.read(inst)
                     self.producers[inst.result] = inst
+                elif isinstance(inst, Slice):
+                    require(inst.name in self.proc.slices, 'missing slice declaration')
+                    parent, ty = self.proc.slices[inst.name]
+                    require(ty.writable == (inst.token.s == 'slice_mut'), 'wrong slice mode')
+                    require(inst.offset.width in INTEGERS and inst.offset.domain is None, 'invalid slice index')
+                    low, high = frame.bounds(inst.offset)
+                    last = self.resources[parent].size - ty.size
+                    require(0 <= low <= high <= last or frame.dead, 'unproved slice bound')
+                    frame.rights.region(self.proc, inst.token, inst.source, inst.name, min(low,last), min(high,last))
+                    if ty.writable:
+                        frame.invalidate(parent)
+                    frame.invalidate(inst.name)
                 elif isinstance(inst,Change):
                     root=frame.rights.change(self.proc,self.resources,inst.token,inst.op,inst.source,inst.name)
                     require(root==inst.resource,'invalid ownership transition')

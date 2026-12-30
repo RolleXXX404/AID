@@ -14,7 +14,7 @@ pub enum Kind {
     Receipt,
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Type {
     pub mode: Mode,
     pub kind: Kind,
@@ -203,7 +203,15 @@ pub struct Induction<'s> {
     pub expandable_only: bool,
 }
 
+pub struct Slice<'s> {
+    pub source: Token<'s>,
+    pub name: Token<'s>,
+    pub offset: Id,
+    pub failure: Option<Block<'s>>,
+}
+
 pub enum Stmt<'s> {
+    Slice(Box<Slice<'s>>),
     Move(Token<'s>, Token<'s>),
     Drop(Token<'s>),
     Store(Token<'s>, u64, Id, Option<IndexUse<'s>>),
@@ -262,6 +270,7 @@ pub struct Effect<'s> {
 
 pub struct Procedure<'s> {
     pub aliases: BTreeMap<&'s str, &'s str>,
+    pub slices: BTreeMap<&'s str, (&'s str, Type)>,
     pub internal: bool,
     pub effectful: bool,
     pub requires: Vec<Id>,

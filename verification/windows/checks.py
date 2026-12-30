@@ -55,6 +55,7 @@ def rejections():
         (base.replace('32,8', '32,9'), ['t.x=3x3']),
         (base + base.replace('proc t', 'proc aid_window_t'), [key]),
         ('fn identity(x:u32)->u32=x;' + base, [key]),
+        (base.replace('return x[7]', 'let part=slice(x,3,2); return part[1]'), [key]),
         ('module m {pub ' + base + '}', [key]),
         (
             base.replace('8>)', '8>,s: signal<u32>)')

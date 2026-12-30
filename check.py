@@ -9,7 +9,7 @@ import floatmath as fm
 from syntax import F32, F64, INTEGER_TARGETS, has_fp_type
 import casts
 from ownership import Rights
-from flow import Store, Change, LoanRef
+from flow import Store, Change, LoanRef, Slice
 
 from flow import Block, Branch, Checked, Compute, Finish, Graph, Jump, Phi, ScalarPhi, Ref, Stage
 from aidopt import fuse_guards as optimize_prefix
@@ -575,6 +575,12 @@ class Checker:
             if code is not None and code >= 1 << self.p.result:
                 t.fail('E10', 'success code exceeds result type')
             self.effects[key] = code
+        for alias, (parent, ty) in self.p.slices.items():
+            self.resources[alias] = ty
+            if ('read', parent) in self.effects:
+                self.effects['read', alias] = None
+            if ty.writable and ('write', parent) in self.effects:
+                self.effects['write', alias] = None
         for name in self.order:
             effect = 'publish' if self.resources[name].kind == 'slot' else 'consume'
             if (effect, name) not in self.effects:
@@ -1276,15 +1282,53 @@ class Checker:
         self.current = join
         return self.merge(env, paths, st.t)
 
+    def open_slice(self, env, st):
+        source, dest, offset, failure = st.args
+        root, ty = self.p.slices[dest.s]
+        parent = self.resources[root]
+        if ty.writable and not parent.writable:
+            source.fail('E95', 'slice_mut needs an exclusive backing object')
+        effect = 'write' if ty.writable else 'read'
+        if (effect, root) not in self.effects:
+            source.fail('E21', f'missing effect {effect}({root})')
+        value = self.value(env, offset)
+        if value.ref.domain or value.w not in (32,64):
+            offset.t.fail('E55', 'slice offset must be u32 or u64')
+        maximum = parent.size - ty.size
+        start = value.ref
+        if failure is not None:
+            # Bind once, including acquire and mutable expressions. Test the
+            # offset before constructing the pointer, without adding length.
+            start = self.operation(dest, 'bind', value.w, [start])
+            test = self.operation(st.t, '<=', 1, [start, Ref(maximum, value.w)])
+            yes, no = self.labels()
+            self.terminate(Branch(st.t, test, yes, no))
+            self.current = no
+            self.block(env.fork(), failure, st.t)
+            self.current = yes
+            if value.lo > maximum:
+                env.dead = True
+        elif value.hi > maximum:
+            offset.t.fail('E24', 'slice offset is not proved in bounds, add an else exit')
+        env.rights.region(self.p, source, source.s, dest.s, min(value.lo, maximum), min(value.hi, maximum))
+        if ty.writable:
+            env.invalidate(self.p, root)
+        env.invalidate(self.p, dest.s)
+        self.instructions.append(Slice(st.t, source.s, dest.s, start))
+
     def block(self, env, body, origin, *, fallthrough=False):
         done = False
+        opened = []
         for position, st in enumerate(body):
             if done:
                 st.t.fail('E34', 'statement after terminal operation')
             op, args = st.op, st.args
             if self.trace is not None:
                 self.trace.start(self, st, env)
-            if op in ('move','drop','borrow'):
+            if op == 'slice':
+                self.open_slice(env, st)
+                opened.append(args[1])
+            elif op in ('move','drop','borrow'):
                 source=args[0]
                 dest=args[1].s if op!='drop' else None
                 mode=st.t.s
@@ -1412,6 +1456,11 @@ class Checker:
                 self.trace.end(self, st, None if done else env)
         if not done:
             if fallthrough:
+                for local in reversed(opened):
+                    if local.s in env.rights.regions:
+                        env.rights.change(self.p, self.resources, local, 'drop', local.s, None)
+                        self.instructions.append(Change(local, 'drop', local.s, None, local.s))
+                        env.invalidate(self.p, local.s)
                 return env
             env.fail(origin, 'E36', 'all paths must return or resolve their linear resource')
         return None

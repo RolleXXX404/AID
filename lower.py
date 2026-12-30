@@ -6,7 +6,7 @@ from signedmath import signed
 from floatmath import real
 import floatlower as fp
 import casts
-from flow import Store,Change,LoanRef
+from flow import Store,Change,LoanRef,Slice
 from flow import Branch, Checked, Compute, Finish, Graph, Jump, Phi, ScalarPhi, Ref, Stage
 from flowcheck import verify_graph, require
 from syntax import Procedure, WRAPPING
@@ -231,6 +231,13 @@ class Emitter:
 
     def instruction(self, inst, pending):
         if isinstance(inst,Change):
+            return
+        if isinstance(inst, Slice):
+            root, ty = self.proc.slices[inst.name]
+            _, ptr = self.resources[root]
+            unit = f'[{ty.record.size} x i8]' if ty.block else fp.llvm_type(ty)
+            addr = self.fresh(f'getelementptr {unit}, ptr {ptr}, {self.typed(inst.offset)}')
+            self.resources[inst.name] = ty, addr
             return
         if isinstance(inst,Store):
             ty,ptr=self.resources[inst.resource]

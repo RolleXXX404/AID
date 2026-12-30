@@ -10,11 +10,13 @@ pub struct Rights<'s> {
     owners: BTreeMap<&'s str, Option<&'s str>>,
     borrows: Vec<(&'s str, Token<'s>, bool)>,
     changed: BTreeMap<&'s str, Token<'s>>,
+    regions: BTreeMap<&'s str, (&'s str, bool, u64, u64)>,
 }
 
 impl<'s> Rights<'s> {
     pub fn compatible(&self, other: &Self) -> bool {
         self.owners == other.owners
+            && self.regions == other.regions
             && self.borrows.len() == other.borrows.len()
             && self
                 .borrows
@@ -24,7 +26,34 @@ impl<'s> Rights<'s> {
     }
 
     pub fn access(&self, proc: &Procedure<'s>, name: Token<'s>, mode: &str) -> Result<Token<'s>> {
+        self.range_access(proc, name, mode, None)
+    }
+
+    fn range_access(
+        &self,
+        proc: &Procedure<'s>,
+        name: Token<'s>,
+        mode: &str,
+        span: Option<(u64, u64)>,
+    ) -> Result<Token<'s>> {
         let root = proc.root(name.text);
+        if proc.slices.contains_key(root) && !self.regions.contains_key(root) {
+            return Err(name.error("E94", "slice lifetime has ended"));
+        }
+        for (&alias, &(parent, exclusive, lower, upper)) in &self.regions {
+            if parent != root || !exclusive && matches!(mode, "read" | "loan") {
+                continue;
+            }
+            if span.is_some_and(|(lo, hi)| hi <= lower || upper <= lo) {
+                continue;
+            }
+            return Err(name
+                .error(
+                    "E95",
+                    format!("{mode} may overlap slice {alias} of {parent}"),
+                )
+                .note(self.changed[alias], "slice starts here"));
+        }
         let owner = self.owners.get(root).copied().unwrap_or(Some(root));
         if owner != Some(name.text) && !self.borrows.iter().any(|(_, t, _)| t.text == name.text) {
             let mut err = name.error("E94", format!("{} is no longer available", name.text));
@@ -50,6 +79,35 @@ impl<'s> Rights<'s> {
         Ok(Token { text: root, ..name })
     }
 
+    pub fn region(
+        &mut self,
+        proc: &Procedure<'s>,
+        source: Token<'s>,
+        name: Token<'s>,
+        low: u64,
+        high: u64,
+    ) -> Result<()> {
+        if self.regions.contains_key(name.text) {
+            return Err(source.error("E11", "duplicate live slice binding"));
+        }
+        let (root, ty) = proc.slices[name.text];
+        let end = high + u64::from(ty.count);
+        self.range_access(
+            proc,
+            source,
+            if ty.writable() { "write" } else { "loan" },
+            Some((low, end)),
+        )?;
+        self.regions
+            .insert(name.text, (root, ty.writable(), low, end));
+        self.changed.insert(name.text, source);
+        Ok(())
+    }
+
+    pub fn live_region(&self, name: &str) -> bool {
+        self.regions.contains_key(name)
+    }
+
     pub fn change(
         &mut self,
         proc: &Procedure<'s>,
@@ -64,6 +122,9 @@ impl<'s> Rights<'s> {
             .filter(|ty| matches!(ty.kind, Kind::View | Kind::Receipt | Kind::Slot))
             .ok_or_else(|| source.error("E94", "expected an object, slot or receipt"))?;
         if mode == "drop" {
+            if source.text == root && self.regions.remove(root).is_some() {
+                return Ok(());
+            }
             if ty.kind != Kind::View || ty.mode != Mode::Own {
                 return Err(source.error("E96", "only an owned memory object may be dropped"));
             }

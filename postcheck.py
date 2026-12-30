@@ -18,7 +18,7 @@ from syntax import INTEGER_TARGETS
 
 from flow import Branch, Checked, Compute, Finish, Jump, Phi, ScalarPhi, Stage
 import solver_bridge
-from flow import Store,LoanRef
+from flow import Store,LoanRef,Slice
 from syntax import MAX_DEPTH, I64, F64, AidError, Domain, Note, OUTCOMES, WRAPPING
 
 # No session is active during ordinary single-target compilation.
@@ -282,6 +282,8 @@ class Obligations:
         self.bindings = None
         self.loan_args={}
         self.edit_args = {}
+        self.regions = {}
+        self.region_events = {}
         self.block_loans = {}
         self.params = {name.s: (i, ty) for i, (name, ty) in enumerate(proc.params)}
         self.effects = {(op.s, n.s) for op, n, _ in proc.effects}
@@ -370,15 +372,12 @@ class Obligations:
         }
         for i, ((n, ty), x) in enumerate(zip(fn.params, inst.args, strict=True)):
             if isinstance(x, LoanRef):
-                if ty.block and not self.params[x.resource][1].writable:
+                if ty.block and x.resource in self.params and not self.params[x.resource][1].writable:
                     # The entry state suffices only for an immutable root.
                     # A loan of an edit block must see preceding stores.
                     self.block_loans[n.s] = (ty, x.resource, i if fn.requires else None)
                     continue
-                cells = [
-                    fields[x.resource, i] if (x.resource, i) in fields else self.memory(x.resource, i)
-                    for i in range(ty.cells)
-                ]
+                cells = [self.read_cell(fields, x.resource, i) for i in range(ty.cells)]
                 self.loan_args[n.s] = (ty, cells)
         self.bindings['result'] = Value(result, fn.result, fn.returns)
         if fn.requires:
@@ -423,7 +422,7 @@ class Obligations:
                     continue
                 flag = f'write{self.call_count}_{i}'
                 self.lines.append(f'(declare-const {flag} Bool)')
-                self.store_paths.setdefault(arg.resource, {})[both(on, flag)] = None
+                self.store_paths.setdefault(self.backing(arg.resource), {})[both(on, flag)] = None
                 after = []
                 for j, prior in enumerate(before):
                     field = ty.element(j)
@@ -431,7 +430,7 @@ class Obligations:
                     label = f'{fn.name.s}()#{self.call_count}.{ty.label(n.s, j)}'
                     value = self.input(key, field, label)
                     term = self.share(f'(ite {flag} {value} {prior})', field.width)
-                    fields[arg.resource, j] = term
+                    self.write_cell(fields, arg.resource, j, term)
                     after.append(term)
                 self.edit_args[n.s] = (flag, after)
         for clause in fn.ensures:
@@ -472,6 +471,58 @@ class Obligations:
         i, ty = self.params[name]
         key = ty.label(name, index)
         return self.input(f'm{i}_{index}', ty.element(index), key)
+
+    def backing(self, name):
+        return self.regions[name][0] if name in self.regions else name
+
+    def view_type(self, name):
+        if name in self.proc.slices:
+            return self.proc.slices[name][1]
+        return self.params[name][1]
+
+    def open_slice(self, inst):
+        parent, ty = self.proc.slices[inst.name]
+        start = self.ref(inst.offset)
+        if inst.offset.width == 32:
+            start = f'((_ zero_extend 32) {start})'
+        fixed = inst.offset.key if type(inst.offset.key) is int else None
+        if parent in self.regions:
+            parent, outer, literal_start = self.regions[parent]
+            start = self.share(f'(bvadd {outer} {start})', 64)
+            fixed = literal_start + fixed if None not in (literal_start, fixed) else None
+        self.regions[inst.name] = parent, start, fixed
+
+    def positions(self, name, index):
+        root, start, fixed = self.regions[name]
+        ty = self.view_type(name)
+        stride = len(ty.record.fields) if ty.block else 1
+        if fixed is not None:
+            yield (root, fixed * stride + index), 'true'
+        else:
+            # Finite selection over valid *starts*. A write preserves all
+            # other cells of the root, including the other fields in a row.
+            for i in range(self.params[root][1].size - ty.size + 1):
+                yield (root, i * stride + index), f'(= {start} {word(i,64)})'
+
+    def read_cell(self, fields, name, index):
+        if name not in self.regions:
+            return fields[name,index] if (name,index) in fields else self.memory(name,index)
+        width = self.view_type(name).element(index).width
+        options = [(path, fields[key] if key in fields else self.memory(*key))
+                   for key, path in self.positions(name, index)]
+        return self.share(choose(options, word(0,width)),width)
+
+    def write_cell(self, fields, name, index, value):
+        if name not in self.regions:
+            fields[name,index] = value
+            return
+        width = self.view_type(name).element(index).width
+        for key, path in self.positions(name,index):
+            if path == 'true':
+                fields[key] = value
+            else:
+                old = fields[key] if key in fields else self.memory(*key)
+                fields[key] = self.share(f'(ite {path} {value} {old})',width)
 
     def decode_word(self, name, value):
         """Translate solver words only at the boundary with the source model."""
@@ -634,18 +685,18 @@ class Obligations:
             return self.acquire(inst, on)
         if op in ('index', 'member', 'row_field'):
             index = inst.args[0]
-            ty = self.params[name][1]
+            ty = self.view_type(name)
 
             def read(i):
                 if op == 'row_field':
                     i = i * len(ty.record.fields) + inst.args[1].key
-                return fields[name, i] if (name, i) in fields else self.memory(name, i)
+                return self.read_cell(fields, name, i)
 
             if type(index.key) is int:
                 return read(index.key)
             choices = [
                 (f'(= {values[0]} {word(i, index.width)})', read(i))
-                for i in range(self.params[name][1].size)
+                for i in range(ty.size)
             ]
             return choose(choices, word(0, w))
         if op == 'bits':
@@ -682,14 +733,18 @@ class Obligations:
                         w=ty.element(i).width
                         fields[name,i]=self.share(choose(choices,word(0,w)),w)
             for inst in block.instructions:
+                if isinstance(inst, (Compute, Store)) and inst.resource in self.regions:
+                    self.region_events[id(inst)] = self.regions[inst.resource][:2]
                 if isinstance(inst, Compute):
                     term = self.call(inst, on, fields) if inst.op == 'call' else self.compute(inst, fields, on)
                     self.define(inst.result.key, inst.result.width, term)
+                elif isinstance(inst,Slice):
+                    self.open_slice(inst)
                 elif isinstance(inst,Store):
                     # The verified store already carries the root of a move
                     # or edit. Reaching the block executes all of its stores.
-                    self.store_paths.setdefault(inst.resource, {})[on] = None
-                    fields[inst.resource,inst.index]=self.ref(inst.value)
+                    self.store_paths.setdefault(self.backing(inst.resource), {})[on] = None
+                    self.write_cell(fields,inst.resource,inst.index,self.ref(inst.value))
                 elif isinstance(inst, Stage):
                     fields[inst.slot, inst.index] = self.ref(inst.value)
                 elif isinstance(inst,ScalarPhi):

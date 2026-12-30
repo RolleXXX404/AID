@@ -1,0 +1,27 @@
+use f32 as Real;
+
+// A sample contributes to the two neighbouring positions of a histogram.
+internal proc deposit(input: loan view<Real,32>, out: edit view<Real,33>, weight: Real) -> u32
+    uses [fp, read(input), read(out), write(out)]
+    ensures [result == 0, !unwritten(out)] {
+    for j in 0..32 {
+        let v = input[j];
+        out[j] += v * (1.0 - weight);
+        out[j+1] += v * weight;
+    }
+    return 0;
+}
+
+proc add_band(samples: loan view<Real,64>, begin: u32,
+              bins: edit view<Real,64>, position: u64, weight: Real) -> u32
+    uses [fp, read(samples), read(bins), write(bins)]
+    ensures [
+        begin > 32 => result == 1,
+        begin <= 32 && position > 31 => result == 2,
+        begin <= 32 && position <= 31 => result == 0 && !unwritten(bins),
+        result != 0 => unwritten(bins)
+    ] {
+    let block = slice(samples, begin, 32) else return 1;
+    let target = slice_mut(bins, position, 33) else return 2;
+    return deposit(block, target, weight);
+}

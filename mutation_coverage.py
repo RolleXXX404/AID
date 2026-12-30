@@ -43,7 +43,7 @@ def stores(body):
     for st, path in indexed_stores(body.proc.body):
         slot, index, _ = st.args
         key = body.proc.aliases.get(slot.s, slot.s)
-        ty = body.params[key]
+        ty = body.proc.slices[key][1] if key in body.proc.slices else body.params[key]
         if not ty.writable or ty.record or ty.domain:
             continue
         opening = locations[slot.line, slot.col] + 1

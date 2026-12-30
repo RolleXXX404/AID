@@ -48,7 +48,7 @@ class Observer(Side):
                     inst
                     for inst in b.instructions
                     if isinstance(inst, Store)
-                    and inst.resource not in self.rule.local
+                    and self.p.region_events.get(id(inst), (inst.resource,))[0] not in self.rule.local
                     and (inst.resource, inst.index) not in self.rule.hidden
                 ],
             )
