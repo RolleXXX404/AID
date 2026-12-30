@@ -384,7 +384,9 @@ def c_types(module):
             yield f'_Static_assert(offsetof({ty}, {key}) == {field.offset}, "{ty}.{key} offset");'
 
 
-def c_header(module):
+def c_header(module, *, guest=False):
+    if guest != (module.target == 'wasm32'):
+        raise ValueError('wasm32 requires a guest interface, use --format target-c')
     declarations = []
     atomic_widths = set()
     for proc in module.exports.values():
@@ -403,7 +405,17 @@ def c_header(module):
     if module.records:
         body.append('#include <stddef.h>')
     body.extend(c_types(module))
-    body.append('_Static_assert(sizeof(void *) == 8, "AID requires 64-bit pointers");')
+    if guest:
+        if atomic_widths:
+            raise ValueError('atomic endpoints cannot be declared for a wasm32 guest')
+        body.extend([
+            '#ifndef __wasm32__',
+            '#error "AID guest declarations require a wasm32 compiler"',
+            '#endif',
+            '_Static_assert(sizeof(void *) == 4, "AID guest requires 32-bit pointers");',
+        ])
+    else:
+        body.append('_Static_assert(sizeof(void *) == 8, "AID requires 64-bit pointers");')
     for w in sorted(atomic_widths):
         body.append(f'_Static_assert(sizeof(_Atomic uint{w}_t) == {w // 8} && '
                     f'_Alignof(_Atomic uint{w}_t) >= {w // 8}, "AID atomic u{w} ABI");')
@@ -493,8 +505,10 @@ def rust_declarations(module):
 def interface(module, style='json', *, simd=None):
     if style == 'json':
         return json.dumps(describe(module, simd=simd), indent=2, ensure_ascii=False) + '\n'
+    if style == 'target-c':
+        return c_header(module, guest=module.target == 'wasm32')
     if module.target == 'wasm32':
-        raise ValueError('wasm32 requires a guest interface, use --format json')
+        raise ValueError('wasm32 requires a guest interface, use --format target-c or json')
     if style == 'c':
         return c_header(module)
     if style == 'rust':

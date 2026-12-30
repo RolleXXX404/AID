@@ -281,6 +281,8 @@ python3 -B aidc.py replay frame-run/FrameGate.json --case buffer --rust
 
 ## Внешний пример Strata
 
+После сборки фронтендов `python3 -B -m verification.strata.archive ../AID-Strata` сверяет четыре записи контракта и отрицательные варианты. `python3 -B -m verification.strata.c_bindings ../AID-Strata --cross` проверяет заголовки, компоновку и вызовы на хосте, в QEMU user-mode и Node. Для отдельной [проверки C11 без внешнего проекта](../verification/guest_c.py) достаточно `python3 -B verification/cross.py --rust`.
+
 [Проверка упаковки ключа](strata.md#повторение) после сборки `check_corpus` в debug и release и `aidc-rs` в release выполняется командой `python3 -B -m verification.strata.shifts ../AID-Strata`. Для [перебора малых интервалов](../tests/test_left_shift.py) достаточно `PYTHONPATH=tests python3 -B -m unittest -v test_left_shift` без внешних файлов, LLVM и Z3.
 
 ## Внешние примеры AID Scope и AID Ark

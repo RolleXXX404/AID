@@ -78,7 +78,9 @@ def main():
     parser.add_argument('--no-guard-fusion', action='store_false', dest='fuse_guards',
                         help='retain the original three capacity guards in the checked graph')
     parser.add_argument('-o', '--out', type=Path, help='output file or a new directory for build')
-    parser.add_argument('--format', choices=('json', 'c', 'rust', 'smt2'), help='interface or proof output')
+    parser.add_argument('--format', choices=('json', 'c', 'target-c', 'rust', 'smt2'), help='interface or proof output')
+    parser.add_argument('--compare-abi', type=Path, metavar='ABI.json',
+                        help='compare logical declarations against another target before writing an interface')
     parser.add_argument('--proc', help='procedure name for run, optional filter for flow, prove or specialize')
     parser.add_argument('--bind', help='specialize a scalar parameter, e.g. --bind n=8')
     parser.add_argument('--args', default='[]', help='JSON array of inputs for run')
@@ -100,6 +102,8 @@ def main():
     args = parser.parse_args(argv)
     if args.also_target and args.action!='build':
         parser.error('--also-target requires build')
+    if args.compare_abi and args.action != 'abi':
+        parser.error('--compare-abi requires abi')
     if args.profile and (args.action!='prove' or args.format=='smt2'):
         parser.error('--profile requires prove with JSON output')
     requested_simd=args.simd
@@ -183,6 +187,11 @@ def main():
         if args.out and any(path.resolve() == args.out.resolve()
                          or (args.out.exists() and path.samefile(args.out)) for path in paths):
             parser.error('refusing to overwrite the input source')
+        if args.out and args.compare_abi and (
+            args.out.resolve() == args.compare_abi.resolve()
+            or (args.out.exists() and args.compare_abi.samefile(args.out))
+        ):
+            parser.error('refusing to overwrite the reference ABI')
         inputs=[path.read_bytes() for path in paths]
         parts = [normalize_source(data.decode('utf-8')) for data in inputs]
         source='\n'.join(parts)
@@ -243,6 +252,9 @@ def main():
         elif args.action == 'run':
             data = (json.dumps(run(m, args.proc, json.loads(args.args)), indent=2) + '\n').encode()
         elif args.action == 'abi':
+            if args.compare_abi:
+                from abi_peer import compare
+                compare(m, args.compare_abi.read_text(encoding='utf-8'), simd=args.simd)
             data = interface(m, args.format or 'json', simd=args.simd).encode()
         elif args.action == 'flow':
             if args.proc and args.proc not in m.procs:

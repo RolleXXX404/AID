@@ -1,0 +1,89 @@
+"""Compare logical AID interfaces without conflating native and guest pointers."""
+
+from __future__ import annotations
+
+import json
+
+from abi import describe, extension, target_info
+from aidllvm import TARGETS
+
+
+def unique(fields):
+    result = {}
+    for key, value in fields:
+        if key in result:
+            raise ValueError(f'duplicate ABI key {key!r}')
+        result[key] = value
+    return result
+
+
+def canonical(obj):
+    # JSON null, Booleans and unsigned integer fields must remain distinct.
+    return json.dumps(obj, sort_keys=True, allow_nan=False, separators=(',', ':'))
+
+
+def projected(data):
+    if (
+        data['format'] != 'aid.module'
+        or type(data['version']) is not int
+        or data['version'] not in (1, 2, 3)
+    ):
+        raise ValueError('unsupported AID ABI document')
+    physical = data['target']
+    target = physical['name']
+    supported = data['supported_targets']
+    if (
+        target not in TARGETS
+        or not isinstance(supported, list)
+        or target not in supported
+        or len(set(supported)) != len(supported)
+        or not set(supported) <= set(TARGETS)
+    ):
+        raise ValueError('incompatible ABI target')
+    profile = target_info(target)
+    for key in ('triple', 'calling_convention', 'endian', 'pointer_bits', 'object_format'):
+        if canonical(physical[key]) != canonical(profile[key]):
+            raise ValueError(f'invalid {target} ABI {key}')
+
+    def argument(arg):
+        if arg['type'] == 'pointer':
+            return arg
+        if arg['type'] not in ('u32', 'u64') or arg['extension'] != extension(int(arg['type'][1:]), target):
+            raise ValueError(f'invalid scalar extension for {target}')
+        return {key: value for key, value in arg.items() if key != 'extension'}
+
+    symbols = {}
+    if not isinstance(data['procedures'], list):
+        raise ValueError('invalid ABI procedure list')
+    for proc in data['procedures']:
+        name = proc['symbol']
+        if not isinstance(name, str) or name in symbols or proc.get('internal'):
+            raise ValueError('invalid exported ABI symbol')
+        if not isinstance(proc['arguments'], list):
+            raise ValueError('invalid ABI arguments')
+        fields = {k: proc[k] for k in ('qualified', 'completion_order', 'group_atomic') if k in proc}
+        symbols[name] = dict(
+            parameters=proc['parameters'],
+            effects=proc['effects'],
+            arguments=[argument(a) for a in proc['arguments']],
+            result=argument(proc['result']),
+            **fields,
+        )
+    return symbols, {k: data.get(k, []) for k in ('wires', 'records', 'domains', 'constants')}
+
+
+def compare(module, reference, *, simd=None):
+    """Check declared effects and types. Contracts and generated code have separate proofs."""
+    expected, types = projected(describe(module, simd=simd))
+    try:
+        actual, other = projected(json.loads(reference, object_pairs_hook=unique))
+    except (TypeError, KeyError, IndexError, AttributeError) as error:
+        raise ValueError('invalid logical interface document') from error
+    if actual.keys() != expected.keys():
+        raise ValueError('logical ABI mismatch in exported symbols')
+    for symbol in expected:
+        if canonical(actual[symbol]) != canonical(expected[symbol]):
+            raise ValueError(f'logical ABI mismatch in {symbol}')
+    for kind in types:
+        if canonical(types[kind]) != canonical(other[kind]):
+            raise ValueError(f'logical ABI mismatch in {kind}')

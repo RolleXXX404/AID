@@ -31,6 +31,8 @@ def main():
     cc = shutil.which('clang-19') or shutil.which('clang')
     if not cc or not all(shutil.which(tool) for tool in ('ld.lld', 'wasm-ld', 'node')):
         raise SystemExit('Install Clang, LLD (ld.lld and wasm-ld) and Node.js for the cross tests.')
+    from verification.guest_c import guest_c
+    guest_c(cc, args.rust)
     for target, flags in FLAGS.items():
         emulator = shutil.which(f'qemu-{target}')
         if not emulator:

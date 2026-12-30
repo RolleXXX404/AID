@@ -1,0 +1,101 @@
+Host Linux aarch64, Python 3.13.5, 19.1.7
+AID baseline c6d9122, optional target C and ABI comparison before publication
+$ PYTHONPATH=tests python3 -B -m unittest -v test_abi test_guest_abi test_build test_cli
+test_cli_json_does_not_load_llvm (test_abi.AbiTests.test_cli_json_does_not_load_llvm) ... ok
+test_contract_retains_full_u64 (test_abi.AbiTests.test_contract_retains_full_u64) ... ok
+test_expanded_slot_in_middle (test_abi.AbiTests.test_expanded_slot_in_middle) ... ok
+test_other_native_profiles (test_abi.AbiTests.test_other_native_profiles) ... ok
+test_pointer_qualifiers (test_abi.AbiTests.test_pointer_qualifiers) ... ok
+test_reject_c_conflict (test_abi.AbiTests.test_reject_c_conflict) ... ok
+test_rust_alias_keeps_link_name (test_abi.AbiTests.test_rust_alias_keeps_link_name) ... ok
+test_wire_ranges_and_wasm_pointer (test_abi.AbiTests.test_wire_ranges_and_wasm_pointer) ... ok
+test_zero_arguments (test_abi.AbiTests.test_zero_arguments) ... ok
+test_cli_comparison_precedes_any_output (test_guest_abi.GuestTests.test_cli_comparison_precedes_any_output) ... ok
+test_effects_and_ownership_are_interface_changes (test_guest_abi.GuestTests.test_effects_and_ownership_are_interface_changes) ... ok
+test_guest_target_header_and_logical_comparison (test_guest_abi.GuestTests.test_guest_target_header_and_logical_comparison) ... ok
+test_interface_comparison_ignores_local_layout_of_code (test_guest_abi.GuestTests.test_interface_comparison_ignores_local_layout_of_code) ... ok
+test_abi_flow_and_proofs_keep_the_same_input_during_emission (test_build.BuildTests.test_abi_flow_and_proofs_keep_the_same_input_during_emission) ... ok
+test_bad_sections_and_bad_instructions (test_build.BuildTests.test_bad_sections_and_bad_instructions) ... ok
+test_build_inputs_only_share_immutable_definitions (test_build.BuildTests.test_build_inputs_only_share_immutable_definitions) ... ok
+test_build_rejects_metadata_drift_and_detached_copies (test_build.BuildTests.test_build_rejects_metadata_drift_and_detached_copies) ... ok
+test_build_rejects_mixed_inputs_before_llvm (test_build.BuildTests.test_build_rejects_mixed_inputs_before_llvm) ... ok
+test_c_name_conflict_does_not_discard_elf (test_build.BuildTests.test_c_name_conflict_does_not_discard_elf) ... ok
+test_cli_preserves_input_bytes (test_build.BuildTests.test_cli_preserves_input_bytes) ... ok
+test_failed_checks_leave_no_partial_output (test_build.BuildTests.test_failed_checks_leave_no_partial_output) ... ok
+test_native_reports_match_checked_ir_and_actual_object (test_build.BuildTests.test_native_reports_match_checked_ir_and_actual_object) ... ok
+test_normalized_line_endings_preserve_original_utf8 (test_build.BuildTests.test_normalized_line_endings_preserve_original_utf8) ... ok
+test_output_is_reproducible_in_other_directories (test_build.BuildTests.test_output_is_reproducible_in_other_directories) ... ok
+test_unknown_is_not_zero_stack (test_build.BuildTests.test_unknown_is_not_zero_stack) ... ok
+test_wasm_is_relocatable_and_not_a_native_audit (test_build.BuildTests.test_wasm_is_relocatable_and_not_a_native_audit) ... ok
+test_flow_filter (test_cli.CliTests.test_flow_filter) ... ok
+test_json_is_for_errors (test_cli.CliTests.test_json_is_for_errors) ... ok
+test_no_output_clobber_on_error (test_cli.CliTests.test_no_output_clobber_on_error) ... ok
+test_reject_source_alias (test_cli.CliTests.test_reject_source_alias) ... ok
+test_collection_does_not_create_partial_module (test_cli.CollectDiagnosticTests.test_collection_does_not_create_partial_module) ... ok
+test_deep_input_has_a_structured_diagnostic (test_cli.CollectDiagnosticTests.test_deep_input_has_a_structured_diagnostic) ... ok
+test_json_is_always_a_list_and_the_previous_output_survives (test_cli.CollectDiagnosticTests.test_json_is_always_a_list_and_the_previous_output_survives) ... ok
+test_already_staged (test_cli.DiagnosticTests.test_already_staged) ... ok
+test_false_branch_and_reversed_comparison (test_cli.DiagnosticTests.test_false_branch_and_reversed_comparison) ... ok
+test_incomplete_block_after_let_points_to_opening_statement (test_cli.DiagnosticTests.test_incomplete_block_after_let_points_to_opening_statement) ... ok
+test_missing_token_at_eof (test_cli.DiagnosticTests.test_missing_token_at_eof) ... ok
+test_overflow_path (test_cli.DiagnosticTests.test_overflow_path) ... ok
+test_path_does_not_include_sibling (test_cli.DiagnosticTests.test_path_does_not_include_sibling) ... ok
+test_text_source_and_caret (test_cli.DiagnosticTests.test_text_source_and_caret) ... ok
+test_wrapping_loses_bound (test_cli.DiagnosticTests.test_wrapping_loses_bound) ... ok
+test_exact_spelling_span_and_unique_edit (test_cli.ProtocolDiagnosticTests.test_exact_spelling_span_and_unique_edit) ... ok
+test_help_catalog_and_public_command (test_cli.ProtocolDiagnosticTests.test_help_catalog_and_public_command) ... ok
+test_named_fields_and_order_positions (test_cli.ProtocolDiagnosticTests.test_named_fields_and_order_positions) ... ok
+test_variants_and_nominal_type_notes (test_cli.ProtocolDiagnosticTests.test_variants_and_nominal_type_notes) ... ok
+
+----------------------------------------------------------------------
+Ran 45 tests in 21.500s
+
+OK
+$ python3 -B verification/cross.py --rust
+PASS Wasm32 C11 declarations, three native peers, wrong-target controls, O0/O2 guest
+PASS qemu-aarch64 O0: C11 IPC, scalars and SQE
+PASS qemu-aarch64 O2: C11 IPC, scalars and SQE
+PASS qemu-aarch64 O2: rejected IPC negative control
+PASS qemu-aarch64 O0: wire roundtrips and rejections
+PASS qemu-aarch64 O2: wire roundtrips and rejections
+PASS qemu-aarch64 O0: 9 specialized sizes, 18432 cursor cases
+PASS qemu-aarch64 O2: 9 specialized sizes, 18432 cursor cases
+PASS qemu-aarch64 O0: 196 dispatch, 2 forward, 98 relay, 6 clamp, 48 fanout
+PASS qemu-aarch64 O2: 196 dispatch, 2 forward, 98 relay, 6 clamp, 48 fanout
+PASS qemu-riscv64 O0: C11 IPC, scalars and SQE
+PASS qemu-riscv64 O2: C11 IPC, scalars and SQE
+PASS qemu-riscv64 O2: rejected IPC negative control
+PASS qemu-riscv64 O0: wire roundtrips and rejections
+PASS qemu-riscv64 O2: wire roundtrips and rejections
+PASS qemu-riscv64 O0: 9 specialized sizes, 18432 cursor cases
+PASS qemu-riscv64 O2: 9 specialized sizes, 18432 cursor cases
+PASS qemu-riscv64 O0: 196 dispatch, 2 forward, 98 relay, 6 clamp, 48 fanout
+PASS qemu-riscv64 O2: 196 dispatch, 2 forward, 98 relay, 6 clamp, 48 fanout
+PASS qemu-x86_64 O0: C11 IPC, scalars and SQE
+PASS qemu-x86_64 O2: C11 IPC, scalars and SQE
+PASS qemu-x86_64 O2: rejected IPC negative control
+PASS qemu-x86_64 O0: wire roundtrips and rejections
+PASS qemu-x86_64 O2: wire roundtrips and rejections
+PASS qemu-x86_64 O0: 9 specialized sizes, 18432 cursor cases
+PASS qemu-x86_64 O2: 9 specialized sizes, 18432 cursor cases
+PASS qemu-x86_64 O0: 196 dispatch, 2 forward, 98 relay, 6 clamp, 48 fanout
+PASS qemu-x86_64 O2: 196 dispatch, 2 forward, 98 relay, 6 clamp, 48 fanout
+PASS wasm32 O0 ipc_extra, bits 16..31: 65536 cases; invalid=57826, short=30, extended=7680
+PASS wasm32 O0 wire: 15420 roundtrips, 6 rejections
+PASS wasm32 O2 ipc_extra, bits 16..31: 65536 cases; invalid=57826, short=30, extended=7680
+PASS wasm32 O2 wire: 15420 roundtrips, 6 rejections
+PASS wasm32 O0 record: 1152 calls, four typed outcomes, unchanged bytes
+PASS wasm32 O2 record: 1152 calls, four typed outcomes, unchanged bytes
+$ python3 -B -m verification.strata.c_bindings ../AID-Strata --cross
+Strata SHA256SUMS 58598cb438e0d6c40b476f77e896559a3c836d3d2e4c57db0b9a341c7271d489
+PASS aarch64 7 logical interfaces, two frontends, reference O3 hashes
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS riscv64 7 logical interfaces, two frontends, reference O3 hashes
+PASS QEMU user riscv64 3 CPU profiles
+PASS x86_64 7 logical interfaces, two frontends, reference O3 hashes
+PASS QEMU user x86_64 1 CPU profiles
+PASS wasm32 6 logical interfaces, two frontends, reference O3 hashes
+PASS Node Wasm32 C11 guest, zero imports, atomic stream rejected with E07
+PASS each execution checked 384 archive limits, 384 robot records, 768 wave origins and wrong-target compilation controls
+exit 0
