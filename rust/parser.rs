@@ -1092,6 +1092,19 @@ impl<'s> Parser<'s> {
                 let operand = self.expr(1, depth + 1)?;
                 self.expect(")")?;
                 self.push(name, Expr::Fits(operand, target))
+            } else if self.in_post
+                && name.text == "equal_or_both_nan"
+                && !self.domains.contains_key(name.text)
+                && self.accept("(")?
+            {
+                if !self.fp {
+                    return Err(name.error("E18", "equal_or_both_nan needs uses [fp]"));
+                }
+                let left = self.expr(1, depth + 1)?;
+                self.expect(",")?;
+                let right = self.expr(1, depth + 1)?;
+                self.expect(")")?;
+                self.push(name, Expr::Binary(left, right))
             } else if self.fp && crate::real::unary(name.text) && self.accept("(")? {
                 let child = self.expr(1, depth + 1)?;
                 self.expect(")")?;

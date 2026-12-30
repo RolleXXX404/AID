@@ -170,6 +170,8 @@ def render_clause(expr, proc, substitutions=None):
             return args[0]
         if op in fm.FUNCTIONS or op in casts.TESTS or op in ('to_float', 'to_int'):
             return f'{n.t.s}({show(args[0])})'
+        if op == 'equal_or_both_nan':
+            return f'equal_or_both_nan({show(args[0])}, {show(args[1])})'
         if op == 'lit' and not n.t.s[0].isdigit():
             return str(args[0])
         if op in ('lit', 'result'):
@@ -340,6 +342,7 @@ class Obligations:
         self.memory_paths = None
         self.quotients = {}
         self.fp_equalities = []
+        self.zero_cases = None
         self.points = floatproof.Pointwise() if proc.fp and proc.workspaces else None
         # A guard can precede the loop that enables the pointwise encoder.
         # Select the classifier representation before translating either.
@@ -398,6 +401,8 @@ class Obligations:
         # to independent, closed claims. Instantiate that proof variable
         # locally for each member. Never constrain it in the parent scope.
         has_prefix = 'ordinal' in self.inputs
+        if proc.fp and has_prefix and proc.families:
+            self.lines.append('; aid: fp prefix members')
         for i, clause in enumerate(proc.ensures, self.leading):
             value = self.expression(clause)
             self.mark_member(i,self.selected_member)
@@ -1367,7 +1372,7 @@ class Obligations:
                 spans.append((field.start, field.end - field.start))
                 tests.extend([x.valid, f'(bvule {x.term} {word(field.mask, x.width)})'])
             return Value(pack(values, spans, layout.width), layout.width, valid=both(*tests))
-        context = None if op in RELATIONS else expected
+        context = None if op in RELATIONS or op == 'equal_or_both_nan' else expected
         if context is None and args[0].op in ('lit','real') and args[1].op in ('lit','real') and (
                 args[0].op == 'real' or args[1].op == 'real'):
             context = (64,F64)
@@ -1379,6 +1384,17 @@ class Obligations:
         else:
             a = self.expression(args[0], context)
             b = self.expression(args[1], (a.width, a.domain))
+        if op == 'equal_or_both_nan':
+            if not fm.real(a.domain):
+                t.fail('E71', 'equal_or_both_nan requires floating operands of the same type')
+            choices = floatproof.zero_alternatives(a.term, b.term, a.width)
+            if choices:
+                self.zero_cases = self.zero_cases or choices
+                formula = f'(or {choices[0]} {choices[1]})'
+            else:
+                formula = floatproof.equal_or_both_nan(a.term, b.term, a.width)
+            term = self.share(formula, 1)
+            return Value(term, 1, valid=both(a.valid, b.valid))
         if fm.real(a.domain):
             if op not in RELATIONS and op not in fm.OPERATORS:
                 t.fail('E71',f'{op} is not a floating operation')

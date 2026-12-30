@@ -9,6 +9,12 @@ from time import perf_counter_ns
 
 TIMEOUT_MS = 5000
 FP_CHECK = '(check-sat-using (then simplify fpa2bv simplify solve-eqs qfbv))'
+# After an imported symbolic prefix, each static position has a separate
+# implication. Let one query split its at most eight possible failures.
+FP_MEMBER_CHECK = (
+    '(check-sat-using (then (or-else split-clause skip) simplify propagate-values solve-eqs '
+    'simplify fpa2bv simplify solve-eqs qfbv))'
+)
 # Propagate equality of rounded words first. An undecided propositional
 # abstraction falls through to the complete IEEE equations in the same check.
 LEGACY_POINT_CHECK = (
@@ -176,6 +182,8 @@ def check_command(program):
         # goals still need the exact FP/BV terms. One solver request/budget.
         if '(fp.mul ' in program and ('(_ fp.to_ubv ' in program or '(_ fp.to_sbv ' in program):
             return FP_CAST_CHECK
+        if '; aid: fp prefix members\n' in program:
+            return FP_MEMBER_CHECK
         return FP_CHECK
     # Only the optional matrix checker emits this marker. Canonicalize
     # commutative BV operations before comparing clamped products.
@@ -284,11 +292,19 @@ def selector(first, stop, *, shared=False):
     return f'(=> premises {group})' if shared else group
 
 
+def refutation(first, stop, check, shared):
+    if check == FP_MEMBER_CHECK and stop - first > 1:
+        # De Morgan, including the complete definedness and coverage of
+        # each claim. No global selection of one ordinal for all members.
+        return '(or ' + ' '.join(f'(not claim{i})' for i in range(first, stop)) + ')'
+    return f'(not {selector(first, stop, shared=shared)})'
+
+
 def grouped_queries(program, windows):
     check = check_command(program)
     shared = shared_premises(program, windows[-1][1])
     return program + ''.join(
-        f'(push 1)\n(assert (not {selector(a, b, shared=shared)}))\n{check}\n(pop 1)\n' for a, b in windows
+        f'(push 1)\n(assert {refutation(a, b, check, shared)})\n{check}\n(pop 1)\n' for a, b in windows
     )
 
 
@@ -409,8 +425,8 @@ def _check(program, indices, names, *, mode='default', timings=None, windows=Non
         check = strategy(program, mode)
         shared = windows is not None and shared_premises(program, windows[-1][1])
         for index in indices:
-            term = f'claim{index}' if windows is None else selector(*windows[index], shared=shared)
-            command = f'(push 1) (assert (not {term})) {check}'
+            term = f'(not claim{index})' if windows is None else refutation(*windows[index], check, shared)
+            command = f'(push 1) (assert {term}) {check}'
             status = timed(command, 'claim', check, index) if timings is not None else request(command)
             if status == 'sat':
                 if windows is not None and windows[index][1] - windows[index][0] > 1:

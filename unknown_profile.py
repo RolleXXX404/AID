@@ -100,7 +100,11 @@ def context(raw):
             start = ids[0]
             stop = start + len(ids)
             accepted = {'(assert (not ' + solver.selector(start, stop) + '))'}
-            if shared:
+            if lines[i + 2] == solver.FP_MEMBER_CHECK:
+                accepted = {
+                    '(assert ' + solver.refutation(start, stop, solver.FP_MEMBER_CHECK, shared) + ')'
+                }
+            elif shared:
                 accepted.add('(assert (not ' + solver.selector(start, stop, shared=True) + '))')
             require(selection in accepted, 'noncanonical claim group')
             require(last is None or start == last, 'discontinuous query prefix')

@@ -180,6 +180,11 @@ fn large_context(program: &str) -> bool {
     false
 }
 
+const FP_MEMBER_CHECK: &str = concat!(
+    "(check-sat-using (then (or-else split-clause skip) simplify propagate-values solve-eqs ",
+    "simplify fpa2bv simplify solve-eqs qfbv))"
+);
+
 pub(crate) fn check_command(program: &str) -> &'static str {
     if program.starts_with("(set-logic QF_FPBV)") {
         if program.contains("; aid: fp pointwise\n")
@@ -201,6 +206,9 @@ pub(crate) fn check_command(program: &str) -> &'static str {
                 "(check-sat-using (then simplify (or-else (then sat-preprocess fail-if-undecided) skip) ",
                 "ctx-simplify aig simplify ctx-simplify fpa2bv simplify solve-eqs ackermannize_bv simplify bit-blast sat))"
             );
+        }
+        if program.contains("; aid: fp prefix members\n") {
+            return FP_MEMBER_CHECK;
         }
         return "(check-sat-using (then simplify fpa2bv simplify solve-eqs qfbv))";
     }
@@ -321,15 +329,28 @@ pub(crate) fn queries_for(program: &str, indices: Range<usize>, groups: Option<&
     let check = check_command(program);
     let shared = groups.is_some_and(|g| shared_premises(program, g.count));
     for index in indices {
-        let mut test = selector(index, groups);
-        if shared && groups.is_some_and(|g| g.spans[index].len() > 1) {
-            // H => ((H => A) and (H => B)) has exactly the same failures
-            // as (H => A) and (H => B), including definedness.
-            test = format!("(=> premises {test})");
-        }
-        input.push_str(&format!(
-            "(push 1)\n(assert (not {test}))\n{check}\n(pop 1)\n"
-        ));
+        let group = groups.map(|g| &g.spans[index]).filter(|s| s.len() > 1);
+        let failure = if check == FP_MEMBER_CHECK
+            && let Some(span) = group
+        {
+            // De Morgan on complete claims. Every static member gets its
+            // own ordinal, including in its definedness and coverage tests.
+            let mut disjunction = String::from("(or");
+            for i in span.clone() {
+                disjunction.push_str(&format!(" (not claim{i})"));
+            }
+            disjunction.push(')');
+            disjunction
+        } else {
+            let test = selector(index, groups);
+            if shared && group.is_some() {
+                // Every member is already protected by the same premises.
+                format!("(not (=> premises {test}))")
+            } else {
+                format!("(not {test})")
+            }
+        };
+        input.push_str(&format!("(push 1)\n(assert {failure})\n{check}\n(pop 1)\n"));
     }
     input
 }

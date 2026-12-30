@@ -76,6 +76,23 @@ def equal_words(a, b, width):
     return f'(or (and (= {a} {b}) (not {nan_word(a, width)})) {zeros})'
 
 
+def zero_alternatives(a, b, width):
+    """Comparison against either zero leaves exactly two possible words."""
+    positive = f'(_ bv0 {width})'
+    negative = f'(_ bv{1 << (width - 1)} {width})'
+    for literal, value in ((a, b), (b, a)):
+        if literal in (positive, negative):
+            return f'(= {value} {positive})', f'(= {value} {negative})'
+    return None
+
+
+def equal_or_both_nan(a, b, width):
+    """Contract equivalence only. Never transport these equalities into arithmetic."""
+    zero = f'(_ bv0 {width})'
+    zeros = f'(and (= {magnitude(a, width)} {zero}) (= {magnitude(b, width)} {zero}))'
+    return f'(or (= {a} {b}) {zeros} (and {nan_word(a, width)} {nan_word(b, width)}))'
+
+
 def ordered_words(op, a, b, width):
     """Monotone unsigned key for every non-NaN IEEE word, with one zero."""
     zero = f'(_ bv0 {width})'
@@ -332,6 +349,12 @@ def finish_points(ctx, after_entry):
     """Choose one proof strategy before solving any of the claims."""
     points = ctx.points
     if points is None and not ctx.steps:
+        # A summary can permit both signs. The quotient may distinguish
+        # them. Cover the two cases and the complement for inactive guards.
+        if ctx.zero_cases and ctx.quotients:
+            ctx.lines.append('; aid: scalar quotients')
+            split_cases(ctx, ([case] for case in ctx.zero_cases))
+            return
         scalar_quotients(ctx)
         return
     detailed = points is not None and bool(points.known)

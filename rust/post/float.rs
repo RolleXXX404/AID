@@ -58,6 +58,33 @@ fn equality(w: u8, x: &str, y: &str) -> String {
     )
 }
 
+pub(super) fn zero_alternatives(w: u8, x: &str, y: &str) -> Option<[String; 2]> {
+    let positive = bv(0, w);
+    let negative = bv(1u64 << (w - 1), w);
+    for (literal, value) in [(x, y), (y, x)] {
+        if literal == positive || literal == negative {
+            return Some([
+                format!("(= {value} {positive})"),
+                format!("(= {value} {negative})"),
+            ]);
+        }
+    }
+    None
+}
+
+/// This equivalence has one NaN class and one zero class. It is not
+/// bitwise equality and cannot replace an operand of a rounded operation.
+pub(super) fn equal_or_both_nan(w: u8, x: &str, y: &str) -> String {
+    let zero = bv(0, w);
+    format!(
+        "(or (= {x} {y}) (and (= {} {zero}) (= {} {zero})) (and {} {}))",
+        magnitude(w, x),
+        magnitude(w, y),
+        nan(w, x),
+        nan(w, y)
+    )
+}
+
 fn ordered(op: &str, w: u8, x: &str, y: &str) -> String {
     let pred = match op {
         "<" => "bvult",
@@ -371,6 +398,19 @@ impl Proof<'_, '_> {
             return Ok(());
         }
         if self.points.is_none() && self.steps.is_empty() {
+            // The guard of the zero relation may be inactive. Retain all
+            // other assignments in the final alternative as well.
+            if !self.quotients.is_empty()
+                && let Some(cases) = &self.zero_cases
+            {
+                writeln!(
+                    self.smt,
+                    "; aid: scalar quotients\n{}",
+                    cover(cases).unwrap()
+                )
+                .unwrap();
+                return Ok(());
+            }
             self.scalar_quotients();
             return Ok(());
         }
@@ -659,6 +699,43 @@ impl<'s> Proof<'_, 's> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn compact_predicate_matches_ieee_equality_or_two_nans_for_every_pair() {
+        for w in [32, 64] {
+            let mut query = format!(
+                concat!(
+                    "(set-logic QF_FPBV)\n(set-option :timeout {})\n",
+                    "(declare-const x {})\n(declare-const y {})\n",
+                    "(define-fun claim0 () Bool (= {} (or {} (and {} {}))))\n"
+                ),
+                crate::solver::TIMEOUT_MS,
+                sort(w),
+                sort(w),
+                equal_or_both_nan(w, "x", "y"),
+                binary("==", w, "x", "y"),
+                unary("is_nan", w, "x"),
+                unary("is_nan", w, "y")
+            );
+            for (i, zero) in [bv(0, w), bv(1u64 << (w - 1), w)].iter().enumerate() {
+                let pair = zero_alternatives(w, "x", zero).unwrap();
+                assert_eq!(pair, zero_alternatives(w, zero, "x").unwrap());
+                writeln!(
+                    query,
+                    "(define-fun claim{} () Bool (= (or {}) {}))",
+                    i + 1,
+                    pair.join(" "),
+                    binary("==", w, "x", zero)
+                )
+                .unwrap();
+            }
+            assert!(
+                crate::solver::solve(&query, 3, &["x".into(), "y".into()])
+                    .unwrap()
+                    .is_none()
+            );
+        }
+    }
 
     #[test]
     fn unsigned_keys_match_the_four_ordered_ieee_relations() {

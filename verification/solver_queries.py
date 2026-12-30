@@ -45,7 +45,7 @@ def driver(folder):
 
 
 def transcripts(binary, src):
-    stream = BytesIO(subprocess.check_output([binary], input=src.encode('ascii'), timeout=180))
+    stream = BytesIO(subprocess.check_output([binary], input=src.encode('utf-8'), timeout=180))
     result = {}
     while header := stream.readline():
         name, size = header.decode('ascii').strip().split()

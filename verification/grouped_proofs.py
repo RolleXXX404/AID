@@ -19,6 +19,7 @@ from objectinfo import require
 from postcheck import group_claims
 from syntax import AidError
 from test_proof_groups import assertions, family, helper, negative_cases
+from test_nan_contract import MOVE
 from verification.frontend import OUT
 
 ORDER = """proc watch(a:signal<u32>,b:signal<u32>)->u32 uses[acquire(a),acquire(b)] ensures [
@@ -108,6 +109,30 @@ def parity(binary, env):
         ['z3', '-in', '-smt2'], input=raw.encode(), capture_output=True, timeout=60, check=True
     )
     require(trial.stdout.split() == [b'unsat'] * 3 and not trial.stderr, 'exported proof did not replay')
+    for w in (32, 64):
+        copy = f'use f{w} as Real;\n' + MOVE
+        with group_claims(8):
+            _, (_, proof) = compile_with_proofs(copy)
+        raw = rust(binary, copy, '--proc', 'apply', '--format', 'smt2', action='prove', environment=env)
+        expected = '(assert (or ' + ' '.join(f'(not claim{i})' for i in range(8)) + '))'
+        require(
+            proof.query.splitlines()[-3] == raw.decode().splitlines()[-3] == expected, 'wrong member group'
+        )
+        require(proof.query.splitlines()[-2] == raw.decode().splitlines()[-2], 'different member strategy')
+        for data in (proof.query.encode(), raw):
+            result = subprocess.run(
+                ['z3', '-in', '-smt2'], input=data, capture_output=True, timeout=30, check=True
+            )
+            require(result.stdout.split() == [b'unsat'] and not result.stderr, 'inconclusive FP family')
+        for i in (0, 3, 7):
+            broken = copy.replace(
+                'return move_plane(&a,&mut b);', f'let ok=move_plane(&a,&mut b);b[{i}]=3.0;return ok;'
+            )
+            c = rejected(binary, broken, env)
+            require(c['condition'] == i + 1 and c['family']['index'] == i, 'wrong FP position')
+    print(
+        f'PASS {binary.parent.name} {"embedded" if env else "native"}: two FP prefix groups, six rejected stores'
+    )
     print(
         f'PASS {binary.parent.name} {"embedded" if env else "native"}: 18 exact failures, E76, history and ordered selectors',
         flush=True,

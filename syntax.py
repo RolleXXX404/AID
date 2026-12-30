@@ -1624,6 +1624,16 @@ class Parser:
                 self.take()
                 n = Node(name, name.s, (self.expr(depth=child),))
                 self.take(')')
+            elif (self.in_post and name.s == 'equal_or_both_nan' and self.cur.s == '('
+                  and name.s not in self.domains):
+                if not self.fp:
+                    name.fail('E18', 'equal_or_both_nan needs uses [fp]')
+                self.take('(')
+                left = self.expr(depth=child)
+                self.take(',')
+                right = self.expr(depth=child)
+                self.take(')')
+                n = Node(name, name.s, (left, right))
             elif self.fp and self.cur.s == '(' and (name.s in fm.FUNCTIONS or name.s in FLOATS):
                 self.take()
                 operand = self.expr(depth=child)

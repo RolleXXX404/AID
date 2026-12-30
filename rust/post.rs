@@ -203,6 +203,7 @@ struct Proof<'a, 's> {
     status_filters: Vec<(u64, bool)>,
     quotients: BTreeMap<String, (u8, String, String)>,
     fp_equalities: Vec<String>,
+    zero_cases: Option<[String; 2]>,
     points: Option<float::Pointwise>,
     word_classes: bool,
     early_finite: bool,
@@ -2042,7 +2043,10 @@ impl<'a, 's> Proof<'a, 's> {
                 }
             }
             Expr::Binary(x, y) => {
-                let comparison = matches!(at.text, "==" | "!=" | "<" | ">" | "<=" | ">=");
+                let comparison = matches!(
+                    at.text,
+                    "==" | "!=" | "<" | ">" | "<=" | ">=" | "equal_or_both_nan"
+                );
                 let mut context = if comparison { None } else { expected };
                 if context.is_none()
                     && [*x, *y].iter().all(|&i| {
@@ -2079,6 +2083,27 @@ impl<'a, 's> Proof<'a, 's> {
                     let b = self.contract(*y, Some(a.ty), next)?;
                     (a, b)
                 };
+                if at.text == "equal_or_both_nan" {
+                    if !floating(a.ty.domain) {
+                        return Err(at.error(
+                            "E71",
+                            "equal_or_both_nan requires floating operands of the same type",
+                        ));
+                    }
+                    let term =
+                        if let Some(pair) = float::zero_alternatives(a.ty.width, &a.raw, &b.raw) {
+                            let term = format!("(or {} {})", pair[0], pair[1]);
+                            self.zero_cases.get_or_insert(pair);
+                            term
+                        } else {
+                            float::equal_or_both_nan(a.ty.width, &a.raw, &b.raw)
+                        };
+                    return Ok(Symbol {
+                        raw: self.define(1, term),
+                        ty: bool_ty(),
+                        defined: format!("(and {} {})", a.defined, b.defined),
+                    });
+                }
                 if floating(a.ty.domain) {
                     if !comparison && !matches!(at.text, "+" | "-" | "*" | "/") {
                         return Err(at.error("E71", "not a floating operation"));
@@ -2840,6 +2865,7 @@ impl<'a, 's> Proof<'a, 's> {
             status_filters: Vec::new(),
             quotients: BTreeMap::new(),
             fp_equalities: Vec::new(),
+            zero_cases: None,
             points: (proc.fp && !proc.projections.is_empty()).then(float::Pointwise::default),
             word_classes: false,
             early_finite: false,
@@ -2962,6 +2988,9 @@ impl<'a, 's> Proof<'a, 's> {
             proof.claim(0, Symbol::new("true".into(), bool_ty()));
         }
         let has_prefix = proof.input.contains_key("ordinal");
+        if proc.fp && has_prefix && !proc.families.is_empty() {
+            proof.smt.push_str("; aid: fp prefix members\n");
+        }
         for (i, id) in proc.ensures.iter().enumerate() {
             let mut cond = proof.contract(*id, None, 0)?;
             let guard = proof.selected_member.take();
