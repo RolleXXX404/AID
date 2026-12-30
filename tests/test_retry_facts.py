@@ -141,8 +141,15 @@ def edge_cases():
     yield MERGE.replace('return n.index;', 'guard b<3 else return 0;if b>7 {n=5;} return n.index;'), 'OK'
     for access, code in [
         ('h.x=8;', 'E91'),
-        ('h.y=1;', 'E91'),
+        # A direct store changes only that field's version. Reborrowing
+        # the entire record below still invalidates the previous access.
+        ('h.y=1;', 'OK'),
+        ('h.y=8;', 'OK'),
+        ('h.x=h.y;', 'E91'),
+        ('if h.y==7 {h.y=8;} else {h.y=9;}', 'OK'),
+        ('if h.y==7 {h.x=8;}', 'E91'),
         ('edit h as w{}', 'E91'),
+        ('edit h as w{w.y=8;}', 'E91'),
         ('edit h as w{w.x=9;}', 'E91'),
         ('loan h as r{let y=r.y;}', 'OK'),
     ]:
@@ -180,6 +187,34 @@ def edge_cases():
 
 
 class RetryEdges(unittest.TestCase):
+    def test_sibling_store_after_retry_and_changed_destination(self):
+        for value in (1, 8):
+            source = CELL.replace('return a[', f'h.y={value};return a[')
+            module = compile_source(source)
+            for x in (0, 1, 2, 3, 4, 0xFFFF_FFFF):
+                result = run(module, 'f', [dict(x=x, y=77), [14, 15, 16, 17]])
+                self.assertEqual(result['result'], x + 14 if x < 4 else 0)
+                self.assertEqual(result['objects']['h'], dict(x=x, y=value if x<4 else 77))
+
+        # Redirect the actual store of 8 to the checked field, leaving the
+        # source and the continuation unchanged. Recheck the edited CFG.
+        graph = module.graphs['f']
+        blocks = []
+        stores = 0
+        for block in graph.blocks:
+            ops = []
+            for op in block.instructions:
+                if isinstance(op, Store):
+                    self.assertEqual(op.index, 1)
+                    op = replace(op, index=0)
+                    stores += 1
+                ops.append(op)
+            blocks.append(replace(block, instructions=tuple(ops)))
+        self.assertEqual(stores, 1)
+        module.graphs['f'] = replace(graph, blocks=tuple(blocks))
+        with self.assertRaises(InvalidGraph):
+            _ = module.ir
+
     def test_sample_checked_addition(self):
         sample = compile_source(SAMPLE)
         ir = sample.ir

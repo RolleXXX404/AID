@@ -1,0 +1,44 @@
+h.y=1; OK OK
+input 0 output 14 {'h': {'x': 0, 'y': 1}}
+input 1 output 15 {'h': {'x': 1, 'y': 1}}
+input 2 output 16 {'h': {'x': 2, 'y': 1}}
+input 3 output 17 {'h': {'x': 3, 'y': 1}}
+input 4 output 0 {'h': {'x': 4, 'y': 77}}
+input 4294967295 output 0 {'h': {'x': 4294967295, 'y': 77}}
+h.y=8; OK OK
+h.x=8; E91 E91
+edit h as w{w.y=8;} E91 E91
+if h.y==7 {h.y=8;} else {h.y=9;} OK OK
+if h.y==7 {h.x=8;} E91 E91
+h.x=h.y; E91 E91
+h.y=h.x; E55 E55
+exit 0
+
+UTC 2026-12-30T23:15:35Z, local changes to 8d9c113812021207396bcc4116464bcd5e80baee, Linux AArch64
+$ PYTHONPATH=tests python3 -B -m unittest -v test_retry_facts test_record_facts
+test_examples (test_retry_facts.RetryEdges.test_examples) ... ok
+test_graph_rechecks_each_test (test_retry_facts.RetryEdges.test_graph_rechecks_each_test) ... ok
+test_graph_rechecks_version_and_store (test_retry_facts.RetryEdges.test_graph_rechecks_version_and_store) ... ok
+test_independent_observations (test_retry_facts.RetryEdges.test_independent_observations) ... ok
+test_normal_and_exhausted (test_retry_facts.RetryEdges.test_normal_and_exhausted) ... ok
+test_sample_checked_addition (test_retry_facts.RetryEdges.test_sample_checked_addition) ... ok
+test_sibling_store_after_retry_and_changed_destination (test_retry_facts.RetryEdges.test_sibling_store_after_retry_and_changed_destination) ... ok
+test_cfg_verifier_rechecks_store_identity (test_record_facts.RecordFacts.test_cfg_verifier_rechecks_store_identity) ... ok
+test_decisions (test_record_facts.RecordFacts.test_decisions) ... ok
+test_model_and_checked_contract (test_record_facts.RecordFacts.test_model_and_checked_contract) ... ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 0.437s
+
+OK
+UTC 2026-12-30T23:15:37Z, exit 0
+
+UTC 2026-12-30T23:15:37Z, local changes to 8d9c113812021207396bcc4116464bcd5e80baee, Linux AArch64
+$ taskset -c 4 python3 -B verification/retry_contracts.py --rust
+PASS retry edges: 86 cases, {'OK': 43, 'E16': 7, 'E24': 15, 'E34': 1, 'E91': 18, 'E94': 1, 'E13': 1}
+PASS debug: 86 cases, 43 identical IR, 43 identical codes and positions (6 error codes)
+PASS release: 86 cases, 43 identical IR, 43 identical codes and positions (6 error codes)
+PASS retry bit masks: 192 cases, {'OK': 8, 'E24': 184}
+PASS debug: 192 cases, 8 identical IR, 184 identical codes and positions (1 error codes)
+PASS release: 192 cases, 8 identical IR, 184 identical codes and positions (1 error codes)
+UTC 2026-12-30T23:15:38Z, exit 0
