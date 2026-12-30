@@ -1,10 +1,13 @@
 //! Use IEEE instructions without fast-math flags. No helper calls for classification.
 use super::*;
 
-pub(super) fn attributes(target: Target) -> &'static str {
+pub(super) fn attributes(target: Target, simd: bool) -> &'static str {
     match target {
+        Target::Aarch64 if simd => " \"target-features\"=\"+neon,+fp-armv8,-strict-align\"",
         Target::Aarch64 => " \"target-features\"=\"-neon,+fp-armv8,+strict-align\"",
         Target::Riscv64 => " \"target-features\"=\"+m,+a,+f,+d\"",
+        // Inherit the selected SSE2/AVX2 profile instead of narrowing it.
+        Target::X86_64 if simd => "",
         Target::X86_64 => " \"target-features\"=\"+sse2\"",
         Target::Wasm32 => "",
     }

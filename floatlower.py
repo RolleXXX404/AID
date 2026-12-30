@@ -27,8 +27,20 @@ def llvm_type(reference):
     return name(reference.width) if real(reference.domain) else f'i{reference.width}'
 
 
-def attributes(target):
-    value = FEATURES[target]
+def features(target, *, simd=False):
+    if target == 'aarch64' and simd:
+        from aidllvm import SIMD_FEATURES
+
+        return SIMD_FEATURES['neon'][1].decode('ascii')
+    return FEATURES[target]
+
+
+def attributes(target, *, simd=False):
+    if target == 'x86_64' and simd:
+        # Inherit SSE2 or AVX2 from the selected target machine. A function
+        # override of +sse2 would narrow explicit AVX2 builds to 128 bits.
+        return ''
+    value = features(target, simd=simd)
     return f' "target-features"="{value}"' if value else ''
 
 

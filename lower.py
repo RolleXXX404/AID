@@ -66,7 +66,7 @@ class Emitter:
                 for i in graph.blocks[0].instructions):
             attr = ' align 16' + attr
         if self.proc.fp:
-            attr += fp.attributes(self.target)
+            attr += fp.attributes(self.target, simd=self.simd and not self.protected)
         result = fp.name(self.proc.result) if real(self.proc.returns) else f'{ext}i{self.proc.result}'
         linkage = 'internal ' if self.proc.internal else ''
         self.lines.append(f'define {linkage}{result} @{self.proc.symbol}({", ".join(params)}){attr} {{')

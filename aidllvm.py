@@ -597,9 +597,10 @@ def disassemble(code: bytes, target: str, address: int = 0, *, simd: str | None 
         raise ValueError('disassembly requires a native target')
     profile = target_profile(target, simd)
     if fp:
-        from floatlower import FEATURES
-        features = b','.join(filter(None, (profile.features, FEATURES[target].encode('ascii'))))
-        profile = replace(profile, features=features)
+        from floatlower import features as fp_features
+        extra = fp_features(target, simd=simd is not None).encode('ascii')
+        if extra and extra != profile.features:
+            profile = replace(profile, features=b','.join(filter(None, (profile.features, extra))))
     return _decode(code, profile, address)
 
 

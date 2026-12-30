@@ -251,7 +251,7 @@ impl<'s> Writer<'_, 's> {
             prefix
         };
         let features = if proc.fp {
-            float::attributes(self.module.target)
+            float::attributes(self.module.target, data)
         } else {
             ""
         };

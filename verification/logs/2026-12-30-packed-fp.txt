@@ -1,0 +1,303 @@
+UTC 2026-12-30T18:42:02Z, local changes to ce54c5543894a86060fc13eaa4064e8ed5adcc73, Linux AArch64
+$ PYTHONPATH=tests python3 -B -m unittest -v test_fp_packed test_simd test_simd_notes
+test_permutation_and_register_use_cannot_confirm_fp (test_fp_packed.FloatingEvidence.test_permutation_and_register_use_cannot_confirm_fp) ... ok
+test_require_named_float_lanes_in_ir_and_bytes (test_fp_packed.FloatingEvidence.test_require_named_float_lanes_in_ir_and_bytes) ... ok
+test_scalar_fp_exemption_does_not_apply_to_protocol_procedures (test_fp_packed.FloatingEvidence.test_scalar_fp_exemption_does_not_apply_to_protocol_procedures) ... ok
+test_target_features_and_wrong_metadata (test_fp_packed.FloatingEvidence.test_target_features_and_wrong_metadata) ... ok
+test_target_profile_and_explicit_scalar_control (test_fp_packed.FloatingEvidence.test_target_profile_and_explicit_scalar_control) ... ok
+test_cache_key_includes_profile_even_with_identical_input_ir (test_simd.Evidence.test_cache_key_includes_profile_even_with_identical_input_ir) ... ok
+test_cli_profiles_and_required_computation (test_simd.Evidence.test_cli_profiles_and_required_computation) ... ok
+test_neither_ir_alone_nor_register_use_is_sufficient (test_simd.Evidence.test_neither_ir_alone_nor_register_use_is_sufficient) ... ok
+test_proof_or_gate_failure_never_publishes_files (test_simd.Evidence.test_proof_or_gate_failure_never_publishes_files) ... ok
+test_require_named_export_on_every_target (test_simd.Evidence.test_require_named_export_on_every_target) ... ok
+test_scalar_policy_reaches_helpers_and_rejects_bad_names (test_simd.Evidence.test_scalar_policy_reaches_helpers_and_rejects_bad_names) ... ok
+test_selective_fallback_preserves_raw_proof_and_parallel_data_code (test_simd.Evidence.test_selective_fallback_preserves_raw_proof_and_parallel_data_code) ... ok
+test_wasm_evidence_uses_code_and_linking_not_data_or_imports (test_simd.Evidence.test_wasm_evidence_uses_code_and_linking_not_data_or_imports) ... ok
+test_abi_may_change_features_only (test_simd.Profiles.test_abi_may_change_features_only) ... ok
+test_alias_contract_does_not_exclude_shared_input_or_assume_extra_alignment (test_simd.Profiles.test_alias_contract_does_not_exclude_shared_input_or_assume_extra_alignment) ... ok
+test_concurrent_profile_switches_do_not_change_outputs (test_simd.Profiles.test_concurrent_profile_switches_do_not_change_outputs) ... ok
+test_explicit_and_target_local (test_simd.Profiles.test_explicit_and_target_local) ... ok
+test_mixed_module_protects_transitive_helpers (test_simd.Profiles.test_mixed_module_protects_transitive_helpers) ... ok
+test_simd_does_not_bypass_the_graph_verifier (test_simd.Profiles.test_simd_does_not_bypass_the_graph_verifier) ... ok
+test_unprotected_memory_ops_and_explicit_vectors_rejected (test_simd.Profiles.test_unprotected_memory_ops_and_explicit_vectors_rejected) ... ok
+test_attribution_never_guesses_an_unknown_symbol_or_unreported_cost (test_simd_notes.SimdNotes.test_attribution_never_guesses_an_unknown_symbol_or_unreported_cost) ... ok
+test_cli_and_explicit_scalar_policy (test_simd_notes.SimdNotes.test_cli_and_explicit_scalar_policy) ... ok
+test_diagnostic_failures_leave_no_directory (test_simd_notes.SimdNotes.test_diagnostic_failures_leave_no_directory) ... ok
+test_even_a_positive_remark_never_passes_the_machine_gate (test_simd_notes.SimdNotes.test_even_a_positive_remark_never_passes_the_machine_gate) ... ok
+test_excess_messages_are_counted (test_simd_notes.SimdNotes.test_excess_messages_are_counted) ... ok
+test_remarks_do_not_change_any_output_across_concurrent_profiles (test_simd_notes.SimdNotes.test_remarks_do_not_change_any_output_across_concurrent_profiles) ... ok
+
+----------------------------------------------------------------------
+Ran 26 tests in 31.479s
+
+OK
+UTC 2026-12-30T18:42:35Z, exit 0
+
+UTC 2026-12-30T18:43:26Z, local changes to ce54c5543894a86060fc13eaa4064e8ed5adcc73, Linux AArch64
+$ taskset -c 7 python3 -B -m verification.arithmetic.packed
+checking aarch64 default f32 O0
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS pair aarch64 default f32 O0 944 bytes 1ccccdb78b023854c1254e5e9bf8c6372e34aaa1dcdbed92760527c0a8c1e7d2 {}
+checking aarch64 default f32 O1
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS pair aarch64 default f32 O1 600 bytes 1e0b3682cdc73fa804426c44b9014a845ce62988f0190c46ea3d7ed0fd1e78d4 {}
+checking aarch64 default f32 O2
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS pair aarch64 default f32 O2 600 bytes 1e0b3682cdc73fa804426c44b9014a845ce62988f0190c46ea3d7ed0fd1e78d4 {}
+checking aarch64 default f32 O3
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS pair aarch64 default f32 O3 600 bytes 1e0b3682cdc73fa804426c44b9014a845ce62988f0190c46ea3d7ed0fd1e78d4 {}
+checking aarch64 neon f32 O0
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS pair aarch64 neon f32 O0 944 bytes 82f300811580b6c0a3273142762f410e2e990c3c4aa02f8600842539db525865 {}
+checking aarch64 neon f32 O1
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS pair aarch64 neon f32 O1 600 bytes 1e0b3682cdc73fa804426c44b9014a845ce62988f0190c46ea3d7ed0fd1e78d4 {}
+checking aarch64 neon f32 O2
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS pair aarch64 neon f32 O2 672 bytes 5866d665457ef8e958046eaaa891dfa3bbd9fa77c149d1280c2228ab8375d573 {'fmul <4 x float>': 1, 'fadd <4 x float>': 1}
+checking aarch64 neon f32 O3
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS pair aarch64 neon f32 O3 672 bytes 5866d665457ef8e958046eaaa891dfa3bbd9fa77c149d1280c2228ab8375d573 {'fmul <4 x float>': 1, 'fadd <4 x float>': 1}
+checking aarch64 neon f32 O3 keep-scalar
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS pair aarch64 neon f32 O3 keep-scalar 600 bytes 1e0b3682cdc73fa804426c44b9014a845ce62988f0190c46ea3d7ed0fd1e78d4 {}
+checking riscv64 default f32 O0
+PASS QEMU user riscv64 3 CPU profiles
+PASS pair riscv64 default f32 O0 1200 bytes 823baa9087d453c95ec0dc19844b058732475d5da370e5ac0f646189702d829e {}
+checking riscv64 default f32 O1
+PASS QEMU user riscv64 3 CPU profiles
+PASS pair riscv64 default f32 O1 792 bytes 70f772cea07df53153b5d7dbce194f674fd234481af7a53b6e2ec17833e570d9 {}
+checking riscv64 default f32 O2
+PASS QEMU user riscv64 3 CPU profiles
+PASS pair riscv64 default f32 O2 792 bytes 70f772cea07df53153b5d7dbce194f674fd234481af7a53b6e2ec17833e570d9 {}
+checking riscv64 default f32 O3
+PASS QEMU user riscv64 3 CPU profiles
+PASS pair riscv64 default f32 O3 792 bytes 70f772cea07df53153b5d7dbce194f674fd234481af7a53b6e2ec17833e570d9 {}
+checking riscv64 rvv f32 O0
+PASS QEMU user riscv64 3 CPU profiles
+PASS pair riscv64 rvv f32 O0 1264 bytes 6d2ae128a77576dac04888c8d455480d660432d50d8cc37ebfe5c7c07b3bb8a4 {}
+checking riscv64 rvv f32 O1
+PASS QEMU user riscv64 3 CPU profiles
+PASS pair riscv64 rvv f32 O1 848 bytes 7f07260eef8961caea6ce1874df04f96f69fe47c4934c10dc8db608896c3586d {}
+checking riscv64 rvv f32 O2
+PASS QEMU user riscv64 3 CPU profiles
+PASS pair riscv64 rvv f32 O2 848 bytes 7f07260eef8961caea6ce1874df04f96f69fe47c4934c10dc8db608896c3586d {}
+checking riscv64 rvv f32 O3
+PASS QEMU user riscv64 3 CPU profiles
+PASS pair riscv64 rvv f32 O3 848 bytes 7f07260eef8961caea6ce1874df04f96f69fe47c4934c10dc8db608896c3586d {}
+checking riscv64 rvv f32 O3 keep-scalar
+PASS QEMU user riscv64 3 CPU profiles
+PASS pair riscv64 rvv f32 O3 keep-scalar 848 bytes 7f07260eef8961caea6ce1874df04f96f69fe47c4934c10dc8db608896c3586d {}
+checking x86_64 default f32 O0
+PASS QEMU user x86_64 1 CPU profiles
+PASS pair x86_64 default f32 O0 872 bytes 5a1578e1dcefa148342a86b5415266326611aa3eb617d45f6a8dbe8efb1277bf {}
+checking x86_64 default f32 O1
+PASS QEMU user x86_64 1 CPU profiles
+PASS pair x86_64 default f32 O1 584 bytes 1876b5a0c2a8ad2f2ed5deb3ab8107156c07ce022b9339d5dc2eb9fa462e1eaa {}
+checking x86_64 default f32 O2
+PASS QEMU user x86_64 1 CPU profiles
+PASS pair x86_64 default f32 O2 584 bytes 1876b5a0c2a8ad2f2ed5deb3ab8107156c07ce022b9339d5dc2eb9fa462e1eaa {}
+checking x86_64 default f32 O3
+PASS QEMU user x86_64 1 CPU profiles
+PASS pair x86_64 default f32 O3 584 bytes 1876b5a0c2a8ad2f2ed5deb3ab8107156c07ce022b9339d5dc2eb9fa462e1eaa {}
+checking x86_64 sse2 f32 O0
+PASS QEMU user x86_64 1 CPU profiles
+PASS pair x86_64 sse2 f32 O0 872 bytes 5a1578e1dcefa148342a86b5415266326611aa3eb617d45f6a8dbe8efb1277bf {}
+checking x86_64 sse2 f32 O1
+PASS QEMU user x86_64 1 CPU profiles
+PASS pair x86_64 sse2 f32 O1 584 bytes 1876b5a0c2a8ad2f2ed5deb3ab8107156c07ce022b9339d5dc2eb9fa462e1eaa {}
+checking x86_64 sse2 f32 O2
+PASS QEMU user x86_64 1 CPU profiles
+PASS pair x86_64 sse2 f32 O2 664 bytes 89e400d79c986a83a65c7d98e603d269d10f7b72c8e5dde6af619a8f88642ae1 {'fmul <4 x float>': 1, 'fadd <4 x float>': 1}
+checking x86_64 sse2 f32 O3
+PASS QEMU user x86_64 1 CPU profiles
+PASS pair x86_64 sse2 f32 O3 664 bytes 89e400d79c986a83a65c7d98e603d269d10f7b72c8e5dde6af619a8f88642ae1 {'fmul <4 x float>': 1, 'fadd <4 x float>': 1}
+checking x86_64 sse2 f32 O3 keep-scalar
+PASS QEMU user x86_64 1 CPU profiles
+PASS pair x86_64 sse2 f32 O3 keep-scalar 584 bytes 1876b5a0c2a8ad2f2ed5deb3ab8107156c07ce022b9339d5dc2eb9fa462e1eaa {}
+checking x86_64 avx2 f32 O0
+PASS QEMU user x86_64 1 CPU profiles
+PASS pair x86_64 avx2 f32 O0 872 bytes 5ffc5f484f73050a69ead5d6250f1869dd7a429ecb93b5dd84f5b293c609f9e5 {}
+checking x86_64 avx2 f32 O1
+PASS QEMU user x86_64 1 CPU profiles
+PASS pair x86_64 avx2 f32 O1 584 bytes e30d9fa56ece48de285f3347c5def7a0bb19bbd7a06a01ebb63cf2abbff7f2b2 {}
+checking x86_64 avx2 f32 O2
+PASS QEMU user x86_64 1 CPU profiles
+PASS pair x86_64 avx2 f32 O2 648 bytes 95399ffa14afb3f5d84d7d0c15ac41783b52e488845b735e80d0882c13b9f371 {'fmul <8 x float>': 1, 'fadd <8 x float>': 1}
+checking x86_64 avx2 f32 O3
+PASS QEMU user x86_64 1 CPU profiles
+PASS pair x86_64 avx2 f32 O3 648 bytes 95399ffa14afb3f5d84d7d0c15ac41783b52e488845b735e80d0882c13b9f371 {'fmul <8 x float>': 1, 'fadd <8 x float>': 1}
+checking x86_64 avx2 f32 O3 keep-scalar
+PASS QEMU user x86_64 1 CPU profiles
+PASS pair x86_64 avx2 f32 O3 keep-scalar 584 bytes e30d9fa56ece48de285f3347c5def7a0bb19bbd7a06a01ebb63cf2abbff7f2b2 {}
+checking wasm32 default f32 O0
+PASS Node Wasm32 C11 guest, zero imports
+PASS pair wasm32 default f32 O0 370 bytes 36639be3785f07351d4b2980bef3e2ddd06403fd4d1515aeae4617b04f85097f {}
+checking wasm32 default f32 O1
+PASS Node Wasm32 C11 guest, zero imports
+PASS pair wasm32 default f32 O1 282 bytes 73fc035a88dbc17212e075726d3201d737e9d28f8ece6a8a04aa38fec1fd2c42 {}
+checking wasm32 default f32 O2
+PASS Node Wasm32 C11 guest, zero imports
+PASS pair wasm32 default f32 O2 259 bytes 521ed404dfcd7f336414ce676d92a8a5e6a9fe217606462536738463489b267c {}
+checking wasm32 default f32 O3
+PASS Node Wasm32 C11 guest, zero imports
+PASS pair wasm32 default f32 O3 259 bytes 521ed404dfcd7f336414ce676d92a8a5e6a9fe217606462536738463489b267c {}
+checking wasm32 simd128 f32 O0
+PASS Node Wasm32 C11 guest, zero imports
+PASS pair wasm32 simd128 f32 O0 379 bytes 679eafc639ec836bea7d411dc641c53f3bad5c90db942a7073492f770415315f {}
+checking wasm32 simd128 f32 O1
+PASS Node Wasm32 C11 guest, zero imports
+PASS pair wasm32 simd128 f32 O1 291 bytes 0d37201109a1ae54e1842c09ff76d658ca1871bef79a0e9294add4f39936e066 {}
+checking wasm32 simd128 f32 O2
+PASS Node Wasm32 C11 guest, zero imports
+PASS pair wasm32 simd128 f32 O2 394 bytes d276be07f254130cd94019d2b25ef2bffe81b1124c0c9fc4ee07cd00c7295ff8 {'fmul <4 x float>': 1, 'fadd <4 x float>': 1}
+checking wasm32 simd128 f32 O3
+PASS Node Wasm32 C11 guest, zero imports
+PASS pair wasm32 simd128 f32 O3 394 bytes d276be07f254130cd94019d2b25ef2bffe81b1124c0c9fc4ee07cd00c7295ff8 {'fmul <4 x float>': 1, 'fadd <4 x float>': 1}
+checking wasm32 simd128 f32 O3 keep-scalar
+PASS Node Wasm32 C11 guest, zero imports
+PASS pair wasm32 simd128 f32 O3 keep-scalar 268 bytes bba53508d6f31ed28e0e35c5c4ad03d40e4a634eb1fdf8865d5243dc47cc5d2e {}
+checking aarch64 default f64 O0
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS pair aarch64 default f64 O0 944 bytes 814405e0a7af8ae3316ee19662739456db6ffa80d931107a6c98b94d49cf6cfe {}
+checking aarch64 default f64 O1
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS pair aarch64 default f64 O1 600 bytes afc5ff124288dc87b50d6be06c7fe7d2882c30c9b805b7546b89fc1e07c8ddba {}
+checking aarch64 default f64 O2
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS pair aarch64 default f64 O2 600 bytes afc5ff124288dc87b50d6be06c7fe7d2882c30c9b805b7546b89fc1e07c8ddba {}
+checking aarch64 default f64 O3
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS pair aarch64 default f64 O3 600 bytes afc5ff124288dc87b50d6be06c7fe7d2882c30c9b805b7546b89fc1e07c8ddba {}
+checking aarch64 neon f64 O0
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS pair aarch64 neon f64 O0 944 bytes c1808d9910f4cdd27d1eb957814dea4fd7449cc868ae8ba7869ef33bc52afb27 {}
+checking aarch64 neon f64 O1
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS pair aarch64 neon f64 O1 600 bytes afc5ff124288dc87b50d6be06c7fe7d2882c30c9b805b7546b89fc1e07c8ddba {}
+checking aarch64 neon f64 O2
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS pair aarch64 neon f64 O2 680 bytes db5606fbb15b98a9a6b0901deefea181f55e6e41f76b2ff7e0e799aa8c7eede9 {'fmul <2 x double>': 1, 'fadd <2 x double>': 1}
+checking aarch64 neon f64 O3
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS pair aarch64 neon f64 O3 680 bytes db5606fbb15b98a9a6b0901deefea181f55e6e41f76b2ff7e0e799aa8c7eede9 {'fmul <2 x double>': 1, 'fadd <2 x double>': 1}
+checking aarch64 neon f64 O3 keep-scalar
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS pair aarch64 neon f64 O3 keep-scalar 600 bytes afc5ff124288dc87b50d6be06c7fe7d2882c30c9b805b7546b89fc1e07c8ddba {}
+checking riscv64 default f64 O0
+PASS QEMU user riscv64 3 CPU profiles
+PASS pair riscv64 default f64 O0 1200 bytes b93fc1530c86f70af5577c9aee2913ceea149c05136fa7e8df4fc4870568b0e3 {}
+checking riscv64 default f64 O1
+PASS QEMU user riscv64 3 CPU profiles
+PASS pair riscv64 default f64 O1 792 bytes ab230e84dbc778499a9222f5d83a47c2a0555c718f4c129ea2a3056da3140a1f {}
+checking riscv64 default f64 O2
+PASS QEMU user riscv64 3 CPU profiles
+PASS pair riscv64 default f64 O2 792 bytes ab230e84dbc778499a9222f5d83a47c2a0555c718f4c129ea2a3056da3140a1f {}
+checking riscv64 default f64 O3
+PASS QEMU user riscv64 3 CPU profiles
+PASS pair riscv64 default f64 O3 792 bytes ab230e84dbc778499a9222f5d83a47c2a0555c718f4c129ea2a3056da3140a1f {}
+checking riscv64 rvv f64 O0
+PASS QEMU user riscv64 3 CPU profiles
+PASS pair riscv64 rvv f64 O0 1264 bytes 1211c4c7d69224742838f680a39501b3df7420cf5a668f50cde2561c71c7d3a4 {}
+checking riscv64 rvv f64 O1
+PASS QEMU user riscv64 3 CPU profiles
+PASS pair riscv64 rvv f64 O1 848 bytes 2b5ee8244cfc6e8287cf24118a8a989a17885faf7ade2bb4b980b74d69658b68 {}
+checking riscv64 rvv f64 O2
+PASS QEMU user riscv64 3 CPU profiles
+PASS pair riscv64 rvv f64 O2 848 bytes 2b5ee8244cfc6e8287cf24118a8a989a17885faf7ade2bb4b980b74d69658b68 {}
+checking riscv64 rvv f64 O3
+PASS QEMU user riscv64 3 CPU profiles
+PASS pair riscv64 rvv f64 O3 848 bytes 2b5ee8244cfc6e8287cf24118a8a989a17885faf7ade2bb4b980b74d69658b68 {}
+checking riscv64 rvv f64 O3 keep-scalar
+PASS QEMU user riscv64 3 CPU profiles
+PASS pair riscv64 rvv f64 O3 keep-scalar 848 bytes 2b5ee8244cfc6e8287cf24118a8a989a17885faf7ade2bb4b980b74d69658b68 {}
+checking x86_64 default f64 O0
+PASS QEMU user x86_64 1 CPU profiles
+PASS pair x86_64 default f64 O0 872 bytes 72eb2417c2554406a8bd91f9db37d620ec239ab633f87982ea9e59d14f3c8bf3 {}
+checking x86_64 default f64 O1
+PASS QEMU user x86_64 1 CPU profiles
+PASS pair x86_64 default f64 O1 584 bytes 76a4080e25470aae19f1d4d96bfd2f8a0295448d550eb85dcf218f1f7bf08967 {}
+checking x86_64 default f64 O2
+PASS QEMU user x86_64 1 CPU profiles
+PASS pair x86_64 default f64 O2 584 bytes 76a4080e25470aae19f1d4d96bfd2f8a0295448d550eb85dcf218f1f7bf08967 {}
+checking x86_64 default f64 O3
+PASS QEMU user x86_64 1 CPU profiles
+PASS pair x86_64 default f64 O3 584 bytes 76a4080e25470aae19f1d4d96bfd2f8a0295448d550eb85dcf218f1f7bf08967 {}
+checking x86_64 sse2 f64 O0
+PASS QEMU user x86_64 1 CPU profiles
+PASS pair x86_64 sse2 f64 O0 872 bytes 72eb2417c2554406a8bd91f9db37d620ec239ab633f87982ea9e59d14f3c8bf3 {}
+checking x86_64 sse2 f64 O1
+PASS QEMU user x86_64 1 CPU profiles
+PASS pair x86_64 sse2 f64 O1 584 bytes 76a4080e25470aae19f1d4d96bfd2f8a0295448d550eb85dcf218f1f7bf08967 {}
+checking x86_64 sse2 f64 O2
+PASS QEMU user x86_64 1 CPU profiles
+PASS pair x86_64 sse2 f64 O2 656 bytes 4c6c4153a485e286aa4683b3af261eb5641116bf1c8db15a41542299bc329859 {'fmul <2 x double>': 1, 'fadd <2 x double>': 1}
+checking x86_64 sse2 f64 O3
+PASS QEMU user x86_64 1 CPU profiles
+PASS pair x86_64 sse2 f64 O3 656 bytes 4c6c4153a485e286aa4683b3af261eb5641116bf1c8db15a41542299bc329859 {'fmul <2 x double>': 1, 'fadd <2 x double>': 1}
+checking x86_64 sse2 f64 O3 keep-scalar
+PASS QEMU user x86_64 1 CPU profiles
+PASS pair x86_64 sse2 f64 O3 keep-scalar 584 bytes 76a4080e25470aae19f1d4d96bfd2f8a0295448d550eb85dcf218f1f7bf08967 {}
+checking x86_64 avx2 f64 O0
+PASS QEMU user x86_64 1 CPU profiles
+PASS pair x86_64 avx2 f64 O0 872 bytes 9311be936225079bd3e7adc713dfaea4f72ee8b9b24841576dd99ea5532934a6 {}
+checking x86_64 avx2 f64 O1
+PASS QEMU user x86_64 1 CPU profiles
+PASS pair x86_64 avx2 f64 O1 584 bytes e5b1302c2f77638f1d62a89367ca9fb2b6ae8c001e9760bcadd91a8fc0798864 {}
+checking x86_64 avx2 f64 O2
+PASS QEMU user x86_64 1 CPU profiles
+PASS pair x86_64 avx2 f64 O2 648 bytes deb21d2bdfc530bb9fed56f497fc93c12d75c9b85a521e22241942cef19d920b {'fmul <4 x double>': 1, 'fadd <4 x double>': 1}
+checking x86_64 avx2 f64 O3
+PASS QEMU user x86_64 1 CPU profiles
+PASS pair x86_64 avx2 f64 O3 648 bytes deb21d2bdfc530bb9fed56f497fc93c12d75c9b85a521e22241942cef19d920b {'fmul <4 x double>': 1, 'fadd <4 x double>': 1}
+checking x86_64 avx2 f64 O3 keep-scalar
+PASS QEMU user x86_64 1 CPU profiles
+PASS pair x86_64 avx2 f64 O3 keep-scalar 584 bytes e5b1302c2f77638f1d62a89367ca9fb2b6ae8c001e9760bcadd91a8fc0798864 {}
+checking wasm32 default f64 O0
+PASS Node Wasm32 C11 guest, zero imports
+PASS pair wasm32 default f64 O0 370 bytes ba1fb54c159c7e1405401294f4e40ca7d6b165d17ab0e42d05fe79543911bd7a {}
+checking wasm32 default f64 O1
+PASS Node Wasm32 C11 guest, zero imports
+PASS pair wasm32 default f64 O1 282 bytes f699ccd08d3c384e04869f591432812b97fcc04bb5afd18cf116fb6cdef885f7 {}
+checking wasm32 default f64 O2
+PASS Node Wasm32 C11 guest, zero imports
+PASS pair wasm32 default f64 O2 259 bytes 744681eb5d166228d12be931eb25625cae583bd97bea88deb10158d09e416d59 {}
+checking wasm32 default f64 O3
+PASS Node Wasm32 C11 guest, zero imports
+PASS pair wasm32 default f64 O3 259 bytes 744681eb5d166228d12be931eb25625cae583bd97bea88deb10158d09e416d59 {}
+checking wasm32 simd128 f64 O0
+PASS Node Wasm32 C11 guest, zero imports
+PASS pair wasm32 simd128 f64 O0 379 bytes 7e66b40cec5b9ab4436fea5604b6c1c96ece5483d957e61908f4c9f31481398f {}
+checking wasm32 simd128 f64 O1
+PASS Node Wasm32 C11 guest, zero imports
+PASS pair wasm32 simd128 f64 O1 291 bytes 45bc753d643030a5613fb1e2d971f834ff60797dc7d59ac0015c9e7d7cf0444c {}
+checking wasm32 simd128 f64 O2
+PASS Node Wasm32 C11 guest, zero imports
+PASS pair wasm32 simd128 f64 O2 403 bytes f1cd4b9d5b988a8f6d434d50622b537d9b5ecd6bc2b42a1259d1a68e97d6444b {'fmul <2 x double>': 1, 'fadd <2 x double>': 1}
+checking wasm32 simd128 f64 O3
+PASS Node Wasm32 C11 guest, zero imports
+PASS pair wasm32 simd128 f64 O3 403 bytes f1cd4b9d5b988a8f6d434d50622b537d9b5ecd6bc2b42a1259d1a68e97d6444b {'fmul <2 x double>': 1, 'fadd <2 x double>': 1}
+checking wasm32 simd128 f64 O3 keep-scalar
+PASS Node Wasm32 C11 guest, zero imports
+PASS pair wasm32 simd128 f64 O3 keep-scalar 268 bytes 0b53972d2d28eab0ef925b303d133f71ec88da83fcfcfc5db161587f587132f4 {}
+PASS 82 pairs, 1755 calls per image and execution profile
+UTC 2026-12-30T18:44:45Z, exit 0

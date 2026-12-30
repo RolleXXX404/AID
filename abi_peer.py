@@ -6,7 +6,7 @@ import json
 
 from abi import describe, extension, target_info
 from aidllvm import TARGETS
-from floatlower import FEATURES
+from floatlower import features as fp_features
 
 
 def unique(fields):
@@ -48,7 +48,9 @@ def projected(data):
     if buffers != (data['version'] == 6) or not buffers and blocks != (data['version'] == 5):
         raise ValueError('invalid ABI version for record blocks')
     if data['version'] == 4 or ((blocks or buffers) and any(d.get('fp') for d in declarations)):
-        expected = FEATURES[target].split(',') if FEATURES[target] else []
+        neon = target == 'aarch64' and physical.get('features') == target_info(target, simd='neon')['features']
+        features = fp_features(target, simd=neon)
+        expected = features.split(',') if features else []
         if physical.get('fp_features') != expected:
             raise ValueError(f'invalid {target} FP profile')
     for key in ('triple', 'calling_convention', 'endian', 'pointer_bits', 'object_format'):

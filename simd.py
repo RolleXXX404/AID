@@ -8,7 +8,7 @@ import re
 from objectinfo import require
 
 
-# This audit recognizes a subset of integer operations on packed lanes.
+# This audit recognizes arithmetic on packed integer and floating lanes.
 # Register saves, address arithmetic, constants and copies are insufficient.
 _REGISTERS = {
     'aarch64': re.compile(r'\b[bhdsqvz]\d+\b'),
@@ -38,9 +38,23 @@ _PACKED = {
 }
 _LANES = re.compile(r'\bv\d+\.(?:2|4|8|16)[bhsd]\b')
 _DEFINITION = re.compile(r'^define [^@]*@([^(]+)\(')
-_VECTOR = re.compile(r'<(?:vscale x )?\d+ x i\d+>')
+_REAL = {
+    'aarch64': re.compile(r'f(?:add|sub|mul)'),
+    'x86_64': re.compile(r'v?(?:add|sub|mul)p[sd]'),
+    'wasm32': re.compile(r'f(?:32x4|64x2)\.(?:add|sub|mul)'),
+}
+_REAL_IR = re.compile(r' = (f(?:add|sub|mul)) (<(?:[2-9]|[1-9]\d+) x (?:float|double)>) ')
+_SCALAR_FP = {
+    'aarch64': re.compile(
+        r'(?:ld[urp]*|st[urp]*|f(?:add|sub|mul|div|sqrt|mov|abs|neg|cmp[e]?|csel|cvt\w*)|[us]cvtf)'
+    ),
+    'x86_64': re.compile(
+        r'v?(?:(?:add|sub|mul|div|sqrt|mov|min|max|u?comi|cvt\w+)s[sd]|cvtts[sd]2si\w*|mov[dq])'
+    ),
+}
+_VECTOR = re.compile(r'<(?:vscale x )?\d+ x (?:i\d+|float|double)>')
 _OPERATION = re.compile(
-    r' = (?:add|sub|mul|shl|lshr|ashr|and|or|xor|shufflevector|icmp|select)\b|'
+    r' = (?:f?add|f?sub|f?mul|shl|lshr|ashr|and|or|xor|shufflevector|icmp|select)\b|'
     r'@llvm\.(?:vector\.reduce|[su](?:min|max))\.'
 )
 _SELF_CONSTANT = re.compile(
@@ -58,31 +72,80 @@ def _constant_idiom(target, opcode, text):
     return len(operands) == 2 and operands[0] == operands[1]
 
 
+def _fp_lanes(target, opcode, text):
+    """Return a signature only for decoded, multi-lane floating arithmetic."""
+    if target not in _REAL or not _REAL[target].fullmatch(opcode):
+        return None
+    if target == 'aarch64':
+        dest = re.match(r'\w+ v\d+\.(2s|4s|2d),', text)
+        if not dest:
+            return None
+        op, lanes, double = opcode[1:], int(dest[1][0]), dest[1][1] == 'd'
+    elif target == 'x86_64':
+        dest = re.search(r'%([xy])mm\d+$', text)
+        if not dest:
+            return None
+        op, double = opcode.lstrip('v')[:-2], opcode.endswith('d')
+        lanes = (256 if dest[1] == 'y' else 128) // (64 if double else 32)
+    else:
+        op, double = opcode.split('.')[1], opcode.startswith('f64')
+        lanes = 2 if double else 4
+    return f'f{op} <{lanes} x {"double" if double else "float"}>'
+
+
+def _scalar_fp(target, opcode, text):
+    if target not in _SCALAR_FP or not _SCALAR_FP[target].fullmatch(opcode):
+        return False
+    if target == 'aarch64':
+        return not re.search(r'\b[bhqvz]\d+\b', text)
+    return not re.search(r'\b(?:[yz]mm|mm)\d+\b', text)
+
+
 def machine_evidence(target, assembly):
-    registers = 0
-    packed = Counter()
+    registers = scalar_fp = 0
+    packed, floating = Counter(), Counter()
     for _, _, text in assembly:
         if not _REGISTERS[target].search(text):
             continue
         registers += 1
         opcode = text.split(None, 1)[0]
-        if _PACKED[target].fullmatch(opcode) and not _constant_idiom(target, opcode, text):
+        if signature := _fp_lanes(target, opcode, text):
+            floating[signature] += 1
+            packed[opcode] += 1
+        elif _scalar_fp(target, opcode, text):
+            scalar_fp += 1
+        elif _PACKED[target].fullmatch(opcode) and not _constant_idiom(target, opcode, text):
             if target != 'aarch64' or _LANES.search(text):
                 packed[opcode] += 1
-    return dict(instructions=len(assembly), vector_instructions=registers, packed_opcodes=dict(packed))
+    result = dict(instructions=len(assembly), vector_instructions=registers, packed_opcodes=dict(packed))
+    if floating:
+        result['packed_fp'] = dict(floating)
+    if scalar_fp:
+        result['scalar_fp'] = scalar_fp
+    return result
 
 
-def _ir_evidence(ir):
+def _ir_evidence(ir, fp_ops=None):
     functions = {}
     current = None
     for line in ir.splitlines():
         if match := _DEFINITION.match(line):
-            current = functions[match[1]] = Counter()
+            match_name = match[1]
+            current = functions[match_name] = Counter()
         elif line == '}':
             current = None
         elif current is not None and _OPERATION.search(line) and (kind := _VECTOR.search(line)):
             current[kind[0]] += 1
+            if fp_ops is not None and (fp := _REAL_IR.search(line)):
+                fp_ops.setdefault(match_name, Counter())[f'{fp[1]} {fp[2]}'] += 1
     return functions
+
+
+def matching_lanes(target, row):
+    integer = any(re.search(r' x i\d+>', t) for t in row['ir_packed_types'])
+    if integer and any(_PACKED[target].fullmatch(op) for op in row['packed_opcodes']):
+        return True
+    return bool(set(row.get('ir_fp', ())).intersection(row.get('packed_fp', ())))
 
 
 def requirements(module, names, option):
@@ -110,7 +173,8 @@ def policy(module, require_simd, keep_scalar):
 
 def report(module, profile, opt, raw, target_ir, decoded, requested, kept, *, remarks=None):
     headers = {m[1]: line for line in raw.splitlines() if (m := _DEFINITION.match(line))}
-    types = _ir_evidence(target_ir)
+    fp_ops = {}
+    types = _ir_evidence(target_ir, fp_ops)
     rows = {}
     for key, proc in module.procs.items():
         name = proc.symbol
@@ -128,13 +192,19 @@ def report(module, profile, opt, raw, target_ir, decoded, requested, kept, *, re
             row['status'] = 'eliminated'
         else:
             row.update(decoded[name])
+            if name in fp_ops:
+                row['ir_fp'] = dict(fp_ops[name])
+            if proc.fp and not protected:
+                # Only an explicit FP procedure can use scalar s/d or XMM
+                # instructions. Protocol closures still reject all registers.
+                row['vector_instructions'] -= row.get('scalar_fp', 0)
             if protected or name in kept:
                 require(
                     not row['vector_instructions'] and not row['ir_packed_types'],
                     f'SIMD instructions in protected procedure {name}',
                 )
                 row['status'] = 'protected' if protected else 'scalar'
-            elif row['ir_packed_types'] and row['packed_opcodes']:
+            elif matching_lanes(module.target, row):
                 row['status'] = 'packed'
             elif row['vector_instructions']:
                 row['status'] = 'registers'

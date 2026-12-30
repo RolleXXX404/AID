@@ -9,7 +9,7 @@ from aidllvm import TARGETS, target_profile
 from syntax import Domain, Procedure, Record
 from signedmath import signed
 from floatmath import real, unpack
-from floatlower import FEATURES, name as fp_name
+from floatlower import features as fp_features, name as fp_name
 
 FORMAT_VERSION = 1
 CALLING_CONVENTION = {
@@ -283,7 +283,8 @@ def describe(module, *, simd=None):
         data['version']=3
     if any(p.fp for p in module.procs.values()):
         data['version'] = 4
-        data['target']['fp_features'] = FEATURES[target].split(',') if FEATURES[target] else []
+        features = fp_features(target, simd=simd is not None)
+        data['target']['fp_features'] = features.split(',') if features else []
     if any(ty.block for p in module.procs.values() for _, ty in p.params):
         data['version'] = 5
     if any(ty.buffer for p in module.procs.values() for _, ty in p.params):
