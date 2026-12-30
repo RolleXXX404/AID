@@ -1,0 +1,49 @@
+// Low 24 bits encode a signed sample, with silence at zero.
+const LO: int = -8388608;
+const HI: int = 8388607;
+fn clip24(x:int) -> int
+    ensures [
+        x < LO => result == LO,
+        x > HI => result == HI,
+        x >= LO && x <= HI => result == x
+    ] {
+    if x < LO { return LO; }
+    if x > HI { return HI; }
+    return x;
+}
+
+proc boundary(a:int, b:int, c:int) -> int uses []
+    ensures [
+        result >= LO && result <= HI,
+        a == c => result == ((b << 8) >> 8)
+    ] {
+    let d = ((a << 8) >> 8) - ((c << 8) >> 8);
+    let shift = fixed::third_i32(d);
+    return clip24(fixed::add_sat_i32((b << 8) >> 8, shift));
+}
+
+proc propagate(previous:edit view<int,32>, up:loan view<int,32>,
+               line:loan view<int,34>, down:loan view<int,32>,
+               blocked:loan view<u32,32>) -> u32
+    uses [read(previous), write(previous), read(up), read(line), read(down), read(blocked)]
+    ensures [
+        result == 32,
+        all k in 0..32 { previous[k] >= LO && previous[k] <= HI },
+        all k in 0..32 { blocked[k] != 0 => previous[k] == 0 },
+        all k in 0..32 {
+            old(previous[k]) == 0 && up[k] == 0 && down[k] == 0 &&
+            line[k] == 0 && line[k+1] == 0 && line[k+2] == 0 => previous[k] == 0
+        }
+    ] {
+    for k in 0..32 {
+        let horizontal = ((line[k] << 8) >> 8) + ((line[k+2] << 8) >> 8);
+        let vertical = ((up[k] << 8) >> 8) + ((down[k] << 8) >> 8);
+        let total = 4 * ((line[k+1] << 8) >> 8) + horizontal + vertical;
+        // Exact nearest-even division by 4, including negative ties.
+        let q = total >> 2;
+        let rounded = q + (((total & 3) + 1 + (q & 1)) >> 2);
+        let delta = rounded - ((previous[k] << 8) >> 8);
+        previous[k] = when { blocked[k] == 0 -> clip24(delta); else -> 0; };
+    }
+    return 32;
+}

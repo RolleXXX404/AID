@@ -1,0 +1,157 @@
+UTC 2026-12-30T11:39:24Z, changes to 89e79b6, local arithmetic examples
+$ python3 -B -m verification.arithmetic.echo ../AID-Echo
+Local Echo a752bcddde1a0bed2632e2f15efb63c7c3e69ddb
+PASS reflect and undo: 5 clauses, Python and Rust
+PASS pulse: 3 clauses, Python and Rust
+PASS 121 pulse pairs on both versions
+PASS absorb: 2 clauses, Python and Rust
+PASS gate IR
+wrapping packed raw d3a13cc73210dce6b8c0d4ca029c909444d1bc766bb1b33456515de3e423f691 object 6ad3295ef237ed489e53c50a319d322d063c0aa259850beda8ae8605a57e78e7
+ordinary packed raw d3a13cc73210dce6b8c0d4ca029c909444d1bc766bb1b33456515de3e423f691 object 6ad3295ef237ed489e53c50a319d322d063c0aa259850beda8ae8605a57e78e7
+PASS O0-O3 identical Wasm IR, assembly and object for ordinary and wrapping subtraction
+checked scalar raw 517ad55ca336b9872f900e52a2e27e835926c41b6b2f32a56407171c662b20c5 object f2e5debeba4453c94a2ec9fd9d40e2facc0b3ab6e36eb37172aeb00c86cec8b1
+$ python3 -B -m verification.arithmetic.centered ../AID-Echo --compare --export build/pressure
+PASS signed arithmetic laws 4063 bytes, 4 UNSAT and 3 negative controls SAT
+Local Echo a752bcddde1a0bed2632e2f15efb63c7c3e69ddb
+aarch64 wave 120 claims, 0 calls, 19 Python queries, 295917 bytes, 10.128s including analysis
+PASS aarch64 wave advance packed O3 2848 bytes 0638ffe4c7900e56e0e7cce951b8c383b5ebba64b3a9d8053e9bd9ff83104d4f
+aarch64 centered 160 claims, 0 calls, 33 Python queries, 353669 bytes, 21.594s including analysis
+PASS aarch64 centered propagate packed O3 2008 bytes e2b7e5427cce5e49378d95f639253735be4955bcef66661bf3870c4f4a49bc3a
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+aarch64 centered 192 claims, 32 calls, 65 Python queries, 557928 bytes, 20.077s including analysis
+PASS aarch64 centered propagate scalar O3 1784 bytes 69018bec7c558170671d08f8664c72ec78c5fe443bf5ec852d9de8eb8df50df4
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+riscv64 wave 120 claims, 0 calls, 19 Python queries, 295917 bytes, 7.382s including analysis
+PASS riscv64 wave advance packed O3 1800 bytes 9fcaef874a866bfe33bc3ea4dc09e60f668a5aaf86034c745ca8e025c8649bd9
+riscv64 centered 160 claims, 0 calls, 33 Python queries, 353669 bytes, 14.560s including analysis
+PASS riscv64 centered propagate packed O3 1488 bytes c92c9f5611d9f1d0ac65edcb9433d124e594e28d07735e84ced28b77b31d1b7c
+PASS QEMU user riscv64 3 CPU profiles
+riscv64 centered 192 claims, 32 calls, 65 Python queries, 557928 bytes, 17.235s including analysis
+PASS riscv64 centered propagate packed O3 1568 bytes 07ff4c82827b6154adfd427baeb1b830b5d3abf567dad0b8225513cab6939c22
+PASS QEMU user riscv64 3 CPU profiles
+x86_64 wave 120 claims, 0 calls, 19 Python queries, 295917 bytes, 4.619s including analysis
+PASS x86_64 wave advance packed O3 1800 bytes f98bafa9ec75634b9b9207bdb6cb0a5cc7ad6d3d7b9fa069cd64b7529b72cb46
+x86_64 centered 160 claims, 0 calls, 33 Python queries, 353669 bytes, 10.812s including analysis
+PASS x86_64 centered propagate scalar O3 864 bytes e2554b20e55f30bdcae68bdf2a1900d7f794dafabad8db434adcf149ff44ca50
+PASS QEMU user x86_64 1 CPU profiles
+x86_64 centered 192 claims, 32 calls, 65 Python queries, 557928 bytes, 13.543s including analysis
+PASS x86_64 centered propagate scalar O3 912 bytes 365e80b14f995235860a8173adcc0e682b5d9b41f045fe33e94b569b2817bcfa
+PASS QEMU user x86_64 1 CPU profiles
+wasm32 wave 120 claims, 0 calls, 19 Python queries, 295917 bytes, 4.408s including analysis
+PASS wasm32 wave advance packed O3 935 bytes 6ad3295ef237ed489e53c50a319d322d063c0aa259850beda8ae8605a57e78e7
+wasm32 centered 160 claims, 0 calls, 33 Python queries, 353669 bytes, 11.343s including analysis
+PASS wasm32 centered propagate scalar O3 545 bytes 62816ffdc779539720845fa1791a3a165c1438beca5b35efc7f9eb3c2ca5e73a
+PASS Node Wasm32 C11 guest, zero imports
+wasm32 centered 192 claims, 32 calls, 65 Python queries, 557928 bytes, 17.410s including analysis
+PASS wasm32 centered propagate packed O3 709 bytes 434431bbd6f240b8636042454a9425ca37283eacf7766d7d2d36f4cc25be2e70
+PASS Node Wasm32 C11 guest, zero imports
+UTC 2026-12-30T11:49:59Z, exit 0
+
+Loop policy trials, Python builds only, O3. Second source rounds by adding one plus parity before the shift.
+canonical wasm32 keep scalar 545 11.072 62816ffdc779539720845fa1791a3a165c1438beca5b35efc7f9eb3c2ca5e73a
+canonical wasm32 expand scalar 6045 11.169 e1986039822c9ccbf75a72ce63eaec9f03cd3f9001c26974972496308214a83a
+canonical wasm32 2 scalar 728 10.968 2195a0adf54a1d6d1ede7dd9e1cb77b1abc6e0a04ad3e1a3cc0d5ea8d3e7f280
+canonical wasm32 4 scalar 1090 10.621 d81a97b7420933bac921181e1aacadb559e1572d769a5c6f0cb55377c995478c
+canonical wasm32 16 scalar 3431 11.194 2af8088ef32d86d8a94efeafb5ee1b74b34bc28b88808110a92ffbe007525f61
+canonical x86_64 keep scalar 864 12.205 e2554b20e55f30bdcae68bdf2a1900d7f794dafabad8db434adcf149ff44ca50
+canonical x86_64 expand scalar 6256 12.31 de32f567e81590a8d52d7eaec5136e58b2dd1a1472ecc606accef4286a83c124
+canonical x86_64 2 scalar 1048 12.071 e08b291a5c57cdcebf0d2f9c978b72bb1d627b2accbcba8915757fb224bd5899
+canonical x86_64 4 scalar 1400 12.07 1670c93f39920aa937bcf15963328892027889c733d88c147615553b3a2da266
+canonical x86_64 16 scalar 3392 12.005 8048b9272349d87305a90ffdd7d5f74fc77c200c7c23ef74b453d23930441141
+sum-first wasm32 auto scalar 537 10.931 c11d0cba61da934be568c822c127a7a1aacedd3fd0e68725b4377c3cd0cfd8e8
+sum-first wasm32 keep scalar 537 10.768 c11d0cba61da934be568c822c127a7a1aacedd3fd0e68725b4377c3cd0cfd8e8
+sum-first wasm32 expand scalar 5789 10.797 e123da202b3ac9f63a2fa97d1e339ddc264c1f055f0b675f53b0743b3d3c601a
+sum-first x86_64 auto scalar 848 10.651 9d33b7b0f503edbecc6a984e46e3366fae87d08ec61b91aec88237bcba1fb71c
+sum-first x86_64 keep scalar 848 10.524 9d33b7b0f503edbecc6a984e46e3366fae87d08ec61b91aec88237bcba1fb71c
+sum-first x86_64 expand scalar 5768 10.639 f9f26ea307c71f316db4ccfaddd5e740c9a7ac62a0ef4a826d5ce5729cdd843a
+
+UTC 2026-12-30T12:15:36Z, AID f0908eb6c6b07b68065bb6de782469c6d5904ac1, local pressure experiment
+$ python3 -B aidc.py build ../Echo/examples/echo/wave.aid --target wasm32 --loops auto --simd simd128 -O3 --group-claims 8 --wasm-export advance --wasm-export absorb --wasm-export pulse --wasm-export peak --wasm-export spacing -o build/echo-wave
+note: wasm32 O3 auto loops: reachable backedges raw=1, target=1
+note: wasm32 O3 simd128 confirmed SIMD in advance
+note: wasm32 O3 module.wasm exports advance, absorb, pulse, peak, spacing, memory supplied by env.__linear_memory
+OK: <work>/math/official-echo/report.json
+PASS fresh exported Echo Wasm equals the 986-byte branch build
+$ python3 -B aidc.py build ../Echo/examples/echo/gate.aid --target aarch64 --group-claims 8 -O3 -o build/echo-gate
+OK: <work>/math/official-echo-gate/report.json
+$ cc -std=c11 -O3 -Wall -Wextra -Werror -I. -Dadvance=compare_tile -Dabsorb=compare_edge -c replay.c -o observed.o
+$ cc -std=c11 -O3 -Wall -Wextra -Werror -I. -DECHO_REPLAY centered.c observed.o wave.o centered.o module.o -o replay
+$ node checks.cjs module.wasm ./replay
+scene source.x source.y mics peak.x peak.y amplitude
+open 74 82 832 74 82 4167608
+open 74 82 208 74 82 958219
+open 74 82 52 74 82 180253
+open 74 82 13 74 82 42453
+open 153 32 832 153 32 4162138
+open 153 32 208 153 32 958305
+open 153 32 52 153 32 181426
+open 153 32 13 153 32 39948
+open 44 136 832 44 136 4149847
+open 44 136 208 44 136 958097
+open 44 136 52 44 136 180725
+open 44 136 13 43 136 46275
+open 210 120 832 210 120 4153789
+open 210 120 208 210 120 958162
+open 210 120 52 210 120 180711
+open 210 120 13 210 120 43291
+slits 74 82 832 74 82 4168317
+slits 74 82 208 74 82 958204
+slits 74 82 52 74 82 174664
+slits 74 82 13 74 83 39290
+slits 153 32 832 153 32 4161705
+slits 153 32 208 153 32 957817
+slits 153 32 52 153 32 169412
+slits 153 32 13 154 34 34896
+slits 44 136 832 44 136 4150046
+slits 44 136 208 44 136 958534
+slits 44 136 52 44 136 178010
+slits 44 136 13 43 136 44554
+slits 210 120 832 210 120 4153973
+slits 210 120 208 210 120 958808
+slits 210 120 52 210 120 177622
+slits 210 120 13 211 121 40708
+posts 74 82 832 74 82 4090853
+posts 74 82 208 74 82 946640
+posts 74 82 52 74 82 171378
+posts 74 82 13 74 82 39126
+posts 153 32 832 153 32 4125386
+posts 153 32 208 153 32 945153
+posts 153 32 52 153 32 171518
+posts 153 32 13 153 32 39665
+posts 44 136 832 44 136 4114424
+posts 44 136 208 44 136 949018
+posts 44 136 52 44 136 177817
+posts 44 136 13 43 136 45665
+posts 210 120 832 210 120 4101766
+posts 210 120 208 210 120 950451
+posts 210 120 52 210 120 174833
+posts 210 120 13 210 120 44501
+PASS: 36 of 36 exact, 6 of 12 sparse exact, silence, identical fields and peaks
+UTC 2026-12-30T12:16:07Z, exit 0
+
+UTC 2026-12-30T11:55:17Z native AArch64 at O3, CPU 7
+Profile aarch64
+$ cc -std=c11 -O2 -Wall -Wextra -Werror -I. centered_bench.c wave.o centered.o -o bench
+$ taskset -c 7 ./bench
+varied offset totals_ns 9498645 9455937 9570677 9616458 9419531 9562761 9484010 9565677 9429479 9462864 9481406 9563386 9549323 9510313 9416355 9414635 9573906 9489062 9411406 9486718 9581354 9503229 9485469 9444375 9479219 9654479 9516718 9525729 9406406 9408958 9692239 9526250 9433646 9403958 9489062 9530521 9477292 9394635 9509375 9409427
+131072 calls per sample, 40 pairs, median 72.387 ns/tile p95 73.368 ns/tile
+varied signed totals_ns 11972448 11929115 11840937 12091198 11941406 12044896 12018959 11825260 12147813 12155781 12026614 11864375 11878750 11792812 11983386 12081875 11907396 11871771 11937553 12068698 12080104 11983594 11937187 11848177 11968906 11897500 11915677 11892812 11952448 11859114 11810364 11834635 11907135 11918594 11829427 11846198 11894896 11973802 11844375 11798177
+131072 calls per sample, 40 pairs, median 90.921 ns/tile p95 92.249 ns/tile
+silent offset totals_ns 9405625 9625417 9703906 9533698 9486875 9407083 9562031 9527656 9490052 9539323 9413021 9415364 9633698 9563646 9526822 9496927 9414271 9474792 9499688 9689375 9485208 9448438 9418698 9410469 9435885 9646302 9730000 9517656 9485417 9425938 9495260 9655677 9509115 9493229 9414011 9408229 9583386 9598854 9539219 9491718
+131072 calls per sample, 40 pairs, median 72.449 ns/tile p95 73.924 ns/tile
+silent signed totals_ns 12470834 12503906 12734167 13014271 12806146 12584791 12602813 12521771 12515938 12576822 12555938 12595261 12636406 12507969 12484531 12679167 12661667 12630521 12614583 12581250 12567344 12765677 12586302 12606562 12567500 12483177 12565781 12552657 12566563 12561302 12618386 12471250 12613750 12639687 12599844 12627760 12540052 12550468 12584427 12572084
+131072 calls per sample, 40 pairs, median 95.999 ns/tile p95 97.394 ns/tile
+Profile generic
+$ cc -std=c11 -O2 -Wall -Wextra -Werror -I. centered_bench.c wave.o centered.o -o bench
+$ taskset -c 7 ./bench
+varied offset totals_ns 9502604 9477657 9739896 9501407 9485677 9461875 9592032 9495886 9461355 9449687 9587395 9589583 9456355 9430782 9605364 9608750 9494323 9462604 9561928 9493541 9482344 9427239 9526510 9527708 9412343 9496146 9695677 9543021 9446927 9405364 9544896 9616979 9446041 9404896 9551406 9639271 9455677 9405677 9492292 9527657
+131072 calls per sample, 40 pairs, median 72.442 ns/tile p95 73.542 ns/tile
+varied signed totals_ns 11221666 11449115 11547448 11189010 11189219 11289948 11301146 11260573 11134687 11318646 11305052 11154739 11300834 11407864 11297813 11181250 11174219 11153854 11225468 11164531 11446875 11342447 11240260 11240156 11421667 11327291 11266562 11153489 11258490 11190677 11282864 11127031 11298646 11239636 11232083 11186927 11319010 11357239 11225416 11182709
+131072 calls per sample, 40 pairs, median 85.826 ns/tile p95 87.333 ns/tile
+silent offset totals_ns 9427343 9447344 9614218 9450833 9538594 9533489 9512500 9450000 9595104 9551407 9422448 9605781 9628334 9475677 9455468 9605105 9470052 9406302 9654271 9520417 9425625 9453698 9525417 9483333 9471198 9492708 9513021 9408229 9520573 9527240 9520104 9583177 9558125 9490521 9520730 9520104 9432916 9409739 9544895 9487761
+131072 calls per sample, 40 pairs, median 72.577 ns/tile p95 73.351 ns/tile
+silent signed totals_ns 10429688 10451719 10355521 10561823 10471614 10359010 10460208 10470990 10426511 10480104 10543542 10446719 10351407 10570000 10558125 10390156 10492136 10477500 10400365 10421250 10473021 10450833 10402969 10477344 10459532 10347813 10626458 10503333 10449062 10392292 10415468 10384219 10398907 10459427 10429739 10353750 10589219 10511406 10428386 10397813
+131072 calls per sample, 40 pairs, median 79.727 ns/tile p95 80.643 ns/tile
+UTC 2026-12-30T11:55:24Z, exit 0
