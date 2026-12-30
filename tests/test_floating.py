@@ -8,6 +8,7 @@ import unittest
 from unittest.mock import patch
 
 from abi import interface, describe
+from diagnostics import diagnostic
 from abi_peer import compare
 from check import compile_source, compile_with_proofs
 from flow import Graph
@@ -98,6 +99,30 @@ def cases(w):
 
 
 class FloatTests(unittest.TestCase):
+    def test_choice_precision_help_is_specific_to_decimal_branches(self):
+        body = 'proc mix(t:f32,n:u32)->float uses[fp]{\nlet gain=when{n<2 -> 0.125;else -> -0.75;};\nreturn t*gain;}'
+        compile_source(body.replace('let gain=', 'let gain:float='))
+        for variant, inferred in (
+            (body, True),
+            (body.replace('let gain=', 'let gain:double='), False),
+            (body.replace('-0.75', '-1e-110'), False),
+            (body.replace('0.125', 'double(0.125)'), False),
+            (body.replace('let gain=', 'let mut gain='), False),
+            (body.replace('when{n<2 -> 0.125;else -> -0.75;}', '0.125'), False),
+        ):
+            with self.assertRaises(AidError) as caught:
+                compile_source(variant)
+            err = caught.exception
+            data = json.loads(diagnostic('mix.aid', variant, err, 'json'))
+            self.assertEqual((data['code'], data['line'], data['column']), ('E55', 3, 10))
+            self.assertEqual('let gain: float' in data['help'], inferred)
+            text = diagnostic('mix.aid', variant, err)
+            self.assertIn(data['help'], text)
+            self.assertNotIn('code(value)', text)
+            self.assertNotIn('declared here', text)
+            self.assertNotIn('with range', text)
+            self.assertEqual(data['notes'][0]['line'], 2)
+
     def test_json_rounds_directly_at_the_boundary(self):
         source = 'proc f(x:float)->f32 uses[fp] {return x;}'
         args = json.loads('[1.0000000596046447753906250000000000000001]', parse_float=fp.DecimalInput)

@@ -453,6 +453,40 @@ fn contracts_reject_invalid_types_before_solving() {
 }
 
 #[test]
+fn decimal_choices_get_an_actionable_type_hint() {
+    let src = "proc mix(t:f32,n:u32)->float uses[fp]{\nlet gain=when{n<2 -> 0.125;else -> -0.75;};\nreturn t*gain;}";
+    assert!(
+        compile(
+            &src.replace("let gain=", "let gain:float="),
+            Target::Aarch64
+        )
+        .is_ok()
+    );
+    for (variant, inferred) in [
+        (src.to_owned(), true),
+        (src.replace("let gain=", "let gain:double="), false),
+        (src.replace("-0.75", "-1e-110"), false),
+        (src.replace("0.125", "double(0.125)"), false),
+        (src.replace("let gain=", "let mut gain="), false),
+        (
+            src.replace("when{n<2 -> 0.125;else -> -0.75;}", "0.125"),
+            false,
+        ),
+    ] {
+        let err = compile(&variant, Target::Aarch64).err().unwrap();
+        assert_eq!((err.code, err.line, err.column), ("E55", 3, 10));
+        if inferred {
+            assert_eq!(err.notes[0].line, 2);
+        }
+        for output in [err.json("mix.aid"), err.text("mix.aid", &variant)] {
+            assert_eq!(output.contains("let gain: float"), inferred);
+            assert!(!output.contains("declared here"));
+            assert!(!output.contains("code(value)"));
+        }
+    }
+}
+
+#[test]
 fn diagnostic_span_notes_and_spelling_are_public() {
     let source =
         "record Event{count:u32;}\nproc f(v:Event)->u32 uses[read(v)]{\n\treturn v.coutn;\n}";

@@ -6,7 +6,7 @@ from hashlib import sha256
 from types import MappingProxyType
 import signedmath as sm
 import floatmath as fm
-from syntax import F64, INTEGER_TARGETS, has_fp_type
+from syntax import F32, F64, INTEGER_TARGETS, has_fp_type
 import casts
 from ownership import Rights
 from flow import Store, Change, LoanRef
@@ -16,6 +16,30 @@ from aidopt import fuse_guards as optimize_prefix
 from flowcheck import InvalidGraph, charge_call, verify_graph, verify_guard_fusion
 from lower import emit_ir
 from syntax import MAX_DEPTH, I64, AidError, Constant, Domain, Node, Note, Parser, Procedure, Record, Token, Wire, normalize_source
+
+
+class DefaultChoice(Note):
+    """Unannotated decimal arms that can also be typed directly at f32."""
+
+    __slots__ = ()
+
+
+def decimal_arms(rhs):
+    if rhs.op != 'choice':
+        return False
+    pending = [rhs.args[-1]]
+    while pending:
+        node = pending.pop()
+        if node.op == 'select':
+            pending.extend(node.args[1:])
+        elif node.op == 'real':
+            try:
+                fm.decimal(node.args[0], 32)
+            except ValueError:
+                return False
+        else:
+            return False
+    return True
 
 
 @dataclass(frozen=True, slots=True)
@@ -159,9 +183,9 @@ class State:
             if proc.aliases.get(name, name) == root and (alias is None or alias == name):
                 del self.cells[key]
 
-    def fail(self, token, code, message, *values, notes=()):
+    def fail(self, token, code, message, *values, notes=(), hint=None):
         origins = [v.origin for v in values if v.origin is not None]
-        token.fail(code, message, notes=dict.fromkeys([*self.path, *origins, *notes]))
+        token.fail(code, message, notes=dict.fromkeys([*self.path, *origins, *notes]), hint=hint)
 
 
 @dataclass(frozen=True, slots=True)
@@ -553,8 +577,22 @@ class Checker:
         if expected is not None and domain != v.ref.domain:
             want = domain.name.s if domain else f'u{width}'
             got = v.ref.domain.name.s if v.ref.domain else f'u{v.w}'
-            notes = [Note(d.name, f'{d.kind} {d.name.s} declared here') for d in (domain, v.ref.domain) if d]
-            env.fail(n.t, 'E55', f'expected {want}, got {got}', v, notes=notes)
+            notes = [
+                Note(d.name, f'{d.kind} {d.name.s} declared here')
+                for d in (domain, v.ref.domain)
+                if d and not (fm.real(d) or sm.signed(d))
+            ]
+            hint = None
+            if domain == F32 and n.op == 'name' and isinstance(v.origin, DefaultChoice):
+                hint = (
+                    f"The when literals defaulted to f64. Use 'let {n.t.s}: float = when ...' "
+                    "to type the branches as f32."
+                )
+            elif fm.real(domain) or fm.real(v.ref.domain):
+                hint = 'Match the numeric types explicitly. A floating conversion may round the value.'
+            elif not notes:
+                hint = 'Use an integer conversion with a proven range or a typed fit with else.'
+            env.fail(n.t, 'E55', f'expected {want}, got {got}', v, notes=notes, hint=hint)
         if expected is not None and v.w != width:
             n.t.fail('E12', f'type mismatch: expected {width} bits, got {v.w}')
         self.widths[id(n)] = v.w
@@ -1222,7 +1260,13 @@ class Checker:
                         name.fail('E82','mutable bindings need a word type')
                     env.mutable.add(name.s)
                 ref = self.operation(name, 'bind', val.w, [val.ref], domain=val.ref.domain)
-                binding = Note(name, f'{name.s} bound to {rhs.op} with range {val.interval}')
+                if fm.real(val.ref.domain):
+                    note = DefaultChoice if (
+                        op == 'let' and annotation is None and val.ref.domain == F64 and decimal_arms(rhs)
+                    ) else Note
+                    binding = note(name, f'{name.s} has type {val.ref.domain.name.s} here')
+                else:
+                    binding = Note(name, f'{name.s} bound to {rhs.op} with range {val.interval}')
                 env.names[name.s] = replace(val, ref=ref, origin=binding)
             elif op == 'checked':
                 self.checked(env, st)

@@ -29,6 +29,7 @@ impl Token<'_> {
             counterexample: None,
             proof: None,
             replacement: None,
+            hint: None,
         })
     }
 

@@ -131,6 +131,8 @@ struct State<'s> {
     rights: crate::ownership::Rights<'s>,
     mutable: BTreeSet<&'s str>,
     scalars: BTreeMap<&'s str, Range>,
+    // Only immutable bindings in this scope can provide an annotation hint.
+    decimal_choices: BTreeMap<&'s str, Token<'s>>,
     cells: BTreeMap<(&'s str, u64), Range>,
     pending: BTreeMap<&'s str, u64>,
     observed: BTreeMap<&'s str, u64>,
@@ -1268,13 +1270,32 @@ impl<'s> Checker<'_, 's> {
         })
     }
 
+    fn decimal_arms(&self, value: Id) -> bool {
+        let Expr::Choice(_, tree) = self.nodes[value].kind else {
+            return false;
+        };
+        let mut pending = vec![tree];
+        while let Some(id) = pending.pop() {
+            let e = &self.nodes[id];
+            match e.kind {
+                Expr::Select(_, left, right) => pending.extend([left, right]),
+                Expr::Decimal(digits)
+                    if crate::real::literal(digits, e.at.text == "-", 32).is_some() => {}
+                _ => return false,
+            }
+        }
+        true
+    }
+
     fn expect_type(
         &self,
-        at: Token<'s>,
+        state: &State<'s>,
+        id: Id,
         range: Range,
         expected: Option<u8>,
         domain: Option<usize>,
     ) -> Result<()> {
+        let at = self.nodes[id].at;
         if expected.is_some() && domain != range.domain {
             let label = |d: Option<usize>, w: u8| {
                 d.map(|i| self.domains[i].name.to_string())
@@ -1289,8 +1310,28 @@ impl<'s> Checker<'_, 's> {
                 ),
             );
             for id in [domain, range.domain].into_iter().flatten() {
+                if signed(Some(id)) || floating(Some(id)) {
+                    continue;
+                }
                 let def = &self.domains[id];
                 err = err.note(def.at, format!("domain {} declared here", def.name));
+            }
+            if domain == Some(numeric::F32)
+                && matches!(self.nodes[id].kind, Expr::Name)
+                && let Some(&declaration) = state.decimal_choices.get(at.text)
+            {
+                err = err.note(declaration, format!("{} has type f64 here", at.text));
+                err.hint = Some(format!(
+                    "The when literals defaulted to f64. Use 'let {}: float = when ...' to type the branches as f32.",
+                    at.text
+                ));
+            } else if floating(domain) || floating(range.domain) {
+                err.hint = Some("Match the numeric types explicitly. A floating conversion may round the value.".into());
+            } else if err.notes.is_empty() {
+                err.hint = Some(
+                    "Use an integer conversion with a proven range or a typed fit with else."
+                        .into(),
+                );
             }
             return Err(err);
         }
@@ -1511,7 +1552,7 @@ impl<'s> Checker<'_, 's> {
         if floating(range.domain) && !self.proc.fp {
             return Err(at.error("E18", "floating expression requires uses [fp]"));
         }
-        self.expect_type(at, range, expected, domain)?;
+        self.expect_type(state, id, range, expected, domain)?;
         self.widths.record(id, range.w, range.domain);
         Ok(range)
     }
@@ -1585,6 +1626,11 @@ impl<'s> Checker<'_, 's> {
                         return Err(name.error("E82", "mutable bindings need a word type"));
                     }
                     state.mutable.insert(name.text);
+                } else if annotation.is_none()
+                    && range.domain == Some(numeric::F64)
+                    && self.decimal_arms(*value)
+                {
+                    state.decimal_choices.insert(name.text, *name);
                 }
                 state.scalars.insert(name.text, range);
             }

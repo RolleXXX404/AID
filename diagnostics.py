@@ -16,12 +16,13 @@ def location(token: Token):
 
 
 def diagnostic(path, source: str, error: AidError, style='text', sources=None) -> str:
+    hint = error.hint or HELP.get(error.code)
     if style == 'json':
         notes = [dict(**location(note.token), message=note.message) for note in error.notes]
         data = dict(file=str(path), **location(error.token), code=error.code,
                     message=error.message, notes=notes)
-        if error.code in HELP:
-            data['help'] = HELP[error.code]
+        if hint:
+            data['help'] = hint
         if error.replacement:
             data['replacement'] = error.replacement
         if hasattr(error, 'counterexample'):
@@ -52,6 +53,6 @@ def diagnostic(path, source: str, error: AidError, style='text', sources=None) -
     parts.extend(at(note.token, f'note: {note.message}') for note in error.notes)
     if error.replacement:
         parts.append(f'did you mean {error.replacement!r}?')
-    if error.code in HELP:
-        parts.append('help: ' + HELP[error.code])
+    if hint:
+        parts.append('help: ' + hint)
     return '\n'.join(parts)

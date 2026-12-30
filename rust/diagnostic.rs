@@ -125,6 +125,7 @@ pub struct Diagnostic {
     pub counterexample: Option<Counterexample>,
     pub proof: Option<Box<InconclusiveProof>>,
     pub replacement: Option<String>,
+    pub hint: Option<String>,
 }
 
 pub fn explain(code: &str) -> Option<&'static str> {
@@ -347,7 +348,7 @@ impl Diagnostic {
             quoted(file),
             quoted(self.code)
         );
-        if let Some(text) = explain(self.code) {
+        if let Some(text) = self.hint.as_deref().or_else(|| explain(self.code)) {
             write!(out, r#","help":{}"#, quoted(text)).unwrap();
         }
         if let Some(text) = &self.replacement {
@@ -397,7 +398,7 @@ impl Diagnostic {
         if let Some(text) = &self.replacement {
             write!(out, "\ndid you mean '{text}'?").unwrap();
         }
-        if let Some(text) = explain(self.code) {
+        if let Some(text) = self.hint.as_deref().or_else(|| explain(self.code)) {
             write!(out, "\nhelp: {text}").unwrap();
         }
         out

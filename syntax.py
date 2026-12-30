@@ -11,12 +11,13 @@ import casts
 
 
 class AidError(ValueError):
-    def __init__(self, token, code, message, notes=(), *, replacement=None):
+    def __init__(self, token, code, message, notes=(), *, replacement=None, hint=None):
         self.token = token
         self.code = code
         self.message = message
         self.notes = tuple(notes)
         self.replacement = replacement
+        self.hint = hint
         super().__init__(f"{token.line}:{token.col}: {code}: {message}")
 
 
@@ -27,8 +28,8 @@ class Token:
     col: int
     spelling: str | None = None
 
-    def fail(self, code, message, *, notes=(), replacement=None):
-        raise AidError(self, code, message, notes, replacement=replacement)
+    def fail(self, code, message, *, notes=(), replacement=None, hint=None):
+        raise AidError(self, code, message, notes, replacement=replacement, hint=hint)
 
 
 def spelling(text, names):

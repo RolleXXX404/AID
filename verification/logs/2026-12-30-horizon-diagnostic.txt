@@ -1,0 +1,210 @@
+UTC 2026-12-30T11:30:33Z, AID b7e20b45de0cac7e6a42d4e514fa68cb18d0ccd9
+$ python3 -B build.py --cross --native --rust
+wasm32 f64 2160 bytes {'launch': 4}
+x86_64 f64 5232 bytes {'launch': 4}
+aarch64 f64 2608 bytes {'launch': 4}
+riscv64 f64 5856 bytes {'launch': 4}
+wasm32 f32 1916 bytes {'launch': 4}
+x86_64 f32 4872 bytes {'launch': 4}
+aarch64 f32 2144 bytes {'launch': 4}
+riscv64 f32 3952 bytes {'launch': 4}
+wasm32 bracket 481 bytes {'midpoint': 3, 'refine': 8, 'expected': 3}
+x86_64 bracket 792 bytes {'midpoint': 3, 'refine': 8, 'expected': 3}
+aarch64 bracket 864 bytes {'midpoint': 3, 'refine': 8, 'expected': 3}
+riscv64 bracket 1000 bytes {'midpoint': 3, 'refine': 8, 'expected': 3}
+Horizon.html
+PASS identical HTML
+$ python3 -B tests/verify.py
+f32 [0, 132, 352, 632] matched by trajectory digest, including all 32 cells after each block
+f64 [0, 143, 341, 632] matched by trajectory digest, including all 32 cells after each block
+f64 max angular errors: ['0.000824', '4.7e-05', '2.79e-06', '1.7e-07', '1.05e-08', '6.48e-10', '4.07e-11', '2.13e-12']
+f32 max angular errors: ['0.000912', '0.000142', '0.000112', '0.000309', '0.000185', '0.000527', '0.00041', '0.000434']
+rejected 6 invalid variants
+PASS
+UTC 2026-12-30T11:32:45Z, exit 0
+
+Before changes, Horizon fixture, processors 4-6 under concurrent load. E74 means failure.
+UTC 2026-12-30T11:28:43.393878+00:00
+Python choice 1 0.796 E55 expected f32, got f64
+Rust choice 1 0.011 E55 expected f32, got f64
+Python guarded 1 6.048 E74 solver returned unknown (canceled) in launch, postcondition 4, query 4, (check-sat-using (then simplify fpa2bv simplify solve-eqs qfbv)), budget 5000 ms
+Rust guarded 1 13.022 E74 solver returned unknown in launch, postcondition 4, query 4, (check-sat-using (then simplify fpa2bv simplify solve-eqs qfbv)), budget 5000 ms
+Python split 1 13.169 E74 solver returned unknown (canceled) in launch, postcondition 9, query 9, (check-sat-using (then simplify fpa2bv simplify solve-eqs qfbv)), budget 5000 ms
+Rust split 1 19.667 E74 solver returned unknown in launch, postcondition 9, query 9, (check-sat-using (then simplify fpa2bv simplify solve-eqs qfbv)), budget 5000 ms
+Python delayed 1 9.615 E74 solver returned unknown (canceled) in launch, postcondition 5, query 5, (check-sat-using (then simplify fpa2bv simplify solve-eqs qfbv)), budget 5000 ms
+Rust delayed 1 9.188 E74 solver returned unknown in launch, postcondition 4, query 4, (check-sat-using (then simplify fpa2bv simplify solve-eqs qfbv)), budget 5000 ms
+Python delayed 8 5.29 OK
+Rust delayed 8 3.68 OK
+Python guarded 8 6.649 E74 solver returned unknown (canceled) in launch, postconditions 1..5, query 1, (check-sat-using (then simplify fpa2bv simplify solve-eqs qfbv)), budget 5000 ms
+Rust guarded 8 5.912 E74 solver returned unknown in launch, postconditions 1..5, query 1, (check-sat-using (then simplify fpa2bv simplify solve-eqs qfbv)), budget 5000 ms
+Python split 8 10.281 E74 solver returned unknown (canceled) in launch, postconditions 9..12, query 2, (check-sat-using (then simplify fpa2bv simplify solve-eqs qfbv)), budget 5000 ms
+Rust split 8 12.785 E74 solver returned unknown in launch, postconditions 1..8, query 1, (check-sat-using (then simplify fpa2bv simplify solve-eqs qfbv)), budget 5000 ms
+
+After diagnostic change
+UTC 2026-12-30T11:34:28Z, changes to b7e20b45de0cac7e6a42d4e514fa68cb18d0ccd9
+cargo clippy --locked --offline --all-targets --all-features -- -D warnings
+    Checking aidc v0.1.0 (<checkout>)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.95s
+cargo test --locked --offline --all-features
+   Compiling aidc v0.1.0 (<checkout>)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.88s
+     Running unittests rust/lib.rs (target/debug/build/aidc/1baa4b769d296b1e/out/aidc-1baa4b769d296b1e)
+
+running 22 tests
+test matrix_experiment::comparison::tests::nominal_axes_and_status_are_not_erasable ... ok
+test matrix_experiment::tests::rectangular_transpose_and_multiple_results ... ok
+test post::tests::chronological_sites_keep_global_positions_and_stop_at_siblings ... ok
+test matrix_experiment::comparison::tests::one_closed_query_covers_all_outputs_and_guard_order ... ok
+test check::shift_ranges::fixed_bits_move_with_the_value ... ok
+test matrix_experiment::tests::bounded_dot_and_nominal_axes ... ok
+test post::tests::constant_reads_observe_the_latest_store_through_aliases ... ok
+test matrix_experiment::tests::no_partial_results_or_implicit_widening ... ok
+test post::tests::dynamic_index_keeps_every_choice_and_one_observation ... ok
+test check::shift_ranges::exact_intervals_including_wraps ... ok
+test solver::tests::adapter_keeps_the_unknown_claim_and_rejects_an_unrelated_index ... ok
+test solver::tests::contextual_cost_counts_or_without_requiring_any_nested_ite ... ok
+test solver::tests::contextual_cost_counts_repeated_references_without_expanding_the_term ... ok
+test solver::tests::dense_order_bounds_preprocessing_only ... ok
+test solver::tests::indexed_history_uses_the_bitvector_tactic_without_overriding_products ... ok
+test solver::tests::dependency_depth_does_not_count_parallel_products_or_repeated_operands ... ok
+test solver::tests::embedded_adapter_cannot_relabel_or_truncate_a_failure ... ok
+test solver::tests::select_product_strategy_before_solving_and_keep_join_priority ... ok
+test solver::tests::product_predicates_with_shared_or_independent_joins ... ok
+test solver::tests::native_model_has_exact_word_sizes_and_structure ... ok
+test solver::tests::groups_cover_the_exact_sequence_once_and_preserve_calls ... ok
+test post::tests::known_indices_name_exactly_the_selected_word ... ok
+
+test result: ok. 22 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.90s
+
+     Running unittests rust/main.rs (target/debug/build/aidc/68604a76d57e3fdf/out/aidc_rs-68604a76d57e3fdf)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/frontend.rs (target/debug/build/aidc/dbbb5f4720be0a74/out/frontend-dbbb5f4720be0a74)
+
+running 50 tests
+test all_64_fields_are_required ... ok
+test call_limits_precede_proofs_and_survive_discarded_scopes ... ok
+test constants_are_checked_and_enums_remain_nominal ... ok
+test bounded_range_and_mutable_joins ... ok
+test contracts_reject_invalid_types_before_solving ... ok
+test diagnostic_span_notes_and_spelling_are_public ... ok
+test distinct_module_names_and_private_implementation ... ok
+test compiler_constants_and_staged_fields_keep_their_own_copies ... ok
+test decimal_choices_get_an_actionable_type_hint ... ok
+test deeply_nested_contracts_and_constants_are_diagnostics ... ok
+test evaluation_order_survives_wire_packing ... ok
+test exhaustive_and_lazy_when ... ok
+test dynamic_groups_capture_once_and_retry_each_observation ... ok
+test explicit_offsets_and_address_domains ... ok
+test floating_profile_and_deep_arithmetic ... ok
+test fuse_only_three_matching_guards ... ok
+test join_intersects_read_sets_and_excludes_retained_arm ... ok
+test history_operators_require_a_postcondition_and_a_signal ... ok
+test ipc_and_wire_use_the_frozen_decoder ... ok
+test every_limit_in_both_word_sizes ... ok
+test joins_keep_only_dominating_names_and_live_ranges ... ok
+test keep_going_collects_independent_errors_only ... ok
+test joins_merge_values_without_merging_slot_identity ... ok
+test lexical_positions_and_literal_limits ... ok
+test library_line_endings_match_the_cli_for_comments_and_diagnostics ... ok
+test loan_names_are_not_scalar_requirements ... ok
+test move_and_borrows_preserve_identity ... ok
+test nested_and_checked_joins_have_real_predecessors ... ok
+test nested_input_limits_are_diagnostics ... ok
+test nested_block_and_expression_budgets_are_independent ... ok
+test no_write_before_cancel_and_release_last ... ok
+test only_fully_observed_receipts_can_be_consumed ... ok
+test ordinary_bounds_handle_min_and_max ... ok
+test private_functions_and_non_recursive_calls ... ok
+test retry_edges_are_original_predicates ... ok
+test rv64_uses_signed_extension_for_calls_only ... ok
+test retry_requires_a_limit_and_an_explicit_failure_path ... ok
+test slots_and_signals_are_not_wasm_values ... ok
+test terminal_when_fallback_uses_the_same_ir_as_a_guard ... ok
+test two_independent_field_masks_and_phis ... ok
+test value_class_evidence_is_path_local ... ok
+test typed_record_dispatch_and_release_order ... ok
+test wire_rejects_bad_layout_and_truncation ... ok
+test wrong_resource_paths ... ok
+test cli_preserves_existing_files_on_failure ... ok
+test local_loop_selection_and_retry_labels ... ok
+test nested_signed_blocks_and_arithmetic_keep_both_depth_budgets ... ok
+test simd_raw_profiles_match_the_target ... ok
+test compact_loops_keep_every_proof_and_peel_the_exact_tail ... ok
+test simd_aliases_and_protected_protocol_calls_are_opt_in ... ok
+
+test result: ok. 50 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.10s
+
+     Running tests/one_shot.rs (target/debug/build/aidc/8a342ab2c7bb1c30/out/one_shot-8a342ab2c7bb1c30)
+
+running 7 tests
+test burst_of_old_signals_stays_on_retired_objects ... ok
+test delivery_wins_or_cancel_is_too_early ... ok
+test expired_senders_cannot_be_rebound_as_waiters ... ok
+test foreign_ring_and_corrupt_cancelled_cqe_cannot_retire_the_wait ... ok
+test matching_two_requests_requires_teardown ... ok
+test quota_dup_and_full_queue_fail_before_publication ... ok
+test same_row_and_mask_out_of_order_late_reply ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests aidc
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+PYTHONPATH=tests python3 -B -m unittest -v test_cli test_floating test_when test_conversions
+test_flow_filter (test_cli.CliTests.test_flow_filter) ... ok
+test_json_is_for_errors (test_cli.CliTests.test_json_is_for_errors) ... ok
+test_no_output_clobber_on_error (test_cli.CliTests.test_no_output_clobber_on_error) ... ok
+test_reject_source_alias (test_cli.CliTests.test_reject_source_alias) ... ok
+test_collection_does_not_create_partial_module (test_cli.CollectDiagnosticTests.test_collection_does_not_create_partial_module) ... ok
+test_deep_input_has_a_structured_diagnostic (test_cli.CollectDiagnosticTests.test_deep_input_has_a_structured_diagnostic) ... ok
+test_json_is_always_a_list_and_the_previous_output_survives (test_cli.CollectDiagnosticTests.test_json_is_always_a_list_and_the_previous_output_survives) ... ok
+test_already_staged (test_cli.DiagnosticTests.test_already_staged) ... ok
+test_false_branch_and_reversed_comparison (test_cli.DiagnosticTests.test_false_branch_and_reversed_comparison) ... ok
+test_incomplete_block_after_let_points_to_opening_statement (test_cli.DiagnosticTests.test_incomplete_block_after_let_points_to_opening_statement) ... ok
+test_missing_token_at_eof (test_cli.DiagnosticTests.test_missing_token_at_eof) ... ok
+test_overflow_path (test_cli.DiagnosticTests.test_overflow_path) ... ok
+test_path_does_not_include_sibling (test_cli.DiagnosticTests.test_path_does_not_include_sibling) ... ok
+test_text_source_and_caret (test_cli.DiagnosticTests.test_text_source_and_caret) ... ok
+test_wrapping_loses_bound (test_cli.DiagnosticTests.test_wrapping_loses_bound) ... ok
+test_exact_spelling_span_and_unique_edit (test_cli.ProtocolDiagnosticTests.test_exact_spelling_span_and_unique_edit) ... ok
+test_help_catalog_and_public_command (test_cli.ProtocolDiagnosticTests.test_help_catalog_and_public_command) ... ok
+test_named_fields_and_order_positions (test_cli.ProtocolDiagnosticTests.test_named_fields_and_order_positions) ... ok
+test_variants_and_nominal_type_notes (test_cli.ProtocolDiagnosticTests.test_variants_and_nominal_type_notes) ... ok
+test_choice_precision_help_is_specific_to_decimal_branches (test_floating.FloatTests.test_choice_precision_help_is_specific_to_decimal_branches) ... ok
+test_examples (test_floating.FloatTests.test_examples) ... ok
+test_exceptions_and_nonfusion (test_floating.FloatTests.test_exceptions_and_nonfusion) ... ok
+test_floating_model_is_not_an_unsigned_interval (test_floating.FloatTests.test_floating_model_is_not_an_unsigned_interval) ... ok
+test_fp_precondition_and_profile_boundary (test_floating.FloatTests.test_fp_precondition_and_profile_boundary) ... ok
+test_ir_types_and_isolation (test_floating.FloatTests.test_ir_types_and_isolation) ... ok
+test_json_rounds_directly_at_the_boundary (test_floating.FloatTests.test_json_rounds_directly_at_the_boundary) ... ok
+test_literal_boundaries_and_negative_zero (test_floating.FloatTests.test_literal_boundaries_and_negative_zero) ... ok
+test_logic_and_unknown (test_floating.FloatTests.test_logic_and_unknown) ... ok
+test_replay_nan_and_signed_zero (test_floating.FloatTests.test_replay_nan_and_signed_zero) ... ok
+test_controls (test_when.WhenTests.test_controls) ... ok
+test_lazy_evaluation_and_single_subject (test_when.WhenTests.test_lazy_evaluation_and_single_subject) ... ok
+test_numerical_and_resource_outcomes (test_when.WhenTests.test_numerical_and_resource_outcomes) ... ok
+test_subjectless_and_exhaustive (test_when.WhenTests.test_subjectless_and_exhaustive) ... ok
+test_examples (test_conversions.ConversionTests.test_examples) ... ok
+test_fp_bounds_and_unchanged_rejection (test_conversions.ConversionTests.test_fp_bounds_and_unchanged_rejection) ... ok
+test_guard_dominates_conversion_and_no_duplicate_observation (test_conversions.ConversionTests.test_guard_dominates_conversion_and_no_duplicate_observation) ... ok
+test_integer_precision_and_undefined_contract (test_conversions.ConversionTests.test_integer_precision_and_undefined_contract) ... ok
+test_partial_cast_in_a_loop_is_lazy (test_conversions.ConversionTests.test_partial_cast_in_a_loop_is_lazy) ... ok
+test_witness_is_bound_to_both_operand_and_destination (test_conversions.ConversionTests.test_witness_is_bound_to_both_operand_and_destination) ... ok
+
+----------------------------------------------------------------------
+Ran 39 tests in 8.697s
+
+OK
+E55 local precision diagnostic, JSON parity and corrected IR
+aidc.py expected f32, got f64 The when literals defaulted to f64. Use 'let goal: float = when ...' to type the branches as f32.
+target/debug/aidc-rs expected f32, got f64 The when literals defaulted to f64. Use 'let goal: float = when ...' to type the branches as f32.
+target/release/aidc-rs expected f32, got f64 The when literals defaulted to f64. Use 'let goal: float = when ...' to type the branches as f32.
+PASS identical diagnostic payloads and annotated raw IR
+UTC 2026-12-30T11:34:45Z, exit 0
