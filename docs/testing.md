@@ -279,6 +279,10 @@ python3 -B aidc.py replay frame-run/FrameGate.json --case buffer --rust
 
 После сборки `aidc-rs` в режиме release запустите `python3 -B verification/vesper_mutations.py ../Vesper --rust`. [Этот стенд](../verification/vesper_mutations.py) сверяет манифест и два исходника, создаёт четыре отчёта, проверяет 40 сочетаний конфликтов и воспроизводит все 138 случаев через CLI. Для проверки без внешней поставки есть [пример copy3](mutations.md#приоритет-отказов-и-запись-в-одной-итерации).
 
+## Проверка передачи данных
+
+Для [контроля на двух процедурах](handoff.md#запуск-без-внешнего-проекта) запустите `PYTHONPATH=tests python3 -B -m unittest -v test_handoff test_handoff_plan`. Команда `python3 -B aidc.py handoff verification/lab/Handoff.aid --plan verification/lab/Handoff.json --rust` добавляет независимый компилятор. Для [четырёх целей OnAir](onair.md#проверка-передачи-слов) нужны внешняя поставка и исследовательский драйвер матриц.
+
 ## Внешний пример Strata
 
 После сборки фронтендов `python3 -B -m verification.strata.archive ../AID-Strata` сверяет четыре записи контракта и отрицательные варианты. `python3 -B -m verification.strata.c_bindings ../AID-Strata --cross` проверяет заголовки, компоновку и вызовы на хосте, в QEMU user-mode и Node. Для отдельной [проверки C11 без внешнего проекта](../verification/guest_c.py) достаточно `python3 -B verification/cross.py --rust`.

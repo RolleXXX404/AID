@@ -1,0 +1,23 @@
+// An external caller passes the middle two words of the accepted block.
+proc fill(block:edit view<u32,4>, x:u32)->u32
+    uses [read(block),write(block)]
+    ensures [
+        result == 0 => x <= 255,
+        all i in 0..4 { result == 0 => block[i] == x },
+        all i in 0..4 { result != 0 => block[i] == old(block[i]) }
+    ] {
+    guard x <= 255 else return 1;
+    for i in 0..4 { block[i] = x; }
+    return 0;
+}
+
+proc take(data:loan view<u32,2>)->u32
+    uses [read(data)]
+    ensures [
+        data[0] <= 255 && data[1] <= 255 => result == 0,
+        result == 0 => data[0] <= 255 && data[1] <= 255
+    ] {
+    guard data[0] <= 255 else return 1;
+    guard data[1] <= 255 else return 1;
+    return 0;
+}

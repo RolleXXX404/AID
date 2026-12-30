@@ -39,6 +39,9 @@ def dump_unknown(errors, path):
 
 
 def main():
+    if len(sys.argv)>1 and sys.argv[1]=='handoff':
+        from verification.handoff.cli import main as handoff
+        sys.exit(handoff(sys.argv[2:]))
     if len(sys.argv) > 1 and sys.argv[1] == 'window':
         from aidwindow.cli import main as windows
         sys.exit(windows(sys.argv[2:]))
@@ -51,7 +54,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('action', choices=('check', 'run', 'flow', 'abi', 'raw', 'ir', 'asm', 'obj',
                                           'build', 'batch', 'specialize', 'prove', 'explain', 'verify', 'replay',
-                                          'outcomes', 'independent', 'window'))
+                                          'outcomes', 'independent', 'window', 'handoff'))
     parser.add_argument('source', type=Path, help='AID source, JSONL / - for batch, or error code for explain')
     parser.add_argument('--module',type=Path,action='append',default=[],metavar='FILE',
                         help='prepend this explicit module source in command-line order, repeatable')

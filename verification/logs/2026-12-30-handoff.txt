@@ -1,0 +1,107 @@
+Host Linux aarch64, Python 3.13.5, Z3 version 4.13.3 - 64 bit
+AID baseline e66ee6f, checked handoffs before publication
+$ PYTHONPATH=tests python3 -B -m unittest -v test_handoff test_handoff_plan
+test_borrow_end_does_not_restore_stale_proof (test_handoff.HandoffTests.test_borrow_end_does_not_restore_stale_proof) ... ok
+test_budgets_and_model_identity (test_handoff.HandoffTests.test_budgets_and_model_identity) ... ok
+test_consumption_during_a_live_lease (test_handoff.HandoffTests.test_consumption_during_a_live_lease) ... ok
+test_partial_transfer_and_replay (test_handoff.HandoffTests.test_partial_transfer_and_replay) ... ok
+test_reject_lease_conflicts_and_unresolved_lifetimes (test_handoff.HandoffTests.test_reject_lease_conflicts_and_unresolved_lifetimes) ... ok
+test_success_only_and_intersection_of_all_reachable_paths (test_handoff.HandoffTests.test_success_only_and_intersection_of_all_reachable_paths) ... ok
+test_terminal_words_must_remain_unchanged (test_handoff.HandoffTests.test_terminal_words_must_remain_unchanged) ... ok
+test_wrong_branch_width_range_procedure_and_fixed_argument (test_handoff.HandoffTests.test_wrong_branch_width_range_procedure_and_fixed_argument) ... ok
+test_wrong_version_even_when_values_match (test_handoff.HandoffTests.test_wrong_version_even_when_values_match) ... ok
+test_explicit_bounds_and_concrete_failure (test_handoff_plan.PlanTests.test_explicit_bounds_and_concrete_failure) ... ok
+test_rejected_bound_must_match_a_supplied_path (test_handoff_plan.PlanTests.test_rejected_bound_must_match_a_supplied_path) ... ok
+test_reports_are_new_files_and_replay_is_exact (test_handoff_plan.PlanTests.test_reports_are_new_files_and_replay_is_exact) ... ok
+test_strict_shape_and_limits (test_handoff_plan.PlanTests.test_strict_shape_and_limits) ... ok
+test_unconditional_paths_and_scope_invalidations (test_handoff_plan.PlanTests.test_unconditional_paths_and_scope_invalidations) ... ok
+
+----------------------------------------------------------------------
+Ran 14 tests in 12.489s
+
+OK
+AID CLI --rust, verification/lab/Handoff.aid, variant of the Handoff.json upper limit
+aarch64 255
+proved 2 links, 3 words
+PASS exact replay including inputs, bindings, outcomes and traces
+proved 2 links, 3 words
+aarch64 254
+counterexample 2 links, 3 words
+PASS exact replay including inputs, bindings, outcomes and traces
+counterexample 2 links, 3 words
+aarch64 256
+UNKNOWN read: no concrete path reproduced the modular counterexample
+riscv64 255
+proved 2 links, 3 words
+PASS exact replay including inputs, bindings, outcomes and traces
+proved 2 links, 3 words
+riscv64 254
+counterexample 2 links, 3 words
+PASS exact replay including inputs, bindings, outcomes and traces
+counterexample 2 links, 3 words
+riscv64 256
+UNKNOWN read: no concrete path reproduced the modular counterexample
+x86_64 255
+proved 2 links, 3 words
+PASS exact replay including inputs, bindings, outcomes and traces
+proved 2 links, 3 words
+x86_64 254
+counterexample 2 links, 3 words
+PASS exact replay including inputs, bindings, outcomes and traces
+counterexample 2 links, 3 words
+x86_64 256
+UNKNOWN read: no concrete path reproduced the modular counterexample
+wasm32 255
+proved 2 links, 3 words
+PASS exact replay including inputs, bindings, outcomes and traces
+proved 2 links, 3 words
+wasm32 254
+counterexample 2 links, 3 words
+PASS exact replay including inputs, bindings, outcomes and traces
+counterexample 2 links, 3 words
+wasm32 256
+UNKNOWN read: no concrete path reproduced the modular counterexample
+PASS CLI 4 targets, proved 255, reproduced 254, no false counterexample for 256
+OnAir, each target: python3 -B -m verification.onair.handoff ../AID-OnAir-1.0 --target TARGET --json REPORT
+Then rerun using --replay REPORT. No external source or report copied.
+PASS arm.accepted_plan: 49 claims, quantize: 34 claims, 4 padding edits and 8 replays
+PASS aarch64 arm -> bus -> quantize, 5 lemmas, 33 input + 36 intermediate + 16 final words, 52 writes refused
+PASS 7 dual traces, changed gain, pad and scratch, branch, status, pointer and identical observation
+PASS arm.accepted_plan: 49 claims, quantize: 34 claims, 4 padding edits and 8 replays
+PASS aarch64 arm -> bus -> quantize, 5 lemmas, 33 input + 36 intermediate + 16 final words, 52 writes refused
+PASS 7 dual traces, changed gain, pad and scratch, branch, status, pointer and identical observation
+PASS exact replay including inputs, bindings, outcomes and traces
+PASS arm.accepted_plan: 49 claims, quantize: 34 claims, 4 padding edits and 8 replays
+PASS riscv64 arm -> bus -> quantize, 5 lemmas, 33 input + 36 intermediate + 16 final words, 52 writes refused
+PASS 7 dual traces, changed gain, pad and scratch, branch, status, pointer and identical observation
+PASS arm.accepted_plan: 49 claims, quantize: 34 claims, 4 padding edits and 8 replays
+PASS riscv64 arm -> bus -> quantize, 5 lemmas, 33 input + 36 intermediate + 16 final words, 52 writes refused
+PASS 7 dual traces, changed gain, pad and scratch, branch, status, pointer and identical observation
+PASS exact replay including inputs, bindings, outcomes and traces
+PASS arm.accepted_plan: 49 claims, quantize: 34 claims, 4 padding edits and 8 replays
+PASS x86_64 arm -> bus -> quantize, 5 lemmas, 33 input + 36 intermediate + 16 final words, 52 writes refused
+PASS 7 dual traces, changed gain, pad and scratch, branch, status, pointer and identical observation
+PASS arm.accepted_plan: 49 claims, quantize: 34 claims, 4 padding edits and 8 replays
+PASS x86_64 arm -> bus -> quantize, 5 lemmas, 33 input + 36 intermediate + 16 final words, 52 writes refused
+PASS 7 dual traces, changed gain, pad and scratch, branch, status, pointer and identical observation
+PASS exact replay including inputs, bindings, outcomes and traces
+PASS arm.accepted_plan: 49 claims, quantize: 34 claims, 4 padding edits and 8 replays
+PASS wasm32 arm -> bus -> quantize, 5 lemmas, 33 input + 36 intermediate + 16 final words, 52 writes refused
+PASS 7 dual traces, changed gain, pad and scratch, branch, status, pointer and identical observation
+PASS arm.accepted_plan: 49 claims, quantize: 34 claims, 4 padding edits and 8 replays
+PASS wasm32 arm -> bus -> quantize, 5 lemmas, 33 input + 36 intermediate + 16 final words, 52 writes refused
+PASS 7 dual traces, changed gain, pad and scratch, branch, status, pointer and identical observation
+PASS exact replay including inputs, bindings, outcomes and traces
+{'calls': 3, 'fixed': 0, 'gates': 1, 'links': 7, 'reachable': 5, 'steps': 5, 'words': 85}
+Recorded inputs from the test harness, summaries for AArch64
+gain [('original', 'ready', [0, 0, 0], 32768), ('modified', 'reject', [0, 0, 1], 4660)]
+pad [('original', 'ready', [0, 0, 0], 32768), ('modified', 'reject', [0, 0, 1], 4660)]
+wide [('original', 'ready', [0, 0, 0], 32768), ('modified', 'reject', [0, 0, 1], 4660)]
+one-path [('original', 'ready', [0, 0, 0], 32768), ('modified', 'ready', [0, 0, 0], 33024)]
+failure-edge [('original', 'reject', [3], 4660), ('modified', 'ready', [3, 0, 0], 0)]
+redirect [('original', 'ready', [0, 0, 0], 32768), ('modified', 'reject', [0, 2], 4660)]
+same-value [('original', 'ready', [0, 0, 0], 32768), ('modified', 'ready', [0, 0, 0], 32768)]
+source {'ir_sha256': 'dfebc8a391c17fb05123372571dff1e53e4d6ad5486bef5c2afa9d5da9941eb5', 'proof_bytes': 6527, 'queries': 11, 'status': 'accepted'}
+prepare {'ir_sha256': 'dfebc8a391c17fb05123372571dff1e53e4d6ad5486bef5c2afa9d5da9941eb5', 'proof_bytes': 7373, 'queries': 13, 'status': 'accepted'}
+read {'ir_sha256': 'dfebc8a391c17fb05123372571dff1e53e4d6ad5486bef5c2afa9d5da9941eb5', 'proof_bytes': 6976, 'queries': 12, 'status': 'accepted'}
+exit 0

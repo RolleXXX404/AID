@@ -1,0 +1,27 @@
+{
+  "format": "aid.handoff.plan",
+  "version": 1,
+  "areas": [
+    {"name": "source", "words": 1, "writable": false},
+    {"name": "pool", "words": 6}
+  ],
+  "calls": {
+    "prepare": {"procedure": "fill", "accepted": 0},
+    "read": {"procedure": "take", "accepted": 0}
+  },
+  "links": [
+    {"source": null, "output": "source", "start": 0, "destination": "prepare", "argument": "x"},
+    {"source": "prepare", "output": "block", "start": 1, "destination": "read", "argument": "data", "upper": 255}
+  ],
+  "gates": [{"source": "read", "destination": "done"}],
+  "steps": [
+    {"op": "call", "label": "prepare", "args": [{"area": "pool", "start": 1}, {"area": "source"}], "ok": "read", "fail": "reject"},
+    {"op": "call", "label": "read", "args": [{"area": "pool", "start": 2}], "ok": "done", "fail": "reject"},
+    {"op": "stop", "label": "done"},
+    {"op": "stop", "label": "reject"}
+  ],
+  "examples": [
+    {"input": {"source": [255], "pool": [1,2,3,4,5,6]}},
+    {"input": {"source": [256], "pool": [1,2,3,4,5,6]}}
+  ]
+}
