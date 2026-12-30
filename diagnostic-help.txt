@@ -49,6 +49,7 @@ E61 Match the declared order in finish [...] and choose one valid action per res
 E70 Use parameters, result, outcomes and pure expressions in ensures. Use reads, observed or before for signal history.
 E71 Use a boolean postcondition and match operand widths and nominal domains.
 E72 Inspect the exit and inputs. Check arithmetic, guard fields with published and prove each observed index is below reads.
+E73 Use one immutable floating buffer, positive zero, one ascending loop with an invariant, a separate square and addition, and return the final accumulator.
 E74 Obtain a conclusive Z3 result for every clause. Check solver availability and the exported query.
 E75 Put satisfiable boolean requirements on fn before ensures. Only inputs exist at function entry.
 E76 Prove the callee requirement on every path to this call. Add a guard or strengthen the caller contract.

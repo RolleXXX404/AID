@@ -7,14 +7,12 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use aidc::{
-    CodegenOptions, LoopPolicy, Target, check_all_grouped, compile_with_proof_groups, explain,
-};
+use aidc::{CodegenOptions, LoopPolicy, Target, compile_with_requirements, explain};
 
 const HELP: &str = "aidc-rs (experimental AID Language front end)
 Usage: aidc-rs <check|raw|prove> FILE [--target aarch64|riscv64|x86_64|wasm32] [-o FILE]
               [--module FILE ...] [--diagnostic-format text|json] [--no-guard-fusion]
-              [--dump-unknown NEW_FILE] [--group-claims 1..8]
+              [--dump-unknown NEW_FILE] [--group-claims 1..8] [--require-sumsq NAME ...]
        aidc-rs explain ERROR_CODE
   check   Validate the source and print its procedure names [--keep-going]
   raw     Emit textual IR before LLVM optimization [--simd[=auto|neon|sse2|avx2|rvv|simd128]]
@@ -42,6 +40,7 @@ struct Options {
     loops: LoopPolicy,
     loop_at: BTreeMap<(usize, usize), LoopPolicy>,
     named: BTreeMap<String, LoopPolicy>,
+    sums: Vec<String>,
     windows: Vec<String>,
     input: PathBuf,
     modules: Vec<PathBuf>,
@@ -87,6 +86,7 @@ fn options() -> Result<Option<Options>, String> {
     let mut loops = LoopPolicy::Expand;
     let mut loop_at = BTreeMap::new();
     let mut named = BTreeMap::new();
+    let mut sums = Vec::new();
     let mut windows = Vec::new();
     let mut json_diagnostics = false;
     let mut keep_going = false;
@@ -101,6 +101,15 @@ fn options() -> Result<Option<Options>, String> {
             }
             Some(s) if s.starts_with("--module=") => modules.push(PathBuf::from(&s[9..])),
             Some("--keep-going") if action == Action::Check => keep_going = true,
+            Some(s) if s == "--require-sumsq" || s.starts_with("--require-sumsq=") => {
+                let name = s
+                    .strip_prefix("--require-sumsq=")
+                    .map(String::from)
+                    .or_else(|| args.next()?.into_string().ok())
+                    .filter(|s| !s.is_empty())
+                    .ok_or("missing sum of squares function")?;
+                sums.push(name);
+            }
             Some(s) if s == "--group-claims" || s.starts_with("--group-claims=") => {
                 group_size = s
                     .strip_prefix("--group-claims=")
@@ -251,6 +260,7 @@ fn options() -> Result<Option<Options>, String> {
         loops,
         loop_at,
         named,
+        sums,
         windows,
         input: input.ok_or("missing source path")?,
         modules,
@@ -357,36 +367,31 @@ fn execute(options: Options) -> Result<(), String> {
             e.text_sources(&name, &text, &sources)
         }
     };
-    let module = if options.keep_going {
-        check_all_grouped(&text, options.target, options.group_size).map_err(|mut errors| {
-            dump_unknown(&mut errors, options.dump_unknown.as_deref());
-            let items = errors.iter().map(diagnostics).collect::<Vec<_>>();
-            if options.json_diagnostics {
-                format!("[{}]", items.join(", "))
-            } else {
-                items.join("\n\n")
-            }
-        })?
-    } else {
-        compile_with_proof_groups(
-            &text,
-            options.target,
-            CodegenOptions {
-                simd: options.simd,
-                loops: options.loops,
-                loop_at: options.loop_at,
-            },
-            &options.named,
-            options.group_size,
-        )
-        .map_err(|mut e| {
-            dump_unknown(
-                std::slice::from_mut(&mut *e),
-                options.dump_unknown.as_deref(),
-            );
-            diagnostics(&e)
-        })?
-    };
+    let module = compile_with_requirements(
+        &text,
+        options.target,
+        options.keep_going,
+        CodegenOptions {
+            simd: options.simd,
+            loops: options.loops,
+            loop_at: options.loop_at,
+        },
+        &options.named,
+        options.group_size,
+        &options.sums,
+    )
+    .map_err(|mut errors| {
+        dump_unknown(&mut errors, options.dump_unknown.as_deref());
+        if !options.keep_going {
+            return diagnostics(errors.last().expect("nonempty diagnostics"));
+        }
+        let items = errors.iter().map(diagnostics).collect::<Vec<_>>();
+        if options.json_diagnostics {
+            format!("[{}]", items.join(", "))
+        } else {
+            items.join("\n\n")
+        }
+    })?;
     let result = if options.action == Action::Raw {
         if !options.windows.is_empty() {
             module.window_ir(&options.windows, options.fuse_guards)?
@@ -426,8 +431,9 @@ fn execute(options: Options) -> Result<(), String> {
                     let queries=module.proof_queries(name).expect("snapshot for checked procedure");
                     format!(r#","group_size":{size},"solver_queries":{queries}"#)
                 }else{String::new()};
+                let ordered=module.sumsq(name).map(|law|format!(r#","sumsq":{}"#,law.json())).unwrap_or_default();
                 format!(
-                    r#"{{"procedure":"{name}","status":"proved","logic":"{}","conditions":{count}{grouped}{inv}}}"#,
+                    r#"{{"procedure":"{name}","status":"proved","logic":"{}","conditions":{count}{grouped}{inv}{ordered}}}"#,
                     module.proof_logic(name).expect("snapshot for checked procedure")
                 )
             }).collect::<Vec<_>>().join(",\n");

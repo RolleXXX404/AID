@@ -214,6 +214,7 @@ def build_many(source, original, args, requested_simd):
                 reviewed=args.reviewed,
                 simd=profiles[target],
                 require_simd=args.require_simd,
+                require_sumsq=args.require_sumsq,
                 keep_scalar=args.keep_scalar,
                 loops=args.loops,
                 require_loop=args.require_loop,

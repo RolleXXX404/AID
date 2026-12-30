@@ -12,6 +12,7 @@ mod parser;
 mod post;
 mod real;
 mod solver;
+mod sumsq;
 
 #[cfg(feature = "research-prefix")]
 pub use post::prefix_experiment;
@@ -23,6 +24,7 @@ pub mod matrix_experiment;
 pub use diagnostic::{CallFailure, Counterexample, Diagnostic, InconclusiveProof, Note, explain};
 pub use llvm::LoopPolicy;
 use std::str::FromStr;
+pub use sumsq::SumSquares;
 
 const MAX_DEPTH: usize = 128;
 // Keep recursive parser and checker frames small even with rich diagnostics.
@@ -56,6 +58,7 @@ pub struct Module<'s> {
     body: Body<'s>,
     symbols: Vec<String>,
     proofs: Vec<post::Snapshot>,
+    squares: std::collections::BTreeMap<String, SumSquares>,
 }
 
 struct Core<'s> {
@@ -123,7 +126,7 @@ pub fn compile_with_proof_groups<'s>(
     named: &std::collections::BTreeMap<String, LoopPolicy>,
     group_size: usize,
 ) -> Result<Module<'s>> {
-    compile_inner(source, target, false, options, named, group_size)
+    compile_with_requirements(source, target, false, options, named, group_size, &[])
         .map_err(|mut items| Box::new(items.pop().expect("nonempty diagnostics")))
 }
 
@@ -138,23 +141,33 @@ pub fn check_all_grouped(
     target: Target,
     group_size: usize,
 ) -> std::result::Result<Module<'_>, Vec<Diagnostic>> {
-    compile_inner(
+    compile_with_requirements(
         source,
         target,
         true,
         CodegenOptions::default(),
         &Default::default(),
         group_size,
+        &[],
     )
 }
 
-fn compile_inner<'s>(
+struct Laws<'s> {
+    group_size: usize,
+    required: &'s [String],
+    names: Option<&'s std::collections::BTreeMap<String, String>>,
+}
+
+/// Additional named laws are checked after all ordinary obligations.
+/// The typed arena is still available here, including for linked modules.
+pub fn compile_with_requirements<'s>(
     source: &'s str,
     target: Target,
     keep_going: bool,
     options: CodegenOptions,
     named: &std::collections::BTreeMap<String, LoopPolicy>,
     group_size: usize,
+    required: &[String],
 ) -> std::result::Result<Module<'s>, Vec<Diagnostic>> {
     let first = lexer::Lexer::new(source)
         .next_token()
@@ -184,7 +197,12 @@ fn compile_inner<'s>(
             || lexer::Lexer::new(source),
             |p| lexer::Lexer::prepared(&p.words),
         );
-        let mut compiled = compile_unit(lex, &pool, target, keep_going, options, named, group_size)
+        let laws = Laws {
+            group_size,
+            required,
+            names: package.as_ref().map(|p| &p.names),
+        };
+        let mut compiled = compile_unit(lex, &pool, target, keep_going, options, named, laws)
             .map_err(|mut errors| {
                 if let Some(pkg) = &package {
                     for e in &mut errors {
@@ -209,6 +227,7 @@ fn compile_inner<'s>(
             body: Body::Linked { normal, unfused },
             symbols: compiled.symbols,
             proofs: compiled.proofs,
+            squares: compiled.squares,
         })
     } else {
         compile_unit(
@@ -218,7 +237,11 @@ fn compile_inner<'s>(
             keep_going,
             options,
             named,
-            group_size,
+            Laws {
+                group_size,
+                required,
+                names: None,
+            },
         )
     }
 }
@@ -230,7 +253,7 @@ fn compile_unit<'s>(
     keep_going: bool,
     mut options: CodegenOptions,
     named: &std::collections::BTreeMap<String, LoopPolicy>,
-    group_size: usize,
+    laws: Laws<'_>,
 ) -> std::result::Result<Module<'s>, Vec<Diagnostic>> {
     let program = if pool.is_empty() {
         parser::parse(lex)
@@ -239,7 +262,8 @@ fn compile_unit<'s>(
     }
     .map_err(|e| vec![*e])?;
     let check::Verified { widths, proofs } =
-        check::verify(&program, target, keep_going, group_size)?;
+        check::verify(&program, target, keep_going, laws.group_size)?;
+    let squares = sumsq::check(&program, &widths, laws.required, laws.names)?;
     for (name, &policy) in named {
         let matches: Vec<_> = program
             .procs
@@ -284,10 +308,16 @@ fn compile_unit<'s>(
         }),
         symbols,
         proofs,
+        squares,
     })
 }
 
 impl Module<'_> {
+    /// Only requested and structurally verified left folds are present.
+    pub fn sumsq(&self, name: &str) -> Option<&SumSquares> {
+        self.squares.get(name)
+    }
+
     /// Only available after every declared contract has been proved.
     pub fn postconditions(&self) -> impl Iterator<Item = (&str, usize)> + '_ {
         self.proofs.iter().map(|p| (p.name.as_str(), p.count))

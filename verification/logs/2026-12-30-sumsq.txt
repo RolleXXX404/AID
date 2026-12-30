@@ -1,0 +1,252 @@
+UTC 2026-12-30T21:33:48Z, changes to 78005e336e41a7e7c14f7110fe2c11de7ed2f594, local Linux AArch64
+$ cargo build --locked --offline --bin aidc-rs --example check_corpus
+   Compiling aidc v0.1.0 (<checkout>)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 12.49s
+$ cargo build --locked --offline --release --bin aidc-rs --example check_corpus
+   Compiling aidc v0.1.0 (<checkout>)
+    Finished `release` profile [optimized] target(s) in 1m 36s
+$ cargo clippy --offline --locked --all-targets --all-features -- -D warnings
+    Checking aidc v0.1.0 (<checkout>)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 21.32s
+$ cargo test --offline --locked --all-features
+   Compiling aidc v0.1.0 (<checkout>)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1m 43s
+     Running unittests rust/lib.rs (target/debug/build/aidc/1baa4b769d296b1e/out/aidc-1baa4b769d296b1e)
+
+running 34 tests
+test check::shift_ranges::exact_intervals_including_wraps ... ok
+test check::shift_ranges::fixed_bits_move_with_the_value ... ok
+test matrix_experiment::comparison::tests::nominal_axes_and_status_are_not_erasable ... ok
+test matrix_experiment::comparison::tests::one_closed_query_covers_all_outputs_and_guard_order ... ok
+test matrix_experiment::tests::bounded_dot_and_nominal_axes ... ok
+test matrix_experiment::tests::no_partial_results_or_implicit_widening ... ok
+test matrix_experiment::tests::rectangular_transpose_and_multiple_results ... ok
+test parser::workspaces::tests::address_one_group_and_reject_a_different_nominal_layout ... ok
+test parser::workspaces::tests::alignment_and_aggregate_size_are_checked_before_codegen ... ok
+test parser::workspaces::tests::declared_alignment_does_not_change_word_width ... ok
+test post::float::tests::bit_predicates_and_partition_hold_for_arbitrary_ieee_inputs ... ok
+test post::float::tests::deferred_obligations_have_the_same_failure_condition ... ok
+test post::float::tests::exponent_classification_includes_subnormals_but_excludes_both_infinities ... ok
+test post::float::tests::unsigned_keys_match_the_four_ordered_ieee_relations ... ok
+test post::tests::chronological_sites_keep_global_positions_and_stop_at_siblings ... ok
+test post::tests::constant_reads_observe_the_latest_store_through_aliases ... ok
+test post::tests::displaced_frame_includes_both_endpoints_and_excludes_neighbours ... ok
+test post::tests::dynamic_index_keeps_every_choice_and_one_observation ... ok
+test post::tests::known_indices_name_exactly_the_selected_word ... ok
+test solver::tests::adapter_keeps_the_unknown_claim_and_rejects_an_unrelated_index ... ok
+test solver::tests::contextual_cost_counts_or_without_requiring_any_nested_ite ... ok
+test solver::tests::contextual_cost_counts_repeated_references_without_expanding_the_term ... ok
+test solver::tests::dense_order_bounds_preprocessing_only ... ok
+test solver::tests::dependency_depth_does_not_count_parallel_products_or_repeated_operands ... ok
+test solver::tests::embedded_adapter_cannot_relabel_or_truncate_a_failure ... ok
+test solver::tests::groups_cover_the_exact_sequence_once_and_preserve_calls ... ok
+test solver::tests::indexed_history_uses_the_bitvector_tactic_without_overriding_products ... ok
+test solver::tests::native_model_has_exact_word_sizes_and_structure ... ok
+test solver::tests::product_predicates_with_shared_or_independent_joins ... ok
+test solver::tests::product_strategy_follows_only_exact_aliases ... ok
+test solver::tests::select_product_strategy_before_solving_and_keep_join_priority ... ok
+test sumsq::tests::no_repetition_skipped_elements_or_missing_induction ... ok
+test sumsq::tests::preserve_linked_fold_and_multiplication_width ... ok
+test sumsq::tests::require_exact_initial_word_even_for_a_signed_zero ... ok
+
+test result: ok. 34 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.93s
+
+     Running unittests rust/main.rs (target/debug/build/aidc/68604a76d57e3fdf/out/aidc_rs-68604a76d57e3fdf)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/frontend.rs (target/debug/build/aidc/dbbb5f4720be0a74/out/frontend-dbbb5f4720be0a74)
+
+running 67 tests
+test a_drop_before_an_out_of_band_store_widens_the_frame ... ok
+test all_64_fields_are_required ... ok
+test bounded_range_and_mutable_joins ... ok
+test buffer_coordinates_are_global_and_counterexamples_are_sparse ... ok
+test buffer_size_does_not_unroll_the_solver_model ... ok
+test call_limits_precede_proofs_and_survive_discarded_scopes ... ok
+test cli_preserves_existing_files_on_failure ... ok
+test compact_loops_keep_every_proof_and_peel_the_exact_tail ... ok
+test compiler_constants_and_staged_fields_keep_their_own_copies ... ok
+test conjugation_requires_every_row_and_column ... ok
+test constants_are_checked_and_enums_remain_nominal ... ok
+test contracts_reject_invalid_types_before_solving ... ok
+test decimal_choices_get_an_actionable_type_hint ... ok
+test deeply_nested_contracts_and_constants_are_diagnostics ... ok
+test diagnostic_span_notes_and_spelling_are_public ... ok
+test distinct_module_names_and_private_implementation ... ok
+test dynamic_groups_capture_once_and_retry_each_observation ... ok
+test edit_block_tracks_each_field_and_previous_version ... ok
+test effectful_calls_prove_memory_versions_before_llvm ... ok
+test evaluation_order_survives_wire_packing ... ok
+test every_limit_in_both_word_sizes ... ok
+test exclusive_call_requires_disjoint_operands_and_preserves_no_stores ... ok
+test exhaustive_and_lazy_when ... ok
+test explicit_offsets_and_address_domains ... ok
+test float_cast_preprocessing_keeps_theory_obligations_and_models ... ok
+test floating_profile_and_deep_arithmetic ... ok
+test fuse_only_three_matching_guards ... ok
+test history_operators_require_a_postcondition_and_a_signal ... ok
+test invariant_initialization_preservation_exit_and_no_vacuous_zero_trip ... ok
+test ipc_and_wire_use_the_frozen_decoder ... ok
+test join_intersects_read_sets_and_excludes_retained_arm ... ok
+test joins_keep_only_dominating_names_and_live_ranges ... ok
+test joins_merge_values_without_merging_slot_identity ... ok
+test keep_going_collects_independent_errors_only ... ok
+test lexical_positions_and_literal_limits ... ok
+test library_line_endings_match_the_cli_for_comments_and_diagnostics ... ok
+test loan_names_are_not_scalar_requirements ... ok
+test local_loop_selection_and_retry_labels ... ok
+test logical_connectives_in_executable_tests_have_a_specific_hint ... ok
+test move_and_borrows_preserve_identity ... ok
+test named_store_offsets_do_not_truncate_or_repeat_observations ... ok
+test nested_and_checked_joins_have_real_predecessors ... ok
+test nested_block_and_expression_budgets_are_independent ... ok
+test nested_input_limits_are_diagnostics ... ok
+test nested_signed_blocks_and_arithmetic_keep_both_depth_budgets ... ok
+test nested_slice_failures_and_expressions_keep_both_depth_budgets ... ok
+test nested_traversals_share_both_depth_budgets_with_slice_failures ... ok
+test no_write_before_cancel_and_release_last ... ok
+test only_fully_observed_receipts_can_be_consumed ... ok
+test ordinary_bounds_handle_min_and_max ... ok
+test prefix_is_lazy_and_cannot_be_negated_or_used_as_a_premise ... ok
+test private_functions_and_non_recursive_calls ... ok
+test retry_edges_are_original_predicates ... ok
+test retry_requires_a_limit_and_an_explicit_failure_path ... ok
+test rv64_uses_signed_extension_for_calls_only ... ok
+test simd_aliases_and_protected_protocol_calls_are_opt_in ... ok
+test simd_raw_profiles_match_the_target ... ok
+test single_arbitrary_position_is_shared_and_never_escapes_into_the_abi ... ok
+test slots_and_signals_are_not_wasm_values ... ok
+test subranges_are_bounded_on_success_and_cannot_escape ... ok
+test terminal_when_fallback_uses_the_same_ir_as_a_guard ... ok
+test traversal_keeps_the_latch_and_checks_nonfinal_calls ... ok
+test two_independent_field_masks_and_phis ... ok
+test typed_record_dispatch_and_release_order ... ok
+test value_class_evidence_is_path_local ... ok
+test wire_rejects_bad_layout_and_truncation ... ok
+test wrong_resource_paths ... ok
+
+test result: ok. 67 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 19.50s
+
+     Running tests/one_shot.rs (target/debug/build/aidc/8a342ab2c7bb1c30/out/one_shot-8a342ab2c7bb1c30)
+
+running 7 tests
+test burst_of_old_signals_stays_on_retired_objects ... ok
+test delivery_wins_or_cancel_is_too_early ... ok
+test expired_senders_cannot_be_rebound_as_waiters ... ok
+test foreign_ring_and_corrupt_cancelled_cqe_cannot_retire_the_wait ... ok
+test matching_two_requests_requires_teardown ... ok
+test quota_dup_and_full_queue_fail_before_publication ... ok
+test same_row_and_mask_out_of_order_late_reply ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+   Doc-tests aidc
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+UTC 2026-12-30T21:38:10Z, exit 0
+
+UTC 2026-12-30T21:39:03Z, local changes to 78005e336e41a7e7c14f7110fe2c11de7ed2f594, Linux AArch64
+$ PYTHONPATH=tests python3 -B -m unittest -v test_sumsq
+test_cfg_obligation_is_bound_to_consumed_values (test_sumsq.OrderedSquares.test_cfg_obligation_is_bound_to_consumed_values) ... ok
+test_decisions (test_sumsq.OrderedSquares.test_decisions) ... ok
+test_request_blocks_publication_and_keeps_proof_counts (test_sumsq.OrderedSquares.test_request_blocks_publication_and_keeps_proof_counts) ... ok
+test_scale_and_index_counterexamples_really_differ (test_sumsq.OrderedSquares.test_scale_and_index_counterexamples_really_differ) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 7.613s
+
+OK
+UTC 2026-12-30T21:39:13Z, exit 0
+
+UTC 2026-12-30T21:39:36Z, local changes to 78005e336e41a7e7c14f7110fe2c11de7ed2f594, Linux AArch64
+$ taskset -c 7 python3 -B -m verification.arithmetic.ordered_squares
+PASS debug 60 {'OK': 13, 'E73': 43, 'E88': 2, 'E24': 2}
+PASS release 60 {'OK': 13, 'E73': 43, 'E88': 2, 'E24': 2}
+PASS python3 E73, no output
+PASS aidc-rs E73, no output
+PASS 32 separate 0x1.0016a80000000p+1 fused 0x1.0016aa0000000p+1
+PASS 64 separate 0x1.0000004020000p+1 fused 0x1.0000004020001p+1
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS pair aarch64 None 0 1272 e7c21e57eda9161ccf569cf7c47a180ee2ee39a6ece722ae760727c46e4d3288
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS pair aarch64 None 1 712 fc1c2dd072a0def6945eb0e5afbf2708ba8516dce4e279b0fd96f128da26a122
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS pair aarch64 None 2 712 fc1c2dd072a0def6945eb0e5afbf2708ba8516dce4e279b0fd96f128da26a122
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS pair aarch64 None 3 712 fc1c2dd072a0def6945eb0e5afbf2708ba8516dce4e279b0fd96f128da26a122
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS pair aarch64 neon 2 776 01c0fd571170960b08aa503a74758483130a2d8290922db944594a6e76948736
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS pair aarch64 neon 3 776 01c0fd571170960b08aa503a74758483130a2d8290922db944594a6e76948736
+PASS QEMU user riscv64 3 CPU profiles
+PASS pair riscv64 None 0 1744 7fe2ff7b6c4b5697888ecdcb86349bf65419b5333a90b3f3f768055d5c8ed025
+PASS QEMU user riscv64 3 CPU profiles
+PASS pair riscv64 None 1 888 cdc50da03d2501163af04494b4fd0eebd1f50d43e05f96824bee632f8e750deb
+PASS QEMU user riscv64 3 CPU profiles
+PASS pair riscv64 None 2 888 cdc50da03d2501163af04494b4fd0eebd1f50d43e05f96824bee632f8e750deb
+PASS QEMU user riscv64 3 CPU profiles
+PASS pair riscv64 None 3 888 cdc50da03d2501163af04494b4fd0eebd1f50d43e05f96824bee632f8e750deb
+PASS QEMU user riscv64 3 CPU profiles
+PASS pair riscv64 rvv 2 944 1f7ee099c0f257506f4d9423d87f672afbbe23d82559967cf7cfdbc1329ef899
+PASS QEMU user riscv64 3 CPU profiles
+PASS pair riscv64 rvv 3 944 1f7ee099c0f257506f4d9423d87f672afbbe23d82559967cf7cfdbc1329ef899
+PASS QEMU user x86_64 1 CPU profiles
+PASS pair x86_64 None 0 1240 9886c6b0e5ff9ead6cbb8ae4a741978c373773be8524589fc13285d8885dfdca
+PASS QEMU user x86_64 1 CPU profiles
+PASS pair x86_64 None 1 720 af3cd9e567717f0bdeee7bed1a7e3e85d070739dd3de95f4282d24ff1ec28d48
+PASS QEMU user x86_64 1 CPU profiles
+PASS pair x86_64 None 2 720 af3cd9e567717f0bdeee7bed1a7e3e85d070739dd3de95f4282d24ff1ec28d48
+PASS QEMU user x86_64 1 CPU profiles
+PASS pair x86_64 None 3 720 af3cd9e567717f0bdeee7bed1a7e3e85d070739dd3de95f4282d24ff1ec28d48
+PASS QEMU user x86_64 1 CPU profiles
+PASS pair x86_64 sse2 2 720 af3cd9e567717f0bdeee7bed1a7e3e85d070739dd3de95f4282d24ff1ec28d48
+PASS QEMU user x86_64 1 CPU profiles
+PASS pair x86_64 sse2 3 720 af3cd9e567717f0bdeee7bed1a7e3e85d070739dd3de95f4282d24ff1ec28d48
+PASS QEMU user x86_64 1 CPU profiles
+PASS pair x86_64 avx2 2 720 c782b78dce9f1695c65247092dc3a46c4328b894080462f0a2549009524164b3
+PASS QEMU user x86_64 1 CPU profiles
+PASS pair x86_64 avx2 3 720 c782b78dce9f1695c65247092dc3a46c4328b894080462f0a2549009524164b3
+PASS Node Wasm32 C11 guest, zero imports
+PASS pair wasm32 None 0 690 c9c91bf87b00739e43f50a38de37d3bbbf2769d05617922801284fa74abd90df
+PASS Node Wasm32 C11 guest, zero imports
+PASS pair wasm32 None 1 412 d7190f804bc24d696df4974bbfba2580cb18b0695868646690e292dc56a3c0e5
+PASS Node Wasm32 C11 guest, zero imports
+PASS pair wasm32 None 2 382 2599a3d21903db3096ae082dc6396d7fd346345d7542ae9d6d2cf97d7b24338d
+PASS Node Wasm32 C11 guest, zero imports
+PASS pair wasm32 None 3 382 2599a3d21903db3096ae082dc6396d7fd346345d7542ae9d6d2cf97d7b24338d
+PASS Node Wasm32 C11 guest, zero imports
+PASS pair wasm32 simd128 2 391 cc085745a8cb588cc328c5c92dd85ba3a7f72d5134be956d7b293133dbcdfcd9
+PASS Node Wasm32 C11 guest, zero imports
+PASS pair wasm32 simd128 3 391 cc085745a8cb588cc328c5c92dd85ba3a7f72d5134be956d7b293133dbcdfcd9
+UTC 2026-12-30T21:40:23Z, exit 0
+
+UTC 2026-12-30T21:42:56Z, local changes to 78005e336e41a7e7c14f7110fe2c11de7ed2f594, Linux AArch64
+$ taskset -c 7 python3 -B -m verification.arithmetic.ordered_squares --samples 20
+PASS ordinary 1 Python 2615 bytes 20744cd8e62fd47c8104d568399a677b0deeb31f49563075f734244747934eca 2 queries 20 runs median 64.034 ms p95 116.150 ms
+PASS ordinary 1 Rust 2311 bytes 1de8ea23fdff4a288e7c1242bda820c363953f7f287cd9518ce60315885cb604 2 queries 20 runs median 62.605 ms p95 159.284 ms
+PASS structural 1 Python 20 batches of 1000 median 14.917 us p95 64.481 us per check
+PASS ordinary 8 Python 2615 bytes d9a2310fc0e9b01129d032a56db64ca1b0f9c56cc2fa5f7f3566a428d13ee7ed 2 queries 20 runs median 81.768 ms p95 143.986 ms
+PASS ordinary 8 Rust 2311 bytes 8560be5a673cf209a16ba3dfcd93e0cb2bcb359dc4d81ce45abed736237082b3 2 queries 20 runs median 109.537 ms p95 191.540 ms
+PASS structural 8 Python 20 batches of 1000 median 15.879 us p95 33.374 us per check
+PASS ordinary 256 Python 2625 bytes 575677b5e676c7a09472f0dec363f589e32f7b22d743ba6b82f0e429dd6a086c 2 queries 20 runs median 49.073 ms p95 77.555 ms
+PASS ordinary 256 Rust 2323 bytes 7a6d54fc8db7f5c886cf6cc9177d6908184400ab8d059b52a6fe07cb900a240d 2 queries 20 runs median 44.450 ms p95 49.412 ms
+PASS structural 256 Python 20 batches of 1000 median 13.782 us p95 14.928 us per check
+PASS ordinary 16384 Python 2635 bytes a1d251f9a465c2046f5c5404b96edb7642fecf8664e8369bacc265ceacc36517 2 queries 20 runs median 40.516 ms p95 44.086 ms
+PASS ordinary 16384 Rust 2335 bytes f930592bc955daa94e71c37230c7cc0fd3a97f8037a02be1fb77851b1e14fff0 2 queries 20 runs median 42.578 ms p95 52.299 ms
+PASS structural 16384 Python 20 batches of 1000 median 13.839 us p95 14.499 us per check
+PASS ordinary 65536 Python 2635 bytes 3403f1099887fa95c38f2b51b8b5e53e01aa19618156a90ff36ddc6a31eba16c 2 queries 20 runs median 41.044 ms p95 45.307 ms
+PASS ordinary 65536 Rust 2335 bytes 95d0f5fffc61f30ae88d3072ed06cb6c9a2c63ebcd00cfe8fece145833aa588e 2 queries 20 runs median 41.346 ms p95 47.641 ms
+PASS structural 65536 Python 20 batches of 1000 median 13.918 us p95 14.583 us per check
+UTC 2026-12-30T21:43:15Z, exit 0

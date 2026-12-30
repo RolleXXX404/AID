@@ -42,6 +42,8 @@ def review_fingerprint(report):
     spec = {name: report[name] for name in ('target', 'optimization', 'files', 'object', 'guard_fusions')}
     if 'proofs' in report:
         spec['proofs'] = report['proofs']
+    if 'sumsq' in report:
+        spec['sumsq'] = report['sumsq']
     return digest(json.dumps(spec, sort_keys=True, separators=(',', ':')).encode('utf-8'))
 
 
@@ -85,7 +87,7 @@ def match_review(report, files):
 
 def generate(module, source: bytes, opt: int, require_closed: bool, *,
              reviewed=False, simd=None, require_simd=(), keep_scalar=(),loops=None,require_loop=(),
-             explain_simd=False, no_builtins=False, wasm_export=()):
+             explain_simd=False, no_builtins=False, wasm_export=(), require_sumsq=()):
     try:
         module = module.for_build(source)
     except ValueError as exc:
@@ -120,6 +122,12 @@ def generate(module, source: bytes, opt: int, require_closed: bool, *,
         raise ValueError('--closed requires an ELF target')
     inspect_code = None
     compiler_files = COMPILER_FILES
+    laws = {}
+    if require_sumsq or type(require_sumsq) not in (tuple, list):
+        import sumsq
+        laws = sumsq.require_sumsq(module, require_sumsq)
+        if laws:
+            compiler_files += ('sumsq.py',)
     if any(ty.buffer for proc in module.procs.values() for _,ty in proc.params):
         compiler_files += ('bufferproof.py',)
     if module.workspaces:
@@ -173,6 +181,8 @@ def generate(module, source: bytes, opt: int, require_closed: bool, *,
     report = dict(format='aid.build', version=1, target=target_info(target, simd=selected), optimization=opt,
                   tools=tools, require_closed=require_closed,
                   compiler_sha256={f: digest((ROOT / f).read_bytes()) for f in compiler_files})
+    if laws:
+        report['sumsq'] = laws
     if any(p.fp for p in module.procs.values()):
         report['target']['fp_features'] = json.loads(files['abi.json'])['target']['fp_features']
     if no_builtins:
@@ -275,14 +285,15 @@ def link_notes(report):
 
 def build(module, source: bytes, target_dir: Path, opt: int, require_closed: bool, *,
           reviewed=False, simd=None, require_simd=(), keep_scalar=(),loops=None,require_loop=(),
-          explain_simd=False, no_builtins=False, wasm_export=()):
+          explain_simd=False, no_builtins=False, wasm_export=(), require_sumsq=()):
     """Publish only after all emission and checks have succeeded."""
     if target_dir.exists() or target_dir.is_symlink():
         raise ValueError(f'output already exists: {target_dir}. Choose a new build directory')
     files, report = generate(module, source, opt, require_closed, reviewed=reviewed,
                              simd=simd, require_simd=require_simd, keep_scalar=keep_scalar,
                              loops=loops,require_loop=require_loop,explain_simd=explain_simd,
-                             no_builtins=no_builtins, wasm_export=wasm_export)
+                             no_builtins=no_builtins, wasm_export=wasm_export,
+                             require_sumsq=require_sumsq)
     target_dir.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(prefix='.aid-build-', dir=target_dir.parent) as tmp:
         path = Path(tmp)

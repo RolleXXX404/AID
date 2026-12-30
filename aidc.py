@@ -77,6 +77,8 @@ def main():
                         help='opt into userspace SIMD for the target (automatic vectorization at O2/O3)')
     parser.add_argument('--require-simd', action='append', metavar='PROC', default=[],
                         help='require packed arithmetic in the IR and object of PROC (build --simd)')
+    parser.add_argument('--require-sumsq', action='append', metavar='NAME', default=[],
+                        help='check a sequential sum of separately rounded squares (repeatable)')
     parser.add_argument('--explain-simd', action='store_true',
                         help='collect LLVM vectorization remarks in an isolated replay (build --simd)')
     parser.add_argument('--keep-scalar', action='append', metavar='PROC', default=[],
@@ -158,6 +160,8 @@ def execute(parser,args):
         parser.error('--require-loop requires build --loops with a compact policy')
     if args.require_simd and (args.action != 'build' or not args.simd):
         parser.error('--require-simd requires build --simd')
+    if args.require_sumsq and args.action not in ('check','run','flow','abi','raw','ir','asm','obj','build','prove'):
+        parser.error('--require-sumsq needs a checked source compilation')
     if args.explain_simd and (args.action != 'build' or not args.simd):
         parser.error('--explain-simd requires build --simd')
     if args.keep_scalar and (args.action != 'build' or not args.simd):
@@ -255,12 +259,22 @@ def execute(parser,args):
                                               keep_going=args.keep_going,loops=args.loops)
         if args.proc:
             args.proc=m.resolve(args.proc)
+        laws = {}
+        if args.require_sumsq and args.action != 'build':
+            from sumsq import require_sumsq
+            try:
+                laws = require_sumsq(m, args.require_sumsq)
+            except AidError as exc:
+                if args.keep_going:
+                    raise ModuleErrors([exc]) from exc
+                raise
         if args.action == 'build':
             from bundle import build, link_notes
             report = build(m, original, args.out, args.O, args.closed, reviewed=args.reviewed,
                            simd=args.simd, require_simd=args.require_simd, keep_scalar=args.keep_scalar,
                            loops=args.loops,require_loop=args.require_loop,explain_simd=args.explain_simd,
-                           no_builtins=args.no_builtins, wasm_export=args.wasm_export)
+                           no_builtins=args.no_builtins, wasm_export=args.wasm_export,
+                           require_sumsq=args.require_sumsq)
             if 'c_header_error' in report:
                 print(f"warning: {report['c_header_error']}", file=sys.stderr)
             for note in link_notes(report):
@@ -274,13 +288,24 @@ def execute(parser,args):
             if not proofs:
                 raise ValueError('no matching procedure with postconditions')
             if args.profile:
-                data=(json.dumps(session.report(m,proofs,sources),indent=2)+'\n').encode()
+                details = session.report(m, proofs, sources)
+                for item in details['proofs']:
+                    if item['procedure'] in laws:
+                        item['sumsq'] = laws[item['procedure']]
+                data=(json.dumps(details,indent=2)+'\n').encode()
             elif args.format == 'smt2':
                 if len(proofs) != 1:
                     raise ValueError('select one procedure with --proc for SMT-LIB export')
                 data = proofs[0].query.encode('ascii')
             else:
-                data = (json.dumps([dict(o.summary(),procedure=m.source_name(o.procedure)) for o in proofs], indent=2) + '\n').encode()
+                summaries = []
+                for proof in proofs:
+                    name = m.source_name(proof.procedure)
+                    row = dict(proof.summary(), procedure=name)
+                    if name in laws:
+                        row['sumsq'] = laws[name]
+                    summaries.append(row)
+                data = (json.dumps(summaries, indent=2) + '\n').encode()
         elif args.action == 'run':
             from floatmath import DecimalInput
             inputs = json.loads(args.args, parse_float=DecimalInput)
