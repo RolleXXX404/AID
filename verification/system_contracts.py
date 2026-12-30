@@ -51,6 +51,7 @@ from test_invariants import cases as invariant_cases
 from test_prefix_all import cases as prefix_all_cases
 from test_shifted_prefix import cases as shifted_prefix_cases
 from test_workspaces import cases as workspace_cases
+from test_record_facts import cases as record_facts
 
 EXAMPLES = ROOT / 'examples/systems'
 
@@ -134,6 +135,7 @@ def cases():
     yield from prefix_all_cases()
     yield from shifted_prefix_cases()
     yield from workspace_cases()
+    yield from record_facts()
     for path in sorted(EXAMPLES.glob('*.aid')):
         yield path.read_text(encoding='ascii'), 'OK'
     address = (EXAMPLES / 'address.aid').read_text(encoding='ascii')

@@ -1782,7 +1782,15 @@ impl<'s> Checker<'_, 's> {
                 }
                 let field = ty.element(self.records, *index);
                 self.typed(state, *value, Some(field.width), field.domain, 0)?;
-                state.invalidate(self.proc, name.text);
+                if ty.record.is_some() && !ty.block && !ty.buffer {
+                    // A fixed record has a disjoint range for every member.
+                    // Forget that member through every alias of this owner.
+                    state.cells.retain(|(alias, member), _| {
+                        self.proc.root(alias) != name.text || member != index
+                    });
+                } else {
+                    state.invalidate(self.proc, name.text);
+                }
             }
             Stmt::Limit(name, limit) => {
                 let r = state.scalars[name.text];

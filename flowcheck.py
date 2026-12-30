@@ -248,11 +248,12 @@ class Frame:
                 (r, k) for r, k in self.fitted if type(r.key) is int or r in self.scalars
             )
 
-    def invalidate(self, resource, alias=None):
+    def invalidate(self, resource, alias=None, member=None):
         self.cells = {
             key: data
             for key, data in self.cells.items()
-            if key[0] != resource or (alias is not None and key[1] != alias)
+            if (key[0] != resource or (alias is not None and key[1] != alias)
+                or (member is not None and key[2] != member))
         }
 
     def read(self, inst):
@@ -1310,7 +1311,10 @@ class Verifier:
                     frame.bounds(inst.value)
                     member=ty.element(inst.index)
                     require((inst.value.width,inst.value.domain)==(member.width,member.domain),'store type mismatch')
-                    frame.invalidate(inst.resource)
+                    # Derive the affected cell from this verified store.
+                    # Never use the source's write set as a proof premise.
+                    column = inst.index if ty.record is not None and not ty.block and not ty.buffer else None
+                    frame.invalidate(inst.resource, member=column)
                 elif isinstance(inst, Stage):
                     require(frame.rights.check(self.proc,inst.token,inst.via or inst.slot,'stage')==inst.slot,
                             'invalid stage alias')

@@ -180,10 +180,12 @@ class State:
         # A new acquire has no stable place, even for the same signal.
         return self.cells, None
 
-    def invalidate(self, proc, root, *, alias=None):
+    def invalidate(self, proc, root, *, alias=None, member=None):
         for key in list(self.cells):
-            name, _ = key
-            if proc.aliases.get(name, name) == root and (alias is None or alias == name):
+            name, cell = key
+            if (proc.aliases.get(name, name) == root
+                    and (alias is None or alias == name)
+                    and (member is None or member == cell)):
                 del self.cells[key]
 
     def fail(self, token, code, message, *values, notes=(), hint=None):
@@ -1513,7 +1515,10 @@ class Checker:
                     st.t.fail('E24','store outside object')
                 field=ty.element(i)
                 val=self.value(env,rhs,field.domain or field.width)
-                env.invalidate(self.p, root)
+                # Only a single, layout-checked record has member indices
+                # independent of a row or a slice. Invalidate all its aliases.
+                member = i if ty.record is not None and not ty.block and not ty.buffer else None
+                env.invalidate(self.p, root, member=member)
                 self.instructions.append(Store(st.t,root,i,val.ref,name.s,row))
                 if self.trace is not None and st.loop is not None:
                     self.trace.store(st, self.instructions[-1])
