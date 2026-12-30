@@ -1,0 +1,154 @@
+UTC 2026-12-30T16:41:42Z, Linux AArch64, local 0b56b21 aidllvm.py versus working changes, LLVM 19
+$ python3 -B -m verification.loops.emit_agreement
+0b56b21 0 bundle vs standalone asm True obj True reassembled.text True reassembled d54681fe20c00f10efcfb1d4abbcf3bd03938af28267674f42ac686831f38ddf direct d54681fe20c00f10efcfb1d4abbcf3bd03938af28267674f42ac686831f38ddf
+0b56b21 1 bundle vs standalone asm False obj True reassembled.text False reassembled 0c17aac5b25ad1b95b96eff59fa3b40f8d33b0a8bc4813039a1727239b0908bd direct 65dda9cbc6c7e115288056ced249227fd5a178793d2b45dd0a5cf12638a91544
+0b56b21 2 bundle vs standalone asm False obj True reassembled.text False reassembled 0c17aac5b25ad1b95b96eff59fa3b40f8d33b0a8bc4813039a1727239b0908bd direct 65dda9cbc6c7e115288056ced249227fd5a178793d2b45dd0a5cf12638a91544
+0b56b21 3 bundle vs standalone asm False obj True reassembled.text False reassembled 0c17aac5b25ad1b95b96eff59fa3b40f8d33b0a8bc4813039a1727239b0908bd direct 65dda9cbc6c7e115288056ced249227fd5a178793d2b45dd0a5cf12638a91544
+updated 0 bundle vs standalone asm True obj True reassembled.text True reassembled d54681fe20c00f10efcfb1d4abbcf3bd03938af28267674f42ac686831f38ddf direct d54681fe20c00f10efcfb1d4abbcf3bd03938af28267674f42ac686831f38ddf
+updated 1 bundle vs standalone asm True obj True reassembled.text True reassembled 65dda9cbc6c7e115288056ced249227fd5a178793d2b45dd0a5cf12638a91544 direct 65dda9cbc6c7e115288056ced249227fd5a178793d2b45dd0a5cf12638a91544
+updated 2 bundle vs standalone asm True obj True reassembled.text True reassembled 65dda9cbc6c7e115288056ced249227fd5a178793d2b45dd0a5cf12638a91544 direct 65dda9cbc6c7e115288056ced249227fd5a178793d2b45dd0a5cf12638a91544
+updated 3 bundle vs standalone asm True obj True reassembled.text True reassembled 65dda9cbc6c7e115288056ced249227fd5a178793d2b45dd0a5cf12638a91544 direct 65dda9cbc6c7e115288056ced249227fd5a178793d2b45dd0a5cf12638a91544
+LLVM 19.1.7
+PASS stop.ll O0 IR, assembly, object, reassembled .text 128 bytes d54681fe20c00f10efcfb1d4abbcf3bd03938af28267674f42ac686831f38ddf
+PASS stop.ll O1 IR, assembly, object, reassembled .text 84 bytes 65dda9cbc6c7e115288056ced249227fd5a178793d2b45dd0a5cf12638a91544
+PASS stop.ll O2 IR, assembly, object, reassembled .text 84 bytes 65dda9cbc6c7e115288056ced249227fd5a178793d2b45dd0a5cf12638a91544
+PASS stop.ll O3 IR, assembly, object, reassembled .text 84 bytes 65dda9cbc6c7e115288056ced249227fd5a178793d2b45dd0a5cf12638a91544
+test_rv64_loop_uses_the_same_schedule_for_one_or_both_consumers (test_emit_bundle.SharedBackendTests.test_rv64_loop_uses_the_same_schedule_for_one_or_both_consumers) ... ok
+test_rv64_clone_never_changes_an_operand (test_emit_bundle.SharedBackendTests.test_rv64_clone_never_changes_an_operand) ... ok
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.146s
+
+OK
+UTC 2026-12-30T16:41:45Z, exit 0
+
+UTC 2026-12-30T16:43:49Z, Linux AArch64. Local RV64 emission for existing runnable examples with loops, pinned 0b56b21 sources. Old and new LLVM adapter, same IR.
+checked examples/arithmetic/conjugate.aid keep 1 .text 52 084303cc0ff5400cdf822635610a3d550d338839a7bd6183982d99add7999fdd
+change examples/arithmetic/conjugate.aid keep 1 asm 516 516 e4af8ae727e3f18af0e7d93f23120f33bd1499014be0ee4a01a0eb2d1fdad4e4 465925aafabd85928b5cc812fd9da834e0b00afbfc4616a7ba0da7fde137783a
+checked examples/arithmetic/conjugate.aid keep 2 .text 52 084303cc0ff5400cdf822635610a3d550d338839a7bd6183982d99add7999fdd
+checked examples/arithmetic/conjugate.aid keep 3 .text 52 084303cc0ff5400cdf822635610a3d550d338839a7bd6183982d99add7999fdd
+checked examples/arithmetic/conjugate.aid 4 1 .text 112 2d8912350acf7bdb191bf27d9a12912e6f4b4e9b2ee4fce669c27121e3bd48db
+change examples/arithmetic/conjugate.aid 4 1 asm 775 775 c0e2708f325ff161d2c4bbcc3e20dea226e1c05f28a4c562cd7da82f820949ea cbaceb35b3ace5fc9761783d9334333b11152f4e1e9139614b407eae6a8bfe06
+checked examples/arithmetic/conjugate.aid 4 2 .text 112 135b47c239e16fa1786d76b0895b6b427b5e33edbe9638da6c0979cb0173a5a3
+change examples/arithmetic/conjugate.aid 4 2 asm 775 775 cbaceb35b3ace5fc9761783d9334333b11152f4e1e9139614b407eae6a8bfe06 c0e2708f325ff161d2c4bbcc3e20dea226e1c05f28a4c562cd7da82f820949ea
+checked examples/arithmetic/conjugate.aid 4 3 .text 112 135b47c239e16fa1786d76b0895b6b427b5e33edbe9638da6c0979cb0173a5a3
+change examples/arithmetic/conjugate.aid 4 3 asm 775 775 cbaceb35b3ace5fc9761783d9334333b11152f4e1e9139614b407eae6a8bfe06 c0e2708f325ff161d2c4bbcc3e20dea226e1c05f28a4c562cd7da82f820949ea
+checked examples/arithmetic/conjugate.aid auto 1 .text 352 9566df789d3d5fdf5179070c1bafa084577ad8e0f5e626273b1b9f76c9d36d67
+change examples/arithmetic/conjugate.aid auto 1 asm 1821 1821 9d35d390a8bf52391bf72cb4423f7161b4098fa86cd0bcff52e91bf34fdd73fa 0468d24774f9a51d04b1dc29b625e63436437ee7721759e4824ef691bd16358b
+checked examples/arithmetic/conjugate.aid auto 2 .text 352 a776755e68bf03d535c7b764ed8cad85a83d1293cc718c74568cfb44345f8d7f
+change examples/arithmetic/conjugate.aid auto 2 asm 1821 1821 0468d24774f9a51d04b1dc29b625e63436437ee7721759e4824ef691bd16358b 9d35d390a8bf52391bf72cb4423f7161b4098fa86cd0bcff52e91bf34fdd73fa
+checked examples/arithmetic/conjugate.aid auto 3 .text 352 a776755e68bf03d535c7b764ed8cad85a83d1293cc718c74568cfb44345f8d7f
+change examples/arithmetic/conjugate.aid auto 3 asm 1821 1821 0468d24774f9a51d04b1dc29b625e63436437ee7721759e4824ef691bd16358b 9d35d390a8bf52391bf72cb4423f7161b4098fa86cd0bcff52e91bf34fdd73fa
+PASS examples/arithmetic/conjugate.aid 9
+checked examples/arithmetic/filter512.aid keep 1 .text 496 d81c02fffe2d91ef3ba98431732a0f6f9fb07643e5048638e6239f43fcbdc11d
+checked examples/arithmetic/filter512.aid keep 2 .text 496 d81c02fffe2d91ef3ba98431732a0f6f9fb07643e5048638e6239f43fcbdc11d
+checked examples/arithmetic/filter512.aid keep 3 .text 496 d81c02fffe2d91ef3ba98431732a0f6f9fb07643e5048638e6239f43fcbdc11d
+checked examples/arithmetic/filter512.aid 4 1 .text 1336 29fb723e44069ef11145832da37cb331085a7b5e569c985a31465fc2bcd329d7
+checked examples/arithmetic/filter512.aid 4 2 .text 1352 42420ff3c98460ea5e3f24514a4dea69ada3be72061581f4b15aa6ae238a022e
+checked examples/arithmetic/filter512.aid 4 3 .text 1352 42420ff3c98460ea5e3f24514a4dea69ada3be72061581f4b15aa6ae238a022e
+checked examples/arithmetic/filter512.aid auto 1 .text 4156 fb0a5d78992b8d5ad2c8c60d9feea80a674df194eb77563d0e7a6243961d2dd6
+checked examples/arithmetic/filter512.aid auto 2 .text 4156 fb0a5d78992b8d5ad2c8c60d9feea80a674df194eb77563d0e7a6243961d2dd6
+checked examples/arithmetic/filter512.aid auto 3 .text 4156 fb0a5d78992b8d5ad2c8c60d9feea80a674df194eb77563d0e7a6243961d2dd6
+PASS examples/arithmetic/filter512.aid 18
+checked examples/arithmetic/floating.aid keep 1 linked 400 eef95f939767bfebe17c1732a79da522a1efcfa2ed27c8ad6ad78829557812c9
+checked examples/arithmetic/floating.aid keep 2 linked 400 eef95f939767bfebe17c1732a79da522a1efcfa2ed27c8ad6ad78829557812c9
+checked examples/arithmetic/floating.aid keep 3 linked 400 eef95f939767bfebe17c1732a79da522a1efcfa2ed27c8ad6ad78829557812c9
+checked examples/arithmetic/floating.aid 4 1 linked 428 550f3ba2af05b90e6cfc4927a10f49e39543e6e94b84f37eaaeaad9d40ed7907
+checked examples/arithmetic/floating.aid 4 2 linked 444 28b4aad0d323e3650a2473a114f1fa5b095ebdf43abfff6739012b7466e6f535
+checked examples/arithmetic/floating.aid 4 3 linked 444 28b4aad0d323e3650a2473a114f1fa5b095ebdf43abfff6739012b7466e6f535
+PASS examples/arithmetic/floating.aid 24
+checked examples/arithmetic/normalize.aid keep 1 .text 40 770da9200612dcac30851630facb74ceb393eaab203cfb0775c95bead9c7c2c9
+checked examples/arithmetic/normalize.aid keep 2 .text 40 770da9200612dcac30851630facb74ceb393eaab203cfb0775c95bead9c7c2c9
+checked examples/arithmetic/normalize.aid keep 3 .text 40 770da9200612dcac30851630facb74ceb393eaab203cfb0775c95bead9c7c2c9
+checked examples/arithmetic/normalize.aid 4 1 .text 80 d51f33a87714e27dda1c80fed07398912d13b124265b177b714c0828e35df87f
+checked examples/arithmetic/normalize.aid 4 2 .text 80 d51f33a87714e27dda1c80fed07398912d13b124265b177b714c0828e35df87f
+checked examples/arithmetic/normalize.aid 4 3 .text 80 d51f33a87714e27dda1c80fed07398912d13b124265b177b714c0828e35df87f
+checked examples/arithmetic/normalize.aid auto 1 .text 224 625026efe8563c6b05246247878e14cf39f24bc1bedd28c8bfd2bc191fb353ad
+checked examples/arithmetic/normalize.aid auto 2 .text 224 625026efe8563c6b05246247878e14cf39f24bc1bedd28c8bfd2bc191fb353ad
+checked examples/arithmetic/normalize.aid auto 3 .text 224 625026efe8563c6b05246247878e14cf39f24bc1bedd28c8bfd2bc191fb353ad
+PASS examples/arithmetic/normalize.aid 33
+checked examples/arithmetic/stencil.aid keep 1 .text 124 4c9b71024a084789c2e0f1a3f77bd177454e079f99bff636cb407a9b07ebd05c
+checked examples/arithmetic/stencil.aid keep 2 .text 124 4c9b71024a084789c2e0f1a3f77bd177454e079f99bff636cb407a9b07ebd05c
+checked examples/arithmetic/stencil.aid keep 3 .text 124 4c9b71024a084789c2e0f1a3f77bd177454e079f99bff636cb407a9b07ebd05c
+checked examples/arithmetic/stencil.aid 4 1 .text 224 8c30c0eef0ddca3545789325830b6f251d16a268fe7dc7f4446045bdd65936ee
+checked examples/arithmetic/stencil.aid 4 2 .text 224 1533061fbc7d85fe877789fc63f27a52678ca5409a0fc0478ee44b2ad2f6ba89
+checked examples/arithmetic/stencil.aid 4 3 .text 224 1533061fbc7d85fe877789fc63f27a52678ca5409a0fc0478ee44b2ad2f6ba89
+checked examples/arithmetic/stencil.aid auto 1 .text 352 7c33e66acc1d841511f101c75d664b53b3950974353be4378177cdb56b675a16
+checked examples/arithmetic/stencil.aid auto 2 .text 352 8fec6f6971ecd41a1e76b83a5c9400b48c269b6c56252f36df57f83e30b19ec7
+checked examples/arithmetic/stencil.aid auto 3 .text 352 8fec6f6971ecd41a1e76b83a5c9400b48c269b6c56252f36df57f83e30b19ec7
+PASS examples/arithmetic/stencil.aid 42
+checked examples/systems/blocks.aid keep 1 .text 100 efa8d3d8532390dba902d2f4051721f5feedf60ed126de00a73e181caa09d94b
+change examples/systems/blocks.aid keep 1 asm 809 809 0c6197355aef84ba6ecd0cfbfa082c636f750eaaff47590b67391d7455f65f7a d9c166bcbbc0451642bf7a9b47ffaf07bcadaac62d93d76e2a1837b901e79a6d
+checked examples/systems/blocks.aid keep 2 .text 100 efa8d3d8532390dba902d2f4051721f5feedf60ed126de00a73e181caa09d94b
+change examples/systems/blocks.aid keep 2 asm 809 809 0c6197355aef84ba6ecd0cfbfa082c636f750eaaff47590b67391d7455f65f7a d9c166bcbbc0451642bf7a9b47ffaf07bcadaac62d93d76e2a1837b901e79a6d
+checked examples/systems/blocks.aid keep 3 .text 100 efa8d3d8532390dba902d2f4051721f5feedf60ed126de00a73e181caa09d94b
+change examples/systems/blocks.aid keep 3 asm 809 809 0c6197355aef84ba6ecd0cfbfa082c636f750eaaff47590b67391d7455f65f7a d9c166bcbbc0451642bf7a9b47ffaf07bcadaac62d93d76e2a1837b901e79a6d
+checked examples/systems/blocks.aid auto 1 .text 100 efa8d3d8532390dba902d2f4051721f5feedf60ed126de00a73e181caa09d94b
+change examples/systems/blocks.aid auto 1 asm 809 809 0c6197355aef84ba6ecd0cfbfa082c636f750eaaff47590b67391d7455f65f7a d9c166bcbbc0451642bf7a9b47ffaf07bcadaac62d93d76e2a1837b901e79a6d
+checked examples/systems/blocks.aid auto 2 .text 100 efa8d3d8532390dba902d2f4051721f5feedf60ed126de00a73e181caa09d94b
+change examples/systems/blocks.aid auto 2 asm 809 809 0c6197355aef84ba6ecd0cfbfa082c636f750eaaff47590b67391d7455f65f7a d9c166bcbbc0451642bf7a9b47ffaf07bcadaac62d93d76e2a1837b901e79a6d
+checked examples/systems/blocks.aid auto 3 .text 100 efa8d3d8532390dba902d2f4051721f5feedf60ed126de00a73e181caa09d94b
+change examples/systems/blocks.aid auto 3 asm 809 809 0c6197355aef84ba6ecd0cfbfa082c636f750eaaff47590b67391d7455f65f7a d9c166bcbbc0451642bf7a9b47ffaf07bcadaac62d93d76e2a1837b901e79a6d
+PASS examples/systems/blocks.aid 48
+checked examples/systems/edit_blocks.aid keep 1 .text 60 1b55f10cd9f4eba55a4bcef23ed632277796cb3caec780c9e734034532fc4253
+checked examples/systems/edit_blocks.aid keep 2 .text 60 1b55f10cd9f4eba55a4bcef23ed632277796cb3caec780c9e734034532fc4253
+checked examples/systems/edit_blocks.aid keep 3 .text 60 1b55f10cd9f4eba55a4bcef23ed632277796cb3caec780c9e734034532fc4253
+checked examples/systems/edit_blocks.aid auto 1 .text 60 1b55f10cd9f4eba55a4bcef23ed632277796cb3caec780c9e734034532fc4253
+checked examples/systems/edit_blocks.aid auto 2 .text 60 1b55f10cd9f4eba55a4bcef23ed632277796cb3caec780c9e734034532fc4253
+checked examples/systems/edit_blocks.aid auto 3 .text 60 1b55f10cd9f4eba55a4bcef23ed632277796cb3caec780c9e734034532fc4253
+PASS examples/systems/edit_blocks.aid 54
+checked examples/systems/loop_policy.aid keep 1 .text 56 480450a49fbb10b741b1be1eb4ab5e2cbf0669c5dc7af5da712b46220c7dcc13
+checked examples/systems/loop_policy.aid keep 2 .text 56 480450a49fbb10b741b1be1eb4ab5e2cbf0669c5dc7af5da712b46220c7dcc13
+checked examples/systems/loop_policy.aid keep 3 .text 56 480450a49fbb10b741b1be1eb4ab5e2cbf0669c5dc7af5da712b46220c7dcc13
+checked examples/systems/loop_policy.aid 4 1 .text 168 28d8f72c4c9fd22fc300d5fbb00e22b5b7830ec7a1c4b288a332f8f3db29b7cb
+checked examples/systems/loop_policy.aid 4 2 .text 168 28d8f72c4c9fd22fc300d5fbb00e22b5b7830ec7a1c4b288a332f8f3db29b7cb
+checked examples/systems/loop_policy.aid 4 3 .text 168 28d8f72c4c9fd22fc300d5fbb00e22b5b7830ec7a1c4b288a332f8f3db29b7cb
+checked examples/systems/loop_policy.aid auto 1 .text 168 28d8f72c4c9fd22fc300d5fbb00e22b5b7830ec7a1c4b288a332f8f3db29b7cb
+checked examples/systems/loop_policy.aid auto 2 .text 168 28d8f72c4c9fd22fc300d5fbb00e22b5b7830ec7a1c4b288a332f8f3db29b7cb
+checked examples/systems/loop_policy.aid auto 3 .text 168 28d8f72c4c9fd22fc300d5fbb00e22b5b7830ec7a1c4b288a332f8f3db29b7cb
+PASS examples/systems/loop_policy.aid 63
+checked examples/systems/loops.aid keep 1 .text 116 c4c0f1b645fda2aeeb79ff8c50f305bdd9d281a6ad9648c532e3e19f73b3132b
+checked examples/systems/loops.aid keep 2 .text 116 c4c0f1b645fda2aeeb79ff8c50f305bdd9d281a6ad9648c532e3e19f73b3132b
+checked examples/systems/loops.aid keep 3 .text 116 c4c0f1b645fda2aeeb79ff8c50f305bdd9d281a6ad9648c532e3e19f73b3132b
+PASS examples/systems/loops.aid 66
+checked examples/systems/observe.aid keep 1 .text 52 e5959a8da15362624f57d47553271b353e3727e3c8037ad18a9b23311e5426b4
+checked examples/systems/observe.aid keep 2 .text 52 e5959a8da15362624f57d47553271b353e3727e3c8037ad18a9b23311e5426b4
+checked examples/systems/observe.aid keep 3 .text 52 e5959a8da15362624f57d47553271b353e3727e3c8037ad18a9b23311e5426b4
+PASS examples/systems/observe.aid 69
+checked examples/systems/retry.aid keep 1 .text 112 742c2b723b6fd3a398e8dabceb97a19467f84177307137c4659a7400b2e158b7
+change examples/systems/retry.aid keep 1 asm 798 786 7e2f4dcbdf28e3c5b226c3194214d350e695abe010de2b8727cf7fe61b025c1c 520e01dd3618f566ffc191aee089a7a516e1114b5348f09498e15de6292dcfb2
+checked examples/systems/retry.aid keep 2 .text 112 742c2b723b6fd3a398e8dabceb97a19467f84177307137c4659a7400b2e158b7
+change examples/systems/retry.aid keep 2 asm 798 786 7e2f4dcbdf28e3c5b226c3194214d350e695abe010de2b8727cf7fe61b025c1c 520e01dd3618f566ffc191aee089a7a516e1114b5348f09498e15de6292dcfb2
+checked examples/systems/retry.aid keep 3 .text 112 742c2b723b6fd3a398e8dabceb97a19467f84177307137c4659a7400b2e158b7
+change examples/systems/retry.aid keep 3 asm 798 786 7e2f4dcbdf28e3c5b226c3194214d350e695abe010de2b8727cf7fe61b025c1c 520e01dd3618f566ffc191aee089a7a516e1114b5348f09498e15de6292dcfb2
+PASS examples/systems/retry.aid 72
+checked examples/systems/simd.aid keep 1 .text 80 4bd006d796b954a2249c77b70eac19c0d03f6e53eb272c533bd809f3766faaea
+checked examples/systems/simd.aid keep 2 .text 80 4bd006d796b954a2249c77b70eac19c0d03f6e53eb272c533bd809f3766faaea
+checked examples/systems/simd.aid keep 3 .text 80 4bd006d796b954a2249c77b70eac19c0d03f6e53eb272c533bd809f3766faaea
+checked examples/systems/simd.aid 4 1 .text 216 1e23bc679085a08b8d0cf6ed954b0e6f63e29b4d814a1fe48c7ab447af4e1691
+change examples/systems/simd.aid 4 1 asm 1133 1133 a07c2318662be9f3ce667c8c9411cef7da9a202b20b0970b57a5fa0cd2ca1f90 ade6d96b6602fbe211c492bfd8145db44b69e2da37f2ff091e4f6db47334d0a3
+checked examples/systems/simd.aid 4 2 .text 272 8fa4730a2e65c0a51c0093d3d86f709a802f200e168a3cd05aa5c97418eb0112
+checked examples/systems/simd.aid 4 3 .text 272 8fa4730a2e65c0a51c0093d3d86f709a802f200e168a3cd05aa5c97418eb0112
+PASS examples/systems/simd.aid 78
+checked examples/systems/slices.aid keep 1 .text 112 ca9a5b1d37bf5e7a28756590a4d00b8d81c53c2f1e8f60cee38fa0f5c4429e0d
+checked examples/systems/slices.aid keep 2 .text 92 d765faeef4c9a2ca3ff66d6df942b3927c1cc95b7df6e126327d68510abb75ec
+checked examples/systems/slices.aid keep 3 .text 92 d765faeef4c9a2ca3ff66d6df942b3927c1cc95b7df6e126327d68510abb75ec
+PASS examples/systems/slices.aid 81
+checked examples/systems/unwritten.aid keep 1 .text 44 08930c630bba88f21ac819cb8ef20a774b0e736ae158ca11f73b8b5ddfbde0a7
+checked examples/systems/unwritten.aid keep 2 .text 44 08930c630bba88f21ac819cb8ef20a774b0e736ae158ca11f73b8b5ddfbde0a7
+checked examples/systems/unwritten.aid keep 3 .text 44 08930c630bba88f21ac819cb8ef20a774b0e736ae158ca11f73b8b5ddfbde0a7
+PASS examples/systems/unwritten.aid 84
+{'sources': 51, 'pairs': 84, '.text': 78, 'identical_ir': 84, 'different_asm': 17, 'identical_obj': 84, 'identical_asm': 67, 'linked': 6}
+UTC 2026-12-30T16:44:35Z, exit 0
+
+UTC 2026-12-30T16:42:20Z, Linux AArch64 CPU 6, Z3 not timed. RV64 LLVM 19 O2. Working changes to 0b56b21. 5 warmup pairs and 40 measured pairs for emit_bundle alone
+verification/loops/stop.ll IR bytes 573 object unchanged 1df47f693361e388c0055d4510c69110e7c5270c7188f7ea69aa30c0875b86eb
+original median 13.271 ms p95 15.769 ms samples 12.272,12.792,13.739,13.210,13.323,13.457,12.759,16.003,12.569,12.180,12.715,12.187,12.578,15.097,15.769,12.755,13.680,15.517,13.203,12.822,13.460,13.774,12.129,14.799,12.772,11.845,12.678,14.623,13.750,13.297,14.642,12.063,13.465,14.489,15.517,11.692,11.844,14.387,16.336,13.244
+preserve uses median 13.970 ms p95 16.105 ms samples 12.619,16.105,13.568,14.322,15.976,13.993,15.031,14.430,16.297,12.841,13.329,14.733,15.328,13.947,14.797,14.530,14.346,13.265,17.628,14.941,15.580,14.620,12.849,13.927,12.965,12.680,12.804,12.291,13.880,14.073,13.920,12.542,13.573,14.720,12.423,11.992,12.473,12.537,14.697,14.593
+examples/systems/retry.aid IR bytes 1178 object unchanged 0905c6bf8bf280d29e7584294fb051007adc1d78cc445d8c4221f14bd7c9cc8f
+original median 18.805 ms p95 21.849 ms samples 21.390,19.990,21.253,19.909,19.999,17.653,17.831,20.925,19.520,18.642,19.005,20.127,19.347,21.789,17.893,20.875,24.362,16.161,16.535,17.167,16.109,16.923,17.337,18.246,16.956,22.372,18.788,16.549,17.648,17.367,17.689,19.673,18.822,20.190,17.709,21.849,17.671,18.382,20.431,19.918
+preserve uses median 18.855 ms p95 21.814 ms samples 20.552,25.910,20.987,19.688,20.148,21.097,17.749,18.184,19.935,18.841,19.366,20.895,22.997,19.432,21.814,19.677,18.087,17.740,17.577,20.480,18.870,18.419,17.422,17.848,17.152,20.621,17.962,17.549,19.241,18.179,17.751,18.828,19.367,18.323,18.221,18.302,18.760,18.094,20.428,19.372
+examples/arithmetic/filter512.aid IR bytes 3528 object unchanged 8df1655c1fe01a6f53cc880c4a254ef04db67016b1389fda04fb8da215288c05
+original median 25.250 ms p95 28.994 ms samples 24.541,24.717,29.658,27.698,24.887,24.803,28.994,28.118,27.573,27.647,27.862,25.119,24.361,31.278,26.756,27.552,27.256,27.811,24.837,25.521,23.891,27.181,24.383,25.183,25.402,24.328,26.620,23.524,24.086,24.855,26.832,24.820,27.039,23.870,22.604,25.318,25.166,26.374,24.623,24.257
+preserve uses median 26.538 ms p95 33.837 ms samples 26.207,27.198,35.503,29.338,27.397,26.207,29.523,29.159,36.239,33.239,29.935,33.837,25.397,30.337,28.060,28.492,26.562,29.200,24.865,22.970,25.223,23.869,26.219,26.514,25.843,25.304,24.654,26.758,27.154,26.287,26.308,25.011,24.968,27.309,23.298,23.809,24.561,27.591,28.734,24.554
+UTC 2026-12-30T16:42:28Z, exit 0

@@ -163,6 +163,82 @@ def _library():
 
 
 @cache
+def _initialize_uses(lib):
+    bind = _binder(lib)
+    ptr = C.c_void_p
+    for name in ('GetFirstParam', 'GetNextParam', 'GetFirstUse', 'GetNextUse', 'GetUser'):
+        bind(name, ptr, ptr)
+    bind('GetNumOperands', C.c_int, ptr)
+    bind('GetOperandUse', ptr, ptr, C.c_uint)
+    bind('GetOperand', ptr, ptr, C.c_uint)
+    bind('SetOperand', None, ptr, C.c_uint, ptr)
+
+
+def _local_values(lib, module):
+    """LLVMCloneModule copies parameters and instructions in definition order."""
+    fn = lib.LLVMGetFirstFunction(module)
+    while fn:
+        param = lib.LLVMGetFirstParam(fn)
+        while param:
+            yield param
+            param = lib.LLVMGetNextParam(param)
+        block = lib.LLVMGetFirstBasicBlock(fn)
+        while block:
+            inst = lib.LLVMGetFirstInstruction(block)
+            while inst:
+                yield inst
+                inst = lib.LLVMGetNextInstruction(inst)
+            block = lib.LLVMGetNextBasicBlock(block)
+        fn = lib.LLVMGetNextFunction(fn)
+
+
+def _restore_use_order(lib, original, clone):
+    """Retain the same SSA use order for loop strength reduction on RV64.
+
+    The C API puts a reattached use first. Never substitute a different
+    operand. Check both the correspondence and the resulting order.
+    """
+    pairs = dict(zip(_local_values(lib, original), _local_values(lib, clone), strict=True))
+    slots = {}
+    for value, copied in pairs.items():
+        use = lib.LLVMGetFirstUse(value)
+        if not use or not lib.LLVMGetNextUse(use):
+            continue
+        pending = []
+        current = lib.LLVMGetFirstUse(copied)
+        same = True
+        while use:
+            owner = lib.LLVMGetUser(use)
+            target = pairs.get(owner)
+            if not target:
+                raise RuntimeError('unmapped user in LLVM clone')
+            if owner not in slots:
+                size = lib.LLVMGetNumOperands(owner)
+                if size != lib.LLVMGetNumOperands(target):
+                    raise RuntimeError('changed operand count in LLVM clone')
+                slots[owner] = {lib.LLVMGetOperandUse(owner, i): i for i in range(size)}
+            position = slots[owner].get(use)
+            if position is None or lib.LLVMGetOperand(target, position) != copied:
+                raise RuntimeError('changed operand in LLVM clone')
+            expected = lib.LLVMGetOperandUse(target, position)
+            pending.append((target, position, expected))
+            same &= current == expected
+            current = lib.LLVMGetNextUse(current) if current else None
+            use = lib.LLVMGetNextUse(use)
+        if same and not current:
+            continue
+        for target, position, _ in reversed(pending):
+            lib.LLVMSetOperand(target, position, copied)
+        current = lib.LLVMGetFirstUse(copied)
+        for _, _, expected in pending:
+            if current != expected:
+                raise RuntimeError('inconsistent use order in LLVM clone')
+            current = lib.LLVMGetNextUse(current)
+        if current:
+            raise RuntimeError('unexpected use in LLVM clone')
+
+
+@cache
 def _initialize_cfg(lib):
     bind = _binder(lib)
     ptr, num = C.c_void_p, C.c_uint
@@ -342,9 +418,12 @@ def _outputs(ir, target, kinds, opt, pic, simd, keep_scalar=(), loop_counts=None
     if type(pic) is not bool or (pic and target == "wasm32"):
         raise ValueError("pic must be a boolean and is only supported for ELF targets")
 
+    preserve_uses = target == "riscv64" and opt > 0 and "!llvm.loop " in ir
     with _LOCK:
         lib = _library()
         _initialize(profile.backend)
+        if preserve_uses:
+            _initialize_uses(lib)
         if loop_counts is not None:
             _initialize_cfg(lib)
         if simd is not None:
@@ -467,6 +546,8 @@ def _outputs(ir, target, kinds, opt, pic, simd, keep_scalar=(), loop_counts=None
                 if not unit:
                     raise RuntimeError("LLVM failed to clone the prepared module")
                 cleanup.callback(lib.LLVMDisposeModule, unit)
+                if preserve_uses:
+                    _restore_use_order(lib, mod, unit)
                 verify(unit)
             output, error = C.c_void_p(), C.c_void_p()
             failed = lib.LLVMTargetMachineEmitToMemoryBuffer(

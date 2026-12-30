@@ -16,6 +16,34 @@ IPC = (ROOT / 'verification/ipc.ll').read_text(encoding='ascii')
 
 
 class SharedBackendTests(unittest.TestCase):
+    def test_rv64_loop_uses_the_same_schedule_for_one_or_both_consumers(self):
+        ir = (ROOT / 'verification/loops/stop.ll').read_text('ascii')
+        for opt in range(4):
+            built = aidllvm.emit_bundle(ir, 'riscv64', opt)
+            for kind, blob in built.items():
+                self.assertEqual(blob, aidllvm.emit(ir, 'riscv64', kind, opt))
+
+    def test_rv64_clone_never_changes_an_operand(self):
+        ir = (ROOT / 'verification/loops/stop.ll').read_text('ascii')
+        lib = aidllvm._library()
+        aidllvm._initialize_uses(lib)
+        attach = lib.LLVMSetOperand
+
+        def reattach(user, slot, value):
+            self.assertEqual(value, lib.LLVMGetOperand(user, slot))
+            attach(user, slot, value)
+
+        with patch.object(lib, 'LLVMSetOperand', side_effect=reattach), \
+             patch.object(lib, 'LLVMCloneModule', wraps=lib.LLVMCloneModule) as clone, \
+             patch.object(lib, 'LLVMRunPasses', wraps=lib.LLVMRunPasses) as passes:
+            aidllvm.emit_bundle(ir, 'riscv64', 2)
+            self.assertEqual((clone.call_count, passes.call_count), (1, 1))
+        with patch.object(lib, 'LLVMGetOperand', return_value=None), \
+             patch.object(lib, 'LLVMTargetMachineEmitToMemoryBuffer') as output:
+            with self.assertRaisesRegex(RuntimeError, 'changed operand'):
+                aidllvm.emit_bundle(ir, 'riscv64', 2)
+            output.assert_not_called()
+
     def test_wasm_does_not_change_native_dispatch_or_add_relocations(self):
         source = (ROOT / 'examples/notify.aid').read_text(encoding='utf-8')
         ir = compile_source(source, 'x86_64').ir
