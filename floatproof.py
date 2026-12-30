@@ -39,6 +39,22 @@ def convert(value, width, domain, target):
     return pack(f'((_ {op} {sort(target)}) RNE {term})', target)
 
 
+def compare_quotients(op, width, numerator, denominator):
+    """IEEE equality between identical divisions is false exactly for NaN."""
+    x = unpack(numerator, width)
+    y = unpack(denominator, width)
+    invalid = (
+        f'(or (fp.isNaN {x}) (fp.isNaN {y}) '
+        f'(and (fp.isZero {x}) (fp.isZero {y})) '
+        f'(and (fp.isInfinite {x}) (fp.isInfinite {y})))'
+    )
+    if op == '==':
+        return f'(not {invalid})'
+    if op == '!=':
+        return invalid
+    raise ValueError('unsupported quotient comparison')
+
+
 def term(op, width, a, b=None):
     x = unpack(a, width)
     if op == 'is_finite':

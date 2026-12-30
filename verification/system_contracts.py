@@ -32,6 +32,7 @@ from test_signed import cases as signed_cases, EXAMPLE as SIGNED
 from test_ordered_math import cases as order_cases, SCALE
 from test_floating import cases as fp_cases, EXAMPLE as FLOATING
 from test_conversions import cases as conversion_cases, EXAMPLE as CONVERSIONS
+from test_fp_exits import cases as fp_exit_cases, EXAMPLE as INVERSE
 
 EXAMPLES = ROOT / 'examples/systems'
 
@@ -96,6 +97,7 @@ def cases():
     yield FLOATING.read_text(encoding='ascii'), 'OK'
     yield from conversion_cases()
     yield CONVERSIONS.read_text(encoding='ascii'), 'OK'
+    yield from fp_exit_cases()
     for path in sorted(EXAMPLES.glob('*.aid')):
         yield path.read_text(encoding='ascii'), 'OK'
     address = (EXAMPLES / 'address.aid').read_text(encoding='ascii')
@@ -135,7 +137,7 @@ def main():
     solver = z3_api()
     if args.rust:
         check_index_selection(solver)
-    for path in [*sorted(EXAMPLES.glob('*.aid')), DIVISION, SIGNED, FLOATING, CONVERSIONS]:
+    for path in [*sorted(EXAMPLES.glob('*.aid')), DIVISION, SIGNED, FLOATING, CONVERSIONS, INVERSE]:
         module, proofs = compile_with_proofs(path.read_text(encoding='ascii'))
         if args.rust and proofs:
             result = subprocess.run(

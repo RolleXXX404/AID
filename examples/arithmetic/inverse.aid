@@ -1,0 +1,16 @@
+error Status:u32 { Ok=0; Bad=1; }
+record Output { value:double; }
+
+proc inverse(x:double, dst:edit Output) -> Status
+    uses [fp, read(dst), write(dst)]
+    ensures [
+        result == Status.Ok => x >= 0.25 && x <= 8.0 && dst.value == 1.0 / x,
+        result == Status.Bad => !(x >= 0.25 && x <= 8.0),
+        result != Status.Ok => dst.value == old(dst.value)
+            || (is_nan(dst.value) && is_nan(old(dst.value)))
+    ] {
+    guard x >= 0.25 else return Status.Bad;
+    guard x <= 8.0 else return Status.Bad;
+    dst.value = 1.0 / x;
+    return Status.Ok;
+}

@@ -289,6 +289,10 @@ class Obligations:
         self.signed_names = {}
         self.float_names = {'ret':proc.result} if fm.real(proc.returns) else {}
         self.exits = []
+        # A mask applies only while translating a lazy RHS. The coverage and
+        # definedness obligations, result and counterexample site stay global.
+        self.memory_paths = None
+        self.quotients = {}
         self.reads: list[Acquisition] = []
         self.cursors = {}
         self.call_reads = {}
@@ -570,6 +574,8 @@ class Obligations:
             typed=membership(inst.tested,values[0])
             return typed if op=='is' else f'(not {typed})'
         if op in ('bind', 'code', 'raw','limit','wrap','unbox'):
+            if op == 'bind' and values[0] in self.quotients:
+                self.quotients[inst.result.key] = self.quotients[values[0]]
             return values[0]
         if op == 'to_int' or op in casts.TESTS:
             x = inst.args[0]
@@ -580,6 +586,8 @@ class Obligations:
             source = inst.args[0]
             return floatproof.convert(values[0],source.width,source.domain,w)
         if inst.args and fm.real(inst.args[0].domain):
+            if op == '/':
+                self.quotients[inst.result.key] = (w, *values)
             return floatproof.term(op, inst.args[0].width, *values)
         if op == 'acquire':
             return self.acquire(inst, on)
@@ -711,9 +719,43 @@ class Obligations:
         if ty.writable and not old:
             cases=[(path,row[name,index] if (name,index) in row else self.memory(name,index))
                    for path,_,row in self.exits]
+            if self.memory_paths is not None:
+                # Materialize all input words above, including the ones needed
+                # for replay on paths where the RHS is not evaluated.
+                selected = [cases[i] for i in self.memory_paths]
+                if selected:
+                    first = selected[0][1]
+                    if all(term == first for _, term in selected):
+                        return Value(first, element.width, element.domain)
+                    cases = selected
             term=self.share(choose(cases,word(0,element.width)),element.width)
             return Value(term,element.width,element.domain)
         return Value(self.memory(name, index), element.width, element.domain)
+
+    def selected_paths(self, predicate, truth):
+        """Only literal integer return codes can exclude a particular exit."""
+        active = self.memory_paths
+        if (
+            self.bindings is not None
+            or fm.real(self.proc.returns)
+            or predicate.op not in ('==', '!=')
+        ):
+            return active
+        result, constant = predicate.args
+        if constant.op == 'result':
+            result, constant = constant, result
+        if result.op != 'result' or constant.op not in ('lit', 'const'):
+            return active
+        value = constant.args[0] if constant.op == 'lit' else constant.args[0].value
+        mask = (1 << self.proc.result) - 1
+        equal = (predicate.op == '==') == truth
+        paths = range(len(self.exits)) if active is None else active
+        chosen = []
+        for i in paths:
+            key = self.exits[i][1].result.key
+            if type(key) is not int or ((key & mask) == (value & mask)) == equal:
+                chosen.append(i)
+        return tuple(chosen)
 
     def expression(self, expr, expected=None):
         if self.expression_depth >= MAX_DEPTH:
@@ -846,7 +888,14 @@ class Obligations:
             cond = self.expression(args[0], (1, None))
             return Value(f'(not {cond.term})', 1, valid=cond.valid)
         if op in LOGIC:
-            a, b = (self.expression(arg, (1, None)) for arg in args)
+            a = self.expression(args[0], (1, None))
+            outer = self.memory_paths
+            if self.proc.fp:
+                self.memory_paths = self.selected_paths(args[0], op != '||')
+            try:
+                b = self.expression(args[1], (1, None))
+            finally:
+                self.memory_paths = outer
             when = f'(not {a.term})' if op == '||' else a.term
             valid = both(a.valid, f'(=> {when} {b.valid})')
             term = self.share(f'({LOGIC[op]} {a.term} {b.term})', 1)
@@ -887,7 +936,14 @@ class Obligations:
             if op not in RELATIONS and op not in fm.OPERATORS:
                 t.fail('E71',f'{op} is not a floating operation')
             w = 1 if op in RELATIONS else a.width
-            term=self.share(floatproof.term(op,a.width,a.term,b.term),w)
+            division = self.quotients.get(a.term)
+            if op in ('==', '!=') and division is not None and division == self.quotients.get(b.term):
+                formula = floatproof.compare_quotients(op, *division)
+            else:
+                formula = floatproof.term(op, a.width, a.term, b.term)
+            term = self.share(formula, w)
+            if op == '/':
+                self.quotients[term] = (w, a.term, b.term)
             return Value(term,w,None if w==1 else a.domain,both(a.valid,b.valid))
         if sm.signed(a.domain):
             w = 1 if op in RELATIONS else a.width

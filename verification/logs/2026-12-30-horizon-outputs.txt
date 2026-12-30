@@ -1,0 +1,194 @@
+Horizon projection and repeated-division checks, host Linux AArch64
+Browser replay of the rebuilt b7e20b4 page. No browser scripts or media are copied into the language repository.
+Chromium 159.0.8154.58 627 200 лучей · захват 7,9%
+PASS 8 steps, 200 cells, offsets, disk, angle, zoom, reset, guide, PNG, 5 widths, zero network requests
+PNG digest 24357914369aac8c559b1eadac9ef355bf3d699d2960c9b3c8d970f8910daf27
+cargo test --locked --offline --all-features
+    Checking aidc v0.1.0 (<checkout>)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 17.71s
+   Compiling aidc v0.1.0 (<checkout>)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1m 07s
+     Running unittests rust/lib.rs (target/debug/build/aidc/1baa4b769d296b1e/out/aidc-1baa4b769d296b1e)
+
+running 23 tests
+test check::shift_ranges::fixed_bits_move_with_the_value ... ok
+test check::shift_ranges::exact_intervals_including_wraps ... ok
+test matrix_experiment::tests::bounded_dot_and_nominal_axes ... ok
+test matrix_experiment::comparison::tests::nominal_axes_and_status_are_not_erasable ... ok
+test matrix_experiment::comparison::tests::one_closed_query_covers_all_outputs_and_guard_order ... ok
+test matrix_experiment::tests::no_partial_results_or_implicit_widening ... ok
+test matrix_experiment::tests::rectangular_transpose_and_multiple_results ... ok
+test post::tests::constant_reads_observe_the_latest_store_through_aliases ... ok
+test post::tests::chronological_sites_keep_global_positions_and_stop_at_siblings ... ok
+test post::tests::dynamic_index_keeps_every_choice_and_one_observation ... ok
+test solver::tests::adapter_keeps_the_unknown_claim_and_rejects_an_unrelated_index ... ok
+test solver::tests::contextual_cost_counts_or_without_requiring_any_nested_ite ... ok
+test solver::tests::contextual_cost_counts_repeated_references_without_expanding_the_term ... ok
+test solver::tests::dense_order_bounds_preprocessing_only ... ok
+test solver::tests::dependency_depth_does_not_count_parallel_products_or_repeated_operands ... ok
+test solver::tests::embedded_adapter_cannot_relabel_or_truncate_a_failure ... ok
+test solver::tests::native_model_has_exact_word_sizes_and_structure ... ok
+test solver::tests::indexed_history_uses_the_bitvector_tactic_without_overriding_products ... ok
+test solver::tests::product_strategy_follows_only_exact_aliases ... ok
+test solver::tests::select_product_strategy_before_solving_and_keep_join_priority ... ok
+test solver::tests::product_predicates_with_shared_or_independent_joins ... ok
+test solver::tests::groups_cover_the_exact_sequence_once_and_preserve_calls ... ok
+test post::tests::known_indices_name_exactly_the_selected_word ... ok
+
+test result: ok. 23 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.16s
+
+     Running unittests rust/main.rs (target/debug/build/aidc/68604a76d57e3fdf/out/aidc_rs-68604a76d57e3fdf)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/frontend.rs (target/debug/build/aidc/dbbb5f4720be0a74/out/frontend-dbbb5f4720be0a74)
+
+running 50 tests
+test bounded_range_and_mutable_joins ... ok
+test all_64_fields_are_required ... ok
+test call_limits_precede_proofs_and_survive_discarded_scopes ... ok
+test constants_are_checked_and_enums_remain_nominal ... ok
+test compiler_constants_and_staged_fields_keep_their_own_copies ... ok
+test contracts_reject_invalid_types_before_solving ... ok
+test decimal_choices_get_an_actionable_type_hint ... ok
+test distinct_module_names_and_private_implementation ... ok
+test diagnostic_span_notes_and_spelling_are_public ... ok
+test deeply_nested_contracts_and_constants_are_diagnostics ... ok
+test exhaustive_and_lazy_when ... ok
+test evaluation_order_survives_wire_packing ... ok
+test dynamic_groups_capture_once_and_retry_each_observation ... ok
+test explicit_offsets_and_address_domains ... ok
+test fuse_only_three_matching_guards ... ok
+test join_intersects_read_sets_and_excludes_retained_arm ... ok
+test joins_keep_only_dominating_names_and_live_ranges ... ok
+test every_limit_in_both_word_sizes ... ok
+test ipc_and_wire_use_the_frozen_decoder ... ok
+test history_operators_require_a_postcondition_and_a_signal ... ok
+test lexical_positions_and_literal_limits ... ok
+test keep_going_collects_independent_errors_only ... ok
+test joins_merge_values_without_merging_slot_identity ... ok
+test floating_profile_and_deep_arithmetic ... ok
+test library_line_endings_match_the_cli_for_comments_and_diagnostics ... ok
+test loan_names_are_not_scalar_requirements ... ok
+test nested_and_checked_joins_have_real_predecessors ... ok
+test move_and_borrows_preserve_identity ... ok
+test nested_input_limits_are_diagnostics ... ok
+test nested_block_and_expression_budgets_are_independent ... ok
+test no_write_before_cancel_and_release_last ... ok
+test ordinary_bounds_handle_min_and_max ... ok
+test private_functions_and_non_recursive_calls ... ok
+test retry_requires_a_limit_and_an_explicit_failure_path ... ok
+test rv64_uses_signed_extension_for_calls_only ... ok
+test only_fully_observed_receipts_can_be_consumed ... ok
+test retry_edges_are_original_predicates ... ok
+test slots_and_signals_are_not_wasm_values ... ok
+test terminal_when_fallback_uses_the_same_ir_as_a_guard ... ok
+test two_independent_field_masks_and_phis ... ok
+test value_class_evidence_is_path_local ... ok
+test typed_record_dispatch_and_release_order ... ok
+test wire_rejects_bad_layout_and_truncation ... ok
+test wrong_resource_paths ... ok
+test cli_preserves_existing_files_on_failure ... ok
+test nested_signed_blocks_and_arithmetic_keep_both_depth_budgets ... ok
+test local_loop_selection_and_retry_labels ... ok
+test simd_raw_profiles_match_the_target ... ok
+test compact_loops_keep_every_proof_and_peel_the_exact_tail ... ok
+test simd_aliases_and_protected_protocol_calls_are_opt_in ... ok
+
+test result: ok. 50 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.74s
+
+     Running tests/one_shot.rs (target/debug/build/aidc/8a342ab2c7bb1c30/out/one_shot-8a342ab2c7bb1c30)
+
+running 7 tests
+test burst_of_old_signals_stays_on_retired_objects ... ok
+test delivery_wins_or_cancel_is_too_early ... ok
+test expired_senders_cannot_be_rebound_as_waiters ... ok
+test foreign_ring_and_corrupt_cancelled_cqe_cannot_retire_the_wait ... ok
+test matching_two_requests_requires_teardown ... ok
+test quota_dup_and_full_queue_fail_before_publication ... ok
+test same_row_and_mask_out_of_order_late_reply ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+   Doc-tests aidc
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+   Compiling aidc v0.1.0 (<checkout>)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 24.45s
+   Compiling aidc v0.1.0 (<checkout>)
+    Finished `release` profile [optimized] target(s) in 38.77s
+
+PYTHONPATH=tests python3 -B -m unittest -v test_fp_exits
+test_decisions (test_fp_exits.ExitTests.test_decisions) ... ok
+test_failure_written_then_replayed (test_fp_exits.ExitTests.test_failure_written_then_replayed) ... ok
+test_numerical_contract_is_erased_and_unknown_blocks (test_fp_exits.ExitTests.test_numerical_contract_is_erased_and_unknown_blocks) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 4.326s
+
+OK
+
+test_fp_exits.cases in verification.rust_frontend.Corpus
+Group 1 {'OK': 37, 'E72': 36, 'E24': 2, 'E71': 4}
+PASS debug: 79 cases, 37 identical IR, 42 identical codes and positions (3 error codes)
+PASS release: 79 cases, 37 identical IR, 42 identical codes and positions (3 error codes)
+Group 8 {'OK': 37, 'E72': 36, 'E24': 2, 'E71': 4}
+PASS debug: 79 cases, 37 identical IR, 42 identical codes and positions (3 error codes)
+PASS release: 79 cases, 37 identical IR, 42 identical codes and positions (3 error codes)
+
+Preliminary Python projection without quotient rewriting. Format is program, group, seconds, bytes, request count, result. Concurrent load, one run each.
+guarded 1 1.967 15580 5 OK
+guarded 8 1.938 15198 1 OK
+split 1 2.743 17628 12 OK
+split 8 1.677 16670 2 OK
+delayed 1 2.709 9664 5 OK
+delayed 8 3.524 9282 1 OK
+
+First universal equality checks of two divisions for all binary32 and binary64 inputs. Times in seconds.
+32 simplify fpa2bv simplify solve-eqs qfbv unsat 0.598
+32 simplify fpa2bv simplify bit-blast sat unsat 0.5177
+64 simplify fpa2bv simplify solve-eqs qfbv unsat 3.1089
+64 simplify fpa2bv simplify bit-blast sat unsat 2.5459
+
+An additional standalone run of the law and negative controls under concurrent load stopped at UNKNOWN during f64. The witness for each omitted exceptional case was made explicit. Positive assertions still quantify all input bits by checking the existence of a counterexample.
+Full run with 20 samples.
+UTC 2026-12-30T11:50:25Z, changes to 42885582e39f3f5fcc6572574cbde342d8924493, local fixture
+$ taskset -c 5 python3 -B -m verification.arithmetic.horizon ../Horizon --samples 20 --cross
+PASS f32 all quotient operands UNSAT and 4 omitted exceptional cases SAT
+PASS f64 all quotient operands UNSAT and 4 omitted exceptional cases SAT
+guarded 1 Python 15834 bytes 5 queries median 66.629 ms p95 71.335 ms samples 68.568,73.928,67.562,63.587,67.413,66.271,71.335,69.812,66.498,66.760,69.311,63.546,63.186,63.716,66.222,66.039,68.329,67.112,62.967,65.162
+guarded 1 Rust 15777 bytes 5 queries median 61.783 ms p95 64.568 ms samples 65.461,60.271,59.515,62.059,64.049,63.502,61.166,62.364,56.270,59.079,60.644,61.959,62.941,63.244,64.486,58.227,58.035,64.568,61.134,61.607
+PASS guarded group 1 early write E72 in both compilers
+guarded 8 Python 15452 bytes 1 queries median 39.257 ms p95 42.362 ms samples 39.246,38.214,35.804,37.942,38.014,37.809,40.025,40.795,42.282,40.172,43.855,42.362,39.269,37.535,38.549,38.003,42.195,41.719,41.699,38.131
+guarded 8 Rust 15395 bytes 1 queries median 39.109 ms p95 41.276 ms samples 39.236,39.983,39.805,40.097,39.726,36.830,36.289,38.695,37.905,38.807,40.547,42.410,40.116,41.276,37.600,36.477,36.800,38.981,37.441,40.848
+PASS guarded group 8 early write E72 in both compilers
+PASS guarded aarch64 O0-O3 equal IR, assembly and object without ensures
+PASS guarded riscv64 O0-O3 equal IR, assembly and object without ensures
+PASS guarded x86_64 O0-O3 equal IR, assembly and object without ensures
+PASS guarded wasm32 O0-O3 equal IR, assembly and object without ensures
+split 1 Python 17882 bytes 12 queries median 77.621 ms p95 81.955 ms samples 76.023,73.640,80.235,80.783,75.303,74.487,78.087,81.748,79.994,75.016,76.181,77.759,81.955,85.431,79.022,76.903,75.308,77.483,78.409,74.811
+split 1 Rust 18012 bytes 12 queries median 71.992 ms p95 77.552 ms samples 68.334,74.583,68.242,72.220,70.489,74.029,76.766,75.196,72.133,73.921,77.552,79.070,71.627,67.267,71.048,71.850,62.767,68.156,66.285,73.215
+PASS split group 1 early write E72 in both compilers
+split 8 Python 16924 bytes 2 queries median 41.375 ms p95 48.896 ms samples 39.134,41.251,39.036,39.768,40.019,40.430,42.236,39.528,42.933,42.542,45.083,45.033,42.784,53.725,47.597,37.676,38.045,39.606,48.896,41.499
+split 8 Rust 17054 bytes 2 queries median 42.263 ms p95 46.567 ms samples 38.086,37.816,41.635,46.061,45.537,46.662,42.890,43.528,43.923,44.847,46.567,44.319,40.845,43.164,36.376,38.873,39.893,41.248,41.300,37.603
+PASS split group 8 early write E72 in both compilers
+PASS split aarch64 O0-O3 equal IR, assembly and object without ensures
+PASS split riscv64 O0-O3 equal IR, assembly and object without ensures
+PASS split x86_64 O0-O3 equal IR, assembly and object without ensures
+PASS split wasm32 O0-O3 equal IR, assembly and object without ensures
+delayed 1 Python 9918 bytes 5 queries median 67.604 ms p95 70.748 ms samples 66.080,68.519,69.937,73.049,65.808,62.055,67.202,70.748,67.029,68.267,69.367,68.155,69.069,68.167,61.578,64.342,64.876,67.283,65.375,67.925
+delayed 1 Rust 10332 bytes 5 queries median 60.016 ms p95 63.079 ms samples 59.111,55.750,58.000,61.964,59.144,60.453,60.523,59.934,60.831,60.097,61.522,57.061,55.796,56.672,61.004,63.079,61.992,64.803,57.413,55.877
+PASS delayed group 1 early write E72 in both compilers
+delayed 8 Python 9536 bytes 1 queries median 37.515 ms p95 41.134 ms samples 39.050,37.928,37.775,38.086,34.713,37.215,37.240,37.340,36.386,38.903,38.359,41.134,41.256,36.273,35.953,35.094,35.925,37.690,36.295,40.055
+delayed 8 Rust 9950 bytes 1 queries median 38.161 ms p95 40.353 ms samples 40.353,39.074,38.314,39.481,35.107,35.348,36.872,37.481,36.567,38.810,38.188,39.573,39.541,42.208,38.092,35.118,36.319,36.858,38.134,40.087
+PASS delayed group 8 early write E72 in both compilers
+PASS delayed aarch64 O0-O3 equal IR, assembly and object without ensures
+PASS delayed riscv64 O0-O3 equal IR, assembly and object without ensures
+PASS delayed x86_64 O0-O3 equal IR, assembly and object without ensures
+PASS delayed wasm32 O0-O3 equal IR, assembly and object without ensures
+UTC 2026-12-30T11:50:45Z, exit 0

@@ -44,6 +44,7 @@ struct Exit<'s> {
     at: Token<'s>,
     path: State<'s>,
     result: String,
+    literal_status: Option<u64>,
     actions: Vec<(&'s str, &'s str)>,
 }
 
@@ -133,6 +134,9 @@ struct Proof<'a, 's> {
     signed_names: BTreeMap<String, u8>,
     float_names: BTreeMap<String, u8>,
     exits: Vec<Exit<'s>>,
+    // Scoped to the right-hand side of a lazy FP postcondition.
+    status_filters: Vec<(u64, bool)>,
+    quotients: BTreeMap<String, (u8, String, String)>,
     serial: usize,
     reads: Vec<Acquisition<'s>>,
     cursors: BTreeMap<&'s str, Cursor>,
@@ -649,6 +653,9 @@ impl<'a, 's> Proof<'a, 's> {
                 let a = self.program_value(state, *l);
                 let b = self.program_value(state, *r);
                 if self.widths.fp(*l) {
+                    if x.at.text == "/" {
+                        return self.quotient(w, &a, &b);
+                    }
                     float::binary(x.at.text, self.widths[*l], &a, &b)
                 } else if self.widths.signed(*l) {
                     signed_apply(x.at.text, &a, &b)
@@ -880,6 +887,7 @@ impl<'a, 's> Proof<'a, 's> {
                         at: stmt.at,
                         path: state,
                         result,
+                        literal_status: self.literal_status(*id),
                         actions,
                     });
                     return None;
@@ -887,6 +895,72 @@ impl<'a, 's> Proof<'a, 's> {
             }
         }
         Some(state)
+    }
+
+    fn literal_status(&self, id: Id) -> Option<u64> {
+        if !self.proc.fp || floating(self.proc.returns) {
+            return None;
+        }
+        let expr = &self.program.exprs[id];
+        let word = match expr.kind {
+            Expr::Constant(v, _) => v,
+            Expr::Literal(v) if expr.at.text == "-" => v.wrapping_neg(),
+            Expr::Literal(v) => v,
+            _ => return None,
+        };
+        Some(word & mask(self.proc.result))
+    }
+
+    fn return_filter(&self, id: Id, truth: bool) -> Option<(u64, bool)> {
+        if !self.proc.fp || !self.bindings.is_empty() {
+            return None;
+        }
+        let condition = &self.program.exprs[id];
+        let Expr::Binary(x, y) = condition.kind else {
+            return None;
+        };
+        let equals = match condition.at.text {
+            "==" => truth,
+            "!=" => !truth,
+            _ => return None,
+        };
+        for (result, key) in [(x, y), (y, x)] {
+            let expr = &self.program.exprs[result];
+            if matches!(expr.kind, Expr::Name) && expr.at.text == "result" {
+                return Some((self.literal_status(key)?, equals));
+            }
+        }
+        None
+    }
+
+    fn projected_cell(&mut self, name: &'s str, idx: u64, field: Type) -> Option<Symbol> {
+        let mut cases = Vec::new();
+        for i in 0..self.exits.len() {
+            // Keep the full set of inputs for a source-level counterexample.
+            let word = self.exits[i]
+                .path
+                .memory
+                .get(&(name, idx))
+                .cloned()
+                .unwrap_or_else(|| self.cell(name, idx));
+            let status = self.exits[i].literal_status;
+            if status.is_none_or(|code| {
+                self.status_filters
+                    .iter()
+                    .all(|&(key, eq)| (key == code) == eq)
+            }) {
+                cases.push((i, word));
+            }
+        }
+        let first = &cases.first()?.1;
+        if cases.iter().all(|(_, v)| v == first) {
+            return Some(Symbol::new(first.clone(), field));
+        }
+        let mut raw = bv(0, field.width);
+        for (i, v) in cases.into_iter().rev() {
+            raw = format!("(ite {} {v} {raw})", self.exits[i].path.on);
+        }
+        Some(Symbol::new(self.define(field.width, raw), field))
     }
 
     fn outcome(&mut self, op: &str, name: &str) -> String {
@@ -955,6 +1029,11 @@ impl<'a, 's> Proof<'a, 's> {
             return Err(at.error("E21", "missing read effect in postcondition"));
         }
         if ty.writable() && !old {
+            if !self.status_filters.is_empty()
+                && let Some(symbol) = self.projected_cell(name, idx, field)
+            {
+                return Ok(symbol);
+            }
             let mut raw = bv(0, field.width);
             for i in (0..self.exits.len()).rev() {
                 let v = self.exits[i]
@@ -1121,7 +1200,15 @@ impl<'a, 's> Proof<'a, 's> {
         Ok(match &expr.kind {
             Expr::Binary(x, y) if matches!(at.text, "&&" | "||" | "=>") => {
                 let a = self.contract(*x, Some(bool_ty()), next)?;
-                let b = self.contract(*y, Some(bool_ty()), next)?;
+                let filter = self.return_filter(*x, at.text != "||");
+                if let Some(status) = filter {
+                    self.status_filters.push(status);
+                }
+                let rhs = self.contract(*y, Some(bool_ty()), next);
+                if filter.is_some() {
+                    self.status_filters.pop();
+                }
+                let b = rhs?;
                 let (op, when) = match at.text {
                     "&&" => ("and", a.raw.clone()),
                     "||" => ("or", format!("(not {})", a.raw)),
@@ -1177,9 +1264,8 @@ impl<'a, 's> Proof<'a, 's> {
                         return Err(at.error("E71", "not a floating operation"));
                     }
                     let ty = if comparison { bool_ty() } else { a.ty };
-                    let term = float::binary(at.text, a.ty.width, &a.raw, &b.raw);
                     return Ok(Symbol {
-                        raw: self.define(ty.width, term),
+                        raw: self.fp_contract_pair(at.text, &a, &b, ty.width),
                         ty,
                         defined: format!("(and {} {})", a.defined, b.defined),
                     });
@@ -1779,6 +1865,8 @@ impl<'a, 's> Proof<'a, 's> {
             params: BTreeMap::new(),
             input: BTreeMap::new(),
             exits: Vec::new(),
+            status_filters: Vec::new(),
+            quotients: BTreeMap::new(),
             serial: 0,
             reads: Vec::new(),
             cursors: BTreeMap::new(),

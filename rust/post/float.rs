@@ -12,6 +12,47 @@ fn layout(w: u8) -> &'static str {
 fn as_float(word: &str, w: u8) -> String {
     format!("((_ to_fp {}) {word})", layout(w))
 }
+
+impl Proof<'_, '_> {
+    pub(super) fn quotient(&mut self, w: u8, a: &str, b: &str) -> String {
+        let name = self.define(w, binary("/", w, a, b));
+        self.quotients.insert(name.clone(), (w, a.into(), b.into()));
+        name
+    }
+
+    pub(super) fn fp_contract_pair(
+        &mut self,
+        op: &str,
+        a: &Symbol,
+        b: &Symbol,
+        width: u8,
+    ) -> String {
+        if op == "/" {
+            return self.quotient(width, &a.raw, &b.raw);
+        }
+        // The two divisions must have the same operands in the same order.
+        // Source definedness is still checked separately for both operands.
+        if matches!(op, "==" | "!=")
+            && let Some(pair) = self.quotients.get(&a.raw)
+            && self.quotients.get(&b.raw) == Some(pair)
+        {
+            let x = as_float(&pair.1, pair.0);
+            let y = as_float(&pair.2, pair.0);
+            let nan = format!(
+                "(or (fp.isNaN {x}) (fp.isNaN {y}) (and (fp.isInfinite {x}) (fp.isInfinite {y})) (and (fp.isZero {x}) (fp.isZero {y})))"
+            );
+            return self.define(
+                1,
+                if op == "!=" {
+                    nan
+                } else {
+                    format!("(not {nan})")
+                },
+            );
+        }
+        self.define(width, binary(op, a.ty.width, &a.raw, &b.raw))
+    }
+}
 fn as_word(term: String, w: u8) -> String {
     let qnan = bv(
         if w == 32 {
