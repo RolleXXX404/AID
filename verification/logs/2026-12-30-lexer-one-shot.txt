@@ -1,0 +1,188 @@
+UTC 2026-12-30T00:27:37Z
+AID Language 1d0e81871d669ee166539db5dd80e34c9bf9e63d, clean local clone
+$ python3 -B verification/research/protocol_guest.py ../aid-core-current --rust --smp 1 2 4 8 12 --uefi
+aid-core 23f58dc7bab433789ab8364e723eaa1bc5b9d025 (Git archive)
+PASS modular live SQ/CQ: 14 ring and 9 observation postconditions, fixed 64/32-byte records, reviewed AArch64 code and exact CQ distance and acquire count
+post_notify AArch64 O2 ELF SHA-256 420c62b030fd5dea5367a6a7594eda58e4604ee7bb88a70fa922658241538d0b
+accept_cqe AArch64 O2 ELF SHA-256 41d2075c9ad3b4c2405e3a96774a4d18d4e46093786a0fe797ba95add778f3f5
+EL0 probe SHA-256 2af27dca19ca5900eb7b0254c8d0fa7f941b27584985dfa08f1db6cc96ed60ff
+One-shot adapter SHA-256 4f1d51c7a61681068183d438f3fa0bfc8545ca355b6c1ab4bb738976bcae2b25
+$ cargo aidctl build --release --level a0
+PASS ipc_extra: 64 reviewed bytes in ipc.o and packaged init
+PASS live client: 10 functions, 468 bytes match the packaged init
+$ cargo aidctl run --release --cpu cortex-a53 --level a0 --smp 1 --timeout 300
+@aid:user name=init text="AID live SQ/CQ n=1 sq=8 cq=8 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=0 end=8"
+@aid:user name=init text="AID live SQ/CQ n=2 sq=10 cq=10 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=0 end=10"
+@aid:user name=init text="AID live SQ/CQ n=4 sq=14 cq=14 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=0 end=14"
+@aid:user name=init text="AID modular n=8 calls=7 ready=3 exhausted=4"
+@aid:user name=init text="AID fixed n=8 sq_checks=4129 cq_checks=4130"
+@aid:user name=init text="AID live SQ/CQ n=8 sq=4125 cq=4125 cancel=2 retain=5 full=2 wake=1 reverse=2 stream=4096 start=0 end=4125"
+@aid:user name=init text="AID live SQ/CQ n=16 sq=38 cq=38 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=0 end=38"
+@aid:user name=init text="AID live SQ/CQ n=32 sq=70 cq=70 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=0 end=70"
+@aid:user name=init text="AID live SQ/CQ n=64 sq=134 cq=134 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=0 end=134"
+@aid:user name=init text="AID live SQ/CQ n=128 sq=262 cq=262 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=0 end=262"
+@aid:user name=init text="AID live SQ/CQ n=256 sq=518 cq=518 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=0 end=518"
+@aid:objs channels=0 timers=0 rings=0 sleeps=0 polls=0 dma_domains=0 dma_held=0 ports=0 its_held=0
+@aid:pools live=1 root_used=0 objs=0 user_leaked=0 user_frames=112406 kernel_free=15780 kernel_frames=16057
+PASS LIVE direct A0 1 vCPU: sq=5179 cq=5179 wake=1 rings=0 polls=0 user_leaked=0
+@aid:user name=init text="AID P3 slot-tag old=0 next=0 probe=0 third_taken=0 sq=3 cq=3 overflow=0"
+@aid:user name=init text="AID P3 unique-tag old=4294967296 next=8589934592 probe=1 third_taken=0 sq=3 cq=3 overflow=0"
+@aid:user name=init text="AID P3 unsafe-shared old_signal=1 new_signal=0 accepted=1 sq=3 cq=3 overflow=0"
+@aid:user name=init text="AID P3 fresh-notify old_signal=1 pending=0 new_signal=1 accepted=1 sq=3 cq=3 overflow=0"
+@aid:user name=init text="AID P3 drained old_signal=1 drained=1 pending=0 new_signal=1 accepted=1 sq=3 cq=3 overflow=0"
+@aid:user name=init text="AID P3 cancel-all matches=2 repeat=0 cancelled=2 sq=3 cq=3 overflow=0"
+@aid:user name=init text="AID P3 late-before old_signal=1 pending=0 new_signal=1 accepted_new=1 sq=3 cq=3 overflow=0"
+@aid:user name=init text="AID P3 shared-notify old_signal=1 pending=0 new_signal=1 accepted_new=1 sq=3 cq=3 overflow=0"
+@aid:user name=init text="AID P3 burst old_signal=3 pending=0 new_signal=1 accepted_new=1 sq=3 cq=3 overflow=0"
+@aid:user name=init text="AID P3 silent old_signal=0 pending=0 new_signal=1 accepted_new=1 sq=3 cq=3 overflow=0"
+@aid:user name=init text="AID P3 early-cancel early=0 cancel=1 old_signal=1 pending=0 new_signal=1 accepted_new=1 sq=3 cq=3 overflow=0"
+@aid:user name=init text="AID race threads=2 peer_cpu=0 trials=64 controls=2 announced=31 late_pending=0 cancelled=32 mask=6148914691236517206 sq=64 cq=64 overflow=0"
+PASS P3 A0 1 vCPU: 11 isolated schedules and 64 two-thread trials, SQ=97 CQ=97, init SHA-256 902a9e1ce3e07bb1f69b5ef4172fdcb5bccd323001bb9c870bb7cd500b9f25df
+PASS EL0 direct A0 4K 1 vCPU: AID Language IPC OK 262144, init passed=624, exit=0, done=ok
+$ cargo aidctl run --release --cpu cortex-a53 --level a0 --smp 2 --timeout 300
+@aid:user name=init text="AID live SQ/CQ n=1 sq=8 cq=8 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=0 end=8"
+@aid:user name=init text="AID live SQ/CQ n=2 sq=10 cq=10 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=0 end=10"
+@aid:user name=init text="AID live SQ/CQ n=4 sq=14 cq=14 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=0 end=14"
+@aid:user name=init text="AID modular n=8 calls=7 ready=3 exhausted=4"
+@aid:user name=init text="AID fixed n=8 sq_checks=4129 cq_checks=4130"
+@aid:user name=init text="AID live SQ/CQ n=8 sq=4125 cq=4125 cancel=2 retain=5 full=2 wake=1 reverse=2 stream=4096 start=0 end=4125"
+@aid:user name=init text="AID live SQ/CQ n=16 sq=38 cq=38 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=0 end=38"
+@aid:user name=init text="AID live SQ/CQ n=32 sq=70 cq=70 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=0 end=70"
+@aid:user name=init text="AID live SQ/CQ n=64 sq=134 cq=134 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=0 end=134"
+@aid:user name=init text="AID live SQ/CQ n=128 sq=262 cq=262 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=0 end=262"
+@aid:user name=init text="AID live SQ/CQ n=256 sq=518 cq=518 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=0 end=518"
+@aid:objs channels=0 timers=0 rings=0 sleeps=0 polls=0 dma_domains=0 dma_held=0 ports=0 its_held=0
+@aid:pools live=1 root_used=0 objs=0 user_leaked=0 user_frames=112406 kernel_free=15721 kernel_frames=16057
+PASS LIVE direct A0 2 vCPU: sq=5179 cq=5179 wake=1 rings=0 polls=0 user_leaked=0
+@aid:user name=init text="AID P3 slot-tag old=0 next=0 probe=0 third_taken=0 sq=3 cq=3 overflow=0"
+@aid:user name=init text="AID P3 unique-tag old=4294967296 next=8589934592 probe=1 third_taken=0 sq=3 cq=3 overflow=0"
+@aid:user name=init text="AID P3 unsafe-shared old_signal=1 new_signal=0 accepted=1 sq=3 cq=3 overflow=0"
+@aid:user name=init text="AID P3 fresh-notify old_signal=1 pending=0 new_signal=1 accepted=1 sq=3 cq=3 overflow=0"
+@aid:user name=init text="AID P3 drained old_signal=1 drained=1 pending=0 new_signal=1 accepted=1 sq=3 cq=3 overflow=0"
+@aid:user name=init text="AID P3 cancel-all matches=2 repeat=0 cancelled=2 sq=3 cq=3 overflow=0"
+@aid:user name=init text="AID P3 late-before old_signal=1 pending=0 new_signal=1 accepted_new=1 sq=3 cq=3 overflow=0"
+@aid:user name=init text="AID P3 shared-notify old_signal=1 pending=0 new_signal=1 accepted_new=1 sq=3 cq=3 overflow=0"
+@aid:user name=init text="AID P3 burst old_signal=3 pending=0 new_signal=1 accepted_new=1 sq=3 cq=3 overflow=0"
+@aid:user name=init text="AID P3 silent old_signal=0 pending=0 new_signal=1 accepted_new=1 sq=3 cq=3 overflow=0"
+@aid:user name=init text="AID P3 early-cancel early=0 cancel=1 old_signal=1 pending=0 new_signal=1 accepted_new=1 sq=3 cq=3 overflow=0"
+@aid:user name=init text="AID race threads=2 peer_cpu=0 trials=64 controls=2 announced=31 late_pending=0 cancelled=40 mask=15930733249556741982 sq=64 cq=64 overflow=0"
+PASS P3 A0 2 vCPU: 11 isolated schedules and 64 two-thread trials, SQ=97 CQ=97, init SHA-256 902a9e1ce3e07bb1f69b5ef4172fdcb5bccd323001bb9c870bb7cd500b9f25df
+PASS EL0 direct A0 4K 2 vCPU: AID Language IPC OK 262144, init passed=637, exit=0, done=ok
+$ cargo aidctl run --release --cpu cortex-a53 --level a0 --smp 4 --timeout 300
+@aid:user name=init text="AID live SQ/CQ n=1 sq=8 cq=8 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=0 end=8"
+@aid:user name=init text="AID live SQ/CQ n=2 sq=10 cq=10 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=0 end=10"
+@aid:user name=init text="AID live SQ/CQ n=4 sq=14 cq=14 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=0 end=14"
+@aid:user name=init text="AID modular n=8 calls=6 ready=3 exhausted=3"
+@aid:user name=init text="AID fixed n=8 sq_checks=4129 cq_checks=4130"
+@aid:user name=init text="AID live SQ/CQ n=8 sq=4125 cq=4125 cancel=2 retain=5 full=2 wake=39 reverse=2 stream=4096 start=0 end=4125"
+@aid:user name=init text="AID live SQ/CQ n=16 sq=38 cq=38 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=0 end=38"
+@aid:user name=init text="AID live SQ/CQ n=32 sq=70 cq=70 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=0 end=70"
+@aid:user name=init text="AID live SQ/CQ n=64 sq=134 cq=134 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=0 end=134"
+@aid:user name=init text="AID live SQ/CQ n=128 sq=262 cq=262 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=0 end=262"
+@aid:user name=init text="AID live SQ/CQ n=256 sq=518 cq=518 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=0 end=518"
+@aid:objs channels=0 timers=0 rings=0 sleeps=0 polls=0 dma_domains=0 dma_held=0 ports=0 its_held=0
+@aid:pools live=1 root_used=0 objs=0 user_leaked=0 user_frames=112406 kernel_free=15609 kernel_frames=16057
+PASS LIVE direct A0 4 vCPU: sq=5179 cq=5179 wake=39 rings=0 polls=0 user_leaked=0
+@aid:user name=init text="AID P3 slot-tag old=0 next=0 probe=0 third_taken=0 sq=3 cq=3 overflow=0"
+@aid:user name=init text="AID P3 unique-tag old=4294967296 next=8589934592 probe=1 third_taken=0 sq=3 cq=3 overflow=0"
+@aid:user name=init text="AID P3 unsafe-shared old_signal=1 new_signal=0 accepted=1 sq=3 cq=3 overflow=0"
+@aid:user name=init text="AID P3 fresh-notify old_signal=1 pending=0 new_signal=1 accepted=1 sq=3 cq=3 overflow=0"
+@aid:user name=init text="AID P3 drained old_signal=1 drained=1 pending=0 new_signal=1 accepted=1 sq=3 cq=3 overflow=0"
+@aid:user name=init text="AID P3 cancel-all matches=2 repeat=0 cancelled=2 sq=3 cq=3 overflow=0"
+@aid:user name=init text="AID P3 late-before old_signal=1 pending=0 new_signal=1 accepted_new=1 sq=3 cq=3 overflow=0"
+@aid:user name=init text="AID P3 shared-notify old_signal=1 pending=0 new_signal=1 accepted_new=1 sq=3 cq=3 overflow=0"
+@aid:user name=init text="AID P3 burst old_signal=3 pending=0 new_signal=1 accepted_new=1 sq=3 cq=3 overflow=0"
+@aid:user name=init text="AID P3 silent old_signal=0 pending=0 new_signal=1 accepted_new=1 sq=3 cq=3 overflow=0"
+@aid:user name=init text="AID P3 early-cancel early=0 cancel=1 old_signal=1 pending=0 new_signal=1 accepted_new=1 sq=3 cq=3 overflow=0"
+@aid:user name=init text="AID race threads=2 peer_cpu=2 trials=64 controls=2 announced=31 late_pending=0 cancelled=52 mask=9220512610837823350 sq=64 cq=64 overflow=0"
+PASS P3 A0 4 vCPU: 11 isolated schedules and 64 two-thread trials, SQ=97 CQ=97, init SHA-256 902a9e1ce3e07bb1f69b5ef4172fdcb5bccd323001bb9c870bb7cd500b9f25df
+PASS EL0 direct A0 4K 4 vCPU: AID Language IPC OK 262144, init passed=642, exit=0, done=ok
+$ cargo aidctl run --release --cpu cortex-a53 --level a0 --smp 8 --timeout 300
+@aid:user name=init text="AID live SQ/CQ n=1 sq=8 cq=8 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=0 end=8"
+@aid:user name=init text="AID live SQ/CQ n=2 sq=10 cq=10 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=0 end=10"
+@aid:user name=init text="AID live SQ/CQ n=4 sq=14 cq=14 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=0 end=14"
+@aid:user name=init text="AID modular n=8 calls=6 ready=3 exhausted=3"
+@aid:user name=init text="AID fixed n=8 sq_checks=4129 cq_checks=4130"
+@aid:user name=init text="AID live SQ/CQ n=8 sq=4125 cq=4125 cancel=2 retain=5 full=2 wake=34 reverse=2 stream=4096 start=0 end=4125"
+@aid:user name=init text="AID live SQ/CQ n=16 sq=38 cq=38 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=0 end=38"
+@aid:user name=init text="AID live SQ/CQ n=32 sq=70 cq=70 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=0 end=70"
+@aid:user name=init text="AID live SQ/CQ n=64 sq=134 cq=134 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=0 end=134"
+@aid:user name=init text="AID live SQ/CQ n=128 sq=262 cq=262 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=0 end=262"
+@aid:user name=init text="AID live SQ/CQ n=256 sq=518 cq=518 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=0 end=518"
+@aid:objs channels=0 timers=0 rings=0 sleeps=0 polls=0 dma_domains=0 dma_held=0 ports=0 its_held=0
+@aid:pools live=1 root_used=0 objs=0 user_leaked=0 user_frames=112406 kernel_free=15385 kernel_frames=16057
+PASS LIVE direct A0 8 vCPU: sq=5179 cq=5179 wake=34 rings=0 polls=0 user_leaked=0
+@aid:user name=init text="AID P3 slot-tag old=0 next=0 probe=0 third_taken=0 sq=3 cq=3 overflow=0"
+@aid:user name=init text="AID P3 unique-tag old=4294967296 next=8589934592 probe=1 third_taken=0 sq=3 cq=3 overflow=0"
+@aid:user name=init text="AID P3 unsafe-shared old_signal=1 new_signal=0 accepted=1 sq=3 cq=3 overflow=0"
+@aid:user name=init text="AID P3 fresh-notify old_signal=1 pending=0 new_signal=1 accepted=1 sq=3 cq=3 overflow=0"
+@aid:user name=init text="AID P3 drained old_signal=1 drained=1 pending=0 new_signal=1 accepted=1 sq=3 cq=3 overflow=0"
+@aid:user name=init text="AID P3 cancel-all matches=2 repeat=0 cancelled=2 sq=3 cq=3 overflow=0"
+@aid:user name=init text="AID P3 late-before old_signal=1 pending=0 new_signal=1 accepted_new=1 sq=3 cq=3 overflow=0"
+@aid:user name=init text="AID P3 shared-notify old_signal=1 pending=0 new_signal=1 accepted_new=1 sq=3 cq=3 overflow=0"
+@aid:user name=init text="AID P3 burst old_signal=3 pending=0 new_signal=1 accepted_new=1 sq=3 cq=3 overflow=0"
+@aid:user name=init text="AID P3 silent old_signal=0 pending=0 new_signal=1 accepted_new=1 sq=3 cq=3 overflow=0"
+@aid:user name=init text="AID P3 early-cancel early=0 cancel=1 old_signal=1 pending=0 new_signal=1 accepted_new=1 sq=3 cq=3 overflow=0"
+@aid:user name=init text="AID race threads=2 peer_cpu=2 trials=64 controls=2 announced=31 late_pending=0 cancelled=49 mask=15554717871897565174 sq=64 cq=64 overflow=0"
+PASS P3 A0 8 vCPU: 11 isolated schedules and 64 two-thread trials, SQ=97 CQ=97, init SHA-256 902a9e1ce3e07bb1f69b5ef4172fdcb5bccd323001bb9c870bb7cd500b9f25df
+PASS EL0 direct A0 4K 8 vCPU: AID Language IPC OK 262144, init passed=642, exit=0, done=ok
+$ cargo aidctl run --release --cpu cortex-a53 --level a0 --smp 12 --timeout 300
+@aid:user name=init text="AID live SQ/CQ n=1 sq=8 cq=8 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=0 end=8"
+@aid:user name=init text="AID live SQ/CQ n=2 sq=10 cq=10 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=0 end=10"
+@aid:user name=init text="AID live SQ/CQ n=4 sq=14 cq=14 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=0 end=14"
+@aid:user name=init text="AID modular n=8 calls=7 ready=3 exhausted=4"
+@aid:user name=init text="AID fixed n=8 sq_checks=4129 cq_checks=4130"
+@aid:user name=init text="AID live SQ/CQ n=8 sq=4125 cq=4125 cancel=2 retain=5 full=2 wake=52 reverse=2 stream=4096 start=0 end=4125"
+@aid:user name=init text="AID live SQ/CQ n=16 sq=38 cq=38 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=0 end=38"
+@aid:user name=init text="AID live SQ/CQ n=32 sq=70 cq=70 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=0 end=70"
+@aid:user name=init text="AID live SQ/CQ n=64 sq=134 cq=134 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=0 end=134"
+@aid:user name=init text="AID live SQ/CQ n=128 sq=262 cq=262 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=0 end=262"
+@aid:user name=init text="AID live SQ/CQ n=256 sq=518 cq=518 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=0 end=518"
+@aid:objs channels=0 timers=0 rings=0 sleeps=0 polls=0 dma_domains=0 dma_held=0 ports=0 its_held=0
+@aid:pools live=1 root_used=0 objs=0 user_leaked=0 user_frames=112406 kernel_free=15160 kernel_frames=16057
+PASS LIVE direct A0 12 vCPU: sq=5179 cq=5179 wake=52 rings=0 polls=0 user_leaked=0
+@aid:user name=init text="AID P3 slot-tag old=0 next=0 probe=0 third_taken=0 sq=3 cq=3 overflow=0"
+@aid:user name=init text="AID P3 unique-tag old=4294967296 next=8589934592 probe=1 third_taken=0 sq=3 cq=3 overflow=0"
+@aid:user name=init text="AID P3 unsafe-shared old_signal=1 new_signal=0 accepted=1 sq=3 cq=3 overflow=0"
+@aid:user name=init text="AID P3 fresh-notify old_signal=1 pending=0 new_signal=1 accepted=1 sq=3 cq=3 overflow=0"
+@aid:user name=init text="AID P3 drained old_signal=1 drained=1 pending=0 new_signal=1 accepted=1 sq=3 cq=3 overflow=0"
+@aid:user name=init text="AID P3 cancel-all matches=2 repeat=0 cancelled=2 sq=3 cq=3 overflow=0"
+@aid:user name=init text="AID P3 late-before old_signal=1 pending=0 new_signal=1 accepted_new=1 sq=3 cq=3 overflow=0"
+@aid:user name=init text="AID P3 shared-notify old_signal=1 pending=0 new_signal=1 accepted_new=1 sq=3 cq=3 overflow=0"
+@aid:user name=init text="AID P3 burst old_signal=3 pending=0 new_signal=1 accepted_new=1 sq=3 cq=3 overflow=0"
+@aid:user name=init text="AID P3 silent old_signal=0 pending=0 new_signal=1 accepted_new=1 sq=3 cq=3 overflow=0"
+@aid:user name=init text="AID P3 early-cancel early=0 cancel=1 old_signal=1 pending=0 new_signal=1 accepted_new=1 sq=3 cq=3 overflow=0"
+@aid:user name=init text="AID race threads=2 peer_cpu=2 trials=64 controls=2 announced=31 late_pending=0 cancelled=52 mask=15555433076427841366 sq=64 cq=64 overflow=0"
+PASS P3 A0 12 vCPU: 11 isolated schedules and 64 two-thread trials, SQ=97 CQ=97, init SHA-256 902a9e1ce3e07bb1f69b5ef4172fdcb5bccd323001bb9c870bb7cd500b9f25df
+PASS EL0 direct A0 4K 12 vCPU: AID Language IPC OK 262144, init passed=642, exit=0, done=ok
+$ cargo aidctl run --release --cpu neoverse-n2 --level a2 --smp 12 --timeout 420 --acpi --append aid.granule=16k
+@aid:user name=init text="AID live SQ/CQ n=1 sq=8 cq=8 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=0 end=8"
+@aid:user name=init text="AID live SQ/CQ n=2 sq=10 cq=10 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=0 end=10"
+@aid:user name=init text="AID live SQ/CQ n=4 sq=14 cq=14 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=0 end=14"
+@aid:user name=init text="AID modular n=8 calls=7 ready=3 exhausted=4"
+@aid:user name=init text="AID fixed n=8 sq_checks=4129 cq_checks=4130"
+@aid:user name=init text="AID live SQ/CQ n=8 sq=4125 cq=4125 cancel=2 retain=5 full=2 wake=24 reverse=2 stream=4096 start=0 end=4125"
+@aid:user name=init text="AID live SQ/CQ n=16 sq=38 cq=38 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=0 end=38"
+@aid:user name=init text="AID live SQ/CQ n=32 sq=70 cq=70 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=0 end=70"
+@aid:user name=init text="AID live SQ/CQ n=64 sq=134 cq=134 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=0 end=134"
+@aid:user name=init text="AID live SQ/CQ n=128 sq=262 cq=262 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=0 end=262"
+@aid:user name=init text="AID live SQ/CQ n=256 sq=518 cq=518 cancel=2 retain=4 full=2 wake=0 reverse=0 stream=0 start=0 end=518"
+@aid:objs channels=0 timers=0 rings=0 sleeps=0 polls=0 dma_domains=0 dma_held=0 ports=0 its_held=0
+@aid:pools live=1 root_used=0 objs=0 user_leaked=0 user_frames=27755 kernel_free=3729 kernel_frames=3964
+PASS LIVE UEFI/ACPI A2 12 vCPU: sq=5179 cq=5179 wake=24 rings=0 polls=0 user_leaked=0
+@aid:user name=init text="AID P3 slot-tag old=0 next=0 probe=0 third_taken=0 sq=3 cq=3 overflow=0"
+@aid:user name=init text="AID P3 unique-tag old=4294967296 next=8589934592 probe=1 third_taken=0 sq=3 cq=3 overflow=0"
+@aid:user name=init text="AID P3 unsafe-shared old_signal=1 new_signal=0 accepted=1 sq=3 cq=3 overflow=0"
+@aid:user name=init text="AID P3 fresh-notify old_signal=1 pending=0 new_signal=1 accepted=1 sq=3 cq=3 overflow=0"
+@aid:user name=init text="AID P3 drained old_signal=1 drained=1 pending=0 new_signal=1 accepted=1 sq=3 cq=3 overflow=0"
+@aid:user name=init text="AID P3 cancel-all matches=2 repeat=0 cancelled=2 sq=3 cq=3 overflow=0"
+@aid:user name=init text="AID P3 late-before old_signal=1 pending=0 new_signal=1 accepted_new=1 sq=3 cq=3 overflow=0"
+@aid:user name=init text="AID P3 shared-notify old_signal=1 pending=0 new_signal=1 accepted_new=1 sq=3 cq=3 overflow=0"
+@aid:user name=init text="AID P3 burst old_signal=3 pending=0 new_signal=1 accepted_new=1 sq=3 cq=3 overflow=0"
+@aid:user name=init text="AID P3 silent old_signal=0 pending=0 new_signal=1 accepted_new=1 sq=3 cq=3 overflow=0"
+@aid:user name=init text="AID P3 early-cancel early=0 cancel=1 old_signal=1 pending=0 new_signal=1 accepted_new=1 sq=3 cq=3 overflow=0"
+@aid:user name=init text="AID race threads=2 peer_cpu=2 trials=64 controls=2 announced=31 late_pending=0 cancelled=53 mask=18264206863578947550 sq=64 cq=64 overflow=0"
+PASS P3 A2 12 vCPU: 11 isolated schedules and 64 two-thread trials, SQ=97 CQ=97, init SHA-256 902a9e1ce3e07bb1f69b5ef4172fdcb5bccd323001bb9c870bb7cd500b9f25df
+PASS EL0 UEFI/ACPI A2 16K 12 vCPU: AID Language IPC OK 262144, init passed=615, exit=0, done=ok
+PASS unchanged abi, boot, kernel, tools/aidctl and user/sys: de20cee4f379c35ffa2963a22aa9ae58bc5b94ab01545874a3288cbf2335218c
+UTC 2026-12-30T00:37:11Z, exit 0
