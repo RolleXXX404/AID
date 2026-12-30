@@ -1452,17 +1452,25 @@ class Checker:
             elif op == 'fit':
                 self.fit(env, st)
             elif op=='store':
-                name,i,rhs=args
+                name,i,rhs=args[:3]
                 root=env.rights.check(self.p,name,name.s,'write')
                 ty=self.resources.get(root)
                 if not ty or not ty.writable or ('write',root) not in self.effects:
                     name.fail('E98','store needs own or edit memory and write permission')
+                row = None
+                if len(args) == 4:
+                    offset = self.value(env,args[3])
+                    if offset.ref.domain:
+                        name.fail('E55', 'buffer store needs an unsigned index')
+                    if not ty.buffer or offset.w == 1 or offset.hi >= ty.size:
+                        env.fail(name,'E24',f'store index not proven within 0..{ty.size-1}',offset)
+                    row = offset.ref
                 if i>=ty.cells:
                     st.t.fail('E24','store outside object')
                 field=ty.element(i)
                 val=self.value(env,rhs,field.domain or field.width)
                 env.invalidate(self.p, root)
-                self.instructions.append(Store(st.t,root,i,val.ref,name.s))
+                self.instructions.append(Store(st.t,root,i,val.ref,name.s,row))
                 if self.trace is not None and st.loop is not None:
                     self.trace.store(st, self.instructions[-1])
             elif op == 'stage':

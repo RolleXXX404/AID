@@ -44,6 +44,7 @@ from test_slices import cases as slice_cases
 from test_buffers import cases as buffer_cases
 from test_fp_preprocess import cases as fp_cast_cases
 from test_chunks import cases as chunk_cases
+from test_indexed_write import cases as indexed_write_cases
 
 EXAMPLES = ROOT / 'examples/systems'
 
@@ -120,6 +121,7 @@ def cases():
     yield from buffer_cases()
     yield from fp_cast_cases()
     yield from chunk_cases()
+    yield from indexed_write_cases()
     for path in sorted(EXAMPLES.glob('*.aid')):
         yield path.read_text(encoding='ascii'), 'OK'
     address = (EXAMPLES / 'address.aid').read_text(encoding='ascii')

@@ -245,9 +245,16 @@ impl<'s> Proof<'_, 's> {
         self.at_version(root, &addr, field, self.buffers.version(root))
     }
 
-    pub(super) fn buffer_store(&mut self, name: &'s str, index: u64, value: String, guard: String) {
+    pub(super) fn buffer_store(
+        &mut self,
+        name: &'s str,
+        index: u64,
+        value: String,
+        guard: String,
+        dynamic: Option<(String, u8)>,
+    ) {
         let root = self.backing(name);
-        let (address, field) = self.address(name, index, None);
+        let (address, field) = self.address(name, index, dynamic.map(|(x, w)| widen(x, w)));
         if self.buffers.charge(1) {
             self.buffers
                 .changes

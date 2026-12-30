@@ -57,6 +57,8 @@ class Store:
     index:int
     value:Ref
     via:str
+    # For a computed buffer row the static index selects a column only.
+    row: Ref | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -205,6 +207,10 @@ def render(proc, graph: Graph) -> str:
             dest=f' as {inst.name}' if inst.name else ''
             return f'{inst.op} {inst.source}{dest} (root {inst.resource})'
         if isinstance(inst,Store):
+            if inst.row is not None:
+                ty = resources[inst.resource]
+                member = '.' + ty.field(inst.index) if ty.block else ''
+                return f'store {inst.resource}[{value(inst.row)}]{member} = {value(inst.value)}'
             return f'store {field(inst.resource,inst.index)} = {value(inst.value)}'
         if isinstance(inst,ScalarPhi):
             inputs=', '.join(f'{label}: {value(v)}' for label,v in inst.incoming)

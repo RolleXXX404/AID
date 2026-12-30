@@ -1,0 +1,281 @@
+UTC 2026-12-30T16:55:07Z, changes to 3e254e8072b968da601029531f85369d530c3950, local Linux AArch64
+$ cargo build --locked --offline --bin aidc-rs --example check_corpus
+   Compiling aidc v0.1.0 (<checkout>)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 10.06s
+$ cargo build --locked --offline --release --bin aidc-rs --example check_corpus
+   Compiling aidc v0.1.0 (<checkout>)
+    Finished `release` profile [optimized] target(s) in 30.88s
+$ cargo clippy --offline --locked --all-targets --all-features -- -D warnings
+    Checking aidc v0.1.0 (<checkout>)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 4.45s
+$ cargo test --offline --locked --all-features
+   Compiling aidc v0.1.0 (<checkout>)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 26.85s
+     Running unittests rust/lib.rs (target/debug/build/aidc/1baa4b769d296b1e/out/aidc-1baa4b769d296b1e)
+
+running 23 tests
+test check::shift_ranges::fixed_bits_move_with_the_value ... ok
+test matrix_experiment::tests::bounded_dot_and_nominal_axes ... ok
+test matrix_experiment::comparison::tests::nominal_axes_and_status_are_not_erasable ... ok
+test matrix_experiment::comparison::tests::one_closed_query_covers_all_outputs_and_guard_order ... ok
+test matrix_experiment::tests::rectangular_transpose_and_multiple_results ... ok
+test matrix_experiment::tests::no_partial_results_or_implicit_widening ... ok
+test post::tests::chronological_sites_keep_global_positions_and_stop_at_siblings ... ok
+test post::tests::constant_reads_observe_the_latest_store_through_aliases ... ok
+test solver::tests::adapter_keeps_the_unknown_claim_and_rejects_an_unrelated_index ... ok
+test post::tests::dynamic_index_keeps_every_choice_and_one_observation ... ok
+test solver::tests::dense_order_bounds_preprocessing_only ... ok
+test solver::tests::contextual_cost_counts_repeated_references_without_expanding_the_term ... ok
+test solver::tests::dependency_depth_does_not_count_parallel_products_or_repeated_operands ... ok
+test solver::tests::contextual_cost_counts_or_without_requiring_any_nested_ite ... ok
+test solver::tests::embedded_adapter_cannot_relabel_or_truncate_a_failure ... ok
+test check::shift_ranges::exact_intervals_including_wraps ... ok
+test solver::tests::indexed_history_uses_the_bitvector_tactic_without_overriding_products ... ok
+test solver::tests::native_model_has_exact_word_sizes_and_structure ... ok
+test solver::tests::product_strategy_follows_only_exact_aliases ... ok
+test solver::tests::select_product_strategy_before_solving_and_keep_join_priority ... ok
+test solver::tests::product_predicates_with_shared_or_independent_joins ... ok
+test solver::tests::groups_cover_the_exact_sequence_once_and_preserve_calls ... ok
+test post::tests::known_indices_name_exactly_the_selected_word ... ok
+
+test result: ok. 23 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.92s
+
+     Running unittests rust/main.rs (target/debug/build/aidc/68604a76d57e3fdf/out/aidc_rs-68604a76d57e3fdf)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/frontend.rs (target/debug/build/aidc/dbbb5f4720be0a74/out/frontend-dbbb5f4720be0a74)
+
+running 64 tests
+test bounded_range_and_mutable_joins ... ok
+test all_64_fields_are_required ... ok
+test compiler_constants_and_staged_fields_keep_their_own_copies ... ok
+test call_limits_precede_proofs_and_survive_discarded_scopes ... ok
+test constants_are_checked_and_enums_remain_nominal ... ok
+test contracts_reject_invalid_types_before_solving ... ok
+test decimal_choices_get_an_actionable_type_hint ... ok
+test diagnostic_span_notes_and_spelling_are_public ... ok
+test deeply_nested_contracts_and_constants_are_diagnostics ... ok
+test distinct_module_names_and_private_implementation ... ok
+test dynamic_groups_capture_once_and_retry_each_observation ... ok
+test cli_preserves_existing_files_on_failure ... ok
+test evaluation_order_survives_wire_packing ... ok
+test every_limit_in_both_word_sizes ... ok
+test a_drop_before_an_out_of_band_store_widens_the_frame ... ok
+test exhaustive_and_lazy_when ... ok
+test explicit_offsets_and_address_domains ... ok
+test buffer_coordinates_are_global_and_counterexamples_are_sparse ... ok
+test floating_profile_and_deep_arithmetic ... ok
+test fuse_only_three_matching_guards ... ok
+test history_operators_require_a_postcondition_and_a_signal ... ok
+test ipc_and_wire_use_the_frozen_decoder ... ok
+test join_intersects_read_sets_and_excludes_retained_arm ... ok
+test joins_keep_only_dominating_names_and_live_ranges ... ok
+test joins_merge_values_without_merging_slot_identity ... ok
+test keep_going_collects_independent_errors_only ... ok
+test lexical_positions_and_literal_limits ... ok
+test library_line_endings_match_the_cli_for_comments_and_diagnostics ... ok
+test loan_names_are_not_scalar_requirements ... ok
+test exclusive_call_requires_disjoint_operands_and_preserves_no_stores ... ok
+test local_loop_selection_and_retry_labels ... ok
+test logical_connectives_in_executable_tests_have_a_specific_hint ... ok
+test move_and_borrows_preserve_identity ... ok
+test nested_and_checked_joins_have_real_predecessors ... ok
+test nested_block_and_expression_budgets_are_independent ... ok
+test nested_input_limits_are_diagnostics ... ok
+test nested_signed_blocks_and_arithmetic_keep_both_depth_budgets ... ok
+test buffer_size_does_not_unroll_the_solver_model ... ok
+test nested_traversals_share_both_depth_budgets_with_slice_failures ... ok
+test nested_slice_failures_and_expressions_keep_both_depth_budgets ... ok
+test no_write_before_cancel_and_release_last ... ok
+test ordinary_bounds_handle_min_and_max ... ok
+test only_fully_observed_receipts_can_be_consumed ... ok
+test private_functions_and_non_recursive_calls ... ok
+test retry_edges_are_original_predicates ... ok
+test retry_requires_a_limit_and_an_explicit_failure_path ... ok
+test rv64_uses_signed_extension_for_calls_only ... ok
+test effectful_calls_prove_memory_versions_before_llvm ... ok
+test slots_and_signals_are_not_wasm_values ... ok
+test compact_loops_keep_every_proof_and_peel_the_exact_tail ... ok
+test terminal_when_fallback_uses_the_same_ir_as_a_guard ... ok
+test conjugation_requires_every_row_and_column ... ok
+test two_independent_field_masks_and_phis ... ok
+test typed_record_dispatch_and_release_order ... ok
+test value_class_evidence_is_path_local ... ok
+test wire_rejects_bad_layout_and_truncation ... ok
+test wrong_resource_paths ... ok
+test named_store_offsets_do_not_truncate_or_repeat_observations ... ok
+test simd_raw_profiles_match_the_target ... ok
+test traversal_keeps_the_latch_and_checks_nonfinal_calls ... ok
+test edit_block_tracks_each_field_and_previous_version ... ok
+test subranges_are_bounded_on_success_and_cannot_escape ... ok
+test simd_aliases_and_protected_protocol_calls_are_opt_in ... ok
+test float_cast_preprocessing_keeps_theory_obligations_and_models ... ok
+
+test result: ok. 64 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 10.28s
+
+     Running tests/one_shot.rs (target/debug/build/aidc/8a342ab2c7bb1c30/out/one_shot-8a342ab2c7bb1c30)
+
+running 7 tests
+test burst_of_old_signals_stays_on_retired_objects ... ok
+test delivery_wins_or_cancel_is_too_early ... ok
+test expired_senders_cannot_be_rebound_as_waiters ... ok
+test foreign_ring_and_corrupt_cancelled_cqe_cannot_retire_the_wait ... ok
+test matching_two_requests_requires_teardown ... ok
+test quota_dup_and_full_queue_fail_before_publication ... ok
+test same_row_and_mask_out_of_order_late_reply ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+   Doc-tests aidc
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+UTC 2026-12-30T16:56:34Z, exit 0
+
+UTC 2026-12-30T16:55:40Z, local changes to 3e254e8072b968da601029531f85369d530c3950, Linux AArch64
+$ PYTHONPATH=tests python3 -B -m unittest -v test_indexed_write test_chunks test_buffers test_slices test_internal_procs test_flow test_edit_blocks test_loop_ir
+test_no_forged_row_column_or_extent (test_indexed_write.IndexedWriteTests.test_no_forged_row_column_or_extent) ... ok
+test_only_the_dominating_address_is_shared (test_indexed_write.IndexedWriteTests.test_only_the_dominating_address_is_shared) ... ok
+test_ownership_and_evaluation_order (test_indexed_write.IndexedWriteTests.test_ownership_and_evaluation_order) ... ok
+test_programs (test_indexed_write.IndexedWriteTests.test_programs) ... ok
+test_wide_record_address_and_traces (test_indexed_write.IndexedWriteTests.test_wide_record_address_and_traces) ... ok
+test_failure_after_prefix_and_wrapping_accumulator (test_chunks.ChunkTests.test_failure_after_prefix_and_wrapping_accumulator) ... ok
+test_independent_latch_checks (test_chunks.ChunkTests.test_independent_latch_checks) ... ok
+test_intermediate_call_is_not_masked_by_the_last_step (test_chunks.ChunkTests.test_intermediate_call_is_not_masked_by_the_last_step) ... ok
+test_nested_counters_and_partial_unroll (test_chunks.ChunkTests.test_nested_counters_and_partial_unroll) ... ok
+test_one_representative_and_one_backedge (test_chunks.ChunkTests.test_one_representative_and_one_backedge) ... ok
+test_programs (test_chunks.ChunkTests.test_programs) ... ok
+test_buffer_abi_and_physical_extent (test_buffers.BufferTests.test_buffer_abi_and_physical_extent) ... ok
+test_decisions (test_buffers.BufferTests.test_decisions) ... ok
+test_definitions_and_missing_guarantees (test_buffers.BufferTests.test_definitions_and_missing_guarantees) ... ok
+test_no_dense_fallback_in_independent_mode (test_buffers.BufferTests.test_no_dense_fallback_in_independent_mode) ... ok
+test_no_dense_memory_or_quantifiers (test_buffers.BufferTests.test_no_dense_memory_or_quantifiers) ... ok
+test_probe_aliases_written_index (test_buffers.BufferTests.test_probe_aliases_written_index) ... ok
+test_replay_wrong_page_in_both_precisions (test_buffers.BufferTests.test_replay_wrong_page_in_both_precisions) ... ok
+test_structural_budget_never_accepts_an_incomplete_formula (test_buffers.BufferTests.test_structural_budget_never_accepts_an_incomplete_formula) ... ok
+test_summary_without_contents_forgets_only_its_destination (test_buffers.BufferTests.test_summary_without_contents_forgets_only_its_destination) ... ok
+test_boundaries_and_new_state (test_slices.SliceTests.test_boundaries_and_new_state) ... ok
+test_decisions (test_slices.SliceTests.test_decisions) ... ok
+test_observer_uses_the_absolute_address (test_slices.SliceTests.test_observer_uses_the_absolute_address) ... ok
+test_record_slices_and_lexical_lifetime (test_slices.SliceTests.test_record_slices_and_lexical_lifetime) ... ok
+test_slice_guards_require_actual_dominating_bound (test_slices.SliceTests.test_slice_guards_require_actual_dominating_bound) ... ok
+test_snapshot_is_a_position_not_a_recomputed_expression (test_slices.SliceTests.test_snapshot_is_a_position_not_a_recomputed_expression) ... ok
+test_wrong_requirement_reports_the_selected_row (test_slices.SliceTests.test_wrong_requirement_reports_the_selected_row) ... ok
+test_cfg_verifies_exclusivity_and_effects_independently (test_internal_procs.InternalTests.test_cfg_verifies_exclusivity_and_effects_independently) ... ok
+test_conditional_effect_and_writeback (test_internal_procs.InternalTests.test_conditional_effect_and_writeback) ... ok
+test_exact_arguments_and_read_order (test_internal_procs.InternalTests.test_exact_arguments_and_read_order) ... ok
+test_examples_and_failures (test_internal_procs.InternalTests.test_examples_and_failures) ... ok
+test_loop_and_precision (test_internal_procs.InternalTests.test_loop_and_precision) ... ok
+test_nested_state_and_old (test_internal_procs.InternalTests.test_nested_state_and_old) ... ok
+test_no_hidden_implementation_facts_or_synthetic_input (test_internal_procs.InternalTests.test_no_hidden_implementation_facts_or_synthetic_input) ... ok
+test_scoped_borrows_inside_helpers_preserve_the_external_trace (test_internal_procs.InternalTests.test_scoped_borrows_inside_helpers_preserve_the_external_trace) ... ok
+test_second_requirement_sees_the_first_write (test_internal_procs.InternalTests.test_second_requirement_sees_the_first_write) ... ok
+test_verified_callee_and_memory_summary (test_internal_procs.InternalTests.test_verified_callee_and_memory_summary) ... ok
+test_cancel_code (test_flow.FlowTests.test_cancel_code) ... ok
+test_check_does_not_render_ir (test_flow.FlowTests.test_check_does_not_render_ir) ... ok
+test_checked_value_not_on_failure_edge (test_flow.FlowTests.test_checked_value_not_on_failure_edge) ... ok
+test_cycle_or_join (test_flow.FlowTests.test_cycle_or_join) ... ok
+test_domain_validation_is_local_and_preserves_full_reference_identity (test_flow.FlowTests.test_domain_validation_is_local_and_preserves_full_reference_identity) ... ok
+test_index_guard_recomputed (test_flow.FlowTests.test_index_guard_recomputed) ... ok
+test_invalid_graph_structure_fails_with_a_verifier_error (test_flow.FlowTests.test_invalid_graph_structure_fails_with_a_verifier_error) ... ok
+test_invalid_layout_cannot_reach_the_emitter (test_flow.FlowTests.test_invalid_layout_cannot_reach_the_emitter) ... ok
+test_live_slot_return (test_flow.FlowTests.test_live_slot_return) ... ok
+test_lost_field (test_flow.FlowTests.test_lost_field) ... ok
+test_missing_effect_and_wasm (test_flow.FlowTests.test_missing_effect_and_wasm) ... ok
+test_no_definition_twice (test_flow.FlowTests.test_no_definition_twice) ... ok
+test_numeric_equality_cannot_forge_a_typed_identity (test_flow.FlowTests.test_numeric_equality_cannot_forge_a_typed_identity) ... ok
+test_orphan_or_duplicate_block (test_flow.FlowTests.test_orphan_or_duplicate_block) ... ok
+test_pack_width_and_overlap (test_flow.FlowTests.test_pack_width_and_overlap) ... ok
+test_publish_code (test_flow.FlowTests.test_publish_code) ... ok
+test_repeated_field (test_flow.FlowTests.test_repeated_field) ... ok
+test_reverify_before_lowering (test_flow.FlowTests.test_reverify_before_lowering) ... ok
+test_shift_range_recomputed (test_flow.FlowTests.test_shift_range_recomputed) ... ok
+test_unproven_arithmetic_after_swapped_edges (test_flow.FlowTests.test_unproven_arithmetic_after_swapped_edges) ... ok
+test_valid_refs_do_not_format_diagnostics_on_the_fast_path (test_flow.FlowTests.test_valid_refs_do_not_format_diagnostics_on_the_fast_path) ... ok
+test_whole_module_checked_before_first_emission (test_flow.FlowTests.test_whole_module_checked_before_first_emission) ... ok
+test_decisions (test_edit_blocks.EditBlocks.test_decisions) ... ok
+test_dynamic_prefix_and_unchanged_input (test_edit_blocks.EditBlocks.test_dynamic_prefix_and_unchanged_input) ... ok
+test_independent_graph_rejects_bad_offsets_and_types (test_edit_blocks.EditBlocks.test_independent_graph_rejects_bad_offsets_and_types) ... ok
+test_observer_preserves_field_even_when_values_are_local (test_edit_blocks.EditBlocks.test_observer_preserves_field_even_when_values_are_local) ... ok
+test_offsets_alignment_and_abi (test_edit_blocks.EditBlocks.test_offsets_alignment_and_abi) ... ok
+test_row_aliases_and_negation (test_edit_blocks.EditBlocks.test_row_aliases_and_negation) ... ok
+test_wrong_word_detected_in_the_last_row (test_edit_blocks.EditBlocks.test_wrong_word_detected_in_the_last_row) ... ok
+test_auto_budgets_body_copies_and_never_uses_an_extra_iteration (test_loop_ir.LoopLowering.test_auto_budgets_body_copies_and_never_uses_an_extra_iteration) ... ok
+test_auto_leaves_room_for_wide_vectorizers_and_checks_actual_edges (test_loop_ir.LoopLowering.test_auto_leaves_room_for_wide_vectorizers_and_checks_actual_edges) ... ok
+test_cache_and_batch_recheck_each_program (test_loop_ir.LoopLowering.test_cache_and_batch_recheck_each_program) ... ok
+test_cli_profiles_and_overrides (test_loop_ir.LoopLowering.test_cli_profiles_and_overrides) ... ok
+test_decisions_per_keyword_and_selector_errors (test_loop_ir.LoopLowering.test_decisions_per_keyword_and_selector_errors) ... ok
+test_default_and_short_loop_compatibility (test_loop_ir.LoopLowering.test_default_and_short_loop_compatibility) ... ok
+test_dynamic_bound_and_nonzero_start (test_loop_ir.LoopLowering.test_dynamic_bound_and_nonzero_start) ... ok
+test_dynamic_groups_and_scalar_cleanup (test_loop_ir.LoopLowering.test_dynamic_groups_and_scalar_cleanup) ... ok
+test_fixed_index_contexts_and_unrolled_stage (test_loop_ir.LoopLowering.test_fixed_index_contexts_and_unrolled_stage) ... ok
+test_layout_is_bound_to_the_rechecked_graph (test_loop_ir.LoopLowering.test_layout_is_bound_to_the_rechecked_graph) ... ok
+test_partial_unroll_and_exact_tail (test_loop_ir.LoopLowering.test_partial_unroll_and_exact_tail) ... ok
+test_prefix_fusion_and_namespace_positions (test_loop_ir.LoopLowering.test_prefix_fusion_and_namespace_positions) ... ok
+test_proof_memory_and_call_budget_unchanged (test_loop_ir.LoopLowering.test_proof_memory_and_call_budget_unchanged) ... ok
+test_protected_capture_and_retry_facts (test_loop_ir.LoopLowering.test_protected_capture_and_retry_facts) ... ok
+test_real_cfg_and_rejected_loop_gate (test_loop_ir.LoopLowering.test_real_cfg_and_rejected_loop_gate) ... ok
+test_reject_bad_templates_and_late_errors_before_llvm (test_loop_ir.LoopLowering.test_reject_bad_templates_and_late_errors_before_llvm) ... ok
+test_retry_group_keeps_normal_and_exhausted_versions (test_loop_ir.LoopLowering.test_retry_group_keeps_normal_and_exhausted_versions) ... ok
+test_retry_normal_exhausted_and_early_publication (test_loop_ir.LoopLowering.test_retry_normal_exhausted_and_early_publication) ... ok
+test_staged_field_keeps_its_old_value_on_nested_retry_and_early_finish (test_loop_ir.LoopLowering.test_staged_field_keeps_its_old_value_on_nested_retry_and_early_finish) ... ok
+test_x86_uses_no_runtime_disambiguation_in_update31 (test_loop_ir.LoopLowering.test_x86_uses_no_runtime_disambiguation_in_update31) ... ok
+test_zero_one_and_terminal_body (test_loop_ir.LoopLowering.test_zero_one_and_terminal_body) ... ok
+
+----------------------------------------------------------------------
+Ran 87 tests in 54.490s
+
+OK
+UTC 2026-12-30T16:56:38Z, exit 0
+
+UTC 2026-12-30T16:56:03Z, Linux AArch64, changes to 3e254e8072b968da601029531f85369d530c3950, program family test_indexed_write
+64 {'OK': 27, 'E24': 20, 'E55': 1, 'E98': 2, 'E21': 1, 'E10': 1, 'E02': 1, 'E95': 1, 'E72': 6, 'E16': 1, 'E51': 1, 'E76': 1, 'E03': 1}
+PASS debug: 64 cases, 27 identical IR, 37 identical codes and positions (12 error codes)
+PASS release: 64 cases, 27 identical IR, 37 identical codes and positions (12 error codes)
+UTC 2026-12-30T16:56:12Z, exit 0
+
+UTC 2026-12-30T16:56:12Z, local changes to 3e254e8072b968da601029531f85369d530c3950, Linux AArch64
+$ python3 -B -m verification.indexed_write
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 O0 direct=1040 slice=1040 same_object=True 0146252f4b76d6e20b1f5fb87bb271cef813bb3dee8a9a94f012c746283bb3bf
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 O1 direct=664 slice=664 same_object=True 6d0773b73b3dd3823247868843c00d850e7474f89d65692479b1c62e3452b156
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 O2 direct=664 slice=664 same_object=True 6d0773b73b3dd3823247868843c00d850e7474f89d65692479b1c62e3452b156
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 O3 direct=664 slice=664 same_object=True 6d0773b73b3dd3823247868843c00d850e7474f89d65692479b1c62e3452b156
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 O0 direct=1392 slice=1392 same_object=True 9372482bfd7eb1a036a199295975e6b55669d56752dd9071500f83304f8044d9
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 O1 direct=824 slice=824 same_object=True eb37acea745f89b9010f157f51518389f0720063db769ac643a697e186ec0595
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 O2 direct=824 slice=824 same_object=True eb37acea745f89b9010f157f51518389f0720063db769ac643a697e186ec0595
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 O3 direct=824 slice=824 same_object=True eb37acea745f89b9010f157f51518389f0720063db769ac643a697e186ec0595
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 O0 direct=952 slice=952 same_object=True ad1a54d5829d177ef0e86a5650ca9e2d702f6637d38852070789e8901c73bc3c
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 O1 direct=608 slice=608 same_object=True fc9a0645c667f932cfb4222ae11988f32d5a1acd71fbea965d6e3c477c4359a0
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 O2 direct=608 slice=608 same_object=True fc9a0645c667f932cfb4222ae11988f32d5a1acd71fbea965d6e3c477c4359a0
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 O3 direct=608 slice=608 same_object=True fc9a0645c667f932cfb4222ae11988f32d5a1acd71fbea965d6e3c477c4359a0
+PASS Node Wasm32 C11 guest, zero imports
+PASS Node Wasm32 C11 guest, zero imports
+PASS wasm32 O0 direct=395 slice=424 same_object=False 161b28664bef3a8d0128d74f92b25bf60f84a59feec8a6fd4b5b1b03de9112ed
+PASS Node Wasm32 C11 guest, zero imports
+PASS wasm32 O1 direct=307 slice=307 same_object=True cbea6c3d891878e8659c208a25b7b55e356fa6684a070f6ab261f77f724d0bbc
+PASS Node Wasm32 C11 guest, zero imports
+PASS wasm32 O2 direct=303 slice=303 same_object=True 3f78c30bb5b614a359403397588092db01be54941f140781ecd8a191949763d7
+PASS Node Wasm32 C11 guest, zero imports
+PASS wasm32 O3 direct=303 slice=303 same_object=True 3f78c30bb5b614a359403397588092db01be54941f140781ecd8a191949763d7
+UTC 2026-12-30T16:56:39Z, exit 0

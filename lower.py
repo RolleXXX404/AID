@@ -22,6 +22,7 @@ class Emitter:
         self.simd, self.protected = simd, protected
         self.resources = {}
         self.values = {}
+        self.buffer_address = None
         self.walks = {}
         self.report = report
         self.lines = []
@@ -69,6 +70,18 @@ class Emitter:
         result = fp.name(self.proc.result) if real(self.proc.returns) else f'{ext}i{self.proc.result}'
         linkage = 'internal ' if self.proc.internal else ''
         self.lines.append(f'define {linkage}{result} @{self.proc.symbol}({", ".join(params)}){attr} {{')
+
+    def address(self, expr, offset=None):
+        # A pointer is reusable for the identical SSA operands in this basic
+        # block. The contents at that address are never cached.
+        key = self.current, expr, offset
+        if self.buffer_address and self.buffer_address[0] == key:
+            return self.buffer_address[1]
+        result = self.fresh(expr)
+        if offset is not None:
+            result = self.fresh(f'getelementptr i8, ptr {result}, i32 {offset}')
+        self.buffer_address = key, result
+        return result
 
     def compute(self, inst: Compute):
         op, args, w = inst.op, inst.args, inst.result.width
@@ -136,14 +149,14 @@ class Emitter:
             if op == 'row_field':
                 record = ty.record
                 offset = record.fields[args[1].key].offset
-                addr = self.fresh(
-                    f'getelementptr [{record.size} x i8], ptr {ptr}, {self.typed(args[0])}, i32 {offset}'
-                )
+                expr = f'getelementptr [{record.size} x i8], ptr {ptr}, {self.typed(args[0])}'
+                addr = self.address(expr,offset) if ty.buffer and ty.writable else self.fresh(f'{expr}, i32 {offset}')
             elif op == 'member':
                 offset = ty.element(args[0].key).offset
                 addr = self.fresh(f'getelementptr i8, ptr {ptr}, i32 {offset}')
             else:
-                addr = self.fresh(f'getelementptr {fp.llvm_type(inst.result)}, ptr {ptr}, {self.typed(args[0])}')
+                expr = f'getelementptr {fp.llvm_type(inst.result)}, ptr {ptr}, {self.typed(args[0])}'
+                addr = self.address(expr) if ty.buffer and ty.writable else self.fresh(expr)
             access = 'volatile ' if ty.kind == 'receipt' else ''
             return self.fresh(f'load {access}{fp.llvm_type(inst.result)}, ptr {addr}, align {w // 8}')
         code = 'icmp ' + CMP[op] if op in CMP else BIN[WRAPPING.get(op, op)]
@@ -274,15 +287,16 @@ class Emitter:
         if isinstance(inst,Store):
             ty,ptr=self.resources[inst.resource]
             member=ty.element(inst.index)
+            at = self.typed(inst.row) if inst.row is not None else None
             if ty.block:
-                row = self.store_index(inst)
-                cell = self.fresh(
-                    f'getelementptr [{ty.record.size} x i8], ptr {ptr}, i32 {row}, i32 {member.offset}'
-                )
+                row = at or f'i32 {self.store_index(inst)}'
+                expr = f'getelementptr [{ty.record.size} x i8], ptr {ptr}, {row}'
+                cell = self.address(expr, member.offset) if at else self.fresh(f'{expr}, i32 {member.offset}')
             else:
-                offset=member.offset if ty.record else self.store_index(inst)
+                offset=at or f'i32 {member.offset if ty.record else self.store_index(inst)}'
                 unit = 'i8' if ty.record else fp.llvm_type(inst.value)
-                cell=self.fresh(f'getelementptr {unit}, ptr {ptr}, i32 {offset}')
+                expr=f'getelementptr {unit}, ptr {ptr}, {offset}'
+                cell=self.address(expr) if at else self.fresh(expr)
             self.ins(f'store {self.typed(inst.value)}, ptr {cell}, align {member.width//8}')
         elif isinstance(inst, ScalarPhi):
             self.values[inst.result.key]=self.phi(inst)

@@ -28,6 +28,7 @@ struct Writer<'a, 's> {
     temp: usize,
     labels: usize,
     current: usize,
+    buffer_address: Option<(usize, String, Option<usize>, String)>,
     counters: BTreeMap<&'s str, loops::Counter>,
     windows: Option<&'a BTreeMap<usize, u8>>,
 }
@@ -65,6 +66,7 @@ fn render_with_layout(
             temp: 0,
             labels: 0,
             current: 0,
+            buffer_address: None,
             counters: BTreeMap::new(),
         };
         bodies.push(writer.function(proc, fuse_guards));
@@ -291,6 +293,24 @@ impl<'s> Writer<'_, 's> {
         name
     }
 
+    fn address(&mut self, expr: String, offset: Option<usize>) -> String {
+        // The entire GEP and the containing basic block must agree. Loads
+        // and stores remain distinct even if a call rewrote the same word.
+        if let Some((block, key, field, pointer)) = &self.buffer_address
+            && *block == self.current
+            && *key == expr
+            && *field == offset
+        {
+            return pointer.clone();
+        }
+        let mut addr = self.fresh(expr.clone());
+        if let Some(bytes) = offset {
+            addr = self.fresh(format!("getelementptr i8, ptr {addr}, i32 {bytes}"));
+        }
+        self.buffer_address = Some((self.current, expr, offset, addr.clone()));
+        addr
+    }
+
     fn branch(&mut self, cond: &str) -> (usize, usize) {
         self.labels += 2;
         let (yes, no) = (self.labels - 1, self.labels);
@@ -472,9 +492,12 @@ impl<'s> Writer<'_, 's> {
                 let stride = rec.bytes;
                 let iw = self.module.widths[*index];
                 let idx = self.value(state, *index);
-                let address = self.fresh(format!(
-                    "getelementptr [{stride} x i8], ptr {pointer}, i{iw} {idx}, i32 {offset}"
-                ));
+                let expr = format!("getelementptr [{stride} x i8], ptr {pointer}, i{iw} {idx}");
+                let address = if ty.buffer && ty.writable() {
+                    self.address(expr, Some(offset))
+                } else {
+                    self.fresh(format!("{expr}, i32 {offset}"))
+                };
                 self.fresh(format!(
                     "load {}, ptr {address}, align {}",
                     self.module.widths.llvm(id),
@@ -520,7 +543,12 @@ impl<'s> Writer<'_, 's> {
                 };
                 let unit = self.module.widths.llvm(id);
                 let pointer = self.pointer(node.at.text);
-                let ptr = self.fresh(format!("getelementptr {unit}, ptr {pointer}, i{iw} {idx}"));
+                let expr = format!("getelementptr {unit}, ptr {pointer}, i{iw} {idx}");
+                let ptr = if ty.buffer && ty.writable() {
+                    self.address(expr, None)
+                } else {
+                    self.fresh(expr)
+                };
                 self.fresh(format!("load {access}{unit}, ptr {ptr}, align {}", w / 8))
             }
             Expr::Bits {
@@ -743,26 +771,37 @@ impl<'s> Writer<'_, 's> {
     // Keep address formatting off the recursive block traversal stack.
     fn store(
         &mut self,
+        state: &State<'s>,
         name: crate::lexer::Token<'s>,
         index: u64,
         value: Id,
-        induction: Option<IndexUse<'s>>,
-        v: String,
+        address: StoreIndex<'s>,
     ) {
         let (_, ty) = self.resources[self.proc.root(name.text)];
         let pointer = self.pointer(name.text);
         let w = ty.element(&self.module.program.records, index).width;
         let tyname = self.module.widths.llvm(value);
+        let v = self.value(state, value);
+
+        let location = |this: &mut Self, constant: u64| match address {
+            StoreIndex::Fixed(binding) => format!("i32 {}", this.induction(binding, constant, 32)),
+            StoreIndex::BufferRow(id) => {
+                format!("i{} {}", this.module.widths[id], this.value(state, id))
+            }
+        };
 
         let cell = if ty.block {
             let rec = &self.module.program.records[ty.record.expect("record block")];
             let count = rec.fields.len();
             let offset = rec.fields[index as usize % count].offset;
             let stride = rec.bytes;
-            let row = self.induction(induction, index / count as u64, 32);
-            self.fresh(format!(
-                "getelementptr [{stride} x i8], ptr {pointer}, i32 {row}, i32 {offset}"
-            ))
+            let row = location(self, index / count as u64);
+            let expr = format!("getelementptr [{stride} x i8], ptr {pointer}, {row}");
+            if matches!(address, StoreIndex::BufferRow(_)) {
+                self.address(expr, Some(offset))
+            } else {
+                self.fresh(format!("{expr}, i32 {offset}"))
+            }
         } else {
             let (unit, offset) = ty.record.map_or((tyname, index as usize), |id| {
                 (
@@ -770,8 +809,13 @@ impl<'s> Writer<'_, 's> {
                     self.module.program.records[id].fields[index as usize].offset,
                 )
             });
-            let offset = self.induction(induction, offset as u64, 32);
-            self.fresh(format!("getelementptr {unit}, ptr {pointer}, i32 {offset}"))
+            let offset = location(self, offset as u64);
+            let expr = format!("getelementptr {unit}, ptr {pointer}, {offset}");
+            if matches!(address, StoreIndex::BufferRow(_)) {
+                self.address(expr, None)
+            } else {
+                self.fresh(expr)
+            }
         };
         self.lines
             .push(format!("  store {tyname} {v}, ptr {cell}, align {}", w / 8));
@@ -850,9 +894,8 @@ impl<'s> Writer<'_, 's> {
                     state.scalars.insert(name.text, cast);
                 }
                 Stmt::Move(..) | Stmt::Drop(..) => {}
-                Stmt::Store(name, index, value, induction) => {
-                    let v = self.value(&state, *value);
-                    self.store(*name, *index, *value, *induction, v);
+                Stmt::Store(name, index, value, address) => {
+                    self.store(&state, *name, *index, *value, *address);
                 }
                 Stmt::Limit(..) => {}
                 Stmt::Walk { index, count, body } => {

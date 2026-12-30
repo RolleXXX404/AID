@@ -212,6 +212,12 @@ pub struct Slice<'s> {
     pub failure: Option<Block<'s>>,
 }
 
+#[derive(Clone, Copy)]
+pub enum StoreIndex<'s> {
+    Fixed(Option<IndexUse<'s>>),
+    BufferRow(Id),
+}
+
 pub enum Stmt<'s> {
     Walk {
         index: Token<'s>,
@@ -221,7 +227,7 @@ pub enum Stmt<'s> {
     Slice(Box<Slice<'s>>),
     Move(Token<'s>, Token<'s>),
     Drop(Token<'s>),
-    Store(Token<'s>, u64, Id, Option<IndexUse<'s>>),
+    Store(Token<'s>, u64, Id, StoreIndex<'s>),
     Let {
         mutable: bool,
         name: Token<'s>,

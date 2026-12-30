@@ -1,0 +1,31 @@
+// Field addresses retain the full stride, including padding.
+struct Counter layout(size=32, align=16) {
+    tag: u32 at 4;
+    value: u64 at 16;
+}
+
+proc increment(data: edit buffer<Counter,257>, at_index: u64, delta: u64, probe: u64) -> u32
+    uses [read(data), write(data)]
+    ensures [
+        at_index >= 257 => result == 1 && unwritten(data),
+        at_index < 257 => result == 0 && !unwritten(data),
+        at_index < 257 => data[at_index].value == old(data[at_index].value) +% delta,
+        probe < 257 => data[probe].tag == old(data[probe].tag),
+        probe < 257 && probe != at_index => data[probe].value == old(data[probe].value)
+    ] {
+    guard at_index < 257 else return 1;
+    data[at_index].value +%= delta;
+    return 0;
+}
+
+proc replace_pixel(image: edit buffer<u32,36864>, point: u32, pixel: u32) -> u32
+    uses [read(image), write(image)]
+    ensures [
+        point >= 36864 => result == 0 && unwritten(image),
+        point < 36864 => image[point] == pixel && result == old(image[point]) && !unwritten(image)
+    ] {
+    guard point < 36864 else return 0;
+    let previous = image[point];
+    image[point] = pixel;
+    return previous;
+}

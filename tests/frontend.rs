@@ -1350,3 +1350,35 @@ fn nested_traversals_share_both_depth_budgets_with_slice_failures() {
     assert_eq!(ir.matches("phi i32").count(), 8);
     assert_eq!(ir.matches("or i32").count(), 124);
 }
+
+#[test]
+fn named_store_offsets_do_not_truncate_or_repeat_observations() {
+    let source = include_str!("../examples/systems/indexed_write.aid");
+    for target in [
+        Target::Aarch64,
+        Target::Riscv64,
+        Target::X86_64,
+        Target::Wasm32,
+    ] {
+        let ir = compile(source, target).unwrap().llvm_ir();
+        assert_eq!(
+            ir.matches("getelementptr [32 x i8], ptr %p0, i64 %p1")
+                .count(),
+            1
+        );
+        assert_eq!(ir.matches("getelementptr i8, ptr %v2, i32 16").count(), 1);
+        assert_eq!(ir.matches("getelementptr i32, ptr %p0, i32 %p1").count(), 1);
+        assert!(!ir.contains("trunc i64"));
+    }
+    error(
+        &source.replace("at_index < 257 else", "at_index <= 257 else"),
+        "E24",
+    );
+    error(&source.replace("value +%=", "value -%="), "E72");
+    let events="proc set(d:edit buffer<u32,256>,s:signal<u32>)->u32 uses[acquire(s),read(d),write(d)] ensures[
+        observed(s,0)<256 => reads(s)==2 && d[observed(s,0)]==observed(s,1),
+        observed(s,0)>=256 => reads(s)==1 && unwritten(d)]{
+        let k=acquire(s);guard k<256 else return 1;d[k]=acquire(s);return 0;}";
+    let raw = compile(events, Target::Aarch64).unwrap().llvm_ir();
+    assert_eq!(raw.matches("load atomic").count(), 2);
+}

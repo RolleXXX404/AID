@@ -434,10 +434,16 @@ class _Activation:
             elif op == 'store':
                 key, start, _ = self.region(a[0].s)
                 ty = self.types[key]
-                index = ty.field(a[1])
+                flat = a[1]
+                if len(a) == 4:
+                    row = yield from self.expr(a[3])
+                    if not ty.buffer or not 0 <= row < ty.size:
+                        raise AssertionError('unproved buffer store')
+                    flat += row * (len(ty.record.fields) if ty.block else 1)
+                index = ty.field(flat)
                 value = yield from self.expr(a[2])
                 if ty.block:
-                    row = start + a[1] // len(ty.record.fields)
+                    row = start + flat // len(ty.record.fields)
                     self.env[key][row][index] = value
                     self.events.append(['store', key, row, index])
                 else:

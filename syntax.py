@@ -1284,11 +1284,19 @@ class Parser:
                 slot, op = t, 'store'
             member = self.cur.s == '.'
             block = False
+            row_name = None
             if member:
                 i = self.member(slot)
             else:
                 block = self.indexed(slot, allow_block=op == 'store')
-                if op == 'store':
+                if (op == 'store' and slot.s in self.params and self.params[slot.s].buffer
+                        and IDENT.fullmatch(self.cur.s) and self.cur.s not in self.constants
+                        and self.cur.s not in self.indices):
+                    # A named SSA word is stable across both sides of +=.
+                    # Bind computed offsets explicitly, including acquire.
+                    row_name = Node(self.name(), 'name')
+                    i = 0
+                elif op == 'store':
                     i, store_index = self.static_subscript()
                 else:
                     i = self.nat()
@@ -1313,11 +1321,11 @@ class Parser:
                 if member:
                     lhs = Node(slot, 'member', (i,))
                 elif block:
-                    lhs = Node(slot, 'row_field', (Node(slot, 'lit', (row,), store_index), column))
+                    lhs = Node(slot, 'row_field', (row_name or Node(slot, 'lit', (row,), store_index), column))
                 else:
-                    lhs = Node(slot, 'index', (Node(slot, 'lit', (i,), store_index),))
+                    lhs = Node(slot, 'index', (row_name or Node(slot, 'lit', (i,), store_index),))
                 rhs = Node(update, update.s, (lhs, rhs))
-            args = (slot, i, rhs)
+            args = (slot, i, rhs, row_name) if row_name else (slot, i, rhs)
         elif op in ('publish', 'cancel', 'consume', 'retain'):
             slot = self.name()
             self.take('->')

@@ -603,7 +603,7 @@ impl<'a, 's> Proof<'a, 's> {
     fn write_cell(&mut self, state: &mut State<'s>, root: &'s str, index: u64, value: String) {
         let base = self.backing(root);
         if self.params[base].1.buffer {
-            self.buffer_store(root, index, value, state.on.clone());
+            self.buffer_store(root, index, value, state.on.clone(), None);
             return;
         }
         if root == base {
@@ -1262,7 +1262,7 @@ impl<'a, 's> Proof<'a, 's> {
             match &stmt.kind {
                 Stmt::Move(..) | Stmt::Drop(..) => {}
                 Stmt::Slice(part) => state = self.begin_region(part, state),
-                Stmt::Store(name, index, value, _) => {
+                Stmt::Store(name, index, value, address) => {
                     let v = self.program_value(&mut state, *value);
                     let root = self.proc.root(name.text);
                     let backing = self.backing(root);
@@ -1270,7 +1270,18 @@ impl<'a, 's> Proof<'a, 's> {
                     if paths.last() != Some(&state.on) {
                         paths.push(state.on.clone());
                     }
-                    self.write_cell(&mut state, root, *index, v);
+                    if let StoreIndex::BufferRow(id) = address {
+                        let row = self.program_value(&mut state, *id);
+                        self.buffer_store(
+                            root,
+                            *index,
+                            v,
+                            state.on.clone(),
+                            Some((row, self.widths[*id])),
+                        );
+                    } else {
+                        self.write_cell(&mut state, root, *index, v);
+                    }
                 }
                 Stmt::Limit(..) => {}
                 Stmt::Walk { .. } => self.traversal(&mut state, stmt),

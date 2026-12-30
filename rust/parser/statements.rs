@@ -137,6 +137,7 @@ impl<'s> Parser<'s> {
             .filter(|ty| ty.block && at.text != "stage");
         let mut projection = None;
         let mut induction = None;
+        let mut row_name = None;
         let index = if member {
             self.member(slot)?
         } else {
@@ -145,7 +146,17 @@ impl<'s> Parser<'s> {
             } else {
                 self.indexed(slot)?;
             }
-            let key = if at.text != "stage" && self.indices.contains_key(self.current.text) {
+            let first = self.current.text.as_bytes()[0];
+            let key = if at.text != "stage"
+                && self.params.get(slot.text).is_some_and(|ty| ty.buffer)
+                && (first.is_ascii_alphabetic() || first == b'_')
+                && !self.constants.contains_key(self.current.text)
+                && !self.indices.contains_key(self.current.text)
+            {
+                let base = self.name()?;
+                row_name = Some(self.push(base, Expr::Name));
+                0
+            } else if at.text != "stage" && self.indices.contains_key(self.current.text) {
                 let name = self.take()?.text;
                 let origin = self.indices[name];
                 induction = Some(IndexUse { name, origin });
@@ -185,6 +196,13 @@ impl<'s> Parser<'s> {
         if let Some(operator) = update {
             let lhs = if member {
                 self.push(slot, Expr::Member(index))
+            } else if let Some(k) = row_name {
+                let kind = if let Some((_, column)) = projection {
+                    Expr::RowField(k, column)
+                } else {
+                    Expr::Index(k)
+                };
+                self.push(slot, kind)
             } else if let Some((row, column)) = projection {
                 let k = self.push(slot, Expr::Literal(row));
                 self.exprs[k].induction = induction;
@@ -201,7 +219,8 @@ impl<'s> Parser<'s> {
             self.stage_count += 1;
             Stmt::Stage { slot, index, value }
         } else {
-            Stmt::Store(slot, index, value, induction)
+            let address = row_name.map_or(StoreIndex::Fixed(induction), StoreIndex::BufferRow);
+            Stmt::Store(slot, index, value, address)
         })
     }
     pub(super) fn finish_statement(&mut self) -> Result<Stmt<'s>> {

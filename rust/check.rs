@@ -1754,7 +1754,7 @@ impl<'s> Checker<'_, 's> {
                     .change(self.proc, &self.resources, *name, None, "drop")?;
                 state.invalidate(self.proc, name.text);
             }
-            Stmt::Store(name, index, value, _) => {
+            Stmt::Store(name, index, value, address) => {
                 let name = state.rights.access(self.proc, *name, "write")?;
                 let ty = *self
                     .resources
@@ -1766,6 +1766,15 @@ impl<'s> Checker<'_, 's> {
                             "store requires exclusive memory and write permission",
                         )
                     })?;
+                if let StoreIndex::BufferRow(row) = address {
+                    let r = self.value(state, *row, None, 0)?;
+                    if r.domain.is_some() {
+                        return Err(name.error("E55", "buffer store needs an unsigned index"));
+                    }
+                    if !ty.buffer || r.w == 1 || r.hi >= u64::from(ty.count) {
+                        return Err(name.error("E24", "buffer store index not proved in bounds"));
+                    }
+                }
                 if *index >= ty.cells(self.records) {
                     return Err(at.error("E24", "store outside object"));
                 }

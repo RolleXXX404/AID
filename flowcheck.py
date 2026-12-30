@@ -608,6 +608,8 @@ def last_scalar_uses(graph: Graph) -> dict[str, int] | None:
                     touch(operand, positions.get(predecessor, i) + 1)
             elif isinstance(inst, (Store, Stage)):
                 touch(inst.value, i)
+                if isinstance(inst,Store):
+                    touch(inst.row, i)
             elif isinstance(inst, Slice):
                 touch(inst.offset, i)
     return last
@@ -1253,6 +1255,13 @@ class Verifier:
                     require(('write',inst.resource) in self.effects,'undeclared write')
                     ty=self.resources[inst.resource]
                     require(ty.writable and type(inst.index) is int and 0<=inst.index<ty.cells,'invalid store')
+                    if inst.row is not None:
+                        require(ty.buffer and inst.index < ty.cells // ty.size,
+                                'invalid buffer store column')
+                        require(inst.row.width in INTEGERS and inst.row.domain is None,
+                                'invalid buffer store index')
+                        lo, hi = frame.bounds(inst.row)
+                        require(0 <= lo <= hi < ty.size or frame.dead, 'unproved buffer store bound')
                     frame.bounds(inst.value)
                     member=ty.element(inst.index)
                     require((inst.value.width,inst.value.domain)==(member.width,member.domain),'store type mismatch')

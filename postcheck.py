@@ -820,7 +820,14 @@ class Obligations:
                     # The verified store already carries the root of a move
                     # or edit. Reaching the block executes all of its stores.
                     self.store_paths.setdefault(self.backing(inst.resource), {})[on] = None
-                    self.write_cell(fields,inst.resource,inst.index,self.ref(inst.value),on)
+                    if inst.row is None:
+                        self.write_cell(fields,inst.resource,inst.index,self.ref(inst.value),on)
+                    else:
+                        row = self.ref(inst.row)
+                        if inst.row.width == 32:
+                            row = f'((_ zero_extend 32) {row})'
+                        addr = self.buffers.locate(self,inst.resource,inst.index,row)
+                        self.buffers.write(self,*addr,self.ref(inst.value),on)
                 elif isinstance(inst, Stage):
                     fields[inst.slot, inst.index] = self.ref(inst.value)
                 elif isinstance(inst,ScalarPhi):

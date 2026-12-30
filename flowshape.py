@@ -336,6 +336,8 @@ class Representation:
         elif kind is Store or kind is Stage:
             if kind is Store:
                 require(name(inst.resource) and name(inst.via), 'invalid store provenance')
+                if inst.row is not None:
+                    self.reference(inst.row)
             else:
                 require(
                     name(inst.slot) and (inst.via is None or name(inst.via)), 'invalid stage provenance'
