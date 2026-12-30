@@ -11,10 +11,15 @@ TIMEOUT_MS = 5000
 FP_CHECK = '(check-sat-using (then simplify fpa2bv simplify solve-eqs qfbv))'
 # Propagate equality of rounded words first. An undecided propositional
 # abstraction falls through to the complete IEEE equations in the same check.
-FP_POINT_CHECK = (
+LEGACY_POINT_CHECK = (
     '(check-sat-using (or-else (then simplify bit-blast sat fail-if-undecided) '
     '(then (or-else split-clause skip) simplify solve-eqs propagate-values propagate-bv-bounds simplify '
     'fpa2bv simplify solve-eqs ackermannize_bv simplify bit-blast sat)))'
+)
+FP_POINT_CHECK = (
+    '(check-sat-using (or-else (then simplify bit-blast sat fail-if-undecided) '
+    '(then (or-else split-clause skip) simplify propagate-values solve-eqs propagate-values '
+    'propagate-bv-bounds simplify fpa2bv simplify solve-eqs ackermannize_bv simplify bit-blast sat)))'
 )
 FP_CAST_CHECK = (
     '(check-sat-using (then simplify (or-else (then sat-preprocess fail-if-undecided) skip) '
@@ -253,16 +258,37 @@ def groups(count, leading, size):
     )
 
 
-def selector(first, stop):
+def shared_premises(program, stop):
+    """Only factor a common guard that already protects every claim.
+
+    The encoder emits exactly one definition per line. A marker on its
+    own cannot introduce an assumption into an ordinary claim.
+    """
+    if '; aid: scoped premises\n' not in program or '(define-fun premises () Bool ' not in program:
+        return False
+    count = 0
+    for line in program.splitlines():
+        if line.startswith('(define-fun claim'):
+            if not line.startswith(f'(define-fun claim{count} () Bool (=> premises '):
+                return False
+            count += 1
+    return count >= stop > 0
+
+
+def selector(first, stop, *, shared=False):
     if stop == first + 1:
         return f'claim{first}'
-    return '(and ' + ' '.join(f'claim{i}' for i in range(first, stop)) + ')'
+    group = '(and ' + ' '.join(f'claim{i}' for i in range(first, stop)) + ')'
+    # Each member is H => Ci. The group's only possible failures satisfy
+    # H already. Make H available to value propagation before disjunction.
+    return f'(=> premises {group})' if shared else group
 
 
 def grouped_queries(program, windows):
     check = check_command(program)
+    shared = shared_premises(program, windows[-1][1])
     return program + ''.join(
-        f'(push 1)\n(assert (not {selector(a, b)}))\n{check}\n(pop 1)\n' for a, b in windows
+        f'(push 1)\n(assert (not {selector(a, b, shared=shared)}))\n{check}\n(pop 1)\n' for a, b in windows
     )
 
 
@@ -381,8 +407,9 @@ def _check(program, indices, names, *, mode='default', timings=None, windows=Non
             raise SolverError('unexpected solver output before assertions')
         # The tactic depends on the program, not on the current assertion.
         check = strategy(program, mode)
+        shared = windows is not None and shared_premises(program, windows[-1][1])
         for index in indices:
-            term = f'claim{index}' if windows is None else selector(*windows[index])
+            term = f'claim{index}' if windows is None else selector(*windows[index], shared=shared)
             command = f'(push 1) (assert (not {term})) {check}'
             status = timed(command, 'claim', check, index) if timings is not None else request(command)
             if status == 'sat':

@@ -45,6 +45,7 @@ from test_buffers import cases as buffer_cases
 from test_fp_preprocess import cases as fp_cast_cases
 from test_fp_pointwise import cases as fp_pointwise_cases
 from test_fp_addresses import cases as fp_address_cases
+from test_fp_summary import cases as fp_summary_cases
 from test_chunks import cases as chunk_cases
 from test_indexed_write import cases as indexed_write_cases
 from test_invariants import cases as invariant_cases
@@ -131,6 +132,7 @@ def cases():
     yield from fp_cast_cases()
     yield from fp_pointwise_cases()
     yield from fp_address_cases()
+    yield from fp_summary_cases()
     yield from chunk_cases()
     yield from indexed_write_cases()
     yield from invariant_cases()

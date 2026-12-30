@@ -188,7 +188,7 @@ pub(crate) fn check_command(program: &str) -> &'static str {
         {
             return concat!(
                 "(check-sat-using (or-else (then simplify bit-blast sat fail-if-undecided) ",
-                "(then (or-else split-clause skip) simplify solve-eqs propagate-values propagate-bv-bounds simplify ",
+                "(then (or-else split-clause skip) simplify propagate-values solve-eqs propagate-values propagate-bv-bounds simplify ",
                 "fpa2bv simplify solve-eqs ackermannize_bv simplify bit-blast sat)))"
             );
         }
@@ -295,11 +295,38 @@ fn selector(index: usize, groups: Option<&Groups>) -> String {
     term
 }
 
+// A scope marker alone is insufficient. Verify the common antecedent on
+// every generated definition before exposing it at a group boundary.
+fn shared_premises(program: &str, stop: usize) -> bool {
+    if !program.contains("; aid: scoped premises\n")
+        || !program.contains("(define-fun premises () Bool ")
+    {
+        return false;
+    }
+    let mut count = 0;
+    for line in program
+        .lines()
+        .filter(|s| s.starts_with("(define-fun claim"))
+    {
+        if !line.starts_with(&format!("(define-fun claim{count} () Bool (=> premises ")) {
+            return false;
+        }
+        count += 1;
+    }
+    stop > 0 && count >= stop
+}
+
 pub(crate) fn queries_for(program: &str, indices: Range<usize>, groups: Option<&Groups>) -> String {
     let mut input = program.to_owned();
     let check = check_command(program);
+    let shared = groups.is_some_and(|g| shared_premises(program, g.count));
     for index in indices {
-        let test = selector(index, groups);
+        let mut test = selector(index, groups);
+        if shared && groups.is_some_and(|g| g.spans[index].len() > 1) {
+            // H => ((H => A) and (H => B)) has exactly the same failures
+            // as (H => A) and (H => B), including definedness.
+            test = format!("(=> premises {test})");
+        }
         input.push_str(&format!(
             "(push 1)\n(assert (not {test}))\n{check}\n(pop 1)\n"
         ));
@@ -612,6 +639,30 @@ fn check(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_comment_never_makes_an_independent_claim_vacuous() {
+        let src = "(set-logic QF_BV)\n(set-option :timeout 5000)\n; aid: scoped premises\n(define-fun premises () Bool false)\n(declare-const x (_ BitVec 32))\n(define-fun claim0 () Bool (=> premises false))\n";
+        let partial = format!("{src}(define-fun claim1 () Bool false)\n");
+        let all = format!("{src}(define-fun claim1 () Bool (=> premises false))\n");
+        let indented = format!("{src}   (define-fun claim1 () Bool false)\n");
+        assert!(!shared_premises(&partial, 2));
+        assert!(!shared_premises(&indented, 2));
+        assert!(shared_premises(&all, 2));
+        let plan = Groups::new(2, 0, 8).unwrap().unwrap();
+        let select = queries_for(&all, 0..1, Some(&plan));
+        assert!(select.contains("(not (=> premises (and claim0 claim1)))"));
+        let names = ["x".to_string()];
+        assert!(solve_grouped(&all, &names, &plan).unwrap().is_none());
+        assert!(matches!(
+            solve_grouped(&indented, &names, &plan).unwrap(),
+            Some(Hit::Group(_))
+        ));
+        assert!(matches!(
+            solve_grouped(&partial, &names, &plan).unwrap(),
+            Some(Hit::Group(_))
+        ));
+    }
 
     const QUERY: &str =
         "(declare-const x (_ BitVec 64))\n(define-fun y () (_ BitVec 32) #x00000001)\n";

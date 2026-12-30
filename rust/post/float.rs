@@ -301,6 +301,48 @@ impl Proof<'_, '_> {
         Some(format!("(and {})", terms.join(" ")))
     }
 
+    /// Two candidate assignments for a relation imported from a helper.
+    /// Initial words at all observed aliases of one buffer agree. A cN
+    /// symbol is a summary return, whereas cbufN is intermediate memory.
+    fn call_cases(&self) -> Vec<String> {
+        if !self.input.contains_key("ordinal") {
+            return Vec::new();
+        }
+        let is_result = |key: &str| {
+            key.strip_prefix('c')
+                .is_some_and(|s| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit()))
+        };
+        let names = self
+            .float_names
+            .iter()
+            .filter(|(k, _)| {
+                self.input.contains_key(*k)
+                    && (k.starts_with(['p', 'm']) || k.starts_with("buf") || is_result(k))
+            })
+            .take(64);
+        if !names.clone().any(|(k, _)| is_result(k)) {
+            return Vec::new();
+        }
+        let mut sets = [Vec::new(), Vec::new()];
+        for (key, &w) in names {
+            let pair = if key.starts_with("buf") {
+                let root = self.buffers.labels[&format!("addr_{key}")].0;
+                let n = 1 + (self.params[root].0 % 32) as u64;
+                [bv(crate::real::integer(n, false, w).unwrap(), w), bv(0, w)]
+            } else if is_result(key) {
+                [bv(crate::real::integer(1, false, w).unwrap(), w), bv(0, w)]
+            } else {
+                [quarter(w), quarter(w)]
+            };
+            for (terms, value) in sets.iter_mut().zip(pair) {
+                terms.push(format!("(= {key} {value})"));
+            }
+        }
+        sets.into_iter()
+            .map(|terms| format!("(and {} (= ordinal {}))", terms.join(" "), bv(0, 32)))
+            .collect()
+    }
+
     pub(super) fn address_expression(&mut self, width: u8, text: String) -> String {
         if let Some(points) = &self.points
             && ["(bvadd ", "(bvmul ", "(bvsub ", "(bvurem ", "(bvudiv "]
@@ -341,7 +383,9 @@ impl Proof<'_, '_> {
             .is_some_and(|p| !p.operations.is_empty());
         let control = !self.steps.is_empty()
             && !detailed
-            && (costly || body.contains("(fp.mul ") && body.contains("(fp.isInfinite "));
+            && (costly
+                || body.contains("(fp.mul ")
+                    && (self.early_finite || body.contains("(fp.isInfinite ")));
         if costly
             || self
                 .points
@@ -363,6 +407,7 @@ impl Proof<'_, '_> {
         } else if detailed {
             let alternating = self.alternating();
             let later = self.later_step();
+            let mut cases = self.call_cases();
             let points = self.points.as_mut().expect("pointwise operations");
             if let Some(case) = alternating {
                 points.cases.insert(0, case);
@@ -370,7 +415,8 @@ impl Proof<'_, '_> {
             if let Some(case) = later {
                 points.cases.insert(0, case);
             }
-            std::mem::take(&mut points.cases)
+            cases.append(&mut points.cases);
+            cases
         } else {
             return Ok(());
         };
@@ -383,10 +429,14 @@ impl Proof<'_, '_> {
         Ok(())
     }
 
-    pub(super) fn real_unary(&self, op: &str, w: u8, x: &str) -> String {
-        if self.points.is_some() && op == "is_nan" {
+    pub(super) fn real_unary(&mut self, op: &str, w: u8, x: &str) -> String {
+        // The same classifier on the same word must use the same encoding
+        // in an entry guard and a later symbolic postcondition.
+        let words = self.points.is_some() || self.word_classes;
+        if words && op == "is_nan" {
             nan(w, x)
-        } else if self.points.is_some() && op == "is_finite" {
+        } else if words && op == "is_finite" {
+            self.early_finite |= self.points.is_none();
             finite(w, x)
         } else {
             unary(op, w, x)

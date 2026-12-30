@@ -341,6 +341,10 @@ class Obligations:
         self.quotients = {}
         self.fp_equalities = []
         self.points = floatproof.Pointwise() if proc.fp and proc.workspaces else None
+        # A guard can precede the loop that enables the pointwise encoder.
+        # Select the classifier representation before translating either.
+        self.word_classes = proc.fp and any(prefix_conclusion(c) is not None for c in proc.ensures)
+        self.early_finite = False
         self.store_paths = {}
         self.reads: list[Acquisition] = []
         self.cursors = {}
@@ -773,6 +777,12 @@ class Obligations:
 
     def float_term(self, op, width, a, b=None):
         if self.points is None:
+            if self.word_classes:
+                if op == 'is_finite':
+                    self.early_finite = True
+                    return floatproof.finite_word(a, width)
+                if op == 'is_nan':
+                    return floatproof.nan_word(a, width)
             return floatproof.term(op, width, a, b)
         return self.points.emit(self, op, width, a, b)
 
@@ -1679,7 +1689,15 @@ class Obligations:
         history = dict(observations=observations, acquire_order=order) if observations else {}
         result = values['ret']
         name = (self.proc.returns.label(result) if self.proc.returns else None) or str(result)
-        note = ('induction model: ' if self.steps else 'counterexample: ') + (
+        context = 'for a reachable input'
+        heading = 'counterexample: '
+        if self.steps:
+            context, heading = 'in the induction model', 'induction model: '
+        elif self.call_count and index >= self.leading:
+            # A callee result is constrained by its contract only. Do not
+            # imply that executing the body reproduces an arbitrary model.
+            context, heading = 'in the modular call model', 'modular call model: '
+        note = heading + (
             ', '.join(f'{k}={v}' for k, v in example.items()) or 'no inputs')
         if observations:
             note += '\nobservations: ' + ', '.join(
@@ -1744,8 +1762,7 @@ class Obligations:
             error = AidError(
                 clause.t,
                 'E72',
-                f'postcondition {number}{element} is {cause} ' +
-                ('in the induction model' if self.steps else 'for a reachable input'),
+                f'postcondition {number}{element} is {cause} {context}',
                 [Note(end.token, f'exit with result {name}'), Note(self.proc.name, note)],
             )
         error.counterexample = dict(

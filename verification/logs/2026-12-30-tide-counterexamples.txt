@@ -1,0 +1,396 @@
+UTC 2026-12-30T22:43:45Z, changes to ea58f1d1ab3fa7ec68118f63aa5f5df56bbba173, local Linux AArch64
+$ cargo build --locked --offline --bin aidc-rs --example check_corpus
+   Compiling aidc v0.1.0 (<checkout>)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 11.30s
+$ cargo build --locked --offline --release --bin aidc-rs --example check_corpus
+   Compiling aidc v0.1.0 (<checkout>)
+    Finished `release` profile [optimized] target(s) in 1m 38s
+$ cargo clippy --offline --locked --all-targets --all-features -- -D warnings
+    Checking aidc v0.1.0 (<checkout>)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 7.29s
+$ cargo test --offline --locked --all-features
+   Compiling aidc v0.1.0 (<checkout>)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 41.60s
+     Running unittests rust/lib.rs (target/debug/build/aidc/1baa4b769d296b1e/out/aidc-1baa4b769d296b1e)
+
+running 35 tests
+test check::shift_ranges::exact_intervals_including_wraps ... ok
+test check::shift_ranges::fixed_bits_move_with_the_value ... ok
+test matrix_experiment::comparison::tests::nominal_axes_and_status_are_not_erasable ... ok
+test matrix_experiment::comparison::tests::one_closed_query_covers_all_outputs_and_guard_order ... ok
+test matrix_experiment::tests::bounded_dot_and_nominal_axes ... ok
+test matrix_experiment::tests::no_partial_results_or_implicit_widening ... ok
+test matrix_experiment::tests::rectangular_transpose_and_multiple_results ... ok
+test parser::workspaces::tests::address_one_group_and_reject_a_different_nominal_layout ... ok
+test parser::workspaces::tests::alignment_and_aggregate_size_are_checked_before_codegen ... ok
+test parser::workspaces::tests::declared_alignment_does_not_change_word_width ... ok
+test post::float::tests::bit_predicates_and_partition_hold_for_arbitrary_ieee_inputs ... ok
+test post::float::tests::deferred_obligations_have_the_same_failure_condition ... ok
+test post::float::tests::exponent_classification_includes_subnormals_but_excludes_both_infinities ... ok
+test post::float::tests::unsigned_keys_match_the_four_ordered_ieee_relations ... ok
+test post::tests::chronological_sites_keep_global_positions_and_stop_at_siblings ... ok
+test post::tests::constant_reads_observe_the_latest_store_through_aliases ... ok
+test post::tests::displaced_frame_includes_both_endpoints_and_excludes_neighbours ... ok
+test post::tests::dynamic_index_keeps_every_choice_and_one_observation ... ok
+test post::tests::known_indices_name_exactly_the_selected_word ... ok
+test solver::tests::a_comment_never_makes_an_independent_claim_vacuous ... ok
+test solver::tests::adapter_keeps_the_unknown_claim_and_rejects_an_unrelated_index ... ok
+test solver::tests::contextual_cost_counts_or_without_requiring_any_nested_ite ... ok
+test solver::tests::contextual_cost_counts_repeated_references_without_expanding_the_term ... ok
+test solver::tests::dense_order_bounds_preprocessing_only ... ok
+test solver::tests::dependency_depth_does_not_count_parallel_products_or_repeated_operands ... ok
+test solver::tests::embedded_adapter_cannot_relabel_or_truncate_a_failure ... ok
+test solver::tests::groups_cover_the_exact_sequence_once_and_preserve_calls ... ok
+test solver::tests::indexed_history_uses_the_bitvector_tactic_without_overriding_products ... ok
+test solver::tests::native_model_has_exact_word_sizes_and_structure ... ok
+test solver::tests::product_predicates_with_shared_or_independent_joins ... ok
+test solver::tests::product_strategy_follows_only_exact_aliases ... ok
+test solver::tests::select_product_strategy_before_solving_and_keep_join_priority ... ok
+test sumsq::tests::no_repetition_skipped_elements_or_missing_induction ... ok
+test sumsq::tests::preserve_linked_fold_and_multiplication_width ... ok
+test sumsq::tests::require_exact_initial_word_even_for_a_signed_zero ... ok
+
+test result: ok. 35 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.67s
+
+     Running unittests rust/main.rs (target/debug/build/aidc/68604a76d57e3fdf/out/aidc_rs-68604a76d57e3fdf)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/frontend.rs (target/debug/build/aidc/dbbb5f4720be0a74/out/frontend-dbbb5f4720be0a74)
+
+running 67 tests
+test a_drop_before_an_out_of_band_store_widens_the_frame ... ok
+test all_64_fields_are_required ... ok
+test bounded_range_and_mutable_joins ... ok
+test buffer_coordinates_are_global_and_counterexamples_are_sparse ... ok
+test buffer_size_does_not_unroll_the_solver_model ... ok
+test call_limits_precede_proofs_and_survive_discarded_scopes ... ok
+test cli_preserves_existing_files_on_failure ... ok
+test compact_loops_keep_every_proof_and_peel_the_exact_tail ... ok
+test compiler_constants_and_staged_fields_keep_their_own_copies ... ok
+test conjugation_requires_every_row_and_column ... ok
+test constants_are_checked_and_enums_remain_nominal ... ok
+test contracts_reject_invalid_types_before_solving ... ok
+test decimal_choices_get_an_actionable_type_hint ... ok
+test deeply_nested_contracts_and_constants_are_diagnostics ... ok
+test diagnostic_span_notes_and_spelling_are_public ... ok
+test distinct_module_names_and_private_implementation ... ok
+test dynamic_groups_capture_once_and_retry_each_observation ... ok
+test edit_block_tracks_each_field_and_previous_version ... ok
+test effectful_calls_prove_memory_versions_before_llvm ... ok
+test evaluation_order_survives_wire_packing ... ok
+test every_limit_in_both_word_sizes ... ok
+test exclusive_call_requires_disjoint_operands_and_preserves_no_stores ... ok
+test exhaustive_and_lazy_when ... ok
+test explicit_offsets_and_address_domains ... ok
+test float_cast_preprocessing_keeps_theory_obligations_and_models ... ok
+test floating_profile_and_deep_arithmetic ... ok
+test fuse_only_three_matching_guards ... ok
+test history_operators_require_a_postcondition_and_a_signal ... ok
+test invariant_initialization_preservation_exit_and_no_vacuous_zero_trip ... ok
+test ipc_and_wire_use_the_frozen_decoder ... ok
+test join_intersects_read_sets_and_excludes_retained_arm ... ok
+test joins_keep_only_dominating_names_and_live_ranges ... ok
+test joins_merge_values_without_merging_slot_identity ... ok
+test keep_going_collects_independent_errors_only ... ok
+test lexical_positions_and_literal_limits ... ok
+test library_line_endings_match_the_cli_for_comments_and_diagnostics ... ok
+test loan_names_are_not_scalar_requirements ... ok
+test local_loop_selection_and_retry_labels ... ok
+test logical_connectives_in_executable_tests_have_a_specific_hint ... ok
+test move_and_borrows_preserve_identity ... ok
+test named_store_offsets_do_not_truncate_or_repeat_observations ... ok
+test nested_and_checked_joins_have_real_predecessors ... ok
+test nested_block_and_expression_budgets_are_independent ... ok
+test nested_input_limits_are_diagnostics ... ok
+test nested_signed_blocks_and_arithmetic_keep_both_depth_budgets ... ok
+test nested_slice_failures_and_expressions_keep_both_depth_budgets ... ok
+test nested_traversals_share_both_depth_budgets_with_slice_failures ... ok
+test no_write_before_cancel_and_release_last ... ok
+test only_fully_observed_receipts_can_be_consumed ... ok
+test ordinary_bounds_handle_min_and_max ... ok
+test prefix_is_lazy_and_cannot_be_negated_or_used_as_a_premise ... ok
+test private_functions_and_non_recursive_calls ... ok
+test retry_edges_are_original_predicates ... ok
+test retry_requires_a_limit_and_an_explicit_failure_path ... ok
+test rv64_uses_signed_extension_for_calls_only ... ok
+test simd_aliases_and_protected_protocol_calls_are_opt_in ... ok
+test simd_raw_profiles_match_the_target ... ok
+test single_arbitrary_position_is_shared_and_never_escapes_into_the_abi ... ok
+test slots_and_signals_are_not_wasm_values ... ok
+test subranges_are_bounded_on_success_and_cannot_escape ... ok
+test terminal_when_fallback_uses_the_same_ir_as_a_guard ... ok
+test traversal_keeps_the_latch_and_checks_nonfinal_calls ... ok
+test two_independent_field_masks_and_phis ... ok
+test typed_record_dispatch_and_release_order ... ok
+test value_class_evidence_is_path_local ... ok
+test wire_rejects_bad_layout_and_truncation ... ok
+test wrong_resource_paths ... ok
+
+test result: ok. 67 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 20.20s
+
+     Running tests/one_shot.rs (target/debug/build/aidc/8a342ab2c7bb1c30/out/one_shot-8a342ab2c7bb1c30)
+
+running 7 tests
+test burst_of_old_signals_stays_on_retired_objects ... ok
+test delivery_wins_or_cancel_is_too_early ... ok
+test expired_senders_cannot_be_rebound_as_waiters ... ok
+test foreign_ring_and_corrupt_cancelled_cqe_cannot_retire_the_wait ... ok
+test matching_two_requests_requires_teardown ... ok
+test quota_dup_and_full_queue_fail_before_publication ... ok
+test same_row_and_mask_out_of_order_late_reply ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+   Doc-tests aidc
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+UTC 2026-12-30T22:46:51Z, exit 0
+
+UTC 2026-12-30T22:46:51Z, local changes to ea58f1d1ab3fa7ec68118f63aa5f5df56bbba173, Linux AArch64
+$ PYTHONPATH=tests python3 -B -m unittest -v test_fp_summary test_fp_addresses test_fp_pointwise test_proof_groups test_unknown_profile test_unknown test_workspaces test_internal_procs
+test_archived_group_and_current_group_keep_their_own_selector (test_fp_summary.SummaryTests.test_archived_group_and_current_group_keep_their_own_selector) ... ok
+test_budget_is_not_retried (test_fp_summary.SummaryTests.test_budget_is_not_retried) ... ok
+test_classifier_same_word_before_loop_and_in_contract (test_fp_summary.SummaryTests.test_classifier_same_word_before_loop_and_in_contract) ... ok
+test_examples (test_fp_summary.SummaryTests.test_examples) ... ok
+test_group_only_exposes_existing_premises (test_fp_summary.SummaryTests.test_group_only_exposes_existing_premises) ... ok
+test_no_conclusion_from_an_unconstrained_return (test_fp_summary.SummaryTests.test_no_conclusion_from_an_unconstrained_return) ... ok
+test_sign_plane_and_write_witnesses (test_fp_summary.SummaryTests.test_sign_plane_and_write_witnesses) ... ok
+test_split_cannot_exclude_a_model_or_pin_intermediate_state (test_fp_summary.SummaryTests.test_split_cannot_exclude_a_model_or_pin_intermediate_state) ... ok
+test_alternating_assignment_is_only_a_search_hint (test_fp_addresses.AddressProofs.test_alternating_assignment_is_only_a_search_hint) ... ok
+test_equal_subscripts_do_not_need_new_smt_inputs (test_fp_addresses.AddressProofs.test_equal_subscripts_do_not_need_new_smt_inputs) ... ok
+test_later_step_preserves_the_complement_and_separates_coefficients (test_fp_addresses.AddressProofs.test_later_step_preserves_the_complement_and_separates_coefficients) ... ok
+test_record_field_in_hint_does_not_authorize_an_early_stop (test_fp_addresses.AddressProofs.test_record_field_in_hint_does_not_authorize_an_early_stop) ... ok
+test_stale_value_rejected_after_call (test_fp_addresses.AddressProofs.test_stale_value_rejected_after_call) ... ok
+test_direct_and_grouped (test_fp_pointwise.PointwiseTests.test_direct_and_grouped) ... ok
+test_entry_checks_and_false_root_claim (test_fp_pointwise.PointwiseTests.test_entry_checks_and_false_root_claim) ... ok
+test_exact_equations_and_limiting_congruences (test_fp_pointwise.PointwiseTests.test_exact_equations_and_limiting_congruences) ... ok
+test_exact_ieee_predicates_and_exhaustive_split (test_fp_pointwise.PointwiseTests.test_exact_ieee_predicates_and_exhaustive_split) ... ok
+test_incomplete_premises_never_reach_the_solver (test_fp_pointwise.PointwiseTests.test_incomplete_premises_never_reach_the_solver) ... ok
+test_no_retry_after_unknown (test_fp_pointwise.PointwiseTests.test_no_retry_after_unknown) ... ok
+test_numeric_guards_with_counter_invariants (test_fp_pointwise.PointwiseTests.test_numeric_guards_with_counter_invariants) ... ok
+test_premises_preserve_every_counterexample_in_each_group (test_fp_pointwise.PointwiseTests.test_premises_preserve_every_counterexample_in_each_group) ... ok
+test_scalar_quotient_search_covers_inputs_outside_every_hint (test_fp_pointwise.PointwiseTests.test_scalar_quotient_search_covers_inputs_outside_every_hint) ... ok
+test_scoped_unknown_keeps_entry_and_query_index (test_fp_pointwise.PointwiseTests.test_scoped_unknown_keeps_entry_and_query_index) ... ok
+test_signed_zeros_infinities_and_nan_in_ordered_conditions (test_fp_pointwise.PointwiseTests.test_signed_zeros_infinities_and_nan_in_ordered_conditions) ... ok
+test_strict_finiteness_of_all_bit_patterns (test_fp_pointwise.PointwiseTests.test_strict_finiteness_of_all_bit_patterns) ... ok
+test_strict_order_for_arbitrary_ieee_words (test_fp_pointwise.PointwiseTests.test_strict_order_for_arbitrary_ieee_words) ... ok
+test_unsampled_weight_has_concrete_witness (test_fp_pointwise.PointwiseTests.test_unsampled_weight_has_concrete_witness) ... ok
+test_complete_ordered_partition_and_last_partial_group (test_proof_groups.GroupTests.test_complete_ordered_partition_and_last_partial_group) ... ok
+test_entry_and_call_requirements_are_not_grouped (test_proof_groups.GroupTests.test_entry_and_call_requirements_are_not_grouped) ... ok
+test_first_false_or_undefined_member_and_real_input (test_proof_groups.GroupTests.test_first_false_or_undefined_member_and_real_input) ... ok
+test_inconclusive_refinement_has_its_own_exact_context (test_proof_groups.GroupTests.test_inconclusive_refinement_has_its_own_exact_context) ... ok
+test_profile_and_cache_are_scoped_by_schedule (test_proof_groups.GroupTests.test_profile_and_cache_are_scoped_by_schedule) ... ok
+test_profile_does_not_cache_partial_group_results (test_proof_groups.GroupTests.test_profile_does_not_cache_partial_group_results) ... ok
+test_queries_and_code (test_proof_groups.GroupTests.test_queries_and_code) ... ok
+test_unknown_stops_at_group_without_refinement (test_proof_groups.GroupTests.test_unknown_stops_at_group_without_refinement) ... ok
+test_cli_retains_failure_and_refuses_to_replace_a_report (test_unknown_profile.ProfileTests.test_cli_retains_failure_and_refuses_to_replace_a_report) ... ok
+test_isolated_timeout_cannot_be_a_proof (test_unknown_profile.ProfileTests.test_isolated_timeout_cannot_be_a_proof) ... ok
+test_known_shapes (test_unknown_profile.ProfileTests.test_known_shapes) ... ok
+test_rejects_noncanonical_transcripts_before_any_replay (test_unknown_profile.ProfileTests.test_rejects_noncanonical_transcripts_before_any_replay) ... ok
+test_replay_does_not_change_unknown (test_unknown_profile.ProfileTests.test_replay_does_not_change_unknown) ... ok
+test_batch_continues_after_unknown_without_producing_an_object (test_unknown.UnknownTests.test_batch_continues_after_unknown_without_producing_an_object) ... ok
+test_exact_unproved_item_and_no_object (test_unknown.UnknownTests.test_exact_unproved_item_and_no_object) ... ok
+test_missing_reason_never_moves_the_location_or_creates_a_witness (test_unknown.UnknownTests.test_missing_reason_never_moves_the_location_or_creates_a_witness) ... ok
+test_abi_is_nominal_and_preserves_old_versions (test_workspaces.WorkspaceTests.test_abi_is_nominal_and_preserves_old_versions) ... ok
+test_decisions (test_workspaces.WorkspaceTests.test_decisions) ... ok
+test_distinct_ownership_and_whole_borrow (test_workspaces.WorkspaceTests.test_distinct_ownership_and_whole_borrow) ... ok
+test_graph_rechecks_layout_and_borrow_origins (test_workspaces.WorkspaceTests.test_graph_rechecks_layout_and_borrow_origins) ... ok
+test_local_aliases_and_chunk_segments (test_workspaces.WorkspaceTests.test_local_aliases_and_chunk_segments) ... ok
+test_mutation_counterexample_keeps_aggregate_shape (test_workspaces.WorkspaceTests.test_mutation_counterexample_keeps_aggregate_shape) ... ok
+test_padding_and_build_provenance (test_workspaces.WorkspaceTests.test_padding_and_build_provenance) ... ok
+test_precondition_at_the_group_call (test_workspaces.WorkspaceTests.test_precondition_at_the_group_call) ... ok
+test_projection_and_replay (test_workspaces.WorkspaceTests.test_projection_and_replay) ... ok
+test_cfg_verifies_exclusivity_and_effects_independently (test_internal_procs.InternalTests.test_cfg_verifies_exclusivity_and_effects_independently) ... ok
+test_conditional_effect_and_writeback (test_internal_procs.InternalTests.test_conditional_effect_and_writeback) ... ok
+test_exact_arguments_and_read_order (test_internal_procs.InternalTests.test_exact_arguments_and_read_order) ... ok
+test_examples_and_failures (test_internal_procs.InternalTests.test_examples_and_failures) ... ok
+test_loop_and_precision (test_internal_procs.InternalTests.test_loop_and_precision) ... ok
+test_nested_state_and_old (test_internal_procs.InternalTests.test_nested_state_and_old) ... ok
+test_no_hidden_implementation_facts_or_synthetic_input (test_internal_procs.InternalTests.test_no_hidden_implementation_facts_or_synthetic_input) ... ok
+test_scoped_borrows_inside_helpers_preserve_the_external_trace (test_internal_procs.InternalTests.test_scoped_borrows_inside_helpers_preserve_the_external_trace) ... ok
+test_second_requirement_sees_the_first_write (test_internal_procs.InternalTests.test_second_requirement_sees_the_first_write) ... ok
+test_verified_callee_and_memory_summary (test_internal_procs.InternalTests.test_verified_callee_and_memory_summary) ... ok
+
+----------------------------------------------------------------------
+Ran 62 tests in 36.609s
+
+OK
+UTC 2026-12-30T22:47:30Z, exit 0
+
+UTC 2026-12-30T22:42:28Z, Linux AArch64, changes to ea58f1d1ab3fa7ec68118f63aa5f5df56bbba173, program family test_fp_summary
+13 {'OK': 4, 'E72': 9}
+debug group size 1
+PASS debug: 13 cases, 4 identical IR, 9 identical codes and positions (1 error codes)
+debug group size 8
+PASS debug: 13 cases, 4 identical IR, 9 identical codes and positions (1 error codes)
+release group size 1
+PASS release: 13 cases, 4 identical IR, 9 identical codes and positions (1 error codes)
+release group size 8
+PASS release: 13 cases, 4 identical IR, 9 identical codes and positions (1 error codes)
+UTC 2026-12-30T22:43:55Z, exit 0
+
+UTC 2026-12-30T22:39:40Z, Linux AArch64, CPU 7. Changes to ea58f1d1ab3fa7ec68118f63aa5f5df56bbba173
+$ python3 -B -m verification.tide_controls ../Tide --proof-only --groups 8 1 --precision f64 f32
+PASS f64 Python and Rust 8 original c50871ee10752a764b307d587af519a8a183bb8feb3754405b9dcc444d9719e0 108 claims and ordered energy
+PASS f64 Python group 8 wrong-beta-sign E72 (289, 21) {"actions":[],"cause":"false","condition":10,"exit_line":349,"family":{"binder":"j","index":0},"inputs":{"live.dir[0]":"0x4014000000000000","live.dir[128]":"0x4014000000000000","live.dir[1]":"0x4014000000000000","live.height[0]":"0x4000000000000000","live.rx[0]":"0x4008000000000000","live.ry[0]":"0x4010000000000000","s.alpha":"0x3fd0000000000000","s.beta":"0x3fd0000000000000","s.gamma":"0x3fd0000000000000","s.residual":"0x3fd0000000000000","s.tick":"0","ticket":"0","tmp.g[0]":"0x4026000000000000","tmp.p[0]":"0x4028000000000000","tmp.qx[0]":"0x4018000000000000","tmp.qy[0]":"0x401c000000000000","tmp.rx[0]":"0x4022000000000000","tmp.rx[127]":"0x4022000000000000","tmp.ry[0]":"0x4024000000000000","tmp.ry[16256]":"0x4024000000000000","tmp.x[0]":"0x4020000000000000"},"modular":true,"result":"0"}
+PASS f64 Rust group 8 wrong-beta-sign E72 (289, 21) {"actions":[],"cause":"false","condition":10,"exit_line":349,"family":{"binder":"j","index":0},"inputs":{"live.dir[0]":"0x4014000000000000","live.dir[128]":"0x4014000000000000","live.dir[1]":"0x4014000000000000","live.height[0]":"0x4000000000000000","live.rx[0]":"0x4008000000000000","live.ry[0]":"0x4010000000000000","s.alpha":"0x3fd0000000000000","s.beta":"0x3fd0000000000000","s.gamma":"0x3fd0000000000000","s.residual":"0x3fd0000000000000","s.tick":"511","ticket":"511","tmp.g[0]":"0x4026000000000000","tmp.p[0]":"0x4028000000000000","tmp.qx[0]":"0x4018000000000000","tmp.qy[0]":"0x401c000000000000","tmp.rx[0]":"0x4022000000000000","tmp.rx[127]":"0x4022000000000000","tmp.ry[0]":"0x4024000000000000","tmp.ry[16256]":"0x4024000000000000","tmp.x[0]":"0x4020000000000000"},"modular":true,"result":"0"}
+PASS f64 Python group 8 swap-residual E72 (281, 21) {"actions":[],"cause":"false","condition":8,"exit_line":349,"family":{"binder":"j","index":0},"inputs":{"live.dir[0]":"0x4014000000000000","live.dir[128]":"0x4014000000000000","live.dir[1]":"0x4014000000000000","live.height[0]":"0x4000000000000000","live.rx[0]":"0x4008000000000000","live.ry[0]":"0x4010000000000000","s.alpha":"0x3fd0000000000000","s.beta":"0x3fd0000000000000","s.gamma":"0x3fd0000000000000","s.residual":"0x3fd0000000000000","s.tick":"0","ticket":"0","tmp.g[0]":"0x4026000000000000","tmp.p[0]":"0x4028000000000000","tmp.qx[0]":"0x4018000000000000","tmp.qy[0]":"0x401c000000000000","tmp.rx[0]":"0x4022000000000000","tmp.rx[127]":"0x4022000000000000","tmp.ry[0]":"0x4024000000000000","tmp.ry[16256]":"0x4024000000000000","tmp.x[0]":"0x4020000000000000"},"modular":true,"result":"0"}
+PASS f64 Rust group 8 swap-residual E72 (281, 21) {"actions":[],"cause":"false","condition":8,"exit_line":349,"family":{"binder":"j","index":0},"inputs":{"live.dir[0]":"0x4014000000000000","live.dir[128]":"0x4014000000000000","live.dir[1]":"0x4014000000000000","live.height[0]":"0x4000000000000000","live.rx[0]":"0x4008000000000000","live.ry[0]":"0x4010000000000000","s.alpha":"0x3fd0000000000000","s.beta":"0x3fd0000000000000","s.gamma":"0x3fd0000000000000","s.residual":"0x3fd0000000000000","s.tick":"0","ticket":"0","tmp.g[0]":"0x4026000000000000","tmp.p[0]":"0x4028000000000000","tmp.qx[0]":"0x4018000000000000","tmp.qy[0]":"0x401c000000000000","tmp.rx[0]":"0x4022000000000000","tmp.rx[127]":"0x4022000000000000","tmp.ry[0]":"0x4024000000000000","tmp.ry[16256]":"0x4024000000000000","tmp.x[0]":"0x4020000000000000"},"modular":true,"result":"0"}
+PASS f64 Python group 8 overwrite-before-commit E72 (277, 21) {"actions":[],"cause":"false","condition":4,"exit_line":338,"inputs":{"live.dir[0]":"0x4014000000000000","live.dir[128]":"0x4014000000000000","live.dir[1]":"0x4014000000000000","live.height[0]":"0x4000000000000000","live.rx[0]":"0x4008000000000000","live.ry[0]":"0x4010000000000000","s.alpha":"0x3fd0000000000000","s.beta":"0x3fd0000000000000","s.gamma":"0x3fd0000000000000","s.residual":"0x3fd0000000000000","s.tick":"0","ticket":"0","tmp.g[0]":"0x4026000000000000","tmp.p[0]":"0x4028000000000000","tmp.qx[0]":"0x4018000000000000","tmp.qy[0]":"0x401c000000000000","tmp.rx[0]":"0x4022000000000000","tmp.rx[127]":"0x4022000000000000","tmp.ry[0]":"0x4024000000000000","tmp.ry[16256]":"0x4024000000000000","tmp.x[0]":"0x4020000000000000"},"modular":true,"result":"13"}
+PASS f64 Rust group 8 overwrite-before-commit E72 (277, 21) {"actions":[],"cause":"false","condition":4,"exit_line":338,"inputs":{"live.dir[0]":"0x4014000000000000","live.dir[128]":"0x4014000000000000","live.dir[1]":"0x4014000000000000","live.height[0]":"0x4000000000000000","live.rx[0]":"0x4008000000000000","live.ry[0]":"0x4010000000000000","s.alpha":"0x3fd0000000000000","s.beta":"0x3fd0000000000000","s.gamma":"0x3fd0000000000000","s.residual":"0x3fd0000000000000","s.tick":"0","ticket":"0","tmp.g[0]":"0x4026000000000000","tmp.p[0]":"0x4028000000000000","tmp.qx[0]":"0x4018000000000000","tmp.qy[0]":"0x401c000000000000","tmp.rx[0]":"0x4022000000000000","tmp.rx[127]":"0x4022000000000000","tmp.ry[0]":"0x4024000000000000","tmp.ry[16256]":"0x4024000000000000","tmp.x[0]":"0x4020000000000000"},"modular":true,"result":"13"}
+PASS f64 Python and Rust 1 original c50871ee10752a764b307d587af519a8a183bb8feb3754405b9dcc444d9719e0 108 claims and ordered energy
+PASS f64 Python group 1 wrong-beta-sign E72 (289, 21) {"actions":[],"cause":"false","condition":10,"exit_line":349,"family":{"binder":"j","index":0},"inputs":{"live.dir[0]":"0x4014000000000000","live.dir[128]":"0x4014000000000000","live.dir[1]":"0x4014000000000000","live.height[0]":"0x4000000000000000","live.rx[0]":"0x4008000000000000","live.ry[0]":"0x4010000000000000","s.alpha":"0x3fd0000000000000","s.beta":"0x3fd0000000000000","s.gamma":"0x3fd0000000000000","s.residual":"0x3fd0000000000000","s.tick":"0","ticket":"0","tmp.g[0]":"0x4026000000000000","tmp.p[0]":"0x4028000000000000","tmp.qx[0]":"0x4018000000000000","tmp.qy[0]":"0x401c000000000000","tmp.rx[0]":"0x4022000000000000","tmp.rx[127]":"0x4022000000000000","tmp.ry[0]":"0x4024000000000000","tmp.ry[16256]":"0x4024000000000000","tmp.x[0]":"0x4020000000000000"},"modular":true,"result":"0"}
+PASS f64 Rust group 1 wrong-beta-sign E72 (289, 21) {"actions":[],"cause":"false","condition":10,"exit_line":349,"family":{"binder":"j","index":0},"inputs":{"live.dir[0]":"0x4014000000000000","live.dir[128]":"0x4014000000000000","live.dir[1]":"0x4014000000000000","live.height[0]":"0x4000000000000000","live.rx[0]":"0x4008000000000000","live.ry[0]":"0x4010000000000000","s.alpha":"0x3fd0000000000000","s.beta":"0x3fd0000000000000","s.gamma":"0x3fd0000000000000","s.residual":"0x3fd0000000000000","s.tick":"511","ticket":"511","tmp.g[0]":"0x4026000000000000","tmp.p[0]":"0x4028000000000000","tmp.qx[0]":"0x4018000000000000","tmp.qy[0]":"0x401c000000000000","tmp.rx[0]":"0x4022000000000000","tmp.rx[127]":"0x4022000000000000","tmp.ry[0]":"0x4024000000000000","tmp.ry[16256]":"0x4024000000000000","tmp.x[0]":"0x4020000000000000"},"modular":true,"result":"0"}
+PASS f64 Python group 1 swap-residual E72 (281, 21) {"actions":[],"cause":"false","condition":8,"exit_line":349,"family":{"binder":"j","index":0},"inputs":{"live.dir[0]":"0x4014000000000000","live.dir[128]":"0x4014000000000000","live.dir[1]":"0x4014000000000000","live.height[0]":"0x4000000000000000","live.rx[0]":"0x4008000000000000","live.ry[0]":"0x4010000000000000","s.alpha":"0x3fd0000000000000","s.beta":"0x3fd0000000000000","s.gamma":"0x3fd0000000000000","s.residual":"0x3fd0000000000000","s.tick":"0","ticket":"0","tmp.g[0]":"0x4026000000000000","tmp.p[0]":"0x4028000000000000","tmp.qx[0]":"0x4018000000000000","tmp.qy[0]":"0x401c000000000000","tmp.rx[0]":"0x4022000000000000","tmp.rx[127]":"0x4022000000000000","tmp.ry[0]":"0x4024000000000000","tmp.ry[16256]":"0x4024000000000000","tmp.x[0]":"0x4020000000000000"},"modular":true,"result":"0"}
+PASS f64 Rust group 1 swap-residual E72 (281, 21) {"actions":[],"cause":"false","condition":8,"exit_line":349,"family":{"binder":"j","index":0},"inputs":{"live.dir[0]":"0x4014000000000000","live.dir[128]":"0x4014000000000000","live.dir[1]":"0x4014000000000000","live.height[0]":"0x4000000000000000","live.rx[0]":"0x4008000000000000","live.ry[0]":"0x4010000000000000","s.alpha":"0x3fd0000000000000","s.beta":"0x3fd0000000000000","s.gamma":"0x3fd0000000000000","s.residual":"0x3fd0000000000000","s.tick":"0","ticket":"0","tmp.g[0]":"0x4026000000000000","tmp.p[0]":"0x4028000000000000","tmp.qx[0]":"0x4018000000000000","tmp.qy[0]":"0x401c000000000000","tmp.rx[0]":"0x4022000000000000","tmp.rx[127]":"0x4022000000000000","tmp.ry[0]":"0x4024000000000000","tmp.ry[16256]":"0x4024000000000000","tmp.x[0]":"0x4020000000000000"},"modular":true,"result":"0"}
+PASS f64 Python group 1 overwrite-before-commit E72 (277, 21) {"actions":[],"cause":"false","condition":4,"exit_line":338,"inputs":{"live.dir[0]":"0x4014000000000000","live.dir[128]":"0x4014000000000000","live.dir[1]":"0x4014000000000000","live.height[0]":"0x4000000000000000","live.rx[0]":"0x4008000000000000","live.ry[0]":"0x4010000000000000","s.alpha":"0x3fd0000000000000","s.beta":"0x3fd0000000000000","s.gamma":"0x3fd0000000000000","s.residual":"0x3fd0000000000000","s.tick":"0","ticket":"0","tmp.g[0]":"0x4026000000000000","tmp.p[0]":"0x4028000000000000","tmp.qx[0]":"0x4018000000000000","tmp.qy[0]":"0x401c000000000000","tmp.rx[0]":"0x4022000000000000","tmp.rx[127]":"0x4022000000000000","tmp.ry[0]":"0x4024000000000000","tmp.ry[16256]":"0x4024000000000000","tmp.x[0]":"0x4020000000000000"},"modular":true,"result":"13"}
+PASS f64 Rust group 1 overwrite-before-commit E72 (277, 21) {"actions":[],"cause":"false","condition":4,"exit_line":338,"inputs":{"live.dir[0]":"0x4014000000000000","live.dir[128]":"0x4014000000000000","live.dir[1]":"0x4014000000000000","live.height[0]":"0x4000000000000000","live.rx[0]":"0x4008000000000000","live.ry[0]":"0x4010000000000000","s.alpha":"0x3fd0000000000000","s.beta":"0x3fd0000000000000","s.gamma":"0x3fd0000000000000","s.residual":"0x3fd0000000000000","s.tick":"0","ticket":"0","tmp.g[0]":"0x4026000000000000","tmp.p[0]":"0x4028000000000000","tmp.qx[0]":"0x4018000000000000","tmp.qy[0]":"0x401c000000000000","tmp.rx[0]":"0x4022000000000000","tmp.rx[127]":"0x4022000000000000","tmp.ry[0]":"0x4024000000000000","tmp.ry[16256]":"0x4024000000000000","tmp.x[0]":"0x4020000000000000"},"modular":true,"result":"13"}
+PASS f32 Python and Rust 8 original c0c5ef7b96359026c134f30146306e10993456909760f34d8a87e571d7933181 108 claims and ordered energy
+PASS f32 Python group 8 wrong-beta-sign E72 (289, 21) {"actions":[],"cause":"false","condition":10,"exit_line":349,"family":{"binder":"j","index":0},"inputs":{"live.dir[0]":"0x40a00000","live.dir[128]":"0x40a00000","live.dir[1]":"0x40a00000","live.height[0]":"0x40000000","live.rx[0]":"0x40400000","live.ry[0]":"0x40800000","s.alpha":"0x3e800000","s.beta":"0x3e800000","s.gamma":"0x3e800000","s.residual":"0x3e800000","s.tick":"0","ticket":"0","tmp.g[0]":"0x41300000","tmp.p[0]":"0x41400000","tmp.qx[0]":"0x40c00000","tmp.qy[0]":"0x40e00000","tmp.rx[0]":"0x41100000","tmp.rx[127]":"0x41100000","tmp.ry[0]":"0x41200000","tmp.ry[16256]":"0x41200000","tmp.x[0]":"0x41000000"},"modular":true,"result":"0"}
+PASS f32 Rust group 8 wrong-beta-sign E72 (289, 21) {"actions":[],"cause":"false","condition":10,"exit_line":349,"family":{"binder":"j","index":0},"inputs":{"live.dir[0]":"0x40a00000","live.dir[128]":"0x40a00000","live.dir[1]":"0x40a00000","live.height[0]":"0x40000000","live.rx[0]":"0x40400000","live.ry[0]":"0x40800000","s.alpha":"0x3e800000","s.beta":"0x3e800000","s.gamma":"0x3e800000","s.residual":"0x3e800000","s.tick":"0","ticket":"0","tmp.g[0]":"0x41300000","tmp.p[0]":"0x41400000","tmp.qx[0]":"0x40c00000","tmp.qy[0]":"0x40e00000","tmp.rx[0]":"0x41100000","tmp.rx[127]":"0x41100000","tmp.ry[0]":"0x41200000","tmp.ry[16256]":"0x41200000","tmp.x[0]":"0x41000000"},"modular":true,"result":"0"}
+PASS f32 Python group 8 swap-residual E72 (281, 21) {"actions":[],"cause":"false","condition":8,"exit_line":349,"family":{"binder":"j","index":0},"inputs":{"live.dir[0]":"0x40a00000","live.dir[128]":"0x40a00000","live.dir[1]":"0x40a00000","live.height[0]":"0x40000000","live.rx[0]":"0x40400000","live.ry[0]":"0x40800000","s.alpha":"0x3e800000","s.beta":"0x3e800000","s.gamma":"0x3e800000","s.residual":"0x3e800000","s.tick":"0","ticket":"0","tmp.g[0]":"0x41300000","tmp.p[0]":"0x41400000","tmp.qx[0]":"0x40c00000","tmp.qy[0]":"0x40e00000","tmp.rx[0]":"0x41100000","tmp.rx[127]":"0x41100000","tmp.ry[0]":"0x41200000","tmp.ry[16256]":"0x41200000","tmp.x[0]":"0x41000000"},"modular":true,"result":"0"}
+PASS f32 Rust group 8 swap-residual E72 (281, 21) {"actions":[],"cause":"false","condition":8,"exit_line":349,"family":{"binder":"j","index":0},"inputs":{"live.dir[0]":"0x40a00000","live.dir[128]":"0x40a00000","live.dir[1]":"0x40a00000","live.height[0]":"0x40000000","live.rx[0]":"0x40400000","live.ry[0]":"0x40800000","s.alpha":"0x3e800000","s.beta":"0x3e800000","s.gamma":"0x3e800000","s.residual":"0x3e800000","s.tick":"0","ticket":"0","tmp.g[0]":"0x41300000","tmp.p[0]":"0x41400000","tmp.qx[0]":"0x40c00000","tmp.qy[0]":"0x40e00000","tmp.rx[0]":"0x41100000","tmp.rx[127]":"0x41100000","tmp.ry[0]":"0x41200000","tmp.ry[16256]":"0x41200000","tmp.x[0]":"0x41000000"},"modular":true,"result":"0"}
+PASS f32 Python group 8 overwrite-before-commit E72 (277, 21) {"actions":[],"cause":"false","condition":4,"exit_line":337,"inputs":{"live.dir[0]":"0x40a00000","live.dir[128]":"0x40a00000","live.dir[1]":"0x40a00000","live.height[0]":"0x40000000","live.rx[0]":"0x40400000","live.ry[0]":"0x40800000","s.alpha":"0x3e800000","s.beta":"0x3e800000","s.gamma":"0x3e800000","s.residual":"0x3e800000","s.tick":"0","ticket":"0","tmp.g[0]":"0x41300000","tmp.p[0]":"0x41400000","tmp.qx[0]":"0x40c00000","tmp.qy[0]":"0x40e00000","tmp.rx[0]":"0x41100000","tmp.rx[127]":"0x41100000","tmp.ry[0]":"0x41200000","tmp.ry[16256]":"0x41200000","tmp.x[0]":"0x41000000"},"modular":true,"result":"12"}
+PASS f32 Rust group 8 overwrite-before-commit E72 (277, 21) {"actions":[],"cause":"false","condition":4,"exit_line":338,"inputs":{"live.dir[0]":"0x40a00000","live.dir[128]":"0x40a00000","live.dir[1]":"0x40a00000","live.height[0]":"0x40000000","live.rx[0]":"0x40400000","live.ry[0]":"0x40800000","s.alpha":"0x3e800000","s.beta":"0x3e800000","s.gamma":"0x3e800000","s.residual":"0x3e800000","s.tick":"0","ticket":"0","tmp.g[0]":"0x41300000","tmp.p[0]":"0x41400000","tmp.qx[0]":"0x40c00000","tmp.qy[0]":"0x40e00000","tmp.rx[0]":"0x41100000","tmp.rx[127]":"0x41100000","tmp.ry[0]":"0x41200000","tmp.ry[16256]":"0x41200000","tmp.x[0]":"0x41000000"},"modular":true,"result":"13"}
+PASS f32 Python and Rust 1 original c0c5ef7b96359026c134f30146306e10993456909760f34d8a87e571d7933181 108 claims and ordered energy
+PASS f32 Python group 1 wrong-beta-sign E72 (289, 21) {"actions":[],"cause":"false","condition":10,"exit_line":349,"family":{"binder":"j","index":0},"inputs":{"live.dir[0]":"0x40a00000","live.dir[128]":"0x40a00000","live.dir[1]":"0x40a00000","live.height[0]":"0x40000000","live.rx[0]":"0x40400000","live.ry[0]":"0x40800000","s.alpha":"0x3e800000","s.beta":"0x3e800000","s.gamma":"0x3e800000","s.residual":"0x3e800000","s.tick":"0","ticket":"0","tmp.g[0]":"0x41300000","tmp.p[0]":"0x41400000","tmp.qx[0]":"0x40c00000","tmp.qy[0]":"0x40e00000","tmp.rx[0]":"0x41100000","tmp.rx[127]":"0x41100000","tmp.ry[0]":"0x41200000","tmp.ry[16256]":"0x41200000","tmp.x[0]":"0x41000000"},"modular":true,"result":"0"}
+PASS f32 Rust group 1 wrong-beta-sign E72 (289, 21) {"actions":[],"cause":"false","condition":10,"exit_line":349,"family":{"binder":"j","index":0},"inputs":{"live.dir[0]":"0x40a00000","live.dir[128]":"0x40a00000","live.dir[1]":"0x40a00000","live.height[0]":"0x40000000","live.rx[0]":"0x40400000","live.ry[0]":"0x40800000","s.alpha":"0x3e800000","s.beta":"0x3e800000","s.gamma":"0x3e800000","s.residual":"0x3e800000","s.tick":"0","ticket":"0","tmp.g[0]":"0x41300000","tmp.p[0]":"0x41400000","tmp.qx[0]":"0x40c00000","tmp.qy[0]":"0x40e00000","tmp.rx[0]":"0x41100000","tmp.rx[127]":"0x41100000","tmp.ry[0]":"0x41200000","tmp.ry[16256]":"0x41200000","tmp.x[0]":"0x41000000"},"modular":true,"result":"0"}
+PASS f32 Python group 1 swap-residual E72 (281, 21) {"actions":[],"cause":"false","condition":8,"exit_line":349,"family":{"binder":"j","index":0},"inputs":{"live.dir[0]":"0x40a00000","live.dir[128]":"0x40a00000","live.dir[1]":"0x40a00000","live.height[0]":"0x40000000","live.rx[0]":"0x40400000","live.ry[0]":"0x40800000","s.alpha":"0x3e800000","s.beta":"0x3e800000","s.gamma":"0x3e800000","s.residual":"0x3e800000","s.tick":"0","ticket":"0","tmp.g[0]":"0x41300000","tmp.p[0]":"0x41400000","tmp.qx[0]":"0x40c00000","tmp.qy[0]":"0x40e00000","tmp.rx[0]":"0x41100000","tmp.rx[127]":"0x41100000","tmp.ry[0]":"0x41200000","tmp.ry[16256]":"0x41200000","tmp.x[0]":"0x41000000"},"modular":true,"result":"0"}
+PASS f32 Rust group 1 swap-residual E72 (281, 21) {"actions":[],"cause":"false","condition":8,"exit_line":349,"family":{"binder":"j","index":0},"inputs":{"live.dir[0]":"0x40a00000","live.dir[128]":"0x40a00000","live.dir[1]":"0x40a00000","live.height[0]":"0x40000000","live.rx[0]":"0x40400000","live.ry[0]":"0x40800000","s.alpha":"0x3e800000","s.beta":"0x3e800000","s.gamma":"0x3e800000","s.residual":"0x3e800000","s.tick":"0","ticket":"0","tmp.g[0]":"0x41300000","tmp.p[0]":"0x41400000","tmp.qx[0]":"0x40c00000","tmp.qy[0]":"0x40e00000","tmp.rx[0]":"0x41100000","tmp.rx[127]":"0x41100000","tmp.ry[0]":"0x41200000","tmp.ry[16256]":"0x41200000","tmp.x[0]":"0x41000000"},"modular":true,"result":"0"}
+PASS f32 Python group 1 overwrite-before-commit E72 (277, 21) {"actions":[],"cause":"false","condition":4,"exit_line":337,"inputs":{"live.dir[0]":"0x40a00000","live.dir[128]":"0x40a00000","live.dir[1]":"0x40a00000","live.height[0]":"0x40000000","live.rx[0]":"0x40400000","live.ry[0]":"0x40800000","s.alpha":"0x3e800000","s.beta":"0x3e800000","s.gamma":"0x3e800000","s.residual":"0x3e800000","s.tick":"0","ticket":"0","tmp.g[0]":"0x41300000","tmp.p[0]":"0x41400000","tmp.qx[0]":"0x40c00000","tmp.qy[0]":"0x40e00000","tmp.rx[0]":"0x41100000","tmp.rx[127]":"0x41100000","tmp.ry[0]":"0x41200000","tmp.ry[16256]":"0x41200000","tmp.x[0]":"0x41000000"},"modular":true,"result":"12"}
+PASS f32 Rust group 1 overwrite-before-commit E72 (277, 21) {"actions":[],"cause":"false","condition":4,"exit_line":338,"inputs":{"live.dir[0]":"0x40a00000","live.dir[128]":"0x40a00000","live.dir[1]":"0x40a00000","live.height[0]":"0x40000000","live.rx[0]":"0x40400000","live.ry[0]":"0x40800000","s.alpha":"0x3e800000","s.beta":"0x3e800000","s.gamma":"0x3e800000","s.residual":"0x3e800000","s.tick":"0","ticket":"0","tmp.g[0]":"0x41300000","tmp.p[0]":"0x41400000","tmp.qx[0]":"0x40c00000","tmp.qy[0]":"0x40e00000","tmp.rx[0]":"0x41100000","tmp.rx[127]":"0x41100000","tmp.ry[0]":"0x41200000","tmp.ry[16256]":"0x41200000","tmp.x[0]":"0x41000000"},"modular":true,"result":"13"}
+UTC 2026-12-30T22:44:45Z, exit 0
+
+UTC 2026-12-30T22:44:59Z, Linux AArch64, CPU 7. Changes to ea58f1d1ab3fa7ec68118f63aa5f5df56bbba173
+$ python3 -B -m verification.tide_controls ../Tide --execution-only
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+wrong-beta-sign status 0, dir[0] reference=-0x1.eb852ap-4 changed=0x1.eb851ap-4
+swap-residual status 0, ry[0] reference=-0x1.99999ap-3 changed=0x1.333334p-1
+overwrite-before-commit status 8, height[0] reference=-0x1.99999ap-3 changed=0x0p+0
+PASS f32 aarch64 three concrete transitions f510b607ca0ae1c65452d04b4b87cecb7100ce8e3f4b04e24846c6a44dfd125b
+PASS QEMU user riscv64 3 CPU profiles
+PASS f32 riscv64 three concrete transitions 4be2a271f8dae5e1c7411daf2ba501cc73b0bfb8c51fd6b4fd22b4b1ac237134
+PASS QEMU user x86_64 1 CPU profiles
+PASS f32 x86_64 three concrete transitions 8e18321235f2f495055f90358811df44a8b47c9a91c7e057d155157e92c3a5f3
+PASS Node Wasm32 C11 guest, zero imports
+PASS f32 wasm32 three concrete transitions 814e0da22b1e231d6020153814b1ff11feee1b435f799b5dd3c725277693d7dd
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+wrong-beta-sign status 0, dir[0] reference=-0x1.eb851eb851eb6p-4 changed=0x1.eb851eb851ebep-4
+swap-residual status 0, ry[0] reference=-0x1.999999999999ap-3 changed=0x1.3333333333333p-1
+overwrite-before-commit status 8, height[0] reference=-0x1.999999999999ap-3 changed=0x0p+0
+PASS f64 aarch64 three concrete transitions a61fd9822165c5c9af17f4bb7cd5f04e03544c649072e2f2e07d9d8bda73165f
+PASS QEMU user riscv64 3 CPU profiles
+PASS f64 riscv64 three concrete transitions 6fca3a9bd748ed548ab56a81797b0516fe6222e2c89db91f900b97d9f86d6b35
+PASS QEMU user x86_64 1 CPU profiles
+PASS f64 x86_64 three concrete transitions 63c85d02299d16f12544666e174a6b7353707877d754e673418ee389a8095f16
+PASS Node Wasm32 C11 guest, zero imports
+PASS f64 wasm32 three concrete transitions d7cec6cb887cdbec014a28b9e20772cb33ea0a565c9986534cb337499b05f2c8
+UTC 2026-12-30T22:47:10Z, exit 0
+
+UTC 2026-12-30T22:43:55Z, local changes to ea58f1d1ab3fa7ec68118f63aa5f5df56bbba173, Linux AArch64
+$ taskset -c 4 python3 -B -m verification.arithmetic.step_points --samples 20
+source 9c84b883e83d27753207dbd2524e39cef890fb353d4d9c1c725aa53bd7f5caa8
+f32 Python 15503 bytes e7e3fc7bf28c57f8e603ed1d506f373782fd6e84be6dda067c3d18668e521245
+accumulate-f32 Python 15503 bytes 8 queries median 377.766 ms p95 433.791 ms samples 433.737,485.808,358.880,412.700,433.791,428.074,431.292,432.740,364.211,360.142,374.507,393.171,356.583,361.946,352.472,362.074,351.717,381.025,372.527,381.418
+f32 Rust 15510 bytes 471902bcd9d3be11e5b7fe91b98bb925cf9f98c9898a62b14b82a6b1d3277da6
+accumulate-f32 Rust 15510 bytes 8 queries median 369.845 ms p95 410.696 ms samples 398.023,373.696,365.013,364.172,372.666,362.336,356.375,369.102,370.237,366.128,411.413,410.036,358.322,374.080,369.452,358.205,361.850,382.293,399.467,410.696
+PASS f32 Python add group 1 E88 i=42 of 80, expected=0x41300000 actual=0x41100000
+PASS f32 Rust add group 1 E88 i=127 of 132, expected=0x41300000 actual=0x41100000
+PASS f32 Python add group 8 E88 i=42 of 80, expected=0x41300000 actual=0x41100000
+PASS f32 Rust add group 8 E88 i=127 of 132, expected=0x41300000 actual=0x41100000
+PASS f32 Python subtract group 1 E88 i=63 of 184, expected=0x41300000 actual=0x3f800000
+PASS f32 Rust subtract group 1 E88 i=164 of 188, expected=0x41300000 actual=0x3f800000
+PASS f32 Python subtract group 8 E88 i=63 of 184, expected=0x41300000 actual=0x3f800000
+PASS f32 Rust subtract group 8 E88 i=164 of 188, expected=0x41300000 actual=0x3f800000
+PASS f32 Python index group 1 E88 i=21 of 27, expected=0x41300000 actual=0x408dddf0
+PASS f32 Rust index group 1 E88 i=48 of 64, expected=0x41300000 actual=0x4f800000
+PASS f32 Python index group 8 E88 i=21 of 27, expected=0x41300000 actual=0x408dddf0
+PASS f32 Rust index group 8 E88 i=48 of 64, expected=0x41300000 actual=0x4f800000
+PASS f32 Python drop-weight group 1 E88 i=0 of 128, expected=0x41300000 actual=0x40e00000
+PASS f32 Rust drop-weight group 1 E88 i=77 of 90, expected=0x41300000 actual=0x40e00000
+PASS f32 Python drop-weight group 8 E88 i=0 of 128, expected=0x41300000 actual=0x40e00000
+PASS f32 Rust drop-weight group 8 E88 i=77 of 90, expected=0x41300000 actual=0x40e00000
+PASS f32 Python quiet group 1 E88 i=64 of 96, expected=0x7fc00000 actual=0x0
+PASS f32 Rust quiet group 1 E88 i=0 of 191, expected=0x7fc00000 actual=0x0
+PASS f32 Python quiet group 8 E88 i=64 of 96, expected=0x7fc00000 actual=0x0
+PASS f32 Rust quiet group 8 E88 i=0 of 191, expected=0x7fc00000 actual=0x0
+PASS f32 Python no-nan-clause group 1 E88 i=191 of 192, expected=0x7fc00000 actual=0x7fc00000
+PASS f32 Rust no-nan-clause group 1 E88 i=63 of 191, expected=0x7fc00000 actual=0x7fc00000
+PASS f32 Python no-nan-clause group 8 E88 i=191 of 192, expected=0x7fc00000 actual=0x7fc00000
+PASS f32 Rust no-nan-clause group 8 E88 i=63 of 191, expected=0x7fc00000 actual=0x7fc00000
+PASS f32 Python complement group 1 E72 weight=0.25
+PASS f32 Rust complement group 1 E72 weight=0.25
+PASS f32 Python complement group 8 E72 weight=0.25
+PASS f32 Rust complement group 8 E72 weight=0.25
+f64 Python 16015 bytes 37a3df8c600e50846f26ce407b34721238c2eb442599157a666f215721a776b7
+accumulate-f64 Python 16015 bytes 8 queries median 914.657 ms p95 1306.235 ms samples 1001.306,922.711,863.633,854.648,876.068,886.523,913.266,872.882,849.529,1023.791,1054.544,1042.333,1217.726,916.047,1306.235,1351.476,790.338,848.539,744.980,1059.309
+f64 Rust 16022 bytes eeb480db0baf49baa1b0101f0d5265d6bfc1967bbb5e4cf1c4b1fa2212b30a60
+accumulate-f64 Rust 16022 bytes 8 queries median 815.639 ms p95 862.104 ms samples 730.020,714.113,740.377,794.108,973.229,708.815,690.645,674.122,708.550,685.022,816.535,815.102,850.183,855.738,836.377,816.177,857.789,856.613,849.781,862.104
+PASS f64 Python add group 1 E88 i=145 of 148, expected=0x4026000000000000 actual=0x4022000000000000
+PASS f64 Rust add group 1 E88 i=191 of 192, expected=0x4026000000000000 actual=0x4022000000000000
+PASS f64 Python add group 8 E88 i=145 of 148, expected=0x4026000000000000 actual=0x4022000000000000
+PASS f64 Rust add group 8 E88 i=191 of 192, expected=0x4026000000000000 actual=0x4022000000000000
+PASS f64 Python subtract group 1 E88 i=63 of 192, expected=0x4026000000000000 actual=0x3ff0000000000000
+PASS f64 Rust subtract group 1 E88 i=79 of 128, expected=0x4026000000000000 actual=0x3ff0000000000000
+PASS f64 Python subtract group 8 E88 i=63 of 192, expected=0x4026000000000000 actual=0x3ff0000000000000
+PASS f64 Rust subtract group 8 E88 i=79 of 128, expected=0x4026000000000000 actual=0x3ff0000000000000
+PASS f64 Python index group 1 E88 i=150 of 192, expected=0x4026000000000000 actual=0x7ff8000000000000
+PASS f64 Rust index group 1 E88 i=119 of 176, expected=0x4026000000000000 actual=0x4008000000000000
+PASS f64 Python index group 8 E88 i=150 of 192, expected=0x4026000000000000 actual=0x7ff8000000000000
+PASS f64 Rust index group 8 E88 i=119 of 176, expected=0x4026000000000000 actual=0x4008000000000000
+PASS f64 Python drop-weight group 1 E88 i=180 of 188, expected=0x4026000000000000 actual=0x401c000000000000
+PASS f64 Rust drop-weight group 1 E88 i=130 of 192, expected=0x4026000000000000 actual=0x401c000000000000
+PASS f64 Python drop-weight group 8 E88 i=180 of 188, expected=0x4026000000000000 actual=0x401c000000000000
+PASS f64 Rust drop-weight group 8 E88 i=130 of 192, expected=0x4026000000000000 actual=0x401c000000000000
+PASS f64 Python quiet group 1 E88 i=131 of 156, expected=0x7ff8000000000000 actual=0x0
+PASS f64 Rust quiet group 1 E88 i=32 of 114, expected=0x7ff8000000000000 actual=0x0
+PASS f64 Python quiet group 8 E88 i=131 of 156, expected=0x7ff8000000000000 actual=0x0
+PASS f64 Rust quiet group 8 E88 i=32 of 114, expected=0x7ff8000000000000 actual=0x0
+PASS f64 Python no-nan-clause group 1 E88 i=160 of 166, expected=0x7ff8000000000000 actual=0x7ff8000000000000
+PASS f64 Rust no-nan-clause group 1 E88 i=63 of 128, expected=0x7ff8000000000000 actual=0x7ff8000000000000
+PASS f64 Python no-nan-clause group 8 E88 i=160 of 166, expected=0x7ff8000000000000 actual=0x7ff8000000000000
+PASS f64 Rust no-nan-clause group 8 E88 i=63 of 128, expected=0x7ff8000000000000 actual=0x7ff8000000000000
+PASS f64 Python complement group 1 E72 weight=0.25
+PASS f64 Rust complement group 1 E72 weight=0.25
+PASS f64 Python complement group 8 E72 weight=0.25
+PASS f64 Rust complement group 8 E72 weight=0.25
+UTC 2026-12-30T22:45:36Z, exit 0
+
+UTC 2026-12-30T22:45:36Z, local changes to ea58f1d1ab3fa7ec68118f63aa5f5df56bbba173, Linux AArch64
+$ taskset -c 4 python3 -B -m verification.tomography --controls
+PASS 320 offsets × 512 detector positions, exact order of separate multiply and add operations
+f32 source 8706 b6cb7c15dd1a15ce855e9934f0588095e26db841280b8a802068b7ab4717c049
+PASS f32 Python operator E88 from=2 at=3 bin=3 weight=0x3e800000 expected=0x4a800000 actual=0xcb800000
+PASS f32 Rust operator E88 from=2 at=3 bin=3 weight=0x3e800000 expected=0x4a800000 actual=0xcb800000
+PASS f32 Python neighbour E88 from=2 at=3 bin=3 weight=0x3e800000 expected=0x4a800000 actual=0x3f000000
+PASS f32 Rust neighbour E88 from=2 at=3 bin=3 weight=0x3e800000 expected=0x4a800000 actual=0x3f000000
+PASS f32 Python rounding E88 from=2 at=3 bin=3 weight=0x3e800000 expected=0x4a800000 actual=0x4a800001
+PASS f32 Rust rounding E88 from=2 at=3 bin=3 weight=0x3e800000 expected=0x4a800000 actual=0x4a800001
+PASS f32 Python left E72 from=2 at=3 bin=2 weight=0x3e800000 expected=0x4b400000 actual=0x4a800000
+PASS f32 Rust left E72 from=2 at=3 bin=2 weight=0x3e800000 expected=0x4b400000 actual=0x4a800000
+PASS f32 Python right E72 from=2 at=3 bin=194 weight=0x3e800000 expected=0x3ea00000 actual=0x3ee00000
+PASS f32 Rust right E72 from=2 at=3 bin=194 weight=0x3e800000 expected=0x3ea00000 actual=0x3ee00000
+PASS f32 Python frame E72 from=2 at=3 bin=0 weight=0x3e800000 expected=0x3e800000 actual=0x429a0000
+PASS f32 Rust frame E72 from=2 at=3 bin=0 weight=0x3e800000 expected=0x3e800000 actual=0x429a0000
+f64 source 8706 7c227a143d51e1c2b44587b4bba0ae6531cb1b6222cc2570b09ab2ab0ee64ca2
+PASS f64 Python operator E88 from=2 at=3 bin=3 weight=0x3fd0000000000000 expected=0x4320000000000000 actual=0xc340000000000000
+PASS f64 Rust operator E88 from=2 at=3 bin=3 weight=0x3fd0000000000000 expected=0x4320000000000000 actual=0xc340000000000000
+PASS f64 Python neighbour E88 from=2 at=3 bin=3 weight=0x3fd0000000000000 expected=0x4320000000000000 actual=0x3fe0000000000000
+PASS f64 Rust neighbour E88 from=2 at=3 bin=3 weight=0x3fd0000000000000 expected=0x4320000000000000 actual=0x3fe0000000000000
+PASS f64 Python rounding E88 from=2 at=3 bin=3 weight=0x3fd0000000000000 expected=0x4320000000000000 actual=0x4320000000000001
+PASS f64 Rust rounding E88 from=2 at=3 bin=3 weight=0x3fd0000000000000 expected=0x4320000000000000 actual=0x4320000000000001
+PASS f64 Python left E72 from=2 at=3 bin=2 weight=0x3fd0000000000000 expected=0x4338000000000000 actual=0x4320000000000000
+PASS f64 Rust left E72 from=2 at=3 bin=2 weight=0x3fd0000000000000 expected=0x4338000000000000 actual=0x4320000000000000
+PASS f64 Python right E72 from=2 at=3 bin=194 weight=0x3fd0000000000000 expected=0x3fd4000000000000 actual=0x3fdc000000000000
+PASS f64 Rust right E72 from=2 at=3 bin=194 weight=0x3fd0000000000000 expected=0x3fd4000000000000 actual=0x3fdc000000000000
+PASS f64 Python frame E72 from=2 at=3 bin=0 weight=0x3fd0000000000000 expected=0x3fd0000000000000 actual=0x4053400000000000
+PASS f64 Rust frame E72 from=2 at=3 bin=0 weight=0x3fd0000000000000 expected=0x3fd0000000000000 actual=0x4053400000000000
+UTC 2026-12-30T22:47:27Z, exit 0

@@ -238,6 +238,41 @@ class Pointwise:
         terms.append(f'(= {ctx.ref(heads[-1].result)} (_ bv1 32))')
         return terms
 
+    def call_cases(self, ctx):
+        """Vary the input planes and the scalar results of modular calls.
+
+        A zero result can expose an early store on a numerical failure.
+        Nonzero results reach arithmetic updates. Keep the same value at
+        every observed entry address of a buffer. No candidate pins the
+        intermediate memory returned by a helper or bypasses its contract.
+        """
+        if not self.known or 'ordinal' not in ctx.inputs:
+            return ()
+
+        def result(key):
+            return key.startswith('c') and key[1:].isdigit()
+
+        names = sorted(
+            k for k in ctx.float_names if k in ctx.inputs and (k.startswith(('p', 'm', 'buf')) or result(k))
+        )[:64]
+        if not any(result(k) for k in names):
+            return ()
+        finite, zero = [], []
+        for key in names:
+            w = ctx.float_names[key]
+            if result(key):
+                a, b = 1, 0
+            elif key.startswith('buf'):
+                root = ctx.buffers.offsets['addr_' + key][0]
+                a, b = 1 + ctx.params[root][0] % 32, 0
+            else:
+                a = b = 0.25
+            finite.append(f'(= {key} (_ bv{bits(a, w)} {w}))')
+            zero.append(f'(= {key} (_ bv{bits(b, w)} {w}))')
+        for terms in (finite, zero):
+            terms.append('(= ordinal (_ bv0 32))')
+        return finite, zero
+
     def partition(self, ctx):
         # Try distinct non-identity values, NaNs, then a zero buffer with
         # unrestricted scalars. The final alternative covers EVERY other
@@ -250,7 +285,14 @@ class Pointwise:
             exceptional.append(f'(= {key} (_ bv{nan(w)} {w}))')
         cells = sorted(k for k in ctx.float_names if k in ctx.inputs and k.startswith(('buf', 'cbuf')))
         zero = [f'(= {key} (_ bv0 {ctx.float_names[key]}))' for key in cells[:16]]
-        cases = (self.later_step(ctx), self.alternating(ctx), finite, exceptional, zero)
+        cases = (
+            *self.call_cases(ctx),
+            self.later_step(ctx),
+            self.alternating(ctx),
+            finite,
+            exceptional,
+            zero,
+        )
         split_cases(ctx, cases)
 
     def emit(self, ctx, op, width, a, b=None):
@@ -302,7 +344,8 @@ def finish_points(ctx, after_entry):
         and (
             costly
             or (
-                any('(fp.mul ' in line for line in body) and any('(fp.isInfinite ' in line for line in body)
+                any('(fp.mul ' in line for line in body)
+                and (ctx.early_finite or any('(fp.isInfinite ' in line for line in body))
             )
         )
     )

@@ -204,6 +204,8 @@ struct Proof<'a, 's> {
     quotients: BTreeMap<String, (u8, String, String)>,
     fp_equalities: Vec<String>,
     points: Option<float::Pointwise>,
+    word_classes: bool,
+    early_finite: bool,
     store_paths: BTreeMap<&'s str, Vec<String>>,
     unwritten: BTreeMap<&'s str, String>,
     serial: usize,
@@ -2839,6 +2841,8 @@ impl<'a, 's> Proof<'a, 's> {
             quotients: BTreeMap::new(),
             fp_equalities: Vec::new(),
             points: (proc.fp && !proc.projections.is_empty()).then(float::Pointwise::default),
+            word_classes: false,
+            early_finite: false,
             store_paths: BTreeMap::new(),
             unwritten: BTreeMap::new(),
             serial: 0,
@@ -2854,6 +2858,11 @@ impl<'a, 's> Proof<'a, 's> {
                 solver::TIMEOUT_MS
             ),
         };
+        proof.word_classes = proc.fp
+            && proc
+                .ensures
+                .iter()
+                .any(|&id| proof.prefix_conclusion(id).is_some());
         let mut state = State {
             on: "true".into(),
             ..State::default()
@@ -3171,6 +3180,7 @@ pub fn verify<'s>(
             .unwrap_or_else(|| result.clone());
         let mut call = None;
         let mut family = None;
+        let modular = !proof.steps.is_empty() || proof.input.keys().any(|k| k.starts_with('c'));
         let mut error = if let Some(req) = requirement {
             let arguments: BTreeMap<_, _> = proof
                 .arguments
@@ -3234,27 +3244,31 @@ pub fn verify<'s>(
                 subject.push_str(&format!(" ({name}={value})"));
                 family = Some((name, value));
             }
-            let context = if proof.steps.is_empty() {
-                "for a reachable input"
-            } else {
+            let context = if !proof.steps.is_empty() {
                 "in the induction model"
+            } else if modular {
+                "in the modular call model"
+            } else {
+                "for a reachable input"
             };
             at.error("E72", format!("{subject} is {cause} {context}"))
                 .note(exit.at, format!("exit with result {label}"))
         }
         .note(
             proc.name,
-            if proof.steps.is_empty() {
-                format!("counterexample: {detail}")
-            } else {
+            if !proof.steps.is_empty() {
                 format!("induction model: {detail}")
+            } else if modular && requirement.is_none() {
+                format!("modular call model: {detail}")
+            } else {
+                format!("counterexample: {detail}")
             },
         );
         error.counterexample = Some(crate::Counterexample {
             invariant: position,
             family,
             call,
-            modular: !proof.steps.is_empty() || proof.input.keys().any(|k| k.starts_with('c')),
+            modular,
             condition: number,
             cause,
             inputs,

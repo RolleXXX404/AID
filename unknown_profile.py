@@ -85,6 +85,8 @@ def context(raw):
         if base.startswith('(set-logic QF_FPBV)'):
             # Archived failures keep the command used to obtain UNKNOWN.
             allowed.add(solver.FP_CHECK)
+            allowed.add(solver.LEGACY_POINT_CHECK)
+        shared = solver.shared_premises(base, len(claims))
         command = None
         last = None
         while i < len(lines):
@@ -97,10 +99,10 @@ def context(raw):
             require(1 <= len(ids) <= 8 and all(k in claims for k in ids), 'unknown or invalid claim group')
             start = ids[0]
             stop = start + len(ids)
-            require(
-                selection == '(assert (not ' + solver.selector(start, stop) + '))',
-                'noncanonical claim group',
-            )
+            accepted = {'(assert (not ' + solver.selector(start, stop) + '))'}
+            if shared:
+                accepted.add('(assert (not ' + solver.selector(start, stop, shared=True) + '))')
+            require(selection in accepted, 'noncanonical claim group')
             require(last is None or start == last, 'discontinuous query prefix')
             last = stop
             require(
@@ -156,8 +158,14 @@ def profile(raw, repeats=1):
     else:
         selections = ([members] if len(members) > 1 else []) + [[k] for k in members]
         for ids in selections:
-            selector = solver.selector(ids[0], ids[-1] + 1)
-            script = base + f'(push 1)\n(assert (not {selector}))\n{command}\n(pop 1)\n'
+            # context() has already validated every line of the transcript.
+            # Replay the exact group, including an archived selector.
+            assertion = (
+                raw.decode('ascii').splitlines()[-3]
+                if len(ids) > 1
+                else ('(assert (not ' + solver.selector(ids[0], ids[-1] + 1) + '))')
+            )
+            script = base + f'(push 1)\n{assertion}\n{command}\n(pop 1)\n'
             reports.append(
                 dict(
                     kind='group' if len(ids) > 1 else 'claim',
