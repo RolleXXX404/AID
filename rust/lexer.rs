@@ -158,7 +158,7 @@ impl<'s> Lexer<'s> {
                 )
             ) {
                 2
-            } else if b"[]{}(),;.:=<>+*&|^!-".contains(&first) {
+            } else if b"[]{}(),;.:=<>+*/%&|^!-".contains(&first) {
                 1
             } else {
                 let c = self.rest.chars().next().unwrap();

@@ -1,0 +1,30 @@
+// A failed division returns before changing the output.
+proc split32(x:u32, d:u32, parts:edit view<u32,2>)->u32
+    uses [read(parts), write(parts)]
+    ensures [
+        d == 0 => result == 1 && parts[0] == old(parts[0]) && parts[1] == old(parts[1]),
+        d != 0 => result == 0 && parts[0] == x / d && parts[1] == x % d
+    ] {
+    let count = div_checked(x, d) else return 1;
+    parts[0] = count;
+    parts[1] = x % d;
+    return 0;
+}
+
+proc split64(x:u64, d:u64, parts:edit view<u64,2>)->u32
+    uses [read(parts), write(parts)]
+    ensures [
+        d == 0 => result == 1 && parts[0] == old(parts[0]) && parts[1] == old(parts[1]),
+        d != 0 => result == 0 && parts[0] == x / d && parts[1] == x % d
+    ] {
+    let tail = rem_checked(x, d) else return 1;
+    parts[0] = x / d;
+    parts[1] = tail;
+    return 0;
+}
+
+proc lane(x:u32, table:loan view<u32,7>)->u32
+    uses [read(table)]
+    ensures [all i in 0..7 { x % 7 == i => result == table[i] }] {
+    return table[x % 7];
+}

@@ -35,13 +35,20 @@ class LexerTests(unittest.TestCase):
         self.assertEqual(list(lex('\n' * 8192))[0].line, 8193)
 
     def test_illegal_character_stops_lazy_scan_at_its_own_column(self):
-        for bad in ('\x00', '\v', '\f', '\u00a0', '\u2028', 'Я', '/', '@', '?'):
+        for bad in ('\x00', '\v', '\f', '\u00a0', '\u2028', 'Я', '\\', '@', '?'):
             tokens = lex('  value // } unread\n\t ' + bad + ' next')
             self.assertEqual(next(tokens).s, 'value')
             with self.subTest(bad=bad), self.assertRaises(AidError) as error:
                 next(tokens)
             exc = error.exception
             self.assertEqual((exc.code, exc.token.s, exc.token.line, exc.token.col), ('E01', bad, 2, 3))
+
+    def test_division_after_a_comment_has_its_own_column(self):
+        tokens = lex('  value // } unread\n\t / next')
+        self.assertEqual(next(tokens).s, 'value')
+        slash = next(tokens)
+        self.assertEqual((slash.s, slash.line, slash.col), ('/', 2, 3))
+        self.assertEqual(next(tokens).s, 'next')
 
     def test_consecutive_operators_and_partial_numbers_keep_their_boundaries(self):
         text = 'n!is V && a[0x1_f] >= 1_0 => a.b == 0x || q::p < 3..4; //'

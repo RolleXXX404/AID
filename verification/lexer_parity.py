@@ -1,4 +1,4 @@
-"""Differential checks against the anchored lexer used through 0f4202a."""
+"""Differential checks against the anchored lexer plus explicit language additions."""
 
 from collections import Counter
 from hashlib import sha256
@@ -56,6 +56,13 @@ def previous(source):
     while pos < len(source):
         m = PREVIOUS.match(source, pos)
         if not m:
+            # The old scanner already consumed all // comments and wrapping
+            # operators. A remaining / or % is now an operator on its own.
+            if source[pos] in '/%':
+                yield 'token', source[pos], line, col
+                pos += 1
+                col += 1
+                continue
             yield 'E01', source[pos], line, col
             return
         text = m.group()

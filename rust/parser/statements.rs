@@ -62,7 +62,7 @@ impl<'s> Parser<'s> {
         let update = if at.text != "stage"
             && matches!(
                 self.current.text,
-                "+" | "-" | "*" | "+%" | "-%" | "*%" | "&" | "|" | "^" | "<<" | ">>"
+                "+" | "-" | "*" | "/" | "%" | "+%" | "-%" | "*%" | "&" | "|" | "^" | "<<" | ">>"
             ) {
             Some(self.take()?)
         } else {

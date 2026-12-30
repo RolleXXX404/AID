@@ -27,6 +27,7 @@ from test_ownership import owner_cases, borrow_matrix
 from test_retry import retry_cases
 from test_limits import depth_cases
 from test_products import product_cases
+from test_division import cases as division_cases, EXAMPLE as DIVISION
 
 EXAMPLES = ROOT / 'examples/systems'
 
@@ -80,6 +81,9 @@ def cases():
     yield from retry_cases()
     yield from depth_cases()
     yield from product_cases()
+    for width in (32, 64):
+        yield from division_cases(width)
+    yield DIVISION.read_text(encoding='ascii'), 'OK'
     for path in sorted(EXAMPLES.glob('*.aid')):
         yield path.read_text(encoding='ascii'), 'OK'
     address = (EXAMPLES / 'address.aid').read_text(encoding='ascii')
@@ -119,7 +123,7 @@ def main():
     solver = z3_api()
     if args.rust:
         check_index_selection(solver)
-    for path in sorted(EXAMPLES.glob('*.aid')):
+    for path in [*sorted(EXAMPLES.glob('*.aid')), DIVISION]:
         module, proofs = compile_with_proofs(path.read_text(encoding='ascii'))
         if args.rust and proofs:
             result = subprocess.run(

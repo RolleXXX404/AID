@@ -20,7 +20,7 @@ fn precedence(op: &str) -> u8 {
         "&" => 7,
         "<<" | ">>" => 8,
         "+" | "-" | "+%" | "-%" => 9,
-        "*" | "*%" => 10,
+        "*" | "*%" | "/" | "%" => 10,
         _ => 0,
     }
 }
@@ -637,12 +637,37 @@ impl<'s> Parser<'s> {
                     }
                 } else {
                     let value = self.expr(1, 0)?;
-                    self.expect(";")?;
-                    Stmt::Let {
-                        mutable,
-                        name,
-                        annotation,
-                        value,
+                    let node = &self.exprs[value];
+                    if self.current.text == "else"
+                        && matches!(node.at.text, "div_checked" | "rem_checked")
+                        && let Expr::Call(args) = &node.kind
+                    {
+                        at = node.at;
+                        if mutable {
+                            return Err(at.error(
+                                "E82",
+                                "bind a checked result before using it as a mutable local",
+                            ));
+                        }
+                        let &[left, right] = args.as_slice() else {
+                            return Err(at.error("E02", "checked division needs two operands"));
+                        };
+                        self.expect("else")?;
+                        Stmt::Checked {
+                            name,
+                            annotation,
+                            left,
+                            right,
+                            failure: self.failure(depth)?,
+                        }
+                    } else {
+                        self.expect(";")?;
+                        Stmt::Let {
+                            mutable,
+                            name,
+                            annotation,
+                            value,
+                        }
                     }
                 }
             }
@@ -691,7 +716,19 @@ impl<'s> Parser<'s> {
             _ if (at.text.as_bytes()[0].is_ascii_alphabetic() || at.text.starts_with('_'))
                 && matches!(
                     self.current.text,
-                    "=" | "+" | "-" | "*" | "+%" | "-%" | "*%" | "&" | "|" | "^" | "<<" | ">>"
+                    "=" | "+"
+                        | "-"
+                        | "*"
+                        | "/"
+                        | "%"
+                        | "+%"
+                        | "-%"
+                        | "*%"
+                        | "&"
+                        | "|"
+                        | "^"
+                        | "<<"
+                        | ">>"
                 ) =>
             {
                 let op = if self.current.text == "=" {

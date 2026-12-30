@@ -50,6 +50,20 @@ def top(ref):
     return Value(ref, 0, (1 << ref.width) - 1)
 
 
+def quotient_bounds(op, x, y):
+    """Bounds on the defined edge. The zero-only case has no success path."""
+    if not y.hi:
+        return 0, (1 << x.w) - 1
+    smallest = max(1, y.lo)
+    if op == '/':
+        return x.lo // y.hi, x.hi // smallest
+    if x.hi < smallest:
+        return x.lo, x.hi
+    if smallest == y.hi and x.lo // smallest == x.hi // smallest:
+        return x.lo % smallest, x.hi % smallest
+    return 0, min(x.hi, y.hi - 1)
+
+
 def left_shift(a, count):
     """Interval hull of a fixed-width shift for all legal counts in the interval."""
     mask = (1 << a.w) - 1
@@ -692,6 +706,10 @@ class Checker:
             lo, hi = a.lo - b.hi, a.hi - b.lo
         elif op == '*':
             lo, hi = a.lo * b.lo, a.hi * b.hi
+        elif op in ('/', '%'):
+            if not b.lo:
+                env.fail(t, 'E17', f'divisor may be zero in {op}, got {b.interval}', b)
+            lo, hi = quotient_bounds(op, a, b)
         elif op in ('>>', '<<'):
             if b.hi >= w:
                 env.fail(t, 'E15', f'shift count requires 0..{w - 1}, got {b.interval}', b)
@@ -731,10 +749,16 @@ class Checker:
         self.terminate(Checked(st.t, op, x.ref, y.ref, result, bad, ok))
         self.current = bad
         failed = env.fork()
-        failed.path.append(Note(st.t, f'overflow branch of {st.t.s}'))
+        reason = 'division failure' if op in ('div', 'rem') else 'overflow'
+        failed.path.append(Note(st.t, f'{reason} branch of {st.t.s}'))
         self.block(failed, failure, st.t)
         self.current = ok
         env.names[name.s] = top(result)
+        if op in ('div', 'rem'):
+            env.names[name.s] = Value(result, *quotient_bounds('/' if op == 'div' else '%', x, y))
+            table, key = env.place(right)
+            if key in table and y.hi:
+                table[key] = replace(table[key], lo=max(1, y.lo))
         env.path.append(Note(st.t, f'{st.t.s} succeeded, {name.s} has range {env.names[name.s].interval}'))
 
     def checked_integers(self, env, st, left, right, annotation):

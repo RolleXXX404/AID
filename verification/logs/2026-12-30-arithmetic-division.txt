@@ -1,0 +1,110 @@
+UTC 2026-12-30T08:51:00Z local changes to 05d2dfbb996b212e576bbc4ce324a3e26d73160a
+$ cargo fmt --all -- --check
+$ cargo clippy --offline --locked --all-targets --all-features -- -D warnings
+    Checking aidc v0.1.0 (<checkout>)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 8.24s
+   Compiling aidc v0.1.0 (<checkout>)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 19.68s
+   Compiling aidc v0.1.0 (<checkout>)
+    Finished `release` profile [optimized] target(s) in 24.92s
+$ PYTHONPATH=tests python3 -B -m unittest -v test_division test_core.LexerTests
+test_associativity_comments_and_no_implicit_checks (test_division.DivisionTests.test_associativity_comments_and_no_implicit_checks) ... ok
+test_checked_ir_and_actual_results (test_division.DivisionTests.test_checked_ir_and_actual_results) ... ok
+test_contract_undefined_is_not_false (test_division.DivisionTests.test_contract_undefined_is_not_false) ... ok
+test_existing_functions_with_the_same_spelling (test_division.DivisionTests.test_existing_functions_with_the_same_spelling) ... ok
+test_graph_cannot_divide_on_the_wrong_edge (test_division.DivisionTests.test_graph_cannot_divide_on_the_wrong_edge) ... ok
+test_intervals_cover_every_small_pair (test_division.DivisionTests.test_intervals_cover_every_small_pair) ... ok
+test_linearity_and_repeat (test_division.DivisionTests.test_linearity_and_repeat) ... ok
+test_positive_and_negative_controls (test_division.DivisionTests.test_positive_and_negative_controls) ... ok
+test_consecutive_operators_and_partial_numbers_keep_their_boundaries (test_core.LexerTests.test_consecutive_operators_and_partial_numbers_keep_their_boundaries) ... ok
+test_division_after_a_comment_has_its_own_column (test_core.LexerTests.test_division_after_a_comment_has_its_own_column) ... ok
+test_illegal_character_stops_lazy_scan_at_its_own_column (test_core.LexerTests.test_illegal_character_stops_lazy_scan_at_its_own_column) ... ok
+test_positions_include_comments_blank_lines_and_final_whitespace (test_core.LexerTests.test_positions_include_comments_blank_lines_and_final_whitespace) ... ok
+
+----------------------------------------------------------------------
+Ran 12 tests in 3.617s
+
+OK
+$ python3 -B -m verification.arithmetic.machine division
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS division aarch64 O0 1152 bytes 14f520e7e94438459201e98f5df60310712842b03d64a6b96ce8884f1c56a9ea
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS division aarch64 O1 720 bytes b09f20398c57c16432bff84e9bc81be74aecef8fe75626dbd007821ec8a6534d
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS division aarch64 O2 720 bytes b09f20398c57c16432bff84e9bc81be74aecef8fe75626dbd007821ec8a6534d
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS division aarch64 O3 720 bytes b09f20398c57c16432bff84e9bc81be74aecef8fe75626dbd007821ec8a6534d
+PASS QEMU user riscv64 3 CPU profiles
+PASS division riscv64 O0 1528 bytes 21dc50ff41073710aeb7361a6070ba46af45acb841452cebe119efbc75427936
+PASS QEMU user riscv64 3 CPU profiles
+PASS division riscv64 O1 912 bytes 600751c5fc31156d7505cd2bb1d00bbc17128767cdfc3355881d163f4527da02
+PASS QEMU user riscv64 3 CPU profiles
+PASS division riscv64 O2 912 bytes 600751c5fc31156d7505cd2bb1d00bbc17128767cdfc3355881d163f4527da02
+PASS QEMU user riscv64 3 CPU profiles
+PASS division riscv64 O3 912 bytes 600751c5fc31156d7505cd2bb1d00bbc17128767cdfc3355881d163f4527da02
+PASS QEMU user x86_64 1 CPU profiles
+PASS division x86_64 O0 1072 bytes 566760130282ec830fc53bc914e07a6c1343f72c2d16af3ac43cb1272ccced6a
+PASS QEMU user x86_64 1 CPU profiles
+PASS division x86_64 O1 696 bytes 7f8eadd3fddabdafe79b025c2865b77936d23fe41f3b5e18addeaa815290d3fc
+PASS QEMU user x86_64 1 CPU profiles
+PASS division x86_64 O2 712 bytes 74eeff493bbe075ed01ab35387a7ca124ba88e100960d3fba3390db7c500a0eb
+PASS QEMU user x86_64 1 CPU profiles
+PASS division x86_64 O3 712 bytes c42c3b84204d2158c6cb6f087f7c09e9c80785e1a87bb59c5a374d5eb96cbe11
+PASS Node Wasm32 C11 guest, zero imports
+PASS division wasm32 O0 416 bytes e9f0e8e0cddc5c40566f6bc06868052bf0a2d5d213c029c5dbaff6f3f6396df2
+PASS Node Wasm32 C11 guest, zero imports
+PASS division wasm32 O1 323 bytes 0b65a53f4dfdec6394ba363b2f4c8300d205a9dbe92918f4ca5141bbad745d56
+PASS Node Wasm32 C11 guest, zero imports
+PASS division wasm32 O2 323 bytes 0b65a53f4dfdec6394ba363b2f4c8300d205a9dbe92918f4ca5141bbad745d56
+PASS Node Wasm32 C11 guest, zero imports
+PASS division wasm32 O3 323 bytes 0b65a53f4dfdec6394ba363b2f4c8300d205a9dbe92918f4ca5141bbad745d56
+$ python3 -B verification/system_contracts.py --rust
+PASS system programs: 872 cases, {'OK': 299, 'E72': 74, 'E16': 23, 'E24': 28, 'E02': 12, 'E21': 3, 'E11': 15, 'E87': 8, 'E86': 7, 'E80': 9, 'E70': 19, 'E71': 2, 'E81': 3, 'E55': 13, 'E32': 3, 'E61': 8, 'E31': 2, 'E38': 6, 'E33': 2, 'E94': 15, 'E20': 1, 'E79': 9, 'E76': 15, 'E75': 5, 'E77': 9, 'E78': 4, 'E13': 7, 'E12': 5, 'E83': 2, 'E82': 4, 'E35': 2, 'E37': 2, 'E98': 4, 'E91': 16, 'E93': 2, 'E92': 14, 'E10': 1, 'E30': 2, 'E85': 3, 'E84': 3, 'E89': 1, 'E95': 110, 'E96': 5, 'E97': 2, 'E99': 5, 'E36': 1, 'E90': 54, 'E17': 28, 'E58': 2, 'E57': 2, 'E56': 1}
+PASS debug: 872 cases, 299 identical IR, 573 identical codes and positions (50 error codes)
+PASS release: 872 cases, 299 identical IR, 573 identical codes and positions (50 error codes)
+PASS Rust multi-file source locations and protected dependencies
+PASS indexed reads: 256 UNSAT checks covering 8320 index, extent and width combinations
+PASS system proof replay accept_cqe: 7 claims, 0 call checks, 2 encodings
+PASS system proof replay make_span: 2 claims, 0 call checks, 2 encodings
+PASS system proof replay span_bytes: 2 claims, 0 call checks, 2 encodings
+PASS system proof replay successor: 1 claims, 0 call checks, 2 encodings
+PASS system proof replay next_pair: 3 claims, 2 call checks, 2 encodings
+PASS system proof replay bump_checked: 3 claims, 1 call checks, 2 encodings
+PASS system proof replay length: 2 claims, 0 call checks, 2 encodings
+PASS system proof replay append_one: 5 claims, 2 call checks, 2 encodings
+PASS system proof replay update31: 33 claims, 0 call checks, 2 encodings
+PASS system proof replay sum_prefix: 5 claims, 0 call checks, 2 encodings
+PASS system proof replay copy_words: 3 claims, 0 call checks, 2 encodings
+PASS system proof replay aidm_3_net_2_rx_5_scale: 2 claims, 0 call checks, 2 encodings
+PASS system proof replay aidm_3_net_2_rx_6_offset: 1 claims, 0 call checks, 2 encodings
+PASS system proof replay aidm_3_net_2_tx_6_offset: 1 claims, 0 call checks, 2 encodings
+PASS system proof replay ring_position: 3 claims, 0 call checks, 2 encodings
+PASS system proof replay aidm_4_ring_6_cursor_8_distance: 1 claims, 0 call checks, 2 encodings
+PASS system proof replay observe_cq: 9 claims, 0 call checks, 2 encodings
+PASS system proof replay advance: 6 claims, 0 call checks, 2 encodings
+PASS system proof replay relay_counter: 3 claims, 0 call checks, 2 encodings
+PASS system proof replay update_row: 3 claims, 0 call checks, 2 encodings
+PASS system proof replay try_offer: 6 claims, 0 call checks, 2 encodings
+PASS system proof replay attempts: 3 claims, 0 call checks, 2 encodings
+PASS system proof replay mix8: 9 claims, 0 call checks, 2 encodings
+PASS system proof replay bias7: 8 claims, 0 call checks, 2 encodings
+PASS system proof replay post_notify: 7 claims, 0 call checks, 2 encodings
+PASS system proof replay slot_number: 1 claims, 0 call checks, 2 encodings
+PASS system proof replay lane_or_first: 2 claims, 0 call checks, 2 encodings
+PASS system proof replay pick: 2 claims, 0 call checks, 2 encodings
+PASS system proof replay lane_index: 2 claims, 0 call checks, 2 encodings
+PASS system proof replay known_channel: 2 claims, 0 call checks, 2 encodings
+PASS system proof replay classify_word: 4 claims, 0 call checks, 2 encodings
+PASS system proof replay command: 3 claims, 0 call checks, 2 encodings
+PASS system proof replay split32: 2 claims, 0 call checks, 2 encodings
+PASS system proof replay split64: 2 claims, 0 call checks, 2 encodings
+PASS system proof replay lane: 7 claims, 0 call checks, 2 encodings
+$ python3 -B -m verification.lexer_parity
+PASS sources {'file': 82, 'system': 872, 'short': 111151, 'mixed': 8192, 'long': 64}
+PASS raw and normalized streams, token spellings, first E01 and all coordinates {'token': 113126, 'E01': 127596}
+PASS ordered stream digest a0b27c9c4d61d6c21d19a6ddcc5fb91b9493cf64be7486e9ee091ffd2ab2c511
+UTC 2026-12-30T08:54:48Z, exit 0

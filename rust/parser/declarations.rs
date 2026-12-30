@@ -193,6 +193,11 @@ impl<'s> Parser<'s> {
                     "+" => a.checked_add(b),
                     "-" => a.checked_sub(b),
                     "*" => a.checked_mul(b),
+                    "/" | "%" if b == 0 => {
+                        return Err(t.error("E17", "zero divisor in constant expression"));
+                    }
+                    "/" => Some(a / b),
+                    "%" => Some(a % b),
                     "+%" => Some(a.wrapping_add(b) & max),
                     "-%" => Some(a.wrapping_sub(b) & max),
                     "*%" => Some(a.wrapping_mul(b) & max),

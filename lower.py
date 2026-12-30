@@ -5,11 +5,11 @@ from abi import arguments, extension
 from flow import Store,Change,LoanRef
 from flow import Branch, Checked, Compute, Finish, Graph, Jump, Phi, ScalarPhi, Ref, Stage
 from flowcheck import verify_graph, require
-from syntax import Procedure
+from syntax import Procedure, WRAPPING
 
 CMP = {'==': 'eq', '!=': 'ne', '<': 'ult', '>': 'ugt', '<=': 'ule', '>=': 'uge'}
 BIN = {'+': 'add', '-': 'sub', '*': 'mul', '&': 'and', '|': 'or', '^': 'xor',
-       '<<': 'shl', '>>': 'lshr'}
+       '<<': 'shl', '>>': 'lshr', '/': 'udiv', '%': 'urem'}
 
 
 class Emitter:
@@ -120,7 +120,7 @@ class Emitter:
                 addr = self.fresh(f'getelementptr i{w}, ptr {ptr}, {self.typed(args[0])}')
             access = 'volatile ' if ty.kind == 'receipt' else ''
             return self.fresh(f'load {access}i{w}, ptr {addr}, align {w // 8}')
-        code = 'icmp ' + CMP[op] if op in CMP else BIN[op.rstrip('%')]
+        code = 'icmp ' + CMP[op] if op in CMP else BIN[WRAPPING.get(op, op)]
         return self.fresh(f'{code} {self.typed(args[0])}, {self.ref(args[1])}')
 
     def branch(self, condition, yes, no):
@@ -128,6 +128,11 @@ class Emitter:
 
     def checked(self, end: Checked):
         it = f'i{end.result.width}'
+        if end.op in ('div', 'rem'):
+            # Never evaluate an undefined division and mask its result later.
+            bad = self.fresh(f'icmp eq {self.typed(end.right)}, 0')
+            self.branch(bad, end.failure, end.success)
+            return end.result.key, f'u{end.op} {self.typed(end.left)}, {self.ref(end.right)}'
         pair = f'{{ {it}, i1 }}'
         op = {'offset':'add','distance':'sub'}.get(end.op,end.op)
         intrinsic = f'@llvm.u{op}.with.overflow.{it}'

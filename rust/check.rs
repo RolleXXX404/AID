@@ -18,6 +18,29 @@ struct Range {
 }
 
 impl Range {
+    // Called on the success edge of checked division or after proving nonzero.
+    fn quotient(self, divisor: Self, remainder: bool) -> Self {
+        let min = divisor.lo.max(1);
+        let max = divisor.hi;
+        if max == 0 {
+            return Self::full(self.w);
+        }
+        let (lo, hi) = if !remainder {
+            (self.lo / max, self.hi / min)
+        } else if self.hi < min {
+            (self.lo, self.hi)
+        } else if min == max && self.lo / min == self.hi / min {
+            (self.lo % min, self.hi % min)
+        } else {
+            (0, self.hi.min(max - 1))
+        };
+        Self {
+            lo,
+            hi,
+            ..Self::full(self.w)
+        }
+    }
+
     fn union(mut self, other: Self) -> Self {
         if self.cast != other.cast {
             self.cast = None;
@@ -494,6 +517,8 @@ fn binary(at: Token<'_>, a: Range, b: Range) -> Result<Range> {
     let w = a.w;
     let overflow = || at.error("E16", format!("possible overflow in {} for u{w}", at.text));
     let (lo, hi) = match at.text {
+        "/" | "%" if b.lo == 0 => return Err(at.error("E17", "divisor may be zero")),
+        "/" | "%" => return Ok(a.quotient(b, at.text == "%")),
         "+" => (
             a.lo.checked_add(b.lo).ok_or_else(overflow)?,
             a.hi.checked_add(b.hi).ok_or_else(overflow)?,
@@ -1406,12 +1431,15 @@ impl<'s> Checker<'_, 's> {
         if annotation.and_then(|ty| ty.domain).is_some() {
             return Err(at.error("E55", "integer required"));
         }
-        let (a, _) = self.pair(state, *left, *right, annotation.map(|ty| ty.width), 0)?;
+        let (a, b) = self.pair(state, *left, *right, annotation.map(|ty| ty.width), 0)?;
         if a.domain.is_some() {
             return Err(at.error("E55", "integer required"));
         }
         if a.w == 1 {
             return Err(at.error("E12", "integer operand required"));
+        }
+        if matches!(at.text, "div_checked" | "rem_checked") {
+            return Ok(a.quotient(b, at.text == "rem_checked"));
         }
         Ok(Range::full(a.w))
     }
@@ -1502,9 +1530,20 @@ impl<'s> Checker<'_, 's> {
                 } => {
                     self.retry(&mut state, at, attempts, *exhausted, failure)?;
                 }
-                Stmt::Checked { name, failure, .. } => {
+                Stmt::Checked {
+                    name,
+                    failure,
+                    right,
+                    ..
+                } => {
                     let result = self.checked_operands(&mut state, stmt)?;
                     self.block(state.clone(), failure, at, false)?;
+                    if matches!(at.text, "div_checked" | "rem_checked")
+                        && let Some(place) = state.place(self.nodes, *right)
+                        && place.hi != 0
+                    {
+                        place.lo = place.lo.max(1);
+                    }
                     state.scalars.insert(name.text, result);
                 }
                 Stmt::Guard(cond, failure) => {

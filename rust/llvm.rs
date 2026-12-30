@@ -83,6 +83,8 @@ fn opcode(op: &str) -> &'static str {
         "+" | "+%" => "add",
         "-" | "-%" => "sub",
         "*" | "*%" => "mul",
+        "/" => "udiv",
+        "%" => "urem",
         "&" => "and",
         "|" => "or",
         "^" => "xor",
@@ -589,12 +591,22 @@ impl<'s> Writer<'_, 's> {
                         "distance_checked" => "sub",
                         text => text.trim_end_matches("_checked"),
                     };
+                    let a = self.value(&state, *left);
+                    let b = self.value(&state, *right);
+                    if matches!(op, "div" | "rem") {
+                        let flag = self.fresh(format!("icmp eq i{w} {b}, 0"));
+                        let (bad, ok) = self.branch(&flag);
+                        self.mark(bad);
+                        self.block(state.clone(), failure);
+                        self.mark(ok);
+                        let result = self.fresh(format!("u{op} i{w} {a}, {b}"));
+                        state.scalars.insert(name.text, result);
+                        continue;
+                    }
                     let intrinsic = format!("@llvm.u{op}.with.overflow.i{w}");
                     let pair = format!("{{ i{w}, i1 }}");
                     self.declarations
                         .insert(format!("declare {pair} {intrinsic}(i{w}, i{w})"));
-                    let a = self.value(&state, *left);
-                    let b = self.value(&state, *right);
                     let call = self.fresh(format!("call {pair} {intrinsic}(i{w} {a}, i{w} {b})"));
                     let flag = self.fresh(format!("extractvalue {pair} {call}, 1"));
                     let (bad, ok) = self.branch(&flag);

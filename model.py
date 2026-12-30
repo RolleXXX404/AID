@@ -3,13 +3,15 @@
 import operator
 from copy import deepcopy
 
-from syntax import MAX_CALL_DEPTH, MAX_CALLS
+from syntax import MAX_CALL_DEPTH, MAX_CALLS, WRAPPING
 
 
 OPS = {
     '+': operator.add,
     '-': operator.sub,
     '*': operator.mul,
+    '/': operator.floordiv,
+    '%': operator.mod,
     '<<': operator.lshift,
     '>>': operator.rshift,
     '|': operator.or_,
@@ -24,6 +26,7 @@ OPS = {
 }
 CHECK = {'add_checked': operator.add, 'sub_checked': operator.sub, 'mul_checked': operator.mul}
 CHECK.update(offset_checked=operator.add, distance_checked=operator.sub)
+CHECK.update(div_checked=operator.floordiv, rem_checked=operator.mod)
 
 
 def valid(x, width):
@@ -233,8 +236,8 @@ class _Activation:
         y = yield from self.expr(a[1])
         if op in ('>>', '<<') and y >= self.module.widths[id(a[0])]:
             raise AssertionError('illegal shift reached')
-        r = OPS[op.rstrip('%')](x, y)
-        if op.endswith('%') or op == '<<':
+        r = OPS[WRAPPING.get(op, op)](x, y)
+        if op in WRAPPING or op == '<<':
             r &= (1 << self.module.widths[id(n)]) - 1
         if type(r) is int and not valid(r, self.module.widths[id(n)]):
             raise AssertionError('unchecked mathematical overflow')
@@ -286,6 +289,8 @@ class _Activation:
             elif op == 'checked':
                 left = yield from self.expr(a[1])
                 right = yield from self.expr(a[2])
+                if st.t.s in ('div_checked', 'rem_checked') and not right:
+                    return (yield from self.block(a[3]))
                 v = CHECK[st.t.s](left, right)
                 if not valid(v, self.module.widths[id(a[1])]):
                     return (yield from self.block(a[3]))

@@ -27,6 +27,25 @@ def full(width):
     return 0, (1 << width) - 1
 
 
+def division_bounds(divide, dividend, divisor, width):
+    """Independent interval projection, called only on the nonzero edge."""
+    low, high = dividend
+    start, stop = divisor
+    if stop == 0:
+        return full(width)
+    start = max(start, 1)
+    if divide:
+        return low // stop, high // start
+    if high < start:
+        return dividend
+    if start == stop:
+        small, r0 = divmod(low, stop)
+        large, r1 = divmod(high, stop)
+        if small == large:
+            return r0, r1
+    return 0, min(high, stop - 1)
+
+
 def shifted_bounds(a, b, c, d, width):
     """Reconstruct the projected interval using periods of the retained bits."""
     modulus = 1 << width
@@ -686,6 +705,9 @@ class Verifier:
             return a - d, b - c
         if op == '*':
             return a * c, b * d
+        if op in ('/', '%'):
+            require(c > 0, 'unproven nonzero divisor')
+            return division_bounds(op == '/', (a, b), (c, d), w)
         if op == '&':
             for var, const in (args, args[::-1]):
                 if type(const.key) is int:
@@ -730,10 +752,17 @@ class Verifier:
                 require(addr and addr.address and end.right.domain == (addr if end.op=='distance' else None)
                         and end.result.domain == (addr if end.op=='offset' else None), 'invalid address operation')
             else:
-                require(end.op in ('add','sub','mul') and not (end.left.domain or end.right.domain or end.result.domain),
+                require(end.op in ('add','sub','mul','div','rem') and not (end.left.domain or end.right.domain or end.result.domain),
                         'invalid checked arithmetic')
             self.edge(end.failure, frame.fork())
-            self.define(frame, end.result, full(w))
+            bounds = full(w)
+            if end.op in ('div', 'rem'):
+                lo, hi = frame.bounds(end.right)
+                bounds = division_bounds(end.op == 'div', frame.bounds(end.left), (lo, hi), w)
+                if hi and type(end.right.key) is str:
+                    frame.scalars[end.right] = max(lo, 1), hi
+                    frame.remember()
+            self.define(frame, end.result, bounds)
             self.edge(end.success, frame)
         else:
             require(isinstance(end, Finish), 'missing terminator')

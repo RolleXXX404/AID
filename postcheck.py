@@ -14,7 +14,7 @@ from hashlib import sha256
 from flow import Branch, Checked, Compute, Finish, Jump, Phi, ScalarPhi, Stage
 import solver_bridge
 from flow import Store,LoanRef
-from syntax import MAX_DEPTH, AidError, Domain, Note, OUTCOMES
+from syntax import MAX_DEPTH, AidError, Domain, Note, OUTCOMES, WRAPPING
 
 # No session is active during ordinary single-target compilation.
 _active_session = ContextVar('aid_proof_session', default=None)
@@ -36,6 +36,8 @@ OPERATORS = {
     '+': 'bvadd',
     '-': 'bvsub',
     '*': 'bvmul',
+    '/': 'bvudiv',
+    '%': 'bvurem',
     '<<': 'bvshl',
     '>>': 'bvlshr',
     '&': 'bvand',
@@ -48,7 +50,7 @@ OPERATORS = {
     '>': 'bvugt',
     '>=': 'bvuge',
 }
-ARITH = {'add': '+', 'sub': '-', 'mul': '*', 'offset': '+', 'distance': '-'}
+ARITH = {'add': '+', 'sub': '-', 'mul': '*', 'offset': '+', 'distance': '-', 'div': '/', 'rem': '%'}
 LOGIC = {'&&': 'and', '||': 'or', '=>': '=>'}
 RELATIONS = {'==', '!=', '<', '>', '<=', '>='}
 
@@ -85,10 +87,12 @@ def choose(items, fallback):
 
 
 def binary(op, a, b):
-    return f'({OPERATORS[op.rstrip("%")]} {a} {b})'
+    return f'({OPERATORS[WRAPPING.get(op, op)]} {a} {b})'
 
 
 def defined(op, a, b, w):
+    if op in ('/', '%'):
+        return f'(distinct {b} {word(0, w)})'
     if op == '+':
         return f'(bvuge (bvadd {a} {b}) {a})'
     if op == '-':
@@ -167,7 +171,7 @@ def render_clause(expr, proc, substitutions=None):
             return f'{args[0].name.s}.pack({fields})'
         if op == '!':
             return f'!({show(args[0])})'
-        if op in LOGIC or op.rstrip('%') in OPERATORS:
+        if op in LOGIC or WRAPPING.get(op, op) in OPERATORS:
             return f'({show(args[0])} {op} {show(args[1])})'
         n.t.fail('E70', 'postconditions cannot perform operations on memory')
 

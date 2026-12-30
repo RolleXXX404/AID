@@ -235,7 +235,8 @@ class Procedure:
 
 
 OPS = {'==': 1, '!=': 1, '<': 1, '>': 1, '<=': 1, '>=': 1, '|': 2, '^': 3,
-       '&': 4, '<<': 5, '>>': 5, '+': 6, '-': 6, '+%': 6, '-%': 6, '*': 7, '*%': 7}
+       '&': 4, '<<': 5, '>>': 5, '+': 6, '-': 6, '+%': 6, '-%': 6, '*': 7, '*%': 7, '/': 7, '%': 7}
+WRAPPING = {'+%': '+', '-%': '-', '*%': '*'}
 POST_OPS = {**OPS, '=>': -2, '||': -1, '&&': 0}
 OUTCOMES = {'published': 'publish', 'cancelled': 'cancel', 'consumed': 'consume', 'retained': 'retain'}
 CHECKED = {'add_checked', 'sub_checked', 'mul_checked','offset_checked','distance_checked'}
@@ -246,7 +247,7 @@ KEYS = set('proc uses on guard else if let return stage publish cancel view slot
 LEX = re.compile(
     r'[ \t\r]*(?:'
     r'([A-Za-z_][A-Za-z_0-9]*|0x[0-9a-fA-F](?:_?[0-9a-fA-F])*|[0-9](?:_?[0-9])*|'
-    r'::|->|==|!=|<=|>=|<<|>>|\.\.|=>|&&|\|\||[+*-]%|[][{}(),;.:=<>+*&|^!-])'
+    r'::|->|==|!=|<=|>=|<<|>>|\.\.|=>|&&|\|\||[+*-]%|/(?!/)|[][{}(),;.:=<>+*%&|^!-])'
     r'|(\n+)|//[^\n]*|(.)|\Z)'
 )
 IDENT = re.compile('[a-zA-Z_][a-zA-Z_0-9]*')
@@ -1030,7 +1031,18 @@ class Parser:
                 self.take(')')
                 self.take('else')
                 return Node(fn, 'checked', (name, a, b, self.failure(depth), annotation))
-            args = (name, self.expr(), annotation)
+            value = self.expr()
+            # Keep existing variables and functions named div_checked or
+            # rem_checked usable. Only the explicit failure edge is new.
+            if (self.cur.s == 'else' and value.op == 'call'
+                    and value.t.s in ('div_checked', 'rem_checked')):
+                if op == 'var':
+                    value.t.fail('E82', 'bind a checked result before using it as a mutable local')
+                if len(value.args) != 2:
+                    value.t.fail('E02', 'checked division needs two operands')
+                self.take('else')
+                return Node(value.t, 'checked', (name, *value.args, self.failure(depth), annotation))
+            args = (name, value, annotation)
         elif op == 'guard':
             cond = self.expr()
             self.take('else')
@@ -1061,7 +1073,7 @@ class Parser:
             if op == 'stage':
                 self.stage_count += 1
             update = None
-            if op == 'store' and self.cur.s in ('+', '-', '*', '+%', '-%', '*%', '&', '|', '^', '<<', '>>'):
+            if op == 'store' and self.cur.s in ('+', '-', '*', '/', '%', '+%', '-%', '*%', '&', '|', '^', '<<', '>>'):
                 update = self.take()
             self.take('=')
             rhs = self.expr()
@@ -1093,7 +1105,7 @@ class Parser:
             args = (actions, self.expr())
         elif op == 'return':
             args = (self.expr(),)
-        elif IDENT.fullmatch(op) and self.cur.s in ('=','+','-','*','+%','-%','*%','&','|','^','<<','>>'):
+        elif IDENT.fullmatch(op) and self.cur.s in ('=','+','-','*','/','%','+%','-%','*%','&','|','^','<<','>>'):
             update=self.take() if self.cur.s!='=' else None
             self.take('=')
             value=self.expr()
@@ -1307,16 +1319,19 @@ def constant_value(node, width, domain=None, *, depth=0):
         if tag.width != width:
             t.fail('E12', 'code width mismatch')
         return tag.value
-    if op not in ('+', '-', '*', '+%', '-%', '*%', '<<', '>>', '|', '&', '^'):
+    if op not in ('+', '-', '*', '/', '%', '+%', '-%', '*%', '<<', '>>', '|', '&', '^'):
         t.fail('E53', 'expected a closed integer constant expression')
     a, b = (constant_value(x, width, depth=depth + 1) for x in args)
     if op in ('<<', '>>') and b >= width:
         t.fail('E15', 'constant shift outside word')
+    if op in ('/', '%') and not b:
+        t.fail('E17', 'zero divisor in constant expression')
     import operator
     fn = {'+':operator.add, '-':operator.sub, '*':operator.mul, '<<':operator.lshift,
           '>>':operator.rshift, '|':operator.or_, '&':operator.and_, '^':operator.xor}
-    n = fn[op.rstrip('%')](a, b)
-    if op.endswith('%') or op == '<<':
+    fn.update({'/': operator.floordiv, '%': operator.mod})
+    n = fn[WRAPPING.get(op, op)](a, b)
+    if op in WRAPPING or op == '<<':
         return n & mask
     if not 0 <= n <= mask:
         t.fail('E16', f'constant expression overflows u{width}')

@@ -160,6 +160,8 @@ fn apply(op: &str, a: &str, b: &str) -> String {
         "+" | "+%" => "bvadd",
         "-" | "-%" => "bvsub",
         "*" | "*%" => "bvmul",
+        "/" => "bvudiv",
+        "%" => "bvurem",
         "&" => "bvand",
         "|" => "bvor",
         "^" => "bvxor",
@@ -177,6 +179,7 @@ fn apply(op: &str, a: &str, b: &str) -> String {
 }
 fn valid(op: &str, x: &str, y: &str, w: u8) -> String {
     match op {
+        "/" | "%" => format!("(not (= {y} {}))", bv(0, w)),
         "+" => format!("(bvuge (bvadd {x} {y}) {x})"),
         "-" => format!("(bvuge {x} {y})"),
         "*" => format!(
@@ -677,7 +680,10 @@ impl<'a, 's> Proof<'a, 's> {
                     let op = match stmt.at.text {
                         "add_checked" | "offset_checked" => "+",
                         "sub_checked" | "distance_checked" => "-",
-                        _ => "*",
+                        "mul_checked" => "*",
+                        "div_checked" => "/",
+                        "rem_checked" => "%",
+                        _ => unreachable!("checked operation"),
                     };
                     let a = self.program_value(&mut state, *left);
                     let b = self.program_value(&mut state, *right);

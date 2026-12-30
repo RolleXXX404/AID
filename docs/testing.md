@@ -35,6 +35,17 @@ fi
 
 Флаги расширяют основной прогон за исключением `--portable`, который выбирает подмножество без нативных тестов. При нём доступны `--rust` и `--report`. Git при сохранении отчёта нужен только для идентификации коммита. Если библиотека LLVM установлена в нестандартном каталоге, укажите её абсолютный путь в `AID_LIBLLVM`.
 
+## Арифметика
+
+После сборки Rust из раздела выше выполните команды для [целого деления](arithmetic.md). Сценарий `machine` требует те же инструменты, что и `--cross`.
+
+```bash
+PYTHONPATH=tests python3 -B -m unittest -v test_core.LexerTests test_division
+python3 -B verification/system_contracts.py --rust
+python3 -B -m verification.arithmetic.machine division
+python3 -B -m verification.lexer_parity
+```
+
 ## Циклы в LLVM IR
 
 [Проверка формы IR](loops.md) использует LLVM 19.1, Z3 и инструменты `--cross`. Без флага `--matrix` выполняются 16 сравнений на O0 и O2. С ним добавляются все уровни оптимизации, режимы `auto` и `keep`, а также второй профиль x86‑64. Флаг `--rust` требует точного совпадения с независимо выпущенным IR.

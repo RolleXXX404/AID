@@ -21,7 +21,7 @@ sys.path.insert(0, str(ROOT))
 
 from check import compile_source
 from postcheck import Obligations, Value, both, word, OPERATORS, LOGIC
-from syntax import AidError, Parser, Node, Token
+from syntax import AidError, Parser, Node, Token, WRAPPING
 import solver_bridge
 
 LIMITS = (1, 4, 16, 64, 256)
@@ -53,7 +53,7 @@ class Rule:
             n = pending.pop()
             if n.op == 'name' and n.t.s in ('v', 'i') or n.op == 'lit':
                 continue
-            if n.op not in (*LOGIC, '!', 'bits') and n.op.rstrip('%') not in OPERATORS:
+            if n.op not in (*LOGIC, '!', 'bits') and WRAPPING.get(n.op, n.op) not in OPERATORS:
                 raise ValueError('predicate may only use v, i and pure scalar operations')
             pending.extend(child for child in n.args if isinstance(child, Node))
         return expr

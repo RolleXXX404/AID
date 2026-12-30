@@ -195,8 +195,9 @@ def render(proc, graph: Graph) -> str:
         if isinstance(inst, Branch):
             return f'branch {value(inst.condition)} true={inst.yes} false={inst.no}'
         if isinstance(inst, Checked):
+            failure = 'failure' if inst.op in ('div', 'rem') else 'overflow'
             return (f'{value(inst.result)} = {inst.op}_checked({value(inst.left)}, '
-                    f'{value(inst.right)}) success={inst.success} overflow={inst.failure}')
+                    f'{value(inst.right)}) success={inst.success} {failure}={inst.failure}')
         if isinstance(inst, Finish):
             if inst.op == 'finish':
                 actions = ', '.join(f'{op} {name}' for op, name in inst.actions)
