@@ -1,0 +1,119 @@
+// Pressure p is stored as ZERO + p in the low 24 bits.
+const ZERO: u32 = 1 << 23;
+const MASK: u32 = 0xff_ffff;
+const TILE: u32 = 32;
+const MICS: u32 = 832;
+record Focus { pressure: u32; index: u32; }
+value class Quad(val number: u32) in 0..10240;
+wire Peak: u32 { inverse: 0..2; pressure: 2..26; _: 26..32; }
+
+// Exact reflection about twice / 2 until either rail is reached.
+fn reflect(twice: u32, other: u32) -> u32
+    ensures [
+        result <= MASK,
+        twice < other => result == 0,
+        twice >= other && twice - other > MASK => result == MASK,
+        twice >= other && twice - other <= MASK => result + other == twice
+    ] {
+    guard twice >= other else return 0;
+    // The guard rules out underflow. The interval pass alone loses the relation.
+    let v = twice -% other;
+    if v > MASK { return MASK; }
+    return v;
+}
+
+// Five-point wave stencil. past is both the old and the next time slice.
+// Only row needs left and right halo cells. Obstacles pin pressure to zero.
+proc advance(past: edit view<u32,TILE>, north: loan view<u32,TILE>,
+             row: loan view<u32,34>, south: loan view<u32,TILE>,
+             wall: loan view<u32,TILE>) -> u32
+    uses [read(past), write(past), read(north), read(row), read(south), read(wall)]
+    ensures [
+        result == TILE,
+        all i in 0..TILE {
+            wall[i] == 0 && row[i + 1] == ZERO && north[i] == ZERO && south[i] == ZERO &&
+            row[i] == ZERO && row[i + 2] == ZERO && old(past[i]) == ZERO => past[i] == ZERO
+        },
+        all i in 0..TILE { past[i] <= MASK },
+        all i in 0..TILE { wall[i] != 0 => past[i] == ZERO }
+    ] {
+    wave: for i in 0..TILE {
+        let total = 4 * (row[i + 1] & MASK) + (row[i] & MASK) + (row[i + 2] & MASK)
+                  + (north[i] & MASK) + (south[i] & MASK);
+        // Divide by four, round ties to even. No systematic floor bias.
+        let parity = (total / 4) % 2;
+        let twice = (total + 1 + parity) / 4;
+        let next = reflect(twice, past[i] & MASK);
+        past[i] = when { wall[i] == 0 -> next; else -> ZERO; };
+    }
+    return TILE;
+}
+
+// First-order absorbing boundary. (1 - c) / (1 + c) = 1/3.
+// Values refer to the current edge, current neighbour and next neighbour.
+proc absorb(edge: u32, inside: u32, future: u32) -> u32 uses []
+    ensures [
+        result <= MASK,
+        edge == future => result == (inside & MASK)
+    ] {
+    let pos = 3 * (inside & MASK) + (edge & MASK) + 1;
+    let dif = sub_checked(pos, future & MASK) else return 0;
+    let v = dif / 3;
+    if v > MASK { return MASK; }
+    return v;
+}
+
+// Compact radial displacement. Both initial slices receive the same pulse.
+proc pulse(dx: u32, dy: u32) -> u32 uses []
+    ensures [
+        result >= ZERO && result <= ZERO + (1 << 22),
+        dx == 0 && dy == 0 => result == ZERO + (1 << 22),
+        dx >= 8 || dy >= 8 => result == ZERO
+    ] {
+    guard dx < 8 else return ZERO;
+    guard dy < 8 else return ZERO;
+    let d2 = dx * dx + dy * dy;
+    guard d2 < 64 else return ZERO;
+    let r = 64 - d2;
+    return ZERO + ((r * r * r) << 4);
+}
+
+// Lexicographic maximum. A larger pressure wins, then a smaller index.
+proc peak(row: loan view<u32,4>, block: Quad, top: edit Focus) -> u32
+    uses [read(row), read(top), write(top)]
+    ensures [
+        result < (1 << 26),
+        Peak.pressure(result) <= old(top.pressure) =>
+            top.pressure == old(top.pressure) && top.index == old(top.index),
+        Peak.pressure(result) > old(top.pressure) =>
+            top.pressure == Peak.pressure(result) &&
+            top.index == 4 * block.number + (3 - Peak.inverse(result)),
+        all i in 0..4 { result >= ((row[i] & MASK) << 2) + (3 - i) },
+        all i in 0..4 {
+            Peak.inverse(result) == 3 - i => Peak.pressure(result) == (row[i] & MASK)
+        }
+    ] {
+    let mut best: u32 = 0;
+    search: for i in 0..4 {
+        let key = Peak.pack(inverse=3 - i, pressure=row[i] & MASK);
+        if key > best { best = key; }
+    }
+    if Peak.pressure(best) > top.pressure {
+        top.pressure = Peak.pressure(best);
+        top.index = 4 * block.number + (3 - Peak.inverse(best));
+    }
+    return best;
+}
+
+// Equally spaced sensors. A zero count selects the silence control.
+// Do not leave a shorter gap at the seam when a count cannot tile the ring.
+proc spacing(count: u32) -> u32 uses []
+    ensures [
+        count == 0 => result == 0,
+        count != 0 && MICS % count != 0 => result == 0,
+        count != 0 && MICS % count == 0 => result == MICS / count
+    ] {
+    let stride = div_checked(MICS, count) else return 0;
+    guard MICS % count == 0 else return 0;
+    return stride;
+}

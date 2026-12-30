@@ -1,0 +1,8 @@
+// Append to wave.aid for proof only. The same stencil sum must be used
+// in both directions. Saturation loses information at either rail.
+proc undo(twice: u32, other: u32) -> u32 uses []
+    ensures [
+        other <= MASK && twice >= other && twice - other <= MASK => result == other
+    ] {
+    return reflect(twice, reflect(twice, other));
+}

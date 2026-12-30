@@ -1,0 +1,90 @@
+// Native handoff of a full recording. The owner pins the tape for playback.
+// Generation 0 means pending. The writer must not reuse a live generation.
+const TRIES: u32 = 4;
+const FRAMES: u32 = 641;
+const PITCH: u32 = 832 * 4;
+const BYTES: u32 = FRAMES * PITCH;
+const LAST: u64 = 640 * 832 * 4;
+const MAX_LAST: u64 = 0xffff_ffff_ffff_ffff - (832 * 4 - 1);
+const MAX_BASE: u64 = MAX_LAST - LAST;
+
+address TapeAddr: u64;
+record Take { id: u32; base: TapeAddr; }
+struct Replay layout(size=32, align=16) {
+    last: TapeAddr at 0;
+    id: u32 at 8;
+    frames: u32 at 12;
+    pitch: u32 at 16;
+}
+record Audit { id: u32; bytes: u32; }
+error Arm: u32 {
+    Ok=0; BadAddress=1; Busy=2; Stale=3; Changed=4; Short=5;
+}
+
+proc arm(src: own receipt<Take>, cmd: own slot<Replay>, log: own slot<Audit>,
+         generation: signal<u32>, available: signal<u32>) -> Arm
+    uses [read(src), acquire(generation), acquire(available),
+          publish(cmd) on Arm.Ok, publish(log) on Arm.Ok, consume(src) on Arm.Ok]
+    ordered [cmd, log, src]
+    ensures [
+        result == Arm.Ok => published(cmd) && published(log) && consumed(src),
+        result != Arm.Ok => cancelled(cmd) && cancelled(log) && retained(src),
+        result == Arm.BadAddress => raw(src.base) > MAX_BASE || (raw(src.base) & 3) != 0,
+        result != Arm.BadAddress => raw(src.base) <= MAX_BASE && (raw(src.base) & 3) == 0,
+        result == Arm.BadAddress => reads(generation) == 0 && reads(available) == 0,
+        result != Arm.BadAddress => reads(generation) >= 1 && reads(generation) <= TRIES + 1,
+        all i in 0..TRIES - 1 {
+            (reads(available) == 0 && reads(generation) > i + 1 || reads(generation) > i + 2)
+                => observed(generation, i) == 0
+        },
+        result == Arm.Busy => reads(available) == 0 && reads(generation) == TRIES &&
+            observed(generation, TRIES - 1) == 0,
+        result == Arm.Stale => reads(available) == 0 && reads(generation) <= TRIES &&
+            observed(generation, reads(generation) - 1) != 0 &&
+            observed(generation, reads(generation) - 1) != src.id,
+        result == Arm.Changed || result == Arm.Short || result == Arm.Ok =>
+            reads(available) == 1 && reads(generation) >= 2 &&
+            observed(generation, reads(generation) - 2) == src.id && src.id != 0 &&
+            before(generation, reads(generation) - 2, available, 0) &&
+            before(available, 0, generation, reads(generation) - 1),
+        result == Arm.Changed => observed(generation, reads(generation) - 1) != src.id,
+        result == Arm.Short || result == Arm.Ok =>
+            observed(generation, reads(generation) - 1) == src.id,
+        result == Arm.Short => observed(available, 0) < BYTES,
+        published(cmd) => observed(available, 0) >= BYTES && cmd.id == src.id &&
+            raw(cmd.last) == raw(src.base) + LAST && cmd.frames == FRAMES && cmd.pitch == PITCH,
+        published(log) => log.id == cmd.id && log.bytes == observed(available, 0)
+    ] {
+    let base = src.base;
+    guard (raw(base) & 3) == 0 else {
+        finish [cancel cmd, cancel log, retain src] -> Arm.BadAddress;
+    }
+    let last = offset_checked(base, LAST) else {
+        finish [cancel cmd, cancel log, retain src] -> Arm.BadAddress;
+    }
+    guard raw(last) <= MAX_LAST else {
+        finish [cancel cmd, cancel log, retain src] -> Arm.BadAddress;
+    }
+    let mut stamp: u32 = 0;
+    poll: do { stamp = acquire(generation); }
+        when stamp == 0 limit TRIES exhausted {
+            finish [cancel cmd, cancel log, retain src] -> Arm.Busy;
+        }
+    guard stamp == src.id else {
+        finish [cancel cmd, cancel log, retain src] -> Arm.Stale;
+    }
+    let bytes = acquire(available);
+    guard acquire(generation) == stamp else {
+        finish [cancel cmd, cancel log, retain src] -> Arm.Changed;
+    }
+    guard bytes >= BYTES else {
+        finish [cancel cmd, cancel log, retain src] -> Arm.Short;
+    }
+    stage cmd.last = last;
+    stage cmd.id = stamp;
+    stage cmd.frames = FRAMES;
+    stage cmd.pitch = PITCH;
+    stage log.id = stamp;
+    stage log.bytes = bytes;
+    finish [publish cmd, publish log, consume src] -> Arm.Ok;
+}

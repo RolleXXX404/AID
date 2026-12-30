@@ -1,0 +1,343 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Эхо · AID</title>
+<style>
+:root{color-scheme:dark;--bg:#090e14;--front:#f4f6fb;--dim:#a0aec0;--stroke:#283340;--mint:#68efd3;--red:#ff876c;--panel:#101821;--mono:"SFMono-Regular",Consolas,"Liberation Mono",monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--front);font:15px/1.45 Arial,sans-serif}
+main{width:min(1190px,95vw);margin:0 auto 30px}
+header,.flex,.bar,footer,.controls{display:flex;align-items:center;gap:12px}
+header{height:74px;border-bottom:1px solid var(--stroke)}
+h1{font-size:23px;margin:0;letter-spacing:-.7px}
+h1 small{color:var(--dim);font-weight:400;font-size:15px;letter-spacing:0;margin-left:12px;padding-left:16px;border-left:1px solid var(--stroke)}
+h2{font-size:18px;font-weight:600;letter-spacing:-.2px;margin:0}
+svg{vertical-align:middle;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.logo{color:var(--mint);stroke-width:3}
+.right{margin-left:auto}
+.mono,output,.tag,.phase,.coord{font:13px var(--mono);font-variant-numeric:tabular-nums}
+.tag,.sub,footer{font-size:13px;color:var(--dim)}
+.tag{display:flex;gap:9px;align-items:center}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--mint);box-shadow:0 0 10px #68efd360}
+button,select{font:inherit;background:#18232e;border:1px solid #2b3948;color:var(--front);cursor:pointer;border-radius:8px;min-height:40px;padding:8px 13px}
+button:hover,select:hover{background:#243441;border-color:#516575}
+button:focus-visible,select:focus-visible,input:focus-visible,canvas:focus-visible{outline:2px solid var(--mint);outline-offset:3px}
+#about{background:none;font-size:14px;min-height:34px;padding:6px 12px;margin-left:8px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 312px;gap:18px;margin:20px 0}
+.panel{border-radius:16px;background:var(--panel);border:1px solid var(--stroke);overflow:hidden}
+.scope{display:flex;flex-direction:column}
+.bar{padding:16px 21px;min-height:54px}
+.phase{font-size:12px;color:var(--mint);letter-spacing:1.3px;font-weight:bold}
+.swatch{width:9px;height:9px;border-radius:3px;display:inline-block;margin:0 6px 0 10px}
+#field{display:block;width:100%;aspect-ratio:8/5;cursor:crosshair;outline-offset:-3px}
+.transport{padding:15px 20px 17px;display:grid;gap:11px;flex:1}
+input[type=range]{appearance:none;width:100%;margin:0;background:none;cursor:pointer;height:18px}
+input[type=range]::-webkit-slider-runnable-track{height:4px;background:linear-gradient(to right,var(--mint) var(--progress),#354352 var(--progress));border-radius:3px}
+input[type=range]::-webkit-slider-thumb{appearance:none;height:14px;width:14px;background:white;border-radius:50%;margin-top:-5px}
+input[type=range]::-moz-range-track{height:4px;background:#354352}
+input[type=range]::-moz-range-progress{height:4px;background:var(--mint)}
+input[type=range]::-moz-range-thumb{background:white;border:0;border-radius:50%}
+.controls{gap:8px}
+.controls button{font-size:14px}
+#play{display:flex;gap:7px;align-items:center;justify-content:center;min-width:132px;background:var(--mint);color:#082720;border:0;font-weight:bold}
+#play:hover{background:#94ffe8}
+#speed{font:14px var(--mono);padding:7px}
+#restart{width:40px;padding:0}
+aside{padding:21px;display:flex;flex-direction:column;justify-content:space-between;gap:20px}
+.group{display:flex;flex-direction:column;gap:12px}
+.group+.group{border-top:1px solid var(--stroke);padding-top:18px}
+.choices{display:flex;gap:5px}
+.choices button{flex:1;padding:7px 0;font:14px var(--mono);min-height:37px}
+.choices button[aria-pressed=true]{color:var(--mint);background:#12322f;border-color:#378b7a}
+#rooms button{font:13px Arial;padding:9px 0}
+#rooms svg{display:block;margin:0 auto 7px;stroke-width:1.25}
+#how{min-height:38px;margin:0}
+#how.warn{color:var(--red)}
+#trace{width:100%;height:62px;background:#0a121a;border-radius:6px}
+.coord{display:flex;justify-content:space-between;align-items:center;color:var(--dim);font:14px Arial}
+output{color:var(--front);font-size:15px}
+#status{border-radius:7px;background:#0a121a;padding:12px 13px;font-size:14px;color:var(--mint)}
+#status strong{font:17px var(--mono)}
+footer{justify-content:space-between;flex-wrap:wrap}
+dialog{max-width:min(460px,92vw);padding:26px;color:var(--front);background:var(--panel);border:1px solid var(--stroke);border-radius:15px}
+dialog::backdrop{background:#000a}
+dialog p{color:#c6d3e2}
+[hidden]{display:none}
+@media(max-width:980px){
+.grid{grid-template-columns:1fr}
+aside{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+.group+.group{border:0;padding:0}
+}
+@media(max-width:650px){
+main{width:94vw}header{height:62px;gap:8px}h1{font-size:20px}h1 small,.tag,.legend{display:none}
+#about{margin-left:auto}
+.grid{margin:12px 0;gap:12px}
+.bar{padding:12px 14px;min-height:44px}
+.transport{padding:10px 12px 14px}
+.controls{gap:6px}.controls button,#speed{padding:6px;font-size:13px;min-height:38px}
+#play{min-width:95px;flex:1}#restart{width:36px}
+aside{display:flex;padding:16px;gap:16px}
+.group{width:100%;gap:9px}#how{min-height:0}
+h2{font-size:16px}footer{gap:4px}
+}
+</style>
+<main>
+<header>
+<svg class="logo" width="36" height="34" viewBox="0 0 36 34" aria-hidden="true">
+<path d="M2 14v6m6-11v16m6-23v30m7-24v18m6-15v12m6-9v6"/></svg>
+<h1>Эхо <small>Обращение волн во времени</small></h1>
+<span class="right tag"><span class="dot"></span>AID 0.1 · WASM SIMD128</span>
+<button id="about">Как это работает</button>
+</header>
+<div id="error" role="alert" hidden>Не удалось запустить ядро AID. Откройте собранный файл в браузере с поддержкой WebAssembly SIMD.</div>
+<div class="grid">
+<section class="panel scope" aria-label="Поле давления">
+<div class="bar">
+<span class="phase" id="phase">ЗАПИСЬ</span>
+<span class="mono" id="clock"></span>
+<span class="right sub legend"><i class="swatch" style="background:var(--mint)"></i>Сжатие <i class="swatch" style="background:var(--red)"></i>Разрежение</span>
+</div>
+<canvas id="field" width="1024" height="640" tabindex="0" aria-label="Поле. Нажмите для выбора источника. Стрелки перемещают курсор, Enter запускает опыт."></canvas>
+<div class="transport">
+<input id="time" type="range" min="0" max="1280" value="0" aria-label="Ход опыта">
+<div class="controls">
+<button id="play"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+<path fill="currentColor" stroke="none" id="symbol"/></svg><span id="action">Пуск</span></button>
+<button id="restart" title="К началу" aria-label="К началу"><svg width="19" height="19" viewBox="0 0 24 24"><path d="M4 5v6h6M4 11a8 8 0 1 1 2 7"/></svg></button>
+<select id="speed" aria-label="Скорость"><option value="0.25">¼×</option><option value="0.5">½×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select>
+<button class="right" id="finish" title="Рассчитать оставшиеся шаги">К фокусу →</button>
+</div>
+</div>
+</section>
+<aside class="panel">
+<section class="group">
+<h2>Камера</h2>
+<div id="rooms" class="choices">
+<button data-room="open"><svg width="34" height="25" viewBox="0 0 34 25"><rect x="1" y="1" width="32" height="23" rx="3"/></svg>Зал</button>
+<button data-room="slits"><svg width="34" height="25" viewBox="0 0 34 25"><rect x="1" y="1" width="32" height="23" rx="3"/><path d="M17 1v5m0 4v5m0 4v5"/></svg>Щели</button>
+<button data-room="posts"><svg width="34" height="25" viewBox="0 0 34 25"><rect x="1" y="1" width="32" height="23" rx="3"/><circle cx="9" cy="8" r="2"/><circle cx="15" cy="16" r="2"/><circle cx="21" cy="8" r="2"/><circle cx="26" cy="16" r="2"/></svg>Колонны</button>
+</div>
+<p class="sub" id="how">Нажмите на поле, чтобы перенести источник и запустить опыт.</p>
+</section>
+<section class="group">
+<h2>Микрофоны</h2>
+<div id="channels" class="choices">
+<button data-count="832">832</button><button data-count="208">208</button><button data-count="52">52</button><button data-count="13">13</button><button data-count="0">0</button>
+</div>
+<div class="sub"><i class="swatch" style="background:#ffcd72;margin-left:0"></i>Верхняя граница · канал 64</div>
+<canvas id="trace" width="600" height="124" aria-label="Осциллограмма записанного давления"></canvas>
+</section>
+<section class="group">
+<h2>Поиск источника</h2>
+<div class="coord">Заданная точка <output id="source"></output></div>
+<div class="coord">Пик давления <output id="hit">—</output></div>
+<div class="coord">Амплитуда пика <output id="level">—</output></div>
+<div class="coord" id="status" role="status">Ошибка <strong id="distance">—</strong></div>
+</section>
+</aside>
+</div>
+<footer><span>256 × 160 ячеек · 640 шагов в каждую сторону</span><span>Пробел — пуск и пауза · Стрелки на шкале — шаг</span></footer>
+</main>
+<dialog id="info">
+<h2>Как волна находит путь назад</h2>
+<p>Короткий импульс расходится по камере. Микрофоны на границе записывают давление. Спустя 640 шагов оба слоя поля обнуляются.</p>
+<p>Теперь микрофоны воспроизводят запись с конца. Волны проходят через те же щели и отражаются от тех же стен. В финале AID находит клетку с наибольшим положительным давлением. Исходные координаты нужны только для сравнения.</p>
+<p>Попробуйте 13 микрофонов. Редкая запись может сместить пик. При нуле микрофонов восстанавливать нечего. Цвет автоматически усиливает слабые волны при обратном ходе.</p>
+<p>Вычисления выполняет <b>wave.aid</b> в WebAssembly. Браузер управляет памятью, временем и отрисовкой. Это двумерная численная модель с приближённой поглощающей границей.</p>
+<form method="dialog"><button>Вернуться к опыту</button></form>
+</dialog>
+<script>
+'use strict';
+/* ENGINE */
+const $ = id => document.getElementById(id);
+let lab;
+try {
+    lab = new Echo(Uint8Array.from(atob('WASM_BASE64'), c => c.charCodeAt(0)));
+} catch (error) {
+    $('error').hidden = false;
+    throw error;
+}
+const field = $('field'), ctx = field.getContext('2d');
+const trace = $('trace').getContext('2d');
+const plane = document.createElement('canvas');
+plane.width = W; plane.height = H;
+const pixels = plane.getContext('2d'), picture = pixels.createImageData(W,H);
+const colors = new Uint32Array(picture.data.buffer);
+let scene = 'posts', count = MICS, source = {x:74,y:82}, cursor = null;
+let frame = 0, running = false, previous = 0, fraction = 0;
+const hint = $('how').textContent;
+const fmt = p => '(' + p.x + ', ' + p.y + ')';
+
+// Nonlinear display gain keeps late reflections visible.
+const palette = new Uint32Array(8193);
+for (let i=-4096; i<=4096; i++) {
+    const f = Math.abs(i)/4096;
+    const gain = Math.min(1, Math.asinh(f*30)/3.3);
+    const highlight = Math.max(0, (f-0.42)/0.58);
+    const rgb = (i >= 0 ? [32,228,222] : [255,104,75]).map((v,k) => {
+        const dark = [6,14,24][k];
+        return Math.round(dark + (v-dark)*gain + (255-v)*highlight);
+    });
+    palette[4096+i] = 0xff000000 | (rgb[2]<<16) | (rgb[1]<<8) | rgb[0];
+}
+
+function renderField(hit) {
+    const {now,wall,mem} = lab;
+    const gain = lab.backward ? Math.max(1, lab.stride) : 1;
+    let j=0;
+    for (let y=0;y<H;y++) for (let x=0;x<W;x++) {
+        const i=cell(x,y), v=(mem[now+i]-ZERO)*gain/144;
+        colors[j++] = palette[4096 + Math.max(-4096,Math.min(4096,Math.round(v)))];
+    }
+    pixels.putImageData(picture,0,0);
+    ctx.drawImage(plane,0,0,1024,640);
+    ctx.lineWidth=1;
+    ctx.strokeStyle='#aecbe017';
+    ctx.beginPath();
+    for(let x=0;x<=1024;x+=64){ctx.moveTo(x+.5,0);ctx.lineTo(x+.5,640)}
+    for(let y=0;y<=640;y+=64){ctx.moveTo(0,y+.5);ctx.lineTo(1024,y+.5)}
+    ctx.stroke();
+    for (let y=0;y<H;y++) for (let x=0;x<W;x++) {
+        const i=wall+cell(x,y);
+        if (!mem[i]) continue;
+        ctx.fillStyle=(!mem[i-1]||!mem[i+1]||!mem[i-PITCH]||!mem[i+PITCH]) ? '#98a8b8' :
+            (x+y)%4===0 ? '#3d4c5c' : '#263647';
+        ctx.fillRect(x*4,y*4,4,4);
+    }
+    // The amber mark identifies the channel shown on the scope.
+    for(let k=0;k<MICS;k++) if(lab.active[k]) {
+        ctx.fillStyle=k===64?'#ffcd72':'#82efdcaa';
+        const index=lab.edge[k];
+        const x=Math.max(4,Math.min(1016,4*(index%PITCH-1)));
+        const y=Math.max(4,Math.min(632,4*(Math.floor(index/PITCH)-1)));
+        const side = k===64 ? 8 : lab.stride===1 ? 2 : 4;
+        ctx.fillRect(x,y,side,side);
+    }
+    function marker(p, color, radius) {
+        const x=4*p.x+2, y=4*p.y+2;
+        ctx.strokeStyle=color; ctx.lineWidth=2;
+        ctx.beginPath(); ctx.arc(x,y,radius,0,2*Math.PI); ctx.stroke();
+        for (const [a,b] of [[0,1],[1,0],[-1,0],[0,-1]]) {
+            ctx.beginPath(); ctx.moveTo(x+a*(radius-4),y+b*(radius-4));
+            ctx.lineTo(x+a*(radius+7),y+b*(radius+7)); ctx.stroke();
+        }
+    }
+    if (!lab.backward || frame===2*TICKS) marker(source,'#fff',13);
+    if (hit) marker(hit,'#68efd3',25);
+    if (cursor) marker(cursor,lab.canPlace(cursor.x,cursor.y)?'#fff':'#ff876c',18);
+}
+
+function waveform() {
+    trace.clearRect(0,0,600,124);
+    trace.strokeStyle='#283948'; trace.lineWidth=1;
+    trace.beginPath();
+    for (let x=0;x<600;x+=60) { trace.moveTo(x,0); trace.lineTo(x,124); }
+    trace.moveTo(0,62); trace.lineTo(600,62); trace.stroke();
+    trace.strokeStyle=lab.backward?'#ff876c':'#68efd3'; trace.lineWidth=2.5;
+    trace.beginPath();
+    for(let i=0;i<=(lab.backward?TICKS:lab.tick);i++){
+        const signal=lab.tape[i*MICS+64]-ZERO;
+        trace.lineTo(600*i/TICKS,62-13*Math.asinh(signal/18000));
+    }
+    trace.stroke();
+    trace.fillStyle='white'; trace.fillRect(599*lab.tick/TICKS,0,2,124);
+}
+
+function render() {
+    const done=frame===2*TICKS, hit=done?lab.locate():null;
+    renderField(hit); waveform();
+    $('phase').textContent=done?'ФИНАЛ':lab.backward?'ВОЗВРАТ':'ЗАПИСЬ';
+    $('phase').style.color=lab.backward&&!done?'var(--red)':'var(--mint)';
+    $('clock').textContent=String(lab.tick).padStart(3,'0')+' / '+TICKS;
+    $('time').value=frame;
+    $('time').style.setProperty('--progress',100*frame/(2*TICKS)+'%');
+    $('time').setAttribute('aria-valuetext',$('phase').textContent+' '+lab.tick);
+    $('source').textContent=fmt(source);
+    $('hit').textContent=hit?fmt(hit):'—';
+    $('level').textContent=hit?hit.amplitude.toLocaleString('ru-RU'):'—';
+    const diff=hit?Math.hypot(source.x-hit.x,source.y-hit.y):0;
+    $('distance').textContent=hit?diff.toLocaleString('ru-RU',{maximumFractionDigits:2})+' кл.':done?'Нет сигнала':'—';
+    $('status').style.color=diff?'var(--red)':'var(--mint)';
+    $('symbol').setAttribute('d', running?'M3 2h3v12H3zm7 0h3v12h-3z':'M3 1l12 7-12 7z');
+    $('action').textContent=running?'Пауза':done?'Заново':'Пуск';
+}
+
+function seek(to) {
+    if (to < frame) {
+        lab.record(source.x,source.y,count);
+        frame=0;
+    }
+    while(frame<to) {
+        if(frame===TICKS) lab.reverse();
+        lab.step(); frame++;
+    }
+    if(frame===2*TICKS) running=false;
+    render();
+}
+function reset(to, play=false) {
+    lab.layout(scene);
+    const moved=!lab.canPlace(source.x,source.y);
+    if(moved) source={x:74,y:82};
+    lab.record(source.x,source.y,count);
+    frame=0; fraction=0; previous=0; running=play;
+    $('how').textContent=moved?'Прежняя точка задевает стену. Источник перенесён в (74, 82).':hint;
+    $('how').classList.remove('warn');
+    for (const b of document.querySelectorAll('[data-room]')) b.setAttribute('aria-pressed', b.dataset.room===scene);
+    for (const b of document.querySelectorAll('[data-count]')) b.setAttribute('aria-pressed', +b.dataset.count===count);
+    seek(to);
+}
+function animate(now) {
+    if(running) {
+        if(previous) fraction+=Math.min(80,now-previous)*0.12*Number($('speed').value);
+        const steps=Math.floor(fraction);
+        fraction-=steps;
+        if(steps>0) seek(Math.min(2*TICKS,frame+steps));
+        previous=now;
+    }
+    requestAnimationFrame(animate);
+}
+function toggle(){
+    if(frame===2*TICKS) reset(0);
+    running=!running; previous=0; render();
+}
+function place(point){
+    cursor=null;
+    if(!lab.canPlace(point.x,point.y)){
+        $('how').classList.add('warn');
+        $('how').textContent='Импульс заденет стену. Выберите точку подальше от границы или препятствия.';
+        render(); return;
+    }
+    source=point; reset(0,true);
+}
+field.onclick=e=>{
+    const rect=field.getBoundingClientRect();
+    place({x:Math.floor(W*(e.clientX-rect.left)/rect.width),y:Math.floor(H*(e.clientY-rect.top)/rect.height)});
+};
+field.onkeydown=e=>{
+    if(e.key==='Enter'){place(cursor||source);return}
+    const step={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]}[e.key];
+    if(!step) return;
+    e.preventDefault();
+    cursor=cursor||{...source};
+    cursor.x=Math.max(0,Math.min(W-1,cursor.x+step[0]));
+    cursor.y=Math.max(0,Math.min(H-1,cursor.y+step[1]));
+    render();
+};
+field.onblur=()=>{cursor=null;render()};
+document.onkeydown=e=>{
+    if(e.code==='Space' && !e.repeat && !$('info').open && !['BUTTON','SELECT'].includes(e.target.tagName)){
+        e.preventDefault();toggle();
+    }
+};
+$('play').onclick=toggle;
+$('restart').onclick=()=>reset(0);
+$('finish').onclick=()=>seek(2*TICKS);
+$('time').oninput=e=>{running=false;seek(+e.target.value)};
+$('about').onclick=()=>{running=false;render();$('info').showModal()};
+for(const b of document.querySelectorAll('[data-room]')) b.onclick=()=>{scene=b.dataset.room;reset(frame,running)};
+for(const b of document.querySelectorAll('[data-count]')) b.onclick=()=>{count=+b.dataset.count;reset(frame,running)};
+reset(254);
+requestAnimationFrame(animate);
+</script>
+</html>
