@@ -923,6 +923,36 @@ impl<'a, 's> Proof<'a, 's> {
         })
     }
 
+    fn result_product(&self, a: &str, b: &str, width: u8) -> Option<(String, String)> {
+        if !self.bindings.is_empty() || (a != "ret" && b != "ret") {
+            return None;
+        }
+        let zero = bv(0, width);
+        let mut word = None;
+        let mut has_zero = false;
+        for exit in &self.exits {
+            let term = exit.result.as_str();
+            if term == zero {
+                has_zero = true;
+            } else if term.starts_with('(') || word.is_some_and(|s| s != term) {
+                return None;
+            } else {
+                word = Some(term);
+            }
+        }
+        let factor = word.filter(|_| has_zero)?;
+        let x = if a == "ret" { factor } else { a };
+        let y = if b == "ret" { factor } else { b };
+        let product = apply("*", x, y);
+        let checked = valid("*", x, y, width);
+        // The nonzero arm proves its own identity and full overflow test.
+        // The caller still checks definedness of both source operands.
+        Some((
+            format!("(ite (= ret {zero}) {zero} {product})"),
+            format!("(or (= ret {zero}) (and (= ret {factor}) {checked}))"),
+        ))
+    }
+
     fn contract_binary(&mut self, id: Id, expected: Option<Type>, next: usize) -> Result<Symbol> {
         let expr = &self.program.exprs[id];
         let at = expr.at;
@@ -960,21 +990,29 @@ impl<'a, 's> Proof<'a, 's> {
                 }
                 // Record the shape of the obligation, not a solver outcome.
                 // In particular, keep the full double-width overflow check.
-                if at.text == "*"
-                    && !self.symbolic_product
+                let product = at.text == "*"
                     && [*x, *y].into_iter().all(|i| {
                         !matches!(
                             self.program.exprs[i].kind,
                             Expr::Literal(_) | Expr::Constant(..)
                         )
-                    })
-                {
+                    });
+                if product && !self.symbolic_product {
                     self.smt.push_str("; aid: symbolic product\n");
                     self.symbolic_product = true;
                 }
                 let width = if comparison { 1 } else { a.ty.width };
-                let formula = apply(at.text, &a.raw, &b.raw);
-                let safe = valid(at.text, &a.raw, &b.raw, a.ty.width);
+                let projection = if product {
+                    self.result_product(&a.raw, &b.raw, width)
+                } else {
+                    None
+                };
+                let (formula, safe) = projection.unwrap_or_else(|| {
+                    (
+                        apply(at.text, &a.raw, &b.raw),
+                        valid(at.text, &a.raw, &b.raw, a.ty.width),
+                    )
+                });
                 Symbol {
                     raw: self.define(width, formula),
                     ty: plain(width),

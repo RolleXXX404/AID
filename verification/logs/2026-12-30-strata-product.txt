@@ -1,0 +1,91 @@
+Host Linux aarch64, Python 3.13.5, Z3 version 4.13.3 - 64 bit
+AID baseline e1d8e2609f46f5f267c90ed9861713768586b234. Comparison before publication.
+$ PYTHONPATH=tests python3 -B -m unittest -v test_result_product test_products
+test_examples (test_result_product.ResultProductTests.test_examples) ... ok
+test_multiple_outputs_or_literal_factors_keep_the_ordinary_product (test_result_product.ResultProductTests.test_multiple_outputs_or_literal_factors_keep_the_ordinary_product) ... ok
+test_projection_is_proved_even_without_other_claims (test_result_product.ResultProductTests.test_projection_is_proved_even_without_other_claims) ... ok
+test_solver_budget_is_terminal (test_result_product.ResultProductTests.test_solver_budget_is_terminal) ... ok
+test_zero_product_still_needs_two_defined_operands (test_result_product.ResultProductTests.test_zero_product_still_needs_two_defined_operands) ... ok
+test_entry_sat_and_infeasible_are_distinct (test_products.ProductTests.test_entry_sat_and_infeasible_are_distinct) ... ok
+test_fixed_point_has_the_same_executable_and_a_real_negative_control (test_products.ProductTests.test_fixed_point_has_the_same_executable_and_a_real_negative_control) ... ok
+test_no_tactic_change_for_literal_or_wrapping_multiply (test_products.ProductTests.test_no_tactic_change_for_literal_or_wrapping_multiply) ... ok
+test_overflow_is_undefined_at_full_width (test_products.ProductTests.test_overflow_is_undefined_at_full_width) ... ok
+test_serial_and_parallel_depth (test_products.ProductTests.test_serial_and_parallel_depth) ... ok
+test_serial_product_preserves_concrete_witnesses (test_products.ProductTests.test_serial_product_preserves_concrete_witnesses) ... ok
+test_unknown_still_blocks_emission_without_a_second_attempt (test_products.ProductTests.test_unknown_still_blocks_emission_without_a_second_attempt) ... ok
+
+----------------------------------------------------------------------
+Ran 12 tests in 6.287s
+
+OK
+$ python3 -B verification/system_contracts.py --rust
+PASS system programs: 759 cases, {'OK': 242, 'E72': 62, 'E16': 21, 'E24': 14, 'E02': 12, 'E21': 3, 'E11': 15, 'E87': 8, 'E86': 7, 'E80': 9, 'E70': 19, 'E71': 2, 'E81': 3, 'E55': 13, 'E32': 3, 'E61': 8, 'E31': 2, 'E38': 6, 'E33': 2, 'E94': 15, 'E20': 1, 'E79': 9, 'E76': 15, 'E75': 5, 'E77': 9, 'E78': 4, 'E13': 7, 'E12': 5, 'E83': 2, 'E82': 4, 'E35': 2, 'E37': 2, 'E98': 4, 'E91': 16, 'E93': 2, 'E92': 14, 'E10': 1, 'E30': 2, 'E85': 3, 'E84': 3, 'E89': 1, 'E95': 110, 'E96': 5, 'E97': 2, 'E99': 5, 'E36': 1, 'E90': 54, 'E58': 2, 'E57': 2, 'E56': 1}
+PASS debug: 759 cases, 242 identical IR, 517 identical codes and positions (49 error codes)
+PASS release: 759 cases, 242 identical IR, 517 identical codes and positions (49 error codes)
+PASS Rust multi-file source locations and protected dependencies
+PASS indexed reads: 256 UNSAT checks covering 8320 index, extent and width combinations
+PASS system proof replay accept_cqe: 7 claims, 0 call checks, 2 encodings
+PASS system proof replay make_span: 2 claims, 0 call checks, 2 encodings
+PASS system proof replay span_bytes: 2 claims, 0 call checks, 2 encodings
+PASS system proof replay successor: 1 claims, 0 call checks, 2 encodings
+PASS system proof replay next_pair: 3 claims, 2 call checks, 2 encodings
+PASS system proof replay bump_checked: 3 claims, 1 call checks, 2 encodings
+PASS system proof replay length: 2 claims, 0 call checks, 2 encodings
+PASS system proof replay append_one: 5 claims, 2 call checks, 2 encodings
+PASS system proof replay update31: 33 claims, 0 call checks, 2 encodings
+PASS system proof replay sum_prefix: 5 claims, 0 call checks, 2 encodings
+PASS system proof replay copy_words: 3 claims, 0 call checks, 2 encodings
+PASS system proof replay aidm_3_net_2_rx_5_scale: 2 claims, 0 call checks, 2 encodings
+PASS system proof replay aidm_3_net_2_rx_6_offset: 1 claims, 0 call checks, 2 encodings
+PASS system proof replay aidm_3_net_2_tx_6_offset: 1 claims, 0 call checks, 2 encodings
+PASS system proof replay ring_position: 3 claims, 0 call checks, 2 encodings
+PASS system proof replay aidm_4_ring_6_cursor_8_distance: 1 claims, 0 call checks, 2 encodings
+PASS system proof replay observe_cq: 9 claims, 0 call checks, 2 encodings
+PASS system proof replay advance: 6 claims, 0 call checks, 2 encodings
+PASS system proof replay relay_counter: 3 claims, 0 call checks, 2 encodings
+PASS system proof replay update_row: 3 claims, 0 call checks, 2 encodings
+PASS system proof replay try_offer: 6 claims, 0 call checks, 2 encodings
+PASS system proof replay attempts: 3 claims, 0 call checks, 2 encodings
+PASS system proof replay mix8: 9 claims, 0 call checks, 2 encodings
+PASS system proof replay bias7: 8 claims, 0 call checks, 2 encodings
+PASS system proof replay post_notify: 7 claims, 0 call checks, 2 encodings
+PASS system proof replay slot_number: 1 claims, 0 call checks, 2 encodings
+PASS system proof replay lane_or_first: 2 claims, 0 call checks, 2 encodings
+PASS system proof replay pick: 2 claims, 0 call checks, 2 encodings
+PASS system proof replay lane_index: 2 claims, 0 call checks, 2 encodings
+PASS system proof replay known_channel: 2 claims, 0 call checks, 2 encodings
+PASS system proof replay classify_word: 4 claims, 0 call checks, 2 encodings
+PASS system proof replay command: 3 claims, 0 call checks, 2 encodings
+$ taskset -c 6 python3 -B -m verification.strata.archive ../AID-Strata --baseline "$work/base" --trials 8
+Strata SHA256SUMS 58598cb438e0d6c40b476f77e896559a3c836d3d2e4c57db0b9a341c7271d489
+PASS aarch64 both frontends on four specifications and reference O3 hashes
+PASS riscv64 both frontends on four specifications and reference O3 hashes
+PASS x86_64 both frontends on four specifications and reference O3 hashes
+PASS wasm32 both frontends on four specifications and reference O3 hashes
+PASS 8 E72 witnesses, missing product guard, correct condition and executed return
+trial 1/8
+trial 2/8
+trial 3/8
+trial 4/8
+trial 5/8
+trial 6/8
+trial 7/8
+trial 8/8
+{"bytes": 11000, "case": "joined_input", "frontend": "python", "median_ms": 832.340104, "p95_ms": 894.618906, "profile": "after", "queries": 9, "sha256": "f6ff9ba93eb5e37544bfb218f0a2178ef813827f8cd0eb82b8de953f149ca039", "status": "proved", "times_ns": [856816927, 855898906, 874446771, 808781302, 612255520, 894618906, 790723542, 767465000]}
+{"bytes": 10199, "case": "joined_input", "frontend": "rust", "median_ms": 267.883125, "p95_ms": 322.116563, "profile": "after", "queries": 9, "sha256": "230543cc718de7e7e77786dd1b5a19c57366886e49e0c0be8357f0581b4222d1", "status": "proved", "times_ns": [286826875, 269620000, 322116563, 266146250, 199696042, 281933698, 257943124, 255163802]}
+{"bytes": 11073, "case": "joined_result", "frontend": "python", "median_ms": 851.406797, "p95_ms": 1077.907708, "profile": "after", "queries": 9, "sha256": "780f47646d3d4aafc771233d2834e4a557d9c25afd8e1f8a3b850191394147a2", "status": "proved", "times_ns": [1077907708, 914450625, 895350885, 895249792, 684803646, 772751771, 788537447, 807563802]}
+{"bytes": 10278, "case": "joined_result", "frontend": "rust", "median_ms": 299.2309115, "p95_ms": 341.131562, "profile": "after", "queries": 9, "sha256": "98943adbc5914de852601f9a34e017d4c1605dae51f44a4863c3617f12ddc56b", "status": "proved", "times_ns": [314303697, 341131562, 295926771, 302535052, 284253802, 309573958, 289531459, 295164479]}
+{"bytes": 11331, "case": "split_input", "frontend": "python", "median_ms": 839.397526, "p95_ms": 1018.445103, "profile": "after", "queries": 10, "sha256": "d83720bb8bb1fbb70ef5ef830ed79fb5ef75cd6fb0b7e849e2f82396a4a64b48", "status": "proved", "times_ns": [872858125, 882108489, 1018445103, 851642708, 794917083, 797861198, 804361510, 827152344]}
+{"bytes": 10548, "case": "split_input", "frontend": "rust", "median_ms": 252.19526, "p95_ms": 342.529792, "profile": "after", "queries": 10, "sha256": "07c94228d575f0b117b56f0c819127744cf85df5d81638fc8032e93f5191a12a", "status": "proved", "times_ns": [285177604, 277164948, 342529792, 248135729, 236461667, 244965729, 250924843, 253465677]}
+{"bytes": 11404, "case": "split_result", "frontend": "python", "median_ms": 878.3532815, "p95_ms": 988.030729, "profile": "after", "queries": 10, "sha256": "99668302b962928ee69f3c924aeeb69e4a4e2bab016cdb27e7abc55f09fd3fdb", "status": "proved", "times_ns": [988030729, 976539010, 775930104, 854348072, 895726198, 849758541, 971550416, 860980365]}
+{"bytes": 10627, "case": "split_result", "frontend": "rust", "median_ms": 589.487526, "p95_ms": 707.140573, "profile": "after", "queries": 10, "sha256": "77a2ad6681762cde75c0a795b6b5db2c7a9bb0272a3da2b781cd553b9611221b", "status": "proved", "times_ns": [617124791, 651880624, 707140573, 559452447, 535774271, 522616041, 576571562, 602403490]}
+{"bytes": 11000, "case": "joined_input", "frontend": "python", "median_ms": 788.4037755, "p95_ms": 1123.042292, "profile": "before", "queries": 9, "sha256": "f6ff9ba93eb5e37544bfb218f0a2178ef813827f8cd0eb82b8de953f149ca039", "status": "proved", "times_ns": [944882499, 826943698, 1123042292, 760533593, 622637396, 722574896, 795459270, 781348281]}
+{"bytes": 10199, "case": "joined_input", "frontend": "rust", "median_ms": 265.975547, "p95_ms": 285.196614, "profile": "before", "queries": 9, "sha256": "230543cc718de7e7e77786dd1b5a19c57366886e49e0c0be8357f0581b4222d1", "status": "proved", "times_ns": [255930416, 270914271, 285196614, 267719323, 201898073, 269900520, 263358229, 264231771]}
+{"bytes": 10584, "case": "joined_result", "frontend": "python", "median_ms": 5703.08479, "p95_ms": 5807.121612, "profile": "before", "queries": 6, "sha256": "35e52e7f4d5eeb6ac8bf1b327d0fbcd178c32f00604b000a9e260c8c92e103f0", "status": "E74", "times_ns": [5807121612, 5728453540, 5705436456, 5703867342, 5555087445, 5677757081, 5702302238, 5671024685]}
+{"bytes": 9783, "case": "joined_result", "frontend": "rust", "median_ms": 5179.8429145, "p95_ms": 5358.728436, "profile": "before", "queries": 6, "sha256": "73a8ebc5a741502a724f7575bc636f3d5a63c1c978bceaa7186f12f460130626", "status": "E74", "times_ns": [5358728436, 5175484582, 5181509998, 5182950831, 5147973384, 5185259842, 5178175831, 5173733644]}
+{"bytes": 11331, "case": "split_input", "frontend": "python", "median_ms": 845.197109, "p95_ms": 909.943437, "profile": "before", "queries": 10, "sha256": "d83720bb8bb1fbb70ef5ef830ed79fb5ef75cd6fb0b7e849e2f82396a4a64b48", "status": "proved", "times_ns": [804261458, 858557187, 909943437, 856478072, 694450052, 793007813, 835496302, 854897916]}
+{"bytes": 10548, "case": "split_input", "frontend": "rust", "median_ms": 252.0438025, "p95_ms": 277.355521, "profile": "before", "queries": 10, "sha256": "07c94228d575f0b117b56f0c819127744cf85df5d81638fc8032e93f5191a12a", "status": "proved", "times_ns": [269685052, 277355521, 206572395, 249406146, 238709271, 253026719, 276854375, 251060886]}
+{"bytes": 10915, "case": "split_result", "frontend": "python", "median_ms": 5699.258279, "p95_ms": 6100.446872, "profile": "before", "queries": 7, "sha256": "89ecb86501b8d1cb46ef8f679f8eb0ef7ad5480b47822f815a14c8c7c6a51861", "status": "E74", "times_ns": [5756315362, 5788906404, 6100446872, 5674400414, 5695907394, 5527054998, 5699409685, 5699106873]}
+{"bytes": 10132, "case": "split_result", "frontend": "rust", "median_ms": 5193.317602, "p95_ms": 5226.909321, "profile": "before", "queries": 7, "sha256": "01f40d07063fcc22f9133344dd2703e168b71b1fe6bba17100f9b910192991ff", "status": "E74", "times_ns": [5193465727, 5189140155, 5209981925, 5181511300, 5156347029, 5226909321, 5193169477, 5201713018]}
+Outcomes {'after proved': 64, 'before proved': 32, 'before E74': 32}
+exit 0

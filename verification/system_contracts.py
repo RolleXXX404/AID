@@ -63,6 +63,9 @@ def check_index_selection(solver):
 
 
 def cases():
+    from test_result_product import result_cases
+
+    yield from result_cases()
     yield from family_cases()
     yield from computed_cases()
     yield from named_cases()

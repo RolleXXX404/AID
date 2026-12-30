@@ -729,16 +729,35 @@ class Obligations:
             t.fail('E71', 'expected integer operands or nominal equality')
         # A checked product of two expressions creates a double-width
         # definedness test. Select the solver strategy before any query.
-        if (
-            op == '*'
-            and not self.has_symbolic_product
-            and all(operand.op not in ('lit', 'const') for operand in args)
-        ):
-            self.lines.append('; aid: symbolic product')
-            self.has_symbolic_product = True
+        if op == '*' and all(operand.op not in ('lit', 'const') for operand in args):
+            if not self.has_symbolic_product:
+                self.lines.append('; aid: symbolic product')
+                self.has_symbolic_product = True
+            if 'ret' in (a.term, b.term) and self.bindings is None:
+                projected = self.result_product(a, b)
+                if projected is not None:
+                    return projected
         w = 1 if op in RELATIONS else a.width
         valid = both(a.valid, b.valid, defined(op, a.term, b.term, a.width))
         return Value(self.share(binary(op, a.term, b.term), w), w, valid=valid)
+
+    def result_product(self, a, b):
+        """Pull the zero case out of a product with a single possible result word."""
+        keys = {end.result.key for _, end, _ in self.exits}
+        if len(keys) != 2 or 0 not in keys:
+            return None
+        factor, = keys - {0}
+        if type(factor) is not str:
+            return None
+        w = a.width
+        x, y = (factor if v.term == 'ret' else v.term for v in (a, b))
+        zero = word(0, w)
+        empty = f'(= ret {zero})'
+        value = self.share(f'(ite {empty} {zero} {binary("*", x, y)})', w)
+        # Prove the projection in this claim, independently of other claims.
+        # Even a zero product needs both operands to be defined.
+        nonzero = both(f'(= ret {factor})', defined('*', x, y, w))
+        return Value(value, w, valid=both(a.valid, b.valid, f'(or {empty} {nonzero})'))
 
     def program(self):
         return '\n'.join(self.lines) + '\n'
