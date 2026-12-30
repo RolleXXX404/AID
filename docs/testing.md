@@ -279,6 +279,10 @@ python3 -B aidc.py replay frame-run/FrameGate.json --case buffer --rust
 
 После сборки `aidc-rs` в режиме release запустите `python3 -B verification/vesper_mutations.py ../Vesper --rust`. [Этот стенд](../verification/vesper_mutations.py) сверяет манифест и два исходника, создаёт четыре отчёта, проверяет 40 сочетаний конфликтов и воспроизводит все 138 случаев через CLI. Для проверки без внешней поставки есть [пример copy3](mutations.md#приоритет-отказов-и-запись-в-одной-итерации).
 
+## Внешний пример Strata
+
+[Проверка упаковки ключа](strata.md#повторение) после сборки `check_corpus` в debug и release и `aidc-rs` в release выполняется командой `python3 -B -m verification.strata.shifts ../AID-Strata`. Для [перебора малых интервалов](../tests/test_left_shift.py) достаточно `PYTHONPATH=tests python3 -B -m unittest -v test_left_shift` без внешних файлов, LLVM и Z3.
+
 ## Внешние примеры AID Scope и AID Ark
 
 Стенды читают файлы предоставленных выпусков как данные и сверяют входы по закреплённым манифестам. Для основного `verify.py` эти каталоги не требуются. Полные проверки проектов со сборкой их приложений проводятся только в отдельных копиях.

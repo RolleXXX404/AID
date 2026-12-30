@@ -48,6 +48,38 @@ impl Range {
             hi: mask(w),
         }
     }
+
+    // Called after the independent check that every shift count is legal.
+    // At most 64 choices. Within one band of equal discarded bits, projection
+    // of the surviving low bits is monotone. Crossing a band includes both
+    // zero and the largest multiple representable at that shift.
+    fn shifted(self, count: Self) -> Self {
+        let all = mask(self.w);
+        let mut out = Self::full(self.w);
+        out.zeros = (1u64 << count.lo) - 1;
+        if count.lo == count.hi {
+            out.zeros |= (self.zeros << count.lo) & all;
+            out.ones = (self.ones << count.lo) & all;
+        }
+        if self.hi <= all >> count.hi {
+            out.lo = self.lo << count.lo;
+            out.hi = self.hi << count.hi;
+            return out;
+        }
+        out.lo = all;
+        out.hi = 0;
+        for n in count.lo..=count.hi {
+            let kept = all >> n;
+            let (lo, hi) = if (self.lo ^ self.hi) & !kept == 0 {
+                (self.lo & kept, self.hi & kept)
+            } else {
+                (0, kept)
+            };
+            out.lo = out.lo.min(lo << n);
+            out.hi = out.hi.max(hi << n);
+        }
+        out
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -477,8 +509,9 @@ fn binary(at: Token<'_>, a: Range, b: Range) -> Result<Range> {
             return Err(at.error("E15", format!("shift count must be below {w}")));
         }
         ">>" => (a.lo >> b.hi, a.hi >> b.lo),
+        "<<" => return Ok(a.shifted(b)),
         "&" => (0, a.hi.min(b.hi)),
-        "<<" | "|" | "^" | "+%" | "-%" | "*%" => return Ok(Range::full(w)),
+        "|" | "^" | "+%" | "-%" | "*%" => return Ok(Range::full(w)),
         op if comparison(op) => return Ok(Range::full(1)),
         _ => unreachable!(),
     };
@@ -1519,6 +1552,68 @@ impl<'s> Checker<'_, 's> {
                 "E36",
                 "all paths must return or resolve their linear resource",
             ))
+        }
+    }
+}
+
+#[cfg(test)]
+mod shift_ranges {
+    use super::{Range, mask};
+
+    #[test]
+    fn exact_intervals_including_wraps() {
+        for w in 2..=5 {
+            for lo in 0..=mask(w) {
+                for hi in lo..=mask(w) {
+                    let x = Range {
+                        lo,
+                        hi,
+                        ..Range::full(w)
+                    };
+                    for c in 0..u64::from(w) {
+                        for d in c..u64::from(w) {
+                            let y = x.shifted(Range {
+                                lo: c,
+                                hi: d,
+                                ..Range::full(w)
+                            });
+                            let mut bounds = (mask(w), 0);
+                            for n in c..=d {
+                                for v in lo..=hi {
+                                    let output = (v << n) & mask(w);
+                                    bounds = (bounds.0.min(output), bounds.1.max(output));
+                                    assert_eq!(y.zeros & output, 0);
+                                }
+                            }
+                            assert_eq!((y.lo, y.hi), bounds);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn fixed_bits_move_with_the_value() {
+        for w in [32, 64] {
+            let x = Range {
+                zeros: 1,
+                ones: 2,
+                ..Range::full(w)
+            };
+            let shift = x.shifted(Range {
+                lo: 1,
+                hi: 1,
+                ..Range::full(w)
+            });
+            assert_eq!((shift.zeros, shift.ones), (3, 4));
+            let dynamic = x.shifted(Range {
+                lo: 2,
+                hi: u64::from(w) - 1,
+                ..Range::full(w)
+            });
+            assert_eq!((dynamic.zeros, dynamic.ones), (3, 0));
+            assert_eq!(dynamic.hi, mask(w) - 3);
         }
     }
 }

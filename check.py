@@ -50,6 +50,29 @@ def top(ref):
     return Value(ref, 0, (1 << ref.width) - 1)
 
 
+def left_shift(a, count):
+    """Interval hull of a fixed-width shift for all legal counts in the interval."""
+    mask = (1 << a.w) - 1
+    c, d = count.lo, count.hi
+    zeros, ones = (1 << c) - 1, 0
+    if c == d:
+        zeros |= (a.zeros << c) & mask
+        ones = (a.ones << c) & mask
+    if a.hi <= mask >> d:
+        return a.lo << c, a.hi << d, zeros, ones
+    low, high = mask, 0
+    for k in range(c, d + 1):
+        x, y = a.lo << k, a.hi << k
+        if x >> a.w == y >> a.w:
+            low, high = min(low, x & mask), max(high, y & mask)
+        else:
+            # The interval contains both the last multiple before a wrap
+            # and zero. Larger counts can only lower this maximum.
+            low, high = 0, max(high, (1 << a.w) - (1 << k))
+            break
+    return low, high, zeros, ones
+
+
 @dataclass
 class State:
     names: dict[str, Value]
@@ -674,6 +697,9 @@ class Checker:
                 env.fail(t, 'E15', f'shift count requires 0..{w - 1}, got {b.interval}', b)
             if op == '>>':
                 lo, hi = a.lo >> b.hi, a.hi >> b.lo
+            else:
+                lo, hi, zeros, ones = left_shift(a, b)
+                return Value(self.operation(t, op, w, [a.ref, b.ref]), lo, hi, zeros=zeros, ones=ones)
         elif op == '&':
             hi = min(a.hi, b.hi)
             if literal(args[1]) is not None:

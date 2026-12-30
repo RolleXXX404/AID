@@ -1,0 +1,32 @@
+Host Linux aarch64, Python 3.13.5, Z3 version 4.13.3 - 64 bit
+Baseline 52a5bb9, left shift change, verification before publication
+$ PYTHONPATH=tests python3 -B -m unittest -v test_left_shift
+test_all_intervals_for_small_words (test_left_shift.ShiftTests.test_all_intervals_for_small_words) ... ok
+test_graph_recomputes_bounds_and_known_bits (test_left_shift.ShiftTests.test_graph_recomputes_bounds_and_known_bits) ... ok
+test_shifted_facts_expire (test_left_shift.ShiftTests.test_shifted_facts_expire) ... ok
+test_source_controls (test_left_shift.ShiftTests.test_source_controls) ... ok
+test_word_boundaries_and_variable_counts (test_left_shift.ShiftTests.test_word_boundaries_and_variable_counts) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 0.325s
+
+OK
+$ cargo test --offline --locked --all-features
+test check::shift_ranges::fixed_bits_move_with_the_value ... ok
+test check::shift_ranges::exact_intervals_including_wraps ... ok
+test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.19s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 47 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.64s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+$ python3 -B -m verification.strata.shifts ../AID-Strata
+Strata SHA256SUMS 58598cb438e0d6c40b476f77e896559a3c836d3d2e4c57db0b9a341c7271d489
+PASS release: 968 cases, 488 identical IR, 480 identical codes and positions (3 error codes)
+PASS debug: 968 cases, 488 identical IR, 480 identical codes and positions (3 error codes)
+Outcomes {'OK': 488, 'E16': 72, 'E15': 16, 'E24': 392}
+PASS aarch64 reference O3 hashes, identical OR/add objects at [0, 1, 2, 3]
+PASS riscv64 reference O3 hashes, identical OR/add objects at [0, 1, 2, 3]
+PASS x86_64 reference O3 hashes, identical OR/add objects at [1, 2, 3]
+PASS wasm32 reference O3 hashes, identical OR/add objects at [1, 2, 3]
+PASS both source bodies on 900 boundary inputs and independent integer reference
+exit 0

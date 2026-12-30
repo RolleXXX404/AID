@@ -35,6 +35,7 @@ def token_changes(source, replacements, *, keep_identity=False):
 
 def extra_cases():
     from verification.fusion import specimen
+    from test_left_shift import cases as shift_cases
     # Keep the grammar comparison separate from the procedure/slot oracles.
     for path in sorted((ROOT / 'examples').rglob('*.aid')):
         # This corpus also runs in --portable, without a solver. The full
@@ -50,6 +51,8 @@ def extra_cases():
                       'W.pack(a=256,b=0)', 'W.pack(a=1,b=2)', 'W._(x)'):
             yield f'wire W:u32 {{{fields}}} proc f(x:u32)->u32 uses[]{{return {value};}}'
     for w in (32, 64):
+        for text, _ in shift_cases(w):
+            yield text
         for power in range(w):
             probe = specimen(w, power)
             yield probe

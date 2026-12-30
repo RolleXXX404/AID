@@ -27,6 +27,23 @@ def full(width):
     return 0, (1 << width) - 1
 
 
+def shifted_bounds(a, b, c, d, width):
+    """Reconstruct the projected interval using periods of the retained bits."""
+    modulus = 1 << width
+    if b * (1 << d) < modulus:
+        return a * (1 << c), b * (1 << d)
+    low, high = modulus, 0
+    for k in range(c, d + 1):
+        scale = 1 << k
+        period = modulus // scale
+        first, x = divmod(a, period)
+        last, y = divmod(b, period)
+        if first != last:
+            x, y = 0, period - 1
+        low, high = min(low, x * scale), max(high, y * scale)
+    return low, high
+
+
 def charge_call(at: Token, used: tuple[int, int], callee: tuple[int, int]) -> tuple[int, int]:
     """Include the call itself and the entire statically bounded subtree."""
     depth = max(used[0], callee[0] + 1)
@@ -677,7 +694,16 @@ class Verifier:
             return 0, min(b, d)
         if op in ('<<', '>>'):
             require(d < w, 'unproven shift')
-            return (a // (1 << d), b // (1 << c)) if op == '>>' else full(w)
+            if op == '>>':
+                return a // (1 << d), b // (1 << c)
+            zeros, ones = (1 << c) - 1, 0
+            if c == d:
+                known_zero, known_one = frame.bits.get(args[0], (0, 0))
+                zeros |= (known_zero << c) % (1 << w)
+                ones = (known_one << c) % (1 << w)
+            if zeros or ones:
+                frame.bits[inst.result] = zeros, ones
+            return shifted_bounds(a, b, c, d, w)
         if op not in ('+%', '-%', '*%', '|', '^'):
             raise InvalidGraph(f'unrecognized operation {op}')
         return full(w)
