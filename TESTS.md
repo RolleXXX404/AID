@@ -2,6 +2,31 @@
 
 Все даты указаны по UTC. Исторический прогон на x86‑64 входит в [поставку 0.1](verification/run.txt). Числа ниже получены при работе в этом репозитории. Команды запускаются из его корня.
 
+## 30 декабря 2026 · Сверка дорожной карты
+
+На хосте Linux AArch64 проверены исходные данные для [очереди работ](ROADMAP.md#очередь-работ) на ревизии `e96ab75`. Пройдены восемь тестов `--reviewed` и два теста проверки документации. Сверены примеры и 1 843 локальные ссылки. В [реестре](reviewed-builds.json) по 20 разных отпечатков для AArch64, RV64 и x86‑64. У десяти исходников есть `ensures`. Листинги 26 функций на каждой цели совпали со свежими объектами O2. Число 57 в прежнем плане относилось к реестру до отдельного допуска `retry_all`.
+
+На копии исходников Vesper после сверки манифеста повторены [контрольные случаи](docs/vesper.md). Для `dispatch` шесть порядков прошли 22 условия, пять дали различимые ответы. После добавления двух явных приоритетов принят только исходный порядок. Для `convert16` получены 2 и 64 отказа из 64 подмен при слабом и усиленном контрактах соответственно. Все 62 различия слабого контракта воспроизведены. Обе подмены маски в `scanline` отклонены. Сверены Python и Rust в debug и release. Это результаты специализированного стенда. Перенос в общий генератор мутаций остаётся задачей.
+
+По [основному журналу](verification/logs/2026-12-30-lexer-release.md) пересчитаны 31 074 пары SQ/CQ, по [отдельной серии уведомлений](verification/logs/2026-12-30-lexer-one-shot.txt) — 31 656 пар, включая 582 дополнительные. При сверке документации новые загрузки QEMU и испытания на плате не выполнялись.
+
+```bash
+set -e
+cargo build --offline --locked --example check_corpus
+cargo build --offline --locked --release --example check_corpus --bin aidc-rs
+python3 -B -m unittest discover -s tests -p test_reviewed.py
+python3 -B -m unittest discover -s tests -p test_doc_examples.py
+python3 -B verification/listings.py
+python3 -B verification/guest_totals.py verification/logs/2026-12-30-lexer-release.md
+python3 -B verification/research/protocol_totals.py verification/logs/2026-12-30-lexer-one-shot.txt
+python3 -B verification/doccheck.py
+work="$(mktemp -d)"
+(cd ../Vesper && sha256sum --quiet -c SHA256SUMS)
+mkdir -p "$work/Vesper/aid"
+cp ../Vesper/aid/queue.aid ../Vesper/aid/terrain.aid "$work/Vesper/aid/"
+python3 -B verification/vesper.py "$work/Vesper" --rust
+```
+
 ## 30 декабря 2026 · Заключительные измерения компилятора
 
 После завершения остальных испытаний на CPU 6 проверены [24 пары двух ревизий](verification/logs/2026-12-30-lexer-compiler-idle.json). У семи коротких модулей медиана Python составила 17,505 → 17,220 мс, p95 — 18,200 → 17,877 мс. Медиана процесса Rust составила 10,072 → 10,184 мс. Число запросов, их размеры, хеши, исходный IR и пиковая память проверки шести графов не изменились.
