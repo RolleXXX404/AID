@@ -160,7 +160,9 @@ impl<'s> Parser<'s> {
         self.expect("[")?;
         self.in_post = true;
         self.in_pre = false;
+        self.induction_limit = Some((index.text, count));
         let clauses = self.list("]", |p| p.expr(1, 0))?;
+        self.induction_limit = None;
         self.in_post = false;
         if clauses.is_empty() {
             return Err(marker.error("E70", "empty loop invariant"));

@@ -1428,3 +1428,64 @@ fn invariant_initialization_preservation_exit_and_no_vacuous_zero_trip() {
     let hit = compile(&undefined, Target::Aarch64).err().unwrap();
     assert_eq!(hit.counterexample.unwrap().cause, "undefined");
 }
+
+#[test]
+fn single_arbitrary_position_is_shared_and_never_escapes_into_the_abi() {
+    let source = include_str!("../examples/systems/copy_prefix.aid");
+    let m = compile(source, Target::Wasm32).unwrap();
+    let proofs = m.postconditions_smt2().unwrap();
+    assert_eq!(proofs[0].1.matches("(declare-const ordinal ").count(), 1);
+    assert!(!proofs[0].1.contains("forall"));
+    assert!(!m.llvm_ir().contains("ordinal"));
+    let bad = source.replace(
+        "dst[i] = src[i];",
+        "if i==65535{dst[i]=src[0];}else{dst[i]=src[i];}",
+    );
+    let hit = compile(&bad, Target::Wasm32).err().unwrap();
+    assert_eq!(hit.code, "E88");
+    let witness = hit.counterexample.unwrap();
+    assert_eq!(witness.invariant, Some(("invariant_step", 65535)));
+    assert_eq!(witness.family, Some(("j".to_owned(), 65535)));
+    assert_ne!(witness.inputs["src[0]"], witness.inputs["src[65535]"]);
+}
+
+#[test]
+fn prefix_is_lazy_and_cannot_be_negated_or_used_as_a_premise() {
+    let source = include_str!("../examples/systems/observed_prefix.aid");
+    let longer = source.replace("u32 = 4;", "u32 = 16;");
+    let m = compile(&longer, Target::Aarch64).unwrap();
+    let query = m.postconditions_smt2().unwrap();
+    assert_eq!(query[0].1.matches("(check-sat-using qfbv)").count(), 4);
+    let changed = longer.replace(
+        "observed(ready, prior) == 0",
+        "prior!=14 || observed(ready, prior)!=0",
+    );
+    let failure = compile(&changed, Target::Aarch64).err().unwrap();
+    assert_eq!(failure.code, "E72");
+    assert_eq!(
+        failure.counterexample.unwrap().family,
+        Some(("prior".into(), 14))
+    );
+    let m = compile(source, Target::Aarch64).unwrap();
+    assert_eq!(m.llvm_ir().matches("load atomic").count(), 4);
+    error(
+        &source.replace("when current == 0", "when current != 0"),
+        "E72",
+    );
+    for pred in [
+        "!(all j in 0..4 limit 4 {j<1})",
+        "(all j in 0..4 limit 4 {j<1})=>1==2",
+        "(all j in 0..2 limit 2 {j==0})||(all k in 0..2 limit 2 {k==1})",
+    ] {
+        error(
+            &format!("proc f()->u32 uses[] ensures[{pred}]{{return 0;}}"),
+            "E70",
+        );
+    }
+    let source = "proc f(n:u64)->u32 uses[] ensures[n==4294967296=>all j in 0..n limit 64 {j<64}]{return 1;}";
+    let hit = compile(source, Target::Aarch64).err().unwrap();
+    assert_eq!(hit.code, "E72");
+    let failure = hit.counterexample.unwrap();
+    assert_eq!(failure.family, None);
+    assert_eq!(failure.cause, "undefined");
+}

@@ -3,7 +3,7 @@
 import shutil
 import subprocess
 
-from aidllvm import SIMD_DEFAULTS
+from aidllvm import SIMD_DEFAULTS, resolve_simd
 from audit import closed
 from objectinfo import require
 from verification.cross import FLAGS
@@ -31,13 +31,14 @@ def execute(folder, *args, reject=None):
         raise ValueError(f'{args[0]} returned {task.returncode}, {task.stderr[:500]!r}')
 
 
-def exercise(folder, target, objects, cross, host, *, driver, fp=False):
+def exercise(folder, target, objects, cross, host, *, driver, fp=False, simd=None):
     guest = target == 'wasm32'
+    profile = resolve_simd(target,simd) or SIMD_DEFAULTS[target]
     cc = shutil.which('clang-19') or shutil.which('clang')
     require(cc, 'missing Clang')
     arithmetic = ['-ffp-contract=off', '-fno-fast-math', '-fno-math-errno'] if fp else []
     common = [*CFLAGS, *FREESTANDING, *arithmetic, '-I.']
-    if target == host:
+    if target == host and profile == SIMD_DEFAULTS[host]:
         execute(folder, 'cc', *CFLAGS, *arithmetic, '-I.', '-no-pie', driver, *objects, '-o', 'native')
         execute(folder, folder / 'native')
         print(f'PASS host {target} C11 caller', flush=True)
@@ -62,6 +63,6 @@ def exercise(folder, target, objects, cross, host, *, driver, fp=False):
         execute(folder, *opts, ROOT / 'verification/cross.c', '-o', 'start.o')
         execute(folder, 'ld.lld', '-static', '-e', '_start', 'start.o', 'client.o', *objects, '-o', 'test')
         closed((folder / 'test').read_bytes())
-        for cpu in PROFILES[SIMD_DEFAULTS[target]]:
+        for cpu in PROFILES[profile]:
             execute(folder, f'qemu-{target}', '-cpu', cpu, folder / 'test')
-        print(f'PASS QEMU user {target} {len(PROFILES[SIMD_DEFAULTS[target]])} CPU profiles', flush=True)
+        print(f'PASS QEMU user {target} {len(PROFILES[profile])} CPU profiles', flush=True)

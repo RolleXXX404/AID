@@ -408,6 +408,10 @@ class Parser:
         self.when_depth = 0
         self.retry_depth=0
         self.walk_depth=0
+        self.induction_limit = None
+        self.expanding_family = False
+        self.parsing_prefix = False
+        self.contract_list = False
         self.retries=[]
 
     def take(self, expected=None):
@@ -809,18 +813,60 @@ class Parser:
         name = next(look)
         return name.s != 'is' and IDENT.fullmatch(name.s) and next(look).s == 'in'
 
-    def contract_item(self, clauses, families):
-        if not self.family_start():
-            clauses.append(self.expr())
-            return
-        token = self.take('all')
+    def family_binder(self):
         binder = self.name()
         self.unique(binder)
-        if binder.s in self.params or binder.s in OUTCOMES or binder.s in (
+        if binder.s in self.params or binder.s in self.indices or binder.s in OUTCOMES or binder.s in (
             'result', 'old', 'reads', 'observed', 'before', 'code', 'raw', 'when', 'all', 'in',
         ):
             binder.fail('E11', 'postcondition index shadows a parameter or intrinsic')
         self.take('in')
+        return binder
+
+    def has_family_limit(self):
+        # The old static family still expands before type checking. Only
+        # the explicit "limit N {" suffix selects a single symbolic index.
+        look,self.stream=tee(self.stream)
+        first=second=None
+        for token in look:
+            if token.s in ('{','}',';','<eof>'):
+                return token.s=='{' and first=='limit'
+            first,second=second,token.s
+        return False
+
+    def prefix(self, depth):
+        token = self.take('all')
+        if not self.contract_list and self.induction_limit is None:
+            token.fail('E70','put symbolic all in an ensures or invariant list')
+        if self.parsing_prefix:
+            token.fail('E70','nested symbolic ranges are unavailable')
+        self.parsing_prefix = True
+        binder = self.family_binder()
+        if self.nat()!=0:
+            token.fail('E80','symbolic all requires a zero lower bound')
+        self.take('..')
+        bound = self.expr(depth=depth)
+        if self.cur.s == 'limit':
+            self.take()
+            maximum = self.nat()
+        elif self.induction_limit and bound.op=='name' and bound.t.s==self.induction_limit[0]:
+            maximum = self.induction_limit[1]
+        else:
+            token.fail('E80','symbolic all needs a limit or the current loop counter')
+        if maximum > MAX_WALK:
+            token.fail('E80','symbolic all limit exceeds 65536')
+        self.take('{')
+        term = self.expr(depth=depth)
+        self.take('}')
+        self.parsing_prefix = False
+        return Node(token,'prefix',(binder,bound,maximum,term))
+
+    def contract_item(self, clauses, families):
+        if not self.family_start() or self.has_family_limit():
+            clauses.append(self.expr())
+            return
+        token = self.take('all')
+        binder = self.family_binder()
         start = self.displaced(self.nat())
         self.take('..')
         end = self.displaced(self.nat())
@@ -835,7 +881,9 @@ class Parser:
             self.stream, saved = tee(saved)
             self.indices[binder.s] = i
             self.take('{')
+            self.expanding_family = True
             term = self.expr()
+            self.expanding_family = False
             self.take('}')
             del self.indices[binder.s]
             if start == end:
@@ -908,7 +956,9 @@ class Parser:
                 if self.cur.s == '[':
                     self.take()
                     prior = len(destination)
+                    self.contract_list = True
                     self.items(']', lambda: self.contract_item(destination, families))
+                    self.contract_list = False
                     if len(destination) == prior:
                         clause.fail('E70', 'empty postcondition list')
                 else:
@@ -1062,7 +1112,9 @@ class Parser:
             index.fail('E11', 'result cannot be the induction variable')
         self.take('[')
         self.in_post, self.in_pre = True, False
+        self.induction_limit = index.s, stop
         clauses = tuple(self.items(']', self.expr))
+        self.induction_limit = None
         self.in_post = False
         if not clauses:
             marker.fail('E70', 'empty loop invariant')
@@ -1433,7 +1485,9 @@ class Parser:
         if prec is None:
             prec = -2 if self.in_post else 1
         t = self.cur
-        if t.s=='&':
+        if self.in_post and not self.expanding_family and self.family_start():
+            n = self.prefix(child)
+        elif t.s=='&':
             if self.in_post:
                 t.fail('E70','contracts cannot create borrows')
             self.take()

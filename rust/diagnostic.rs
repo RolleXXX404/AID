@@ -222,8 +222,9 @@ impl Counterexample {
             .collect::<Vec<_>>()
             .join(",");
         if let Some((phase, iteration)) = self.invariant {
+            let family = family_json(&self.family);
             return format!(
-                r#"{{"phase":"{phase}","condition":{},"cause":{},"inputs":{{{inputs}}},"iteration":"{iteration}","modular":true}}"#,
+                r#"{{"phase":"{phase}","condition":{},"cause":{},"inputs":{{{inputs}}},"iteration":"{iteration}","modular":true{family}}}"#,
                 self.condition,
                 quoted(self.cause)
             );

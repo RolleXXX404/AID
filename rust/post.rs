@@ -116,6 +116,8 @@ struct Requirement<'s> {
 }
 
 struct InvariantCheck<'s> {
+    clause: Id,
+    member: Option<String>,
     at: Token<'s>,
     index: Token<'s>,
     label: String,
@@ -175,6 +177,10 @@ struct Proof<'a, 's> {
     invariants: Vec<InvariantCheck<'s>>,
     loop_names: Option<BTreeMap<String, Symbol>>,
     loop_memory: BTreeMap<(&'s str, u64), String>,
+    prefix_root: Option<Id>,
+    ordinal_name: Option<&'s str>,
+    selected_member: Option<String>,
+    members: BTreeMap<usize, String>,
     // Scoped to the right-hand side of a lazy FP postcondition.
     status_filters: Vec<(u64, bool)>,
     quotients: BTreeMap<String, (u8, String, String)>,
@@ -359,6 +365,12 @@ impl<'a, 's> Proof<'a, 's> {
 
     // Return a possible prefix position and the beginning of the full suffix.
     fn candidates(&mut self, name: &'s str, width: u8, id: Id) -> (Option<usize>, usize) {
+        // A free ordinal selects the indexed solver profile but must retain
+        // the complete sequence of guarded reads.
+        if self.ordinal_name.is_some() && self.reads.len() >= MIN_PREFIX && !self.indexed_history {
+            self.smt.push_str("; aid: indexed history\n");
+            self.indexed_history = true;
+        }
         let (Expr::Literal(index) | Expr::Constant(index, _)) = self.program.exprs[id].kind else {
             return (None, 0);
         };
@@ -938,7 +950,11 @@ impl<'a, 's> Proof<'a, 's> {
                     apply(x.at.text, &a, &b)
                 }
             }
-            Expr::Not(_) | Expr::Outcome(_) | Expr::History(..) | Expr::Before(..) => {
+            Expr::Prefix(_)
+            | Expr::Not(_)
+            | Expr::Outcome(_)
+            | Expr::History(..)
+            | Expr::Before(..) => {
                 unreachable!("ghost instruction in executable code")
             }
         };
@@ -1224,6 +1240,8 @@ impl<'a, 's> Proof<'a, 's> {
                     defined: format!("(=> {} {})", state.on, v.defined),
                 };
                 self.invariants.push(InvariantCheck {
+                    member: self.selected_member.take(),
+                    clause: id,
                     at,
                     index: *index,
                     phase,
@@ -1739,6 +1757,9 @@ impl<'a, 's> Proof<'a, 's> {
             Expr::Call(_) | Expr::Choice(..) | Expr::Select(..) | Expr::Join(..) => {
                 return Err(at.error("E70", "executable operation in contract"));
             }
+            Expr::Name if self.ordinal_name == Some(at.text) => {
+                Symbol::new("ordinal".into(), plain(32))
+            }
             Expr::Name if self.loop_names.is_some() => self
                 .loop_names
                 .as_ref()
@@ -1923,6 +1944,9 @@ impl<'a, 's> Proof<'a, 's> {
                     _ => ("=>", a.raw.clone()),
                 };
                 let formula = format!("({op} {} {})", a.raw, b.raw);
+                if let Some(selected) = self.selected_member.take() {
+                    self.selected_member = Some(format!("(and {} {when} {selected})", a.defined));
+                }
                 Symbol {
                     raw: self.define(1, formula),
                     ty: bool_ty(),
@@ -2195,7 +2219,94 @@ impl<'a, 's> Proof<'a, 's> {
         })
     }
 
+    fn prefix_conclusion(&self, mut id: Id) -> Option<Id> {
+        loop {
+            let expr = &self.program.exprs[id];
+            match expr.kind {
+                Expr::Binary(_, right) if expr.at.text == "=>" => id = right,
+                Expr::Prefix(_) => return Some(id),
+                _ => return None,
+            }
+        }
+    }
+
+    fn prefix_member(
+        &self,
+        id: Id,
+        index: usize,
+        model: &BTreeMap<String, u64>,
+    ) -> Option<(String, u64)> {
+        let id = self.prefix_conclusion(id)?;
+        if model[self.members.get(&index)?] != 1 {
+            return None;
+        }
+        let Expr::Prefix(rule) = &self.program.exprs[id].kind else {
+            unreachable!()
+        };
+        Some((rule.binder.text.into(), model["ordinal"]))
+    }
+
+    fn check_prefix(&mut self, id: Id, rule: &Prefix<'s>, next: usize) -> Result<Symbol> {
+        let at = self.program.exprs[id].at;
+        if self.prefix_root != Some(id) || self.ordinal_name.is_some() {
+            return Err(at.error(
+                "E70",
+                "symbolic all must be a whole claim or the conclusion of an implication",
+            ));
+        }
+        if self
+            .loop_names
+            .as_ref()
+            .is_some_and(|names| names.contains_key(rule.binder.text))
+        {
+            return Err(rule
+                .binder
+                .error("E11", "all index shadows a live loop binding"));
+        }
+        let upper = self.contract(rule.bound, None, next)?;
+        let w = upper.ty.width;
+        if !matches!(w, 32 | 64) || upper.ty.domain.is_some() {
+            return Err(self.program.exprs[rule.bound]
+                .at
+                .error("E71", "symbolic all upper bound must be u32 or u64"));
+        }
+        // A single universally checked position is shared by all positive
+        // clauses. It is not available in the expression defining the range.
+        let k = self.variable("ordinal".into(), plain(32), "all.index".into());
+        self.ordinal_name = Some(rule.binder.text);
+        let value = self.contract(rule.predicate, Some(bool_ty()), next);
+        self.ordinal_name = None;
+        let value = value?;
+        let pos = if w == 32 {
+            k
+        } else {
+            format!("((_ zero_extend 32) {k})")
+        };
+        let active = self.define(1, format!("(bvult {pos} {})", upper.raw));
+        self.selected_member = Some(format!(
+            "(and {} (bvule {} {}) {active})",
+            upper.defined,
+            upper.raw,
+            bv(u64::from(rule.maximum), w)
+        ));
+        Ok(Symbol {
+            raw: format!("(=> {active} {})", value.raw),
+            ty: bool_ty(),
+            defined: format!(
+                "(and {} (bvule {} {}) (=> {active} {}))",
+                upper.defined,
+                upper.raw,
+                bv(u64::from(rule.maximum), w),
+                value.defined
+            ),
+        })
+    }
+
     fn contract(&mut self, id: Id, expected: Option<Type>, depth: usize) -> Result<Symbol> {
+        if depth == 0 {
+            self.prefix_root = self.prefix_conclusion(id);
+            self.selected_member = None;
+        }
         let expr = &self.program.exprs[id];
         let at = expr.at;
         if depth >= MAX_DEPTH {
@@ -2203,6 +2314,7 @@ impl<'a, 's> Proof<'a, 's> {
         }
         let next = depth + 1;
         let value = match &expr.kind {
+            Expr::Prefix(rule) => self.check_prefix(id, rule, next)?,
             Expr::Floating(inner) => self.fp_contract(at, *inner, expected, next)?,
             Expr::Fits(..)
             | Expr::Convert(..)
@@ -2453,6 +2565,18 @@ impl<'a, 's> Proof<'a, 's> {
         Ok(model)
     }
 
+    fn mark_member(&mut self, i: usize, guard: Option<String>) {
+        if let Some(active) = guard {
+            let name = format!("member{i}");
+            writeln!(
+                self.smt,
+                "(define-fun {name} () (_ BitVec 32) (ite {active} #x00000001 #x00000000))"
+            )
+            .unwrap();
+            self.members.insert(i, name);
+        }
+    }
+
     fn claim(&mut self, i: usize, cond: Symbol) {
         writeln!(
             self.smt,
@@ -2616,6 +2740,10 @@ impl<'a, 's> Proof<'a, 's> {
             invariants: Vec::new(),
             loop_names: None,
             loop_memory: BTreeMap::new(),
+            prefix_root: None,
+            ordinal_name: None,
+            selected_member: None,
+            members: BTreeMap::new(),
             status_filters: Vec::new(),
             quotients: BTreeMap::new(),
             store_paths: BTreeMap::new(),
@@ -2723,6 +2851,8 @@ impl<'a, 's> Proof<'a, 's> {
         proof.check_calls()?;
         for i in 0..proof.invariants.len() {
             let check = proof.invariants[i].check.clone();
+            let guard = proof.invariants[i].member.take();
+            proof.mark_member(i + proof.obligations.len(), guard);
             proof.claim(i + proof.obligations.len(), check);
         }
         if proc.ensures.is_empty() && proof.leading() == 0 {
@@ -2730,6 +2860,8 @@ impl<'a, 's> Proof<'a, 's> {
         }
         for (i, id) in proc.ensures.iter().enumerate() {
             let mut cond = proof.contract(*id, None, 0)?;
+            let guard = proof.selected_member.take();
+            proof.mark_member(i + proof.leading(), guard);
             if cond.ty.width != 1 {
                 return Err(program.exprs[*id]
                     .at
@@ -2769,6 +2901,7 @@ pub fn verify<'s>(
         .chain(proof.buffers.labels.keys().cloned())
         .chain(proof.reads.iter().map(|read| read.active.clone()))
         .chain(proof.arguments.keys().cloned())
+        .chain(proof.members.values().cloned())
         .chain(["ret".into(), "site".into(), "coverage".into()])
         .chain((0..count).map(|i| format!("d{i}")))
         .collect();
@@ -2855,7 +2988,7 @@ pub fn verify<'s>(
         let mut inputs: BTreeMap<_, _> = proof
             .input
             .iter()
-            .filter(|(k, _)| !k.starts_with(['c', 'a']))
+            .filter(|(k, _)| *k != "ordinal" && !k.starts_with(['c', 'a']))
             .filter_map(|(key, name)| {
                 proof
                     .buffer_label(key, name, &model)
@@ -2971,16 +3104,27 @@ pub fn verify<'s>(
                 "preservation"
             };
             let k = position.expect("invariant index").1;
-            at.error(
-                "E88",
-                format!("invariant {number} is {cause} during {phase}"),
-            )
-            .note(test.index, format!("{}={k}", test.index.text))
+            let mut issue = at
+                .error(
+                    "E88",
+                    format!("invariant {number} is {cause} during {phase}"),
+                )
+                .note(test.index, format!("{}={k}", test.index.text));
+            if let Some((name, point)) = proof.prefix_member(test.clause, index, &model) {
+                issue = issue.note(at, format!("{name}={point}"));
+                family = Some((name, point));
+            }
+            issue
         } else {
             let mut subject = format!("postcondition {number}");
             if let Some(&(name, value)) = proc.families.get(&number) {
                 family = Some((name.to_owned(), value));
                 subject.push_str(&format!(" ({name}={value})"));
+            } else if let Some((name, value)) =
+                proof.prefix_member(proc.ensures[number - 1], index, &model)
+            {
+                subject.push_str(&format!(" ({name}={value})"));
+                family = Some((name, value));
             }
             let context = if proof.steps.is_empty() {
                 "for a reachable input"

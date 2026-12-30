@@ -147,6 +147,7 @@ pub struct Binding<'s> {
 }
 
 pub enum Expr<'s> {
+    Prefix(Box<Prefix<'s>>),
     Reference(Token<'s>, bool),
     Old(Id),
     Choice(Option<Box<Binding<'s>>>, Id),
@@ -189,6 +190,13 @@ pub enum Expr<'s> {
 pub struct Statement<'s> {
     pub at: Token<'s>,
     pub kind: Stmt<'s>,
+}
+
+pub struct Prefix<'s> {
+    pub binder: Token<'s>,
+    pub bound: Id,
+    pub maximum: u32,
+    pub predicate: Id,
 }
 
 pub struct Attempt<'s> {

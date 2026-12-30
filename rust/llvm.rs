@@ -375,7 +375,7 @@ impl<'s> Writer<'_, 's> {
             }
             Expr::Reference(..) => unreachable!("reference outside call"),
             Expr::Old(_) => unreachable!("old in executable code"),
-            Expr::History(..) | Expr::Before(..) => {
+            Expr::Prefix(_) | Expr::History(..) | Expr::Before(..) => {
                 unreachable!("acquire history in executable code")
             }
             Expr::Choice(binding, tree) => {

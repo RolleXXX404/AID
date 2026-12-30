@@ -686,6 +686,17 @@ def confirm_violation(source, module, name, error, args, *, archived=None):
                         f'(= {sym} {ob.encode_word(sym, ty.cell_value(row, j), ty.element(j).width)})'
                     )
     terms.append(f'(= d{index} {word(int(example["cause"] == "false"), 32)})')
+    if index in ob.members:
+        family = example.get('family')
+        terms.append(f'(= {ob.members[index]} {word(int(family is not None),32)})')
+        if family is not None:
+            from postcheck import prefix_conclusion
+            clause = prefix_conclusion(proc.ensures[example['condition']-1])
+            pos = family.get('index')
+            if (clause is None or family.get('binder') != clause.args[0].s
+                    or type(pos) is not int or not 0 <= pos < clause.args[2]):
+                raise Inconclusive('invalid symbolic family member')
+            terms.append(f'(= ordinal {word(pos,32)})')
     if error.code == 'E72':
         expected = example['result'] if fm.real(proc.returns) else int(example['result'])
         terms.append(f'(= ret {ob.encode_word("ret", expected, proc.result)})')

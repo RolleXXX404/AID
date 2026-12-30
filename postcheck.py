@@ -144,6 +144,13 @@ def membership(d,term):
     return any_of(f'(= {term} {word(k,d.width)})' for _,k in d.variants)
 
 
+def prefix_conclusion(clause):
+    """A universally checked point is sound in the conclusion only."""
+    while clause.op == '=>':
+        clause = clause.args[1]
+    return clause if clause.op == 'prefix' else None
+
+
 def render_clause(expr, proc, substitutions=None):
     """Render a pure expression, retaining nominal labels and field identities."""
     subs = substitutions or {}
@@ -151,6 +158,9 @@ def render_clause(expr, proc, substitutions=None):
 
     def show(n):
         op, args = n.op, n.args
+        if op == 'prefix':
+            binder, bound, maximum, term = args
+            return f'all {binder.s} in 0..{show(bound)} limit {maximum} {{ {show(term)} }}'
         if op == 'name':
             return subs.get(n.t.s, n.t.s)
         if op == 'const':
@@ -246,6 +256,7 @@ class InvariantCheck:
     phase: str
     number: int
     value: Value
+    member: str | None = None
 
     @property
     def token(self):
@@ -319,6 +330,10 @@ class Obligations:
         self.invariants = []
         self.loop_names = None
         self.loop_fields = None
+        self.ordinal_name = None
+        self.prefix_root = None
+        self.selected_member = None
+        self.members = {}
         self.footprints = bufferproof.walk_footprints(proc,graph)
         # A mask applies only while translating a lazy RHS. The coverage and
         # definedness obligations, result and counterexample site stay global.
@@ -368,10 +383,12 @@ class Obligations:
         for i, (_, _, _, _, (_, value)) in enumerate(self.calls):
             self.claim(i, value)
         for i, test in enumerate(self.invariants,len(self.calls)):
+            self.mark_member(i,test.member)
             self.claim(i,test.value)
         self.leading = len(self.calls) + len(self.invariants)
         for i, clause in enumerate(proc.ensures, self.leading):
             value = self.expression(clause)
+            self.mark_member(i,self.selected_member)
             if value.width != 1:
                 clause.t.fail('E71', 'postcondition must have type bool')
             if self.steps:
@@ -389,6 +406,12 @@ class Obligations:
             if self.group_size > 1
             else None
         )
+
+    def mark_member(self, i, guard):
+        if guard is not None:
+            name = f'member{i}'
+            self.flag(name, guard)
+            self.members[i] = name
 
     def claim(self, i, value):
         self.flag(f'd{i}', value.valid)
@@ -648,6 +671,11 @@ class Obligations:
         # A branch may terminate the chain. Retain the entire suffix, even
         # when it contains another site with the same ordinal as a prefix site.
         start = 0
+        # A symbolic family still needs every candidate. Select the existing
+        # indexed-history tactic without collapsing the symbolic subscript.
+        if self.ordinal_name is not None and len(self.reads) >= MIN_PREFIX and not self.has_indexed_history:
+            self.lines.append('; aid: indexed history')
+            self.has_indexed_history = True
         if sub.op in ('lit', 'const') and len(self.reads) >= MIN_PREFIX:
             if name not in self.prefixes:
                 self.prefixes[name] = fixed_prefix(self.reads, name, width)
@@ -804,7 +832,7 @@ class Obligations:
                 accepted.extend((v.valid,v.term))
             else:
                 guarded = Value(f'(=> {on} {v.term})',1,valid=f'(=> {on} {v.valid})')
-                self.invariants.append(InvariantCheck(inst,phase,i,guarded))
+                self.invariants.append(InvariantCheck(inst,phase,i,guarded,self.selected_member))
         self.loop_names = self.loop_fields = None
         return both(*accepted)
 
@@ -1079,6 +1107,9 @@ class Obligations:
         return tuple(chosen)
 
     def expression(self, expr, expected=None):
+        if not self.expression_depth:
+            self.prefix_root = prefix_conclusion(expr)
+            self.selected_member = None
         if self.expression_depth >= MAX_DEPTH:
             expr.t.fail('E90', 'contract nesting limit exceeded')
         self.expression_depth += 1
@@ -1092,8 +1123,38 @@ class Obligations:
             expr.t.fail('E71', 'postcondition operands must have the same type')
         return value
 
+    def prefix(self, expr):
+        if expr is not self.prefix_root or self.ordinal_name is not None:
+            expr.t.fail('E70','symbolic all must be a whole claim or the conclusion of an implication')
+        binder, upper, maximum, body = expr.args
+        if self.loop_names is not None and binder.s in self.loop_names:
+            binder.fail('E11','all index shadows a live loop binding')
+        if type(maximum) is not int or not 0 <= maximum <= 65536:
+            expr.t.fail('E80','invalid symbolic all limit')
+        bound = self.expression(upper)
+        if bound.width not in (32,64) or bound.domain is not None:
+            upper.t.fail('E71','symbolic all upper bound must be u32 or u64')
+        # This is a free proof input, shared by base, step, exit and imported
+        # guarantees. An unconstrained ordinal is never a runtime parameter.
+        index = self.input('ordinal', Value('ordinal',32), 'all.index')
+        self.ordinal_name = binder.s
+        try:
+            item = self.expression(body,(1,None))
+        finally:
+            self.ordinal_name = None
+        position = index if bound.width==32 else f'((_ zero_extend 32) {index})'
+        active = self.share(f'(bvult {position} {bound.term})',1)
+        within = f'(bvule {bound.term} {word(maximum,bound.width)})'
+        self.selected_member = both(bound.valid, within, active)
+        return Value(f'(=> {active} {item.term})',1,
+                     valid=both(bound.valid,within,f'(=> {active} {item.valid})'))
+
     def _eval(self, expr, expected):
         t, op, args = expr.t, expr.op, expr.args
+        if op == 'prefix':
+            return self.prefix(expr)
+        if op=='name' and self.ordinal_name==t.s:
+            return Value('ordinal',32)
         if self.loop_names is not None and op in ('name','result'):
             if op == 'result' or t.s not in self.loop_names:
                 t.fail('E70', 'expected a live scalar in loop invariant')
@@ -1235,6 +1296,8 @@ class Obligations:
             finally:
                 self.memory_paths = outer
             when = f'(not {a.term})' if op == '||' else a.term
+            if self.selected_member is not None:
+                self.selected_member = both(a.valid,when,self.selected_member)
             valid = both(a.valid, f'(=> {when} {b.valid})')
             term = self.share(f'({LOGIC[op]} {a.term} {b.term})', 1)
             return Value(term, 1, valid=valid)
@@ -1488,6 +1551,7 @@ class Obligations:
             *self.buffers.offsets,
             *(site.active for site in self.reads),
             *self.argument_keys,
+            *self.members.values(),
             'ret',
             'site',
             'coverage',
@@ -1563,7 +1627,7 @@ class Obligations:
         _, end, _ = self.exits[values['site']]
         example = {}
         for key, label in self.inputs.items():
-            if not key.startswith(('c','a')):
+            if key != 'ordinal' and not key.startswith(('c','a')):
                 actual_label = self.buffers.label(key,label,values)
                 if actual_label is not None:
                     example[actual_label] = str(values[key])
@@ -1626,6 +1690,10 @@ class Obligations:
                               Note(self.proc.name, 'induction model: '+', '.join(f'{n}={v}' for n,v in example.items()))])
             error.counterexample = dict(phase=check.phase, condition=check.number, cause=cause,
                                         inputs=example, iteration=str(k), modular=True)
+            clause = check.loop.invariants[check.number-1]
+            if values.get(self.members.get(index)) == 1 and (prefix:=prefix_conclusion(clause)):
+                error.counterexample['family']=dict(binder=prefix.args[0].s,index=values['ordinal'])
+                error.notes=(*error.notes,Note(prefix.t,f'{prefix.args[0].s}={values["ordinal"]}'))
             raise error
         else:
             number = index - self.leading + 1
@@ -1633,6 +1701,8 @@ class Obligations:
                 at.fail('E74', 'invalid coverage counterexample')
             clause = self.proc.ensures[number - 1]
             family = self.proc.families.get(number)
+            if values.get(self.members.get(index)) == 1 and (prefix:=prefix_conclusion(clause)):
+                family = prefix.args[0].s, values['ordinal']
             element = f' ({family[0]}={family[1]})' if family else ''
             error = AidError(
                 clause.t,

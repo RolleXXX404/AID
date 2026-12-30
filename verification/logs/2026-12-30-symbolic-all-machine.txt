@@ -1,0 +1,156 @@
+UTC 2026-12-30T17:38:29Z, local changes to 293dc3393e76b0cfb4849157acadc3a5f048c8c9, Linux AArch64
+$ python3 -B -m verification.prefix_all
+PASS Python E88 {"cause": "false", "condition": 2, "family": {"binder": "j", "index": 65535}, "inputs": {"count": "65536", "dst[65535]": "410851627", "i@18:5": "65535", "src[0]": "23303878", "src[65535]": "268846384"}, "iteration": "65535", "modular": true, "phase": "invariant_step"}
+PASS Rust E88 {"cause": "false", "condition": 2, "family": {"binder": "j", "index": 65535}, "inputs": {"count": "65536", "dst[65535]": "1137765093", "i@18:5": "65535", "src[0]": "12592841", "src[65535]": "1904223497"}, "iteration": "65535", "modular": true, "phase": "invariant_step"}
+PASS aarch64 observations O0-O3 four static acquire sites, equal IR and ELF
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 default O0 1144 bytes 36710c4336dc5ccf717b6c0e079719fe2271e901672bf7a765d6debf8041cdeb {}
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 default O1 672 bytes f80c61a66144d4b9460f0058800e33a3610ba890d2cf4676a53de9359cf6e8a8 {}
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 default O2 672 bytes f80c61a66144d4b9460f0058800e33a3610ba890d2cf4676a53de9359cf6e8a8 {}
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 default O3 672 bytes f80c61a66144d4b9460f0058800e33a3610ba890d2cf4676a53de9359cf6e8a8 {}
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 neon O0 1144 bytes fb14ff8c20b709f9912e2b7cf8aed59ef3efaa6850ec9cb55c22a0a624d92cb4 {}
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 neon O1 672 bytes f80c61a66144d4b9460f0058800e33a3610ba890d2cf4676a53de9359cf6e8a8 {}
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 neon O2 800 bytes 86f6bedfeba09a2d39978abbe1ccabd56864e8621d97fac754abbd670f2928bf {"add": 1}
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 neon O3 800 bytes 86f6bedfeba09a2d39978abbe1ccabd56864e8621d97fac754abbd670f2928bf {"add": 1}
+PASS riscv64 observations O0-O3 four static acquire sites, equal IR and ELF
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 default O0 1528 bytes 535363a8e8418df5f267256c868bf047a244dda17d8eed82a530fb661dac2931 {}
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 default O1 880 bytes a446ce67d92d6c0539ead4d6e0f4ed530ce5e4f4bab3889e564de7754658c983 {}
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 default O2 880 bytes a446ce67d92d6c0539ead4d6e0f4ed530ce5e4f4bab3889e564de7754658c983 {}
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 default O3 880 bytes a446ce67d92d6c0539ead4d6e0f4ed530ce5e4f4bab3889e564de7754658c983 {}
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 rvv O0 1584 bytes 8c37120ae7f2a8bce9a7768167ce57563e0b2416fa5d2cda48c765dc0afbd026 {}
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 rvv O1 936 bytes 260436f961922db3b52e7044275617ae84f95341f4f859b1f0657effd63866e8 {}
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 rvv O2 1056 bytes 9fde305e5423e1d10e25094f3399600a1abbfe48a8ff2462c776906d0c7bddc5 {"vadd.vx": 1}
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 rvv O3 1056 bytes 9fde305e5423e1d10e25094f3399600a1abbfe48a8ff2462c776906d0c7bddc5 {"vadd.vx": 1}
+PASS x86_64 observations O0-O3 four static acquire sites, equal IR and ELF
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 default O0 1032 bytes 4045bfa80cdd852ec6e8f95aaf91b57fe250e18a54ae833e763180cb960478fc {}
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 default O1 672 bytes 2da7bf260bd260ae1511cfaab3fb9341808d9631567587e9435e77ac5467ae44 {}
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 default O2 672 bytes 2da7bf260bd260ae1511cfaab3fb9341808d9631567587e9435e77ac5467ae44 {}
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 default O3 672 bytes 2da7bf260bd260ae1511cfaab3fb9341808d9631567587e9435e77ac5467ae44 {}
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 sse2 O0 1032 bytes 4045bfa80cdd852ec6e8f95aaf91b57fe250e18a54ae833e763180cb960478fc {}
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 sse2 O1 672 bytes 2da7bf260bd260ae1511cfaab3fb9341808d9631567587e9435e77ac5467ae44 {}
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 sse2 O2 784 bytes ad046362485844040f1d838fd3d40b08ede7f22e3edd4ed58d7019213a45d64e {"paddd": 1, "pshufd": 1}
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 sse2 O3 784 bytes ad046362485844040f1d838fd3d40b08ede7f22e3edd4ed58d7019213a45d64e {"paddd": 1, "pshufd": 1}
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 avx2 O0 1032 bytes 4045bfa80cdd852ec6e8f95aaf91b57fe250e18a54ae833e763180cb960478fc {}
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 avx2 O1 672 bytes 2da7bf260bd260ae1511cfaab3fb9341808d9631567587e9435e77ac5467ae44 {}
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 avx2 O2 792 bytes 062dcba957787f931f73c34512000ef1a86842926d164f7094cbb75ecfa854ca {"vpaddd": 1}
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 avx2 O3 792 bytes 062dcba957787f931f73c34512000ef1a86842926d164f7094cbb75ecfa854ca {"vpaddd": 1}
+PASS Node Wasm32 C11 guest, zero imports
+PASS wasm32 default O0 531 bytes e119c53ca8c8182f6ad1b4d11cade4e3506465a11d0e3309929b70c92a9f0e0c {}
+PASS Node Wasm32 C11 guest, zero imports
+PASS wasm32 default O1 391 bytes 6d61142ca347f99c0f07e27b3762f79629059b7cd23dbd8be62ce3d64f29b0dd {}
+PASS Node Wasm32 C11 guest, zero imports
+PASS wasm32 default O2 345 bytes 66da97226633453f021da30a790e632d455d870bacec13352fb0da5df704c7cc {}
+PASS Node Wasm32 C11 guest, zero imports
+PASS wasm32 default O3 345 bytes 66da97226633453f021da30a790e632d455d870bacec13352fb0da5df704c7cc {}
+PASS Node Wasm32 C11 guest, zero imports
+PASS wasm32 simd128 O0 540 bytes e6554a4e1aa25a77452236918d38cd8698749b08904781fd90aeb845313cb165 {}
+PASS Node Wasm32 C11 guest, zero imports
+PASS wasm32 simd128 O1 400 bytes de99cf2cef3838532de4297d070e9724979809072826ddb65b2882f1b4abac5d {}
+PASS Node Wasm32 C11 guest, zero imports
+PASS wasm32 simd128 O2 575 bytes ec6cf4f5e1395918e34182b8ab5550837fb697ea580694e3919d8a4ec4c870c9 {"i32x4.add": 1}
+PASS Node Wasm32 C11 guest, zero imports
+PASS wasm32 simd128 O3 575 bytes ec6cf4f5e1395918e34182b8ab5550837fb697ea580694e3919d8a4ec4c870c9 {"i32x4.add": 1}
+UTC 2026-12-30T17:39:36Z, exit 0
+
+UTC 2026-12-30T17:38:30Z, local changes to 293dc3393e76b0cfb4849157acadc3a5f048c8c9, Linux AArch64
+$ taskset -c 6 python3 -B -m verification.prefix_all --samples 12
+copy_prefix limit=1 Python 7381 bytes 9 queries median 79.413 ms p95 105.064 ms samples 86.525,76.516,77.906,105.064,98.392,81.894,85.540,80.920,66.672,68.171,75.197,71.539
+copy_prefix limit=1 Rust 7353 bytes 9 queries median 84.547 ms p95 194.389 ms samples 79.363,91.346,76.401,92.834,194.389,86.849,77.780,72.303,79.154,83.913,85.181,112.496
+copy_prefix limit=4 Python 7381 bytes 9 queries median 104.840 ms p95 153.517 ms samples 101.742,107.938,89.967,97.969,97.053,99.024,98.137,153.517,141.485,133.224,148.643,147.856
+copy_prefix limit=4 Rust 7353 bytes 9 queries median 156.606 ms p95 213.113 ms samples 147.527,141.187,198.357,169.125,168.838,149.996,175.437,213.113,163.216,133.743,113.003,98.535
+copy_prefix limit=16 Python 7406 bytes 9 queries median 186.878 ms p95 1692.052 ms samples 124.770,129.570,131.800,122.922,136.781,131.493,236.975,348.153,1692.052,582.099,659.683,462.211
+copy_prefix limit=16 Rust 7378 bytes 9 queries median 164.855 ms p95 257.188 ms samples 163.420,168.129,139.511,257.188,119.615,229.924,156.219,166.290,168.126,131.427,226.793,120.063
+copy_prefix limit=32 Python 7406 bytes 9 queries median 140.857 ms p95 196.313 ms samples 126.702,148.322,123.827,114.364,130.557,142.413,127.021,163.979,196.313,139.301,150.198,154.245
+copy_prefix limit=32 Rust 7378 bytes 9 queries median 91.129 ms p95 219.186 ms samples 137.358,219.186,164.836,142.752,164.367,96.297,85.423,83.223,85.961,79.674,80.608,78.230
+copy_prefix limit=256 Python 7431 bytes 9 queries median 94.454 ms p95 169.893 ms samples 80.207,84.200,92.951,95.957,109.908,98.249,167.595,169.893,103.639,89.613,86.529,84.396
+copy_prefix limit=256 Rust 7403 bytes 9 queries median 84.775 ms p95 98.929 ms samples 97.022,98.929,85.634,85.328,83.844,92.049,78.627,86.497,83.573,83.557,84.223,83.927
+copy_prefix limit=576 Python 7431 bytes 9 queries median 87.229 ms p95 100.986 ms samples 87.928,85.571,86.589,89.214,86.164,91.462,88.368,84.264,84.821,81.235,87.868,100.986
+copy_prefix limit=576 Rust 7403 bytes 9 queries median 98.511 ms p95 106.207 ms samples 96.706,104.510,100.316,104.605,91.812,89.241,106.119,91.624,102.945,106.207,87.451,90.966
+copy_prefix limit=36864 Python 7481 bytes 9 queries median 103.235 ms p95 158.546 ms samples 94.758,110.186,102.387,106.091,105.362,100.299,100.750,106.961,98.508,94.743,104.083,158.546
+copy_prefix limit=36864 Rust 7453 bytes 9 queries median 219.175 ms p95 288.259 ms samples 244.348,208.106,198.773,216.976,220.583,217.768,225.355,288.259,223.983,229.771,186.817,186.638
+copy_prefix limit=65536 Python 7481 bytes 9 queries median 173.763 ms p95 240.188 ms samples 162.016,180.797,240.188,184.820,194.015,201.487,171.856,170.745,167.222,175.669,152.914,150.885
+copy_prefix limit=65536 Rust 7453 bytes 9 queries median 124.634 ms p95 208.871 ms samples 163.307,132.859,126.284,105.315,126.450,122.984,107.441,104.976,106.829,117.802,188.021,208.871
+UTC 2026-12-30T17:39:01Z, exit 0
+
+UTC 2026-12-30T17:41:36Z, local changes to 293dc3393e76b0cfb4849157acadc3a5f048c8c9, Linux AArch64
+$ taskset -c 6 python3 -B -m verification.prefix_all --samples 20
+copy_prefix limit=1 Python 7381 bytes 9 queries median 63.689 ms p95 92.127 ms samples 60.985,92.127,192.153,60.980,78.983,84.029,60.978,61.554,63.787,70.008,63.428,63.575,64.741,59.697,65.293,60.324,65.940,59.233,63.590,66.021
+copy_prefix limit=1 Rust 7353 bytes 9 queries median 59.754 ms p95 76.335 ms samples 62.574,59.257,60.206,59.902,60.254,58.885,57.444,57.857,57.997,76.335,59.606,59.554,57.749,60.980,58.938,57.760,63.592,61.032,75.583,82.032
+copy_prefix limit=4 Python 7381 bytes 9 queries median 62.470 ms p95 73.737 ms samples 62.182,64.937,64.539,62.759,60.271,64.211,59.270,62.089,59.021,64.194,59.932,61.629,59.121,66.457,59.263,61.681,72.489,75.950,65.457,73.737
+copy_prefix limit=4 Rust 7353 bytes 9 queries median 64.705 ms p95 77.555 ms samples 64.575,68.582,81.877,77.555,64.750,67.020,62.684,62.069,62.908,61.906,63.983,64.659,66.118,68.224,67.597,68.362,67.590,63.304,62.571,64.163
+copy_prefix limit=16 Python 7406 bytes 9 queries median 69.165 ms p95 80.147 ms samples 80.147,64.414,67.516,66.737,63.784,62.594,69.718,73.452,68.040,68.519,73.817,72.614,75.341,74.463,66.219,64.914,68.612,70.155,76.292,81.795
+copy_prefix limit=16 Rust 7378 bytes 9 queries median 83.376 ms p95 91.387 ms samples 93.583,79.842,83.494,79.168,82.240,87.413,84.911,81.687,75.581,85.411,78.665,89.682,75.658,90.465,78.055,83.930,91.387,90.359,82.513,83.258
+copy_prefix limit=32 Python 7406 bytes 9 queries median 71.755 ms p95 83.320 ms samples 71.362,91.321,83.320,80.226,77.555,70.702,72.148,82.085,67.993,67.836,80.971,67.738,68.183,78.686,67.791,68.880,77.101,69.068,75.208,68.166
+copy_prefix limit=32 Rust 7378 bytes 9 queries median 80.384 ms p95 88.586 ms samples 75.429,70.517,77.535,77.478,95.304,78.870,77.454,74.506,88.490,85.057,84.439,78.141,83.407,85.221,76.151,88.586,75.359,88.080,84.617,81.897
+copy_prefix limit=256 Python 7431 bytes 9 queries median 83.870 ms p95 90.704 ms samples 88.162,85.434,75.132,86.628,80.557,83.896,76.472,78.191,78.141,84.205,72.815,85.310,86.927,79.992,97.326,85.960,77.310,74.770,90.704,83.844
+copy_prefix limit=256 Rust 7403 bytes 9 queries median 84.433 ms p95 100.341 ms samples 75.304,76.646,76.544,82.364,87.897,76.477,114.455,100.341,91.632,84.452,82.601,89.963,78.788,84.415,89.823,89.993,87.203,83.373,83.581,97.578
+copy_prefix limit=576 Python 7431 bytes 9 queries median 89.667 ms p95 239.299 ms samples 84.839,96.475,79.973,82.996,82.973,89.186,87.738,84.768,90.148,83.873,85.752,147.614,307.214,239.299,222.454,181.778,142.308,140.508,82.076,108.740
+copy_prefix limit=576 Rust 7403 bytes 9 queries median 95.078 ms p95 191.583 ms samples 389.934,191.583,136.448,116.329,89.242,84.870,80.431,83.505,93.362,81.259,88.095,81.322,130.162,104.241,97.954,81.817,104.390,97.486,96.795,91.930
+copy_prefix limit=36864 Python 7481 bytes 9 queries median 108.741 ms p95 120.007 ms samples 98.238,79.175,79.407,89.716,100.011,117.198,120.007,111.779,108.578,110.418,103.355,99.439,110.126,114.442,122.494,111.615,113.245,107.907,108.905,106.393
+copy_prefix limit=36864 Rust 7453 bytes 9 queries median 113.025 ms p95 149.093 ms samples 111.905,119.529,113.276,114.244,112.774,114.425,120.087,128.710,160.092,149.093,134.798,117.665,108.295,109.864,111.548,110.520,108.469,108.697,109.560,109.185
+copy_prefix limit=65536 Python 7481 bytes 9 queries median 104.248 ms p95 108.027 ms samples 106.213,103.169,105.536,104.399,105.296,108.027,111.349,104.126,104.254,103.912,104.034,103.507,104.241,104.339,103.930,105.413,106.392,103.949,104.188,102.832
+copy_prefix limit=65536 Rust 7453 bytes 9 queries median 109.381 ms p95 182.183 ms samples 101.352,102.019,100.929,107.977,105.174,117.684,113.893,105.740,104.459,106.430,109.244,107.077,109.519,141.087,274.832,139.762,161.760,152.558,141.814,182.183
+UTC 2026-12-30T17:42:07Z, exit 0
+
+Initial 256-read trial before selecting indexed history for a symbolic member, Linux AArch64, CPU 6
+1 Python 3051 bytes 4 seconds 0.111
+1 Rust 0 3319 0.048 b''
+4 Python 4898 bytes 4 seconds 0.031
+4 Rust 0 4866 0.052 b''
+16 Python 11311 bytes 4 seconds 0.072
+16 Rust 0 11204 0.109 b''
+64 Python 37494 bytes 4 seconds 1.622
+64 Rust 0 37160 1.561 b''
+256 Python 7:26: E74: solver returned unknown (timeout) in wait_ready, postcondition 2, query 2, (check-sat), budget 5000 ms
+256 Rust 1 0 11.892 b'-:7:26: E74: solver returned unknown in wait_ready, postcondition 2, query 2, (check-sat), budget 5000 ms
+Expected failure reproduced before the change. Neither inconclusive result authorizes emission.
+UTC 2026-12-30T17:46:34Z, observation check only, exit 0
+
+UTC 2026-12-30T17:39:01Z, local changes to 293dc3393e76b0cfb4849157acadc3a5f048c8c9, Linux AArch64
+$ taskset -c 6 python3 -B -m verification.prefix_all --samples 10 --history
+wait_ready limit=1 Python 3051 bytes 4 queries median 28.891 ms p95 41.728 ms samples 29.026,28.757,24.722,31.944,31.605,41.728,24.607,25.913,27.135,38.655
+wait_ready limit=1 Rust 3319 bytes 4 queries median 29.555 ms p95 38.307 ms samples 27.874,31.231,31.396,30.949,34.324,26.695,24.404,28.161,26.623,38.307
+wait_ready limit=4 Python 4898 bytes 4 queries median 42.922 ms p95 68.527 ms samples 38.095,41.998,41.107,41.590,43.845,40.997,44.196,68.527,53.860,63.049
+wait_ready limit=4 Rust 4866 bytes 4 queries median 61.628 ms p95 74.726 ms samples 52.803,49.953,48.729,63.814,53.828,63.970,71.660,59.441,74.726,73.954
+wait_ready limit=16 Python 11378 bytes 4 queries median 115.945 ms p95 131.952 ms samples 123.238,115.024,115.115,131.952,110.415,116.776,121.310,118.832,113.396,103.675
+wait_ready limit=16 Rust 11271 bytes 4 queries median 118.787 ms p95 143.503 ms samples 111.729,120.586,116.987,113.056,143.503,135.228,125.214,125.378,103.294,115.967
+wait_ready limit=64 Python 37561 bytes 4 queries median 754.348 ms p95 773.622 ms samples 746.256,760.190,759.247,773.622,754.373,745.505,751.973,754.103,765.436,754.322
+wait_ready limit=64 Rust 37227 bytes 4 queries median 846.333 ms p95 1879.930 ms samples 1055.661,1879.930,685.822,652.278,631.296,877.158,860.039,844.212,848.454,834.648
+wait_ready limit=256 Python 145401 bytes 4 queries median 2421.111 ms p95 2539.615 ms samples 2539.615,2483.452,2412.544,2429.678,2493.632,2403.792,2092.208,2518.136,2195.983,2264.504
+wait_ready limit=256 Rust 144710 bytes 4 queries median 3499.952 ms p95 3598.484 ms samples 3498.635,3501.269,3433.985,3596.343,3598.484,3594.196,3545.431,3187.509,3177.036,3202.685
+UTC 2026-12-30T17:40:31Z, exit 0

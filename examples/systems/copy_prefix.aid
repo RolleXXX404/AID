@@ -1,0 +1,26 @@
+const CAPACITY: u32 = 65536;
+
+proc copy_prefix(src: loan buffer<u32,CAPACITY>, dst: edit buffer<u32,CAPACITY>,
+                 count: u32) -> u32
+    uses [read(src), read(dst), write(dst)]
+    ensures [
+        count > CAPACITY => result == 1 && unwritten(dst),
+        count <= CAPACITY => result == 0,
+        result == 0 => all j in 0..count limit CAPACITY {
+            dst[j] == src[j]
+        },
+        all k in 0..CAPACITY limit CAPACITY {
+            k >= count => dst[k] == old(dst[k])
+        },
+        count == 0 => unwritten(dst)
+    ] {
+    guard count <= CAPACITY else return 1;
+    for i in 0..count limit CAPACITY
+        invariant [
+            i <= count,
+            all j in 0..i { dst[j] == src[j] }
+        ] {
+        dst[i] = src[i];
+    }
+    return 0;
+}

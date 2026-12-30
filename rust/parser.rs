@@ -99,6 +99,10 @@ struct Parser<'s> {
     when_depth: usize,
     retry_depth: usize,
     walk_depth: usize,
+    induction_limit: Option<(&'s str, u32)>,
+    expanding_family: bool,
+    parsing_prefix: bool,
+    contract_list: bool,
 }
 
 pub fn parse(mut lexer: Lexer<'_>) -> Result<Program<'_>> {
@@ -135,6 +139,10 @@ pub fn parse(mut lexer: Lexer<'_>) -> Result<Program<'_>> {
         when_depth: 0,
         retry_depth: 0,
         walk_depth: 0,
+        induction_limit: None,
+        expanding_family: false,
+        parsing_prefix: false,
+        contract_list: false,
     };
     loop {
         match parser.current.text {
@@ -365,7 +373,9 @@ impl<'s> Parser<'s> {
             self.in_post = true;
             if self.accept("[")? {
                 let prior = destination.len();
+                self.contract_list = true;
                 self.list("]", |p| p.contract_item(destination, &mut families))?;
+                self.contract_list = false;
                 if destination.len() == prior {
                     return Err(at.error("E70", "empty postcondition list"));
                 }
@@ -1173,6 +1183,9 @@ impl<'s> Parser<'s> {
                     let inner = self.expr(11, depth + 1)?;
                     self.push(at, Expr::Neg(inner))
                 }
+            }
+            "all" if self.in_post && !self.expanding_family && self.family_start()? => {
+                self.prefix(depth + 1)?
             }
             "!" if self.in_post => {
                 self.take()?;

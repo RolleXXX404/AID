@@ -1282,7 +1282,8 @@ impl<'s> Checker<'_, 's> {
         let expr = &self.nodes[id];
         let at = expr.at;
         Ok(match &expr.kind {
-            Expr::Outcome(_)
+            Expr::Prefix(_)
+            | Expr::Outcome(_)
             | Expr::Not(_)
             | Expr::Old(_)
             | Expr::History(..)
@@ -1712,6 +1713,7 @@ impl<'s> Checker<'_, 's> {
             | Expr::Name
             | Expr::Acquire(..)
             | Expr::Index(..)
+            | Expr::Prefix(_)
             | Expr::Outcome(..)
             | Expr::History(..)
             | Expr::Before(..)

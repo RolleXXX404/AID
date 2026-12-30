@@ -1,0 +1,17 @@
+// An explicit bound on the history. No extra reads in the executable procedure.
+const ATTEMPTS: u32 = 4;
+proc wait_ready(ready: signal<u32>) -> u32
+    uses [acquire(ready)]
+    ensures [
+        reads(ready) >= 1 && reads(ready) <= ATTEMPTS,
+        reads(ready) > 1 => all prior in 0..(reads(ready) - 1) limit ATTEMPTS {
+            observed(ready, prior) == 0
+        },
+        result == 0 => observed(ready, reads(ready)-1) != 0,
+        result == 1 => reads(ready) == ATTEMPTS && observed(ready, reads(ready)-1) == 0
+    ] {
+    do {
+        let current = acquire(ready);
+    } when current == 0 limit ATTEMPTS exhausted return 1;
+    return 0;
+}
