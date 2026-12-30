@@ -287,6 +287,7 @@ class Procedure:
     families: Mapping[int, tuple[str, int]] = field(default_factory=lambda: MappingProxyType({}))
     loop_labels: Mapping[str, Token] = field(default_factory=lambda: MappingProxyType({}))
     fp: bool = False
+    effectful: bool = False
 
     @property
     def symbol(self):
@@ -836,8 +837,11 @@ class Parser:
         while self.cur.s in declarations:
             declarations[self.cur.s]()
         while self.cur.s != '<eof>':
-            internal = self.cur.s == 'fn'
-            self.take('fn' if internal else 'proc')
+            effectful = self.cur.s == 'internal'
+            if effectful:
+                self.take()
+            internal = effectful or self.cur.s == 'fn'
+            self.take('fn' if internal and not effectful else 'proc')
             name = self.name()
             self.unique(name)
             if internal and name.s in ('raw','code'):
@@ -851,7 +855,7 @@ class Parser:
             self.result = result
             self.fp = False
             effects = []
-            if not internal or self.cur.s == 'uses':
+            if effectful or not internal or self.cur.s == 'uses':
                 self.take('uses')
                 self.take('[')
                 effects = self.items(']', self.effect)
@@ -889,7 +893,7 @@ class Parser:
             self.loop_labels = {}
             self.finishes = {}
             self.used_finishes = set()
-            if internal and self.cur.s == '=':
+            if internal and not effectful and self.cur.s == '=':
                 token = self.take()
                 body = (Node(token,'return',(self.expr(),)),)
                 self.take(';')
@@ -902,7 +906,7 @@ class Parser:
                 name, tuple(params), result, tuple(effects), body, order, self.returns,
                 tuple(posts), internal, tuple(pres), tuple(self.loops),
                 MappingProxyType(self.aliases.copy()), tuple(self.retries), MappingProxyType(families),
-                MappingProxyType(self.loop_labels), self.fp,
+                MappingProxyType(self.loop_labels), self.fp, effectful,
             ))
             if internal:
                 self.functions.add(name.s)
@@ -1270,7 +1274,12 @@ class Parser:
             if self.in_post:
                 t.fail('E70','contracts cannot create borrows')
             self.take()
-            n=Node(t,'reference',(self.name(),))
+            name = self.name()
+            # Keep &mut valid as a shared borrow of an existing object named mut.
+            if name.s == 'mut' and IDENT.fullmatch(self.cur.s):
+                n = Node(t, 'edit_ref', (self.name(),))
+            else:
+                n = Node(t, 'reference', (name,))
         elif t.s == '-':
             self.take()
             if self.cur.s[0].isdigit() and decimal(self.cur):

@@ -289,8 +289,9 @@ impl<'s> Parser<'s> {
     }
 
     fn procedure(&mut self) -> Result<Procedure<'s>> {
-        let internal = self.accept("fn")?;
-        if !internal {
+        let effectful = self.accept("internal")?;
+        let internal = effectful || self.accept("fn")?;
+        if effectful || !internal {
             self.expect("proc")?;
         }
         let name = self.name()?;
@@ -305,7 +306,7 @@ impl<'s> Parser<'s> {
         self.result = self.scalar()?;
         let result = self.result.width;
         self.fp = false;
-        let mut effects = if internal && self.current.text != "uses" {
+        let mut effects = if internal && !effectful && self.current.text != "uses" {
             vec![]
         } else {
             self.expect("uses")?;
@@ -354,7 +355,7 @@ impl<'s> Parser<'s> {
             }
             self.in_post = false;
         }
-        let body = if internal && self.current.text == "=" {
+        let body = if internal && !effectful && self.current.text == "=" {
             let at = self.take()?;
             let id = self.expr(1, 0)?;
             self.expect(";")?;
@@ -380,6 +381,7 @@ impl<'s> Parser<'s> {
             loop_labels: std::mem::take(&mut self.loop_labels),
             aliases: std::mem::take(&mut self.aliases),
             internal,
+            effectful,
             requires,
             name,
             params,
@@ -1069,7 +1071,15 @@ impl<'s> Parser<'s> {
                 }
                 self.take()?;
                 let name = self.name()?;
-                self.push(at, Expr::Reference(name))
+                let mutable = name.text == "mut"
+                    && self
+                        .current
+                        .text
+                        .as_bytes()
+                        .first()
+                        .is_some_and(|c| c.is_ascii_alphabetic() || *c == b'_');
+                let name = if mutable { self.name()? } else { name };
+                self.push(at, Expr::Reference(name, mutable))
             }
             "-" => {
                 self.take()?;

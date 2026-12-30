@@ -1074,3 +1074,51 @@ fn compiler_constants_and_staged_fields_keep_their_own_copies() {
     assert_eq!(raw.matches("store i32").count(), 16);
     assert_eq!(raw.matches("store atomic").count(), 1);
 }
+
+#[test]
+fn effectful_calls_prove_memory_versions_before_llvm() {
+    let source = include_str!("../examples/systems/composition.aid");
+    let checked = compile(source, Target::Aarch64).unwrap();
+    let ir = checked.llvm_ir();
+    assert_eq!(ir.matches("define internal ").count(), 2);
+    assert_eq!(ir.matches("call i32 @aid.fn.advance").count(), 2);
+    let no_requirement = source.replace("requires [s.iteration < 1000]", "");
+    error(&no_requirement, "E16");
+    error(
+        &source.replace("s.iteration < 999]", "s.iteration <= 999]"),
+        "E76",
+    );
+    error(&source.replace("s.tag == 4", "s.tag == 3"), "E72");
+    error(&source.replace("twice(&mut state)", "twice(&state)"), "E77");
+    let failed = compile(
+        &source.replace("s.iteration < 999]", "s.iteration <= 999]"),
+        Target::Aarch64,
+    )
+    .err()
+    .unwrap()
+    .counterexample
+    .unwrap();
+    assert_eq!(failed.inputs["s.iteration"], "999");
+    assert_eq!(failed.call.unwrap().arguments["s.iteration"], "1000");
+}
+
+#[test]
+fn exclusive_call_requires_disjoint_operands_and_preserves_no_stores() {
+    let text = "internal proc move_value(x:loan view<u32,1>,y:edit view<u32,1>,n:u32)->u32
+        uses[read(x),write(y)] ensures[result==n,n==0=>unwritten(y)]{
+            if n==0 {return 0;} y[0]=x[0]; return n;
+        }
+        proc step(a:loan view<u32,1>,b:edit view<u32,1>,v:u32)->u32
+        uses[read(a),read(b),write(b)] ensures[v==0=>unwritten(b)&&b[0]==old(b[0])]{
+            return move_value(&a,&mut b,v);
+        }";
+    compile(text, Target::Wasm32).unwrap();
+    error(&text.replace("&a,&mut b", "&b,&mut b"), "E95");
+    error(&text.replace("write(b)", "read(b)"), "E23");
+    error(&text.replace("read(b),write(b)", "read(b)"), "E21");
+    error(&text.replace(",n==0=>unwritten(y)", ""), "E72");
+    error(
+        &text.replace("if n==0 {return 0;}", "if n==0 {y[0]=1;return 0;}"),
+        "E72",
+    );
+}

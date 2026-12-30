@@ -492,6 +492,59 @@ def refine_inputs(entry, inputs, requires):
                 refine(entry, Compute(clause.t, clause.op, condition, tuple(pair)), True)
 
 
+def refine_edits(frame, proc, clauses, actuals=None):
+    """Reconstruct cell bounds from the verified signature and the CFG arguments."""
+    if not proc.effectful:
+        return
+    places = {}
+    for i, (name, ty) in enumerate(proc.params):
+        if ty.mode == 'edit':
+            ref = actuals[i] if actuals is not None else LoanRef(name, name.s, True)
+            places[name.s] = ref, ty
+
+    def constant(node):
+        if node.op == 'lit':
+            return node.args[0]
+        if node.op == 'const':
+            return node.args[0].value
+        return None
+
+    pending = list(reversed(clauses))
+    while pending:
+        predicate = pending.pop()
+        if predicate.op == '&&':
+            pending.extend(reversed(predicate.args))
+            continue
+        if predicate.op not in COMPARISONS:
+            continue
+        left, right = predicate.args
+        reverse = constant(left) is not None
+        load, k = (right, constant(left)) if reverse else (left, constant(right))
+        if k is None or load.t.s not in places:
+            continue
+        actual, ty = places[load.t.s]
+        if load.op == 'member':
+            index = load.args[0]
+        elif load.op in ('index', 'row_field'):
+            index = constant(load.args[0])
+        else:
+            continue
+        if index is None or not 0 <= index < ty.size:
+            continue
+        cell = (index, load.args[1]) if load.op == 'row_field' else index
+        field = ty.record.fields[cell[1]] if isinstance(cell, tuple) else ty.element(index)
+        if field.domain or not 0 <= k < 1 << field.width:
+            continue
+        key = actual.resource, actual.token.s, cell
+        item = Ref('cell', field.width)
+        initial = frame.cells[key].bounds if key in frame.cells else full(field.width)
+        temp = Frame({item: initial}, {}, set())
+        operands = item, Ref(k, field.width)
+        test = Compute(predicate.t, predicate.op, Ref('test', 1), operands[::-1] if reverse else operands)
+        refine(temp, test, True)
+        frame.cells[key] = Cell(None, temp.bounds(item), (0, 0), None, 0)
+
+
 def last_scalar_uses(graph: Graph) -> dict[str, int] | None:
     """Conservative last use by block in a forward-only graph.
 
@@ -562,7 +615,11 @@ class Verifier:
         inputs = {}
         for i, (name, ty) in enumerate(proc.params):
             require(name.s not in names, 'duplicate parameter')
-            require(not proc.internal or ty.kind == 'int' or ty.mode=='loan','invalid internal resource')
+            require(
+                not proc.internal or ty.kind == 'int'
+                or ty.kind == 'view' and (ty.mode == 'loan' or proc.effectful and ty.mode == 'edit'),
+                'invalid internal resource',
+            )
             names.add(name.s)
             if ty.kind == 'int':
                 key = f'p{i}'
@@ -580,6 +637,7 @@ class Verifier:
                     self.linear.append(name.s)
         if proc.requires:
             refine_inputs(entry, inputs, proc.requires)
+            refine_edits(entry, proc, proc.requires)
         require(len(self.linear) <= 1 or proc.order is not None, 'missing resolution order')
         if proc.order is not None:
             order = [t.s for t in proc.order]
@@ -791,23 +849,41 @@ class Verifier:
             fn = callee.procedure
             require(fn.internal and fn.name.s == inst.resource and fn.name.s != self.proc.name.s,
                     'invalid call target')
+            require(not fn.effectful or not self.proc.internal or self.proc.effectful,
+                    'effectful call from a pure function')
             require(len(args)==len(fn.params),'invalid call signature')
-            for r,(_,ty) in zip(args,fn.params,strict=True):
+            references = {}
+            for r,(formal,ty) in zip(args,fn.params,strict=True):
                 if ty.kind=='int':
                     require(isinstance(r,Ref) and (r.width,r.domain)==(ty.width,ty.domain),'invalid call signature')
                 else:
-                    require(ty.mode=='loan' and isinstance(r,LoanRef) and ('read',r.resource) in self.effects,
-                            'undeclared loan at call')
-                    require(frame.rights.check(self.proc,r.token,r.token.s,'loan')==r.resource,
+                    require(ty.kind == 'view' and isinstance(r, LoanRef)
+                            and ty.mode == ('edit' if r.mutable else 'loan')
+                            and (not r.mutable or fn.effectful), 'invalid loan mode at call')
+                    access = 'write' if r.mutable else 'loan'
+                    require(frame.rights.check(self.proc,r.token,r.token.s,access)==r.resource,
                             'invalid call borrow')
-                    actual=self.resources[r.resource]
+                    actual = self.resources.get(r.resource)
                     require(
-                        actual.kind == 'view'
+                        actual is not None and actual.kind == 'view'
+                        and (not r.mutable or actual.writable)
                         and actual.domain == ty.domain
                         and actual.block == ty.block
                         and (actual.width, actual.size, actual.record) == (ty.width, ty.size, ty.record),
                         'borrowed object type mismatch',
                     )
+                    require(r.resource not in references or not (r.mutable or references[r.resource]),
+                            'overlapping mutable call arguments')
+                    references[r.resource] = r.mutable
+                    require(('write' if r.mutable else 'read', r.resource) in self.effects,
+                            'undeclared loan at call')
+                    for op, param, _ in fn.effects:
+                        if param.s == formal.s:
+                            require((op.s, r.resource) in self.effects, 'missing callee effect')
+            for root, mutable in references.items():
+                if mutable:
+                    frame.invalidate(root)
+            refine_edits(frame, fn, fn.ensures, args)
             require((w,inst.result.domain)==(fn.result,fn.returns), 'invalid call result')
             require(self.proc.fp or not fn.fp, 'call crosses the FP profile boundary')
             self.called[inst.resource] = fn

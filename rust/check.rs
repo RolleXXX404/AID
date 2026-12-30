@@ -181,9 +181,10 @@ impl<'s> State<'s> {
         match expr.kind {
             Expr::Name => self.scalars.get_mut(name),
             Expr::Member(index) => self.cells.get_mut(&(name, index)),
-            Expr::RowField(i, field) => self
-                .cells
-                .get_mut(&(name, literal(&nodes[i])? * 64 + field)),
+            Expr::RowField(i, field) => self.cells.get_mut(&(
+                name,
+                literal(&nodes[i])?.checked_mul(64)?.checked_add(field)?,
+            )),
             Expr::Index(i) => self.cells.get_mut(&(name, literal(&nodes[i])?)),
             _ => None,
         }
@@ -273,6 +274,7 @@ struct Callee<'a, 's> {
 
 struct Checker<'a, 's> {
     proc: &'a Procedure<'s>,
+    statement_rhs: Option<Id>,
     functions: &'a BTreeMap<&'s str, Callee<'a, 's>>,
     obligations: bool,
     depth: usize,
@@ -322,6 +324,7 @@ pub fn verify<'s>(
         names.insert(proc.name.text, proc.name);
         let mut checker = Checker {
             proc,
+            statement_rhs: None,
             functions: &functions,
             depth: 0,
             work: 0,
@@ -737,6 +740,83 @@ impl<'s> Checker<'_, 's> {
         Ok(*ty)
     }
 
+    // Transfer only unconditional bounds on unsigned cells. Entry facts
+    // are justified by the caller obligations, exit facts by a prior proof.
+    fn contract_cells(
+        &self,
+        proc: &Procedure<'s>,
+        clauses: &[Id],
+    ) -> BTreeMap<(&'s str, u64), Range> {
+        let mut facts = State::default();
+        if !proc.effectful {
+            return facts.cells;
+        }
+        let mut pending = clauses.to_vec();
+        pending.reverse();
+        while let Some(id) = pending.pop() {
+            let test = &self.nodes[id];
+            let Expr::Binary(a, b) = test.kind else {
+                continue;
+            };
+            if test.at.text == "&&" {
+                pending.extend([b, a]);
+                continue;
+            }
+            if !comparison(test.at.text) {
+                continue;
+            }
+            let (place, bound) = if literal(&self.nodes[a]).is_some() {
+                (b, a)
+            } else {
+                (a, b)
+            };
+            let Some(k) = literal(&self.nodes[bound]) else {
+                continue;
+            };
+            if self.nodes[bound].at.text == "-" {
+                continue;
+            }
+            let access = &self.nodes[place];
+            let name = access.at.text;
+            let Some((_, ty)) = proc
+                .params
+                .iter()
+                .find(|(t, ty)| t.text == name && ty.mode == Mode::Edit)
+            else {
+                continue;
+            };
+            let (index, field) = match access.kind {
+                Expr::Member(i) => (i, ty.element(self.records, i)),
+                Expr::Index(i) | Expr::RowField(i, _) => {
+                    let Some(n) = literal(&self.nodes[i]) else {
+                        continue;
+                    };
+                    if n >= u64::from(ty.count) || self.nodes[i].at.text == "-" {
+                        continue;
+                    }
+                    if let Expr::RowField(_, column) = access.kind {
+                        let field = self.records[ty.record.expect("record block")].fields
+                            [column as usize]
+                            .ty;
+                        (n * 64 + column, field)
+                    } else {
+                        (n, *ty)
+                    }
+                }
+                _ => continue,
+            };
+            if field.domain.is_some() || k > mask(field.width) {
+                continue;
+            }
+            facts
+                .cells
+                .entry((name, index))
+                .or_insert_with(|| Range::full(field.width));
+            refine(self.nodes, &mut facts, id, true);
+        }
+        facts.cells
+    }
+
     fn procedure(&mut self, proc: &Procedure<'s>, target: Target) -> Result<()> {
         if !proc.fp
             && (floating(proc.returns)
@@ -775,7 +855,17 @@ impl<'s> Checker<'_, 's> {
         }
         for &(name, ty) in &proc.params {
             self.fresh(&state, name)?;
-            if proc.internal && ty.kind != Kind::Int && ty.mode != Mode::Loan {
+            if proc.internal
+                && ty.kind != Kind::Int
+                && !(ty.kind == Kind::View
+                    && (ty.mode == Mode::Loan || proc.effectful && ty.mode == Mode::Edit))
+            {
+                if proc.effectful {
+                    return Err(name.error(
+                        "E77",
+                        "internal procedures accept words, loan and edit parameters",
+                    ));
+                }
                 return Err(name.error("E77", "internal functions accept words and shared loans"));
             }
             if target == Target::Wasm32
@@ -880,6 +970,7 @@ impl<'s> Checker<'_, 's> {
                 }
             }
         }
+        state.cells = self.contract_cells(proc, &proc.requires);
         self.block(state, &proc.body, proc.name, false)?;
         Ok(())
     }
@@ -1043,8 +1134,8 @@ impl<'s> Checker<'_, 's> {
         let expr = &self.nodes[id];
         let at = expr.at;
         Ok(match &expr.kind {
-            Expr::Reference(_) => {
-                return Err(at.error("E77", "&object is only valid for a loan parameter"));
+            Expr::Reference(..) => {
+                return Err(at.error("E77", "borrow is only valid as a call argument"));
             }
             Expr::Call(args) => {
                 let callee = *self.functions.get(at.text).ok_or_else(|| {
@@ -1057,6 +1148,12 @@ impl<'s> Checker<'_, 's> {
                     )
                 })?;
                 let f = callee.procedure;
+                if f.effectful
+                    && (self.statement_rhs != Some(id)
+                        || self.proc.internal && !self.proc.effectful)
+                {
+                    return Err(at.error("E77", "use an internal procedure as a complete binding, assignment or return in a proc"));
+                }
                 if f.fp && !self.proc.fp {
                     return Err(at.error("E18", "calling an fp function requires uses [fp]"));
                 }
@@ -1068,13 +1165,27 @@ impl<'s> Checker<'_, 's> {
                         )
                         .note(f.name, "declared here"));
                 }
-                for (id, (_, ty)) in args.iter().zip(&f.params) {
-                    if ty.mode == Mode::Loan {
+                let mut references = BTreeMap::new();
+                for (id, (formal, ty)) in args.iter().zip(&f.params) {
+                    if ty.kind == Kind::View {
                         let arg = &self.nodes[*id];
-                        let Expr::Reference(name) = arg.kind else {
-                            return Err(arg.at.error("E77", "pass &object for a loan parameter"));
+                        let mutable = ty.mode == Mode::Edit;
+                        let message = if mutable {
+                            "pass &mut object for an edit parameter"
+                        } else {
+                            "pass &object for a loan parameter"
                         };
-                        let key = state.rights.access(self.proc, name, "loan")?;
+                        let Expr::Reference(name, edit) = arg.kind else {
+                            return Err(arg.at.error("E77", message));
+                        };
+                        if edit != mutable {
+                            return Err(arg.at.error("E77", message));
+                        }
+                        let key = state.rights.access(
+                            self.proc,
+                            name,
+                            if mutable { "write" } else { "loan" },
+                        )?;
                         if !self.resources.get(key.text).is_some_and(|s| {
                             s.kind == Kind::View
                                 && s.domain == ty.domain
@@ -1083,14 +1194,48 @@ impl<'s> Checker<'_, 's> {
                         }) {
                             return Err(name.error("E77", "loan type or extent mismatch"));
                         }
-                        if !self.effects.contains(&("read", key.text)) {
+                        if mutable && !self.resources[key.text].writable() {
                             return Err(
-                                name.error("E21", "passing a loan requires read permission")
+                                name.error("E95", "exclusive call borrow needs a writable object")
                             );
+                        }
+                        if let Some((prior, first)) = references.insert(key.text, (mutable, name))
+                            && (prior || mutable)
+                        {
+                            return Err(name
+                                .error("E95", "overlapping arguments to a mutable call")
+                                .note(first, "first borrow here"));
+                        }
+                        for mode in ["read", "write"] {
+                            if (mode == if mutable { "write" } else { "read" }
+                                || f.effects
+                                    .iter()
+                                    .any(|e| e.name.text == formal.text && e.at.text == mode))
+                                && !self.effects.contains(&(mode, key.text))
+                            {
+                                return Err(name.error(
+                                    "E21",
+                                    format!("passing {} requires {mode}({})", name.text, key.text),
+                                ));
+                            }
                         }
                         continue;
                     }
                     self.typed(state, *id, Some(ty.width), ty.domain, depth + 1)?;
+                }
+                for (root, (mutable, _)) in references {
+                    if mutable {
+                        state.invalidate(self.proc, root);
+                    }
+                }
+                if f.effectful {
+                    for ((formal, index), range) in self.contract_cells(f, &f.ensures) {
+                        let position = f.params.iter().position(|(t, _)| t.text == formal).unwrap();
+                        let Expr::Reference(token, true) = self.nodes[args[position]].kind else {
+                            unreachable!("checked edit argument")
+                        };
+                        state.cells.insert((token.text, index), range);
+                    }
                 }
                 self.obligations |= !f.requires.is_empty();
                 self.depth = self.depth.max(callee.depth + 1);
@@ -1981,6 +2126,12 @@ impl<'s> Checker<'_, 's> {
         let mut done = false;
         for (position, stmt) in body.iter().enumerate() {
             let at = stmt.at;
+            self.statement_rhs = match &stmt.kind {
+                Stmt::Let { value, .. } | Stmt::Assign(_, value) | Stmt::Return(value) => {
+                    Some(*value)
+                }
+                _ => None,
+            };
             if done {
                 return Err(at.error("E34", "statement after terminal operation"));
             }

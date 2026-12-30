@@ -77,6 +77,11 @@ enum Argument<'s> {
     Block(&'s str),
 }
 
+struct Edited {
+    written: String,
+    cells: Vec<String>,
+}
+
 #[derive(Clone, Copy)]
 struct BlockLoan<'s> {
     ty: Type,
@@ -88,6 +93,7 @@ struct Call<'s> {
     at: Token<'s>,
     path: String,
     actual: Vec<Argument<'s>>,
+    edits: BTreeMap<&'s str, Edited>,
     result: String,
     reads: usize,
 }
@@ -132,6 +138,7 @@ struct Proof<'a, 's> {
     pending: Vec<Call<'s>>,
     arguments: BTreeMap<String, (usize, String)>,
     loans: BTreeMap<&'s str, (Type, Vec<String>)>,
+    edits: BTreeMap<&'s str, Edited>,
     block_loans: BTreeMap<&'s str, BlockLoan<'s>>,
     obligations: Vec<Requirement<'s>>,
     bindings: BTreeMap<&'s str, Symbol>,
@@ -510,7 +517,7 @@ impl<'a, 's> Proof<'a, 's> {
                 )
                 .1
             }
-            Expr::Reference(_) => unreachable!("reference outside call"),
+            Expr::Reference(..) => unreachable!("reference outside call"),
             Expr::Choice(binding, tree) => {
                 if let Some(b) = binding {
                     let value = self.program_value(state, b.subject);
@@ -559,7 +566,7 @@ impl<'a, 's> Proof<'a, 's> {
                 let mut actual = Vec::new();
                 for (&id, (_, ty)) in args.iter().zip(&f.params) {
                     actual.push(
-                        if let Expr::Reference(token) = self.program.exprs[id].kind {
+                        if let Expr::Reference(token, _) = self.program.exprs[id].kind {
                             if ty.block {
                                 Argument::Block(self.proc.root(token.text))
                             } else {
@@ -574,6 +581,58 @@ impl<'a, 's> Proof<'a, 's> {
                     );
                 }
                 let n = self.pending.len() + 1;
+                let mut edits = BTreeMap::new();
+                if f.effectful {
+                    for (i, ((formal, ty), &id)) in f.params.iter().zip(args).enumerate() {
+                        if !ty.writable() {
+                            continue;
+                        }
+                        let Expr::Reference(token, true) = self.program.exprs[id].kind else {
+                            unreachable!("checked edit argument")
+                        };
+                        let root = self.proc.root(token.text);
+                        let Argument::Loan(before) = &actual[i] else {
+                            unreachable!("missing call entry memory")
+                        };
+                        let writes = f
+                            .effects
+                            .iter()
+                            .any(|e| e.name.text == formal.text && e.at.text == "write");
+                        if !writes {
+                            edits.insert(
+                                formal.text,
+                                Edited {
+                                    written: "false".into(),
+                                    cells: before.clone(),
+                                },
+                            );
+                            continue;
+                        }
+                        // Only the contract of the callee is available here.
+                        // The effect bit distinguishes a write-back from no store.
+                        let written = format!("write{n}_{i}");
+                        writeln!(self.smt, "(declare-const {written} Bool)").unwrap();
+                        self.store_paths
+                            .entry(root)
+                            .or_default()
+                            .push(format!("(and {} {written})", state.on));
+                        let mut cells = Vec::with_capacity(before.len());
+                        for (j, prior) in before.iter().enumerate() {
+                            let cell = ty.element(&self.program.records, j as u64);
+                            let label = ty.cell_label(&self.program.records, formal.text, j);
+                            let output = self.variable(
+                                format!("c{n}_out{i}_{j}"),
+                                cell,
+                                format!("{}()#{n}.{label}", f.name.text),
+                            );
+                            let term = self
+                                .define(cell.width, format!("(ite {written} {output} {prior})"));
+                            state.memory.insert((root, j as u64), term.clone());
+                            cells.push(term);
+                        }
+                        edits.insert(formal.text, Edited { written, cells });
+                    }
+                }
                 let result = self.variable(
                     format!("c{n}"),
                     Type::scalar(f.result, f.returns),
@@ -583,6 +642,7 @@ impl<'a, 's> Proof<'a, 's> {
                     at: x.at,
                     path: state.on.clone(),
                     actual,
+                    edits,
                     result: result.clone(),
                     reads: self.reads.len(),
                 });
@@ -998,6 +1058,9 @@ impl<'a, 's> Proof<'a, 's> {
 
     fn no_stores(&mut self, operand: Token<'s>) -> Result<Symbol> {
         let name = operand.text;
+        if let Some(edit) = self.edits.get(name) {
+            return Ok(Symbol::new(format!("(not {})", edit.written), bool_ty()));
+        }
         if !self.bindings.is_empty() || !self.params.get(name).is_some_and(|(_, ty)| ty.writable())
         {
             return Err(operand.error("E70", "unwritten requires an edit or own memory parameter"));
@@ -1062,6 +1125,11 @@ impl<'a, 's> Proof<'a, 's> {
             return Ok(Symbol::new(term, field));
         }
         if let Some((ty, fields)) = self.loans.get(name) {
+            let fields = if old {
+                fields
+            } else {
+                self.edits.get(name).map_or(fields, |edit| &edit.cells)
+            };
             let raw = fields
                 .get(idx as usize)
                 .ok_or_else(|| at.error("E24", "invalid loan index"))?;
@@ -1109,7 +1177,7 @@ impl<'a, 's> Proof<'a, 's> {
         {
             return Err(at.error("E21", "missing read effect in postcondition"));
         }
-        if ty.writable() && !old {
+        if ty.writable() && !old && !self.exits.is_empty() {
             if !self.status_filters.is_empty()
                 && let Some(symbol) = self.projected_cell(name, idx, field)
             {
@@ -1481,7 +1549,7 @@ impl<'a, 's> Proof<'a, 's> {
                     }
                 }
             }
-            Expr::Reference(_) => return Err(at.error("E70", "cannot borrow from a contract")),
+            Expr::Reference(..) => return Err(at.error("E70", "cannot borrow from a contract")),
             Expr::Is(inner, domain, negative) => {
                 let d = &self.program.domains[*domain];
                 let x = self.contract(*inner, Some(plain(d.width)), next)?;
@@ -1611,7 +1679,7 @@ impl<'a, 's> Proof<'a, 's> {
             Expr::Fits(..)
             | Expr::Convert(..)
             | Expr::Neg(_)
-            | Expr::Reference(_)
+            | Expr::Reference(..)
             | Expr::Is(..)
             | Expr::Wrap(..)
             | Expr::Unbox(_)
@@ -1948,6 +2016,7 @@ impl<'a, 's> Proof<'a, 's> {
                 guards.extend([v.defined, v.raw]);
             }
             let guard = guards.join(" ");
+            self.edits = call.edits;
             for &id in &function.ensures {
                 let v = self.contract(id, Some(bool_ty()), 0)?;
                 writeln!(
@@ -1959,6 +2028,7 @@ impl<'a, 's> Proof<'a, 's> {
             }
             self.bindings.clear();
             self.loans.clear();
+            self.edits.clear();
             self.block_loans.clear();
         }
         Ok(())
@@ -1972,6 +2042,7 @@ impl<'a, 's> Proof<'a, 's> {
         let mut proof = Self {
             pending: Vec::new(),
             loans: BTreeMap::new(),
+            edits: BTreeMap::new(),
             block_loans: BTreeMap::new(),
             arguments: BTreeMap::new(),
             signed_names: BTreeMap::new(),

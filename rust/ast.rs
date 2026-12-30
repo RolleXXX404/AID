@@ -145,7 +145,7 @@ pub struct Binding<'s> {
 }
 
 pub enum Expr<'s> {
-    Reference(Token<'s>),
+    Reference(Token<'s>, bool),
     Old(Id),
     Choice(Option<Box<Binding<'s>>>, Id),
     Select(Id, Id, Id),
@@ -263,6 +263,7 @@ pub struct Effect<'s> {
 pub struct Procedure<'s> {
     pub aliases: BTreeMap<&'s str, &'s str>,
     pub internal: bool,
+    pub effectful: bool,
     pub requires: Vec<Id>,
     pub name: Token<'s>,
     pub params: Vec<(Token<'s>, Type)>,

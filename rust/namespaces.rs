@@ -263,6 +263,14 @@ impl<'s> Index<'s> {
             if at.text == "pub" {
                 i += 1;
             }
+            let start = i;
+            let effectful = tokens[i].text == "internal";
+            if effectful {
+                i += 1;
+                if tokens[i].text != "proc" {
+                    return Err(tokens[i].error("E84", "expected proc after internal"));
+                }
+            }
             let kind = tokens[i].text;
             if !matches!(
                 kind,
@@ -278,7 +286,7 @@ impl<'s> Index<'s> {
             ) {
                 return Err(tokens[i].error("E84", "expected a declaration in module"));
             }
-            if kind == "proc" && !public {
+            if kind == "proc" && !public && !effectful {
                 return Err(tokens[i].error("E86", "module entry points need pub proc"));
             }
             let definition = i + 1 + usize::from(kind == "value");
@@ -305,12 +313,12 @@ impl<'s> Index<'s> {
                     .note(index.items[old].name, "first declaration"));
             }
             index.items.push(Item {
-                kind,
+                kind: if effectful { "fn" } else { kind },
                 scope: here.clone(),
                 public,
                 name,
                 link,
-                start: i,
+                start,
                 end,
                 definition,
             });

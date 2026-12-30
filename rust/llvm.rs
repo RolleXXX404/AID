@@ -341,7 +341,7 @@ impl<'s> Writer<'_, 's> {
                 let operand = self.value(state, *inner);
                 self.cast_value(*inner, *dest, operand)
             }
-            Expr::Reference(_) => unreachable!("reference outside call"),
+            Expr::Reference(..) => unreachable!("reference outside call"),
             Expr::Old(_) => unreachable!("old in executable code"),
             Expr::History(..) | Expr::Before(..) => {
                 unreachable!("acquire history in executable code")
@@ -396,7 +396,7 @@ impl<'s> Writer<'_, 's> {
                 };
                 let mut values = Vec::new();
                 for &arg in args {
-                    if let Expr::Reference(name) = self.module.program.exprs[arg].kind {
+                    if let Expr::Reference(name, _) = self.module.program.exprs[arg].kind {
                         let (p, _) = self.resources[self.proc.root(name.text)];
                         values.push(format!("ptr %p{p}"));
                         continue;

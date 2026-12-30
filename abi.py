@@ -194,6 +194,8 @@ def describe(module, *, simd=None):
             from postcheck import render_clause
 
             procedures[-1].update(internal=True, requires=[render_clause(x, proc) for x in proc.requires])
+            if proc.effectful:
+                procedures[-1]['effectful'] = True
         if proc.loops:
             procedures[-1]['loops'] = [
                 dict(

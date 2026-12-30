@@ -168,9 +168,16 @@ def link(tokens):
         if t.s == 'pub':
             i += 1
             t = tokens[i]
+        start = i
+        effectful = t.s == 'internal'
+        if effectful:
+            i += 1
+            t = tokens[i]
+            if t.s != 'proc':
+                t.fail('E84', 'expected proc after internal')
         if t.s not in ITEMS:
             t.fail('E84', 'expected a declaration in module')
-        if scope and t.s == 'proc' and not public:
+        if scope and t.s == 'proc' and not public and not effectful:
             t.fail('E86', 'module entry points need pub proc, internal helpers use fn')
         j = i + 1 + int(t.s == 'value')
         if j >= len(tokens):
@@ -186,10 +193,10 @@ def link(tokens):
                 'duplicate name in namespace',
                 notes=[Note(declared[path].token, 'first declaration')],
             )
-        item = Symbol(key, path, t.s, public)
+        item = Symbol(key, path, 'fn' if effectful else t.s, public)
         declared[path] = item
         end = end_of_item(tokens, i)
-        items.append((scope, item, tokens[i:end], j - i))
+        items.append((scope, item, tokens[start:end], j - start))
         i = end
     if scope:
         eof.fail('E84', 'missing } after module')

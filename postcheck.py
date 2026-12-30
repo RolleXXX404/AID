@@ -281,6 +281,7 @@ class Obligations:
         self.argument_keys = {}
         self.bindings = None
         self.loan_args={}
+        self.edit_args = {}
         self.block_loans = {}
         self.params = {name.s: (i, ty) for i, (name, ty) in enumerate(proc.params)}
         self.effects = {(op.s, n.s) for op, n, _ in proc.effects}
@@ -408,11 +409,37 @@ class Obligations:
             self.calls.append((inst.token, fn, clause, number, (self.call_count, required)))
             conditions.extend([v.valid, v.term])
         allowed = both(*conditions)
+        # Freeze the actuals before interpreting requires. Then forget every
+        # cell a callee may change. A separate write flag permits a store of
+        # the old value and makes unwritten imply bitwise preservation.
+        if fn.effectful:
+            written = {n.s for effect, n, _ in fn.effects if effect.s == 'write'}
+            for i, ((n, ty), arg) in enumerate(zip(fn.params, inst.args, strict=True)):
+                if ty.mode != 'edit':
+                    continue
+                before = self.loan_args[n.s][1]
+                if n.s not in written:
+                    self.edit_args[n.s] = ('false', before)
+                    continue
+                flag = f'write{self.call_count}_{i}'
+                self.lines.append(f'(declare-const {flag} Bool)')
+                self.store_paths.setdefault(arg.resource, {})[both(on, flag)] = None
+                after = []
+                for j, prior in enumerate(before):
+                    field = ty.element(j)
+                    key = f'c{self.call_count}_out{i}_{j}'
+                    label = f'{fn.name.s}()#{self.call_count}.{ty.label(n.s, j)}'
+                    value = self.input(key, field, label)
+                    term = self.share(f'(ite {flag} {value} {prior})', field.width)
+                    fields[arg.resource, j] = term
+                    after.append(term)
+                self.edit_args[n.s] = (flag, after)
         for clause in fn.ensures:
             v = self.expression(clause, (1, None))
             self.lines.append(f'(assert (=> {allowed} {both(v.valid, v.term)}))')
         self.bindings = None
         self.loan_args.clear()
+        self.edit_args.clear()
         self.block_loans.clear()
         return result
 
@@ -747,6 +774,8 @@ class Obligations:
                     self.define(key, element.width, term)
             return Value(term, element.width, element.domain)
         if name in self.loan_args:
+            if not old and name in self.edit_args:
+                return Value(self.edit_args[name][1][index], element.width, element.domain)
             return Value(self.loan_args[name][1][index],element.width,element.domain)
         if ty.kind == 'slot':
             cases = [
@@ -758,7 +787,7 @@ class Obligations:
             return Value(term, element.width, element.domain, self.outcome('publish', name))
         if ('read', name) not in self.effects:
             expr.t.fail('E21', f'missing effect read({name})')
-        if ty.writable and not old:
+        if ty.writable and not old and self.exits:
             cases=[(path,row[name,index] if (name,index) in row else self.memory(name,index))
                    for path,_,row in self.exits]
             if self.memory_paths is not None:
@@ -917,6 +946,8 @@ class Obligations:
             return Value(self.share(f'(bvult {a.term} {b.term})', 1), 1, valid=both(a.valid, b.valid))
         if op == 'unwritten':
             name = args[0].s
+            if self.bindings is not None and name in self.edit_args:
+                return Value(f'(not {self.edit_args[name][0]})', 1)
             if self.bindings is not None or name not in self.params or not self.params[name][1].writable:
                 args[0].fail('E70', 'unwritten requires an edit or own memory parameter')
             key = (op, name)

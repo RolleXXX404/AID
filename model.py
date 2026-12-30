@@ -78,7 +78,7 @@ def _invoke(module, name, args, *, store_values=False):
         work += 1
         if len(stack) > MAX_CALL_DEPTH or work > MAX_CALLS:
             raise AssertionError('execution exceeded the verified call budget')
-        stack.append(_Activation(module, target, actual).evaluate())
+        stack.append(_Activation(module, target, actual, store_values=store_values).evaluate())
         response = None
     return response
 
@@ -213,16 +213,19 @@ class _Activation:
             actual = []
             references = {}
             for arg, (formal, _) in zip(a, self.module.procs[n.t.s].params, strict=True):
-                if arg.op == 'reference':
+                if arg.op in ('reference', 'edit_ref'):
                     key = self.root(arg.args[0].s)
                     references[formal.s] = key
                     actual.append(self.env[key])
                 else:
                     actual.append((yield from self.expr(arg)))
             called = yield (n.t.s, actual)
+            for name, updated in called.get('objects', {}).items():
+                self.env[references[name]] = updated
             for event in called['events']:
-                if event[0] == 'read':
-                    self.events.append(['read', references[event[1]], *event[2:]])
+                if event[0] not in ('read', 'store'):
+                    raise AssertionError('unexpected internal effect')
+                self.events.append([event[0], references[event[1]], *event[2:]])
             return called['result']
         if op == 'to_int':
             result = casts.fit((yield from self.expr(a[0])), a[1])

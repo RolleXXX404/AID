@@ -214,6 +214,13 @@ def check_guides():
     else:
         raise ValueError('incomplete README confirmation accepted')
     print('PASS README examples: consume, retain, retry, exhaustion, E38, E91 and SVG assets')
+    normalize, = examples('internal.md', 'internal proc normalize(')
+    require(normalize == (ROOT / 'examples/arithmetic/normalize.aid').read_text('ascii'),
+            'internal procedure example drift')
+    actual = run(compile_source(normalize), 'process', [list(range(64))])
+    require(actual['objects']['data'] == [x / 2 for x in range(64)]
+            and len(actual['events']) == 128, 'wrong internal procedure result or event count')
+    print('PASS internal procedure guide: mutable call, 64 input and output words')
     clamp,copy,prefix_rule=examples('postconditions.md','proc clamp(','proc copy(','all i in 0..TRIES')
     family_examples(brief,copy,prefix_rule)
     require(clamp == (ROOT / 'examples/contracts/bounds.aid').read_text(encoding='ascii'),

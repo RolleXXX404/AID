@@ -217,6 +217,8 @@ class Representation:
             'reserved runtime symbol',
         )
         require(type(proc.internal) is bool and integer(proc.result), 'invalid procedure result')
+        require(type(proc.effectful) is bool and (not proc.effectful or proc.internal),
+                'invalid internal procedure mode')
         require(type(proc.fp) is bool, 'invalid FP profile')
         self.domain(proc.returns, proc.result)
         require(
@@ -276,7 +278,8 @@ class Representation:
             for ref in inst.args:
                 if type(ref) is LoanRef:
                     require(
-                        inst.op == 'call' and identifier(ref.token) and name(ref.resource),
+                        inst.op == 'call' and identifier(ref.token) and name(ref.resource)
+                        and type(ref.mutable) is bool,
                         'invalid loan operand',
                     )
                 else:

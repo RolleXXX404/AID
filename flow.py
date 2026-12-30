@@ -26,6 +26,7 @@ class Ref:
 class LoanRef:
     token:Token
     resource:str
+    mutable: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -144,7 +145,7 @@ def render(proc, graph: Graph) -> str:
 
     def value(ref):
         if isinstance(ref,LoanRef):
-            return '&'+ref.token.s
+            return ('&mut ' if ref.mutable else '&') + ref.token.s
         key = ref.key
         if type(key) is str:
             key = proc.params[int(key[1:])][0].s if key.startswith('p') else '%' + key
@@ -215,7 +216,7 @@ def render(proc, graph: Graph) -> str:
     effects = ', '.join(f'{op.s}({name.s})' + (f' on {proc.returns.label(code) if proc.returns else code}' if code is not None else '')
                         for op, name, code in proc.effects)
     result = proc.returns.name.s if proc.returns else f'u{proc.result}'
-    kind='fn' if proc.internal else 'proc'
+    kind='internal proc' if proc.effectful else 'fn' if proc.internal else 'proc'
     if proc.fp:
         effects = 'fp' + (', ' + effects if effects else '')
     lines = [f'{kind} {proc.name.s}({params}) -> {result} uses [{effects}]']

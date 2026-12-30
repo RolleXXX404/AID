@@ -1,0 +1,45 @@
+// A caller may use just the proven summary of an earlier procedure.
+record State {
+    iteration: u32;
+    tag: u32;
+}
+
+internal proc advance(s: edit State, tag: u32) -> u32
+    uses [read(s), write(s)]
+    requires [s.iteration < 1000]
+    ensures [
+        result == 0,
+        s.iteration == old(s.iteration) + 1,
+        s.tag == tag,
+        !unwritten(s)
+    ] {
+    s.iteration = s.iteration + 1;
+    s.tag = tag;
+    return 0;
+}
+
+internal proc twice(s: edit State) -> u32
+    uses [read(s), write(s)]
+    requires [s.iteration < 999]
+    ensures [
+        result == 0,
+        s.iteration == old(s.iteration) + 2,
+        s.tag == 4,
+        !unwritten(s)
+    ] {
+    let first = advance(&mut s, 3);
+    guard first == 0 else return 1;
+    return advance(&mut s, 4);
+}
+
+proc step_pair(state: edit State) -> u32
+    uses [read(state), write(state)]
+    ensures [
+        old(state.iteration) >= 999 => result == 1 && unwritten(state),
+        old(state.iteration) < 999 => result == 0 && !unwritten(state),
+        result == 0 => state.iteration == old(state.iteration) + 2 && state.tag == 4,
+        result == 1 => state.iteration == old(state.iteration) && state.tag == old(state.tag)
+    ] {
+    guard state.iteration < 999 else return 1;
+    return twice(&mut state);
+}

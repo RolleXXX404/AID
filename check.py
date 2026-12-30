@@ -318,6 +318,46 @@ def literal(node):
     return None
 
 
+def contract_cells(proc, clauses):
+    """Bounds from positive conjuncts about the current, not the old, snapshot."""
+    if not proc.effectful:
+        return {}
+    types = {name.s: ty for name, ty in proc.params if ty.mode == 'edit'}
+    facts = State({}, {}, set(), [])
+    pending = list(reversed(clauses))
+    while pending:
+        clause = pending.pop()
+        if clause.op == '&&':
+            pending.extend(reversed(clause.args))
+            continue
+        if clause.op not in CMP:
+            continue
+        subject, limit = clause.args
+        if literal(subject) is not None:
+            subject, limit = limit, subject
+        k = literal(limit)
+        if k is None or subject.op not in ('index', 'member', 'row_field'):
+            continue
+        ty = types.get(subject.t.s)
+        _, key = facts.place(subject)
+        if ty is None or key is None:
+            continue
+        index = key[1]
+        if isinstance(index, tuple):
+            row, column = index
+            if not 0 <= row < ty.size:
+                continue
+            index = row * len(ty.record.fields) + column
+        if not 0 <= index < ty.cells:
+            continue
+        field = ty.element(index)
+        if field.domain or not 0 <= k < 1 << field.width:
+            continue
+        facts.cells.setdefault(key, top(Ref('contract', field.width)))
+        narrow(facts, clause, True)
+    return facts.cells
+
+
 def masked_edge(env, subject, op, k):
     """Derive known bits from a tested word. Never repeat a load or call."""
     if subject.op == '&':
@@ -458,6 +498,7 @@ class Checker:
         self.instructions = []
         self.tmp = self.label = 0
         self.value_depth = 0
+        self.statement_rhs = None
         self.trace = None
         self.numbers = {}
 
@@ -500,7 +541,11 @@ class Checker:
 
         for i, (name, ty) in enumerate(self.p.params):
             self.check_name(env, name)
-            if self.p.internal and ty.kind != 'int' and ty.mode!='loan':
+            if self.p.internal and ty.kind != 'int' and not (
+                ty.kind == 'view' and (ty.mode == 'loan' or self.p.effectful and ty.mode == 'edit')
+            ):
+                if self.p.effectful:
+                    name.fail('E77', 'internal procedures accept words, loan and edit parameters')
                 name.fail('E77','internal functions accept words and shared loans')
             if self.target == 'wasm32' and ty.kind in ('slot', 'receipt', 'signal'):
                 name.fail('E07', 'no linear or atomic resources in the single-threaded wasm32 profile')
@@ -537,6 +582,7 @@ class Checker:
                                  notes=[Note(self.linear[name], 'linear endpoint declared here')])
         for clause in self.p.requires:
             self.assume(env,clause)
+        env.cells.update(contract_cells(self.p, self.p.requires))
         self.block(env, self.p.body, self.p.name)
         return Graph(tuple(self.blocks))
 
@@ -551,6 +597,16 @@ class Checker:
                 narrow(env, cond, True)
             elif cond.op in CMP and any(n.op == 'name' and n.t.s in env.names for n in cond.args):
                 narrow(env, cond, True)
+
+    def statement_value(self, env, rhs, expected):
+        # An effectful call is a sequence point. Never hide a mutation in
+        # another argument or inside a lazy operand of a larger expression.
+        prior = self.statement_rhs
+        self.statement_rhs = rhs
+        try:
+            return self.value(env, rhs, expected)
+        finally:
+            self.statement_rhs = prior
 
     def value(self, env, n, expected=None, *, representation=False):
         domain = expected if isinstance(expected, Domain) else None
@@ -662,8 +718,8 @@ class Checker:
             if not domain or not domain.value_class or domain.member!=t.s:
                 env.fail(t,'E91',f'no value class field {t.s} on this path',x)
             return Value(self.operation(t,op,x.w,[x.ref]),domain.low,domain.high)
-        if op=='reference':
-            t.fail('E77','&object is only valid for a loan parameter')
+        if op in ('reference', 'edit_ref'):
+            t.fail('E77','borrow is only valid as a call argument')
         if op == 'call':
             callee = self.functions.get(t.s)
             if callee is None:
@@ -671,26 +727,49 @@ class Checker:
                     t.fail('E70', 'acquire history is available only in ensures')
                 t.fail('E78',f'unknown or unavailable function {t.s}')
             fn = callee.procedure
+            if fn.effectful and (self.statement_rhs is not n or self.p.internal and not self.p.effectful):
+                t.fail('E77', 'use an internal procedure as a complete binding, assignment or return in a proc')
             if fn.fp and not self.p.fp:
                 t.fail('E18', 'a call to an fp helper requires uses [fp]')
             if len(args)!=len(fn.params):
                 t.fail('E77',f'{t.s} expects {len(fn.params)} arguments, got {len(args)}',
                        notes=[Note(fn.name,'declared here')])
-            actual=[]
-            for arg,(_,ty) in zip(args,fn.params,strict=True):
-                if ty.mode!='loan':
+            actual = []
+            borrows = {}
+            for arg, (formal, ty) in zip(args, fn.params, strict=True):
+                if ty.kind == 'int':
                     actual.append(self.value(env,arg,ty.domain or ty.width).ref)
                     continue
-                if arg.op!='reference':
-                    arg.t.fail('E77','pass &object for a loan parameter')
+                mutable = ty.mode == 'edit'
+                if arg.op != ('edit_ref' if mutable else 'reference'):
+                    arg.t.fail('E77', 'pass &mut object for an edit parameter' if mutable
+                               else 'pass &object for a loan parameter')
                 source,=arg.args
-                root=env.rights.check(self.p,source,source.s,'loan')
+                root = env.rights.check(self.p, source, source.s, 'write' if mutable else 'loan')
                 obj=self.resources.get(root)
-                if not obj or obj.kind!='view' or replace(obj,mode='loan')!=ty:
-                    source.fail('E77','loan requires the declared object type and extent')
-                if ('read',root) not in self.effects:
-                    source.fail('E21',f'passing a loan requires read({root})')
-                actual.append(LoanRef(source,root))
+                if not obj or obj.kind != 'view' or replace(obj, mode=ty.mode) != ty:
+                    source.fail('E77', 'borrow requires the declared object type and extent')
+                if mutable and not obj.writable:
+                    source.fail('E95', 'exclusive call borrow needs a writable object')
+                if root in borrows and (mutable or borrows[root].mutable):
+                    source.fail('E95', 'overlapping arguments to a mutable call',
+                                notes=[Note(borrows[root].token, 'first borrow here')])
+                needs = {'write'} if mutable else {'read'}
+                needs.update(effect.s for effect, name, _ in fn.effects if name.s == formal.s)
+                for effect in sorted(needs):
+                    if (effect, root) not in self.effects:
+                        source.fail('E21', f'passing {source.s} requires {effect}({root})')
+                borrow = LoanRef(source, root, mutable)
+                borrows[root] = borrow
+                actual.append(borrow)
+            for root, borrow in borrows.items():
+                if borrow.mutable:
+                    env.invalidate(self.p, root)
+            if fn.effectful:
+                edits = {name.s: arg.token.s for (name, ty), arg in zip(fn.params, actual, strict=True)
+                         if ty.mode == 'edit'}
+                for (formal, index), fact in contract_cells(fn, fn.ensures).items():
+                    env.cells[edits[formal], index] = fact
             self.budget = charge_call(t, self.budget, callee.budget)
             ref=self.operation(t,op,fn.result,actual,resource=t.s,domain=fn.returns)
             return Value(ref, *callee.bounds, Note(fn.name, 'result range follows from the verified signature'))
@@ -1005,7 +1084,7 @@ class Checker:
             if self.linear:
                 env.fail(st.t, 'E30', 'live linear resource on return: ' + ', '.join(self.order),
                          notes=[Note(self.linear[n], f'{n} has no disposition') for n in self.order])
-            result = self.value(env, st.args[0], self.p.returns or self.p.result)
+            result = self.statement_value(env, st.args[0], self.p.returns or self.p.result)
             self.terminate(Finish(st.t, st.op, result.ref, None))
             return
         if st.op == 'finish':
@@ -1257,13 +1336,13 @@ class Checker:
                 if name.s not in env.mutable:
                     name.fail('E82',f'{name.s} is not mutable')
                 old=env.names[name.s]
-                val=self.value(env,rhs,old.ref.domain or old.w)
+                val=self.statement_value(env,rhs,old.ref.domain or old.w)
                 ref=self.operation(name,'bind',val.w,[val.ref],domain=val.ref.domain)
                 env.names[name.s]=replace(val,ref=ref,origin=Note(name,'assigned here'))
             elif op in ('let','var'):
                 name, rhs, annotation = args
                 self.check_name(env, name)
-                val = self.value(env, rhs, annotation)
+                val = self.statement_value(env, rhs, annotation)
                 if op=='var':
                     if val.w==1:
                         name.fail('E82','mutable bindings need a word type')
