@@ -10,6 +10,7 @@ import re
 from typing import TYPE_CHECKING
 import signedmath as sm
 import floatmath as fm
+import casts
 from syntax import has_fp_type
 
 from flow import Branch, Change, Checked, Compute, Finish, Graph, Jump, LoanRef, Phi, ScalarPhi, Ref, Stage, Store
@@ -177,6 +178,7 @@ class Frame:
     excluded: dict[Ref, int] = field(default_factory=dict)
     divisions: frozenset[tuple[Ref, Ref]] = frozenset()
     ordered: frozenset[tuple[Ref, Ref, bool]] = frozenset()
+    fitted: frozenset[tuple[Ref, str]] = frozenset()
 
     def fork(self):
         return Frame(
@@ -191,6 +193,7 @@ class Frame:
             self.excluded.copy(),
             self.divisions,
             self.ordered,
+            self.fitted,
         )
 
     def difference(self, left, right):
@@ -223,6 +226,10 @@ class Frame:
             self.divisions = frozenset(pair for pair in self.divisions if all(v in self.scalars for v in pair))
         if self.ordered:
             self.ordered = frozenset(p for p in self.ordered if p[0] in self.scalars and p[1] in self.scalars)
+        if self.fitted:
+            self.fitted = frozenset(
+                (r, k) for r, k in self.fitted if type(r.key) is int or r in self.scalars
+            )
 
     def invalidate(self, resource, alias=None):
         self.cells = {
@@ -342,6 +349,10 @@ def refine_bits(frame, producer, op, k):
 
 def refine(frame, comparison, truth, producers=None):
     """Apply a comparison to its edge using independent interval intersection."""
+    if comparison is not None and comparison.op in casts.TESTS:
+        if truth:
+            frame.fitted |= {(comparison.args[0], comparison.op[5:])}
+        return
     if comparison is not None and comparison.op in ('is', '!is'):
         (ref,) = comparison.args
         d = comparison.tested
@@ -637,6 +648,7 @@ class Verifier:
         possible = [f for f in frames if not f.dead] or frames
         merged.divisions = frozenset.intersection(*(f.divisions for f in possible))
         merged.ordered = frozenset.intersection(*(f.ordered for f in possible))
+        merged.fitted = frozenset.intersection(*(f.fitted for f in possible))
         for key in set.intersection(*(set(f.cells) for f in possible)):
             cells = [f.cells[key] for f in possible]
             head = cells[0]
@@ -702,6 +714,35 @@ class Verifier:
         bounds = [frame.bounds(a) for a in args if op!='call' or not isinstance(a,LoanRef)]
         if not self.proc.fp:
             require(not any(fm.real(a.domain) for a in args if isinstance(a,Ref)), 'floating operand outside FP profile')
+        if op == 'to_int' or op in casts.TESTS:
+            require(
+                len(args) == 1
+                and args[0].width in INTEGERS
+                and (not args[0].domain or sm.signed(args[0].domain) or fm.real(args[0].domain))
+                and not (inst.spans or inst.tested or inst.resource),
+                'invalid conversion source',
+            )
+            if op in casts.TESTS:
+                require(w == 1 and inst.result.domain is None, 'invalid fit flag')
+                return 0, 1
+            domain = inst.result.domain
+            require(
+                w in INTEGERS and (domain is None or sm.signed(domain)), 'invalid conversion destination'
+            )
+            x = args[0]
+            key = casts.target(w, domain)
+            lo, hi = full(w, domain)
+            guarded = (x, key) in frame.fitted
+            if fm.real(x.domain):
+                if guarded:
+                    return lo, hi
+                require(type(x.key) is int, 'missing fit of floating operand')
+                value = fm.unpack(x.key, x.width)
+                require(lo - 1 < value < hi + 1, 'floating constant outside integer range')
+                return int(value), int(value)
+            a, b = bounds[0]
+            require(guarded or lo <= a <= b <= hi, 'unproved integer conversion')
+            return (max(lo, a), min(hi, b)) if a <= hi and lo <= b else (lo, hi)
         if op == 'to_float':
             require(self.proc.fp and len(args)==1 and args[0].width in INTEGERS and
                     (not args[0].domain or sm.signed(args[0].domain) or fm.real(args[0].domain))

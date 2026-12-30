@@ -3,6 +3,7 @@
 import operator
 import signedmath as sm
 import floatmath as fm
+import casts
 from copy import deepcopy
 
 from syntax import MAX_CALL_DEPTH, MAX_CALLS, WRAPPING
@@ -205,6 +206,11 @@ class _Activation:
                 if event[0] == 'read':
                     self.events.append(['read', references[event[1]], *event[2:]])
             return called['result']
+        if op == 'to_int':
+            result = casts.fit((yield from self.expr(a[0])), a[1])
+            if result is None:
+                raise AssertionError('unproved integer conversion')
+            return result
         if op == 'to_float':
             value = yield from self.expr(a[0])
             w = a[1].width
@@ -326,6 +332,11 @@ class _Activation:
             elif op == 'limit':
                 if self.env[a[0].s] > a[1]:
                     raise AssertionError('unproven loop bound')
+            elif op == 'fit':
+                result = casts.fit((yield from self.expr(a[1])), a[2])
+                if result is None:
+                    return (yield from self.block(a[3]))
+                self.env[a[0].s] = result
             elif op == 'checked':
                 left = yield from self.expr(a[1])
                 right = yield from self.expr(a[2])

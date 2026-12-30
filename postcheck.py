@@ -13,6 +13,8 @@ from hashlib import sha256
 import signedmath as sm
 import floatmath as fm
 import floatproof
+import casts
+from syntax import INTEGER_TARGETS
 
 from flow import Branch, Checked, Compute, Finish, Jump, Phi, ScalarPhi, Stage
 import solver_bridge
@@ -155,7 +157,7 @@ def render_clause(expr, proc, substitutions=None):
             return c.domain.label(c.value) if c.domain else n.t.s
         if op == 'real':
             return args[0]
-        if op in fm.FUNCTIONS or op == 'to_float':
+        if op in fm.FUNCTIONS or op in casts.TESTS or op in ('to_float', 'to_int'):
             return f'{n.t.s}({show(args[0])})'
         if op == 'lit' and not n.t.s[0].isdigit():
             return str(args[0])
@@ -569,6 +571,11 @@ class Obligations:
             return typed if op=='is' else f'(not {typed})'
         if op in ('bind', 'code', 'raw','limit','wrap','unbox'):
             return values[0]
+        if op == 'to_int' or op in casts.TESTS:
+            x = inst.args[0]
+            key = casts.target(w, inst.result.domain) if op == 'to_int' else op[5:]
+            check, term = casts.proof(values[0], x.width, x.domain, key)
+            return term if op == 'to_int' else check
         if op == 'to_float':
             source = inst.args[0]
             return floatproof.convert(values[0],source.width,source.domain,w)
@@ -737,6 +744,16 @@ class Obligations:
             except ValueError as ex:
                 t.fail('E71',str(ex))
             return Value(word(encoding,width),width,domain)
+        if op == 'to_int' or op in casts.TESTS:
+            x = self.expression(args[0])
+            if x.width == 1 or (x.domain and not (sm.signed(x.domain) or fm.real(x.domain))):
+                t.fail('E71', 'numeric source required')
+            key = args[1] if op == 'to_int' else op[5:]
+            valid, term = casts.proof(x.term, x.width, x.domain, key)
+            if op in casts.TESTS:
+                return Value(self.share(valid, 1), 1, valid=x.valid)
+            w, domain = INTEGER_TARGETS[key]
+            return Value(self.share(term, w), w, domain, both(x.valid, valid))
         if op == 'to_float':
             target=args[1]
             x=self.expression(args[0],(target.width,target) if args[0].op=='real' else None)

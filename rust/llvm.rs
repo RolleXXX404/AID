@@ -300,10 +300,47 @@ impl<'s> Writer<'_, 's> {
         self.lines.push(format!("b{id}:"));
     }
 
+    fn membership(&mut self, mut value: String, domain: usize, negative: bool) -> String {
+        let d = &self.module.program.domains[domain];
+        let width = d.width;
+        let test = if let Some(spec) = d.value {
+            if spec.low > 0 {
+                value = self.fresh(format!("sub i{width} {value}, {}", spec.low));
+            }
+            self.fresh(format!(
+                "icmp ule i{width} {value}, {}",
+                spec.high - spec.low
+            ))
+        } else {
+            let mut codes: Vec<_> = d.variants.values().copied().collect();
+            codes.sort_unstable();
+            let mut result = None;
+            for code in codes {
+                let hit = self.fresh(format!("icmp eq i{width} {value}, {code}"));
+                result = Some(if let Some(prev) = result {
+                    self.fresh(format!("or i1 {prev}, {hit}"))
+                } else {
+                    hit
+                });
+            }
+            result.expect("nonempty domain")
+        };
+        if negative {
+            self.fresh(format!("xor i1 {test}, true"))
+        } else {
+            test
+        }
+    }
+
     fn value(&mut self, state: &State<'s>, id: Id) -> String {
         let node = &self.module.program.exprs[id];
         let w = self.module.widths[id];
         match &node.kind {
+            Expr::Fits(..) => unreachable!("contract predicate in body"),
+            Expr::Convert(inner, dest) => {
+                let operand = self.value(state, *inner);
+                self.cast_value(*inner, *dest, operand)
+            }
             Expr::Reference(_) => unreachable!("reference outside call"),
             Expr::Old(_) => unreachable!("old in executable code"),
             Expr::History(..) | Expr::Before(..) => {
@@ -413,36 +450,8 @@ impl<'s> Writer<'_, 's> {
                 self.value(state, *inner)
             }
             Expr::Is(inner, domain, negative) => {
-                let mut value = self.value(state, *inner);
-                let d = &self.module.program.domains[*domain];
-                let width = d.width;
-                let test = if let Some(spec) = d.value {
-                    if spec.low > 0 {
-                        value = self.fresh(format!("sub i{width} {value}, {}", spec.low));
-                    }
-                    self.fresh(format!(
-                        "icmp ule i{width} {value}, {}",
-                        spec.high - spec.low
-                    ))
-                } else {
-                    let mut codes: Vec<_> = d.variants.values().copied().collect();
-                    codes.sort_unstable();
-                    let mut result = None;
-                    for code in codes {
-                        let hit = self.fresh(format!("icmp eq i{width} {value}, {code}"));
-                        result = Some(if let Some(prev) = result {
-                            self.fresh(format!("or i1 {prev}, {hit}"))
-                        } else {
-                            hit
-                        });
-                    }
-                    result.expect("nonempty domain")
-                };
-                if *negative {
-                    self.fresh(format!("xor i1 {test}, true"))
-                } else {
-                    test
-                }
+                let value = self.value(state, *inner);
+                self.membership(value, *domain, *negative)
             }
             Expr::Member(index) => {
                 let (p, ty) = self.resources[self.proc.root(node.at.text)];
@@ -675,9 +684,51 @@ impl<'s> Writer<'_, 's> {
         (flag, format!("extractvalue {pair} {call}, 0"))
     }
 
+    fn cast_value(&mut self, source: Id, dest: Type, value: String) -> String {
+        let t = &self.module.widths;
+        if let Some(inst) =
+            crate::casts::instruction(&value, t[source], t.fp(source), t.signed(source), dest)
+        {
+            self.fresh(inst)
+        } else {
+            value
+        }
+    }
+
+    fn cast_test(&mut self, source: Id, dest: Type, value: &str) -> String {
+        let t = &self.module.widths;
+        let mut tests =
+            crate::casts::tests(value, t[source], t.fp(source), t.signed(source), dest).into_iter();
+        let Some(test) = tests.next() else {
+            return "true".into();
+        };
+        let a = self.fresh(test);
+        if let Some(next) = tests.next() {
+            let b = self.fresh(next);
+            self.fresh(format!("and i1 {a}, {b}"))
+        } else {
+            a
+        }
+    }
+
     fn block(&mut self, mut state: State<'s>, body: &[Statement<'s>]) -> Option<State<'s>> {
         for stmt in body {
             match &stmt.kind {
+                Stmt::Fit {
+                    name,
+                    dest,
+                    source,
+                    failure,
+                } => {
+                    let operand = self.value(&state, *source);
+                    let ok = self.cast_test(*source, *dest, &operand);
+                    let (yes, no) = self.branch(&ok);
+                    self.mark(no);
+                    self.block(state.clone(), failure);
+                    self.mark(yes);
+                    let cast = self.cast_value(*source, *dest, operand);
+                    state.scalars.insert(name.text, cast);
+                }
                 Stmt::Move(..) | Stmt::Drop(..) => {}
                 Stmt::Store(name, index, value, induction) => {
                     let (p, ty) = self.resources[self.proc.root(name.text)];

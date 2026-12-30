@@ -1442,6 +1442,11 @@ impl<'s> Checker<'_, 's> {
             return Err(at.error("E90", "expression nesting limit exceeded"));
         }
         let range = match &expr.kind {
+            Expr::Convert(inner, dest) => {
+                let x = self.value(state, *inner, None, depth + 1)?;
+                x.convert(at, *dest, false, &self.nodes[*inner])?
+            }
+            Expr::Fits(..) => return Err(at.error("E70", "contract predicate in executable code")),
             Expr::Floating(_) | Expr::Decimal(_) => self.fp_value(state, id, domain, depth)?,
             Expr::Literal(_) if floating(domain) => self.fp_value(state, id, domain, depth)?,
             Expr::Literal(k) if signed(domain) || (at.text == "-" && expected.is_none()) => {
@@ -1866,6 +1871,46 @@ impl<'s> Checker<'_, 's> {
         Ok(false)
     }
 
+    fn fallible_operands(&mut self, state: &mut State<'s>, stmt: &Statement<'s>) -> Result<Range> {
+        if let Stmt::Fit {
+            name, source, dest, ..
+        } = &stmt.kind
+        {
+            self.fresh(state, *name)?;
+            let x = self.value(state, *source, None, 0)?;
+            x.convert(stmt.at, *dest, true, &self.nodes[*source])
+        } else {
+            self.checked_operands(state, stmt)
+        }
+    }
+
+    fn remember_success(&self, state: &mut State<'s>, stmt: &Statement<'s>, result: Range) {
+        let Stmt::Checked { left, right, .. } = &stmt.kind else {
+            return;
+        };
+        let at = stmt.at;
+        if at.text == "sub_checked" && result.domain.is_none() {
+            state.order(&self.nodes[*left], &self.nodes[*right], ">=", true);
+        }
+        if matches!(at.text, "div_checked" | "rem_checked")
+            && let Some(place) = state.place(self.nodes, *right)
+        {
+            if signed(place.domain) {
+                place.excluded |= integers::ZERO;
+                let pair = (self.nodes[*left].at.text, self.nodes[*right].at.text);
+                if matches!(self.nodes[*left].kind, Expr::Name)
+                    && matches!(self.nodes[*right].kind, Expr::Name)
+                    && !state.mutable.contains(pair.0)
+                    && !state.mutable.contains(pair.1)
+                {
+                    state.pairs.insert((pair.0, pair.1, Relation::Division));
+                }
+            } else if place.hi != 0 {
+                place.lo = place.lo.max(1);
+            }
+        }
+    }
+
     fn block(
         &mut self,
         mut state: State<'s>,
@@ -1889,35 +1934,10 @@ impl<'s> Checker<'_, 's> {
                 } => {
                     self.retry(&mut state, at, attempts, *exhausted, failure)?;
                 }
-                Stmt::Checked {
-                    name,
-                    failure,
-                    left,
-                    right,
-                    ..
-                } => {
-                    let result = self.checked_operands(&mut state, stmt)?;
+                Stmt::Fit { name, failure, .. } | Stmt::Checked { name, failure, .. } => {
+                    let result = self.fallible_operands(&mut state, stmt)?;
                     self.block(state.clone(), failure, at, false)?;
-                    if at.text == "sub_checked" && result.domain.is_none() {
-                        state.order(&self.nodes[*left], &self.nodes[*right], ">=", true);
-                    }
-                    if matches!(at.text, "div_checked" | "rem_checked")
-                        && let Some(place) = state.place(self.nodes, *right)
-                    {
-                        if signed(place.domain) {
-                            place.excluded |= integers::ZERO;
-                            let pair = (self.nodes[*left].at.text, self.nodes[*right].at.text);
-                            if matches!(self.nodes[*left].kind, Expr::Name)
-                                && matches!(self.nodes[*right].kind, Expr::Name)
-                                && !state.mutable.contains(pair.0)
-                                && !state.mutable.contains(pair.1)
-                            {
-                                state.pairs.insert((pair.0, pair.1, Relation::Division));
-                            }
-                        } else if place.hi != 0 {
-                            place.lo = place.lo.max(1);
-                        }
-                    }
+                    self.remember_success(&mut state, stmt, result);
                     state.scalars.insert(name.text, result);
                 }
                 Stmt::Guard(cond, failure) => {

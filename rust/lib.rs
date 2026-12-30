@@ -1,5 +1,6 @@
 //! Safe, dependency-free experimental front end for AID Language.
 mod ast;
+mod casts;
 mod check;
 mod diagnostic;
 mod lexer;

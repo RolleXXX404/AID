@@ -21,7 +21,7 @@ COMPILER_FILES = (
     'abi.py', 'aidc.py', 'aidllvm.py', 'aidopt.py', 'audit.py', 'bundle.py', 'check.py',
     'diagnostics.py', 'diagnostic-help.txt', 'flow.py', 'flowcheck.py', 'flowshape.py', 'lower.py', 'model.py',
     'objectinfo.py', 'postcheck.py', 'solver_bridge.py', 'reviewed.json', 'syntax.py','choices.py','namespaces.py','ownership.py',
-    'signedmath.py','floatmath.py','floatproof.py','floatlower.py',
+    'signedmath.py','floatmath.py','floatproof.py','floatlower.py','casts.py',
 )
 
 

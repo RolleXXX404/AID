@@ -1,0 +1,255 @@
+UTC 2026-12-30T11:09:55Z, local changes to 2beee5194f0833fa94d91bf92d39a0e4ea627844
+$ cargo test --locked --offline --all-features
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.78s
+     Running unittests rust/lib.rs (target/debug/build/aidc/1baa4b769d296b1e/out/aidc-1baa4b769d296b1e)
+
+running 22 tests
+test check::shift_ranges::fixed_bits_move_with_the_value ... ok
+test matrix_experiment::tests::bounded_dot_and_nominal_axes ... ok
+test matrix_experiment::comparison::tests::nominal_axes_and_status_are_not_erasable ... ok
+test matrix_experiment::comparison::tests::one_closed_query_covers_all_outputs_and_guard_order ... ok
+test matrix_experiment::tests::rectangular_transpose_and_multiple_results ... ok
+test matrix_experiment::tests::no_partial_results_or_implicit_widening ... ok
+test post::tests::constant_reads_observe_the_latest_store_through_aliases ... ok
+test post::tests::chronological_sites_keep_global_positions_and_stop_at_siblings ... ok
+test solver::tests::adapter_keeps_the_unknown_claim_and_rejects_an_unrelated_index ... ok
+test post::tests::dynamic_index_keeps_every_choice_and_one_observation ... ok
+test solver::tests::contextual_cost_counts_or_without_requiring_any_nested_ite ... ok
+test solver::tests::dense_order_bounds_preprocessing_only ... ok
+test solver::tests::contextual_cost_counts_repeated_references_without_expanding_the_term ... ok
+test check::shift_ranges::exact_intervals_including_wraps ... ok
+test solver::tests::dependency_depth_does_not_count_parallel_products_or_repeated_operands ... ok
+test solver::tests::indexed_history_uses_the_bitvector_tactic_without_overriding_products ... ok
+test solver::tests::embedded_adapter_cannot_relabel_or_truncate_a_failure ... ok
+test solver::tests::select_product_strategy_before_solving_and_keep_join_priority ... ok
+test solver::tests::native_model_has_exact_word_sizes_and_structure ... ok
+test solver::tests::product_predicates_with_shared_or_independent_joins ... ok
+test solver::tests::groups_cover_the_exact_sequence_once_and_preserve_calls ... ok
+test post::tests::known_indices_name_exactly_the_selected_word ... ok
+
+test result: ok. 22 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.97s
+
+     Running unittests rust/main.rs (target/debug/build/aidc/68604a76d57e3fdf/out/aidc_rs-68604a76d57e3fdf)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/frontend.rs (target/debug/build/aidc/dbbb5f4720be0a74/out/frontend-dbbb5f4720be0a74)
+
+running 49 tests
+test all_64_fields_are_required ... ok
+test contracts_reject_invalid_types_before_solving ... ok
+test bounded_range_and_mutable_joins ... ok
+test diagnostic_span_notes_and_spelling_are_public ... ok
+test call_limits_precede_proofs_and_survive_discarded_scopes ... ok
+test distinct_module_names_and_private_implementation ... ok
+test compiler_constants_and_staged_fields_keep_their_own_copies ... ok
+test constants_are_checked_and_enums_remain_nominal ... ok
+test evaluation_order_survives_wire_packing ... ok
+test dynamic_groups_capture_once_and_retry_each_observation ... ok
+test deeply_nested_contracts_and_constants_are_diagnostics ... ok
+test exhaustive_and_lazy_when ... ok
+test fuse_only_three_matching_guards ... ok
+test history_operators_require_a_postcondition_and_a_signal ... ok
+test ipc_and_wire_use_the_frozen_decoder ... ok
+test explicit_offsets_and_address_domains ... ok
+test floating_profile_and_deep_arithmetic ... ok
+test join_intersects_read_sets_and_excludes_retained_arm ... ok
+test joins_keep_only_dominating_names_and_live_ranges ... ok
+test lexical_positions_and_literal_limits ... ok
+test keep_going_collects_independent_errors_only ... ok
+test loan_names_are_not_scalar_requirements ... ok
+test every_limit_in_both_word_sizes ... ok
+test library_line_endings_match_the_cli_for_comments_and_diagnostics ... ok
+test joins_merge_values_without_merging_slot_identity ... ok
+test nested_and_checked_joins_have_real_predecessors ... ok
+test nested_input_limits_are_diagnostics ... ok
+test move_and_borrows_preserve_identity ... ok
+test no_write_before_cancel_and_release_last ... ok
+test private_functions_and_non_recursive_calls ... ok
+test ordinary_bounds_handle_min_and_max ... ok
+test only_fully_observed_receipts_can_be_consumed ... ok
+test retry_edges_are_original_predicates ... ok
+test nested_block_and_expression_budgets_are_independent ... ok
+test rv64_uses_signed_extension_for_calls_only ... ok
+test retry_requires_a_limit_and_an_explicit_failure_path ... ok
+test slots_and_signals_are_not_wasm_values ... ok
+test terminal_when_fallback_uses_the_same_ir_as_a_guard ... ok
+test two_independent_field_masks_and_phis ... ok
+test typed_record_dispatch_and_release_order ... ok
+test value_class_evidence_is_path_local ... ok
+test wrong_resource_paths ... ok
+test wire_rejects_bad_layout_and_truncation ... ok
+test cli_preserves_existing_files_on_failure ... ok
+test nested_signed_blocks_and_arithmetic_keep_both_depth_budgets ... ok
+test local_loop_selection_and_retry_labels ... ok
+test simd_raw_profiles_match_the_target ... ok
+test compact_loops_keep_every_proof_and_peel_the_exact_tail ... ok
+test simd_aliases_and_protected_protocol_calls_are_opt_in ... ok
+
+test result: ok. 49 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.49s
+
+     Running tests/one_shot.rs (target/debug/build/aidc/8a342ab2c7bb1c30/out/one_shot-8a342ab2c7bb1c30)
+
+running 7 tests
+test burst_of_old_signals_stays_on_retired_objects ... ok
+test delivery_wins_or_cancel_is_too_early ... ok
+test expired_senders_cannot_be_rebound_as_waiters ... ok
+test foreign_ring_and_corrupt_cancelled_cqe_cannot_retire_the_wait ... ok
+test matching_two_requests_requires_teardown ... ok
+test quota_dup_and_full_queue_fail_before_publication ... ok
+test same_row_and_mask_out_of_order_late_reply ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+   Doc-tests aidc
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+$ cargo fmt --all -- --check
+$ cargo clippy --locked --offline --all-targets --all-features -- -D warnings
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.33s
+PYTHONPATH=tests
+$ python3 -B -m unittest -v test_conversions test_floating test_signed test_ordered_math test_division
+test_examples (test_conversions.ConversionTests.test_examples) ... ok
+test_fp_bounds_and_unchanged_rejection (test_conversions.ConversionTests.test_fp_bounds_and_unchanged_rejection) ... ok
+test_guard_dominates_conversion_and_no_duplicate_observation (test_conversions.ConversionTests.test_guard_dominates_conversion_and_no_duplicate_observation) ... ok
+test_integer_precision_and_undefined_contract (test_conversions.ConversionTests.test_integer_precision_and_undefined_contract) ... ok
+test_partial_cast_in_a_loop_is_lazy (test_conversions.ConversionTests.test_partial_cast_in_a_loop_is_lazy) ... ok
+test_witness_is_bound_to_both_operand_and_destination (test_conversions.ConversionTests.test_witness_is_bound_to_both_operand_and_destination) ... ok
+test_examples (test_floating.FloatTests.test_examples) ... ok
+test_exceptions_and_nonfusion (test_floating.FloatTests.test_exceptions_and_nonfusion) ... ok
+test_floating_model_is_not_an_unsigned_interval (test_floating.FloatTests.test_floating_model_is_not_an_unsigned_interval) ... ok
+test_fp_precondition_and_profile_boundary (test_floating.FloatTests.test_fp_precondition_and_profile_boundary) ... ok
+test_ir_types_and_isolation (test_floating.FloatTests.test_ir_types_and_isolation) ... ok
+test_json_rounds_directly_at_the_boundary (test_floating.FloatTests.test_json_rounds_directly_at_the_boundary) ... ok
+test_literal_boundaries_and_negative_zero (test_floating.FloatTests.test_literal_boundaries_and_negative_zero) ... ok
+test_logic_and_unknown (test_floating.FloatTests.test_logic_and_unknown) ... ok
+test_replay_nan_and_signed_zero (test_floating.FloatTests.test_replay_nan_and_signed_zero) ... ok
+test_checked_minimum_and_sign (test_signed.SignedTests.test_checked_minimum_and_sign) ... ok
+test_checked_pair_witness_cannot_change_numerator (test_signed.SignedTests.test_checked_pair_witness_cannot_change_numerator) ... ok
+test_division_interval_hulls (test_signed.SignedTests.test_division_interval_hulls) ... ok
+test_examples (test_signed.SignedTests.test_examples) ... ok
+test_signed_call_and_status (test_signed.SignedTests.test_signed_call_and_status) ... ok
+test_signed_replay_and_relations (test_signed.SignedTests.test_signed_replay_and_relations) ... ok
+test_undefined_signed_contract (test_signed.SignedTests.test_undefined_signed_contract) ... ok
+test_views_constants_and_abi (test_signed.SignedTests.test_views_constants_and_abi) ... ok
+test_control_flow (test_ordered_math.OrderedMathTests.test_control_flow) ... ok
+test_scaled_division_uses_one_bounded_tactic (test_ordered_math.OrderedMathTests.test_scaled_division_uses_one_bounded_tactic) ... ok
+test_stale_numerator_and_reversed_branch_fail_cfg_reconstruction (test_ordered_math.OrderedMathTests.test_stale_numerator_and_reversed_branch_fail_cfg_reconstruction) ... ok
+test_success_only (test_ordered_math.OrderedMathTests.test_success_only) ... ok
+test_associativity_comments_and_no_implicit_checks (test_division.DivisionTests.test_associativity_comments_and_no_implicit_checks) ... ok
+test_checked_ir_and_actual_results (test_division.DivisionTests.test_checked_ir_and_actual_results) ... ok
+test_contract_undefined_is_not_false (test_division.DivisionTests.test_contract_undefined_is_not_false) ... ok
+test_existing_functions_with_the_same_spelling (test_division.DivisionTests.test_existing_functions_with_the_same_spelling) ... ok
+test_graph_cannot_divide_on_the_wrong_edge (test_division.DivisionTests.test_graph_cannot_divide_on_the_wrong_edge) ... ok
+test_intervals_cover_every_small_pair (test_division.DivisionTests.test_intervals_cover_every_small_pair) ... ok
+test_linearity_and_repeat (test_division.DivisionTests.test_linearity_and_repeat) ... ok
+test_positive_and_negative_controls (test_division.DivisionTests.test_positive_and_negative_controls) ... ok
+
+----------------------------------------------------------------------
+Ran 35 tests in 13.381s
+
+OK
+test_conversions.cases via verification.rust_frontend.Corpus
+{'OK': 53, 'E16': 20, 'E19': 6, 'E02': 1, 'E82': 1, 'E13': 1, 'E36': 1, 'E72': 1, 'E30': 1}
+PASS debug: 85 cases, 53 identical IR, 32 identical codes and positions (8 error codes)
+PASS release: 85 cases, 53 identical IR, 32 identical codes and positions (8 error codes)
+Extra local combinations of aliases, literals, constants, checked branches and loops, includes repetitions
+{'OK': 481, 'E16': 244}
+PASS debug: 725 cases, 481 identical IR, 244 identical codes and positions (1 error codes)
+PASS release: 725 cases, 481 identical IR, 244 identical codes and positions (1 error codes)
+$ taskset -c 7 python3 -B -m verification.arithmetic.conversions
+PASS i32 -> i32 checked domain UNSAT and perturbed edge SAT
+PASS i32 -> i64 checked domain UNSAT and perturbed edge SAT
+PASS i32 -> u32 checked domain UNSAT and perturbed edge SAT
+PASS i32 -> u64 checked domain UNSAT and perturbed edge SAT
+PASS i64 -> i32 checked domain UNSAT and perturbed edge SAT
+PASS i64 -> i64 checked domain UNSAT and perturbed edge SAT
+PASS i64 -> u32 checked domain UNSAT and perturbed edge SAT
+PASS i64 -> u64 checked domain UNSAT and perturbed edge SAT
+PASS u32 -> i32 checked domain UNSAT and perturbed edge SAT
+PASS u32 -> i64 checked domain UNSAT and perturbed edge SAT
+PASS u32 -> u32 checked domain UNSAT and perturbed edge SAT
+PASS u32 -> u64 checked domain UNSAT and perturbed edge SAT
+PASS u64 -> i32 checked domain UNSAT and perturbed edge SAT
+PASS u64 -> i64 checked domain UNSAT and perturbed edge SAT
+PASS u64 -> u32 checked domain UNSAT and perturbed edge SAT
+PASS u64 -> u64 checked domain UNSAT and perturbed edge SAT
+PASS f32 -> i32 checked domain UNSAT and perturbed edge SAT
+PASS f32 -> i64 checked domain UNSAT and perturbed edge SAT
+PASS f32 -> u32 checked domain UNSAT and perturbed edge SAT
+PASS f32 -> u64 checked domain UNSAT and perturbed edge SAT
+PASS f64 -> i32 checked domain UNSAT and perturbed edge SAT
+PASS f64 -> i64 checked domain UNSAT and perturbed edge SAT
+PASS f64 -> u32 checked domain UNSAT and perturbed edge SAT
+PASS f64 -> u64 checked domain UNSAT and perturbed edge SAT
+$ python3 -B -m verification.arithmetic.machine conversions
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS conversions aarch64 O0 1952 bytes 9f2a5c9cfbf0a922e36a893072fa2644b8dfaf98c828492c5989b9fc37409876
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS conversions aarch64 O1 1088 bytes 1219c9f06c502aa419e6c66d36e6c363fdb5e48a6e24da1236c91cd74d28cd0a
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS conversions aarch64 O2 1088 bytes 1219c9f06c502aa419e6c66d36e6c363fdb5e48a6e24da1236c91cd74d28cd0a
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS conversions aarch64 O3 1088 bytes 1219c9f06c502aa419e6c66d36e6c363fdb5e48a6e24da1236c91cd74d28cd0a
+PASS QEMU user riscv64 3 CPU profiles
+PASS conversions riscv64 O0 3696 bytes a2a6e5df8ad186882df098907136aa4d6917f4bcddef0c97f0a1748793991d8e
+PASS QEMU user riscv64 3 CPU profiles
+PASS conversions riscv64 O1 2152 bytes 23fa54765819e35373c800e8d48bb1627396f31a180b50cb9d137b4601764dd0
+PASS QEMU user riscv64 3 CPU profiles
+PASS conversions riscv64 O2 2152 bytes 23fa54765819e35373c800e8d48bb1627396f31a180b50cb9d137b4601764dd0
+PASS QEMU user riscv64 3 CPU profiles
+PASS conversions riscv64 O3 2152 bytes 23fa54765819e35373c800e8d48bb1627396f31a180b50cb9d137b4601764dd0
+PASS QEMU user x86_64 1 CPU profiles
+PASS conversions x86_64 O0 2760 bytes 8cd662a035c9a40a77f1ffe1166802ac03ff725072026e50d15d745e3e107453
+PASS QEMU user x86_64 1 CPU profiles
+PASS conversions x86_64 O1 2000 bytes a6427712c3aad329b80f163baa0052679b678217655f92c75070366c16a938e8
+PASS QEMU user x86_64 1 CPU profiles
+PASS conversions x86_64 O2 2000 bytes a6427712c3aad329b80f163baa0052679b678217655f92c75070366c16a938e8
+PASS QEMU user x86_64 1 CPU profiles
+PASS conversions x86_64 O3 2000 bytes a6427712c3aad329b80f163baa0052679b678217655f92c75070366c16a938e8
+PASS Node Wasm32 C11 guest, zero imports
+PASS conversions wasm32 O0 1304 bytes 88a99c08e624f60e18a0058d26fb384dd0f4568ad518fe9692f8d19bf567e928
+PASS Node Wasm32 C11 guest, zero imports
+PASS conversions wasm32 O1 830 bytes 614c83a4d9292acd338f50a7c9252b3e118f3cc289f4fa0a464186f06385af5b
+PASS Node Wasm32 C11 guest, zero imports
+PASS conversions wasm32 O2 805 bytes 5c5dda842c692a2a40d17af18d6382a946c184deab7035c6c668fb8ff8bd264d
+PASS Node Wasm32 C11 guest, zero imports
+PASS conversions wasm32 O3 805 bytes 5c5dda842c692a2a40d17af18d6382a946c184deab7035c6c668fb8ff8bd264d
+$ python3 -B aidc.py run examples/arithmetic/conversions.aid --proc to_count --args [3.75,[99]]
+{
+  "result": 0,
+  "slots": {},
+  "events": [
+    [
+      "store",
+      "out",
+      0
+    ]
+  ],
+  "objects": {
+    "out": [
+      3
+    ]
+  }
+}
+$ python3 -B aidc.py run examples/arithmetic/conversions.aid --proc to_count --args ["nan",[99]]
+{
+  "result": 1,
+  "slots": {},
+  "events": [],
+  "objects": {
+    "out": [
+      99
+    ]
+  }
+}
+UTC 2026-12-30T11:10:43Z, exit 0

@@ -117,7 +117,9 @@ pub(crate) fn unmatched(program: &Program<'_>, options: &CodegenOptions) -> Opti
                 Stmt::If(_, yes, no) => {
                     stack.extend([yes, no]);
                 }
-                Stmt::Guard(_, failure) | Stmt::Checked { failure, .. } => stack.push(failure),
+                Stmt::Guard(_, failure)
+                | Stmt::Checked { failure, .. }
+                | Stmt::Fit { failure, .. } => stack.push(failure),
                 Stmt::Retry {
                     attempts, failure, ..
                 } => {

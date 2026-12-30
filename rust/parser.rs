@@ -74,6 +74,7 @@ struct Parser<'s> {
     constants: BTreeMap<&'s str, (u64, Type)>,
     domains: BTreeMap<&'s str, usize>,
     definitions: Vec<Domain<'s>>,
+    functions: BTreeSet<&'s str>,
     layouts: BTreeMap<&'s str, usize>,
     records: Vec<Record<'s>>,
     params: BTreeMap<&'s str, Type>,
@@ -106,6 +107,7 @@ pub fn parse(mut lexer: Lexer<'_>) -> Result<Program<'_>> {
         constants: BTreeMap::new(),
         domains: BTreeMap::new(),
         definitions: numeric::definitions(),
+        functions: BTreeSet::new(),
         layouts: BTreeMap::new(),
         records: Vec::new(),
         params: BTreeMap::new(),
@@ -140,7 +142,11 @@ pub fn parse(mut lexer: Lexer<'_>) -> Result<Program<'_>> {
     }
     let mut procs = Vec::new();
     while parser.current.text != "<eof>" {
-        procs.push(parser.procedure()?);
+        let next = parser.procedure()?;
+        if next.internal {
+            parser.functions.insert(next.name.text);
+        }
+        procs.push(next);
     }
     if procs.is_empty() {
         return Err(parser.current.error("E02", "empty module"));
@@ -634,7 +640,7 @@ impl<'s> Parser<'s> {
             let value = self.expr(1, 0)?;
             let node = &self.exprs[value];
             if self.current.text == "else"
-                && matches!(node.at.text, "div_checked" | "rem_checked")
+                && matches!(node.at.text, "div_checked" | "rem_checked" | "fit")
                 && let Expr::Call(args) = &node.kind
             {
                 at = node.at;
@@ -644,16 +650,30 @@ impl<'s> Parser<'s> {
                         "bind a checked result before using it as a mutable local",
                     ));
                 }
-                let &[left, right] = args.as_slice() else {
-                    return Err(at.error("E02", "checked division needs two operands"));
-                };
-                self.expect("else")?;
-                Stmt::Checked {
-                    name,
-                    annotation,
-                    left,
-                    right,
-                    failure: Vec::new(),
+                if at.text == "fit" {
+                    let &[source] = args.as_slice() else {
+                        return Err(at.error("E02", "fit needs one operand"));
+                    };
+                    let dest = crate::casts::type_check(at, annotation)?;
+                    self.expect("else")?;
+                    Stmt::Fit {
+                        name,
+                        dest,
+                        source,
+                        failure: Vec::new(),
+                    }
+                } else {
+                    let &[left, right] = args.as_slice() else {
+                        return Err(at.error("E02", "checked division needs two operands"));
+                    };
+                    self.expect("else")?;
+                    Stmt::Checked {
+                        name,
+                        annotation,
+                        left,
+                        right,
+                        failure: Vec::new(),
+                    }
                 }
             } else {
                 self.expect(";")?;
@@ -698,7 +718,8 @@ impl<'s> Parser<'s> {
             "for" => self.iterations(at, depth)?,
             "let" => {
                 let mut binding = self.binding(at)?;
-                if let Stmt::Checked { failure, .. } = &mut binding.kind {
+                if let Stmt::Checked { failure, .. } | Stmt::Fit { failure, .. } = &mut binding.kind
+                {
                     *failure = self.failure(depth)?;
                 }
                 return Ok(binding);
@@ -839,7 +860,15 @@ impl<'s> Parser<'s> {
     }
 
     fn named_expression(&mut self, depth: usize) -> Result<Id> {
-        let name = self.name()?;
+        let name = if matches!(self.current.text, "u32" | "u64") {
+            let token = self.take()?;
+            if self.current.text != "(" {
+                return Err(token.error("E03", "expected non-reserved identifier"));
+            }
+            token
+        } else {
+            self.name()?
+        };
         Ok(
             if name.text == "when" && matches!(self.current.text, "(" | "{") {
                 if self.in_post {
@@ -906,6 +935,23 @@ impl<'s> Parser<'s> {
                     return Err(name.error("E70", "old() expects a memory field or cell"));
                 }
                 self.push(name, Expr::Old(id))
+            } else if self.current.text == "("
+                && !self.domains.contains_key(name.text)
+                && (self.in_post || !self.functions.contains(name.text))
+                && let Some(target) = crate::casts::destination(name.text)
+            {
+                self.take()?;
+                let operand = self.expr(1, depth + 1)?;
+                self.expect(")")?;
+                self.push(name, Expr::Convert(operand, target))
+            } else if self.in_post
+                && self.current.text == "("
+                && let Some(target) = crate::casts::predicate(name.text)
+            {
+                self.take()?;
+                let operand = self.expr(1, depth + 1)?;
+                self.expect(")")?;
+                self.push(name, Expr::Fits(operand, target))
             } else if self.fp && crate::real::unary(name.text) && self.accept("(")? {
                 let child = self.expr(1, depth + 1)?;
                 self.expect(")")?;

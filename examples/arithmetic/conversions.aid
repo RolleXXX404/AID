@@ -1,0 +1,52 @@
+// Float-to-integer conversions use an explicit failure edge.
+proc to_count(x:double, out:edit view<u32,1>)->u32
+    uses [fp, read(out), write(out)]
+    ensures [
+        fits_u32(x) => result == 0 && out[0] == u32(x),
+        !fits_u32(x) => result == 1 && out[0] == old(out[0])
+    ] {
+    let n:u32 = fit(x) else return 1;
+    out[0] = n;
+    return 0;
+}
+
+proc to_level(x:double, out:edit view<int,1>)->u32
+    uses [fp, write(out)] {
+    let n:int = fit(x) else return 1;
+    out[0] = n;
+    return 0;
+}
+
+proc widen_level(x:int)->i64 uses []
+    ensures [result == i64(x)] {
+    return i64(x);
+}
+
+proc smaller(x:long)->int uses []
+    ensures [fits_i32(x) => result == int(x), !fits_i32(x) => result == 0] {
+    let n:int = fit(x) else return 0;
+    return n;
+}
+
+proc positive_word(x:int)->u32 uses [] {
+    guard x >= 0 else return 0;
+    return u32(x);
+}
+
+proc truncate32(x:f32,out:edit view<i32,1>)->u32 uses [fp,write(out)] {
+    let n:i32 = fit(x) else return 1;
+    out[0]=n;
+    return 0;
+}
+
+proc truncate64(x:double,out:edit view<i64,1>)->u32 uses [fp,write(out)] {
+    let n:long = fit(x) else return 1;
+    out[0]=n;
+    return 0;
+}
+
+proc unsigned64(x:f64,out:edit view<u64,1>)->u32 uses [fp,write(out)] {
+    let n:u64 = fit(x) else return 1;
+    out[0]=n;
+    return 0;
+}

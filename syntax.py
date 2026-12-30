@@ -7,6 +7,7 @@ import re
 from types import MappingProxyType
 import signedmath as sm
 import floatmath as fm
+import casts
 
 
 class AidError(ValueError):
@@ -136,6 +137,9 @@ F32 = Domain(Token('f32', 1, 1), 'float', 32, ())
 F64 = Domain(Token('f64', 1, 1), 'float', 64, ())
 FLOATS = MappingProxyType({'f32': F32, 'float': F32, 'f64': F64, 'double': F64})
 NUMBERS = MappingProxyType({'i32': I32, 'int': I32, 'i64': I64, 'long': I64, **FLOATS})
+INTEGER_TARGETS = MappingProxyType(
+    {'u32': (32, None), 'u64': (64, None), 'i32': (32, I32), 'i64': (64, I64)}
+)
 
 
 def has_fp_type(ty):
@@ -359,6 +363,7 @@ class Parser:
         self.returns = None
         self.in_post = False
         self.fp = False
+        self.functions = set()
         self.indices = {}
         self.static_indices = set()
         self.stage_count = 0
@@ -860,6 +865,8 @@ class Parser:
                 MappingProxyType(self.aliases.copy()), tuple(self.retries), MappingProxyType(families),
                 MappingProxyType(self.loop_labels), self.fp,
             ))
+            if internal:
+                self.functions.add(name.s)
         if not procs:
             self.cur.fail('E02', 'empty module')
         return procs
@@ -1086,6 +1093,16 @@ class Parser:
                 self.take('else')
                 return Node(fn, 'checked', (name, a, b, self.failure(depth), annotation))
             value = self.expr()
+            if self.cur.s == 'else' and value.op == 'call' and value.t.s == 'fit':
+                if op == 'var':
+                    value.t.fail('E82', 'bind a checked result before using it as a mutable local')
+                if len(value.args) != 1:
+                    value.t.fail('E02', 'fit needs one operand')
+                if not annotation or (isinstance(annotation, Domain) and not sm.signed(annotation)):
+                    value.t.fail('E19', 'fit needs an explicit integer result type')
+                key = annotation.name.s if isinstance(annotation, Domain) else f'u{annotation}'
+                self.take('else')
+                return Node(value.t, 'fit', (name, value.args[0], key, self.failure(depth)))
             # Keep existing variables and functions named div_checked or
             # rem_checked usable. Only the explicit failure edge is new.
             if (self.cur.s == 'else' and value.op == 'call'
@@ -1248,7 +1265,12 @@ class Parser:
             n = Node(t, 'acquire', (self.name(),))
             self.take(')')
         else:
-            name = self.name()
+            if t.s in ('u32', 'u64'):
+                name = self.take()
+                if self.cur.s != '(':
+                    t.fail('E03', 'expected non-reserved identifier')
+            else:
+                name = self.name()
             if name.s=='when' and self.cur.s in ('(','{'):
                 if self.in_post:
                     name.fail('E70','when is executable syntax')
@@ -1287,6 +1309,19 @@ class Parser:
                 if arg.op not in ('member','index'):
                     name.fail('E70','old() expects a memory field or cell')
                 n=Node(name,'old',(arg,))
+            elif (
+                self.cur.s == '('
+                and name.s in casts.NAMES
+                and name.s not in self.domains
+                and (self.in_post or name.s not in self.functions)
+            ):
+                self.take()
+                n = Node(name, 'to_int', (self.expr(depth=child), casts.NAMES[name.s]))
+                self.take(')')
+            elif self.in_post and self.cur.s == '(' and name.s in casts.TESTS:
+                self.take()
+                n = Node(name, name.s, (self.expr(depth=child),))
+                self.take(')')
             elif self.fp and self.cur.s == '(' and (name.s in fm.FUNCTIONS or name.s in FLOATS):
                 self.take()
                 operand = self.expr(depth=child)

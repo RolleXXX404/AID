@@ -40,9 +40,10 @@ fi
 После сборки Rust из раздела выше выполните команды для [целого деления](arithmetic.md). Сценарий `machine` требует те же инструменты, что и `--cross`.
 
 ```bash
-PYTHONPATH=tests python3 -B -m unittest -v test_core.LexerTests test_division test_signed test_ordered_math test_floating
+PYTHONPATH=tests python3 -B -m unittest -v test_core.LexerTests test_division test_signed test_ordered_math test_floating test_conversions
 python3 -B verification/system_contracts.py --rust
-python3 -B -m verification.arithmetic.machine division signed floating
+python3 -B -m verification.arithmetic.machine division signed floating conversions
+python3 -B -m verification.arithmetic.conversions
 python3 -B -m verification.arithmetic.product
 python3 -B -m verification.arithmetic.fixed
 python3 -B -m verification.arithmetic.float_model
@@ -51,6 +52,8 @@ python3 -B -m verification.lexer_parity
 ```
 
 [Модель FP](floating.md) сверяется со стандартными функциями C на хосте. Сценарий `float_checks` требует `check_corpus` в обеих сборках, утилиту Z3 и нативный Rust. Он сопоставляет два варианта циклов и два размера групп доказательства, собирает привязки и запускает клиент. Два самостоятельных запроса для корня воспроизводятся в каждом новом процессе Z3. Для измерения на одном ядре запустите команду через `taskset -c` с доступным номером CPU.
+
+Для [преобразований](arithmetic.md#переход-к-целому-типу) `conversions` читает общий для двух фронтендов IR и независимо проверяет условия перехода ко всем четырём целевым типам. Ожидается `unsat` для несовпадения с математической областью и `sat` после намеренной порчи каждой из 24 ветвей. Отдельно `machine conversions` сравнивает сборки с контрактами и без них, компонует [клиент C11](../verification/arithmetic/conversions.c) и проверяет значения и сохранность буферов.
 
 ## Циклы в LLVM IR
 

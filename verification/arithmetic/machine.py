@@ -48,7 +48,7 @@ def verify(name, target, folder):
             True,
             native_target(),
             driver=HERE / (name + '.c'),
-            fp=name == 'floating',
+            fp=name in ('floating', 'conversions'),
         )
         print(f'PASS {name} {target} O{level} {len(obj)} bytes {sha256(obj).hexdigest()}', flush=True)
 
@@ -56,10 +56,11 @@ def verify(name, target, folder):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--target', choices=TARGETS)
-    parser.add_argument('examples', nargs='*', default=['division', 'signed', 'floating'])
+    choices = ('division', 'signed', 'floating', 'conversions')
+    parser.add_argument('examples', nargs='*', default=choices)
     args = parser.parse_args()
     for name in args.examples:
-        require(name in ('division', 'signed', 'floating'), 'unknown arithmetic control')
+        require(name in choices, 'unknown arithmetic control')
         for target in [args.target] if args.target else TARGETS:
             with TemporaryDirectory() as work:
                 verify(name, target, Path(work))

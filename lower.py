@@ -5,6 +5,7 @@ from abi import arguments, extension
 from signedmath import signed
 from floatmath import real
 import floatlower as fp
+import casts
 from flow import Store,Change,LoanRef
 from flow import Branch, Checked, Compute, Finish, Graph, Jump, Phi, ScalarPhi, Ref, Stage
 from flowcheck import verify_graph, require
@@ -83,6 +84,10 @@ class Emitter:
             return self.fresh(f'call {value_type(inst.result,True)} @aid.fn.{inst.resource}({actual})')
         if op in ('bind', 'code', 'raw','limit','wrap','unbox'):
             return self.ref(args[0])
+        if op in casts.TESTS:
+            return casts.llvm_test(self, args[0], op[5:])
+        if op == 'to_int':
+            return casts.llvm_cast(self, args[0], inst.result)
         if op == 'to_float' or (args and real(args[0].domain)):
             return fp.emit(self, inst)
         if op == 'neg':

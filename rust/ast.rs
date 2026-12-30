@@ -125,6 +125,8 @@ pub enum Expr<'s> {
     Literal(u64),
     Decimal(&'s str),
     Floating(Id),
+    Convert(Id, Type),
+    Fits(Id, Type),
     Constant(u64, Type),
     Code(Id),
     Member(u64),
@@ -179,6 +181,12 @@ pub enum Stmt<'s> {
         value: Id,
     },
     Assign(Token<'s>, Id),
+    Fit {
+        name: Token<'s>,
+        dest: Type,
+        source: Id,
+        failure: Block<'s>,
+    },
     Scope {
         borrow: Option<Box<(Token<'s>, Token<'s>)>>,
         index: Option<Induction<'s>>,

@@ -6,7 +6,8 @@ from hashlib import sha256
 from types import MappingProxyType
 import signedmath as sm
 import floatmath as fm
-from syntax import F64, has_fp_type
+from syntax import F64, INTEGER_TARGETS, has_fp_type
+import casts
 from ownership import Rights
 from flow import Store, Change, LoanRef
 
@@ -676,6 +677,8 @@ class Checker:
             if x.w == 1 or (x.ref.domain and not sm.signed(x.ref.domain) and not fm.real(x.ref.domain)):
                 t.fail('E55', 'floating conversion requires a number')
             return top(self.operation(t, op, target.width, [x.ref], domain=target))
+        if op == 'to_int':
+            return self.convert(env, t, self.value(env, args[0]), args[1], checked=False)
         if op in fm.FUNCTIONS:
             x = self.value(env, args[0], expected if fm.real(expected) else None)
             if not fm.real(x.ref.domain):
@@ -848,6 +851,35 @@ class Checker:
             env.fail(t, 'E16', f'possible overflow in {op}, computed {lo}..{hi} outside u{w} '
                      f'(0..{full}). Use a guard, checked operation or {op}%', a, b)
         return Value(self.operation(t, op, w, [a.ref, b.ref]), lo, hi)
+
+    def convert(self, env, at, operand, key, *, checked):
+        source = operand.ref.domain
+        if operand.w == 1 or source and not (sm.signed(source) or fm.real(source)):
+            at.fail('E19', 'expected an integer or floating source')
+        bounds = casts.source_bounds(operand, key, checked)
+        if bounds is None:
+            env.fail(at, 'E16', f'conversion to {key} may be undefined, use a typed fit with else', operand)
+        width, target = INTEGER_TARGETS[key]
+        result = self.operation(at, 'to_int', width, [operand.ref], domain=target)
+        return Value(result, *bounds)
+
+    def fit(self, env, st):
+        name, source, key, failure = st.args
+        self.check_name(env, name)
+        x = self.value(env, source)
+        if x.w == 1 or x.ref.domain and not (sm.signed(x.ref.domain) or fm.real(x.ref.domain)):
+            st.t.fail('E19', 'expected an integer or floating source')
+        # A volatile or computed operand has exactly one definition. The
+        # successful conversion consumes that definition, not an AST copy.
+        condition = self.operation(st.t, 'fits_' + key, 1, [x.ref])
+        ok, bad = self.labels()
+        self.terminate(Branch(st.t, condition, ok, bad))
+        self.current = bad
+        failed = env.fork()
+        failed.path.append(Note(st.t, 'conversion is outside the destination type'))
+        self.block(failed, failure, st.t)
+        self.current = ok
+        env.names[name.s] = self.convert(env, st.t, x, key, checked=True)
 
     def checked(self, env, st):
         name, left, right, failure, annotation = st.args
@@ -1194,6 +1226,8 @@ class Checker:
                 env.names[name.s] = replace(val, ref=ref, origin=binding)
             elif op == 'checked':
                 self.checked(env, st)
+            elif op == 'fit':
+                self.fit(env, st)
             elif op=='store':
                 name,i,rhs=args
                 root=env.rights.check(self.p,name,name.s,'write')

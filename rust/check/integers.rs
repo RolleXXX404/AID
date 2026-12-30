@@ -11,6 +11,56 @@ pub(super) const ZERO: u8 = 1;
 pub(super) const MINUS_ONE: u8 = 2;
 
 impl Range {
+    pub(super) fn convert(
+        self,
+        at: Token<'_>,
+        dest: crate::ast::Type,
+        checked: bool,
+        source: &crate::ast::Expression<'_>,
+    ) -> Result<Self> {
+        use crate::ast::Expr;
+        use crate::casts;
+        if !casts::valid_source(self.w, self.domain) {
+            return Err(at.error("E19", "conversion requires a numeric source"));
+        }
+        let out = Self {
+            domain: dest.domain,
+            ..Self::full(dest.width)
+        };
+        let invalid = || at.error("E16", "use fit with an explicit failure branch");
+        let (lo, hi) = if crate::numeric::floating(self.domain) {
+            if checked {
+                return Ok(out);
+            }
+            let bits = match source.kind {
+                Expr::Constant(bits, _) => bits,
+                Expr::Decimal(digits) => {
+                    crate::real::literal(digits, source.at.text == "-", self.w)
+                        .ok_or_else(invalid)?
+                }
+                _ => return Err(invalid()),
+            };
+            let n = casts::exact_float_int(bits, self.w, dest).ok_or_else(invalid)?;
+            (n, n)
+        } else if signed(self.domain) {
+            self.ends()
+        } else {
+            (i128::from(self.lo), i128::from(self.hi))
+        };
+        let (min, max) = casts::limits(dest.width, signed(dest.domain));
+        if !checked && (lo < min || hi > max) {
+            return Err(invalid());
+        }
+        if hi < min || lo > max {
+            return Ok(out);
+        }
+        Ok(Self {
+            lo: (lo.max(min) - min) as u64,
+            hi: (hi.min(max) - min) as u64,
+            ..out
+        })
+    }
+
     pub(super) fn ordered_sub(
         self,
         at: Token<'_>,

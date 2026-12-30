@@ -490,6 +490,18 @@ impl<'a, 's> Proof<'a, 's> {
         let x = &self.program.exprs[id];
         let w = self.widths[id];
         let term = match &x.kind {
+            Expr::Fits(..) => unreachable!("contract predicate in body"),
+            Expr::Convert(inner, dest) => {
+                let v = self.program_value(state, *inner);
+                crate::casts::terms(
+                    &v,
+                    self.widths[*inner],
+                    self.widths.fp(*inner),
+                    self.widths.signed(*inner),
+                    *dest,
+                )
+                .1
+            }
             Expr::Reference(_) => unreachable!("reference outside call"),
             Expr::Choice(binding, tree) => {
                 if let Some(b) = binding {
@@ -744,6 +756,52 @@ impl<'a, 's> Proof<'a, 's> {
         Some(())
     }
 
+    fn fallible_terms(
+        &mut self,
+        state: &mut State<'s>,
+        stmt: &Statement<'s>,
+    ) -> (u8, String, String) {
+        match &stmt.kind {
+            Stmt::Fit { dest, source, .. } => {
+                let v = self.program_value(state, *source);
+                let (guard, result) = crate::casts::terms(
+                    &v,
+                    self.widths[*source],
+                    self.widths.fp(*source),
+                    self.widths.signed(*source),
+                    *dest,
+                );
+                (dest.width, guard, result)
+            }
+            Stmt::Checked { left, right, .. } => {
+                let op = match stmt.at.text {
+                    "add_checked" | "offset_checked" => "+",
+                    "sub_checked" | "distance_checked" => "-",
+                    "mul_checked" => "*",
+                    "div_checked" => "/",
+                    "rem_checked" => "%",
+                    _ => unreachable!("checked operation"),
+                };
+                let a = self.program_value(state, *left);
+                let b = self.program_value(state, *right);
+                let w = self.widths[*left];
+                let signed = self.widths.signed(*left);
+                let condition = if signed {
+                    signed_valid(op, &a, &b, w)
+                } else {
+                    valid(op, &a, &b, w)
+                };
+                let result = if signed {
+                    signed_apply(op, &a, &b)
+                } else {
+                    apply(op, &a, &b)
+                };
+                (w, condition, result)
+            }
+            _ => unreachable!("expected a fallible binding"),
+        }
+    }
+
     fn walk(&mut self, mut state: State<'s>, body: &Block<'s>) -> Option<State<'s>> {
         for stmt in body {
             match &stmt.kind {
@@ -779,40 +837,13 @@ impl<'a, 's> Proof<'a, 's> {
                     let v = self.program_value(&mut state, *value);
                     state.staged.insert((self.proc.root(slot.text), *index), v);
                 }
-                Stmt::Checked {
-                    name,
-                    left,
-                    right,
-                    failure,
-                    ..
-                } => {
-                    let op = match stmt.at.text {
-                        "add_checked" | "offset_checked" => "+",
-                        "sub_checked" | "distance_checked" => "-",
-                        "mul_checked" => "*",
-                        "div_checked" => "/",
-                        "rem_checked" => "%",
-                        _ => unreachable!("checked operation"),
-                    };
-                    let a = self.program_value(&mut state, *left);
-                    let b = self.program_value(&mut state, *right);
-                    let w = self.widths[*left];
-                    let signed = self.widths.signed(*left);
-                    let condition = if signed {
-                        signed_valid(op, &a, &b, w)
-                    } else {
-                        valid(op, &a, &b, w)
-                    };
-                    let good = self.define(1, condition);
-                    let (yes, no) = self.split(state, &good);
+                Stmt::Fit { name, failure, .. } | Stmt::Checked { name, failure, .. } => {
+                    let (width, guard, result) = self.fallible_terms(&mut state, stmt);
+                    let condition = self.define(1, guard);
+                    let (yes, no) = self.split(state, &condition);
                     self.walk(no, failure);
                     state = yes;
-                    let result = if signed {
-                        signed_apply(op, &a, &b)
-                    } else {
-                        apply(op, &a, &b)
-                    };
-                    state.names.insert(name.text, self.define(w, result));
+                    state.names.insert(name.text, self.define(width, result));
                 }
                 Stmt::Retry {
                     attempts, failure, ..
@@ -1212,6 +1243,28 @@ impl<'a, 's> Proof<'a, 's> {
         let expr = &self.program.exprs[id];
         let at = expr.at;
         Ok(match &expr.kind {
+            Expr::Fits(inner, dest) | Expr::Convert(inner, dest) => {
+                let x = self.contract(*inner, None, next)?;
+                let d = x.ty.domain;
+                if !crate::casts::valid_source(x.ty.width, d) {
+                    return Err(at.error("E71", "numeric source required"));
+                }
+                let (guard, value) =
+                    crate::casts::terms(&x.raw, x.ty.width, floating(d), signed(d), *dest);
+                if matches!(expr.kind, Expr::Fits(..)) {
+                    Symbol {
+                        ty: bool_ty(),
+                        raw: self.define(1, guard),
+                        defined: x.defined,
+                    }
+                } else {
+                    Symbol {
+                        ty: *dest,
+                        raw: self.define(dest.width, value),
+                        defined: format!("(and {} {guard})", x.defined),
+                    }
+                }
+            }
             Expr::Neg(inner) => {
                 let x = self.contract(*inner, expected, next)?;
                 if floating(x.ty.domain) {
@@ -1357,7 +1410,9 @@ impl<'a, 's> Proof<'a, 's> {
         let next = depth + 1;
         let value = match &expr.kind {
             Expr::Floating(inner) => self.fp_contract(at, *inner, expected, next)?,
-            Expr::Neg(_)
+            Expr::Fits(..)
+            | Expr::Convert(..)
+            | Expr::Neg(_)
             | Expr::Reference(_)
             | Expr::Is(..)
             | Expr::Wrap(..)
