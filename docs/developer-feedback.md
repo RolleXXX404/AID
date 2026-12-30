@@ -112,6 +112,8 @@
 | Виртуальный диск Ark и проверка гонки отмены | [`35fb8d2`](https://github.com/RolleXXX404/AID/commit/35fb8d230bde57b6afbc3199af4c8bee24e1001e) · [`3d39c39`](https://github.com/RolleXXX404/AID/commit/3d39c392654ec561a83101c929ede6f80746f688) |
 | Внешние проверки, инструменты Python и прежние системные наборы | [`e5cd211`](https://github.com/RolleXXX404/AID/commit/e5cd2118873831014b5e3aea713911a76adee795) · [`0f4202a`](https://github.com/RolleXXX404/AID/commit/0f4202adb5df644676f111b4710c15e528069cc5) · [`d236143`](https://github.com/RolleXXX404/AID/commit/d236143397b3b445ba71c30d7bfd4170ec6849f7) |
 
+Переносимость специализации исправлена в [`fbac725`](https://github.com/RolleXXX404/AID/commit/fbac725bd2862b2c7ed8ded4f25f37127578d404). На этой версии пройдены [603 теста Python 3.11](../verification/logs/2026-12-30-advice-py311-full.txt), [обе сборки Rust 1.88 с минимальной версией Python](../verification/logs/2026-12-29-advice-minimum.txt) и [переносимый профиль Android](../verification/logs/2026-12-29-advice-portable-314.md).
+
 ## Привязка к поставкам
 
 Хеши относятся к самим текстам рекомендаций. Хеши манифестов и отдельных входов проверяют соответствующие стенды. Памятки и архив экспертизы в репозиторий не переносятся.
