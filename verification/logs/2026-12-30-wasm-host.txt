@@ -1,0 +1,167 @@
+Opt-in Wasm exports, Linux AArch64.
+PYTHONPATH=tests python3 -B -m unittest -v test_wasm_host test_simd_notes test_cli test_build test_emit_bundle
+test_binary_identity_types_and_memory_are_checked_on_actual_bytes (test_wasm_host.HostTests.test_binary_identity_types_and_memory_are_checked_on_actual_bytes) ... ok
+test_exposure_requires_a_public_procedure (test_wasm_host.HostTests.test_exposure_requires_a_public_procedure) ... ok
+test_relocations_cannot_be_published_as_executable_code (test_wasm_host.HostTests.test_relocations_cannot_be_published_as_executable_code) ... ok
+test_reordered_selection_is_stable (test_wasm_host.HostTests.test_reordered_selection_is_stable) ... ok
+test_selected_symbols_and_signature (test_wasm_host.HostTests.test_selected_symbols_and_signature) ... ok
+test_simd_diagnostic_replay_keeps_exports (test_wasm_host.HostTests.test_simd_diagnostic_replay_keeps_exports) ... ok
+test_attribution_never_guesses_an_unknown_symbol_or_unreported_cost (test_simd_notes.SimdNotes.test_attribution_never_guesses_an_unknown_symbol_or_unreported_cost) ... ok
+test_cli_and_explicit_scalar_policy (test_simd_notes.SimdNotes.test_cli_and_explicit_scalar_policy) ... ok
+test_diagnostic_failures_leave_no_directory (test_simd_notes.SimdNotes.test_diagnostic_failures_leave_no_directory) ... ok
+test_even_a_positive_remark_never_passes_the_machine_gate (test_simd_notes.SimdNotes.test_even_a_positive_remark_never_passes_the_machine_gate) ... ok
+test_excess_messages_are_counted (test_simd_notes.SimdNotes.test_excess_messages_are_counted) ... ok
+test_remarks_do_not_change_any_output_across_concurrent_profiles (test_simd_notes.SimdNotes.test_remarks_do_not_change_any_output_across_concurrent_profiles) ... ok
+test_flow_filter (test_cli.CliTests.test_flow_filter) ... ok
+test_json_is_for_errors (test_cli.CliTests.test_json_is_for_errors) ... ok
+test_no_output_clobber_on_error (test_cli.CliTests.test_no_output_clobber_on_error) ... ok
+test_reject_source_alias (test_cli.CliTests.test_reject_source_alias) ... ok
+test_collection_does_not_create_partial_module (test_cli.CollectDiagnosticTests.test_collection_does_not_create_partial_module) ... ok
+test_deep_input_has_a_structured_diagnostic (test_cli.CollectDiagnosticTests.test_deep_input_has_a_structured_diagnostic) ... ok
+test_json_is_always_a_list_and_the_previous_output_survives (test_cli.CollectDiagnosticTests.test_json_is_always_a_list_and_the_previous_output_survives) ... ok
+test_already_staged (test_cli.DiagnosticTests.test_already_staged) ... ok
+test_false_branch_and_reversed_comparison (test_cli.DiagnosticTests.test_false_branch_and_reversed_comparison) ... ok
+test_incomplete_block_after_let_points_to_opening_statement (test_cli.DiagnosticTests.test_incomplete_block_after_let_points_to_opening_statement) ... ok
+test_missing_token_at_eof (test_cli.DiagnosticTests.test_missing_token_at_eof) ... ok
+test_overflow_path (test_cli.DiagnosticTests.test_overflow_path) ... ok
+test_path_does_not_include_sibling (test_cli.DiagnosticTests.test_path_does_not_include_sibling) ... ok
+test_text_source_and_caret (test_cli.DiagnosticTests.test_text_source_and_caret) ... ok
+test_wrapping_loses_bound (test_cli.DiagnosticTests.test_wrapping_loses_bound) ... ok
+test_exact_spelling_span_and_unique_edit (test_cli.ProtocolDiagnosticTests.test_exact_spelling_span_and_unique_edit) ... ok
+test_help_catalog_and_public_command (test_cli.ProtocolDiagnosticTests.test_help_catalog_and_public_command) ... ok
+test_named_fields_and_order_positions (test_cli.ProtocolDiagnosticTests.test_named_fields_and_order_positions) ... ok
+test_variants_and_nominal_type_notes (test_cli.ProtocolDiagnosticTests.test_variants_and_nominal_type_notes) ... ok
+test_abi_flow_and_proofs_keep_the_same_input_during_emission (test_build.BuildTests.test_abi_flow_and_proofs_keep_the_same_input_during_emission) ... ok
+test_bad_sections_and_bad_instructions (test_build.BuildTests.test_bad_sections_and_bad_instructions) ... ok
+test_build_inputs_only_share_immutable_definitions (test_build.BuildTests.test_build_inputs_only_share_immutable_definitions) ... ok
+test_build_rejects_metadata_drift_and_detached_copies (test_build.BuildTests.test_build_rejects_metadata_drift_and_detached_copies) ... ok
+test_build_rejects_mixed_inputs_before_llvm (test_build.BuildTests.test_build_rejects_mixed_inputs_before_llvm) ... ok
+test_c_name_conflict_does_not_discard_elf (test_build.BuildTests.test_c_name_conflict_does_not_discard_elf) ... ok
+test_cli_preserves_input_bytes (test_build.BuildTests.test_cli_preserves_input_bytes) ... ok
+test_failed_checks_leave_no_partial_output (test_build.BuildTests.test_failed_checks_leave_no_partial_output) ... ok
+test_native_reports_match_checked_ir_and_actual_object (test_build.BuildTests.test_native_reports_match_checked_ir_and_actual_object) ... ok
+test_normalized_line_endings_preserve_original_utf8 (test_build.BuildTests.test_normalized_line_endings_preserve_original_utf8) ... ok
+test_output_is_reproducible_in_other_directories (test_build.BuildTests.test_output_is_reproducible_in_other_directories) ... ok
+test_unknown_is_not_zero_stack (test_build.BuildTests.test_unknown_is_not_zero_stack) ... ok
+test_wasm_is_relocatable_and_not_a_native_audit (test_build.BuildTests.test_wasm_is_relocatable_and_not_a_native_audit) ... ok
+test_artifacts_match_every_standalone_emitter (test_emit_bundle.SharedBackendTests.test_artifacts_match_every_standalone_emitter) ... ok
+test_clone_failure_does_not_publish_partial_artifacts (test_emit_bundle.SharedBackendTests.test_clone_failure_does_not_publish_partial_artifacts) ... ok
+test_llvm_rejects_bad_inputs_before_clone (test_emit_bundle.SharedBackendTests.test_llvm_rejects_bad_inputs_before_clone) ... ok
+test_optimize_once_and_verify_before_emission (test_emit_bundle.SharedBackendTests.test_optimize_once_and_verify_before_emission) ... ok
+test_parallel_consumers_and_pic (test_emit_bundle.SharedBackendTests.test_parallel_consumers_and_pic) ... ok
+test_wasm_does_not_change_native_dispatch_or_add_relocations (test_emit_bundle.SharedBackendTests.test_wasm_does_not_change_native_dispatch_or_add_relocations) ... ok
+
+----------------------------------------------------------------------
+Ran 50 tests in 106.159s
+
+OK
+
+PYTHONPATH=tests python3 -B -m unittest -v test_wasm_host test_simd_notes test_proof_profile test_report
+test_binary_identity_types_and_memory_are_checked_on_actual_bytes (test_wasm_host.HostTests.test_binary_identity_types_and_memory_are_checked_on_actual_bytes) ... ok
+test_exposure_requires_a_public_procedure (test_wasm_host.HostTests.test_exposure_requires_a_public_procedure) ... ok
+test_only_direct_call_relocations_are_accepted_before_linking (test_wasm_host.HostTests.test_only_direct_call_relocations_are_accepted_before_linking) ... ok
+test_relocations_cannot_be_published_as_executable_code (test_wasm_host.HostTests.test_relocations_cannot_be_published_as_executable_code) ... ok
+test_reordered_selection_is_stable (test_wasm_host.HostTests.test_reordered_selection_is_stable) ... ok
+test_selected_symbols_and_signature (test_wasm_host.HostTests.test_selected_symbols_and_signature) ... ok
+test_simd_diagnostic_replay_keeps_exports (test_wasm_host.HostTests.test_simd_diagnostic_replay_keeps_exports) ... ok
+test_attribution_never_guesses_an_unknown_symbol_or_unreported_cost (test_simd_notes.SimdNotes.test_attribution_never_guesses_an_unknown_symbol_or_unreported_cost) ... ok
+test_cli_and_explicit_scalar_policy (test_simd_notes.SimdNotes.test_cli_and_explicit_scalar_policy) ... ok
+test_diagnostic_failures_leave_no_directory (test_simd_notes.SimdNotes.test_diagnostic_failures_leave_no_directory) ... ok
+test_even_a_positive_remark_never_passes_the_machine_gate (test_simd_notes.SimdNotes.test_even_a_positive_remark_never_passes_the_machine_gate) ... ok
+test_excess_messages_are_counted (test_simd_notes.SimdNotes.test_excess_messages_are_counted) ... ok
+test_remarks_do_not_change_any_output_across_concurrent_profiles (test_simd_notes.SimdNotes.test_remarks_do_not_change_any_output_across_concurrent_profiles) ... ok
+test_cli_build_group_and_atomic_refusal (test_proof_profile.ProfileTests.test_cli_build_group_and_atomic_refusal) ... ok
+test_exact_program_only_and_no_cross_session_hits (test_proof_profile.ProfileTests.test_exact_program_only_and_no_cross_session_hits) ... ok
+test_identical_rendering_is_required_on_all_targets (test_proof_profile.ProfileTests.test_identical_rendering_is_required_on_all_targets) ... ok
+test_proof_timings_cover_entry_and_call_and_families (test_proof_profile.ProfileTests.test_proof_timings_cover_entry_and_call_and_families) ... ok
+test_requirements_and_unknown_are_never_reused_as_proofs (test_proof_profile.ProfileTests.test_requirements_and_unknown_are_never_reused_as_proofs) ... ok
+test_capture_handles_failure_and_preserves_old_file (test_report.ReportTests.test_capture_handles_failure_and_preserves_old_file) ... ok
+test_failure_after_ir (test_report.ReportTests.test_failure_after_ir) ... ok
+test_history_evidence_keeps_corpus_names_and_source_pairs (test_report.ReportTests.test_history_evidence_keeps_corpus_names_and_source_pairs) ... ok
+test_includes_both_fusion_limit_series (test_report.ReportTests.test_includes_both_fusion_limit_series) ... ok
+test_known_paths_are_shortened (test_report.ReportTests.test_known_paths_are_shortened) ... ok
+test_live_totals_come_from_clean_guest_checks (test_report.ReportTests.test_live_totals_come_from_clean_guest_checks) ... ok
+test_missing_git_does_not_assume_an_unversioned_directory (test_report.ReportTests.test_missing_git_does_not_assume_an_unversioned_directory) ... ok
+test_postconditions_are_counted_separately (test_report.ReportTests.test_postconditions_are_counted_separately) ... ok
+test_summary_is_based_on_recorded_events (test_report.ReportTests.test_summary_is_based_on_recorded_events) ... ok
+test_untrusted_output_stays_in_code_block (test_report.ReportTests.test_untrusted_output_stays_in_code_block) ... ok
+
+----------------------------------------------------------------------
+Ran 28 tests in 11.870s
+
+OK
+
+Horizon, first CLI build and namespaced control
+UTC 2026-12-30T12:06:46Z
+note: wasm32 O3 keep loops: reachable backedges raw=1, target=1
+note: wasm32 O3 module.wasm exports launch, march, residual, sample, memory supplied by env.__linear_memory
+OK: <work>/wasm/cli1/f32/report.json
+ff36f95a154a4db3f73a16a421ec0a760bc43a6e7bfaa15559337c0146051564  module.wasm
+note: wasm32 O3 keep loops: reachable backedges raw=1, target=1
+note: wasm32 O3 module.wasm exports launch, march, residual, sample, memory supplied by env.__linear_memory
+OK: <work>/wasm/cli1/f64/report.json
+26b65519713cf0aeb0d62dc7f12d2f54371da7d7028aa7aef6c78fa4eae818b6  module.wasm
+note: wasm32 O3 keep loops: reachable backedges raw=0, target=0
+note: wasm32 O3 module.wasm exports midpoint, refine, expected, memory supplied by env.__linear_memory
+OK: <work>/wasm/cli1/bracket/report.json
+a801edad046a7f8584ad05de08f8af1563815aeeb5a8466ecc966def68b98a04  module.wasm
+note: wasm32 O0 module.wasm exports test::calc, memory supplied by env.__linear_memory
+OK: <work>/wasm/cli1/test/report.json
+PASS direct call test::calc 4
+UTC 2026-12-30T12:07:00Z, exit 0
+
+Independent backend controls, native Node.js and tsc
+UTC 2026-12-30T12:11:55Z, changes to adc998f8e74ceebc79168e4050c21d3d2ab8b9cd, local fixture
+v22.24.0
+Version 5.9.3
+Debian LLD 19.1.7
+$ python3 -B -m verification.wasm_exports --rust --typescript
+PASS Wasm O0 303 bytes 1 calls linked, ABI, memory guards, FP and i64 0e335d5d4d515e82b81a9708af0de17a54a11a7b14492d987ebe83a61baf1768
+PASS Wasm O1 267 bytes 0 calls linked, ABI, memory guards, FP and i64 e790d0b0ae2ed519b60b5bd3cac0b97dcd7d6ba87970689a4c27a94e61bdc1cb
+PASS Wasm O2 267 bytes 0 calls linked, ABI, memory guards, FP and i64 e790d0b0ae2ed519b60b5bd3cac0b97dcd7d6ba87970689a4c27a94e61bdc1cb
+PASS Wasm O3 267 bytes 0 calls linked, ABI, memory guards, FP and i64 e790d0b0ae2ed519b60b5bd3cac0b97dcd7d6ba87970689a4c27a94e61bdc1cb
+PASS TypeScript client, correct calls and three negative type checks
+PASS multi-target selection, five CLI refusals without partial publication
+UTC 2026-12-30T12:12:05Z, exit 0
+
+Offline browser replay using the three fresh CLI exports
+UTC 2026-12-30T12:11:05Z, changes to adc998f8e74ceebc79168e4050c21d3d2ab8b9cd, local fixture
+$ python3 -B build.py --native --rust --kernels-only
+wasm32 f64 2160 bytes {'launch': 4}
+aarch64 f64 2608 bytes {'launch': 4}
+wasm32 f32 1916 bytes {'launch': 4}
+aarch64 f32 2144 bytes {'launch': 4}
+wasm32 bracket 481 bytes {'midpoint': 3, 'refine': 8, 'expected': 3}
+aarch64 bracket 864 bytes {'midpoint': 3, 'refine': 8, 'expected': 3}
+aidc.py build build/f32.aid --target wasm32 -O3 --loops keep --group-claims 8 --wasm-export launch --wasm-export march --wasm-export residual --wasm-export sample -o pkg-f32
+note: wasm32 O3 keep loops: reachable backedges raw=1, target=1
+note: wasm32 O3 module.wasm exports launch, march, residual, sample, memory supplied by env.__linear_memory
+OK: pkg-f32/report.json
+ff36f95a154a4db3f73a16a421ec0a760bc43a6e7bfaa15559337c0146051564  module.wasm
+aidc.py build build/f64.aid --target wasm32 -O3 --loops keep --group-claims 8 --wasm-export launch --wasm-export march --wasm-export residual --wasm-export sample -o pkg-f64
+note: wasm32 O3 keep loops: reachable backedges raw=1, target=1
+note: wasm32 O3 module.wasm exports launch, march, residual, sample, memory supplied by env.__linear_memory
+OK: pkg-f64/report.json
+26b65519713cf0aeb0d62dc7f12d2f54371da7d7028aa7aef6c78fa4eae818b6  module.wasm
+aidc.py build build/bracket.aid --target wasm32 -O3 --loops keep --group-claims 8 --wasm-export midpoint --wasm-export refine --wasm-export expected -o pkg-bracket
+note: wasm32 O3 keep loops: reachable backedges raw=0, target=0
+note: wasm32 O3 module.wasm exports midpoint, refine, expected, memory supplied by env.__linear_memory
+OK: pkg-bracket/report.json
+a801edad046a7f8584ad05de08f8af1563815aeeb5a8466ecc966def68b98a04  module.wasm
+$ python3 -B build.py --pack-only
+Horizon.html
+PASS identical HTML
+d03cfe2308b67b308076b52cb677f4491ce1da58858dc4f3cb6755f951ed9a17  Horizon.html
+$ python3 -B tests/verify.py
+f32 [0, 132, 352, 632] matched by trajectory digest, including all 32 cells after each block
+f64 [0, 143, 341, 632] matched by trajectory digest, including all 32 cells after each block
+f64 max angular errors: ['0.000824', '4.7e-05', '2.79e-06', '1.7e-07', '1.05e-08', '6.48e-10', '4.07e-11', '2.13e-12']
+f32 max angular errors: ['0.000912', '0.000142', '0.000112', '0.000309', '0.000185', '0.000527', '0.00041', '0.000434']
+rejected 6 invalid variants
+PASS
+$ python3 -B tests/browser.py
+Chromium 159.0.8154.58 627 200 лучей · захват 7,9%
+PASS 8 steps, 200 cells, offsets, disk, angle, zoom, reset, guide, PNG, 5 widths, zero network requests
+PASS exact displayed frame
+24357914369aac8c559b1eadac9ef355bf3d699d2960c9b3c8d970f8910daf27  build/frame.png
+UTC 2026-12-30T12:12:12Z, exit 0

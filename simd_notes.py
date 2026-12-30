@@ -28,7 +28,7 @@ def _worker():
     # The only producer of the payload is the checked build below.
     from aidllvm import _binder, _library, _outputs
 
-    ir, target, opt, simd, kept, no_builtins = json.load(sys.stdin)
+    ir, target, opt, simd, kept, no_builtins, wasm_exports = json.load(sys.stdin)
     pattern = b'^(slp-vectorizer|loop-vectorize)$'
     options = [b'aid-vector-remarks'] + [
         b'-pass-remarks' + kind + b'=' + pattern for kind in (b'', b'-missed', b'-analysis')
@@ -37,7 +37,8 @@ def _worker():
     argv = (C.c_char_p * (len(options) + 1))(*options, None)
     parse(len(options), argv, b'')
     data = _outputs(ir, target, ('ir', 'asm', 'obj'), opt, False, simd, tuple(kept),
-                    trace_passes=True, no_builtins=no_builtins)
+                    trace_passes=True, no_builtins=no_builtins,
+                    wasm_exports=tuple(tuple(pair) for pair in wasm_exports))
     json.dump(_digests(data), sys.stdout)
 
 
@@ -80,12 +81,12 @@ def parse_log(lines, symbols):
     return dict(functions=rows, unattributed=unmatched, omitted=omitted)
 
 
-def collect(ir, target, opt, simd, kept, products, symbols, *, no_builtins=False):
+def collect(ir, target, opt, simd, kept, products, symbols, *, no_builtins=False, wasm_exports=()):
     # Collect stderr in a private file. The pass-manager log may be much
     # larger than the module, so only retain selected, deduplicated remarks.
     bootstrap = 'import sys; sys.path.insert(0,sys.argv[1]); from simd_notes import _worker; _worker()'
     args = [sys.executable, '-I', '-S', '-B', '-c', bootstrap, Path(__file__).resolve().parent]
-    payload = json.dumps([ir, target, opt, simd, kept, no_builtins]).encode('ascii')
+    payload = json.dumps([ir, target, opt, simd, kept, no_builtins, wasm_exports]).encode('ascii')
     with TemporaryFile('w+', encoding='utf-8', errors='replace') as log:
         try:
             proc = subprocess.run(args, input=payload, stdout=subprocess.PIPE, stderr=log, timeout=120)

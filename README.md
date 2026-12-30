@@ -49,6 +49,8 @@ python3 -B aidc.py run examples/completion.aid --proc accept_cqe \
 
 [Практикум](docs/start.md) · [Интерактивная книга для локального запуска](AID-Language-0.1.html) · [Команды сборки](docs/build.md)
 
+Для [вызова из JavaScript](docs/wasm-host.md) добавьте к `build --target wasm32` по одному `--wasm-export ИМЯ` на процедуру. Сборка выпускает `module.wasm`, описание памяти и объявления TypeScript. В [Horizon](docs/horizon.md) проверены обе точности вычислений и знаковая арифметика поиска.
+
 ## Арифметика
 
 В [профиле `uses [fp]`](docs/floating.md) доступны `float` (`f32`) и `double` (`f64`). Проверяются типы, вызовы и постусловия с учётом NaN, бесконечностей и округления. В [примере фильтра](examples/arithmetic/floating.aid) запись разрешена после проверки конечности значения.

@@ -85,7 +85,7 @@ def match_review(report, files):
 
 def generate(module, source: bytes, opt: int, require_closed: bool, *,
              reviewed=False, simd=None, require_simd=(), keep_scalar=(),loops=None,require_loop=(),
-             explain_simd=False, no_builtins=False):
+             explain_simd=False, no_builtins=False, wasm_export=()):
     try:
         module = module.for_build(source)
     except ValueError as exc:
@@ -120,6 +120,12 @@ def generate(module, source: bytes, opt: int, require_closed: bool, *,
     inspect_code = None
     compiler_files = COMPILER_FILES
     backend={}
+    if type(wasm_export) not in (list, tuple):
+        raise ValueError('wasm_export expects a sequence of public names')
+    if wasm_export:
+        import wasm_host
+        compiler_files += ('wasm_host.py',)
+        backend['wasm_exports'] = wasm_host.select(module, wasm_export)
     if no_builtins:
         backend['no_builtins']=True
     loop_report=None
@@ -182,6 +188,8 @@ def generate(module, source: bytes, opt: int, require_closed: bool, *,
     if target == 'wasm32':
         report['undefined_symbols'] = None
         report['object'] = inspect_wasm(obj, simd=selected, inspect_code=inspect_code)
+        if wasm_export:
+            wasm_host.publish(files, report, backend['wasm_exports'])
     else:
         references = json.loads((ROOT / 'reviewed.json').read_text(encoding='utf-8'))
         undefined = imports(obj)
@@ -210,7 +218,8 @@ def generate(module, source: bytes, opt: int, require_closed: bool, *,
         if explain_simd:
             from simd_notes import collect
             remarks=collect(ir, target, opt, selected, kept, products,
-                            {p.symbol for p in module.procs.values()}, no_builtins=no_builtins)
+                            {p.symbol for p in module.procs.values()}, no_builtins=no_builtins,
+                            wasm_exports=backend.get('wasm_exports', ()))
         report['simd'] = vector.report(module, selected, opt, ir, products['ir'].decode('utf-8'),
                                        decoded, requested, kept, remarks=remarks)
     report['files'] = {name: dict(bytes=len(data), sha256=digest(data))
@@ -243,6 +252,9 @@ def link_notes(report):
         if report['undefined_symbols']:
             yield f"{profile} requires external symbols {', '.join(report['undefined_symbols'])}"
         return
+    if 'wasm' in report:
+        exports = ', '.join(item['name'] for item in report['wasm']['exports'])
+        yield f"{profile} module.wasm exports {exports}, memory supplied by env.__linear_memory"
     for item in report['object']['imports']:
         if (item['kind'], item['module'], item['name']) != ('memory', 'env', '__linear_memory'):
             name = json.dumps(f"{item['module']}.{item['name']}")
@@ -258,14 +270,14 @@ def link_notes(report):
 
 def build(module, source: bytes, target_dir: Path, opt: int, require_closed: bool, *,
           reviewed=False, simd=None, require_simd=(), keep_scalar=(),loops=None,require_loop=(),
-          explain_simd=False, no_builtins=False):
+          explain_simd=False, no_builtins=False, wasm_export=()):
     """Publish only after all emission and checks have succeeded."""
     if target_dir.exists() or target_dir.is_symlink():
         raise ValueError(f'output already exists: {target_dir}. Choose a new build directory')
     files, report = generate(module, source, opt, require_closed, reviewed=reviewed,
                              simd=simd, require_simd=require_simd, keep_scalar=keep_scalar,
                              loops=loops,require_loop=require_loop,explain_simd=explain_simd,
-                             no_builtins=no_builtins)
+                             no_builtins=no_builtins, wasm_export=wasm_export)
     target_dir.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(prefix='.aid-build-', dir=target_dir.parent) as tmp:
         path = Path(tmp)

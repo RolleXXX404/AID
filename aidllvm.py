@@ -157,6 +157,7 @@ def _library():
     for inst in ("Load", "Store", "AtomicCmpXchg", "AtomicRMW", "Fence"):
         bind("IsA" + inst + "Inst", ptr, ptr)
     bind("GetOrdering", num, ptr)
+    bind("GetNamedFunction", ptr, ptr, text)
     bind("AddTargetDependentFunctionAttr", None, ptr, text, text)
     return lib
 
@@ -214,7 +215,6 @@ def _initialize_simd(lib):
     bind("GetVolatile", num, ptr)
     bind("GetEnumAttributeKindForName", C.c_uint, text, size)
     bind("GetEnumAttributeAtIndex", ptr, ptr, C.c_uint, C.c_uint)
-    bind("GetNamedFunction", ptr, ptr, text)
     bind("CreateEnumAttribute", ptr, ptr, C.c_uint, C.c_uint64)
     bind("AddAttributeAtIndex", None, ptr, C.c_uint, ptr)
     bind("IsACallInst", ptr, ptr)
@@ -308,15 +308,22 @@ def emit(ir: str, target: str, kind: str = "asm", opt: int = 2, *,
 
 def emit_bundle(ir: str, target: str, opt: int = 2, *, pic: bool = False,
                 simd: str | None = None, keep_scalar=(), loop_counts=None,
-                no_builtins: bool = False) -> dict[str, bytes]:
+                no_builtins: bool = False, wasm_exports=()) -> dict[str, bytes]:
     """Produce all three views of one verified, optimized module."""
     with _target_scope(target):
         return _outputs(ir, target, ("ir", "asm", "obj"), opt, pic, simd, keep_scalar, loop_counts,
-                        no_builtins=no_builtins)
+                        no_builtins=no_builtins, wasm_exports=wasm_exports)
 
 
 def _outputs(ir, target, kinds, opt, pic, simd, keep_scalar=(), loop_counts=None, *,
-             trace_passes=False, no_builtins=False):
+             trace_passes=False, no_builtins=False, wasm_exports=()):
+    if (type(wasm_exports) is not tuple
+            or (wasm_exports and target != 'wasm32')
+            or any(type(pair) is not tuple or len(pair) != 2 or any(
+                type(s) is not str or not s or not s.isascii() or '\0' in s for s in pair
+            ) for pair in wasm_exports)
+            or any(len(set(names)) != len(names) for names in zip(*wasm_exports))):
+        raise ValueError('expected distinct function and export names for wasm32')
     if type(no_builtins) is not bool:
         raise ValueError('no_builtins must be a boolean')
     if not isinstance(ir, str) or not ir.strip() or "\0" in ir:
@@ -400,6 +407,17 @@ def _outputs(ir, target, kinds, opt, pic, simd, keep_scalar=(), loop_counts=None
             check(lib.LLVMVerifyModule(module, 2, C.byref(error)), error, "verification")
 
         verify(mod)
+        if wasm_exports:
+            # Keep the front ends' shared raw IR immutable. Apply the named
+            # ABI attributes to actual definitions before the target passes.
+            for name, public in wasm_exports:
+                function = lib.LLVMGetNamedFunction(mod, name.encode('ascii'))
+                if not function or not lib.LLVMGetFirstBasicBlock(function):
+                    raise ValueError(f'no definition for Wasm export {name}')
+                lib.LLVMAddTargetDependentFunctionAttr(
+                    function, b'wasm-export-name', public.encode('ascii')
+                )
+            verify(mod)
         if loop_counts is not None:
             initial_edges=_backedges(lib,mod)
         if keep_scalar:

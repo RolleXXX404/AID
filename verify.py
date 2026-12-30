@@ -98,6 +98,7 @@ def main(args):
         step('verification/doccheck.py')
         if args.cross:
             step('-m', 'verification.loops.wasm_masks', *frontend, timeout=300)
+            step('-m', 'verification.wasm_exports', *frontend, timeout=180)
             step('verification/listings.py')
             step('verification/joins_native.py', *frontend, timeout=360)
             step('verification/cross.py', *frontend, timeout=600)

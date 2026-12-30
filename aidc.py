@@ -64,6 +64,8 @@ def main():
     parser.add_argument('--target', choices=TARGETS, default='aarch64')
     parser.add_argument('--also-target', choices=TARGETS, action='append',default=[],
                         help='build additional targets in one checked proof session')
+    parser.add_argument('--wasm-export', action='append', default=[], metavar='PROC',
+                        help='export this public procedure in module.wasm with imported memory (repeatable)')
     parser.add_argument('--profile', action='store_true',help='include per-query solver timings in prove JSON')
     parser.add_argument('--group-claims', type=int, choices=range(1,9), default=1,
                         help='check adjacent postconditions together, with ordered diagnosis on SAT')
@@ -122,6 +124,8 @@ def main():
 def execute(parser,args):
     if args.also_target and args.action!='build':
         parser.error('--also-target requires build')
+    if args.wasm_export and (args.action != 'build' or 'wasm32' not in (args.target, *args.also_target)):
+        parser.error('--wasm-export requires build with a wasm32 target')
     if args.no_builtins and (args.reviewed or args.action not in ('ir','asm','obj','build','batch')):
         parser.error('--no-builtins requires ir, asm, obj, build or batch without --reviewed')
     if args.compare_abi and args.action != 'abi':
@@ -253,7 +257,7 @@ def execute(parser,args):
             report = build(m, original, args.out, args.O, args.closed, reviewed=args.reviewed,
                            simd=args.simd, require_simd=args.require_simd, keep_scalar=args.keep_scalar,
                            loops=args.loops,require_loop=args.require_loop,explain_simd=args.explain_simd,
-                           no_builtins=args.no_builtins)
+                           no_builtins=args.no_builtins, wasm_export=args.wasm_export)
             if 'c_header_error' in report:
                 print(f"warning: {report['c_header_error']}", file=sys.stderr)
             for note in link_notes(report):

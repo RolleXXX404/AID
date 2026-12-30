@@ -91,3 +91,22 @@ python3 -B -m verification.arithmetic.horizon ../Horizon --samples 20 --cross
 PYTHONPATH=tests python3 -B -m unittest -v test_unwritten test_fp_exits
 python3 -B -m verification.arithmetic.writes ../Horizon
 ```
+
+## Экспорт трёх модулей
+
+На [стенде](../verification/logs/2026-12-30-wasm-host.txt) исходники запускаются в отдельной копии. Комплекты собраны [через CLI](wasm-host.md). Для повторения из корня языка допустимо использовать подготовленные исходники `build/f32.aid`, `build/f64.aid` и `src/bracket.aid` из внешнего каталога.
+
+```bash
+for precision in f32 f64; do
+    python3 -B aidc.py build "../Horizon/build/$precision.aid" \
+        --target wasm32 -O3 --loops keep --group-claims 8 \
+        --wasm-export launch --wasm-export march \
+        --wasm-export residual --wasm-export sample -o "build/web-$precision"
+done
+python3 -B aidc.py build ../Horizon/src/bracket.aid \
+    --target wasm32 -O3 --loops keep --group-claims 8 \
+    --wasm-export midpoint --wasm-export refine --wasm-export expected \
+    -o build/web-bracket
+```
+
+Получены модули размером 1 916, 2 160 и 481 байт. Каждый совпал с исходным файлом поставки и результатом ручного назначения атрибутов в прежнем сборщике. После подстановки трёх `module.wasm` на соответствующие места в тестовой копии и `python3 -B build.py --pack-only` страница совпала побайтно. Вновь прошли численные проверки и автономный тест Chrome. Кадр 1120×560 также совпал побайтно. Перенос в другой проект не требует регулярного выражения для редактирования сигнатур LLVM.

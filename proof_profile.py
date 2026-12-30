@@ -215,6 +215,7 @@ def build_many(source, original, args, requested_simd):
                 require_loop=args.require_loop,
                 explain_simd=args.explain_simd,
                 no_builtins=args.no_builtins,
+                wasm_export=args.wasm_export if target == 'wasm32' else (),
             )
             if 'c_header_error' in report:
                 print(f'warning: {report["c_header_error"]}', file=sys.stderr)
