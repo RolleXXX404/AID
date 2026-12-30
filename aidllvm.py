@@ -492,11 +492,16 @@ def _disassembler(backend):
     return lib
 
 
-def disassemble(code: bytes, target: str, address: int = 0, *, simd: str | None = None):
+def disassemble(code: bytes, target: str, address: int = 0, *, simd: str | None = None, fp: bool = False):
     """Return (section address, instruction bytes, LLVM text) for one ELF symbol."""
     if target not in TARGETS or target == 'wasm32':
         raise ValueError('disassembly requires a native target')
-    return _decode(code, target_profile(target, simd), address)
+    profile = target_profile(target, simd)
+    if fp:
+        from floatlower import FEATURES
+        features = b','.join(filter(None, (profile.features, FEATURES[target].encode('ascii'))))
+        profile = replace(profile, features=features)
+    return _decode(code, profile, address)
 
 
 def wasm_instructions(body: bytes, *, simd: str):

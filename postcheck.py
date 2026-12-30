@@ -11,11 +11,13 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from hashlib import sha256
 import signedmath as sm
+import floatmath as fm
+import floatproof
 
 from flow import Branch, Checked, Compute, Finish, Jump, Phi, ScalarPhi, Stage
 import solver_bridge
 from flow import Store,LoanRef
-from syntax import MAX_DEPTH, I64, AidError, Domain, Note, OUTCOMES, WRAPPING
+from syntax import MAX_DEPTH, I64, F64, AidError, Domain, Note, OUTCOMES, WRAPPING
 
 # No session is active during ordinary single-target compilation.
 _active_session = ContextVar('aid_proof_session', default=None)
@@ -151,6 +153,10 @@ def render_clause(expr, proc, substitutions=None):
         if op == 'const':
             (c,) = args
             return c.domain.label(c.value) if c.domain else n.t.s
+        if op == 'real':
+            return args[0]
+        if op in fm.FUNCTIONS or op == 'to_float':
+            return f'{n.t.s}({show(args[0])})'
         if op == 'lit' and not n.t.s[0].isdigit():
             return str(args[0])
         if op in ('lit', 'result'):
@@ -245,7 +251,7 @@ class VerifiedPostconditions:
         data = dict(
             procedure=self.procedure,
             status='proved',
-            logic='QF_BV',
+            logic='QF_FPBV' if self.query.startswith('(set-logic QF_FPBV)') else 'QF_BV',
             exits=self.exits,
             conditions=self.conditions,
             query_sha256=sha256(self.query.encode('ascii')).hexdigest(),
@@ -273,11 +279,13 @@ class Obligations:
         self.loan_args={}
         self.params = {name.s: (i, ty) for i, (name, ty) in enumerate(proc.params)}
         self.effects = {(op.s, n.s) for op, n, _ in proc.effects}
-        self.lines = ['(set-logic QF_BV)', f'(set-option :timeout {solver_bridge.TIMEOUT_MS})']
+        self.logic = 'QF_FPBV' if proc.fp else 'QF_BV'
+        self.lines = [f'(set-logic {self.logic})', f'(set-option :timeout {solver_bridge.TIMEOUT_MS})']
         if any(isinstance(i,ScalarPhi) for b in graph.blocks for i in b.instructions):
             self.lines.append('; aid: scalar joins')
         self.inputs = {}
         self.signed_names = {}
+        self.float_names = {'ret':proc.result} if fm.real(proc.returns) else {}
         self.exits = []
         self.reads: list[Acquisition] = []
         self.cursors = {}
@@ -364,11 +372,15 @@ class Obligations:
                         self.argument_keys[f'{key}_{j}']=(self.call_count,label)
                         if sm.signed(ty.element(j).domain):
                             self.signed_names[f'{key}_{j}'] = ty.element(j).width
+                        if fm.real(ty.element(j).domain):
+                            self.float_names[f'{key}_{j}'] = ty.element(j).width
                         self.define(f'{key}_{j}',ty.element(j).width,term)
                     continue
                 self.argument_keys[key] = (self.call_count, name.s)
                 if sm.signed(ty.domain):
                     self.signed_names[key] = ty.width
+                if fm.real(ty.domain):
+                    self.float_names[key] = ty.width
                 self.define(key, ty.width, self.bindings[name.s].term)
         conditions = [on]
         for number, clause in enumerate(fn.requires, 1):
@@ -402,6 +414,8 @@ class Obligations:
             self.lines.append(f'(declare-const {name} {sort(ty.width)})')
             if sm.signed(ty.domain):
                 self.signed_names[name] = ty.width
+            elif fm.real(ty.domain):
+                self.float_names[name] = ty.width
             elif ty.domain and not ty.domain.address:
                 values = membership(ty.domain,name)
                 self.lines.append(f'(assert {values})')
@@ -414,6 +428,8 @@ class Obligations:
 
     def decode_word(self, name, value):
         """Translate solver words only at the boundary with the source model."""
+        if name in self.float_names:
+            return f'0x{value:0{self.float_names[name]//4}x}'
         if name == 'ret' and sm.signed(self.proc.returns):
             return sm.wrap(value, self.proc.result)
         if name in self.signed_names:
@@ -421,6 +437,8 @@ class Obligations:
         return value
 
     def encode_word(self, name, value, width):
+        if name in self.float_names:
+            return word(fm.pack(value,width),width)
         if name in self.signed_names or (name == 'ret' and sm.signed(self.proc.returns)):
             if type(value) is not int or value != sm.wrap(value, width):
                 raise ValueError('invalid signed witness')
@@ -551,6 +569,11 @@ class Obligations:
             return typed if op=='is' else f'(not {typed})'
         if op in ('bind', 'code', 'raw','limit','wrap','unbox'):
             return values[0]
+        if op == 'to_float':
+            source = inst.args[0]
+            return floatproof.convert(values[0],source.width,source.domain,w)
+        if inst.args and fm.real(inst.args[0].domain):
+            return floatproof.term(op, inst.args[0].width, *values)
         if op == 'acquire':
             return self.acquire(inst, on)
         if op in ('index', 'member'):
@@ -693,6 +716,8 @@ class Obligations:
             value = self._eval(expr, expected)
         finally:
             self.expression_depth -= 1
+        if fm.real(value.domain) and not self.proc.fp:
+            expr.t.fail('E18', 'floating expression requires uses [fp]')
         if expected and (value.width, value.domain) != expected:
             expr.t.fail('E71', 'postcondition operands must have the same type')
         return value
@@ -703,6 +728,30 @@ class Obligations:
             return self.bindings[t.s]
         if op == 'result':
             return Value('ret', self.proc.result, self.proc.returns)
+        if op == 'real' or op=='lit' and expected and fm.real(expected[1]):
+            domain = expected[1] if expected and fm.real(expected[1]) else F64
+            width = domain.width
+            try:
+                encoding = (fm.decimal(args[0],width) if op=='real' else
+                        fm.literal_integer(args[0],width,negative_zero=t.s=='-' and not args[0]))
+            except ValueError as ex:
+                t.fail('E71',str(ex))
+            return Value(word(encoding,width),width,domain)
+        if op == 'to_float':
+            target=args[1]
+            x=self.expression(args[0],(target.width,target) if args[0].op=='real' else None)
+            if x.width==1 or (x.domain and not (sm.signed(x.domain) or fm.real(x.domain))):
+                t.fail('E71','floating conversion requires a number')
+            term=floatproof.convert(x.term,x.width,x.domain,target.width)
+            return Value(self.share(term,target.width),target.width,target,x.valid)
+        if op in fm.FUNCTIONS:
+            x=self.expression(args[0],expected if expected and fm.real(expected[1]) else None)
+            if not fm.real(x.domain):
+                t.fail('E71',f'{op} requires a floating operand')
+            boolean=op in fm.PREDICATES
+            w=1 if boolean else x.width
+            term=self.share(floatproof.term(op,x.width,x.term),w)
+            return Value(term,w,None if boolean else x.domain,x.valid)
         if op == 'lit':
             width = expected[0] if expected else 64
             domain = expected[1] if expected else None
@@ -725,6 +774,8 @@ class Obligations:
             return Value(word(c.value % (1 << c.width) if sm.signed(c.domain) else c.value, c.width), c.width, c.domain)
         if op == 'neg':
             x = self.expression(args[0], expected)
+            if fm.real(x.domain):
+                return Value(self.share(floatproof.term(op,x.width,x.term),x.width),x.width,x.domain,x.valid)
             if not sm.signed(x.domain):
                 t.fail('E71', 'unary minus requires a signed operand')
             valid = both(x.valid, f'(distinct {x.term} {word(1 << (x.width-1), x.width)})')
@@ -743,8 +794,8 @@ class Obligations:
             return Value(x.term,x.width,valid=x.valid)
         if op in ('code', 'raw'):
             x = self.expression(args[0])
-            if sm.signed(x.domain):
-                t.fail('E71', 'signed integers are not nominal codes')
+            if sm.signed(x.domain) or fm.real(x.domain):
+                t.fail('E71', 'numeric values are not nominal codes')
             if x.domain and x.domain.value_class:
                 t.fail('E91','use the underlying value member')
             if (op == 'raw' and not x.domain) or (x.domain and x.domain.address != (op == 'raw')):
@@ -804,14 +855,23 @@ class Obligations:
                 tests.extend([x.valid, f'(bvule {x.term} {word(field.mask, x.width)})'])
             return Value(pack(values, spans, layout.width), layout.width, valid=both(*tests))
         context = None if op in RELATIONS else expected
+        if context is None and args[0].op in ('lit','real') and args[1].op in ('lit','real') and (
+                args[0].op == 'real' or args[1].op == 'real'):
+            context = (64,F64)
         if context is None and args[0].op == args[1].op == 'lit' and '-' in (args[0].t.s, args[1].t.s):
             context = (64, I64)
-        if args[0].op == 'lit' and context is None:
+        if args[0].op in ('lit','real') and context is None:
             b = self.expression(args[1])
             a = self.expression(args[0], (b.width, b.domain))
         else:
             a = self.expression(args[0], context)
             b = self.expression(args[1], (a.width, a.domain))
+        if fm.real(a.domain):
+            if op not in RELATIONS and op not in fm.OPERATORS:
+                t.fail('E71',f'{op} is not a floating operation')
+            w = 1 if op in RELATIONS else a.width
+            term=self.share(floatproof.term(op,a.width,a.term,b.term),w)
+            return Value(term,w,None if w==1 else a.domain,both(a.valid,b.valid))
         if sm.signed(a.domain):
             w = 1 if op in RELATIONS else a.width
             valid = both(a.valid, b.valid, defined(op, a.term, b.term, a.width, a.domain))
@@ -1078,7 +1138,7 @@ class Obligations:
         if index < len(self.calls):
             limit = self.call_reads[self.calls[index][4][0]]
         values = self.shorten(at, program, names, index, values, limit)
-        if self.signed_names or sm.signed(self.proc.returns):
+        if self.float_names or self.signed_names or sm.signed(self.proc.returns):
             values = {key: self.decode_word(key, value) for key, value in values.items()}
         _, end, _ = self.exits[values['site']]
         example = {

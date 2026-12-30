@@ -1,0 +1,97 @@
+// Floating operations require an explicit userspace FP profile.
+const OFFSET: float = 0.125;
+const PRECISE: double = 1.0 / 8.0;
+
+fn bias(x:f32)->float uses [fp] = x + OFFSET;
+
+proc adjust(x:float, gain:f32)->f32 uses [fp] {
+    return bias(x * gain);
+}
+
+proc blend32(x:float, scale:f32, offset:float)->float uses [fp] {
+    return x * scale + offset;
+}
+
+proc blend64(x:double, scale:f64, offset:double)->double uses [fp] {
+    return x * scale + offset;
+}
+
+proc root(x:f64)->double uses [fp]
+    ensures [x >= 0.0 => result == sqrt(x), x < 0.0 => is_nan(result)] {
+    return sqrt(x);
+}
+
+proc divide(x:double,y:double)->double uses [fp] {
+    return x / y;
+}
+
+proc negate(x:float)->float uses [fp] {
+    return -x;
+}
+
+proc magnitude(x:f32)->f32 uses [fp]
+    ensures [is_nan(x) || result >= 0.0, is_nan(x) => is_nan(result)] {
+    return abs(x);
+}
+
+proc classify(x:f32)->u32 uses [fp]
+    ensures [
+        is_nan(x) => result == 0,
+        is_inf(x) => result == 1,
+        is_zero(x) => result == 2,
+        is_subnormal(x) => result == 3,
+        is_normal(x) => result == 4,
+        is_finite(x) => result >= 2
+    ] {
+    if is_nan(x) { return 0; }
+    if is_inf(x) { return 1; }
+    if is_zero(x) { return 2; }
+    if is_subnormal(x) { return 3; }
+    return 4;
+}
+
+proc finite_sample(x:double, dst:edit view<f64,1>)->u32 uses [fp, read(dst), write(dst)]
+    ensures [
+        result == 0 => is_finite(dst[0]) && dst[0] == x,
+        result != 0 => !is_finite(x) && (is_nan(old(dst[0])) || dst[0] == old(dst[0]))
+    ] {
+    guard is_finite(x) else return 1;
+    dst[0] = x;
+    return 0;
+}
+
+proc measure(x:i32)->double uses [fp]
+    ensures [result == double(x), is_finite(result)] {
+    return double(x);
+}
+
+proc to_f32(x:u64)->f32 uses [fp] {
+    return float(x);
+}
+
+proc narrow(x:double)->float uses [fp] {
+    return float(x);
+}
+
+proc widen(x:float)->double uses [fp] {
+    return double(x);
+}
+
+proc sum_samples(a:loan view<float,8>)->float uses [fp, read(a)] {
+    let mut total:f32 = 0.0;
+    for i in 0..8 { total += a[i]; }
+    return total;
+}
+
+proc peak_value(x:double, y:double)->double uses [fp] {
+    return when {x >= y -> x; else -> y;};
+}
+
+proc rounded_once()->float uses [fp]
+    ensures [result > 1.0] {
+    return 1.0000000596046447753906250000000000000001;
+}
+
+proc offset64()->double uses [fp] {
+    return PRECISE;
+}

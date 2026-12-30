@@ -211,6 +211,8 @@ def render(proc, graph: Graph) -> str:
                         for op, name, code in proc.effects)
     result = proc.returns.name.s if proc.returns else f'u{proc.result}'
     kind='fn' if proc.internal else 'proc'
+    if proc.fp:
+        effects = 'fp' + (', ' + effects if effects else '')
     lines = [f'{kind} {proc.name.s}({params}) -> {result} uses [{effects}]']
     if proc.order:
         lines[0] += ' ordered [' + ', '.join(t.s for t in proc.order) + ']'

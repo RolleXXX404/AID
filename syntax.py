@@ -6,6 +6,7 @@ from itertools import tee
 import re
 from types import MappingProxyType
 import signedmath as sm
+import floatmath as fm
 
 
 class AidError(ValueError):
@@ -96,6 +97,8 @@ class Domain:
         return self.kind=='value'
 
     def accepts(self,value):
+        if self.kind == 'float':
+            return type(value) is int and 0 <= value < 1 << self.width
         if self.kind == 'signed':
             return self.low <= value <= self.high
         if self.value_class:
@@ -115,6 +118,8 @@ class Domain:
                    notes=[Note(self.name, 'variants: ' + ', '.join(n.s for n, _ in self.variants))])
 
     def label(self, value):
+        if self.kind == 'float':
+            return str(fm.unpack(value, self.width)) if self.accepts(value) else None
         if self.kind == 'signed':
             return str(value) if self.accepts(value) else None
         if self.value_class:
@@ -127,7 +132,19 @@ def signed_type(width):
 
 
 I32, I64 = signed_type(32), signed_type(64)
-NUMBERS = {'i32': I32, 'int': I32, 'i64': I64, 'long': I64}
+F32 = Domain(Token('f32', 1, 1), 'float', 32, ())
+F64 = Domain(Token('f64', 1, 1), 'float', 64, ())
+FLOATS = MappingProxyType({'f32': F32, 'float': F32, 'f64': F64, 'double': F64})
+NUMBERS = MappingProxyType({'i32': I32, 'int': I32, 'i64': I64, 'long': I64, **FLOATS})
+
+
+def has_fp_type(ty):
+    return fm.real(ty.domain) or bool(ty.record and any(fm.real(f.domain) for f in ty.record.fields))
+
+
+def decimal(token):
+    text = token.s
+    return not text.startswith('0x') and ('.' in text or 'e' in text or 'E' in text)
 
 
 @dataclass(frozen=True, slots=True)
@@ -242,6 +259,7 @@ class Procedure:
     # One-based expanded postcondition number -> source binder and value.
     families: Mapping[int, tuple[str, int]] = field(default_factory=lambda: MappingProxyType({}))
     loop_labels: Mapping[str, Token] = field(default_factory=lambda: MappingProxyType({}))
+    fp: bool = False
 
     @property
     def symbol(self):
@@ -260,7 +278,8 @@ KEYS = set('proc uses on guard else if let return stage publish cancel view slot
 # The end branch consumes trailing spaces in one match, even on a long line.
 LEX = re.compile(
     r'[ \t\r]*(?:'
-    r'([A-Za-z_][A-Za-z_0-9]*|0x[0-9a-fA-F](?:_?[0-9a-fA-F])*|[0-9](?:_?[0-9])*|'
+    r'([A-Za-z_][A-Za-z_0-9]*|0x[0-9a-fA-F](?:_?[0-9a-fA-F])*|'
+    r'[0-9](?:_?[0-9])*(?:\.[0-9](?:_?[0-9])*)?(?:[eE][+-]?[0-9](?:_?[0-9])*)?|'
     r'::|->|==|!=|<=|>=|<<|>>|\.\.|=>|&&|\|\||[+*-]%|/(?!/)|[][{}(),;.:=<>+*%&|^!-])'
     r'|(\n+)|//[^\n]*|(.)|\Z)'
 )
@@ -312,7 +331,10 @@ def number(t):
     s = t.s.replace('_', '')
     if len(s) > 66:
         t.fail('E10', 'literal too long')
-    v = int(s, 16 if s.startswith('0x') else 10)
+    try:
+        v = int(s, 16 if s.startswith('0x') else 10)
+    except ValueError:
+        t.fail('E10', 'expected an integer literal')
     if v >= 1 << 64:
         t.fail('E10', 'literal exceeds u64')
     return v
@@ -336,6 +358,7 @@ class Parser:
         self.params = {}
         self.returns = None
         self.in_post = False
+        self.fp = False
         self.indices = {}
         self.static_indices = set()
         self.stage_count = 0
@@ -636,6 +659,11 @@ class Parser:
 
     def effect(self):
         t = self.take()
+        if t.s == 'fp':
+            if self.fp:
+                t.fail('E23', 'duplicate fp profile')
+            self.fp = True
+            return t, t, None
         if t.s not in ('read', 'write','publish', 'consume', 'acquire'):
             t.fail('E05', 'unknown effect')
         self.take('(')
@@ -777,11 +805,14 @@ class Parser:
             self.aliases={}
             result, self.returns = self.scalar()
             self.result = result
+            self.fp = False
             effects = []
             if not internal or self.cur.s == 'uses':
                 self.take('uses')
                 self.take('[')
                 effects = self.items(']', self.effect)
+                if self.fp:
+                    effects = [effect for effect in effects if effect[0].s != 'fp']
             order = None
             if self.cur.s == 'ordered':
                 self.take()
@@ -827,7 +858,7 @@ class Parser:
                 name, tuple(params), result, tuple(effects), body, order, self.returns,
                 tuple(posts), internal, tuple(pres), tuple(self.loops),
                 MappingProxyType(self.aliases.copy()), tuple(self.retries), MappingProxyType(families),
-                MappingProxyType(self.loop_labels),
+                MappingProxyType(self.loop_labels), self.fp,
             ))
         if not procs:
             self.cur.fail('E02', 'empty module')
@@ -1186,7 +1217,9 @@ class Parser:
             n=Node(t,'reference',(self.name(),))
         elif t.s == '-':
             self.take()
-            if self.cur.s[0].isdigit():
+            if self.cur.s[0].isdigit() and decimal(self.cur):
+                n = Node(t, 'real', ('-' + self.take().s,))
+            elif self.cur.s[0].isdigit():
                 n = Node(t, 'lit', (-number(self.take()),))
             else:
                 n = Node(t, 'neg', (self.expr(8, depth=child),))
@@ -1198,7 +1231,7 @@ class Parser:
             n = self.expr(depth=child)
             self.take(')')
         elif t.s[0].isdigit():
-            n = Node(t, 'lit', (number(self.take()),))
+            n = Node(t, 'real', (self.take().s,)) if decimal(t) else Node(t, 'lit', (number(self.take()),))
         elif t.s == 'bits':
             self.take()
             self.take('(')
@@ -1254,6 +1287,12 @@ class Parser:
                 if arg.op not in ('member','index'):
                     name.fail('E70','old() expects a memory field or cell')
                 n=Node(name,'old',(arg,))
+            elif self.fp and self.cur.s == '(' and (name.s in fm.FUNCTIONS or name.s in FLOATS):
+                self.take()
+                operand = self.expr(depth=child)
+                self.take(')')
+                n = (Node(name, 'to_float', (operand, FLOATS[name.s])) if name.s in FLOATS
+                     else Node(name, name.s, (operand,)))
             elif name.s in ('code','raw') and self.cur.s == '(':
                 self.take()
                 n = Node(name, name.s, (self.expr(depth=child),))
@@ -1337,6 +1376,21 @@ def constant_value(node, width, domain=None, *, depth=0):
         if value.width != width:
             t.fail('E12', 'constant width mismatch')
         return value.value
+    if fm.real(domain):
+        if op in ('lit', 'real'):
+            try:
+                if op == 'lit':
+                    return fm.literal_integer(args[0], width, negative_zero=t.s == '-' and not args[0])
+                return fm.decimal(args[0], width)
+            except ValueError as ex:
+                t.fail('E10', str(ex))
+        if op not in ('+', '-', '*', '/', 'neg'):
+            t.fail('E53', 'expected a closed floating expression')
+        operands = [constant_value(x, width, domain, depth=depth + 1) for x in args]
+        result = fm.evaluate(op, width, *operands)
+        if not fm.evaluate('is_finite', width, result):
+            t.fail('E18', 'a named floating constant must be finite')
+        return result
     if sm.signed(domain):
         if op == 'lit':
             if not domain.accepts(args[0]):
@@ -1363,7 +1417,7 @@ def constant_value(node, width, domain=None, *, depth=0):
         return args[0]
     if op == 'code' and args[0].op == 'const' and args[0].args[0].domain and not args[0].args[0].domain.value_class:
         tag = args[0].args[0]
-        if sm.signed(tag.domain):
+        if sm.signed(tag.domain) or fm.real(tag.domain):
             t.fail('E55', 'code() expects an enum or error value')
         if tag.width != width:
             t.fail('E12', 'code width mismatch')

@@ -1,4 +1,5 @@
 //! Emit textual LLVM IR from a checked module. No calls to the LLVM library.
+mod float;
 mod loops;
 mod windows;
 pub use loops::LoopPolicy;
@@ -11,7 +12,7 @@ use crate::{Core as Module, Target};
 
 #[derive(Clone, Default)]
 struct State<'s> {
-    mutable: BTreeMap<&'s str, u8>,
+    mutable: BTreeMap<&'s str, &'static str>,
     scalars: BTreeMap<&'s str, String>,
     staged: BTreeMap<(&'s str, u64), String>,
 }
@@ -72,11 +73,18 @@ fn render_with_layout(
         .collect::<Vec<_>>()
         .join("\n\n")
         + "\n";
-    if module.options.loops == LoopPolicy::Expand && module.options.loop_at.is_empty() {
+    let mut ir = if module.options.loops == LoopPolicy::Expand && module.options.loop_at.is_empty()
+    {
         ir
     } else {
         loops::metadata(ir, module.options.simd)
+    };
+    if module.target == Target::Riscv64 && module.program.procs.iter().any(|f| f.fp) {
+        // Keep the base LP64 calling convention even for an F/D body.
+        let next = ir.lines().filter(|s| s.starts_with('!')).count();
+        ir.push_str(&format!("\n!llvm.module.flags = !{{!{next}}}\n!{next} = !{{i32 1, !\"target-abi\", !\"lp64\"}}\n"));
     }
+    ir
 }
 
 fn opcode(op: &str) -> &'static str {
@@ -172,12 +180,13 @@ impl<'s> Writer<'_, 's> {
         let mut attribute = "";
         for (i, (name, ty)) in proc.params.iter().enumerate() {
             if ty.kind == Kind::Int {
-                let ext = if signext && ty.width == 32 {
+                let fp = numeric::floating(ty.domain);
+                let ext = if signext && ty.width == 32 && !fp {
                     " signext"
                 } else {
                     ""
                 };
-                params.push(format!("i{}{ext} %p{i}", ty.width));
+                params.push(format!("{}{ext} %p{i}", numeric::llvm_type(ty.width, fp)));
                 state.scalars.insert(name.text, format!("%p{i}"));
             } else {
                 self.resources.insert(name.text, (i, *ty));
@@ -202,7 +211,8 @@ impl<'s> Writer<'_, 's> {
                 }
             }
         }
-        let ext = if signext && proc.result == 32 {
+        let fp_result = numeric::floating(proc.returns);
+        let ext = if signext && proc.result == 32 && !fp_result {
             "signext "
         } else {
             ""
@@ -234,9 +244,14 @@ impl<'s> Writer<'_, 's> {
         } else {
             prefix
         };
+        let features = if proc.fp {
+            float::attributes(self.module.target)
+        } else {
+            ""
+        };
         self.lines.push(format!(
-            "define {linkage}{ext}i{} @{prefix}{}({}){alignment}{scalar}{attribute} {{",
-            proc.result,
+            "define {linkage}{ext}{} @{prefix}{}({}){alignment}{scalar}{attribute}{features} {{",
+            numeric::llvm_type(proc.result, fp_result),
             proc.name.text,
             params.join(", ")
         ));
@@ -320,7 +335,10 @@ impl<'s> Writer<'_, 's> {
                 if a == b {
                     a
                 } else {
-                    self.fresh(format!("phi i{w} [ {a}, %b{l} ], [ {b}, %b{r} ]"))
+                    self.fresh(format!(
+                        "phi {} [ {a}, %b{l} ], [ {b}, %b{r} ]",
+                        self.module.widths.llvm(id)
+                    ))
                 }
             }
             Expr::Join(and, left, right) => {
@@ -334,7 +352,11 @@ impl<'s> Writer<'_, 's> {
                     helpers.insert(node.at.text);
                 }
                 let rv = self.module.target == Target::Riscv64;
-                let result = if rv && w == 32 { "signext " } else { "" };
+                let result = if rv && w == 32 && !self.module.widths.fp(id) {
+                    "signext "
+                } else {
+                    ""
+                };
                 let mut values = Vec::new();
                 for &arg in args {
                     if let Expr::Reference(name) = self.module.program.exprs[arg].kind {
@@ -343,17 +365,40 @@ impl<'s> Writer<'_, 's> {
                         continue;
                     }
                     let ty = self.module.widths[arg];
-                    let ext = if rv && ty == 32 { " signext" } else { "" };
-                    values.push(format!("i{ty}{ext} {}", self.value(state, arg)));
+                    let ext = if rv && ty == 32 && !self.module.widths.fp(arg) {
+                        " signext"
+                    } else {
+                        ""
+                    };
+                    values.push(format!(
+                        "{}{ext} {}",
+                        self.module.widths.llvm(arg),
+                        self.value(state, arg)
+                    ));
                 }
                 self.fresh(format!(
-                    "call {result}i{w} @aid.fn.{}({})",
+                    "call {result}{} @aid.fn.{}({})",
+                    self.module.widths.llvm(id),
                     node.at.text,
                     values.join(", ")
                 ))
             }
             Expr::Outcome(_) | Expr::Not(_) => unreachable!("postcondition in executable code"),
             Expr::Name => state.scalars[node.at.text].clone(),
+            Expr::Floating(inner) => self.floating(state, id, *inner),
+            Expr::Decimal(digits) => float::literal(
+                crate::real::literal(digits, node.at.text == "-", w).expect("checked decimal"),
+                w,
+            ),
+            Expr::Literal(k) if self.module.widths.fp(id) => float::literal(
+                crate::real::integer(*k, node.at.text == "-", w).expect("checked integer"),
+                w,
+            ),
+            Expr::Constant(k, ty) if numeric::floating(ty.domain) => float::literal(*k, w),
+            Expr::Neg(inner) if self.module.widths.fp(id) => {
+                let arg = self.value(state, *inner);
+                self.fresh(format!("fneg {} {arg}", self.module.widths.llvm(id)))
+            }
             Expr::Neg(inner) => {
                 let arg = self.value(state, *inner);
                 self.fresh(format!("sub i{w} 0, {arg}"))
@@ -409,7 +454,11 @@ impl<'s> Writer<'_, 's> {
                     ""
                 };
                 let ptr = self.fresh(format!("getelementptr i8, ptr %p{p}, i32 {offset}"));
-                self.fresh(format!("load {access}i{w}, ptr {ptr}, align {}", w / 8))
+                self.fresh(format!(
+                    "load {access}{}, ptr {ptr}, align {}",
+                    self.module.widths.llvm(id),
+                    w / 8
+                ))
             }
             Expr::Acquire(name) => {
                 let (p, _) = self.resources[name.text];
@@ -432,8 +481,9 @@ impl<'s> Writer<'_, 's> {
                 } else {
                     (iw, idx)
                 };
-                let ptr = self.fresh(format!("getelementptr i{w}, ptr %p{p}, i{iw} {idx}"));
-                self.fresh(format!("load {access}i{w}, ptr {ptr}, align {}", w / 8))
+                let unit = self.module.widths.llvm(id);
+                let ptr = self.fresh(format!("getelementptr {unit}, ptr %p{p}, i{iw} {idx}"));
+                self.fresh(format!("load {access}{unit}, ptr {ptr}, align {}", w / 8))
             }
             Expr::Bits {
                 base,
@@ -467,7 +517,9 @@ impl<'s> Writer<'_, 's> {
                 packed.unwrap_or_else(|| "0".into())
             }
             Expr::Binary(left, right) => {
-                let code = if self.module.widths.signed(*left) {
+                let code = if self.module.widths.fp(*left) {
+                    float::binary(node.at.text)
+                } else if self.module.widths.signed(*left) {
                     match node.at.text {
                         "<" => "icmp slt",
                         "<=" => "icmp sle",
@@ -483,7 +535,10 @@ impl<'s> Writer<'_, 's> {
                 };
                 let a = self.value(state, *left);
                 let b = self.value(state, *right);
-                self.fresh(format!("{code} i{} {a}, {b}", self.module.widths[*left]))
+                self.fresh(format!(
+                    "{code} {} {a}, {b}",
+                    self.module.widths.llvm(*left)
+                ))
             }
         }
     }
@@ -512,7 +567,7 @@ impl<'s> Writer<'_, 's> {
         ));
     }
 
-    fn phi(&mut self, width: u8, incoming: &[(usize, &str)]) -> String {
+    fn phi(&mut self, ty: &str, incoming: &[(usize, &str)]) -> String {
         let first = incoming[0].1;
         if incoming.iter().all(|(_, v)| *v == first) {
             return first.to_string();
@@ -522,7 +577,7 @@ impl<'s> Writer<'_, 's> {
             .map(|(label, value)| format!("[ {value}, %b{label} ]"))
             .collect::<Vec<_>>()
             .join(", ");
-        self.fresh(format!("phi i{width} {args}"))
+        self.fresh(format!("phi {ty} {args}"))
     }
 
     fn merge(&mut self, state: &mut State<'s>, incoming: &[(usize, State<'s>)]) {
@@ -542,7 +597,9 @@ impl<'s> Writer<'_, 's> {
                 .iter()
                 .map(|(label, arm)| (*label, arm.staged[&index].as_str()))
                 .collect();
-            state.staged.insert(index, self.phi(width, &inputs));
+            state
+                .staged
+                .insert(index, self.phi(numeric::llvm_type(width, false), &inputs));
         }
     }
 
@@ -625,18 +682,18 @@ impl<'s> Writer<'_, 's> {
                 Stmt::Store(name, index, value, induction) => {
                     let (p, ty) = self.resources[self.proc.root(name.text)];
                     let w = ty.element(&self.module.program.records, *index).width;
-                    let (unit, offset) = ty.record.map_or((w, *index as usize), |id| {
+                    let tyname = self.module.widths.llvm(*value);
+                    let (unit, offset) = ty.record.map_or((tyname, *index as usize), |id| {
                         (
-                            8,
+                            "i8",
                             self.module.program.records[id].fields[*index as usize].offset,
                         )
                     });
                     let v = self.value(&state, *value);
                     let offset = self.induction(*induction, offset as u64, 32);
-                    let cell =
-                        self.fresh(format!("getelementptr i{unit}, ptr %p{p}, i32 {offset}"));
+                    let cell = self.fresh(format!("getelementptr {unit}, ptr %p{p}, i32 {offset}"));
                     self.lines
-                        .push(format!("  store i{w} {v}, ptr {cell}, align {}", w / 8));
+                        .push(format!("  store {tyname} {v}, ptr {cell}, align {}", w / 8));
                 }
                 Stmt::Limit(..) => {}
                 Stmt::Scope {
@@ -670,7 +727,9 @@ impl<'s> Writer<'_, 's> {
                     ..
                 } => {
                     if *mutable {
-                        state.mutable.insert(name.text, self.module.widths[*value]);
+                        state
+                            .mutable
+                            .insert(name.text, self.module.widths.llvm(*value));
                     }
                     let v = self.value(&state, *value);
                     state.scalars.insert(name.text, v);
@@ -770,7 +829,7 @@ impl<'s> Writer<'_, 's> {
                         }
                     }
                     self.lines
-                        .push(format!("  ret i{} {v}", self.module.widths[*id]));
+                        .push(format!("  ret {} {v}", self.module.widths.llvm(*id)));
                     return None;
                 }
             }

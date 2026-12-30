@@ -75,6 +75,30 @@ fn number_len(bytes: &[u8]) -> usize {
             break;
         }
     }
+    if hex {
+        return end;
+    }
+    let tail = |mut pos: usize| {
+        while let Some(&next) = bytes.get(pos) {
+            if next.is_ascii_digit() {
+                pos += 1;
+            } else if next == b'_' && bytes.get(pos + 1).is_some_and(u8::is_ascii_digit) {
+                pos += 2;
+            } else {
+                break;
+            }
+        }
+        pos
+    };
+    if bytes.get(end) == Some(&b'.') && bytes.get(end + 1).is_some_and(u8::is_ascii_digit) {
+        end = tail(end + 2);
+    }
+    if matches!(bytes.get(end), Some(b'e' | b'E')) {
+        let exponent = end + 1 + usize::from(matches!(bytes.get(end + 1), Some(b'+' | b'-')));
+        if bytes.get(exponent).is_some_and(u8::is_ascii_digit) {
+            end = tail(exponent + 1);
+        }
+    }
     end
 }
 

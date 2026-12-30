@@ -9,6 +9,17 @@ OUT = ROOT / 'target'
 RUST = OUT / 'release/aidc-rs'
 
 
+def example_source(path):
+    """Include the same dependencies as the documented --module commands."""
+    relative = path.relative_to(ROOT).as_posix()
+    prerequisite = {
+        'examples/modules/main.aid': 'examples/modules/math.aid',
+        'examples/arithmetic/rounding.aid': 'library/fixed.aid',
+    }.get(relative)
+    prefix = (ROOT / prerequisite).read_text(encoding='utf-8') + '\n' if prerequisite else ''
+    return prefix + path.read_text(encoding='utf-8')
+
+
 class InconclusiveRustProof(RuntimeError):
     """Preserve E74 without parsing the human diagnostic or retrying the check."""
 

@@ -8,6 +8,8 @@ import json
 from aidllvm import TARGETS, target_profile
 from syntax import Domain, Procedure, Record
 from signedmath import signed
+from floatmath import real, unpack
+from floatlower import FEATURES, name as fp_name
 
 FORMAT_VERSION = 1
 CALLING_CONVENTION = {
@@ -23,17 +25,19 @@ def extension(width, target):
 
 
 def word_type(width, domain):
-    return domain.name.s if signed(domain) else f'u{width}'
+    return domain.name.s if signed(domain) or real(domain) else f'u{width}'
 
 
 def c_type(width, domain):
+    if real(domain):
+        return fp_name(width)
     if signed(domain):
         return f'int{width}_t'
     return 'Aid_' + domain.name.s if domain else f'uint{width}_t'
 
 
 def rust_type(width, domain):
-    if signed(domain):
+    if signed(domain) or real(domain):
         return domain.name.s
     return 'Aid_' + domain.name.s if domain else f'u{width}'
 
@@ -61,6 +65,8 @@ class Argument:
         return self.role in ('signal', 'tail', 'head')
 
     def llvm(self, target, *, exclusive_views=False):
+        if not self.indirect and real(self.domain):
+            return f'{fp_name(self.width)} %{self.name}'
         ty = 'ptr' if self.indirect else f'i{self.width}'
         if exclusive_views and self.role in ('edit', 'own'):
             ty += ' noalias'
@@ -79,8 +85,9 @@ class Argument:
                           alignment=self.width // 8, bytes=self.count * self.width // 8,
                           writable=self.writable, atomic=self.atomic)
         else:
-            result.update(type=word_type(self.width, self.domain), extension=extension(self.width, target))
-            if self.domain and not signed(self.domain):
+            result.update(type=word_type(self.width, self.domain),
+                          extension=None if real(self.domain) else extension(self.width, target))
+            if self.domain and not signed(self.domain) and not real(self.domain):
                 result['domain'] = self.domain.name.s
         return result
 
@@ -136,7 +143,7 @@ def describe(module, *, simd=None):
             if ty.record:
                 del item['width']
                 item['record'] = ty.record.name.s
-            elif signed(ty.domain):
+            elif signed(ty.domain) or real(ty.domain):
                 item['type'] = ty.domain.name.s
                 if ty.kind == 'view':
                     item['count'] = ty.size
@@ -161,11 +168,14 @@ def describe(module, *, simd=None):
         procedures.append(dict(
             symbol=proc.name.s, parameters=params, effects=effects,
             arguments=[a.descriptor(target) for a in arguments(proc)],
-            result=dict(type=word_type(proc.result, proc.returns), extension=extension(proc.result, target))))
+            result=dict(type=word_type(proc.result, proc.returns),
+                        extension=None if real(proc.returns) else extension(proc.result, target))))
+        if proc.fp:
+            procedures[-1]['fp'] = 'ieee-rne'
         if proc.order:
             procedures[-1]['completion_order'] = [name.s for name in proc.order]
             procedures[-1]['group_atomic'] = False
-        if proc.returns and not signed(proc.returns):
+        if proc.returns and not signed(proc.returns) and not real(proc.returns):
             procedures[-1]['result']['domain'] = proc.returns.name.s
         if proc.ensures:
             from postcheck import render_clause
@@ -225,6 +235,9 @@ def describe(module, *, simd=None):
     if module.constants:
         data['constants'] = [dict(name=c.name.s, type=c.domain.name.s if c.domain else f'u{c.width}',
                                   value=str(c.value)) for c in module.constants.values()]
+        for const, item in zip(module.constants.values(), data['constants'], strict=True):
+            if real(const.domain):
+                item.update(value=repr(unpack(const.value,const.width)),bits=f'0x{const.value:0{const.width//4}x}')
     if module.domains:
         if any(d.address or d.value_class for d in module.domains.values()):
             data['version'] = 3
@@ -254,6 +267,9 @@ def describe(module, *, simd=None):
             item['qualified']=module.source_name(item['symbol'])
     if any(p.aliases or any(ty.mode for _,ty in p.params) for p in module.procs.values()):
         data['version']=3
+    if any(p.fp for p in module.procs.values()):
+        data['version'] = 4
+        data['target']['fp_features'] = FEATURES[target].split(',') if FEATURES[target] else []
     return data
 
 
@@ -269,6 +285,8 @@ try gen _'''.split())
 
 
 def annotations(proc):
+    if proc.fp:
+        yield 'IEEE binary32/64, nearest ties to even, gradual underflow, traps disabled'
     if proc.ensures:
         from postcheck import render_clause
         for clause in proc.ensures:
@@ -283,13 +301,13 @@ def annotations(proc):
                 for member in rec.fields:
                     if member.domain and member.domain.value_class:
                         yield f'{name.s}.{member.name.s} requires {member.domain.low}..{member.domain.high}'
-                    elif member.domain and not member.domain.address and not signed(member.domain):
+                    elif member.domain and not member.domain.address and not (signed(member.domain) or real(member.domain)):
                         yield f'{name.s}.{member.name.s} must be a declared {member.domain.name.s} code'
         if ty.domain and ty.domain.value_class:
             yield f'{name.s} requires {ty.domain.low}..{ty.domain.high} ({ty.domain.name.s})'
         elif ty.domain and ty.domain.address:
             yield f'{name.s} is an address in {ty.domain.name.s} and grants no memory access'
-        elif ty.domain and not signed(ty.domain):
+        elif ty.domain and not (signed(ty.domain) or real(ty.domain)):
             yield f'{name.s} must be a declared {ty.domain.name.s} code'
         if ty.writable:
             yield f'{name.s} requires an initialized exclusive object disjoint from all other arguments'
@@ -384,7 +402,10 @@ def c_types(module):
     for c in module.constants.values():
         if not module.visible(c.name.s):continue
         key = unique(f'Aid_const_{c.name.s}')
-        if signed(c.domain):
+        if real(c.domain):
+            suffix = 'f' if c.width == 32 else ''
+            yield f'#define {key} ({unpack(c.value,c.width).hex()}{suffix})'
+        elif signed(c.domain):
             value = (f'INT{c.width}_MIN' if c.value == c.domain.low
                      else ('-' if c.value < 0 else '') + f'INT{c.width}_C({abs(c.value)})')
             yield f'#define {key} ({value})'
@@ -424,6 +445,10 @@ def c_header(module, *, guest=False):
         ret = c_type(proc.result, proc.returns)
         declarations.append(f'extern {ret} {symbol}({params});')
     body = ['#include <stdint.h>']
+    if any(p.fp for p in module.procs.values()):
+        body.extend(['#include <float.h>',
+            '_Static_assert(FLT_RADIX == 2 && FLT_MANT_DIG == 24 && sizeof(float) == 4 && FLT_MAX_EXP == 128, "AID f32 ABI");',
+            '_Static_assert(DBL_MANT_DIG == 53 && sizeof(double) == 8 && DBL_MAX_EXP == 1024, "AID f64 ABI");'])
     if atomic_widths:
         body.append('#include <stdatomic.h>')
     if module.records:
@@ -490,6 +515,8 @@ def rust_declarations(module):
         if not module.visible(c.name.s):continue
         ty = rust_type(c.width, c.domain)
         value = f'{ty}({c.value})' if c.domain and not signed(c.domain) else str(c.value)
+        if real(c.domain):
+            value = f'{ty}::from_bits({c.value})'
         lines += ['#[allow(non_upper_case_globals)]', f'pub const Aid_const_{c.name.s}: {ty} = {value};']
     for rec in module.records.values():
         if not module.visible(rec.name.s):continue

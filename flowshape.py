@@ -75,7 +75,7 @@ def check_domain(domain, width):
         type(domain) is Domain
         and identifier(domain.name)
         and type(domain.kind) is str
-        and domain.kind in ('enum', 'error', 'address', 'value', 'signed')
+        and domain.kind in ('enum', 'error', 'address', 'value', 'signed', 'float')
         and integer(width)
         and integer(domain.width)
         and domain.width == width
@@ -85,8 +85,8 @@ def check_domain(domain, width):
         and pairs(domain.variants),
         'invalid domain base type',
     )
-    if domain.kind == 'signed':
-        require(domain == NUMBERS.get(domain.name.s), 'invalid signed type')
+    if domain.kind in ('signed','float'):
+        require(domain == NUMBERS.get(domain.name.s), 'invalid numeric type')
         return
     if domain.value_class:
         require(not domain.variants and 0 <= domain.low <= domain.high < 1 << width, 'invalid value class')
@@ -119,7 +119,7 @@ class Representation:
             type(domain) is Domain and type(domain.name) is Token and type(domain.name.s) is str,
             'invalid domain name',
         )
-        key = ('number', domain.name.s) if domain.kind == 'signed' else domain.name.s
+        key = ('number', domain.name.s) if domain.kind in ('signed','float') else domain.name.s
         previous = self.domains.get(key)
         if previous is domain:
             # The frozen definition is known. Its use still has to match.
@@ -147,7 +147,7 @@ class Representation:
         )
         self.domain(ty.domain, ty.width)
         require(ty.domain is None or ty.kind == 'int'
-                or ty.kind == 'view' and not ty.record and ty.domain.kind == 'signed', 'wrong parameter domain')
+                or ty.kind == 'view' and not ty.record and ty.domain.kind in ('signed','float'), 'wrong parameter domain')
         rec = ty.record
         if rec is None:
             return
@@ -211,6 +211,7 @@ class Representation:
             'reserved runtime symbol',
         )
         require(type(proc.internal) is bool and integer(proc.result), 'invalid procedure result')
+        require(type(proc.fp) is bool, 'invalid FP profile')
         self.domain(proc.returns, proc.result)
         require(
             type(proc.params) in (list, tuple)

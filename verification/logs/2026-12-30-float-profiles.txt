@@ -1,0 +1,60 @@
+AID Language, local FP changes based on ce4a50e. UTC 2026-12-30, Linux AArch64.
+Standard check-sat before choosing the FP tactic (python)
+root.aid:1:49: E74: solver returned unknown (canceled) in f, postcondition 1, query 1, (check-sat), budget 5000 ms
+  proc f(a:double)->double uses[fp] ensures [a>=0 => result==sqrt(a),a<0=>is_nan(result)] {return sqrt(a);}
+                                                  ^^
+help: Obtain a conclusive Z3 result for every clause. Check solver availability and the exported query.
+
+Standard check-sat before choosing the FP tactic (rust)
+root.aid:1:49: E74: solver returned unknown in f, postcondition 1, query 1, (check-sat), budget 5000 ms
+  proc f(a:double)->double uses[fp] ensures [a>=0 => result==sqrt(a),a<0=>is_nan(result)] {return sqrt(a);}
+                                                  ^^
+help: Obtain a conclusive Z3 result for every clause. Check solver availability and the exported query.
+
+$ taskset -c 7 python3 -B -m verification.arithmetic.float_checks --samples 8
+Decimal corpus {'OK': 687, 'E10': 337}
+PASS debug: 1024 cases, 687 identical IR, 337 identical codes and positions (1 error codes)
+PASS release: 1024 cases, 687 identical IR, 337 identical codes and positions (1 error codes)
+PASS group 1 claims 15 queries 15
+PASS group 8 claims 15 queries 6
+Python sqrt 1648 bytes, 2 queries median 1671.093 ms p95 1891.135 ms samples 1451.776,1425.673,1434.651,1885.463,1891.135,1889.517,1569.874,1772.312
+Rust sqrt 1614 bytes, 2 queries median 1830.261 ms p95 2578.372 ms samples 1707.180,1827.767,1832.754,2121.458,2578.372,2151.507,1417.087,1336.947
+PASS aarch64 two raw profiles, preserved loop, ABI and O2 4248f7e4ed63003691abc53ae8b47e10a27337a12f2c596cff66a8844f37af93
+PASS generated Rust declarations and native calls
+PASS riscv64 two raw profiles, preserved loop, ABI and O2 47a878f8017e7c0ecbb25a205063716662639923ad5dae7542877c267f98cf4f
+PASS x86_64 two raw profiles, preserved loop, ABI and O2 24d163bf63a785b0eb797d2f79ee2a2c56ebb45b8c9e0e0afdc8c78e437c392c
+PASS wasm32 two raw profiles, preserved loop, ABI and O2 84121822064208e5281cb393edfbe2336d45181143c933faa4cbd59e75e63a8b
+After fixing the fixture module path and preserving integer bits()
+test_build_inputs_only_share_immutable_definitions (test_build.BuildTests.test_build_inputs_only_share_immutable_definitions) ... ok
+test_artifacts_match_every_standalone_emitter (test_emit_bundle.SharedBackendTests.test_artifacts_match_every_standalone_emitter) ... ok
+test_examples (test_families.FamilyTests.test_examples) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 72.578s
+
+OK
+$ PYTHONPATH=tests python3 -B -m unittest -v test_floating
+test_examples (test_floating.FloatTests.test_examples) ... ok
+test_exceptions_and_nonfusion (test_floating.FloatTests.test_exceptions_and_nonfusion) ... ok
+test_floating_model_is_not_an_unsigned_interval (test_floating.FloatTests.test_floating_model_is_not_an_unsigned_interval) ... ok
+test_fp_precondition_and_profile_boundary (test_floating.FloatTests.test_fp_precondition_and_profile_boundary) ... ok
+test_ir_types_and_isolation (test_floating.FloatTests.test_ir_types_and_isolation) ... ok
+test_json_rounds_directly_at_the_boundary (test_floating.FloatTests.test_json_rounds_directly_at_the_boundary) ... ok
+test_literal_boundaries_and_negative_zero (test_floating.FloatTests.test_literal_boundaries_and_negative_zero) ... ok
+test_logic_and_unknown (test_floating.FloatTests.test_logic_and_unknown) ... ok
+test_replay_nan_and_signed_zero (test_floating.FloatTests.test_replay_nan_and_signed_zero) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 1.982s
+
+OK
+$ cargo test --offline --locked --all-features --test frontend floating_profile_and_deep_arithmetic -- --exact
+   Compiling aidc v0.1.0 (<checkout>)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 5.61s
+     Running tests/frontend.rs (target/debug/build/aidc/dbbb5f4720be0a74/out/frontend-dbbb5f4720be0a74)
+
+running 1 test
+test floating_profile_and_deep_arithmetic ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 48 filtered out; finished in 0.01s
+exit 0

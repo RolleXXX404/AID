@@ -2,6 +2,7 @@
 
 import operator
 import signedmath as sm
+import floatmath as fm
 from copy import deepcopy
 
 from syntax import MAX_CALL_DEPTH, MAX_CALLS, WRAPPING
@@ -35,6 +36,8 @@ def valid(x, width):
 
 
 def scalar(value, ty, *, output_row=False):
+    if fm.real(ty.domain):
+        return fm.unpack(fm.pack(value, ty.width), ty.width)
     if sm.signed(ty.domain):
         if type(value) is not int or not ty.domain.accepts(value):
             raise ValueError(f'expected i{ty.width}')
@@ -53,7 +56,8 @@ def run(module, name, args, *, store_values=False):
     name = module.resolve(name)
     if name not in module.exports:
         raise ValueError(f'no procedure {name!r}')
-    return _invoke(module, name, args, store_values=store_values)
+    result = _invoke(module, name, args, store_values=store_values)
+    return fm.external(result) if module.exports[name].fp else result
 
 
 def _invoke(module, name, args, *, store_values=False):
@@ -153,6 +157,10 @@ class _Activation:
                     if ok:
                         for m in ty.record.fields:
                             row[m.name.s] = scalar(row[m.name.s], m, output_row=ty.kind == 'slot')
+                elif fm.real(ty.domain):
+                    ok = isinstance(row, list) and len(row) == ty.size
+                    if ok:
+                        row[:] = [scalar(x, ty) for x in row]
                 else:
                     ok = (
                         isinstance(row, list)
@@ -197,6 +205,25 @@ class _Activation:
                 if event[0] == 'read':
                     self.events.append(['read', references[event[1]], *event[2:]])
             return called['result']
+        if op == 'to_float':
+            value = yield from self.expr(a[0])
+            w = a[1].width
+            bits = fm.rounded(abs(value), 1, w, negative=value<0) if type(value) is int else fm.pack(value, w)
+            return fm.unpack(bits,w)
+        if op in fm.FUNCTIONS or (op=='neg' and fm.real(self.module.numbers.get(id(n)))):
+            w = self.module.widths[id(a[0])]
+            bits = fm.pack((yield from self.expr(a[0])), w)
+            out = fm.evaluate(op,w,bits)
+            return out if op in fm.PREDICATES else fm.unpack(out,w)
+        if op in ('lit','real','const') and fm.real(self.module.numbers.get(id(n))):
+            w = self.module.widths[id(n)]
+            if op == 'real':
+                bits = fm.decimal(a[0], w)
+            elif op == 'lit':
+                bits = fm.literal_integer(a[0], w, negative_zero=n.t.s=='-' and not a[0])
+            else:
+                bits = a[0].value
+            return fm.unpack(bits, w)
         if op == 'neg':
             return -(yield from self.expr(a[0]))
         if op == 'lit':
@@ -242,6 +269,9 @@ class _Activation:
             return self.env[a[0].s]
         x = yield from self.expr(a[0])
         y = yield from self.expr(a[1])
+        if fm.real(self.module.numbers.get(id(n))):
+            w = self.module.widths[id(n)]
+            return fm.unpack(fm.evaluate(op, w, fm.pack(x,w), fm.pack(y,w)), w)
         if sm.signed(self.module.numbers.get(id(n))):
             return sm.evaluate(op, x, y, self.module.widths[id(n)])
         if op in ('>>', '<<') and y >= self.module.widths[id(a[0])]:
@@ -373,7 +403,7 @@ class _Activation:
             out['value_class'] = self.proc.returns.name.s
         elif self.proc.returns and self.proc.returns.address:
             out['address_space'] = self.proc.returns.name.s
-        elif self.proc.returns and not sm.signed(self.proc.returns):
+        elif self.proc.returns and not (sm.signed(self.proc.returns) or fm.real(self.proc.returns)):
             out['variant'] = self.proc.returns.label(result)
             if out['variant'] is None:
                 raise AssertionError('undeclared return variant')

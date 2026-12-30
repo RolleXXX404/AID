@@ -9,6 +9,7 @@ import aidllvm
 from bundle import build
 from check import compile_source
 from objectinfo import elf_sections
+from verification.frontend import example_source
 
 ROOT = Path(__file__).resolve().parents[1]
 IPC = (ROOT / 'verification/ipc.ll').read_text(encoding='ascii')
@@ -37,9 +38,7 @@ class SharedBackendTests(unittest.TestCase):
             for path in sorted((ROOT / 'examples').rglob('*.aid')):
                 if target == 'wasm32' and path.stem not in ('ipc', 'msg_info'):
                     continue
-                source=path.read_text(encoding='utf-8')
-                if path.parent.name=='modules' and path.stem=='main':
-                    source=(path.parent/'math.aid').read_text(encoding='utf-8')+'\n'+source
+                source=example_source(path)
                 ir = compile_source(source,target).ir
                 for level in range(4):
                     with self.subTest(target=target, file=path.name, opt=level):

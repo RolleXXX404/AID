@@ -123,6 +123,8 @@ pub enum Expr<'s> {
     Unbox(Id),
     Call(Vec<Id>),
     Literal(u64),
+    Decimal(&'s str),
+    Floating(Id),
     Constant(u64, Type),
     Code(Id),
     Member(u64),
@@ -229,6 +231,7 @@ pub struct Procedure<'s> {
     pub families: BTreeMap<usize, (&'s str, u64)>,
     pub loop_labels: BTreeMap<&'s str, Token<'s>>,
     pub effects: Vec<Effect<'s>>,
+    pub fp: bool,
     pub order: Option<Vec<Token<'s>>>,
     pub body: Block<'s>,
 }

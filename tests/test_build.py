@@ -14,6 +14,7 @@ from aidllvm import disassemble, emit_bundle, version
 from bundle import build, generate
 from check import compile_source
 from objectinfo import inspect_elf, inspect_wasm
+from verification.frontend import example_source
 
 ROOT = Path(__file__).resolve().parents[1]
 IPC = (ROOT / 'examples/ipc.aid').read_text(encoding='utf-8')
@@ -40,9 +41,7 @@ class BuildTests(unittest.TestCase):
 
         for path in sorted((ROOT / 'examples').rglob('*.aid')):
             with self.subTest(path=path):
-                source = path.read_text(encoding='utf-8')
-                if path.parent.name == 'modules' and path.stem == 'main':
-                    source = path.with_name('math.aid').read_text(encoding='utf-8') + '\n' + source
+                source = example_source(path)
                 module = compile_source(source)
                 self.assertIsNotNone(module._input)
                 walk(module._input, set())

@@ -19,6 +19,8 @@ from postcheck import Obligations, any_of, both, choose, word
 import solver_bridge
 from syntax import Node
 import signedmath as sm
+import floatmath as fm
+import floatproof
 
 MEMORY = {'read', 'store', 'write', 'release', 'cancel', 'retain', 'acquire'}
 MAX_EVENTS = 512
@@ -32,18 +34,22 @@ class Inconclusive(ValueError):
 
 def default_word(ty):
     d = ty.domain
-    if not d or d.address or sm.signed(d):
+    if not d or d.address or sm.signed(d) or fm.real(d):
         return 0
     return d.low if d.value_class else d.variants[0][1]
 
 
 def arguments(proc, scalars, streams):
     """Use one FFI-valid representative for cursors not read by the body."""
+    def scalar(key,ty):
+        value=scalars.get(key,default_word(ty))
+        return value if fm.real(ty.domain) else int(value)
+
     args = []
     for token, ty in proc.params:
         name = token.s
         if ty.kind == 'int':
-            args.append(int(scalars.get(name, default_word(ty))))
+            args.append(scalar(name,ty))
         elif ty.kind == 'signal':
             args.append({'reads': list(map(int, streams.get(name, ())))})
         else:
@@ -51,7 +57,7 @@ def arguments(proc, scalars, streams):
             for index in range(ty.size):
                 key = ty.field(index)
                 label = f'{name}.{key}' if ty.record else f'{name}[{key}]'
-                fields[key] = int(scalars.get(label, default_word(ty.element(index))))
+                fields[key] = scalar(label,ty.element(index))
             row = fields if ty.record else list(fields.values())
             if ty.kind == 'view':
                 args.append(row)
@@ -106,11 +112,31 @@ def _fingerprint(program, index, check, first=None):
     return dict(bytes=len(data), queries=data.count(b'(check-sat'), sha256=sha256(data).hexdigest())
 
 
+def same_value(left,right):
+    # Keep both signs of floating zero. The separate payload_unknown
+    # obligations prevent a raw-equivalence claim based on two NaNs.
+    if type(left) is float and type(right) is float:
+        return left.hex()==right.hex()
+    if isinstance(left,list) and isinstance(right,list):
+        return len(left)==len(right) and all(same_value(a,b) for a,b in zip(left,right))
+    if isinstance(left,dict) and isinstance(right,dict):
+        return left.keys()==right.keys() and all(same_value(v,right[k]) for k,v in left.items())
+    return left==right
+
+
+def matches_model(actual, expected, domain):
+    if not fm.real(domain):
+        return actual == int(expected)
+    bits = fm.pack(actual,domain.width)
+    model = int(expected,16) if isinstance(expected,str) else expected
+    return bits == model or (fm.evaluate('is_nan',domain.width,bits) and fm.evaluate('is_nan',domain.width,model))
+
+
 def paired(left, right, name, args):
     a = trace(left, name, args)
     b = trace(right, name, args)
     x, y = observable(a), observable(b)
-    changed = sorted(k for k in x.keys() | y.keys() if x.get(k) != y.get(k))
+    changed = sorted(k for k in x.keys() | y.keys() if not same_value(x.get(k), y.get(k)))
     return dict(input=args, original=a, mutant=b, changed=changed)
 
 
@@ -145,7 +171,7 @@ def replay_rejection(left, right, name, example):
     out = pair['mutant']
     expected = {k: list(map(int, v)) for k, v in example.get('observations', {}).items()}
     if (
-        str(out['result']) != example['result']
+        not matches_model(out['result'], example['result'], left.exports[name].returns)
         or out['actions'] != example['actions']
         or out['observations'] != expected
         or out['acquire_order'] != example.get('acquire_order', [])
@@ -215,8 +241,14 @@ class CompletedCall:
         # entry requirements were asserted by the pinned replay. The failing
         # callee itself is never part of this list.
         inst = self.instruction
-        argv = [sm.wrap(model[key], arg.width) if sm.signed(arg.domain) else model[key]
-                for key, arg in zip(self.operands, inst.args, strict=True)]
+        argv = []
+        for key,arg in zip(self.operands, inst.args, strict=True):
+            bits=model[key]
+            if fm.real(arg.domain):
+                bits=f'0x{bits:0{arg.width//4}x}'
+            elif sm.signed(arg.domain):
+                bits=sm.wrap(bits,arg.width)
+            argv.append(bits)
         try:
             answer = _invoke(module, inst.resource, argv)
         except (ValueError, AssertionError, IndexError, KeyError) as error:
@@ -224,7 +256,7 @@ class CompletedCall:
         status = model[self.result]
         if sm.signed(inst.result.domain):
             status = sm.wrap(status, inst.result.width)
-        if answer['result'] != status or any(e[0] in MEMORY for e in answer['events']):
+        if not matches_model(answer['result'],status,inst.result.domain) or any(e[0] in MEMORY for e in answer['events']):
             raise Inconclusive('concrete helper result differs from the replay model')
         params = module.procs[inst.resource].params
         return dict(
@@ -294,6 +326,9 @@ class Side:
         # Both modules have already passed the real obligations. We need the
         # guarded values, not the contracts as assumptions or extra axioms.
         self.p = Executable(module, name)
+        self.payload_unknown = []
+        if fm.real(proc.returns):
+            self.payload_unknown.append(floatproof.term('is_nan',proc.result,'ret'))
         self.outputs = ['ret']
         self.events = {}
         self.graph = graph
@@ -318,7 +353,10 @@ class Side:
                         else:
                             v = fields[key, i] if (key, i) in fields else self.p.memory(key, i)
                         paths.append((on, v))
-                    self.outputs.append(self.p.share(choose(paths, word(0, width)), width))
+                    value=self.p.share(choose(paths, word(0, width)), width)
+                    self.outputs.append(value)
+                    if fm.real(ty.element(i).domain):
+                        self.payload_unknown.append(floatproof.term('is_nan',width,value))
 
         def event(op, key, index=None):
             self.events.setdefault(block.label, []).append((op, key, index))
@@ -420,7 +458,7 @@ class Side:
 
 def compare(left, right, name, timeout=5000):
     """One finite equality query, after checking the common domain is nonempty."""
-    for key in ('params', 'effects', 'result', 'returns', 'order', 'requires', 'ensures'):
+    for key in ('params', 'effects', 'result', 'returns', 'order', 'requires', 'ensures', 'fp'):
         if getattr(left.exports[name], key) != getattr(right.exports[name], key):
             raise Inconclusive(f'procedure {key} changed')
     a, b = Side(left, name, 'l_'), Side(right, name, 'r_')
@@ -432,7 +470,7 @@ def compare(left, right, name, timeout=5000):
         raise Inconclusive('observation selection budget exceeded')
     if not 1 <= timeout <= 5000:
         raise ValueError('the comparison timeout must be between 1 and 5000 ms')
-    lines = ['(set-logic QF_BV)', f'(set-option :timeout {int(timeout)})']
+    lines = [f'(set-logic {a.p.logic})', f'(set-option :timeout {int(timeout)})']
     for signal, n in sorted(lengths.items()):
         index, ty = a.p.params[signal]
         lines.extend(f'(declare-const stream_{index}_{i} (_ BitVec {ty.width}))' for i in range(n))
@@ -447,6 +485,7 @@ def compare(left, right, name, timeout=5000):
     for k in sorted(a.inputs & b.inputs):
         lines.append(f'(assert (= l_{k} r_{k}))')
     diffs = [f'(distinct {a.term(x)} {b.term(y)})' for x, y in zip(a.outputs, b.outputs, strict=True)]
+    diffs.extend(side.term(x) for side in (a,b) for x in side.payload_unknown)
     lines.extend(
         [
             '(check-sat)',
@@ -456,7 +495,7 @@ def compare(left, right, name, timeout=5000):
     )
     program = '\n'.join(lines) + '\n'
     meta = dict(
-        logic='QF_BV',
+        logic=a.p.logic,
         **query_size(program, 0),
         event_sites=[a.sites, b.sites],
     )
@@ -482,10 +521,12 @@ def compare(left, right, name, timeout=5000):
         streams[key] = l if len(l) >= len(r) else r
     args = arguments(left.exports[name], x | y, streams)
     pair = paired(left, right, name, args)
+    if not pair['changed'] and a.p.proc.fp:
+        raise Inconclusive('no concrete difference, public NaN payload identity is not guaranteed')
     if (
         not pair['changed']
-        or pair['original']['result'] != a.p.decode_word('ret', model['l_ret'])
-        or pair['mutant']['result'] != b.p.decode_word('ret', model['r_ret'])
+        or not matches_model(pair['original']['result'],a.p.decode_word('ret',model['l_ret']),a.p.proc.returns)
+        or not matches_model(pair['mutant']['result'],b.p.decode_word('ret',model['r_ret']),b.p.proc.returns)
     ):
         raise Inconclusive('a symbolic difference did not replay')
     return 'different', pair, meta
@@ -579,7 +620,8 @@ def confirm_violation(source, module, name, error, args, *, archived=None):
                     terms.append(f'(= {sym} {ob.encode_word(sym, row[ty.field(j)], ty.element(j).width)})')
     terms.append(f'(= d{index} {word(int(example["cause"] == "false"), 32)})')
     if error.code == 'E72':
-        terms.append(f'(= ret {ob.encode_word("ret", int(example["result"]), proc.result)})')
+        expected = example['result'] if fm.real(proc.returns) else int(example['result'])
+        terms.append(f'(= ret {ob.encode_word("ret", expected, proc.result)})')
     pin = f'(assert {both(*terms)})\n'
     program = ob.program() + pin
     keys = ['coverage', 'site', 'ret', *(site.active for site in ob.reads[:limit]), *ob.argument_keys]
@@ -601,7 +643,7 @@ def confirm_violation(source, module, name, error, args, *, archived=None):
     elif ob.exits[model['site']][1].token.line != example['exit_line']:
         raise Inconclusive('the failing exit did not replay')
     result = dict(
-        logic='QF_BV',
+        logic=ob.logic,
         condition=example['condition'],
         cause=example['cause'],
         **query_size(program, index),

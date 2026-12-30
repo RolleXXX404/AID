@@ -6,6 +6,7 @@ its signature, executable body, existing clauses or dependencies is removed.
 
 from __future__ import annotations
 from signedmath import signed
+from floatmath import real
 
 from collections import Counter
 import subprocess
@@ -29,6 +30,8 @@ def alternatives(terms):
 
 def candidates(proc, graph, codes):
     domain = proc.returns
+    if real(domain):
+        raise ValueError('outcomes requires an integer return code')
     if codes:
         values = list(codes)
     elif domain and domain.variants:

@@ -66,9 +66,17 @@ def previous(source):
             yield 'E01', source[pos], line, col
             return
         text = m.group()
+        end = m.end()
+        if text[0].isdigit() and not text.startswith('0x'):
+            # A range delimiter never starts a fractional part.
+            for pattern in (r'\.[0-9](?:_?[0-9])*',r'[eE][+-]?[0-9](?:_?[0-9])*'):
+                suffix = re.compile(pattern).match(source,end)
+                if suffix:
+                    text += suffix[0]
+                    end = suffix.end()
         if not text.isspace() and not text.startswith('//'):
             yield 'token', text, line, col
-        pos = m.end()
+        pos = end
         if '\n' in text:
             line, col = line + text.count('\n'), len(text) - text.rfind('\n')
         else:

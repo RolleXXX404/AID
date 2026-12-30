@@ -13,6 +13,7 @@ E14 Use a nonempty bit range contained in the input word.
 E15 Bound the shift count below the word width on every path.
 E16 Prove a safe range with a guard or use checked arithmetic with a failure branch.
 E17 Prove the divisor is nonzero or use div_checked or rem_checked with a failure branch.
+E18 Declare uses [fp] for floating arithmetic and keep it separate from atomic and linear protocols.
 E20 Choose an operation compatible with the resource's declared kind.
 E21 Declare the required effect in uses, including its success code when applicable.
 E22 List every slot and receipt exactly once in ordered [...] after uses.

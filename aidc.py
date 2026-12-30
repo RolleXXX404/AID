@@ -275,7 +275,9 @@ def execute(parser,args):
             else:
                 data = (json.dumps([dict(o.summary(),procedure=m.source_name(o.procedure)) for o in proofs], indent=2) + '\n').encode()
         elif args.action == 'run':
-            data = (json.dumps(run(m, args.proc, json.loads(args.args)), indent=2) + '\n').encode()
+            from floatmath import DecimalInput
+            inputs = json.loads(args.args, parse_float=DecimalInput)
+            data = (json.dumps(run(m, args.proc, inputs), indent=2, allow_nan=False) + '\n').encode()
         elif args.action == 'abi':
             if args.compare_abi:
                 from abi_peer import compare

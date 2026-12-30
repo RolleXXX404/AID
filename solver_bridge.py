@@ -1,4 +1,4 @@
-"""Small Z3 C API adapter for compiler-generated QF_BV. Also embedded by aidc-rs."""
+"""Z3 C API adapter for AID bit-vectors and explicit floating profiles."""
 
 from __future__ import annotations
 
@@ -148,6 +148,8 @@ def large_context(program):
 
 
 def check_command(program):
+    if program.startswith('(set-logic QF_FPBV)'):
+        return '(check-sat-using (then simplify fpa2bv simplify solve-eqs qfbv))'
     # Only the optional matrix checker emits this marker. Canonicalize
     # commutative BV operations before comparing clamped products.
     if '; aid: matrix clamped products\n' in program:
@@ -202,6 +204,8 @@ def strategy(program, mode='default'):
     if mode == 'default':
         return check_command(program)
     if mode == 'simplify':
+        if program.startswith('(set-logic QF_FPBV)'):
+            return '(check-sat-using (then simplify fpa2bv simplify bit-blast sat))'
         return '(check-sat-using (then simplify solve-eqs simplify qfbv))'
     raise SolverError('unsupported solver strategy')
 

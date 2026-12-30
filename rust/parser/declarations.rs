@@ -144,6 +144,29 @@ impl<'s> Parser<'s> {
             }
             return Ok(v);
         }
+        if numeric::floating(ty.domain) {
+            let bad = || t.error("E10", "floating literal out of range");
+            return match expr.kind {
+                Expr::Literal(k) => {
+                    crate::real::integer(k, t.text == "-", ty.width).ok_or_else(bad)
+                }
+                Expr::Decimal(digits) => {
+                    crate::real::literal(digits, t.text == "-", ty.width).ok_or_else(bad)
+                }
+                Expr::Neg(inner) => {
+                    crate::real::constant(t, self.eval(inner, ty, depth + 1)?, None, ty.width)
+                }
+                Expr::Binary(x, y) if matches!(t.text, "+" | "-" | "*" | "/") => {
+                    crate::real::constant(
+                        t,
+                        self.eval(x, ty, depth + 1)?,
+                        Some(self.eval(y, ty, depth + 1)?),
+                        ty.width,
+                    )
+                }
+                _ => Err(t.error("E53", "expected a closed floating expression")),
+            };
+        }
         if numeric::signed(ty.domain) {
             return match expr.kind {
                 Expr::Literal(k) => numeric::literal(t, k, ty.width)
@@ -198,7 +221,7 @@ impl<'s> Parser<'s> {
             Expr::Literal(_) => Err(t.error("E10", "constant too wide")),
             Expr::Code(index) if t.text == "code" => {
                 if let Expr::Constant(_, other) = self.exprs[index].kind
-                    && numeric::signed(other.domain)
+                    && (numeric::signed(other.domain) || numeric::floating(other.domain))
                 {
                     return Err(t.error("E55", "signed integers are not nominal codes"));
                 }

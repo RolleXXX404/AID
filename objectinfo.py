@@ -74,7 +74,7 @@ def functions(data, sections):
             yield string_at(strings, name), info >> 4, index, value, code
 
 
-def inspect_elf(data, target, references, *, simd=None, inspect_code=None):
+def inspect_elf(data, target, references, *, simd=None, inspect_code=None, fp_symbols=()):
     sections = elf_sections(data, target)
     relocated = {s.info for s in sections if s.kind in (4, 9) and s.size}
     sizes = [dict(name=s.name, bytes=s.size, alignment=s.align, writable=bool(s.flags & 1),
@@ -82,11 +82,11 @@ def inspect_elf(data, target, references, *, simd=None, inspect_code=None):
     symbols = []
     listing = []
     for name, binding, index, start, code in functions(data, sections):
-        assembly = disassemble(code, target, start, simd=simd)
+        assembly = disassemble(code, target, start, simd=simd, fp=name in fp_symbols)
         if inspect_code is not None:
             inspect_code(name, assembly)
         digest = sha256(code).hexdigest()
-        match = references.get(target, {}).get(name) if simd is None else None
+        match = references.get(target, {}).get(name) if simd is None and name not in fp_symbols else None
         if not match or digest != match['sha256'] or index in relocated:
             match = None
         symbols.append(dict(name=name, global_symbol=binding != 0, section=sections[index].name,

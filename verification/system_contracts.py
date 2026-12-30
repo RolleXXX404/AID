@@ -30,6 +30,7 @@ from test_products import product_cases
 from test_division import cases as division_cases, EXAMPLE as DIVISION
 from test_signed import cases as signed_cases, EXAMPLE as SIGNED
 from test_ordered_math import cases as order_cases, SCALE
+from test_floating import cases as fp_cases, EXAMPLE as FLOATING
 
 EXAMPLES = ROOT / 'examples/systems'
 
@@ -87,9 +88,11 @@ def cases():
         yield from division_cases(width)
         yield from signed_cases(width)
         yield from order_cases(width)
+        yield from fp_cases(width)
     yield SCALE, 'OK'
     yield DIVISION.read_text(encoding='ascii'), 'OK'
     yield SIGNED.read_text(encoding='ascii'), 'OK'
+    yield FLOATING.read_text(encoding='ascii'), 'OK'
     for path in sorted(EXAMPLES.glob('*.aid')):
         yield path.read_text(encoding='ascii'), 'OK'
     address = (EXAMPLES / 'address.aid').read_text(encoding='ascii')
@@ -129,7 +132,7 @@ def main():
     solver = z3_api()
     if args.rust:
         check_index_selection(solver)
-    for path in [*sorted(EXAMPLES.glob('*.aid')), DIVISION, SIGNED]:
+    for path in [*sorted(EXAMPLES.glob('*.aid')), DIVISION, SIGNED, FLOATING]:
         module, proofs = compile_with_proofs(path.read_text(encoding='ascii'))
         if args.rust and proofs:
             result = subprocess.run(

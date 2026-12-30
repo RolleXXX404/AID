@@ -80,6 +80,7 @@ struct Parser<'s> {
     aliases: BTreeMap<&'s str, &'s str>,
     result: Type,
     in_post: bool,
+    fp: bool,
     in_pre: bool,
     exprs: Vec<Expression<'s>>,
     indices: BTreeMap<&'s str, u64>,
@@ -111,6 +112,7 @@ pub fn parse(mut lexer: Lexer<'_>) -> Result<Program<'_>> {
         aliases: BTreeMap::new(),
         result: Type::scalar(64, None),
         in_post: false,
+        fp: false,
         in_pre: false,
         exprs: Vec::new(),
         indices: BTreeMap::new(),
@@ -289,13 +291,17 @@ impl<'s> Parser<'s> {
         self.params = params.iter().map(|(n, t)| (n.text, *t)).collect();
         self.result = self.scalar()?;
         let result = self.result.width;
-        let effects = if internal && self.current.text != "uses" {
+        self.fp = false;
+        let mut effects = if internal && self.current.text != "uses" {
             vec![]
         } else {
             self.expect("uses")?;
             self.expect("[")?;
             self.list("]", Self::effect)?
         };
+        if self.fp {
+            effects.retain(|e| e.at.text != "fp");
+        }
         let order = if self.accept("ordered")? {
             self.expect("[")?;
             Some(self.list("]", Self::name)?)
@@ -369,6 +375,7 @@ impl<'s> Parser<'s> {
             ensures,
             families,
             effects,
+            fp: self.fp,
             order,
             body,
         })
@@ -450,6 +457,17 @@ impl<'s> Parser<'s> {
 
     fn effect(&mut self) -> Result<Effect<'s>> {
         let at = self.take()?;
+        if at.text == "fp" {
+            if self.fp {
+                return Err(at.error("E23", "duplicate fp profile"));
+            }
+            self.fp = true;
+            return Ok(Effect {
+                at,
+                name: at,
+                success: None,
+            });
+        }
         if !matches!(
             at.text,
             "read" | "write" | "publish" | "acquire" | "consume"
@@ -820,6 +838,137 @@ impl<'s> Parser<'s> {
         Ok(self.push(key, kind))
     }
 
+    fn named_expression(&mut self, depth: usize) -> Result<Id> {
+        let name = self.name()?;
+        Ok(
+            if name.text == "when" && matches!(self.current.text, "(" | "{") {
+                if self.in_post {
+                    return Err(name.error("E70", "when is executable syntax"));
+                }
+                self.when_expression(name, depth)?
+            } else if let Some(&v) = self.indices.get(name.text) {
+                let id = self.push(name, Expr::Literal(v));
+                if !self.in_post {
+                    self.exprs[id].induction = Some(IndexUse {
+                        name: name.text,
+                        origin: v,
+                    });
+                }
+                id
+            } else if self.in_post && name.text == "result" {
+                if self.in_pre {
+                    return Err(name.error("E75", "result is unavailable before the call"));
+                }
+                self.push(name, Expr::Name)
+            } else if self.in_post
+                && matches!(name.text, "reads" | "observed" | "before")
+                && self.current.text == "("
+            {
+                if self.in_pre {
+                    return Err(name.error("E75", "acquire history is unavailable before the call"));
+                }
+                self.expect("(")?;
+                let signal = self.name()?;
+                let index = if name.text != "reads" {
+                    self.expect(",")?;
+                    Some(self.expr(1, depth + 1)?)
+                } else {
+                    None
+                };
+                let op = if name.text == "before" {
+                    self.expect(",")?;
+                    let other = self.name()?;
+                    self.expect(",")?;
+                    let second = self.expr(1, depth + 1)?;
+                    Expr::Before(Box::new([
+                        (signal, index.expect("first index")),
+                        (other, second),
+                    ]))
+                } else {
+                    Expr::History(signal, index)
+                };
+                self.expect(")")?;
+                self.push(name, op)
+            } else if self.in_post
+                && matches!(
+                    name.text,
+                    "published" | "cancelled" | "consumed" | "retained"
+                )
+                && self.accept("(")?
+            {
+                let operand = self.name()?;
+                self.expect(")")?;
+                self.push(name, Expr::Outcome(operand))
+            } else if self.in_post && name.text == "old" && self.accept("(")? {
+                let id = self.expr(1, depth + 1)?;
+                self.expect(")")?;
+                if !matches!(self.exprs[id].kind, Expr::Member(_) | Expr::Index(_)) {
+                    return Err(name.error("E70", "old() expects a memory field or cell"));
+                }
+                self.push(name, Expr::Old(id))
+            } else if self.fp && crate::real::unary(name.text) && self.accept("(")? {
+                let child = self.expr(1, depth + 1)?;
+                self.expect(")")?;
+                self.push(name, Expr::Floating(child))
+            } else if matches!(name.text, "code" | "raw") && self.accept("(")? {
+                let child = self.expr(1, depth + 1)?;
+                self.expect(")")?;
+                self.push(name, Expr::Code(child))
+            } else if let Some(&(v, ty)) = self.constants.get(name.text) {
+                self.push(name, Expr::Constant(v, ty))
+            } else if self.current.text == "(" && self.domains.contains_key(name.text) {
+                self.take()?;
+                let id = self.domains[name.text];
+                if self.definitions[id].value.is_none() {
+                    return Err(name.error("E91", "only value classes have numeric constructors"));
+                }
+                let inner = self.expr(1, depth + 1)?;
+                self.expect(")")?;
+                self.push(name, Expr::Wrap(inner, id))
+            } else if self.current.text == "." && self.domains.contains_key(name.text) {
+                let (v, ty) = self.variant(name)?;
+                self.push(name, Expr::Constant(v, ty))
+            } else if self.current.text == "."
+                && !self.wires.contains_key(name.text)
+                && self.definitions.iter().any(|d| d.value.is_some())
+                && self
+                    .params
+                    .get(name.text)
+                    .is_none_or(|p| p.record.is_none())
+            {
+                self.push(name, Expr::Name)
+            } else if self.current.text == "."
+                && self.params.contains_key(name.text)
+                && !self.wires.contains_key(name.text)
+            {
+                let member = self.member(name)?;
+                self.push(name, Expr::Member(member))
+            } else if self.current.text == "." {
+                self.wire_expr(name, depth + 1)?
+            } else if self.current.text == "[" {
+                self.indexed(name)?;
+                let index = if self.in_post && self.indices.contains_key(self.current.text) {
+                    let source = self.take()?;
+                    let value = self.displaced_index(self.indices[source.text])?;
+                    self.push(source, Expr::Literal(value))
+                } else {
+                    self.expr(1, depth + 1)?
+                };
+                self.expect("]")?;
+                self.push(name, Expr::Index(index))
+            } else if self.current.text == "(" {
+                if self.in_post {
+                    return Err(name.error("E70", "contracts cannot call executable functions"));
+                }
+                self.take()?;
+                let args = self.list(")", |p| p.expr(1, depth + 1))?;
+                self.push(name, Expr::Call(args))
+            } else {
+                self.push(name, Expr::Name)
+            },
+        )
+    }
+
     fn expr(&mut self, min: u8, depth: usize) -> Result<Id> {
         if depth >= MAX_DEPTH {
             return Err(self
@@ -838,7 +987,12 @@ impl<'s> Parser<'s> {
             }
             "-" => {
                 self.take()?;
-                if self.current.text.as_bytes()[0].is_ascii_digit() {
+                if self.current.text.as_bytes()[0].is_ascii_digit()
+                    && crate::real::decimal(self.current.text)
+                {
+                    let value = self.take()?;
+                    self.push(at, Expr::Decimal(value.text))
+                } else if self.current.text.as_bytes()[0].is_ascii_digit() {
                     let value = self.take()?.number()?;
                     self.push(at, Expr::Literal(value))
                 } else {
@@ -884,137 +1038,14 @@ impl<'s> Parser<'s> {
                 self.push(at, Expr::Acquire(signal))
             }
             text if text.as_bytes()[0].is_ascii_digit() => {
-                let value = self.take()?.number()?;
-                self.push(at, Expr::Literal(value))
-            }
-            _ => {
-                let name = self.name()?;
-                if name.text == "when" && matches!(self.current.text, "(" | "{") {
-                    if self.in_post {
-                        return Err(name.error("E70", "when is executable syntax"));
-                    }
-                    self.when_expression(name, depth)?
-                } else if let Some(&v) = self.indices.get(name.text) {
-                    let id = self.push(name, Expr::Literal(v));
-                    if !self.in_post {
-                        self.exprs[id].induction = Some(IndexUse {
-                            name: name.text,
-                            origin: v,
-                        });
-                    }
-                    id
-                } else if self.in_post && name.text == "result" {
-                    if self.in_pre {
-                        return Err(name.error("E75", "result is unavailable before the call"));
-                    }
-                    self.push(name, Expr::Name)
-                } else if self.in_post
-                    && matches!(name.text, "reads" | "observed" | "before")
-                    && self.current.text == "("
-                {
-                    if self.in_pre {
-                        return Err(
-                            name.error("E75", "acquire history is unavailable before the call")
-                        );
-                    }
-                    self.expect("(")?;
-                    let signal = self.name()?;
-                    let index = if name.text != "reads" {
-                        self.expect(",")?;
-                        Some(self.expr(1, depth + 1)?)
-                    } else {
-                        None
-                    };
-                    let op = if name.text == "before" {
-                        self.expect(",")?;
-                        let other = self.name()?;
-                        self.expect(",")?;
-                        let second = self.expr(1, depth + 1)?;
-                        Expr::Before(Box::new([
-                            (signal, index.expect("first index")),
-                            (other, second),
-                        ]))
-                    } else {
-                        Expr::History(signal, index)
-                    };
-                    self.expect(")")?;
-                    self.push(name, op)
-                } else if self.in_post
-                    && matches!(
-                        name.text,
-                        "published" | "cancelled" | "consumed" | "retained"
-                    )
-                    && self.accept("(")?
-                {
-                    let operand = self.name()?;
-                    self.expect(")")?;
-                    self.push(name, Expr::Outcome(operand))
-                } else if self.in_post && name.text == "old" && self.accept("(")? {
-                    let id = self.expr(1, depth + 1)?;
-                    self.expect(")")?;
-                    if !matches!(self.exprs[id].kind, Expr::Member(_) | Expr::Index(_)) {
-                        return Err(name.error("E70", "old() expects a memory field or cell"));
-                    }
-                    self.push(name, Expr::Old(id))
-                } else if matches!(name.text, "code" | "raw") && self.accept("(")? {
-                    let child = self.expr(1, depth + 1)?;
-                    self.expect(")")?;
-                    self.push(name, Expr::Code(child))
-                } else if let Some(&(v, ty)) = self.constants.get(name.text) {
-                    self.push(name, Expr::Constant(v, ty))
-                } else if self.current.text == "(" && self.domains.contains_key(name.text) {
-                    self.take()?;
-                    let id = self.domains[name.text];
-                    if self.definitions[id].value.is_none() {
-                        return Err(
-                            name.error("E91", "only value classes have numeric constructors")
-                        );
-                    }
-                    let inner = self.expr(1, depth + 1)?;
-                    self.expect(")")?;
-                    self.push(name, Expr::Wrap(inner, id))
-                } else if self.current.text == "." && self.domains.contains_key(name.text) {
-                    let (v, ty) = self.variant(name)?;
-                    self.push(name, Expr::Constant(v, ty))
-                } else if self.current.text == "."
-                    && !self.wires.contains_key(name.text)
-                    && self.definitions.iter().any(|d| d.value.is_some())
-                    && self
-                        .params
-                        .get(name.text)
-                        .is_none_or(|p| p.record.is_none())
-                {
-                    self.push(name, Expr::Name)
-                } else if self.current.text == "."
-                    && self.params.contains_key(name.text)
-                    && !self.wires.contains_key(name.text)
-                {
-                    let member = self.member(name)?;
-                    self.push(name, Expr::Member(member))
-                } else if self.current.text == "." {
-                    self.wire_expr(name, depth + 1)?
-                } else if self.current.text == "[" {
-                    self.indexed(name)?;
-                    let index = if self.in_post && self.indices.contains_key(self.current.text) {
-                        let source = self.take()?;
-                        let value = self.displaced_index(self.indices[source.text])?;
-                        self.push(source, Expr::Literal(value))
-                    } else {
-                        self.expr(1, depth + 1)?
-                    };
-                    self.expect("]")?;
-                    self.push(name, Expr::Index(index))
-                } else if self.current.text == "(" {
-                    if self.in_post {
-                        return Err(name.error("E70", "contracts cannot call executable functions"));
-                    }
-                    self.take()?;
-                    let args = self.list(")", |p| p.expr(1, depth + 1))?;
-                    self.push(name, Expr::Call(args))
+                let value = self.take()?;
+                if crate::real::decimal(text) {
+                    self.push(at, Expr::Decimal(text))
                 } else {
-                    self.push(name, Expr::Name)
+                    self.push(at, Expr::Literal(value.number()?))
                 }
             }
+            _ => self.named_expression(depth)?,
         };
         if self.current.text == "." && self.definitions.iter().any(|d| d.value.is_some()) {
             self.take()?;

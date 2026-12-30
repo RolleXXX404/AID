@@ -620,6 +620,27 @@ fn nested_signed_blocks_and_arithmetic_keep_both_depth_budgets() {
 }
 
 #[test]
+fn floating_profile_and_deep_arithmetic() {
+    let fp = "proc f(x:float)->f32 uses[fp]{return x*0.25+1.0;}";
+    let normal = compile(fp, Target::Aarch64).unwrap().llvm_ir();
+    assert!(normal.contains("fmul float") && normal.contains("fadd float"));
+    assert!(!normal.contains("fast "));
+    error(&fp.replace("[fp]", "[]"), "E18");
+    error(&fp.replace("*0.25", "*%0.25"), "E12");
+    let depth = 123;
+    let src = format!(
+        "proc f(x:double)->double uses[fp]{{{}return {}x;{}}}",
+        "guard is_finite(x) else {".repeat(depth),
+        "-".repeat(depth),
+        "}return x;".repeat(depth)
+    );
+    let m = compile(&src, Target::Riscv64).unwrap();
+    let ir = m.llvm_ir();
+    assert_eq!(ir.matches("fneg double").count(), depth);
+    assert!(ir.contains("!\"target-abi\", !\"lp64\""));
+}
+
+#[test]
 fn explicit_offsets_and_address_domains() {
     let source = include_str!("../examples/systems/layout.aid");
     let ir = compile(source, Target::Aarch64).unwrap().llvm_ir();

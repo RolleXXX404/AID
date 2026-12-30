@@ -5,6 +5,8 @@ from dataclasses import dataclass, field, replace
 from hashlib import sha256
 from types import MappingProxyType
 import signedmath as sm
+import floatmath as fm
+from syntax import F64, has_fp_type
 from ownership import Rights
 from flow import Store, Change, LoanRef
 
@@ -391,6 +393,8 @@ def narrow(env, cond, truth):
         masked_edge(env, a, op, k)
         return
     old = table[key]
+    if fm.real(old.ref.domain):
+        return
     lo, hi = old.lo, old.hi
     if op in ('>=', '>', '=='):
         lo = max(lo, k + int(op == '>'))
@@ -460,6 +464,10 @@ class Checker:
 
     def function(self):
         env = State({}, {}, set(), [])
+        if not self.p.fp and (fm.real(self.p.returns) or any(has_fp_type(t) for _, t in self.p.params)):
+            self.p.name.fail('E18', 'floating signature requires uses [fp]')
+        if self.p.fp and any(t.kind in ('slot','receipt','signal') for _,t in self.p.params):
+            self.p.name.fail('E18', 'fp is not allowed in an atomic or linear protocol')
         if self.p.name.s in {'memset','memcpy','memmove','memcmp','bzero','bcopy','bcmp'} or self.p.name.s.startswith('__'):
             self.p.name.fail('E06', 'reserved runtime symbol')
 
@@ -527,7 +535,7 @@ class Checker:
             if n.op in ('choice', 'select'):
                 v = self.choice(env, n, expected)
             else:
-                v = self.compute(env, n, domain if sm.signed(domain) else width)
+                v = self.compute(env, n, domain if sm.signed(domain) or fm.real(domain) else width)
         finally:
             self.value_depth -= 1
         # Each read has a fresh SSA definition. Only facts can survive
@@ -539,6 +547,8 @@ class Checker:
                 table[key] = v
         if v.cast and not representation:
             v = replace(v, ref=replace(v.ref, domain=v.cast), cast=None)
+        if fm.real(v.ref.domain) and not self.p.fp:
+            n.t.fail('E18', 'floating expression requires uses [fp]')
         if expected is not None and domain != v.ref.domain:
             want = domain.name.s if domain else f'u{width}'
             got = v.ref.domain.name.s if v.ref.domain else f'u{v.w}'
@@ -547,7 +557,7 @@ class Checker:
         if expected is not None and v.w != width:
             n.t.fail('E12', f'type mismatch: expected {width} bits, got {v.w}')
         self.widths[id(n)] = v.w
-        if sm.signed(v.ref.domain):
+        if sm.signed(v.ref.domain) or fm.real(v.ref.domain):
             self.numbers[id(n)] = v.ref.domain
         if self.trace is not None and n.op == 'lit' and n.loop is not None:
             self.trace.literal(n, v.ref)
@@ -620,6 +630,8 @@ class Checker:
                     t.fail('E70', 'acquire history is available only in ensures')
                 t.fail('E78',f'unknown or unavailable function {t.s}')
             fn = callee.procedure
+            if fn.fp and not self.p.fp:
+                t.fail('E18', 'a call to an fp helper requires uses [fp]')
             if len(args)!=len(fn.params):
                 t.fail('E77',f'{t.s} expects {len(fn.params)} arguments, got {len(args)}',
                        notes=[Note(fn.name,'declared here')])
@@ -647,8 +659,8 @@ class Checker:
                          Note(c.name, 'constant declared here'))
         if op in ('code','raw'):
             value = self.value(env, args[0])
-            if sm.signed(value.ref.domain):
-                t.fail('E55', 'signed integers are not nominal codes')
+            if sm.signed(value.ref.domain) or fm.real(value.ref.domain):
+                t.fail('E55', 'numeric values are not nominal codes')
             if value.ref.domain and value.ref.domain.value_class:
                 t.fail('E91',f'use .{value.ref.domain.member} to read the underlying value')
             if op == 'raw' and not (value.ref.domain and value.ref.domain.address):
@@ -658,13 +670,38 @@ class Checker:
             if not value.ref.domain:
                 t.fail('E55', 'code() expects an enum or error value')
             return replace(value, ref=self.operation(t, op, value.w, [value.ref]))
+        if op == 'to_float':
+            operand, target = args
+            x = self.value(env, operand, target if operand.op == 'real' else None)
+            if x.w == 1 or (x.ref.domain and not sm.signed(x.ref.domain) and not fm.real(x.ref.domain)):
+                t.fail('E55', 'floating conversion requires a number')
+            return top(self.operation(t, op, target.width, [x.ref], domain=target))
+        if op in fm.FUNCTIONS:
+            x = self.value(env, args[0], expected if fm.real(expected) else None)
+            if not fm.real(x.ref.domain):
+                t.fail('E12', f'{op} requires a floating operand')
+            if op in fm.PREDICATES:
+                return top(self.operation(t, op, 1, [x.ref]))
+            return top(self.operation(t, op, x.w, [x.ref], domain=x.ref.domain))
         if op == 'neg':
             x = self.value(env, args[0], expected)
+            if fm.real(x.ref.domain):
+                return top(self.operation(t, op, x.w, [x.ref], domain=x.ref.domain))
             if not sm.signed(x.ref.domain):
                 t.fail('E12', 'unary minus requires a signed operand')
             if x.lo == x.ref.domain.low:
                 env.fail(t, 'E16', 'negation may overflow at the signed minimum', x)
             return Value(self.operation(t, op, x.w, [x.ref], domain=x.ref.domain), -x.hi, -x.lo)
+        if op == 'real' or op == 'lit' and isinstance(expected, Domain) and fm.real(expected):
+            d = expected if isinstance(expected, Domain) and fm.real(expected) else F64
+            if n.loop is not None:
+                t.fail('E55', 'convert the loop index explicitly')
+            try:
+                bits = (fm.decimal(args[0], d.width) if op == 'real' else
+                        fm.literal_integer(args[0], d.width, negative_zero=t.s == '-' and not args[0]))
+            except ValueError as ex:
+                t.fail('E10', str(ex))
+            return top(Ref(bits, d.width, d))
         if op == 'lit':
             if expected is None and t.s == '-':
                 expected = I64
@@ -737,14 +774,23 @@ class Checker:
                 env.observed.add((root, i.lo))
             return top(self.operation(t, op, ty.width, [i.ref], resource=root, domain=ty.domain))
         context = None if op in CMP else expected
+        if context is None and args[0].op in ('lit','real') and args[1].op in ('lit','real') and (
+                args[0].op == 'real' or args[1].op == 'real'):
+            context = F64
         if context is None and args[0].op == args[1].op == 'lit' and '-' in (args[0].t.s, args[1].t.s):
             context = I64
-        if args[0].op == 'lit' and context is None:
+        if args[0].op in ('lit','real') and context is None:
             b = self.value(env, args[1])
             a = self.value(env, args[0], b.ref.domain or b.w)
         else:
             a = self.value(env, args[0], context)
             b = self.value(env, args[1], a.ref.domain or a.w)
+        if fm.real(a.ref.domain):
+            if op in CMP:
+                return top(self.operation(t, op, 1, [a.ref, b.ref]))
+            if op not in fm.OPERATORS:
+                t.fail('E12', f'{op} is not a floating operation')
+            return top(self.operation(t, op, a.w, [a.ref, b.ref], domain=a.ref.domain))
         if a.ref.domain and not sm.signed(a.ref.domain) and op not in ('==', '!='):
             t.fail('E55', 'only equality is defined for nominal codes, use code() for integers')
         if a.w == 1:

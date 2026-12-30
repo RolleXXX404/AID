@@ -1,4 +1,4 @@
-//! Only internally constructed QF_BV goes to the solver. External code and
+//! Only internally constructed QF_BV or QF_FPBV goes to the solver. External code and
 //! user identifiers never appear in the SMT terms. Never accept unknown.
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::{self, Write};
@@ -176,6 +176,9 @@ fn large_context(program: &str) -> bool {
 }
 
 pub(crate) fn check_command(program: &str) -> &'static str {
+    if program.starts_with("(set-logic QF_FPBV)") {
+        return "(check-sat-using (then simplify fpa2bv simplify solve-eqs qfbv))";
+    }
     #[cfg(feature = "research-matrix")]
     if program.contains("; aid: matrix clamped products\n") {
         return "(check-sat-using (then (using-params simplify :bv-sort-ac true) solve-eqs qfbv))";

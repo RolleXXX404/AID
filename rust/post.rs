@@ -2,7 +2,8 @@
 //! of execution paths and no re-parsing of the Python CFG or LLVM IR.
 use crate::ast::*;
 use crate::lexer::Token;
-use crate::numeric::{self, Widths, signed};
+use crate::numeric::{self, Widths, floating, signed};
+mod float;
 use crate::{MAX_DEPTH, Result, solver};
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
@@ -130,6 +131,7 @@ struct Proof<'a, 's> {
     params: BTreeMap<&'s str, (usize, Type)>,
     input: BTreeMap<String, String>,
     signed_names: BTreeMap<String, u8>,
+    float_names: BTreeMap<String, u8>,
     exits: Vec<Exit<'s>>,
     serial: usize,
     reads: Vec<Acquisition<'s>>,
@@ -446,6 +448,8 @@ impl<'a, 's> Proof<'a, 's> {
             writeln!(self.smt, "(declare-const {key} {})", sort(ty.width)).unwrap();
             if signed(ty.domain) {
                 self.signed_names.insert(key.clone(), ty.width);
+            } else if floating(ty.domain) {
+                self.float_names.insert(key.clone(), ty.width);
             } else if let Some(domain) = ty.domain
                 && !self.program.domains[domain].address
             {
@@ -561,6 +565,36 @@ impl<'a, 's> Proof<'a, 's> {
                 return result;
             }
             Expr::Name => return state.names[x.at.text].clone(),
+            Expr::Floating(inner) => {
+                let arg = self.program_value(state, *inner);
+                let width = self.widths[*inner];
+                if numeric::builtin(x.at.text).is_some() {
+                    float::convert(
+                        &arg,
+                        width,
+                        self.widths.fp(*inner),
+                        self.widths.signed(*inner),
+                        w,
+                    )
+                } else {
+                    float::unary(x.at.text, width, &arg)
+                }
+            }
+            Expr::Decimal(digits) => {
+                return bv(
+                    crate::real::literal(digits, x.at.text == "-", w).expect("checked decimal"),
+                    w,
+                );
+            }
+            Expr::Literal(v) if self.widths.fp(id) => {
+                return bv(
+                    crate::real::integer(*v, x.at.text == "-", w).expect("checked FP literal"),
+                    w,
+                );
+            }
+            Expr::Neg(inner) if self.widths.fp(id) => {
+                float::unary("-", w, &self.program_value(state, *inner))
+            }
             Expr::Neg(inner) => format!("(bvneg {})", self.program_value(state, *inner)),
             Expr::Literal(v) if x.at.text == "-" => return bv(v.wrapping_neg() & mask(w), w),
             Expr::Literal(v) | Expr::Constant(v, _) => return bv(*v, w),
@@ -602,7 +636,9 @@ impl<'a, 's> Proof<'a, 's> {
             Expr::Binary(l, r) => {
                 let a = self.program_value(state, *l);
                 let b = self.program_value(state, *r);
-                if self.widths.signed(*l) {
+                if self.widths.fp(*l) {
+                    float::binary(x.at.text, self.widths[*l], &a, &b)
+                } else if self.widths.signed(*l) {
                     signed_apply(x.at.text, &a, &b)
                 } else {
                     apply(x.at.text, &a, &b)
@@ -927,9 +963,22 @@ impl<'a, 's> Proof<'a, 's> {
                     .ok_or_else(|| at.error("E70", "expected a scalar parameter or result"))?;
                 Symbol::new(format!("p{p}"), ty)
             }
+            Expr::Decimal(digits) => {
+                let ty = expected
+                    .filter(|t| floating(t.domain))
+                    .unwrap_or(Type::scalar(64, Some(numeric::F64)));
+                let bits = crate::real::literal(digits, at.text == "-", ty.width)
+                    .ok_or_else(|| at.error("E71", "floating literal outside range"))?;
+                Symbol::new(bv(bits, ty.width), ty)
+            }
             Expr::Literal(k) => {
                 let w = expected.map_or(64, |t| t.width);
                 let domain = expected.and_then(|t| t.domain);
+                if floating(domain) {
+                    let bits = crate::real::integer(*k, at.text == "-", w)
+                        .ok_or_else(|| at.error("E71", "inexact integer in floating expression"))?;
+                    return Ok(Symbol::new(bv(bits, w), Type::scalar(w, domain)));
+                }
                 if signed(domain) || (expected.is_none() && at.text == "-") {
                     let bits = numeric::literal(at, *k, w)
                         .ok_or_else(|| at.error("E71", "signed literal out of range"))?;
@@ -1058,6 +1107,19 @@ impl<'a, 's> Proof<'a, 's> {
                 let comparison = matches!(at.text, "==" | "!=" | "<" | ">" | "<=" | ">=");
                 let mut context = if comparison { None } else { expected };
                 if context.is_none()
+                    && [*x, *y].iter().all(|&i| {
+                        matches!(
+                            self.program.exprs[i].kind,
+                            Expr::Literal(_) | Expr::Decimal(_)
+                        )
+                    })
+                    && [*x, *y]
+                        .iter()
+                        .any(|&i| matches!(self.program.exprs[i].kind, Expr::Decimal(_)))
+                {
+                    context = Some(Type::scalar(64, Some(numeric::F64)));
+                }
+                if context.is_none()
                     && [*x, *y]
                         .iter()
                         .all(|&i| matches!(self.program.exprs[i].kind, Expr::Literal(_)))
@@ -1068,8 +1130,10 @@ impl<'a, 's> Proof<'a, 's> {
                     context = Some(Type::scalar(64, Some(numeric::I64)));
                 }
                 let (a, b) = if context.is_none()
-                    && matches!(self.program.exprs[*x].kind, Expr::Literal(_))
-                {
+                    && matches!(
+                        self.program.exprs[*x].kind,
+                        Expr::Literal(_) | Expr::Decimal(_)
+                    ) {
                     let b = self.contract(*y, None, next)?;
                     (self.contract(*x, Some(b.ty), next)?, b)
                 } else {
@@ -1077,6 +1141,18 @@ impl<'a, 's> Proof<'a, 's> {
                     let b = self.contract(*y, Some(a.ty), next)?;
                     (a, b)
                 };
+                if floating(a.ty.domain) {
+                    if !comparison && !matches!(at.text, "+" | "-" | "*" | "/") {
+                        return Err(at.error("E71", "not a floating operation"));
+                    }
+                    let ty = if comparison { bool_ty() } else { a.ty };
+                    let term = float::binary(at.text, a.ty.width, &a.raw, &b.raw);
+                    return Ok(Symbol {
+                        raw: self.define(ty.width, term),
+                        ty,
+                        defined: format!("(and {} {})", a.defined, b.defined),
+                    });
+                }
                 if signed(a.ty.domain) {
                     let ty = if comparison {
                         bool_ty()
@@ -1130,25 +1206,28 @@ impl<'a, 's> Proof<'a, 's> {
         })
     }
 
-    fn contract(&mut self, id: Id, expected: Option<Type>, depth: usize) -> Result<Symbol> {
+    // Keep the frame of the common recursive dispatcher small, even for
+    // mixed contracts near the structural depth limit in a debug build.
+    fn contract_unary(&mut self, id: Id, expected: Option<Type>, next: usize) -> Result<Symbol> {
         let expr = &self.program.exprs[id];
         let at = expr.at;
-        if depth >= MAX_DEPTH {
-            return Err(at.error("E90", "contract nesting limit exceeded"));
-        }
-        let next = depth + 1;
-        let value = match &expr.kind {
+        Ok(match &expr.kind {
             Expr::Neg(inner) => {
                 let x = self.contract(*inner, expected, next)?;
-                if !signed(x.ty.domain) {
-                    return Err(at.error("E71", "unary minus requires a signed operand"));
-                }
-                let w = x.ty.width;
-                let minimum = bv(numeric::sign(w), w);
-                Symbol {
-                    raw: self.define(w, format!("(bvneg {})", x.raw)),
-                    defined: format!("(and {} (distinct {} {minimum}))", x.defined, x.raw),
-                    ty: x.ty,
+                if floating(x.ty.domain) {
+                    let raw = self.define(x.ty.width, float::unary("-", x.ty.width, &x.raw));
+                    Symbol { raw, ..x }
+                } else {
+                    if !signed(x.ty.domain) {
+                        return Err(at.error("E71", "unary minus requires a signed operand"));
+                    }
+                    let w = x.ty.width;
+                    let minimum = bv(numeric::sign(w), w);
+                    Symbol {
+                        raw: self.define(w, format!("(bvneg {})", x.raw)),
+                        defined: format!("(and {} (distinct {} {minimum}))", x.defined, x.raw),
+                        ty: x.ty,
+                    }
                 }
             }
             Expr::Reference(_) => return Err(at.error("E70", "cannot borrow from a contract")),
@@ -1188,24 +1267,10 @@ impl<'a, 's> Proof<'a, 's> {
                 }
                 x
             }
-            Expr::History(signal, position) => self.history(*signal, *position, next, false)?,
-            Expr::Before(pair) => {
-                if !self.smt.contains("; aid: event order\n") {
-                    self.smt.push_str("; aid: event order\n");
-                }
-                let [(first, i), (second, j)] = **pair;
-                let a = self.history(first, Some(i), next, true)?;
-                let b = self.history(second, Some(j), next, true)?;
-                Symbol {
-                    raw: self.define(1, format!("(bvult {} {})", a.raw, b.raw)),
-                    ty: bool_ty(),
-                    defined: format!("(and {} {})", a.defined, b.defined),
-                }
-            }
             Expr::Code(inner) => {
                 let mut x = self.contract(*inner, None, next)?;
-                if signed(x.ty.domain) {
-                    return Err(at.error("E71", "signed integers are not nominal codes"));
+                if signed(x.ty.domain) || floating(x.ty.domain) {
+                    return Err(at.error("E71", "numeric values are not nominal codes"));
                 }
                 if x.ty
                     .domain
@@ -1235,6 +1300,14 @@ impl<'a, 's> Proof<'a, 's> {
                     ..a
                 }
             }
+            _ => unreachable!("not a unary expression"),
+        })
+    }
+
+    fn contract_fields(&mut self, id: Id, expected: Option<Type>, next: usize) -> Result<Symbol> {
+        let expr = &self.program.exprs[id];
+        let at = expr.at;
+        Ok(match &expr.kind {
             Expr::Bits {
                 base,
                 offset,
@@ -1271,6 +1344,41 @@ impl<'a, 's> Proof<'a, 's> {
                 }
                 ret
             }
+            _ => unreachable!("not a bit field"),
+        })
+    }
+
+    fn contract(&mut self, id: Id, expected: Option<Type>, depth: usize) -> Result<Symbol> {
+        let expr = &self.program.exprs[id];
+        let at = expr.at;
+        if depth >= MAX_DEPTH {
+            return Err(at.error("E90", "contract nesting limit exceeded"));
+        }
+        let next = depth + 1;
+        let value = match &expr.kind {
+            Expr::Floating(inner) => self.fp_contract(at, *inner, expected, next)?,
+            Expr::Neg(_)
+            | Expr::Reference(_)
+            | Expr::Is(..)
+            | Expr::Wrap(..)
+            | Expr::Unbox(_)
+            | Expr::Code(_)
+            | Expr::Not(_) => self.contract_unary(id, expected, next)?,
+            Expr::Bits { .. } | Expr::Pack { .. } => self.contract_fields(id, expected, next)?,
+            Expr::History(signal, position) => self.history(*signal, *position, next, false)?,
+            Expr::Before(pair) => {
+                if !self.smt.contains("; aid: event order\n") {
+                    self.smt.push_str("; aid: event order\n");
+                }
+                let [(first, i), (second, j)] = **pair;
+                let a = self.history(first, Some(i), next, true)?;
+                let b = self.history(second, Some(j), next, true)?;
+                Symbol {
+                    raw: self.define(1, format!("(bvult {} {})", a.raw, b.raw)),
+                    ty: bool_ty(),
+                    defined: format!("(and {} {})", a.defined, b.defined),
+                }
+            }
             Expr::Binary(..) => self.contract_binary(id, expected, next)?,
             Expr::Call(..)
             | Expr::Choice(..)
@@ -1278,6 +1386,7 @@ impl<'a, 's> Proof<'a, 's> {
             | Expr::Join(..)
             | Expr::Name
             | Expr::Literal(..)
+            | Expr::Decimal(..)
             | Expr::Constant(..)
             | Expr::Acquire(..)
             | Expr::Outcome(..)
@@ -1285,6 +1394,9 @@ impl<'a, 's> Proof<'a, 's> {
             | Expr::Index(..)
             | Expr::Member(..) => self.contract_leaf(id, expected)?,
         };
+        if floating(value.ty.domain) && !self.proc.fp {
+            return Err(at.error("E18", "floating expression requires uses [fp]"));
+        }
         if let Some(ty) = expected
             && (value.ty.width != ty.width || value.ty.domain != ty.domain)
         {
@@ -1533,6 +1645,8 @@ impl<'a, 's> Proof<'a, 's> {
                                 .unwrap();
                                 if signed(field.domain) {
                                     self.signed_names.insert(key.clone(), field.width);
+                                } else if floating(field.domain) {
+                                    self.float_names.insert(key.clone(), field.width);
                                 }
                                 self.arguments.insert(key, (call_id, label));
                             }
@@ -1546,6 +1660,8 @@ impl<'a, 's> Proof<'a, 's> {
                     writeln!(self.smt, "(define-fun {key} () {} {term})", sort(ty.width)).unwrap();
                     if signed(ty.domain) {
                         self.signed_names.insert(key.clone(), ty.width);
+                    } else if floating(ty.domain) {
+                        self.float_names.insert(key.clone(), ty.width);
                     }
                     self.arguments.insert(key, (call_id, token.text.to_owned()));
                 }
@@ -1599,6 +1715,7 @@ impl<'a, 's> Proof<'a, 's> {
             loans: BTreeMap::new(),
             arguments: BTreeMap::new(),
             signed_names: BTreeMap::new(),
+            float_names: BTreeMap::new(),
             obligations: Vec::new(),
             bindings: BTreeMap::new(),
             program,
@@ -1615,7 +1732,8 @@ impl<'a, 's> Proof<'a, 's> {
             indexed_history: false,
             symbolic_product: false,
             smt: format!(
-                "(set-logic QF_BV)\n(set-option :timeout {})\n",
+                "(set-logic {})\n(set-option :timeout {})\n",
+                if proc.fp { "QF_FPBV" } else { "QF_BV" },
                 solver::TIMEOUT_MS
             ),
         };
@@ -1805,6 +1923,11 @@ pub fn verify<'s>(
         let model = proof.shorten(at, index, limit, &names, model)?;
         let render = |key: &String| match proof.signed_names.get(key) {
             Some(&w) => numeric::value(model[key], w).to_string(),
+            None if proof.float_names.contains_key(key) => format!(
+                "0x{:0width$x}",
+                model[key],
+                width = usize::from(proof.float_names[key] / 4)
+            ),
             None => model[key].to_string(),
         };
         let exit = &proof.exits[model["site"] as usize];
@@ -1857,6 +1980,8 @@ pub fn verify<'s>(
         let ret = model["ret"];
         let result = if signed(proc.returns) {
             numeric::value(ret, proc.result).to_string()
+        } else if floating(proc.returns) {
+            format!("0x{ret:0width$x}", width = usize::from(proc.result / 4))
         } else {
             ret.to_string()
         };

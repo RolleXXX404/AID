@@ -11,7 +11,9 @@ from collections import Counter
 from time import perf_counter_ns
 
 from flow import Store
-from mutation_model import MAX_EVENTS, MEMORY, Inconclusive, Side, arguments, trace
+from mutation_model import MAX_EVENTS, MEMORY, Inconclusive, Side, arguments, trace, same_value, matches_model
+import floatmath as fm
+import floatproof
 from mutation_sites import digest
 from observer_policy import policy
 from postcheck import any_of, word
@@ -62,6 +64,9 @@ class Observer(Side):
             start = state
             for inst in items:
                 n = self.p.ref(inst.value)
+                if fm.real(inst.value.domain):
+                    isnan=floatproof.term('is_nan',inst.value.width,n)
+                    self.payload_unknown.append(f'(and reach_{label} {isnan})')
                 if width != inst.value.width:
                     n = f'((_ zero_extend {width - inst.value.width}) {n})'
                 state = self.p.share(f'(bvor (bvshl {state} {word(64, width)}) {n})', width)
@@ -77,7 +82,7 @@ def relation(module, name, rule, timeout):
     lengths = Counter(r.signal for r in left.p.reads)
     if sum(n**2 for n in lengths.values()) > 65536:
         raise Inconclusive('observation selection budget exceeded')
-    lines = ['(set-logic QF_BV)', f'(set-option :timeout {timeout})']
+    lines = [f'(set-logic {left.p.logic})', f'(set-option :timeout {timeout})']
     for signal, n in sorted(lengths.items()):
         index, ty = left.p.params[signal]
         lines.extend(f'(declare-const stream_{index}_{i} (_ BitVec {ty.width}))' for i in range(n))
@@ -98,6 +103,8 @@ def relation(module, name, rule, timeout):
         f'(distinct {left.term(a)} {right.term(b)})'
         for a, b in zip(left.outputs, right.outputs, strict=True)
     )
+    if left.payload_unknown or right.payload_unknown:
+        diffs = any_of([diffs, *(s.term(v) for s in (left,right) for v in s.payload_unknown)])
     lines.append(
         f'(define-fun claim0 () Bool (and (= l_coverage #x00000001) (= r_coverage #x00000001) (not {diffs})))'
     )
@@ -132,8 +139,10 @@ def replay(module, name, secret, local, inputs, *, public_words=(), assume=()):
     changed = rule.validate(module.exports[name], inputs)
     runs = [trace(module, name, args, store_values=True) for args in inputs]
     visible = [public(r, rule.local, rule.hidden) for r in runs]
-    keys = [key for key, v in visible[0].items() if v != visible[1][key]]
+    keys = [key for key, v in visible[0].items() if not same_value(v, visible[1][key])]
     if not keys:
+        if module.exports[name].fp:
+            raise Inconclusive('no concrete difference, public NaN payload identity is not guaranteed')
         raise Inconclusive('symbolic difference did not reproduce on the original body')
     return dict(
         inputs=inputs, changed_inputs=sorted(changed), traces=runs, visible=visible, differences=keys
@@ -163,7 +172,7 @@ def witness(module, name, report, left, right, model):
         assume=report['assumptions'],
     )
     for side, observed, out in zip((left, right), (xs, ys), pair['traces'], strict=True):
-        if out['result'] != side.p.decode_word('ret', model[side.prefix + 'ret']) or any(
+        if not matches_model(out['result'], side.p.decode_word('ret', model[side.prefix + 'ret']),side.p.proc.returns) or any(
             observed.get(k, []) != v for k, v in out['observations'].items()
         ):
             raise Inconclusive('interpreter disagrees with a symbolic execution')
@@ -180,7 +189,7 @@ def attempt(module, name, report, query, mode, timeout, export):
     if export is not None:
         export(script)
     info = dict(
-        logic='QF_BV',
+        logic=a.p.logic,
         timeout_ms=timeout,
         event_sites=a.sites,
         bytes=len(script),

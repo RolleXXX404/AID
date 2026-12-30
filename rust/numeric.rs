@@ -8,11 +8,15 @@ use crate::lexer::Token;
 
 pub const I32: usize = 0;
 pub const I64: usize = 1;
+pub const F32: usize = 2;
+pub const F64: usize = 3;
 
 pub fn builtin(name: &str) -> Option<usize> {
     match name {
         "int" | "i32" => Some(I32),
         "long" | "i64" => Some(I64),
+        "float" | "f32" => Some(F32),
+        "double" | "f64" => Some(F64),
         _ => None,
     }
 }
@@ -20,9 +24,23 @@ pub fn builtin(name: &str) -> Option<usize> {
 pub fn signed(domain: Option<usize>) -> bool {
     matches!(domain, Some(I32 | I64))
 }
+pub fn floating(domain: Option<usize>) -> bool {
+    matches!(domain, Some(F32 | F64))
+}
+
+pub fn llvm_type(width: u8, fp: bool) -> &'static str {
+    match (width, fp) {
+        (1, false) => "i1",
+        (32, false) => "i32",
+        (64, false) => "i64",
+        (32, true) => "float",
+        (64, true) => "double",
+        _ => unreachable!("checked scalar width"),
+    }
+}
 
 pub fn definitions<'s>() -> Vec<Domain<'s>> {
-    [("i32", 32), ("i64", 64)]
+    [("i32", 32), ("i64", 64), ("f32", 32), ("f64", 64)]
         .into_iter()
         .map(|(name, width)| Domain {
             at: Token {
@@ -44,6 +62,7 @@ pub enum Number {
     #[default]
     Plain,
     Signed,
+    Float,
 }
 
 pub struct Widths(Vec<(u8, Number)>);
@@ -58,6 +77,8 @@ impl Widths {
             width,
             if signed(domain) {
                 Number::Signed
+            } else if floating(domain) {
+                Number::Float
             } else {
                 Number::Plain
             },
@@ -66,6 +87,14 @@ impl Widths {
 
     pub fn signed(&self, id: Id) -> bool {
         self.0[id].1 == Number::Signed
+    }
+
+    pub fn fp(&self, id: Id) -> bool {
+        self.0[id].1 == Number::Float
+    }
+
+    pub fn llvm(&self, id: Id) -> &'static str {
+        llvm_type(self[id], self.fp(id))
     }
 }
 

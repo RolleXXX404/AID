@@ -9,6 +9,7 @@ mod numeric;
 mod ownership;
 mod parser;
 mod post;
+mod real;
 mod solver;
 
 #[cfg(feature = "research-prefix")]
@@ -280,6 +281,19 @@ impl Module<'_> {
             .iter()
             .find(|(symbol, _, _)| symbol == name)
             .map(|(_, _, text)| text.matches("(check-sat").count())
+    }
+
+    pub fn proof_logic(&self, name: &str) -> Option<&'static str> {
+        self.proofs
+            .iter()
+            .find(|(symbol, _, _)| symbol == name)
+            .map(|(_, _, text)| {
+                if text.starts_with("(set-logic QF_FPBV)") {
+                    "QF_FPBV"
+                } else {
+                    "QF_BV"
+                }
+            })
     }
 
     pub fn postconditions_smt2(&self) -> Result<Vec<(&str, String)>> {

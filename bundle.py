@@ -21,7 +21,7 @@ COMPILER_FILES = (
     'abi.py', 'aidc.py', 'aidllvm.py', 'aidopt.py', 'audit.py', 'bundle.py', 'check.py',
     'diagnostics.py', 'diagnostic-help.txt', 'flow.py', 'flowcheck.py', 'flowshape.py', 'lower.py', 'model.py',
     'objectinfo.py', 'postcheck.py', 'solver_bridge.py', 'reviewed.json', 'syntax.py','choices.py','namespaces.py','ownership.py',
-    'signedmath.py',
+    'signedmath.py','floatmath.py','floatproof.py','floatlower.py',
 )
 
 
@@ -162,6 +162,8 @@ def generate(module, source: bytes, opt: int, require_closed: bool, *,
     report = dict(format='aid.build', version=1, target=target_info(target, simd=selected), optimization=opt,
                   tools=tools, require_closed=require_closed,
                   compiler_sha256={f: digest((ROOT / f).read_bytes()) for f in compiler_files})
+    if any(p.fp for p in module.procs.values()):
+        report['target']['fp_features'] = json.loads(files['abi.json'])['target']['fp_features']
     if no_builtins:
         report['no_builtins']=True
     report['guard_fusions'] = [
@@ -187,7 +189,9 @@ def generate(module, source: bytes, opt: int, require_closed: bool, *,
             check_imports(undefined, target=target, opt=opt)
         report['undefined_symbols'] = [line.split()[-1] for line in undefined.splitlines()]
         tools['nm'] = nm_version()
-        meta, listing = inspect_elf(obj, target, references, simd=selected, inspect_code=inspect_code)
+        fp_symbols = frozenset(p.symbol for p in module.procs.values() if p.fp)
+        meta, listing = inspect_elf(obj, target, references, simd=selected, inspect_code=inspect_code,
+                                    fp_symbols=fp_symbols)
         exported = [s['name'] for s in meta['functions'] if s['global_symbol']]
         if sorted(exported) != sorted(module.exports):
             raise ValueError('ELF function exports disagree with checked module')

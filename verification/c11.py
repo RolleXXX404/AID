@@ -31,13 +31,14 @@ def execute(folder, *args, reject=None):
         raise ValueError(f'{args[0]} returned {task.returncode}, {task.stderr[:500]!r}')
 
 
-def exercise(folder, target, objects, cross, host, *, driver):
+def exercise(folder, target, objects, cross, host, *, driver, fp=False):
     guest = target == 'wasm32'
     cc = shutil.which('clang-19') or shutil.which('clang')
     require(cc, 'missing Clang')
-    common = [*CFLAGS, *FREESTANDING, '-I.']
+    arithmetic = ['-ffp-contract=off', '-fno-fast-math', '-fno-math-errno'] if fp else []
+    common = [*CFLAGS, *FREESTANDING, *arithmetic, '-I.']
     if target == host:
-        execute(folder, 'cc', *CFLAGS, '-I.', '-no-pie', driver, *objects, '-o', 'native')
+        execute(folder, 'cc', *CFLAGS, *arithmetic, '-I.', '-no-pie', driver, *objects, '-o', 'native')
         execute(folder, folder / 'native')
         print(f'PASS host {target} C11 caller', flush=True)
     wrong = 'aarch64-linux-gnu' if guest else 'wasm32'
@@ -51,7 +52,12 @@ def exercise(folder, target, objects, cross, host, *, driver):
         execute(folder, 'node', '-e', SCRIPT)
         print('PASS Node Wasm32 C11 guest, zero imports', flush=True)
     elif cross:
-        opts = [cc, f'--target={target}-linux-gnu', *FLAGS[target], *common, '-fno-pie', '-c']
+        flags = FLAGS[target]
+        if fp and target == 'aarch64':
+            flags = ['-march=armv8-a']
+        if fp and target == 'riscv64':
+            flags = ['-march=rv64imafd', '-mabi=lp64', '-mno-relax']
+        opts = [cc, f'--target={target}-linux-gnu', *flags, *common, '-fno-pie', '-c']
         execute(folder, *opts, driver, '-o', 'client.o')
         execute(folder, *opts, ROOT / 'verification/cross.c', '-o', 'start.o')
         execute(folder, 'ld.lld', '-static', '-e', '_start', 'start.o', 'client.o', *objects, '-o', 'test')

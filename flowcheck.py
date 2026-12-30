@@ -9,6 +9,8 @@ from dataclasses import dataclass, field
 import re
 from typing import TYPE_CHECKING
 import signedmath as sm
+import floatmath as fm
+from syntax import has_fp_type
 
 from flow import Branch, Change, Checked, Compute, Finish, Graph, Jump, LoanRef, Phi, ScalarPhi, Ref, Stage, Store
 from flowshape import InvalidGraph, Representation, require
@@ -360,6 +362,8 @@ def refine(frame, comparison, truth, producers=None):
     if comparison is None or comparison.op not in COMPARISONS:
         return
     var, bound = comparison.args
+    if fm.real(var.domain) or fm.real(bound.domain):
+        return
     op = comparison.op
     if type(var.key) is int:
         var, bound = bound, var
@@ -528,6 +532,10 @@ class Verifier:
         self.called = {}
         self.budget = (0, 0)
         require(not proc.requires or proc.internal, 'unverified external caller')
+        require(proc.fp or (not fm.real(proc.returns) and not any(has_fp_type(t) for _, t in proc.params)),
+                'floating signature outside FP profile')
+        require(not proc.fp or all(t.kind in ('int', 'view') for _,t in proc.params),
+                'FP profile with protocol resources')
         self.resources = {}
         self.linear = []
         self.effects = {}
@@ -586,6 +594,7 @@ class Verifier:
             require((op, name) in self.effects, 'linear resource without terminal contract')
 
     def define(self, frame, ref, bounds):
+        require(self.proc.fp or not fm.real(ref.domain), 'floating definition outside FP profile')
         require(not ref.domain or ref.domain.width == ref.width, 'invalid scalar domain')
         require(type(ref.key) is str and SSA_NAME.fullmatch(ref.key)
                 and ref.key not in self.keys, 'duplicate or invalid scalar definition')
@@ -691,9 +700,29 @@ class Verifier:
         op, args, w = inst.op, inst.args, inst.result.width
         require(w in (1, 32, 64), 'invalid output type')
         bounds = [frame.bounds(a) for a in args if op!='call' or not isinstance(a,LoanRef)]
+        if not self.proc.fp:
+            require(not any(fm.real(a.domain) for a in args if isinstance(a,Ref)), 'floating operand outside FP profile')
+        if op == 'to_float':
+            require(self.proc.fp and len(args)==1 and args[0].width in INTEGERS and
+                    (not args[0].domain or sm.signed(args[0].domain) or fm.real(args[0].domain))
+                    and fm.real(inst.result.domain) and not (inst.spans or inst.tested or inst.resource),
+                    'invalid floating conversion')
+            return full(w)
+        if op not in ('call','bind','index','member') and args and fm.real(args[0].domain):
+            unary = op in fm.FUNCTIONS or op=='neg'
+            boolean = op in fm.PREDICATES or op in COMPARISONS
+            require(self.proc.fp and (unary or op in fm.OPERATORS or op in COMPARISONS)
+                    and len(args)==(1 if unary else 2) and not (inst.spans or inst.tested or inst.resource),
+                    'invalid floating instruction')
+            require(all(r.domain == args[0].domain and r.width == args[0].width for r in args),
+                    'mixed floating operands')
+            expected = (1,None) if boolean else (args[0].width,args[0].domain)
+            require((w,inst.result.domain)==expected, 'wrong floating result type')
+            return full(w)
         require(not inst.spans or op in ('bits', 'pack'), 'unexpected field information')
         if op in ('is','!is'):
             require(len(args)==1 and inst.tested and not inst.tested.address and not sm.signed(inst.tested)
+                    and not fm.real(inst.tested)
                     and args[0].domain is None
                     and w==1 and inst.result.domain is None and inst.resource is None,'invalid membership test')
             self.shape.domain(inst.tested, args[0].width)
@@ -733,6 +762,7 @@ class Verifier:
                             and (actual.width,actual.size,actual.record)==(ty.width,ty.size,ty.record),
                             'borrowed object type mismatch')
             require((w,inst.result.domain)==(fn.result,fn.returns), 'invalid call result')
+            require(self.proc.fp or not fn.fp, 'call crosses the FP profile boundary')
             self.called[inst.resource] = fn
             self.budget = charge_call(inst.token, self.budget, callee.budget)
             return callee.bounds

@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::ast::*;
 use crate::lexer::Token;
-use crate::numeric::{self, Widths, signed};
+use crate::numeric::{self, Widths, floating, signed};
 use crate::{MAX_DEPTH, Result, Target};
 mod integers;
 
@@ -549,6 +549,9 @@ fn refine<'s>(nodes: &[Expression<'s>], state: &mut State<'s>, cond: Id, truth: 
         refine_mask(nodes, state, subject, op, value);
         return;
     };
+    if floating(range.domain) {
+        return;
+    }
     // Intersect in i128 to handle an empty edge at 0 or u64::MAX without wrapping.
     let mut lo = i128::from(range.lo);
     let mut hi = i128::from(range.hi);
@@ -730,6 +733,32 @@ impl<'s> Checker<'_, 's> {
     }
 
     fn procedure(&mut self, proc: &Procedure<'s>, target: Target) -> Result<()> {
+        if !proc.fp
+            && (floating(proc.returns)
+                || proc.params.iter().any(|(_, ty)| {
+                    floating(ty.domain)
+                        || ty.record.is_some_and(|id| {
+                            self.records[id]
+                                .fields
+                                .iter()
+                                .any(|f| floating(f.ty.domain))
+                        })
+                }))
+        {
+            return Err(proc
+                .name
+                .error("E18", "floating signature requires uses [fp]"));
+        }
+        if proc.fp
+            && proc
+                .params
+                .iter()
+                .any(|(_, ty)| !matches!(ty.kind, Kind::Int | Kind::View))
+        {
+            return Err(proc
+                .name
+                .error("E18", "fp cannot share an atomic or linear protocol"));
+        }
         let mut state = State::default();
         if proc.name.text.starts_with("__")
             || matches!(
@@ -862,6 +891,16 @@ impl<'s> Checker<'_, 's> {
         if expected.is_none()
             && [left, right]
                 .iter()
+                .all(|&id| matches!(self.nodes[id].kind, Expr::Literal(_) | Expr::Decimal(_)))
+            && [left, right]
+                .iter()
+                .any(|&id| matches!(self.nodes[id].kind, Expr::Decimal(_)))
+        {
+            return self.pair(state, left, right, Some(64), Some(numeric::F64), depth);
+        }
+        if expected.is_none()
+            && [left, right]
+                .iter()
                 .all(|&id| matches!(self.nodes[id].kind, Expr::Literal(_)))
             && [left, right]
                 .iter()
@@ -869,7 +908,9 @@ impl<'s> Checker<'_, 's> {
         {
             return self.pair(state, left, right, Some(64), Some(numeric::I64), depth);
         }
-        if expected.is_none() && matches!(self.nodes[left].kind, Expr::Literal(_)) {
+        if expected.is_none()
+            && matches!(self.nodes[left].kind, Expr::Literal(_) | Expr::Decimal(_))
+        {
             let b = self.value(state, right, None, depth)?;
             Ok((self.typed(state, left, Some(b.w), b.domain, depth)?, b))
         } else {
@@ -1011,6 +1052,9 @@ impl<'s> Checker<'_, 's> {
                     )
                 })?;
                 let f = callee.procedure;
+                if f.fp && !self.proc.fp {
+                    return Err(at.error("E18", "calling an fp function requires uses [fp]"));
+                }
                 if f.params.len() != args.len() {
                     return Err(at
                         .error(
@@ -1098,8 +1142,8 @@ impl<'s> Checker<'_, 's> {
             },
             Expr::Code(inner) => {
                 let x = self.value(state, *inner, None, depth + 1)?;
-                if signed(x.domain) {
-                    return Err(at.error("E55", "signed integers are not nominal codes"));
+                if signed(x.domain) || floating(x.domain) {
+                    return Err(at.error("E55", "numeric values are not nominal codes"));
                 }
                 if x.domain.is_some_and(|id| self.domains[id].value.is_some()) {
                     return Err(at.error("E91", "use the underlying value member"));
@@ -1258,6 +1302,132 @@ impl<'s> Checker<'_, 's> {
 
         Ok(())
     }
+    fn check_binary(&self, state: &mut State<'s>, id: Id, a: Range, b: Range) -> Result<Range> {
+        let at = self.nodes[id].at;
+        let Expr::Binary(left, right) = &self.nodes[id].kind else {
+            unreachable!("expected a binary expression")
+        };
+        if floating(a.domain) {
+            if comparison(at.text) {
+                return Ok(Range::full(1));
+            }
+            if !matches!(at.text, "+" | "-" | "*" | "/") {
+                return Err(at.error("E12", "invalid floating operator"));
+            }
+            return Ok(Range {
+                domain: a.domain,
+                ..Range::full(a.w)
+            });
+        }
+        if a.domain.is_some() && !signed(a.domain) && !matches!(at.text, "==" | "!=") {
+            return Err(at.error("E55", "only nominal equality is allowed"));
+        }
+        let named = matches!(self.nodes[*left].kind, Expr::Name)
+            && matches!(self.nodes[*right].kind, Expr::Name);
+        let (x, y) = (self.nodes[*left].at.text, self.nodes[*right].at.text);
+        let mut value = if at.text == "-"
+            && named
+            && (x == y || state.pairs.contains(&(x, y, Relation::AtLeast)))
+        {
+            a.ordered_sub(
+                at,
+                b,
+                x == y || state.pairs.contains(&(y, x, Relation::AtLeast)),
+                state.pairs.contains(&(x, y, Relation::Greater)),
+            )?
+        } else if signed(a.domain)
+            && matches!(at.text, "/" | "%")
+            && named
+            && state.pairs.contains(&(x, y, Relation::Division))
+        {
+            a.signed_div(at, b, true)?
+        } else {
+            binary(at, a, b)?
+        };
+        if value.w == 1
+            && (a.domain.is_none() || signed(a.domain))
+            && literal(&self.nodes[*left]).is_none()
+            && literal(&self.nodes[*right]).is_none()
+        {
+            state.compared = Some(Compared {
+                id,
+                bounds: [(a.lo, a.hi), (b.lo, b.hi)],
+            });
+        }
+        if at.text == "&" && a.domain.is_none() {
+            for (word, bits) in [(a, *right), (b, *left)] {
+                if let Some(k) = literal(&self.nodes[bits]) {
+                    value.lo = word.ones & k;
+                    value.hi = value.hi.min(k & !word.zeros);
+                    break;
+                }
+            }
+        }
+        Ok(value)
+    }
+
+    fn fp_value(
+        &mut self,
+        state: &mut State<'s>,
+        id: Id,
+        domain: Option<usize>,
+        depth: usize,
+    ) -> Result<Range> {
+        let expr = &self.nodes[id];
+        let at = expr.at;
+        let scalar = |d: usize| Range {
+            domain: Some(d),
+            ..Range::full(self.domains[d].width)
+        };
+        let bad = || at.error("E10", "floating literal out of range");
+        match expr.kind {
+            Expr::Decimal(digits) => {
+                let ty = scalar(domain.filter(|_| floating(domain)).unwrap_or(numeric::F64));
+                crate::real::literal(digits, at.text == "-", ty.w).ok_or_else(bad)?;
+                Ok(ty)
+            }
+            Expr::Literal(k) => {
+                if expr.induction.is_some() {
+                    return Err(at.error("E55", "convert loop index explicitly"));
+                }
+                let ty = scalar(domain.expect("float context"));
+                crate::real::integer(k, at.text == "-", ty.w).ok_or_else(bad)?;
+                Ok(ty)
+            }
+            Expr::Floating(inner) => {
+                let dest = numeric::builtin(at.text);
+                let hint = if dest.is_some() {
+                    dest.filter(|_| matches!(self.nodes[inner].kind, Expr::Decimal(_)))
+                } else {
+                    domain.filter(|_| floating(domain))
+                };
+                let x = self.typed(
+                    state,
+                    inner,
+                    hint.map(|d| self.domains[d].width),
+                    hint,
+                    depth + 1,
+                )?;
+                if let Some(target) = dest {
+                    if x.w == 1 || (x.domain.is_some() && !signed(x.domain) && !floating(x.domain))
+                    {
+                        return Err(at.error("E55", "floating conversion requires a number"));
+                    }
+                    return Ok(scalar(target));
+                }
+                if !floating(x.domain) {
+                    return Err(at.error("E12", "floating operand required"));
+                }
+                if crate::real::classifier(at.text) {
+                    Ok(Range::full(1))
+                } else {
+                    Ok(x.signed_full())
+                }
+            }
+            _ => unreachable!("expected a floating expression"),
+        }
+    }
+
     fn typed(
         &mut self,
         state: &mut State<'s>,
@@ -1272,6 +1442,8 @@ impl<'s> Checker<'_, 's> {
             return Err(at.error("E90", "expression nesting limit exceeded"));
         }
         let range = match &expr.kind {
+            Expr::Floating(_) | Expr::Decimal(_) => self.fp_value(state, id, domain, depth)?,
+            Expr::Literal(_) if floating(domain) => self.fp_value(state, id, domain, depth)?,
             Expr::Literal(k) if signed(domain) || (at.text == "-" && expected.is_none()) => {
                 let width = expected.unwrap_or(64);
                 let raw = numeric::literal(at, *k, width)
@@ -1289,13 +1461,16 @@ impl<'s> Checker<'_, 's> {
                     state,
                     *inner,
                     expected,
-                    domain.filter(|_| signed(domain)),
+                    domain.filter(|_| signed(domain) || floating(domain)),
                     depth + 1,
                 )?;
-                if !signed(x.domain) {
+                if floating(x.domain) {
+                    x.signed_full()
+                } else if !signed(x.domain) {
                     return Err(at.error("E12", "unary minus requires a signed operand"));
+                } else {
+                    x.negate(at)?
                 }
-                x.negate(at)?
             }
             Expr::Choice(..) | Expr::Select(..) | Expr::Join(..) => {
                 self.choice_value(state, id, expected, domain, depth)?
@@ -1319,59 +1494,18 @@ impl<'s> Checker<'_, 's> {
             }
             Expr::Binary(left, right) => {
                 let context = if comparison(at.text) { None } else { expected };
-                let numeric = if signed(domain) && context.is_some() {
+                let numeric = if (signed(domain) || floating(domain)) && context.is_some() {
                     domain
                 } else {
                     None
                 };
                 let (a, b) = self.pair(state, *left, *right, context, numeric, depth + 1)?;
-                if a.domain.is_some() && !signed(a.domain) && !matches!(at.text, "==" | "!=") {
-                    return Err(at.error("E55", "only nominal equality is allowed"));
-                }
-                let named = matches!(self.nodes[*left].kind, Expr::Name)
-                    && matches!(self.nodes[*right].kind, Expr::Name);
-                let (x, y) = (self.nodes[*left].at.text, self.nodes[*right].at.text);
-                let mut value = if at.text == "-"
-                    && named
-                    && (x == y || state.pairs.contains(&(x, y, Relation::AtLeast)))
-                {
-                    a.ordered_sub(
-                        at,
-                        b,
-                        x == y || state.pairs.contains(&(y, x, Relation::AtLeast)),
-                        state.pairs.contains(&(x, y, Relation::Greater)),
-                    )?
-                } else if signed(a.domain)
-                    && matches!(at.text, "/" | "%")
-                    && named
-                    && state.pairs.contains(&(x, y, Relation::Division))
-                {
-                    a.signed_div(at, b, true)?
-                } else {
-                    binary(at, a, b)?
-                };
-                if value.w == 1
-                    && (a.domain.is_none() || signed(a.domain))
-                    && literal(&self.nodes[*left]).is_none()
-                    && literal(&self.nodes[*right]).is_none()
-                {
-                    state.compared = Some(Compared {
-                        id,
-                        bounds: [(a.lo, a.hi), (b.lo, b.hi)],
-                    });
-                }
-                if at.text == "&" && a.domain.is_none() {
-                    for (word, bits) in [(a, *right), (b, *left)] {
-                        if let Some(k) = literal(&self.nodes[bits]) {
-                            value.lo = word.ones & k;
-                            value.hi = value.hi.min(k & !word.zeros);
-                            break;
-                        }
-                    }
-                }
-                value
+                self.check_binary(state, id, a, b)?
             }
         };
+        if floating(range.domain) && !self.proc.fp {
+            return Err(at.error("E18", "floating expression requires uses [fp]"));
+        }
         self.expect_type(at, range, expected, domain)?;
         self.widths.record(id, range.w, range.domain);
         Ok(range)

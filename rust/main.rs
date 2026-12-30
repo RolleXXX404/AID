@@ -423,7 +423,8 @@ fn execute(options: Options) -> Result<(), String> {
                     format!(r#","group_size":{size},"solver_queries":{queries}"#)
                 }else{String::new()};
                 format!(
-                    r#"{{"procedure":"{name}","status":"proved","logic":"QF_BV","conditions":{count}{grouped}}}"#
+                    r#"{{"procedure":"{name}","status":"proved","logic":"{}","conditions":{count}{grouped}}}"#,
+                    module.proof_logic(name).expect("snapshot for checked procedure")
                 )
             }).collect::<Vec<_>>().join(",\n");
             format!("[{summaries}]\n")

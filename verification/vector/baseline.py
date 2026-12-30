@@ -45,6 +45,11 @@ def collect(out, include_simd=False):
             text = original[path].read_text(encoding='utf-8')
             if path == Path('examples/modules/main.aid'):
                 text = path.with_name('math.aid').read_text(encoding='utf-8') + '\n' + text
+            elif path == Path('examples/arithmetic/rounding.aid'):
+                dependency = Path('library/fixed.aid')
+                if dependency.read_bytes() != (reference / dependency).read_bytes():
+                    raise ValueError('baseline fixed arithmetic library changed')
+                text = dependency.read_text(encoding='utf-8') + '\n' + text
             try:
                 module, proofs = compile_with_proofs(text, target)
             except AidError as ex:

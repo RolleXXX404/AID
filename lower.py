@@ -3,6 +3,8 @@ from __future__ import annotations
 
 from abi import arguments, extension
 from signedmath import signed
+from floatmath import real
+import floatlower as fp
 from flow import Store,Change,LoanRef
 from flow import Branch, Checked, Compute, Finish, Graph, Jump, Phi, ScalarPhi, Ref, Stage
 from flowcheck import verify_graph, require
@@ -32,10 +34,12 @@ class Emitter:
         return name
 
     def ref(self, value: Ref):
+        if type(value.key) is int and real(value.domain):
+            return fp.literal(value.width, value.key)
         return str(value.key) if type(value.key) is int else self.values[value.key]
 
     def typed(self, value: Ref):
-        return f'i{value.width} {self.ref(value)}'
+        return f'{fp.llvm_type(value)} {self.ref(value)}'
 
     def header(self, graph):
         params = [arg.llvm(self.target, exclusive_views=self.simd and not self.protected)
@@ -57,7 +61,9 @@ class Emitter:
                 isinstance(i, Compute) and i.op == 'bounded_pow2' and i.args[0].width == 32
                 for i in graph.blocks[0].instructions):
             attr = ' align 16' + attr
-        result = f'{ext}i{self.proc.result}'
+        if self.proc.fp:
+            attr += fp.attributes(self.target)
+        result = fp.name(self.proc.result) if real(self.proc.returns) else f'{ext}i{self.proc.result}'
         linkage = 'internal ' if self.proc.internal else ''
         self.lines.append(f'define {linkage}{result} @{self.proc.symbol}({", ".join(params)}){attr} {{')
 
@@ -67,14 +73,18 @@ class Emitter:
             keyword='and' if op=='both' else 'or'
             return self.fresh(f'{keyword} i1 {self.ref(args[0])}, {self.ref(args[1])}')
         if op=='call':
-            def int_type(width,ret=False):
-                sign=bool(extension(width,self.target))
-                return ('signext ' if ret and sign else '')+f'i{width}'+(' signext' if sign and not ret else '')
+            def value_type(arg,ret=False):
+                if real(arg.domain):
+                    return fp.name(arg.width)
+                sign=bool(extension(arg.width,self.target))
+                return ('signext ' if ret and sign else '')+f'i{arg.width}'+(' signext' if sign and not ret else '')
             actual=', '.join(f'ptr {self.resources[a.resource][1]}' if isinstance(a,LoanRef)
-                             else f'{int_type(a.width)} {self.ref(a)}' for a in args)
-            return self.fresh(f'call {int_type(w,True)} @aid.fn.{inst.resource}({actual})')
+                             else f'{value_type(a)} {self.ref(a)}' for a in args)
+            return self.fresh(f'call {value_type(inst.result,True)} @aid.fn.{inst.resource}({actual})')
         if op in ('bind', 'code', 'raw','limit','wrap','unbox'):
             return self.ref(args[0])
+        if op == 'to_float' or (args and real(args[0].domain)):
+            return fp.emit(self, inst)
         if op == 'neg':
             return self.fresh(f'sub i{w} 0, {self.ref(args[0])}')
         if op in ('is','!is'):
@@ -120,9 +130,9 @@ class Emitter:
                 offset = ty.element(args[0].key).offset
                 addr = self.fresh(f'getelementptr i8, ptr {ptr}, i32 {offset}')
             else:
-                addr = self.fresh(f'getelementptr i{w}, ptr {ptr}, {self.typed(args[0])}')
+                addr = self.fresh(f'getelementptr {fp.llvm_type(inst.result)}, ptr {ptr}, {self.typed(args[0])}')
             access = 'volatile ' if ty.kind == 'receipt' else ''
-            return self.fresh(f'load {access}i{w}, ptr {addr}, align {w // 8}')
+            return self.fresh(f'load {access}{fp.llvm_type(inst.result)}, ptr {addr}, align {w // 8}')
         code = 'icmp ' + CMP[op] if op in CMP else BIN[WRAPPING.get(op, op)]
         if signed(args[0].domain):
             if op in CMP:
@@ -202,7 +212,7 @@ class Emitter:
         if all(value == values[0][1] for _, value in values):
             return values[0][1]  # distinct source bindings can lower to the same constant
         args = ', '.join(f'[ {value}, %{label} ]' for label, value in values)
-        return self.fresh(f'phi i{inst.result.width} {args}')
+        return self.fresh(f'phi {fp.llvm_type(inst.result)} {args}')
 
     def store_index(self, inst):
         return inst.index
@@ -213,8 +223,9 @@ class Emitter:
         if isinstance(inst,Store):
             ty,ptr=self.resources[inst.resource]
             member=ty.element(inst.index)
-            base,offset=(8,member.offset) if ty.record else (ty.width,self.store_index(inst))
-            cell=self.fresh(f'getelementptr i{base}, ptr {ptr}, i32 {offset}')
+            offset=member.offset if ty.record else self.store_index(inst)
+            unit = 'i8' if ty.record else fp.llvm_type(inst.value)
+            cell=self.fresh(f'getelementptr {unit}, ptr {ptr}, i32 {offset}')
             self.ins(f'store {self.typed(inst.value)}, ptr {cell}, align {member.width//8}')
         elif isinstance(inst, ScalarPhi):
             self.values[inst.result.key]=self.phi(inst)
@@ -316,4 +327,6 @@ def emit_with_proofs(procs: dict[str, Procedure], graphs: dict[str, Graph], targ
     if loops!='expand':
         from loopir import metadata
         ir=metadata(ir,simd)
+    if target=='riscv64' and any(p.fp for p in procs.values()):
+        ir=fp.rv_abi(ir)
     return ir, proofs

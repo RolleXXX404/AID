@@ -41,17 +41,25 @@ def verify(name, target, folder):
             )
         path = folder / 'numbers.o'
         path.write_bytes(obj)
-        exercise(folder, target, [path], True, native_target(), driver=HERE / (name + '.c'))
+        exercise(
+            folder,
+            target,
+            [path],
+            True,
+            native_target(),
+            driver=HERE / (name + '.c'),
+            fp=name == 'floating',
+        )
         print(f'PASS {name} {target} O{level} {len(obj)} bytes {sha256(obj).hexdigest()}', flush=True)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--target', choices=TARGETS)
-    parser.add_argument('examples', nargs='*', default=['division', 'signed'])
+    parser.add_argument('examples', nargs='*', default=['division', 'signed', 'floating'])
     args = parser.parse_args()
     for name in args.examples:
-        require(name in ('division', 'signed'), 'unknown arithmetic control')
+        require(name in ('division', 'signed', 'floating'), 'unknown arithmetic control')
         for target in [args.target] if args.target else TARGETS:
             with TemporaryDirectory() as work:
                 verify(name, target, Path(work))

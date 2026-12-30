@@ -229,7 +229,7 @@ struct Frame<'s> {
     latch: usize,
     base: usize,
     from: String,
-    values: Vec<(&'s str, u8, String)>,
+    values: Vec<(&'s str, &'static str, String)>,
 }
 
 impl<'s> Writer<'_, 's> {
@@ -453,7 +453,7 @@ impl<'s> Writer<'_, 's> {
             let phi = format!("%lb{header}.m{i}");
             let back = &state.scalars[name];
             self.lines[base + i] =
-                format!("  {phi} = phi i{width} [ {initial}, %{from} ], [ {back}, %b{latch} ]");
+                format!("  {phi} = phi {width} [ {initial}, %{from} ], [ {back}, %b{latch} ]");
             if *back == phi {
                 state.scalars.insert(name, initial);
             } else if dynamic {

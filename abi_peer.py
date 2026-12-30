@@ -6,6 +6,7 @@ import json
 
 from abi import describe, extension, target_info
 from aidllvm import TARGETS
+from floatlower import FEATURES
 
 
 def unique(fields):
@@ -26,7 +27,7 @@ def projected(data):
     if (
         data['format'] != 'aid.module'
         or type(data['version']) is not int
-        or data['version'] not in (1, 2, 3)
+        or data['version'] not in (1, 2, 3, 4)
     ):
         raise ValueError('unsupported AID ABI document')
     physical = data['target']
@@ -41,6 +42,10 @@ def projected(data):
     ):
         raise ValueError('incompatible ABI target')
     profile = target_info(target)
+    if data['version'] == 4:
+        expected = FEATURES[target].split(',') if FEATURES[target] else []
+        if physical.get('fp_features') != expected:
+            raise ValueError(f'invalid {target} FP profile')
     for key in ('triple', 'calling_convention', 'endian', 'pointer_bits', 'object_format'):
         if canonical(physical[key]) != canonical(profile[key]):
             raise ValueError(f'invalid {target} ABI {key}')
@@ -48,7 +53,9 @@ def projected(data):
     def argument(arg):
         if arg['type'] == 'pointer':
             return arg
-        if arg['type'] not in ('u32', 'u64', 'i32', 'i64') or arg['extension'] != extension(int(arg['type'][1:]), target):
+        fp = arg['type'] in ('f32', 'f64') and data['version'] == 4
+        if (not fp and arg['type'] not in ('u32', 'u64', 'i32', 'i64')) or arg['extension'] != (
+                None if fp else extension(int(arg['type'][1:]), target)):
             raise ValueError(f'invalid scalar extension for {target}')
         return {key: value for key, value in arg.items() if key != 'extension'}
 
@@ -61,7 +68,7 @@ def projected(data):
             raise ValueError('invalid exported ABI symbol')
         if not isinstance(proc['arguments'], list):
             raise ValueError('invalid ABI arguments')
-        fields = {k: proc[k] for k in ('qualified', 'completion_order', 'group_atomic') if k in proc}
+        fields = {k: proc[k] for k in ('qualified', 'completion_order', 'group_atomic', 'fp') if k in proc}
         symbols[name] = dict(
             parameters=proc['parameters'],
             effects=proc['effects'],

@@ -15,6 +15,7 @@ from typing import NamedTuple
 
 from aidopt import fuse_guards
 from flow import Branch, Checked, Compute, Graph, Jump, Ref
+from floatlower import llvm_type
 from flowcheck import require
 from lower import Emitter
 from syntax import LoopSite, Node, Procedure, ShiftedIndex
@@ -592,7 +593,7 @@ class LoopEmitter(Emitter):
             phi = f'%l{header}.m{i}'
             value = back[name]
             self.lines[first + i + 1] = (
-                f'  {phi} = phi i{ref.width} [ {old}, %{pre} ], [ {value}, %{latch} ]'
+                f'  {phi} = phi {llvm_type(ref)} [ {old}, %{pre} ], [ {value}, %{latch} ]'
             )
             self.values[ref.key] = old
             outgoing[name] = old if value == phi else phi if dynamic else value
@@ -729,7 +730,7 @@ class LoopEmitter(Emitter):
                 result[name] = choices[0][1]
             else:
                 terms = ', '.join(f'[ {v}, %{label} ]' for label, v in choices)
-                result[name] = self.fresh(f'phi i{ref.width} {terms}')
+                result[name] = self.fresh(f'phi {llvm_type(ref)} {terms}')
         self.bind(finish, result)
 
     def function(self, graph):

@@ -17,7 +17,7 @@ from check import compile_source
 from objectinfo import ELF_HEADER, require
 from syntax import AidError
 from verification.cross import FLAGS
-from verification.frontend import ROOT, checked_ir
+from verification.frontend import ROOT, checked_ir, example_source
 from verification.native import native_target
 from verification.vector.bounds import check as verify_bounds
 from verification.vector.equivalence import SHAPES, algebra, audit
@@ -183,9 +183,7 @@ def examples(rust):
         for path in sorted((ROOT / 'examples').rglob('*.aid')):
             if path.parent.name == 'modules' and path.stem == 'math':
                 continue  # dependency of main.aid, has no external procedure
-            text = path.read_text(encoding='utf-8')
-            if path.parent.name == 'modules' and path.stem == 'main':
-                text = (path.parent / 'math.aid').read_text(encoding='utf-8') + '\n' + text
+            text = example_source(path)
             try:
                 module = compile_source(text, target)
             except AidError as exc:
