@@ -7,6 +7,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::ast::*;
 use crate::lexer::{Lexer, Token};
+use crate::numeric;
 use crate::{MAX_DEPTH, Result};
 
 fn precedence(op: &str) -> u8 {
@@ -103,7 +104,7 @@ pub fn parse(mut lexer: Lexer<'_>) -> Result<Program<'_>> {
         wires: BTreeMap::new(),
         constants: BTreeMap::new(),
         domains: BTreeMap::new(),
-        definitions: Vec::new(),
+        definitions: numeric::definitions(),
         layouts: BTreeMap::new(),
         records: Vec::new(),
         params: BTreeMap::new(),
@@ -415,7 +416,14 @@ impl<'s> Parser<'s> {
             self.expect(">")?;
             return Ok((name, ty));
         }
-        let width = self.width()?;
+        let element = if kind == Kind::View
+            && numeric::builtin(self.current.text).is_some()
+            && !self.domains.contains_key(self.current.text)
+        {
+            self.scalar()?
+        } else {
+            Type::scalar(self.width()?, None)
+        };
         let count = if kind == Kind::Signal {
             1
         } else {
@@ -432,10 +440,10 @@ impl<'s> Parser<'s> {
             Type {
                 mode: Mode::Plain,
                 kind,
-                width,
+                width: element.width,
                 count,
                 record: None,
-                domain: None,
+                domain: element.domain,
             },
         ))
     }
@@ -557,11 +565,96 @@ impl<'s> Parser<'s> {
         Ok(())
     }
 
+    // Parse the nonrecursive portion before descending into an else arm.
+    fn binding(&mut self, mut at: Token<'s>) -> Result<Statement<'s>> {
+        let mut name = self.variable()?;
+        let first = self.current.text.as_bytes()[0];
+        let mutable = name.text == "mut" && (first.is_ascii_alphabetic() || first == b'_');
+        if mutable {
+            name = self.variable()?;
+        }
+        let annotation = if self.accept(":")? {
+            Some(self.scalar()?)
+        } else {
+            None
+        };
+        self.expect("=")?;
+        let kind = if self.current.text == "move" {
+            at = self.take()?;
+            if mutable || annotation.is_some() {
+                return Err(name.error("E94", "a move needs a fresh unannotated binding"));
+            }
+            let source = self.name()?;
+            self.alias(source, name)?;
+            self.expect(";")?;
+            Stmt::Move(source, name)
+        } else if matches!(
+            self.current.text,
+            "add_checked" | "sub_checked" | "mul_checked" | "offset_checked" | "distance_checked"
+        ) {
+            at = self.take()?;
+            if mutable {
+                return Err(at.error(
+                    "E82",
+                    "bind a checked result before using it as a mutable local",
+                ));
+            }
+            self.expect("(")?;
+            let left = self.expr(1, 0)?;
+            self.expect(",")?;
+            let right = self.expr(1, 0)?;
+            self.expect(")")?;
+            self.expect("else")?;
+            Stmt::Checked {
+                name,
+                annotation,
+                left,
+                right,
+                failure: Vec::new(),
+            }
+        } else {
+            let value = self.expr(1, 0)?;
+            let node = &self.exprs[value];
+            if self.current.text == "else"
+                && matches!(node.at.text, "div_checked" | "rem_checked")
+                && let Expr::Call(args) = &node.kind
+            {
+                at = node.at;
+                if mutable {
+                    return Err(at.error(
+                        "E82",
+                        "bind a checked result before using it as a mutable local",
+                    ));
+                }
+                let &[left, right] = args.as_slice() else {
+                    return Err(at.error("E02", "checked division needs two operands"));
+                };
+                self.expect("else")?;
+                Stmt::Checked {
+                    name,
+                    annotation,
+                    left,
+                    right,
+                    failure: Vec::new(),
+                }
+            } else {
+                self.expect(";")?;
+                Stmt::Let {
+                    mutable,
+                    name,
+                    annotation,
+                    value,
+                }
+            }
+        };
+        Ok(Statement { at, kind })
+    }
+
     fn statement(&mut self, depth: usize) -> Result<Statement<'s>> {
         if depth > MAX_DEPTH {
             return Err(self.current.error("E90", "block nesting limit exceeded"));
         }
-        let mut at = self.statement_head()?;
+        let at = self.statement_head()?;
         let next_identifier = self.current.text.as_bytes()[0].is_ascii_alphabetic()
             || self.current.text.starts_with('_');
         let kind = match at.text {
@@ -586,90 +679,11 @@ impl<'s> Parser<'s> {
             "when" if matches!(self.current.text, "(" | "{") => self.when_statement(at, depth)?,
             "for" => self.iterations(at, depth)?,
             "let" => {
-                let mut name = self.variable()?;
-                let first = self.current.text.as_bytes()[0];
-                let mutable = name.text == "mut" && (first.is_ascii_alphabetic() || first == b'_');
-                if mutable {
-                    name = self.variable()?;
+                let mut binding = self.binding(at)?;
+                if let Stmt::Checked { failure, .. } = &mut binding.kind {
+                    *failure = self.failure(depth)?;
                 }
-                let annotation = if self.accept(":")? {
-                    Some(self.scalar()?)
-                } else {
-                    None
-                };
-                self.expect("=")?;
-                if self.current.text == "move" {
-                    at = self.take()?;
-                    if mutable || annotation.is_some() {
-                        return Err(name.error("E94", "a move needs a fresh unannotated binding"));
-                    }
-                    let source = self.name()?;
-                    self.alias(source, name)?;
-                    self.expect(";")?;
-                    Stmt::Move(source, name)
-                } else if matches!(
-                    self.current.text,
-                    "add_checked"
-                        | "sub_checked"
-                        | "mul_checked"
-                        | "offset_checked"
-                        | "distance_checked"
-                ) {
-                    at = self.take()?;
-                    if mutable {
-                        return Err(at.error(
-                            "E82",
-                            "bind a checked result before using it as a mutable local",
-                        ));
-                    }
-                    self.expect("(")?;
-                    let left = self.expr(1, 0)?;
-                    self.expect(",")?;
-                    let right = self.expr(1, 0)?;
-                    self.expect(")")?;
-                    self.expect("else")?;
-                    Stmt::Checked {
-                        name,
-                        annotation,
-                        left,
-                        right,
-                        failure: self.failure(depth)?,
-                    }
-                } else {
-                    let value = self.expr(1, 0)?;
-                    let node = &self.exprs[value];
-                    if self.current.text == "else"
-                        && matches!(node.at.text, "div_checked" | "rem_checked")
-                        && let Expr::Call(args) = &node.kind
-                    {
-                        at = node.at;
-                        if mutable {
-                            return Err(at.error(
-                                "E82",
-                                "bind a checked result before using it as a mutable local",
-                            ));
-                        }
-                        let &[left, right] = args.as_slice() else {
-                            return Err(at.error("E02", "checked division needs two operands"));
-                        };
-                        self.expect("else")?;
-                        Stmt::Checked {
-                            name,
-                            annotation,
-                            left,
-                            right,
-                            failure: self.failure(depth)?,
-                        }
-                    } else {
-                        self.expect(";")?;
-                        Stmt::Let {
-                            mutable,
-                            name,
-                            annotation,
-                            value,
-                        }
-                    }
-                }
+                return Ok(binding);
             }
             "guard" => {
                 let condition = self.expr(1, 0)?;
@@ -821,6 +835,16 @@ impl<'s> Parser<'s> {
                 self.take()?;
                 let name = self.name()?;
                 self.push(at, Expr::Reference(name))
+            }
+            "-" => {
+                self.take()?;
+                if self.current.text.as_bytes()[0].is_ascii_digit() {
+                    let value = self.take()?.number()?;
+                    self.push(at, Expr::Literal(value))
+                } else {
+                    let inner = self.expr(11, depth + 1)?;
+                    self.push(at, Expr::Neg(inner))
+                }
             }
             "!" if self.in_post => {
                 self.take()?;

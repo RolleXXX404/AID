@@ -5,6 +5,7 @@ from dataclasses import dataclass, field, replace
 from itertools import tee
 import re
 from types import MappingProxyType
+import signedmath as sm
 
 
 class AidError(ValueError):
@@ -95,6 +96,8 @@ class Domain:
         return self.kind=='value'
 
     def accepts(self,value):
+        if self.kind == 'signed':
+            return self.low <= value <= self.high
         if self.value_class:
             return self.low<=value<=self.high
         return any(v==value for _,v in self.variants)
@@ -112,9 +115,19 @@ class Domain:
                    notes=[Note(self.name, 'variants: ' + ', '.join(n.s for n, _ in self.variants))])
 
     def label(self, value):
+        if self.kind == 'signed':
+            return str(value) if self.accepts(value) else None
         if self.value_class:
             return f'{self.name.s}({value})' if self.accepts(value) else None
         return next((self.name.s + '.' + n.s for n, k in self.variants if k == value), None)
+
+
+def signed_type(width):
+    return Domain(Token(f'i{width}', 1, 1), 'signed', width, (), 'value', *sm.bounds(width))
+
+
+I32, I64 = signed_type(32), signed_type(64)
+NUMBERS = {'i32': I32, 'int': I32, 'i64': I64, 'long': I64}
 
 
 @dataclass(frozen=True, slots=True)
@@ -183,7 +196,8 @@ class Type:
         if self.record:
             return f'{self.kind}<{self.record.name.s}>'
         count = '' if self.kind == 'signal' else f',{self.size}'
-        return f'{self.kind}<u{self.width}{count}>'
+        element = self.domain.name.s if self.domain else f'u{self.width}'
+        return f'{self.kind}<{element}{count}>'
 
 
 @dataclass(frozen=True, slots=True)
@@ -371,6 +385,9 @@ class Parser:
     def scalar(self):
         if self.cur.s in self.domains:
             domain = self.domains[self.take().s]
+            return domain.width, domain
+        if self.cur.s in NUMBERS:
+            domain = NUMBERS[self.take().s]
             return domain.width, domain
         return self.width(), None
 
@@ -589,7 +606,11 @@ class Parser:
             rec = self.records[self.take().s]
             self.take('>')
             return name, Type(k, rec.width, len(rec.fields), record=rec)
-        w = self.width()
+        domain = None
+        if k == 'view' and self.cur.s in NUMBERS and self.cur.s not in self.domains:
+            w, domain = self.scalar()
+        else:
+            w = self.width()
         size = 1
         if k != 'signal':
             self.take(',')
@@ -597,7 +618,7 @@ class Parser:
             if not 1 <= size <= 64:
                 name.fail('E04', 'array length must be 1..64')
         self.take('>')
-        return name, Type(k, w, size)
+        return name, Type(k, w, size, domain=domain)
 
     def member(self, base):
         self.take('.')
@@ -629,9 +650,11 @@ class Parser:
             elif tag.s in self.constants:
                 const = self.constants[tag.s]
             else:
-                if self.returns and tag.s[0].isdigit():
+                if self.returns and not sm.signed(self.returns) and tag.s[0].isdigit():
                     tag.fail('E55', f'expected a member of {self.returns.name.s}')
-                code = number(tag)
+                code = -number(self.take()) if tag.s == '-' and sm.signed(self.returns) else number(tag)
+                if sm.signed(self.returns) and not self.returns.accepts(code):
+                    tag.fail('E10', 'success code exceeds result type')
                 const = None
             if const:
                 if const.domain != self.returns:
@@ -1161,6 +1184,12 @@ class Parser:
                 t.fail('E70','contracts cannot create borrows')
             self.take()
             n=Node(t,'reference',(self.name(),))
+        elif t.s == '-':
+            self.take()
+            if self.cur.s[0].isdigit():
+                n = Node(t, 'lit', (-number(self.take()),))
+            else:
+                n = Node(t, 'neg', (self.expr(8, depth=child),))
         elif t.s == '!' and self.in_post:
             self.take()
             n = Node(t, '!', (self.expr(8, depth=child),))
@@ -1308,14 +1337,34 @@ def constant_value(node, width, domain=None, *, depth=0):
         if value.width != width:
             t.fail('E12', 'constant width mismatch')
         return value.value
+    if sm.signed(domain):
+        if op == 'lit':
+            if not domain.accepts(args[0]):
+                t.fail('E10', f'literal outside i{width}')
+            return args[0]
+        if op == 'neg':
+            x = constant_value(args[0], width, domain, depth=depth + 1)
+            if x == domain.low:
+                t.fail('E16', 'negation of the minimum signed value')
+            return -x
+        if op not in ('+', '-', '*', '/', '%', '+%', '-%', '*%', '<<', '>>', '|', '&', '^'):
+            t.fail('E53', 'expected a closed signed expression')
+        a, b = (constant_value(x, width, domain, depth=depth + 1) for x in args)
+        try:
+            return sm.evaluate(op, a, b, width)
+        except ArithmeticError as error:
+            code = 'E15' if op in ('<<', '>>') else 'E17' if op in ('/', '%') and not b else 'E16'
+            t.fail(code, str(error))
     if domain:
         t.fail('E55', f'expected a member of {domain.name.s}')
     if op == 'lit':
-        if args[0] > mask:
+        if t.s == '-' or not 0 <= args[0] <= mask:
             t.fail('E10', f'constant exceeds u{width}')
         return args[0]
     if op == 'code' and args[0].op == 'const' and args[0].args[0].domain and not args[0].args[0].domain.value_class:
         tag = args[0].args[0]
+        if sm.signed(tag.domain):
+            t.fail('E55', 'code() expects an enum or error value')
         if tag.width != width:
             t.fail('E12', 'code width mismatch')
         return tag.value

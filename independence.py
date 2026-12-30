@@ -163,7 +163,7 @@ def witness(module, name, report, left, right, model):
         assume=report['assumptions'],
     )
     for side, observed, out in zip((left, right), (xs, ys), pair['traces'], strict=True):
-        if out['result'] != model[side.prefix + 'ret'] or any(
+        if out['result'] != side.p.decode_word('ret', model[side.prefix + 'ret']) or any(
             observed.get(k, []) != v for k, v in out['observations'].items()
         ):
             raise Inconclusive('interpreter disagrees with a symbolic execution')

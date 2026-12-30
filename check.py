@@ -4,6 +4,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field, replace
 from hashlib import sha256
 from types import MappingProxyType
+import signedmath as sm
 from ownership import Rights
 from flow import Store, Change, LoanRef
 
@@ -11,7 +12,7 @@ from flow import Block, Branch, Checked, Compute, Finish, Graph, Jump, Phi, Scal
 from aidopt import fuse_guards as optimize_prefix
 from flowcheck import InvalidGraph, charge_call, verify_graph, verify_guard_fusion
 from lower import emit_ir
-from syntax import MAX_DEPTH, AidError, Constant, Domain, Node, Note, Parser, Procedure, Record, Token, Wire, normalize_source
+from syntax import MAX_DEPTH, I64, AidError, Constant, Domain, Node, Note, Parser, Procedure, Record, Token, Wire, normalize_source
 
 
 @dataclass(frozen=True, slots=True)
@@ -25,6 +26,8 @@ class Value:
     cast: Domain | None = None
     zeros: int = 0
     ones: int = 0
+    # A signed interval may contain a hole at 0 or -1 after an inequality.
+    excluded: int = 0
 
     @property
     def w(self):
@@ -38,15 +41,19 @@ class Value:
     def joined(values, ref, origin):
         first = values[0]
         zeros, ones, cast = first.zeros, first.ones, first.cast
+        excluded = first.excluded
         for value in values[1:]:
             zeros &= value.zeros
             ones &= value.ones
+            excluded &= value.excluded
             if cast != value.cast:
                 cast = None
-        return Value(ref, min(v.lo for v in values), max(v.hi for v in values), origin, cast, zeros, ones)
+        return Value(ref, min(v.lo for v in values), max(v.hi for v in values), origin, cast, zeros, ones, excluded)
 
 
 def top(ref):
+    if sm.signed(ref.domain):
+        return Value(ref, *sm.bounds(ref.width))
     return Value(ref, 0, (1 << ref.width) - 1)
 
 
@@ -98,6 +105,7 @@ class State:
     dead: bool = False
     cells: dict[tuple[str, int], Value] = field(default_factory=dict)
     comparison: tuple[Node, Value, Value] | None = None
+    divisions: frozenset[tuple[Ref, Ref]] = frozenset()
 
     def fork(self):
         return State(
@@ -110,6 +118,7 @@ class State:
             self.dead,
             self.cells.copy(),
             self.comparison,
+            self.divisions,
         )
 
     def place(self, node):
@@ -162,6 +171,7 @@ class Module:
     domains: dict[str, Domain] = field(default_factory=dict)
     records: dict[str, Record] = field(default_factory=dict)
     package: object | None = None
+    numbers: dict[int, Domain] = field(default_factory=dict)
     _input: _BuildInput | None = field(default=None, init=False, repr=False, compare=False)
 
     def for_build(self, source: bytes) -> Module:
@@ -279,6 +289,8 @@ def masked_edge(env, subject, op, k):
     if mask is None or key not in table:
         return
     old = table[key]
+    if old.ref.domain is not None:
+        return
     if k == 0 and op in ('<=', '>'):
         op = '==' if op == '<=' else '!='
     if op == '!=' and mask.bit_count() == 1 and k in (0, mask):
@@ -370,7 +382,10 @@ def narrow(env, cond, truth):
         if hi == k:
             hi -= 1
     if lo <= hi:
-        table[key] = replace(old, lo=lo, hi=hi)
+        excluded = old.excluded
+        if op == '!=' and sm.signed(old.ref.domain):
+            excluded |= sm.excluded(k)
+        table[key] = replace(old, lo=lo, hi=hi, excluded=excluded)
         env.path[-1] = Note(cond.t, f'{edge} branch gives {a.t.s} {op} {k}, range {lo}..{hi}')
     else:
         env.dead = True
@@ -393,6 +408,7 @@ class Checker:
         self.tmp = self.label = 0
         self.value_depth = 0
         self.trace = None
+        self.numbers = {}
 
     def fresh(self, width, domain=None):
         self.tmp += 1
@@ -491,7 +507,7 @@ class Checker:
             if n.op in ('choice', 'select'):
                 v = self.choice(env, n, expected)
             else:
-                v = self.compute(env, n, width)
+                v = self.compute(env, n, domain if sm.signed(domain) else width)
         finally:
             self.value_depth -= 1
         # Each read has a fresh SSA definition. Only facts can survive
@@ -511,6 +527,8 @@ class Checker:
         if expected is not None and v.w != width:
             n.t.fail('E12', f'type mismatch: expected {width} bits, got {v.w}')
         self.widths[id(n)] = v.w
+        if sm.signed(v.ref.domain):
+            self.numbers[id(n)] = v.ref.domain
         if self.trace is not None and n.op == 'lit' and n.loop is not None:
             self.trace.literal(n, v.ref)
         return v
@@ -609,6 +627,8 @@ class Checker:
                          Note(c.name, 'constant declared here'))
         if op in ('code','raw'):
             value = self.value(env, args[0])
+            if sm.signed(value.ref.domain):
+                t.fail('E55', 'signed integers are not nominal codes')
             if value.ref.domain and value.ref.domain.value_class:
                 t.fail('E91',f'use .{value.ref.domain.member} to read the underlying value')
             if op == 'raw' and not (value.ref.domain and value.ref.domain.address):
@@ -618,9 +638,23 @@ class Checker:
             if not value.ref.domain:
                 t.fail('E55', 'code() expects an enum or error value')
             return replace(value, ref=self.operation(t, op, value.w, [value.ref]))
+        if op == 'neg':
+            x = self.value(env, args[0], expected)
+            if not sm.signed(x.ref.domain):
+                t.fail('E12', 'unary minus requires a signed operand')
+            if x.lo == x.ref.domain.low:
+                env.fail(t, 'E16', 'negation may overflow at the signed minimum', x)
+            return Value(self.operation(t, op, x.w, [x.ref], domain=x.ref.domain), -x.hi, -x.lo)
         if op == 'lit':
+            if expected is None and t.s == '-':
+                expected = I64
+            if isinstance(expected, Domain):
+                k = args[0]
+                if not expected.accepts(k):
+                    t.fail('E10', f'literal outside {expected.name.s}')
+                return Value(Ref(k, expected.width, expected), k, k)
             k, w = args[0], expected or 64
-            if w == 1 or k >= 1 << w:
+            if w == 1 or t.s == '-' or not 0 <= k < 1 << w:
                 t.fail('E10', 'literal requires a fitting unsigned type')
             return Value(Ref(k, w), k, k)
         if op == 'name':
@@ -634,7 +668,7 @@ class Checker:
                 x = self.value(env, base, wire.width)
             else:
                 base, start, length = args
-                x = self.value(env, base, expected)
+                x = self.value(env, base, expected.width if isinstance(expected, Domain) else expected)
             if x.ref.domain:
                 t.fail('E55', 'use code() before extracting integer bits')
             if x.w == 1 or not length or start + length > x.w:
@@ -681,23 +715,33 @@ class Checker:
                 env.fail(t, 'E24', f'index not proven within 0..{ty.size-1}, got {got}', i)
             if ty.kind == 'receipt' and i.lo == i.hi:
                 env.observed.add((root, i.lo))
-            return top(self.operation(t, op, ty.width, [i.ref], resource=root))
+            return top(self.operation(t, op, ty.width, [i.ref], resource=root, domain=ty.domain))
         context = None if op in CMP else expected
+        if context is None and args[0].op == args[1].op == 'lit' and '-' in (args[0].t.s, args[1].t.s):
+            context = I64
         if args[0].op == 'lit' and context is None:
             b = self.value(env, args[1])
             a = self.value(env, args[0], b.ref.domain or b.w)
         else:
             a = self.value(env, args[0], context)
             b = self.value(env, args[1], a.ref.domain or a.w)
-        if a.ref.domain and op not in ('==', '!='):
+        if a.ref.domain and not sm.signed(a.ref.domain) and op not in ('==', '!='):
             t.fail('E55', 'only equality is defined for nominal codes, use code() for integers')
         if a.w == 1:
             t.fail('E12', 'integer operand required')
         if op in CMP:
             # Carry bounds with the branch, never re-evaluate either side.
-            if a.ref.domain is None and all(x.op not in ('lit', 'const') for x in args):
+            if (a.ref.domain is None or sm.signed(a.ref.domain)) and all(x.op not in ('lit', 'const') for x in args):
                 env.comparison = (n, a, b)
             return top(self.operation(t, op, 1, [a.ref, b.ref]))
+        if sm.signed(a.ref.domain):
+            if op in ('/', '%') and (a.ref, b.ref) in env.divisions:
+                lo, hi = sm.division_range(op, (a.lo, a.hi), (b.lo, b.hi), a.w, b.excluded)
+            else:
+                lo, hi = sm.interval(op, a, b)
+            if isinstance(lo, str):
+                env.fail(t, lo, hi, a, b)
+            return Value(self.operation(t, op, a.w, [a.ref, b.ref], domain=a.ref.domain), lo, hi)
         w, full = a.w, (1 << a.w) - 1
         lo, hi = 0, full
         if op == '+':
@@ -744,6 +788,7 @@ class Checker:
                 name.fail('E58','incorrect address operation result type')
         else:
             x,y = self.checked_integers(env,st,left,right,annotation)
+            domain = x.ref.domain
         result = self.fresh(x.w,domain)
         bad, ok = self.labels()
         self.terminate(Checked(st.t, op, x.ref, y.ref, result, bad, ok))
@@ -755,14 +800,23 @@ class Checker:
         self.current = ok
         env.names[name.s] = top(result)
         if op in ('div', 'rem'):
-            env.names[name.s] = Value(result, *quotient_bounds('/' if op == 'div' else '%', x, y))
+            symbol = '/' if op == 'div' else '%'
+            bounds = (sm.division_range(symbol, (x.lo, x.hi), (y.lo, y.hi), x.w, y.excluded)
+                      if sm.signed(domain) else quotient_bounds(symbol, x, y))
+            env.names[name.s] = Value(result, *bounds)
             table, key = env.place(right)
-            if key in table and y.hi:
+            if key in table and sm.signed(domain):
+                table[key] = replace(table[key], excluded=y.excluded | sm.ZERO)
+                if all(n.op == 'name' and n.t.s not in env.mutable for n in (left, right)):
+                    env.divisions |= {(x.ref, y.ref)}
+            elif key in table and y.hi:
                 table[key] = replace(table[key], lo=max(1, y.lo))
         env.path.append(Note(st.t, f'{st.t.s} succeeded, {name.s} has range {env.names[name.s].interval}'))
 
     def checked_integers(self, env, st, left, right, annotation):
-        if isinstance(annotation, Domain):
+        if annotation is None and left.op == right.op == 'lit' and '-' in (left.t.s, right.t.s):
+            annotation = I64
+        if isinstance(annotation, Domain) and not sm.signed(annotation):
             st.t.fail('E55', 'checked arithmetic requires integer operands')
         if left.op == 'lit' and annotation is None:
             y = self.value(env, right)
@@ -770,7 +824,7 @@ class Checker:
         else:
             x = self.value(env, left, annotation)
             y = self.value(env, right, x.ref.domain or x.w)
-        if x.ref.domain:
+        if x.ref.domain and not sm.signed(x.ref.domain):
             st.t.fail('E55', 'checked arithmetic requires integer operands')
         if x.w == 1:
             st.t.fail('E12', 'integer operand required')
@@ -877,6 +931,7 @@ class Checker:
         result.dead = not live
         if not live:
             live = list(paths.values())
+        result.divisions = frozenset.intersection(*(p.divisions for p in live))
         common = set.intersection(*(set(p.cells) for p in live))
         result.cells = {
             k: Value.joined([p.cells[k] for p in live], live[0].cells[k].ref, None) for k in common
@@ -1133,6 +1188,7 @@ def compile_with_proofs(source: str, target: str = 'aarch64', *, fuse_guards: bo
         policy(loops)
     source = normalize_source(source)
     procs, widths, graphs, proofs, functions = {}, {}, {}, [], {}
+    numbers = {}
     parser = None
     try:
         parser = Parser(source)
@@ -1156,6 +1212,7 @@ def compile_with_proofs(source: str, target: str = 'aarch64', *, fuse_guards: bo
             if loops!='expand' and (p.loops or p.retries):
                 checker.trace=Trace()
             graph = checker.function()
+            numbers.update(checker.numbers)
             verified = verify_graph(p, graph, target, functions)
             if fuse_guards:
                 candidate = optimize_prefix(p, graph)
@@ -1186,6 +1243,6 @@ def compile_with_proofs(source: str, target: str = 'aarch64', *, fuse_guards: bo
     if type(loops) is not str:
         loops.validate(procs.values())
     module = Module(procs, widths, parser.wires, graphs, target,
-                    parser.constants, parser.domains, parser.records,parser.package)
+                    parser.constants, parser.domains, parser.records,parser.package,numbers)
     module._input = _BuildInput.capture(module, source,loops,layouts)
     return module, tuple(proofs)

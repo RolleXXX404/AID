@@ -602,6 +602,24 @@ fn nested_block_and_expression_budgets_are_independent() {
 }
 
 #[test]
+fn nested_signed_blocks_and_arithmetic_keep_both_depth_budgets() {
+    let depth = 124;
+    for (open, close) in [
+        ("guard x!=0 else {", "}return x;"),
+        ("if x==0 {", "}return x;"),
+    ] {
+        let src = format!(
+            "proc exact(x:int)->i32 uses[] ensures [result==x] {{{}return {}x;{}}}",
+            open.repeat(depth),
+            "x | ".repeat(depth),
+            close.repeat(depth),
+        );
+        let module = compile(&src, Target::Aarch64).unwrap();
+        assert_eq!(module.llvm_ir().matches("or i32").count(), depth);
+    }
+}
+
+#[test]
 fn explicit_offsets_and_address_domains() {
     let source = include_str!("../examples/systems/layout.aid");
     let ir = compile(source, Target::Aarch64).unwrap().llvm_ir();

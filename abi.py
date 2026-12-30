@@ -7,6 +7,7 @@ import json
 
 from aidllvm import TARGETS, target_profile
 from syntax import Domain, Procedure, Record
+from signedmath import signed
 
 FORMAT_VERSION = 1
 CALLING_CONVENTION = {
@@ -19,6 +20,22 @@ CALLING_CONVENTION = {
 
 def extension(width, target):
     return 'signext' if width == 32 and target == 'riscv64' else None
+
+
+def word_type(width, domain):
+    return domain.name.s if signed(domain) else f'u{width}'
+
+
+def c_type(width, domain):
+    if signed(domain):
+        return f'int{width}_t'
+    return 'Aid_' + domain.name.s if domain else f'uint{width}_t'
+
+
+def rust_type(width, domain):
+    if signed(domain):
+        return domain.name.s
+    return 'Aid_' + domain.name.s if domain else f'u{width}'
 
 
 @dataclass(frozen=True)
@@ -58,19 +75,17 @@ class Argument:
                           alignment=self.record.alignment, bytes=self.record.size,
                           writable=self.writable, atomic=False)
         elif self.indirect:
-            result.update(type='pointer', element=f'u{self.width}', count=self.count,
+            result.update(type='pointer', element=word_type(self.width, self.domain), count=self.count,
                           alignment=self.width // 8, bytes=self.count * self.width // 8,
                           writable=self.writable, atomic=self.atomic)
         else:
-            result.update(type=f'u{self.width}', extension=extension(self.width, target))
-            if self.domain:
+            result.update(type=word_type(self.width, self.domain), extension=extension(self.width, target))
+            if self.domain and not signed(self.domain):
                 result['domain'] = self.domain.name.s
         return result
 
     def c(self):
-        ty = f'uint{self.width}_t'
-        if self.record or self.domain:
-            ty = 'Aid_' + (self.record or self.domain).name.s
+        ty = 'Aid_' + self.record.name.s if self.record else c_type(self.width, self.domain)
         if not self.indirect:
             return f'{ty} {self.name}'
         qualifiers = ('' if self.writable else 'const ') + ('_Atomic ' if self.atomic else '')
@@ -80,7 +95,7 @@ class Argument:
         prefix = ''
         if self.indirect:
             prefix = '*mut ' if self.writable else '*const '
-        ty = 'Aid_' + (self.record or self.domain).name.s if self.record or self.domain else f'u{self.width}'
+        ty = 'Aid_' + self.record.name.s if self.record else rust_type(self.width, self.domain)
         return f'{self.name}: {prefix}{ty}'
 
 
@@ -121,6 +136,10 @@ def describe(module, *, simd=None):
             if ty.record:
                 del item['width']
                 item['record'] = ty.record.name.s
+            elif signed(ty.domain):
+                item['type'] = ty.domain.name.s
+                if ty.kind == 'view':
+                    item['count'] = ty.size
             elif ty.domain:
                 item['domain'] = ty.domain.name.s
             elif ty.kind in ('view', 'slot', 'receipt'):
@@ -134,7 +153,7 @@ def describe(module, *, simd=None):
             if code is not None:
                 # A u64 success code must survive JSON clients that use IEEE 754 numbers.
                 item.update(success=str(code), ordering='release')
-                if proc.returns:
+                if proc.returns and not signed(proc.returns):
                     item['variant'] = proc.returns.label(code)
             if op.s == 'acquire':
                 item['ordering'] = 'acquire'
@@ -142,11 +161,11 @@ def describe(module, *, simd=None):
         procedures.append(dict(
             symbol=proc.name.s, parameters=params, effects=effects,
             arguments=[a.descriptor(target) for a in arguments(proc)],
-            result=dict(type=f'u{proc.result}', extension=extension(proc.result, target))))
+            result=dict(type=word_type(proc.result, proc.returns), extension=extension(proc.result, target))))
         if proc.order:
             procedures[-1]['completion_order'] = [name.s for name in proc.order]
             procedures[-1]['group_atomic'] = False
-        if proc.returns:
+        if proc.returns and not signed(proc.returns):
             procedures[-1]['result']['domain'] = proc.returns.name.s
         if proc.ensures:
             from postcheck import render_clause
@@ -264,13 +283,13 @@ def annotations(proc):
                 for member in rec.fields:
                     if member.domain and member.domain.value_class:
                         yield f'{name.s}.{member.name.s} requires {member.domain.low}..{member.domain.high}'
-                    elif member.domain and not member.domain.address:
+                    elif member.domain and not member.domain.address and not signed(member.domain):
                         yield f'{name.s}.{member.name.s} must be a declared {member.domain.name.s} code'
         if ty.domain and ty.domain.value_class:
             yield f'{name.s} requires {ty.domain.low}..{ty.domain.high} ({ty.domain.name.s})'
         elif ty.domain and ty.domain.address:
             yield f'{name.s} is an address in {ty.domain.name.s} and grants no memory access'
-        elif ty.domain:
+        elif ty.domain and not signed(ty.domain):
             yield f'{name.s} must be a declared {ty.domain.name.s} code'
         if ty.writable:
             yield f'{name.s} requires an initialized exclusive object disjoint from all other arguments'
@@ -283,7 +302,7 @@ def annotations(proc):
         elif ty.record and ty.kind == 'receipt':
             yield f'{name.s} requires one stable record and a separate atomic u32 head'
         elif ty.kind == 'view':
-            yield f'{name.s} requires {ty.size} stable initialized u{ty.width} words'
+            yield f'{name.s} requires {ty.size} stable initialized {word_type(ty.width, ty.domain)} words'
         elif ty.kind == 'slot':
             yield f'{name.s} requires {ty.size} exclusive u{ty.width} words and a separate atomic u32 tail'
         elif ty.kind == 'receipt':
@@ -365,7 +384,12 @@ def c_types(module):
     for c in module.constants.values():
         if not module.visible(c.name.s):continue
         key = unique(f'Aid_const_{c.name.s}')
-        yield f'#define {key} UINT{c.width}_C({c.value})'
+        if signed(c.domain):
+            value = (f'INT{c.width}_MIN' if c.value == c.domain.low
+                     else ('-' if c.value < 0 else '') + f'INT{c.width}_C({abs(c.value)})')
+            yield f'#define {key} ({value})'
+        else:
+            yield f'#define {key} UINT{c.width}_C({c.value})'
     for rec in module.records.values():
         if not module.visible(rec.name.s):continue
         ty = unique(f'Aid_{rec.name.s}')
@@ -376,7 +400,7 @@ def c_types(module):
             if field is None:
                 yield f'    {prefix}unsigned char {key}[{count}];'
                 continue
-            member = 'Aid_' + field.domain.name.s if field.domain else f'uint{field.width}_t'
+            member = c_type(field.width, field.domain)
             yield f'    {prefix}{member} {key};'
         yield f'}} {ty};'
         yield f'_Static_assert(sizeof({ty}) == {rec.size} && _Alignof({ty}) == {rec.alignment}, "{ty} layout");'
@@ -397,7 +421,7 @@ def c_header(module, *, guest=False):
         atomic_widths.update(a.width for a in args if a.atomic)
         params = ', '.join(a.c() for a in args) or 'void'
         declarations.extend(f'/* {line} */' for line in annotations(proc))
-        ret = f'Aid_{proc.returns.name.s}' if proc.returns else f'uint{proc.result}_t'
+        ret = c_type(proc.result, proc.returns)
         declarations.append(f'extern {ret} {symbol}({params});')
     body = ['#include <stdint.h>']
     if atomic_widths:
@@ -464,8 +488,8 @@ def rust_declarations(module):
         lines.append('}')
     for c in module.constants.values():
         if not module.visible(c.name.s):continue
-        ty = 'Aid_' + c.domain.name.s if c.domain else f'u{c.width}'
-        value = f'{ty}({c.value})' if c.domain else str(c.value)
+        ty = rust_type(c.width, c.domain)
+        value = f'{ty}({c.value})' if c.domain and not signed(c.domain) else str(c.value)
         lines += ['#[allow(non_upper_case_globals)]', f'pub const Aid_const_{c.name.s}: {ty} = {value};']
     for rec in module.records.values():
         if not module.visible(rec.name.s):continue
@@ -477,7 +501,7 @@ def rust_declarations(module):
             if field is None:
                 lines.append(f'    pub {key}: [u8; {count}],')
                 continue
-            ty = f'Aid_{field.domain.name.s}' if field.domain else f'u{field.width}'
+            ty = rust_type(field.width, field.domain)
             lines.append(f'    pub {key}: {ty},')
         lines += ['}', 'const _: () = {',
                   f'    assert!(::core::mem::size_of::<{name}>() == {rec.size});',
@@ -496,7 +520,7 @@ def rust_declarations(module):
             used.add(name)
             lines.append(f'    #[link_name = "{symbol}"]')
         args = ', '.join(a.rust() for a in arguments(proc))
-        ret = f'Aid_{proc.returns.name.s}' if proc.returns else f'u{proc.result}'
+        ret = rust_type(proc.result, proc.returns)
         lines.append(f'    pub fn {name}({args}) -> {ret};')
     lines.append('}')
     return '\n'.join(lines) + '\n'

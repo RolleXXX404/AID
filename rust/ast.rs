@@ -128,6 +128,7 @@ pub enum Expr<'s> {
     Member(u64),
     Outcome(Token<'s>),
     Not(Id),
+    Neg(Id),
     Name,
     Acquire(Token<'s>),
     History(Token<'s>, Option<Id>),

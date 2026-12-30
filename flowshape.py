@@ -9,6 +9,7 @@ checks (dominance, ranges, effects, ownership) remain in flowcheck.
 from __future__ import annotations
 
 from types import MappingProxyType
+from syntax import NUMBERS
 
 from flow import (
     Block,
@@ -74,7 +75,7 @@ def check_domain(domain, width):
         type(domain) is Domain
         and identifier(domain.name)
         and type(domain.kind) is str
-        and domain.kind in ('enum', 'error', 'address', 'value')
+        and domain.kind in ('enum', 'error', 'address', 'value', 'signed')
         and integer(width)
         and integer(domain.width)
         and domain.width == width
@@ -84,6 +85,9 @@ def check_domain(domain, width):
         and pairs(domain.variants),
         'invalid domain base type',
     )
+    if domain.kind == 'signed':
+        require(domain == NUMBERS.get(domain.name.s), 'invalid signed type')
+        return
     if domain.value_class:
         require(not domain.variants and 0 <= domain.low <= domain.high < 1 << width, 'invalid value class')
         return
@@ -115,14 +119,15 @@ class Representation:
             type(domain) is Domain and type(domain.name) is Token and type(domain.name.s) is str,
             'invalid domain name',
         )
-        previous = self.domains.get(domain.name.s)
+        key = ('number', domain.name.s) if domain.kind == 'signed' else domain.name.s
+        previous = self.domains.get(key)
         if previous is domain:
             # The frozen definition is known. Its use still has to match.
             require(integer(width) and domain.width == width, 'wrong domain width')
             return
         check_domain(domain, width)
         require(previous is None or previous == domain, 'conflicting definitions of one domain')
-        self.domains[domain.name.s] = domain
+        self.domains[key] = domain
 
     def layout(self, ty):
         require(
@@ -141,7 +146,8 @@ class Representation:
             'invalid access mode',
         )
         self.domain(ty.domain, ty.width)
-        require(ty.domain is None or ty.kind == 'int', 'wrong parameter domain')
+        require(ty.domain is None or ty.kind == 'int'
+                or ty.kind == 'view' and not ty.record and ty.domain.kind == 'signed', 'wrong parameter domain')
         rec = ty.record
         if rec is None:
             return

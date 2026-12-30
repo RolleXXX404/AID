@@ -10,11 +10,12 @@ from dataclasses import dataclass
 from contextlib import contextmanager
 from contextvars import ContextVar
 from hashlib import sha256
+import signedmath as sm
 
 from flow import Branch, Checked, Compute, Finish, Jump, Phi, ScalarPhi, Stage
 import solver_bridge
 from flow import Store,LoanRef
-from syntax import MAX_DEPTH, AidError, Domain, Note, OUTCOMES, WRAPPING
+from syntax import MAX_DEPTH, I64, AidError, Domain, Note, OUTCOMES, WRAPPING
 
 # No session is active during ordinary single-target compilation.
 _active_session = ContextVar('aid_proof_session', default=None)
@@ -86,11 +87,25 @@ def choose(items, fallback):
     return result
 
 
-def binary(op, a, b):
-    return f'({OPERATORS[WRAPPING.get(op, op)]} {a} {b})'
+SIGNED_OPS = {**OPERATORS, '/': 'bvsdiv', '%': 'bvsrem', '>>': 'bvashr',
+              '<': 'bvslt', '<=': 'bvsle', '>': 'bvsgt', '>=': 'bvsge'}
 
 
-def defined(op, a, b, w):
+def binary(op, a, b, domain=None):
+    operators = SIGNED_OPS if sm.signed(domain) else OPERATORS
+    return f'({operators[WRAPPING.get(op, op)]} {a} {b})'
+
+
+def defined(op, a, b, w, domain=None):
+    if sm.signed(domain):
+        if op in ('+', '-', '*'):
+            extra = w if op == '*' else 1
+            extend = f'(_ sign_extend {extra})'
+            exact = binary(op, f'({extend} {a})', f'({extend} {b})')
+            return f'(= ({extend} {binary(op, a, b)}) {exact})'
+        if op in ('/', '%'):
+            bad = both(f'(= {a} {word(1 << (w-1), w)})', f'(= {b} {word((1 << w)-1, w)})')
+            return both(f'(distinct {b} {word(0, w)})', f'(not {bad})')
     if op in ('/', '%'):
         return f'(distinct {b} {word(0, w)})'
     if op == '+':
@@ -169,6 +184,8 @@ def render_clause(expr, proc, substitutions=None):
         if op == 'pack':
             fields = ', '.join(f'{f.name.s}={show(value)}' for f, value in args[1])
             return f'{args[0].name.s}.pack({fields})'
+        if op == 'neg':
+            return f'-({show(args[0])})'
         if op == '!':
             return f'!({show(args[0])})'
         if op in LOGIC or WRAPPING.get(op, op) in OPERATORS:
@@ -260,6 +277,7 @@ class Obligations:
         if any(isinstance(i,ScalarPhi) for b in graph.blocks for i in b.instructions):
             self.lines.append('; aid: scalar joins')
         self.inputs = {}
+        self.signed_names = {}
         self.exits = []
         self.reads: list[Acquisition] = []
         self.cursors = {}
@@ -344,9 +362,13 @@ class Obligations:
                     for j,term in enumerate(self.loan_args[name.s][1]):
                         label=f'{name.s}.{ty.field(j)}' if ty.record else f'{name.s}[{j}]'
                         self.argument_keys[f'{key}_{j}']=(self.call_count,label)
+                        if sm.signed(ty.element(j).domain):
+                            self.signed_names[f'{key}_{j}'] = ty.element(j).width
                         self.define(f'{key}_{j}',ty.element(j).width,term)
                     continue
                 self.argument_keys[key] = (self.call_count, name.s)
+                if sm.signed(ty.domain):
+                    self.signed_names[key] = ty.width
                 self.define(key, ty.width, self.bindings[name.s].term)
         conditions = [on]
         for number, clause in enumerate(fn.requires, 1):
@@ -378,7 +400,9 @@ class Obligations:
         if name not in self.inputs:
             self.inputs[name] = label
             self.lines.append(f'(declare-const {name} {sort(ty.width)})')
-            if ty.domain and not ty.domain.address:
+            if sm.signed(ty.domain):
+                self.signed_names[name] = ty.width
+            elif ty.domain and not ty.domain.address:
                 values = membership(ty.domain,name)
                 self.lines.append(f'(assert {values})')
         return name
@@ -388,9 +412,26 @@ class Obligations:
         key = f'{name}.{ty.field(index)}' if ty.record else f'{name}[{index}]'
         return self.input(f'm{i}_{index}', ty.element(index), key)
 
+    def decode_word(self, name, value):
+        """Translate solver words only at the boundary with the source model."""
+        if name == 'ret' and sm.signed(self.proc.returns):
+            return sm.wrap(value, self.proc.result)
+        if name in self.signed_names:
+            return sm.wrap(value, self.signed_names[name])
+        return value
+
+    def encode_word(self, name, value, width):
+        if name in self.signed_names or (name == 'ret' and sm.signed(self.proc.returns)):
+            if type(value) is not int or value != sm.wrap(value, width):
+                raise ValueError('invalid signed witness')
+            value %= 1 << width
+        return word(value, width)
+
     @staticmethod
     def ref(r):
-        return r.key if type(r.key) is str else word(r.key, r.width)
+        if type(r.key) is str:
+            return r.key
+        return word(r.key % (1 << r.width) if sm.signed(r.domain) else r.key, r.width)
 
     def acquire(self, inst, on):
         """Append one guarded site in forward CFG order, with a signal-local rank."""
@@ -533,7 +574,9 @@ class Obligations:
             return both(
                 f'(bvuge {x} {one})', f'(bvule {x} {limit})', f'(= (bvand {x} (bvsub {x} {one})) {zero})'
             )
-        return binary(op, *values)
+        if op == 'neg':
+            return f'(bvneg {values[0]})'
+        return binary(op, *values, domain=inst.args[0].domain)
 
     def lower(self, graph):
         pending = {'entry': [(None, 'true', {})]}
@@ -582,8 +625,8 @@ class Obligations:
                 if isinstance(end, Checked):
                     a, b = self.ref(end.left), self.ref(end.right)
                     op = ARITH[end.op]
-                    self.define(end.result.key, end.result.width, binary(op, a, b))
-                    condition = defined(op, a, b, end.result.width)
+                    self.define(end.result.key, end.result.width, binary(op, a, b, end.result.domain))
+                    condition = defined(op, a, b, end.result.width, end.result.domain)
                     yes, no = end.success, end.failure
                 elif isinstance(end, Branch):
                     condition, yes, no = self.ref(end.condition), end.yes, end.no
@@ -662,7 +705,14 @@ class Obligations:
             return Value('ret', self.proc.result, self.proc.returns)
         if op == 'lit':
             width = expected[0] if expected else 64
-            if width == 1 or args[0] >= 1 << width:
+            domain = expected[1] if expected else None
+            if expected is None and t.s == '-':
+                domain = I64
+            if sm.signed(domain):
+                if not domain.accepts(args[0]):
+                    t.fail('E71', 'postcondition literal is out of signed range')
+                return Value(word(args[0] % (1 << width), width), width, domain)
+            if width == 1 or t.s == '-' or not 0 <= args[0] < 1 << width:
                 t.fail('E71', 'postcondition literal is out of range')
             return Value(word(args[0], width), width)
         if op == 'name':
@@ -672,7 +722,13 @@ class Obligations:
             return Value(f'p{index}', ty.width, ty.domain)
         if op == 'const':
             (c,) = args
-            return Value(word(c.value, c.width), c.width, c.domain)
+            return Value(word(c.value % (1 << c.width) if sm.signed(c.domain) else c.value, c.width), c.width, c.domain)
+        if op == 'neg':
+            x = self.expression(args[0], expected)
+            if not sm.signed(x.domain):
+                t.fail('E71', 'unary minus requires a signed operand')
+            valid = both(x.valid, f'(distinct {x.term} {word(1 << (x.width-1), x.width)})')
+            return Value(self.share(f'(bvneg {x.term})', x.width), x.width, x.domain, valid)
         if op in ('wrap','is','!is'):
             arg,d=args
             x=self.expression(arg,(d.width,None))
@@ -687,6 +743,8 @@ class Obligations:
             return Value(x.term,x.width,valid=x.valid)
         if op in ('code', 'raw'):
             x = self.expression(args[0])
+            if sm.signed(x.domain):
+                t.fail('E71', 'signed integers are not nominal codes')
             if x.domain and x.domain.value_class:
                 t.fail('E91','use the underlying value member')
             if (op == 'raw' and not x.domain) or (x.domain and x.domain.address != (op == 'raw')):
@@ -746,12 +804,19 @@ class Obligations:
                 tests.extend([x.valid, f'(bvule {x.term} {word(field.mask, x.width)})'])
             return Value(pack(values, spans, layout.width), layout.width, valid=both(*tests))
         context = None if op in RELATIONS else expected
+        if context is None and args[0].op == args[1].op == 'lit' and '-' in (args[0].t.s, args[1].t.s):
+            context = (64, I64)
         if args[0].op == 'lit' and context is None:
             b = self.expression(args[1])
             a = self.expression(args[0], (b.width, b.domain))
         else:
             a = self.expression(args[0], context)
             b = self.expression(args[1], (a.width, a.domain))
+        if sm.signed(a.domain):
+            w = 1 if op in RELATIONS else a.width
+            valid = both(a.valid, b.valid, defined(op, a.term, b.term, a.width, a.domain))
+            return Value(self.share(binary(op, a.term, b.term, a.domain), w), w,
+                         None if w == 1 else a.domain, valid)
         if a.width == 1 or (a.domain and op not in ('==', '!=')):
             t.fail('E71', 'expected integer operands or nominal equality')
         # A checked product of two expressions creates a double-width
@@ -1013,6 +1078,8 @@ class Obligations:
         if index < len(self.calls):
             limit = self.call_reads[self.calls[index][4][0]]
         values = self.shorten(at, program, names, index, values, limit)
+        if self.signed_names or sm.signed(self.proc.returns):
+            values = {key: self.decode_word(key, value) for key, value in values.items()}
         _, end, _ = self.exits[values['site']]
         example = {
             label: str(values[key]) for key, label in self.inputs.items() if not key.startswith(('c', 'a'))

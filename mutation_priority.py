@@ -44,7 +44,7 @@ def predicates(module, name, checks):
             term = proof.ref(end.condition)
             previous, failure = end.yes, end.no
         else:
-            term = defined(ARITH[end.op], proof.ref(end.left), proof.ref(end.right), end.result.width)
+            term = defined(ARITH[end.op], proof.ref(end.left), proof.ref(end.right), end.result.width, end.result.domain)
             previous, failure = end.success, end.failure
         exit = blocks[failure]
         if exit.instructions or not isinstance(exit.end, Finish) or exit.end.result.key != check['code']:
@@ -110,7 +110,8 @@ def reproduce(left, right, name, site, failed, args):
 def decode(proof, model):
     if model['coverage'] != 1:
         raise Inconclusive('invalid coverage for the simultaneous failure query')
-    scalars = {label: model[key] for key, label in proof.inputs.items() if key.startswith(('p', 'm'))}
+    scalars = {label: proof.decode_word(key, model[key]) for key, label in proof.inputs.items()
+               if key.startswith(('p', 'm'))}
     streams = {}
     for read in proof.reads:
         if model[read.active] not in (0, 1):
@@ -154,7 +155,7 @@ def conflicts(left, right, name, site, timeout, *, recorded=None):
                 out = pair['original']
                 used = {k: v for k, v in out['observations'].items() if v}
                 order = [s.signal for s in proof.reads if model[s.active]]
-                if out['result'] != model['ret'] or used != streams or out['acquire_order'] != order:
+                if out['result'] != proof.decode_word('ret', model['ret']) or used != streams or out['acquire_order'] != order:
                     raise Inconclusive('priority model disagrees with the source interpreter')
                 if recorded is not None:
                     # Fresh SAT choices can differ. Independently validate the

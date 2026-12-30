@@ -33,6 +33,8 @@ def fuse_guards(proc: Procedure, graph: Graph) -> Graph:
             return graph
 
     index, ty = next((i, ty) for i, (name, ty) in enumerate(proc.params) if name.s == a.s)
+    if ty.domain or proc.returns:
+        return graph
     args = Ref(f'p{index}', ty.width), Ref(limit, ty.width)
     branch = graph.blocks[4].end
     predicate = Compute(prefix[0].t, 'bounded_pow2', branch.condition, args)

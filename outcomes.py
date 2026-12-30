@@ -5,6 +5,7 @@ its signature, executable body, existing clauses or dependencies is removed.
 """
 
 from __future__ import annotations
+from signedmath import signed
 
 from collections import Counter
 import subprocess
@@ -38,7 +39,10 @@ def candidates(proc, graph, codes):
         values = [block.end.result.key for block in graph.blocks if isinstance(block.end, Finish)]
         if any(type(x) is not int for x in values):
             raise ValueError('a computed result needs one or more explicit --code values')
-    if not values or any(type(v) is not int or v < 0 or v >= 1 << proc.result for v in values):
+    if signed(domain):
+        if not values or any(type(v) is not int or not domain.accepts(v) for v in values):
+            raise ValueError(f'expected i{proc.result} return codes')
+    elif not values or any(type(v) is not int or v < 0 or v >= 1 << proc.result for v in values):
         raise ValueError(f'expected unsigned u{proc.result} return codes')
     result = sorted(set(values))
     if len(result) > MAX_CODES:
@@ -48,7 +52,7 @@ def candidates(proc, graph, codes):
 
 def numeric_result(proc):
     domain = proc.returns
-    if domain is None:
+    if domain is None or signed(domain):
         return 'result'
     if domain.value_class:
         return f'result.{domain.member}'
@@ -186,7 +190,7 @@ def analyze(source, module, name, *, codes=(), signals=(), rust=False, budget_ms
     search = Search(source, module, name, rust, budget_ms)
     rows = []
     for n in values:
-        label = proc.returns.label(n) if proc.returns else None
+        label = proc.returns.label(n) if proc.returns and not signed(proc.returns) else None
         if label and module.package:
             label = module.package.display(label)
         rows.append(dict(code=n, label=label, status='UNKNOWN'))

@@ -18,6 +18,7 @@ from model import _invoke, run
 from postcheck import Obligations, any_of, both, choose, word
 import solver_bridge
 from syntax import Node
+import signedmath as sm
 
 MEMORY = {'read', 'store', 'write', 'release', 'cancel', 'retain', 'acquire'}
 MAX_EVENTS = 512
@@ -31,7 +32,7 @@ class Inconclusive(ValueError):
 
 def default_word(ty):
     d = ty.domain
-    if not d or d.address:
+    if not d or d.address or sm.signed(d):
         return 0
     return d.low if d.value_class else d.variants[0][1]
 
@@ -214,12 +215,16 @@ class CompletedCall:
         # entry requirements were asserted by the pinned replay. The failing
         # callee itself is never part of this list.
         inst = self.instruction
-        argv = [model[key] for key in self.operands]
+        argv = [sm.wrap(model[key], arg.width) if sm.signed(arg.domain) else model[key]
+                for key, arg in zip(self.operands, inst.args, strict=True)]
         try:
             answer = _invoke(module, inst.resource, argv)
         except (ValueError, AssertionError, IndexError, KeyError) as error:
             raise Inconclusive('cannot interpret a completed helper') from error
-        if answer['result'] != model[self.result] or any(e[0] in MEMORY for e in answer['events']):
+        status = model[self.result]
+        if sm.signed(inst.result.domain):
+            status = sm.wrap(status, inst.result.width)
+        if answer['result'] != status or any(e[0] in MEMORY for e in answer['events']):
             raise Inconclusive('concrete helper result differs from the replay model')
         params = module.procs[inst.resource].params
         return dict(
@@ -402,7 +407,7 @@ class Side:
         self.inputs = {k for k in self.p.inputs if k.startswith(('p', 'm'))}
 
     def decode(self, model):
-        scalars = {self.p.inputs[k]: model[self.prefix + k] for k in self.inputs}
+        scalars = {self.p.inputs[k]: self.p.decode_word(k, model[self.prefix + k]) for k in self.inputs}
         streams = {}
         for site in self.p.reads:
             flag = model[self.prefix + site.active]
@@ -479,8 +484,8 @@ def compare(left, right, name, timeout=5000):
     pair = paired(left, right, name, args)
     if (
         not pair['changed']
-        or pair['original']['result'] != model['l_ret']
-        or pair['mutant']['result'] != model['r_ret']
+        or pair['original']['result'] != a.p.decode_word('ret', model['l_ret'])
+        or pair['mutant']['result'] != b.p.decode_word('ret', model['r_ret'])
     ):
         raise Inconclusive('a symbolic difference did not replay')
     return 'different', pair, meta
@@ -542,7 +547,7 @@ def confirm_violation(source, module, name, error, args, *, archived=None):
     terms = [f'claim{i}' for i, prior in enumerate(ob.calls) if prior[4][0] <= end]
     for i, ((token, ty), value) in enumerate(zip(proc.params, args, strict=True)):
         if ty.kind == 'int':
-            terms.append(f'(= p{i} {word(value, ty.width)})')
+            terms.append(f'(= p{i} {ob.encode_word("p" + str(i), value, ty.width)})')
         elif ty.kind == 'signal':
             samples = example.get('observations', {}).get(token.s, [])
             if list(map(str, value['reads'][: len(samples)])) != samples:
@@ -571,10 +576,10 @@ def confirm_violation(source, module, name, error, args, *, archived=None):
             for j in range(ty.size):
                 sym = f'm{i}_{j}'
                 if sym in ob.inputs:
-                    terms.append(f'(= {sym} {word(row[ty.field(j)], ty.element(j).width)})')
+                    terms.append(f'(= {sym} {ob.encode_word(sym, row[ty.field(j)], ty.element(j).width)})')
     terms.append(f'(= d{index} {word(int(example["cause"] == "false"), 32)})')
     if error.code == 'E72':
-        terms.append(f'(= ret {word(int(example["result"]), proc.result)})')
+        terms.append(f'(= ret {ob.encode_word("ret", int(example["result"]), proc.result)})')
     pin = f'(assert {both(*terms)})\n'
     program = ob.program() + pin
     keys = ['coverage', 'site', 'ret', *(site.active for site in ob.reads[:limit]), *ob.argument_keys]
@@ -589,7 +594,8 @@ def confirm_violation(source, module, name, error, args, *, archived=None):
     if order != example.get('acquire_order', []):
         raise Inconclusive('the observed order differs on replay')
     if error.code == 'E76':
-        actual = {label: str(model[key]) for key, (n, label) in ob.argument_keys.items() if n == call[4][0]}
+        actual = {label: str(ob.decode_word(key, model[key])) for key, (n, label) in ob.argument_keys.items()
+                  if n == call[4][0]}
         if actual != example['arguments']:
             raise Inconclusive('the invalid arguments did not replay')
     elif ob.exits[model['site']][1].token.line != example['exit_line']:

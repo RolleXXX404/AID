@@ -9,13 +9,13 @@ const BINDERS: [&str; 8] = [
 #[derive(Default)]
 struct Patterns<'s> {
     domain: Option<usize>,
-    spans: Vec<(u64, u64, Token<'s>)>,
+    spans: Vec<(i128, i128, Token<'s>)>,
     tests: BTreeSet<(usize, bool)>,
     numeric: bool,
 }
 
 impl<'s> Patterns<'s> {
-    fn add(&mut self, t: Token<'s>, low: u64, high: u64, domain: Option<usize>) -> Result<()> {
+    fn add(&mut self, t: Token<'s>, low: i128, high: i128, domain: Option<usize>) -> Result<()> {
         if let Some(d) = domain {
             if self.numeric || !self.tests.is_empty() || self.domain.is_some_and(|s| s != d) {
                 return Err(t.error("E92", "cannot mix nominal and numeric patterns"));
@@ -73,24 +73,38 @@ impl<'s> Parser<'s> {
             return Ok(self.push(t, Expr::Is(stable, domain, negative)));
         }
         if self.accept("in")? {
-            let lo = self.nat()?;
+            let bound = |p: &mut Self| -> Result<i128> {
+                let negative = p.accept("-")?;
+                let n = i128::from(p.nat()?);
+                Ok(if negative { -n } else { n })
+            };
+            let lo = bound(self)?;
             self.expect("..")?;
             let inclusive = self.accept("=")?;
-            let hi = self
-                .nat()?
-                .checked_sub(u64::from(!inclusive))
-                .ok_or_else(|| t.error("E92", "empty when range"))?;
+            let hi = bound(self)? - i128::from(!inclusive);
             patterns.add(t, lo, hi, None)?;
-            let a = self.push(t, Expr::Literal(lo));
-            let b = self.push(t, Expr::Literal(hi));
+            let endpoint = |v: i128| if v < 0 { Token { text: "-", ..t } } else { t };
+            let a = self.push(endpoint(lo), Expr::Literal(lo.unsigned_abs() as u64));
+            let b = self.push(endpoint(hi), Expr::Literal(hi.unsigned_abs() as u64));
             let start = self.push(Token { text: ">=", ..t }, Expr::Binary(subject, a));
             let end = self.push(Token { text: "<=", ..t }, Expr::Binary(subject, b));
             return Ok(self.push(t, Expr::Join(true, start, end)));
         }
         let item = self.expr(11, depth)?;
         match self.exprs[item].kind {
-            Expr::Literal(v) => patterns.add(t, v, v, None)?,
-            Expr::Constant(v, ty) => patterns.add(t, v, v, ty.domain)?,
+            Expr::Literal(v) => {
+                let n = if self.exprs[item].at.text == "-" {
+                    -i128::from(v)
+                } else {
+                    i128::from(v)
+                };
+                patterns.add(t, n, n, None)?;
+            }
+            Expr::Constant(v, ty) if numeric::signed(ty.domain) => {
+                let n = numeric::value(v, ty.width);
+                patterns.add(t, n, n, None)?;
+            }
+            Expr::Constant(v, ty) => patterns.add(t, v.into(), v.into(), ty.domain)?,
             _ => return Err(t.error("E92", "expected constant, variant, range or type pattern")),
         }
         Ok(self.push(Token { text: "==", ..t }, Expr::Binary(subject, item)))
@@ -194,7 +208,7 @@ impl<'s> Parser<'s> {
                 let missing = domain
                     .variants
                     .iter()
-                    .filter(|&(_, v)| !patterns.spans.iter().any(|(a, _, _)| a == v))
+                    .filter(|&(_, v)| !patterns.spans.iter().any(|(a, _, _)| *a == i128::from(*v)))
                     .map(|(&n, _)| n)
                     .collect::<Vec<_>>()
                     .join(", ");

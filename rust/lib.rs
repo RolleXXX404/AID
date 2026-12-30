@@ -5,6 +5,7 @@ mod diagnostic;
 mod lexer;
 mod llvm;
 mod namespaces;
+mod numeric;
 mod ownership;
 mod parser;
 mod post;
@@ -57,7 +58,7 @@ pub struct Module<'s> {
 
 struct Core<'s> {
     program: ast::Program<'s>,
-    widths: Vec<u8>,
+    widths: numeric::Widths,
     target: Target,
     options: CodegenOptions,
 }

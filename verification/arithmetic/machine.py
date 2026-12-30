@@ -10,7 +10,7 @@ from abi import interface
 from aidllvm import TARGETS, emit_bundle
 from audit import closed
 from check import compile_source
-from objectinfo import require
+from objectinfo import inspect_wasm, require
 from verification.c11 import exercise
 from verification.frontend import ROOT, checked_ir
 from verification.native import native_target
@@ -34,6 +34,11 @@ def verify(name, target, folder):
         obj = items['obj']
         if target != 'wasm32':
             closed(obj, target=target, opt=level)
+        else:
+            require(
+                [item['name'] for item in inspect_wasm(obj)['imports']] == ['__linear_memory'],
+                'unexpected guest dependency before linking',
+            )
         path = folder / 'numbers.o'
         path.write_bytes(obj)
         exercise(folder, target, [path], True, native_target(), driver=HERE / (name + '.c'))
@@ -43,10 +48,10 @@ def verify(name, target, folder):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--target', choices=TARGETS)
-    parser.add_argument('examples', nargs='*', default=['division'])
+    parser.add_argument('examples', nargs='*', default=['division', 'signed'])
     args = parser.parse_args()
     for name in args.examples:
-        require(name in ('division',), 'unknown arithmetic control')
+        require(name in ('division', 'signed'), 'unknown arithmetic control')
         for target in [args.target] if args.target else TARGETS:
             with TemporaryDirectory() as work:
                 verify(name, target, Path(work))

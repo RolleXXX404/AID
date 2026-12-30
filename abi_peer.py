@@ -48,7 +48,7 @@ def projected(data):
     def argument(arg):
         if arg['type'] == 'pointer':
             return arg
-        if arg['type'] not in ('u32', 'u64') or arg['extension'] != extension(int(arg['type'][1:]), target):
+        if arg['type'] not in ('u32', 'u64', 'i32', 'i64') or arg['extension'] != extension(int(arg['type'][1:]), target):
             raise ValueError(f'invalid scalar extension for {target}')
         return {key: value for key, value in arg.items() if key != 'extension'}
 

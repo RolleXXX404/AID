@@ -40,9 +40,10 @@ fi
 После сборки Rust из раздела выше выполните команды для [целого деления](arithmetic.md). Сценарий `machine` требует те же инструменты, что и `--cross`.
 
 ```bash
-PYTHONPATH=tests python3 -B -m unittest -v test_core.LexerTests test_division
+PYTHONPATH=tests python3 -B -m unittest -v test_core.LexerTests test_division test_signed
 python3 -B verification/system_contracts.py --rust
-python3 -B -m verification.arithmetic.machine division
+python3 -B -m verification.arithmetic.machine division signed
+python3 -B -m verification.arithmetic.product
 python3 -B -m verification.lexer_parity
 ```
 

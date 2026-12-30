@@ -1,6 +1,7 @@
 """Small-step-free source evaluator on JSON snapshots, independent of LLVM."""
 
 import operator
+import signedmath as sm
 from copy import deepcopy
 
 from syntax import MAX_CALL_DEPTH, MAX_CALLS, WRAPPING
@@ -34,6 +35,10 @@ def valid(x, width):
 
 
 def scalar(value, ty, *, output_row=False):
+    if sm.signed(ty.domain):
+        if type(value) is not int or not ty.domain.accepts(value):
+            raise ValueError(f'expected i{ty.width}')
+        return value
     if ty.domain and isinstance(value, str):
         labels = {ty.domain.label(n): n for _, n in ty.domain.variants}
         value = labels.get(value)
@@ -152,7 +157,8 @@ class _Activation:
                     ok = (
                         isinstance(row, list)
                         and len(row) == ty.size
-                        and all(valid(x, ty.width) for x in row)
+                        and all((type(x) is int and ty.domain.accepts(x))
+                                if sm.signed(ty.domain) else valid(x, ty.width) for x in row)
                     )
             if not ok:
                 raise ValueError(f'invalid input for {key}: {ty}')
@@ -191,6 +197,8 @@ class _Activation:
                 if event[0] == 'read':
                     self.events.append(['read', references[event[1]], *event[2:]])
             return called['result']
+        if op == 'neg':
+            return -(yield from self.expr(a[0]))
         if op == 'lit':
             return a[0]
         if op == 'const':
@@ -234,6 +242,8 @@ class _Activation:
             return self.env[a[0].s]
         x = yield from self.expr(a[0])
         y = yield from self.expr(a[1])
+        if sm.signed(self.module.numbers.get(id(n))):
+            return sm.evaluate(op, x, y, self.module.widths[id(n)])
         if op in ('>>', '<<') and y >= self.module.widths[id(a[0])]:
             raise AssertionError('illegal shift reached')
         r = OPS[WRAPPING.get(op, op)](x, y)
@@ -289,6 +299,13 @@ class _Activation:
             elif op == 'checked':
                 left = yield from self.expr(a[1])
                 right = yield from self.expr(a[2])
+                if sm.signed(self.module.numbers.get(id(a[1]))):
+                    symbol = {'add': '+', 'sub': '-', 'mul': '*', 'div': '/', 'rem': '%'}[st.t.s.split('_')[0]]
+                    try:
+                        self.env[a[0].s] = sm.evaluate(symbol, left, right, self.module.widths[id(a[1])])
+                    except ArithmeticError:
+                        return (yield from self.block(a[3]))
+                    continue
                 if st.t.s in ('div_checked', 'rem_checked') and not right:
                     return (yield from self.block(a[3]))
                 v = CHECK[st.t.s](left, right)
@@ -356,7 +373,7 @@ class _Activation:
             out['value_class'] = self.proc.returns.name.s
         elif self.proc.returns and self.proc.returns.address:
             out['address_space'] = self.proc.returns.name.s
-        elif self.proc.returns:
+        elif self.proc.returns and not sm.signed(self.proc.returns):
             out['variant'] = self.proc.returns.label(result)
             if out['variant'] is None:
                 raise AssertionError('undeclared return variant')

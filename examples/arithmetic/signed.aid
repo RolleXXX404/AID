@@ -1,0 +1,88 @@
+const LOW32: int = -2147483648;
+const LOW64: i64 = -9223372036854775808;
+
+// A difference in the original width, with a caller-visible overflow outcome.
+proc delta(a: int, b: int, out: edit view<i32,1>) -> u32
+    uses [read(out), write(out)]
+    ensures [
+        result == 0 => out[0] == a - b,
+        result == 1 => out[0] == old(out[0])
+    ] {
+    let v = sub_checked(a, b) else return 1;
+    out[0] = v;
+    return 0;
+}
+
+proc quotient32(a:i32, d:int)->int uses []
+    ensures [
+        d == 0 || (a == LOW32 && d == -1) => result == 0,
+        d != 0 && (a != LOW32 || d != -1) => result == a / d
+    ] {
+    let q = div_checked(a,d) else return 0;
+    return q;
+}
+
+proc residue32(a:i32,d:i32)->i32 uses [] {
+    let r = rem_checked(a,d) else return 0;
+    return r;
+}
+
+proc divide_pair(a:int, d:int, out:edit view<int,2>)->u32
+    uses [read(out), write(out)]
+    ensures [
+        result == 0 => out[0] == a / d && out[1] == a % d,
+        result != 0 => out[0] == old(out[0]) && out[1] == old(out[1])
+    ] {
+    let q = div_checked(a,d) else return 1;
+    out[0] = q;
+    out[1] = a % d;
+    return 0;
+}
+
+proc quotient64(a:i64,d:i64)->i64 uses [] {
+    let q = div_checked(a,d) else return 0;
+    return q;
+}
+
+proc residue64(a:long, d:i64)->long uses []
+    ensures [
+        d == 0 || (a == LOW64 && d == -1) => result == 0,
+        d != 0 && (a != LOW64 || d != -1) => result == a % d
+    ] {
+    let r = rem_checked(a,d) else return 0;
+    return r;
+}
+
+proc positive(x:i64)->i64 uses []
+    ensures [result >= 0, x < 0 && x != LOW64 => result == -x, x >= 0 => result == x] {
+    guard x != LOW64 else return 0;
+    if x < 0 { return -x; }
+    return x;
+}
+
+proc scaled(x:i32, k:i32)->i32 uses [] {
+    guard x >= -32768 else return 0;
+    guard x <= 32767 else return 0;
+    guard k >= -32768 else return 0;
+    guard k <= 32767 else return 0;
+    return x * k >> 8;
+}
+
+proc sum64(a:i64, b:i64)->i64 uses [] {
+    let v = add_checked(a,b) else return 0;
+    return v;
+}
+
+proc product64(a:i64,b:i64)->i64 uses [] {
+    let v = mul_checked(a,b) else return 0;
+    return v;
+}
+
+proc unsigned_product64(a:u64,b:u64)->u64 uses [] {
+    let v = mul_checked(a,b) else return 0;
+    return v;
+}
+
+proc roll32(a:int,b:i32)->i32 uses [] {
+    return a +% b;
+}

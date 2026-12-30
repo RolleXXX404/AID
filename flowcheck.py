@@ -8,6 +8,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 import re
 from typing import TYPE_CHECKING
+import signedmath as sm
 
 from flow import Branch, Change, Checked, Compute, Finish, Graph, Jump, LoanRef, Phi, ScalarPhi, Ref, Stage, Store
 from flowshape import InvalidGraph, Representation, require
@@ -23,8 +24,77 @@ INTEGERS = (32, 64)
 COMPARISONS = {'==', '!=', '<', '>', '<=', '>='}
 
 
-def full(width):
+def full(width, domain=None):
+    if sm.signed(domain):
+        return -(1 << (width - 1)), (1 << (width - 1)) - 1
     return 0, (1 << width) - 1
+
+
+def signed_division(divide, x, y, ty, excluded, checked):
+    """Split the divisor at zero, derive extrema on each nonempty half."""
+    low, high = full(ty.width, ty)
+    if not checked:
+        require(y[1] < 0 or y[0] > 0 or excluded & sm.ZERO, 'unproven nonzero signed divisor')
+        require(x[0] > low or y[0] > -1 or y[1] < -1 or excluded & sm.NEG_ONE,
+                'signed minimum divided by -1')
+    left = min(y[1], -2 if excluded & sm.NEG_ONE else -1)
+    right = max(y[0], 1)
+    ends = set()
+    if y[0] <= left:
+        ends.update((y[0], left))
+    if right <= y[1]:
+        ends.update((right, y[1]))
+    if not ends:
+        return low, high
+
+    def trunc(n, d):
+        q = n // d
+        return q + int(n * d < 0 and n != q * d)
+
+    if divide:
+        values = [min(trunc(n, d), high) for n in x for d in ends]
+        return min(values), max(values)
+    if len(ends) == 1 and x[0] == x[1] and not (x[0] == low and -1 in ends):
+        divisor, = ends
+        r = x[0] - trunc(x[0], divisor) * divisor
+        return r, r
+    bound = max(abs(n) for n in ends) - 1
+    return -min(max(0, -x[0]), bound), min(max(0, x[1]), bound)
+
+
+def signed_operation(inst, bounds, frame):
+    op, args, result = inst.op, inst.args, inst.result
+    word = args[0]
+    require(len(args) == (1 if op == 'neg' else 2) and inst.resource is None and not inst.spans,
+            'invalid signed instruction')
+    require(all(v.domain == word.domain and v.width == word.width for v in args),
+            'inconsistent signed operand types')
+    if op in COMPARISONS:
+        require(result.width == 1 and result.domain is None, 'invalid signed comparison')
+        return 0, 1
+    require(result.width == word.width and result.domain == word.domain, 'wrong signed result type')
+    a, b = bounds[0]
+    if op == 'neg':
+        return -b, -a
+    c, d = bounds[1]
+    if op == '+':
+        return a + c, b + d
+    if op == '-':
+        return a - d, b - c
+    if op == '*':
+        products = [x * y for x in (a, b) for y in (c, d)]
+        return min(products), max(products)
+    if op in ('/', '%'):
+        return signed_division(op == '/', (a, b), (c, d), word.domain, frame.excluded.get(args[1], 0),
+                               args in frame.divisions)
+    if op in ('<<', '>>'):
+        require(0 <= c and d < word.width, 'unproven signed shift')
+        if op == '>>':
+            return a // (1 << (d if a >= 0 else c)), b // (1 << (c if b >= 0 else d))
+    if op == '&' and max(a, c) >= 0:
+        return 0, min(hi for lo, hi in bounds if lo >= 0)
+    require(op in ('+%', '-%', '*%', '<<', '&', '|', '^'), 'invalid signed operation')
+    return full(word.width, word.domain)
 
 
 def division_bounds(divide, dividend, divisor, width):
@@ -89,6 +159,7 @@ class Cell:
     bounds: tuple[int, int]
     bits: tuple[int, int]
     cast: Domain | None
+    excluded: int
 
 
 @dataclass
@@ -101,6 +172,8 @@ class Frame:
     bits: dict[Ref, tuple[int, int]] = field(default_factory=dict)
     dead: bool = False
     cells: dict[tuple[str, str, int], Cell] = field(default_factory=dict)
+    excluded: dict[Ref, int] = field(default_factory=dict)
+    divisions: frozenset[tuple[Ref, Ref]] = frozenset()
 
     def fork(self):
         return Frame(
@@ -112,6 +185,8 @@ class Frame:
             self.bits.copy(),
             self.dead,
             self.cells.copy(),
+            self.excluded.copy(),
+            self.divisions,
         )
 
     def retire(self, last_use: dict[str, int], position: int):
@@ -128,6 +203,10 @@ class Frame:
             self.bits = {ref: bits for ref, bits in self.bits.items() if ref in self.scalars}
         if self.casts:
             self.casts = {ref: cast for ref, cast in self.casts.items() if ref in self.scalars}
+        if self.excluded:
+            self.excluded = {ref: v for ref, v in self.excluded.items() if ref in self.scalars}
+        if self.divisions:
+            self.divisions = frozenset(pair for pair in self.divisions if all(v in self.scalars for v in pair))
 
     def invalidate(self, resource, alias=None):
         self.cells = {
@@ -148,10 +227,12 @@ class Frame:
             self.bits[value] = cell.bits
             if cell.cast:
                 self.casts[value] = cell.cast
+            if cell.excluded:
+                self.excluded[value] = cell.excluded
         self.cells[key] = self.snapshot(value)
 
     def snapshot(self, ref):
-        return Cell(ref, self.bounds(ref), self.bits.get(ref, (0, 0)), self.casts.get(ref))
+        return Cell(ref, self.bounds(ref), self.bits.get(ref, (0, 0)), self.casts.get(ref), self.excluded.get(ref, 0))
 
     def remember(self):
         # A condition on a definition from before a store, transfer or end of
@@ -163,7 +244,8 @@ class Frame:
     def bounds(self, ref):
         require(isinstance(ref, Ref), 'scalar reference required')
         if type(ref.key) is int:
-            require(ref.width in INTEGERS and 0 <= ref.key < 1 << ref.width, 'invalid constant')
+            lo, hi = full(ref.width, ref.domain)
+            require(ref.width in INTEGERS and lo <= ref.key <= hi, 'invalid constant')
             require(
                 not ref.domain or (ref.domain.width == ref.width and ref.domain.label(ref.key)),
                 'invalid enum literal',
@@ -188,12 +270,16 @@ class Frame:
         if candidates[0] and all(c == candidates[0] for c in candidates):
             self.casts[target] = candidates[0]
         zeros = ones = (1 << target.width) - 1
+        excluded = sm.ZERO | sm.NEG_ONE
         for frame, ref in selected:
+            excluded &= frame.excluded.get(ref, 0)
             z, o = frame.bits.get(ref, (0, 0))
             zeros &= z
             ones &= o
         if zeros or ones:
             self.bits[target] = zeros, ones
+        if excluded:
+            self.excluded[target] = excluded
         return (
             min(frame.bounds(ref)[0] for frame, ref in selected),
             max(frame.bounds(ref)[1] for frame, ref in selected),
@@ -202,7 +288,7 @@ class Frame:
 
 def refine_bits(frame, producer, op, k):
     """Reconstruct masked equality directly from verified SSA producers."""
-    if producer is None:
+    if producer is None or producer.result.domain is not None:
         return
     if producer.op == '&':
         left, right = producer.args
@@ -271,7 +357,7 @@ def refine(frame, comparison, truth, producers=None):
     if type(bound.key) is not int:
         # Reconstruct the interval projection independently from the SSA
         # definitions actually compared on this edge. Never consult the AST.
-        if var.domain is not None or bound.domain is not None:
+        if var.domain != bound.domain or var.domain is not None and not sm.signed(var.domain):
             return
         (a, b), (c, d) = frame.bounds(var), frame.bounds(bound)
         if op in ('>', '>='):
@@ -295,13 +381,15 @@ def refine(frame, comparison, truth, producers=None):
         return
     old = frame.bounds(var)
     k = bound.key
+    if sm.signed(var.domain) and op == '!=' and k in (0, -1):
+        frame.excluded[var] = frame.excluded.get(var, 0) | (sm.ZERO if k == 0 else sm.NEG_ONE)
     if producers is not None:
         refine_bits(frame, producers.get(var), op, k)
     candidates = {
         '==': (k, k),
         '!=': (old[0] + (old[0] == k), old[1] - (old[1] == k)),
-        '<': (0, k - 1),
-        '<=': (0, k),
+        '<': (old[0], k - 1),
+        '<=': (old[0], k),
         '>': (k + 1, old[1]),
         '>=': (k, old[1]),
     }
@@ -321,7 +409,7 @@ def refine(frame, comparison, truth, producers=None):
 def function_bounds(fn):
     """Only direct conjuncts of a previously proved result contract give intervals."""
     ref=Ref('return',fn.result,fn.returns)
-    frame=Frame({ref:full(fn.result)}, {},set())
+    frame=Frame({ref:full(fn.result,fn.returns)}, {},set())
     clauses=list(reversed(fn.ensures))
     while clauses:
         clause=clauses.pop()
@@ -442,7 +530,7 @@ class Verifier:
             if ty.kind == 'int':
                 key = f'p{i}'
                 ref = Ref(key, ty.width, ty.domain)
-                entry.scalars[ref] = full(ty.width)
+                entry.scalars[ref] = full(ty.width, ty.domain)
                 if proc.requires:
                     inputs[name.s] = ref
                 self.keys.add(key)
@@ -471,7 +559,8 @@ class Verifier:
             require(effect.s!='write' or self.resources[name.s].writable,'invalid write effect')
             require(key not in self.effects, 'duplicate effect')
             if effect.s in ('publish', 'consume'):
-                require(type(code) is int and 0 <= code < 1 << proc.result, 'invalid success code')
+                lo, hi = full(proc.result, proc.returns)
+                require(type(code) is int and lo <= code <= hi, 'invalid success code')
                 require(not proc.returns or proc.returns.label(code), 'unknown success variant')
             else:
                 require(code is None, 'unexpected status for read effect')
@@ -484,7 +573,8 @@ class Verifier:
         require(not ref.domain or ref.domain.width == ref.width, 'invalid scalar domain')
         require(type(ref.key) is str and SSA_NAME.fullmatch(ref.key)
                 and ref.key not in self.keys, 'duplicate or invalid scalar definition')
-        if ref.width not in (1, 32, 64) or not 0 <= bounds[0] <= bounds[1] < 1 << ref.width:
+        low, high = full(ref.width, ref.domain)
+        if ref.width not in (1, 32, 64) or not low <= bounds[0] <= bounds[1] <= high:
             raise InvalidGraph(f'result {bounds} outside {ref.width} bits')
         self.keys.add(ref.key)
         frame.scalars[ref] = bounds
@@ -520,13 +610,16 @@ class Verifier:
         for ref in common:
             merged.scalars[ref] = merged.inherit(ref, [(f, ref) for f in frames])
         possible = [f for f in frames if not f.dead] or frames
+        merged.divisions = frozenset.intersection(*(f.divisions for f in possible))
         for key in set.intersection(*(set(f.cells) for f in possible)):
             cells = [f.cells[key] for f in possible]
             head = cells[0]
             last = head.last if head.last in common else None
             zero, one = head.bits
             cast = head.cast
+            excluded = head.excluded
             for other in cells[1:]:
+                excluded &= other.excluded
                 if last != other.last:
                     last = None
                 if cast != other.cast:
@@ -534,7 +627,7 @@ class Verifier:
                 zero &= other.bits[0]
                 one &= other.bits[1]
             limits = min(c.bounds[0] for c in cells), max(c.bounds[1] for c in cells)
-            merged.cells[key] = Cell(last, limits, (zero, one), cast)
+            merged.cells[key] = Cell(last, limits, (zero, one), cast, excluded)
         for i, value in first.fields.items():
             if all(f.fields[i] == value for f in frames):
                 merged.fields[i] = value
@@ -583,7 +676,8 @@ class Verifier:
         bounds = [frame.bounds(a) for a in args if op!='call' or not isinstance(a,LoanRef)]
         require(not inst.spans or op in ('bits', 'pack'), 'unexpected field information')
         if op in ('is','!is'):
-            require(len(args)==1 and inst.tested and not inst.tested.address and args[0].domain is None
+            require(len(args)==1 and inst.tested and not inst.tested.address and not sm.signed(inst.tested)
+                    and args[0].domain is None
                     and w==1 and inst.result.domain is None and inst.resource is None,'invalid membership test')
             self.shape.domain(inst.tested, args[0].width)
             return 0,1
@@ -618,13 +712,16 @@ class Verifier:
                     require(frame.rights.check(self.proc,r.token,r.token.s,'loan')==r.resource,
                             'invalid call borrow')
                     actual=self.resources[r.resource]
-                    require(actual.kind=='view' and (actual.width,actual.size,actual.record)==(ty.width,ty.size,ty.record),
+                    require(actual.kind=='view' and actual.domain==ty.domain
+                            and (actual.width,actual.size,actual.record)==(ty.width,ty.size,ty.record),
                             'borrowed object type mismatch')
             require((w,inst.result.domain)==(fn.result,fn.returns), 'invalid call result')
             self.called[inst.resource] = fn
             self.budget = charge_call(inst.token, self.budget, callee.budget)
             return callee.bounds
-        if op not in ('member', 'bind'):
+        if args and sm.signed(args[0].domain) and op not in ('bind', 'raw', 'code'):
+            return signed_operation(inst, bounds, frame)
+        if op not in ('member', 'index', 'bind'):
             require(inst.result.domain is None, 'forged nominal result')
         if op in ('==', '!='):
             require(len(args) == 2 and args[0].domain == args[1].domain, 'comparison of different domains')
@@ -645,8 +742,8 @@ class Verifier:
                 require(field.width == w and field.domain == inst.result.domain, 'wrong member type')
                 if ty.kind == 'receipt':
                     frame.observed.add((name, index))
-                return full(w)
-            require(not ty.record and ty.width == w, 'resource width mismatch')
+                return full(w, field.domain)
+            require(not ty.record and ty.width == w and ty.domain == inst.result.domain, 'resource type mismatch')
             if op == 'acquire':
                 require(ty.kind == 'signal' and not args, 'invalid atomic read')
             else:
@@ -654,11 +751,11 @@ class Verifier:
                         and bounds[0][1] < ty.size, 'unproven index')
                 if ty.kind == 'receipt' and bounds[0][0] == bounds[0][1]:
                     frame.observed.add((name, bounds[0][0]))
-            return full(w)
+            return full(w, ty.domain)
         require(inst.resource is None, 'unexpected resource')
         if op in ('code','raw'):
             require(len(args) == 1 and args[0].width == w and args[0].domain
-                    and not args[0].domain.value_class
+                    and not args[0].domain.value_class and not sm.signed(args[0].domain)
                     and args[0].domain.address == (op=='raw'), 'invalid code or address extraction')
             return bounds[0]
         if op=='limit':
@@ -752,11 +849,21 @@ class Verifier:
                 require(addr and addr.address and end.right.domain == (addr if end.op=='distance' else None)
                         and end.result.domain == (addr if end.op=='offset' else None), 'invalid address operation')
             else:
-                require(end.op in ('add','sub','mul','div','rem') and not (end.left.domain or end.right.domain or end.result.domain),
+                require(end.op in ('add','sub','mul','div','rem')
+                        and end.left.domain == end.right.domain == end.result.domain
+                        and (end.result.domain is None or sm.signed(end.result.domain)),
                         'invalid checked arithmetic')
             self.edge(end.failure, frame.fork())
-            bounds = full(w)
-            if end.op in ('div', 'rem'):
+            bounds = full(w, end.result.domain)
+            if end.op in ('div', 'rem') and sm.signed(end.result.domain):
+                holes = frame.excluded.get(end.right, 0)
+                bounds = signed_division(end.op == 'div', frame.bounds(end.left), frame.bounds(end.right),
+                                         end.result.domain, holes, True)
+                if type(end.right.key) is str:
+                    frame.divisions |= {(end.left, end.right)}
+                    frame.excluded[end.right] = holes | sm.ZERO
+                    frame.remember()
+            elif end.op in ('div', 'rem'):
                 lo, hi = frame.bounds(end.right)
                 bounds = division_bounds(end.op == 'div', frame.bounds(end.left), (lo, hi), w)
                 if hi and type(end.right.key) is str:
@@ -821,6 +928,8 @@ class Verifier:
                             operand = Ref(operand.key, operand.width)
                         if operand in frame.bits:
                             frame.bits[inst.result] = frame.bits[operand]
+                        if operand in frame.excluded:
+                            frame.excluded[inst.result] = frame.excluded[operand]
                     if inst.op in ('member', 'index'):
                         frame.read(inst)
                     self.producers[inst.result] = inst
@@ -882,7 +991,7 @@ def verify_graph(proc: Procedure, graph: Graph, target: str, functions=None) -> 
             from postcheck import Obligations
             proof = Obligations(proc, graph, verifier.called).check()
         # A failed proof must never contribute a return interval or call budget.
-        bounds = function_bounds(proc) if proc.internal and proc.ensures else full(proc.result)
+        bounds = function_bounds(proc) if proc.internal and proc.ensures else full(proc.result, proc.returns)
         return VerifiedGraph(proc, graph, target, verifier.budget, bounds, proof)
     except AidError as exc:
         if exc.code in ('E94','E95','E96','E97'):

@@ -2,6 +2,7 @@
 //! of execution paths and no re-parsing of the Python CFG or LLVM IR.
 use crate::ast::*;
 use crate::lexer::Token;
+use crate::numeric::{self, Widths, signed};
 use crate::{MAX_DEPTH, Result, solver};
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
@@ -125,9 +126,10 @@ struct Proof<'a, 's> {
     bindings: BTreeMap<&'s str, Symbol>,
     program: &'a Program<'s>,
     proc: &'a Procedure<'s>,
-    widths: &'a [u8],
+    widths: &'a Widths,
     params: BTreeMap<&'s str, (usize, Type)>,
     input: BTreeMap<String, String>,
+    signed_names: BTreeMap<String, u8>,
     exits: Vec<Exit<'s>>,
     serial: usize,
     reads: Vec<Acquisition<'s>>,
@@ -189,6 +191,40 @@ fn valid(op: &str, x: &str, y: &str, w: u8) -> String {
         ),
         "<<" | ">>" => format!("(bvult {y} {})", bv(w.into(), w)),
         _ => "true".into(),
+    }
+}
+fn signed_apply(op: &str, a: &str, b: &str) -> String {
+    let operator = match op {
+        "/" => "bvsdiv",
+        "%" => "bvsrem",
+        ">>" => "bvashr",
+        "<" => "bvslt",
+        "<=" => "bvsle",
+        ">" => "bvsgt",
+        ">=" => "bvsge",
+        _ => return apply(op, a, b),
+    };
+    format!("({operator} {a} {b})")
+}
+
+fn signed_valid(op: &str, x: &str, y: &str, w: u8) -> String {
+    match op {
+        "+" | "-" | "*" => {
+            let extra = if op == "*" { w } else { 1 };
+            let widen = |v: &str| format!("((_ sign_extend {extra}) {v})");
+            let wide = apply(op, &widen(x), &widen(y));
+            let narrow = widen(&apply(op, x, y));
+            format!("(= {wide} {narrow})")
+        }
+        "/" | "%" => {
+            let minimum = bv(numeric::sign(w), w);
+            let neg = bv(mask(w), w);
+            format!(
+                "(and (distinct {y} {}) (or (distinct {x} {minimum}) (distinct {y} {neg})))",
+                bv(0, w)
+            )
+        }
+        _ => valid(op, x, y, w),
     }
 }
 fn extract(x: &str, w: u8, offset: u64, length: u64) -> String {
@@ -408,7 +444,9 @@ impl<'a, 's> Proof<'a, 's> {
         if !self.input.contains_key(&key) {
             self.input.insert(key.clone(), display);
             writeln!(self.smt, "(declare-const {key} {})", sort(ty.width)).unwrap();
-            if let Some(domain) = ty.domain
+            if signed(ty.domain) {
+                self.signed_names.insert(key.clone(), ty.width);
+            } else if let Some(domain) = ty.domain
                 && !self.program.domains[domain].address
             {
                 writeln!(
@@ -523,6 +561,8 @@ impl<'a, 's> Proof<'a, 's> {
                 return result;
             }
             Expr::Name => return state.names[x.at.text].clone(),
+            Expr::Neg(inner) => format!("(bvneg {})", self.program_value(state, *inner)),
+            Expr::Literal(v) if x.at.text == "-" => return bv(v.wrapping_neg() & mask(w), w),
             Expr::Literal(v) | Expr::Constant(v, _) => return bv(*v, w),
             Expr::Code(inner) => return self.program_value(state, *inner),
             Expr::Old(_) => unreachable!("old outside contract"),
@@ -562,7 +602,11 @@ impl<'a, 's> Proof<'a, 's> {
             Expr::Binary(l, r) => {
                 let a = self.program_value(state, *l);
                 let b = self.program_value(state, *r);
-                apply(x.at.text, &a, &b)
+                if self.widths.signed(*l) {
+                    signed_apply(x.at.text, &a, &b)
+                } else {
+                    apply(x.at.text, &a, &b)
+                }
             }
             Expr::Not(_) | Expr::Outcome(_) | Expr::History(..) | Expr::Before(..) => {
                 unreachable!("ghost instruction in executable code")
@@ -635,6 +679,35 @@ impl<'a, 's> Proof<'a, 's> {
         }
     }
 
+    fn retry_states(
+        &mut self,
+        state: &mut State<'s>,
+        attempts: &[Attempt<'s>],
+        failure: &Block<'s>,
+    ) -> Option<()> {
+        let mut current = state.clone();
+        let mut stopped = Vec::with_capacity(attempts.len());
+        for step in attempts {
+            let mut after = self.walk(current.clone(), &step.body)?;
+            let condition = self.program_value(&mut after, step.condition);
+            let (again, stop) = self.split(after, &condition);
+            stopped.push(stop);
+            current.continue_from(again);
+        }
+        self.walk(current, failure);
+        // The false edges are disjoint. Fold them in reverse order
+        // without evaluating any condition a second time.
+        let mut last = stopped.pop().expect("at least one attempt");
+        while let Some(earlier) = stopped.pop() {
+            let on = earlier.on.clone();
+            let mut merged = state.clone();
+            self.merge(&mut merged, earlier, last, &on);
+            last = merged;
+        }
+        state.continue_from(last);
+        Some(())
+    }
+
     fn walk(&mut self, mut state: State<'s>, body: &Block<'s>) -> Option<State<'s>> {
         for stmt in body {
             match &stmt.kind {
@@ -688,38 +761,26 @@ impl<'a, 's> Proof<'a, 's> {
                     let a = self.program_value(&mut state, *left);
                     let b = self.program_value(&mut state, *right);
                     let w = self.widths[*left];
-                    let good = self.define(1, valid(op, &a, &b, w));
+                    let signed = self.widths.signed(*left);
+                    let condition = if signed {
+                        signed_valid(op, &a, &b, w)
+                    } else {
+                        valid(op, &a, &b, w)
+                    };
+                    let good = self.define(1, condition);
                     let (yes, no) = self.split(state, &good);
                     self.walk(no, failure);
                     state = yes;
-                    state
-                        .names
-                        .insert(name.text, self.define(w, apply(op, &a, &b)));
+                    let result = if signed {
+                        signed_apply(op, &a, &b)
+                    } else {
+                        apply(op, &a, &b)
+                    };
+                    state.names.insert(name.text, self.define(w, result));
                 }
                 Stmt::Retry {
                     attempts, failure, ..
-                } => {
-                    let mut current = state.clone();
-                    let mut stopped = Vec::with_capacity(attempts.len());
-                    for step in attempts {
-                        let mut after = self.walk(current.clone(), &step.body)?;
-                        let condition = self.program_value(&mut after, step.condition);
-                        let (again, stop) = self.split(after, &condition);
-                        stopped.push(stop);
-                        current.continue_from(again);
-                    }
-                    self.walk(current, failure);
-                    // The false edges are disjoint. Fold them in reverse order
-                    // without evaluating any condition a second time.
-                    let mut last = stopped.pop().expect("at least one attempt");
-                    while let Some(earlier) = stopped.pop() {
-                        let on = earlier.on.clone();
-                        let mut merged = state.clone();
-                        self.merge(&mut merged, earlier, last, &on);
-                        last = merged;
-                    }
-                    state.continue_from(last);
-                }
+                } => self.retry_states(&mut state, attempts, failure)?,
                 Stmt::Guard(test, failure) => {
                     let cond = self.program_value(&mut state, *test);
                     let (yes, no) = self.split(state, &cond);
@@ -868,7 +929,16 @@ impl<'a, 's> Proof<'a, 's> {
             }
             Expr::Literal(k) => {
                 let w = expected.map_or(64, |t| t.width);
-                if w == 1 || *k > mask(w) {
+                let domain = expected.and_then(|t| t.domain);
+                if signed(domain) || (expected.is_none() && at.text == "-") {
+                    let bits = numeric::literal(at, *k, w)
+                        .ok_or_else(|| at.error("E71", "signed literal out of range"))?;
+                    return Ok(Symbol::new(
+                        bv(bits, w),
+                        Type::scalar(w, domain.or(Some(numeric::I64))),
+                    ));
+                }
+                if w == 1 || at.text == "-" || *k > mask(w) {
                     return Err(at.error("E71", "postcondition literal out of range"));
                 }
                 Symbol::new(bv(*k, w), plain(w))
@@ -901,6 +971,9 @@ impl<'a, 's> Proof<'a, 's> {
                     Expr::Index(i) => {
                         let sub = &self.program.exprs[i];
                         match sub.kind {
+                            Expr::Literal(k) if sub.at.text == "-" && k != 0 => {
+                                return Err(inner.at.error("E24", "negative index"));
+                            }
                             Expr::Literal(k) => k,
                             Expr::Constant(k, ty) if ty.domain.is_none() => k,
                             _ => {
@@ -918,6 +991,9 @@ impl<'a, 's> Proof<'a, 's> {
             Expr::Index(index) => {
                 let sub = &self.program.exprs[*index];
                 let idx = match sub.kind {
+                    Expr::Literal(k) if sub.at.text == "-" && k != 0 => {
+                        return Err(at.error("E24", "negative index"));
+                    }
                     Expr::Literal(k) => k,
                     Expr::Constant(k, ty) if ty.domain.is_none() => k,
                     _ => return Err(sub.at.error("E70", "expected a constant record index")),
@@ -980,7 +1056,17 @@ impl<'a, 's> Proof<'a, 's> {
             }
             Expr::Binary(x, y) => {
                 let comparison = matches!(at.text, "==" | "!=" | "<" | ">" | "<=" | ">=");
-                let context = if comparison { None } else { expected };
+                let mut context = if comparison { None } else { expected };
+                if context.is_none()
+                    && [*x, *y]
+                        .iter()
+                        .all(|&i| matches!(self.program.exprs[i].kind, Expr::Literal(_)))
+                    && [*x, *y]
+                        .iter()
+                        .any(|&i| self.program.exprs[i].at.text == "-")
+                {
+                    context = Some(Type::scalar(64, Some(numeric::I64)));
+                }
                 let (a, b) = if context.is_none()
                     && matches!(self.program.exprs[*x].kind, Expr::Literal(_))
                 {
@@ -991,6 +1077,20 @@ impl<'a, 's> Proof<'a, 's> {
                     let b = self.contract(*y, Some(a.ty), next)?;
                     (a, b)
                 };
+                if signed(a.ty.domain) {
+                    let ty = if comparison {
+                        bool_ty()
+                    } else {
+                        Type::scalar(a.ty.width, a.ty.domain)
+                    };
+                    let term = signed_apply(at.text, &a.raw, &b.raw);
+                    let guard = signed_valid(at.text, &a.raw, &b.raw, a.ty.width);
+                    return Ok(Symbol {
+                        raw: self.define(ty.width, term),
+                        ty,
+                        defined: format!("(and {} {} {guard})", a.defined, b.defined),
+                    });
+                }
                 if a.ty.width == 1 || (a.ty.domain.is_some() && !matches!(at.text, "==" | "!=")) {
                     return Err(at.error("E71", "expected integer operands or nominal equality"));
                 }
@@ -1038,6 +1138,19 @@ impl<'a, 's> Proof<'a, 's> {
         }
         let next = depth + 1;
         let value = match &expr.kind {
+            Expr::Neg(inner) => {
+                let x = self.contract(*inner, expected, next)?;
+                if !signed(x.ty.domain) {
+                    return Err(at.error("E71", "unary minus requires a signed operand"));
+                }
+                let w = x.ty.width;
+                let minimum = bv(numeric::sign(w), w);
+                Symbol {
+                    raw: self.define(w, format!("(bvneg {})", x.raw)),
+                    defined: format!("(and {} (distinct {} {minimum}))", x.defined, x.raw),
+                    ty: x.ty,
+                }
+            }
             Expr::Reference(_) => return Err(at.error("E70", "cannot borrow from a contract")),
             Expr::Is(inner, domain, negative) => {
                 let d = &self.program.domains[*domain];
@@ -1091,6 +1204,9 @@ impl<'a, 's> Proof<'a, 's> {
             }
             Expr::Code(inner) => {
                 let mut x = self.contract(*inner, None, next)?;
+                if signed(x.ty.domain) {
+                    return Err(at.error("E71", "signed integers are not nominal codes"));
+                }
                 if x.ty
                     .domain
                     .is_some_and(|id| self.program.domains[id].value.is_some())
@@ -1415,6 +1531,9 @@ impl<'a, 's> Proof<'a, 's> {
                                     sort(field.width)
                                 )
                                 .unwrap();
+                                if signed(field.domain) {
+                                    self.signed_names.insert(key.clone(), field.width);
+                                }
                                 self.arguments.insert(key, (call_id, label));
                             }
                         }
@@ -1425,6 +1544,9 @@ impl<'a, 's> Proof<'a, 's> {
                 if !function.requires.is_empty() {
                     let key = format!("arg{}_{i}", call_id + 1);
                     writeln!(self.smt, "(define-fun {key} () {} {term})", sort(ty.width)).unwrap();
+                    if signed(ty.domain) {
+                        self.signed_names.insert(key.clone(), ty.width);
+                    }
                     self.arguments.insert(key, (call_id, token.text.to_owned()));
                 }
                 self.bindings.insert(token.text, Symbol::new(term, *ty));
@@ -1467,11 +1589,16 @@ impl<'a, 's> Proof<'a, 's> {
         Ok(())
     }
 
-    fn build(program: &'a Program<'s>, proc: &'a Procedure<'s>, widths: &'a [u8]) -> Result<Self> {
+    fn build(
+        program: &'a Program<'s>,
+        proc: &'a Procedure<'s>,
+        widths: &'a Widths,
+    ) -> Result<Self> {
         let mut proof = Self {
             pending: Vec::new(),
             loans: BTreeMap::new(),
             arguments: BTreeMap::new(),
+            signed_names: BTreeMap::new(),
             obligations: Vec::new(),
             bindings: BTreeMap::new(),
             program,
@@ -1592,7 +1719,7 @@ impl<'a, 's> Proof<'a, 's> {
 pub fn verify<'s>(
     program: &Program<'s>,
     proc: &Procedure<'s>,
-    widths: &[u8],
+    widths: &Widths,
     group_size: usize,
 ) -> Result<Snapshot<'s>> {
     let proof = Proof::build(program, proc, widths)?;
@@ -1676,12 +1803,16 @@ pub fn verify<'s>(
         };
         let limit = requirement.map_or(proof.reads.len(), |r| r.reads);
         let model = proof.shorten(at, index, limit, &names, model)?;
+        let render = |key: &String| match proof.signed_names.get(key) {
+            Some(&w) => numeric::value(model[key], w).to_string(),
+            None => model[key].to_string(),
+        };
         let exit = &proof.exits[model["site"] as usize];
         let mut inputs: BTreeMap<_, _> = proof
             .input
             .iter()
             .filter(|(k, _)| !k.starts_with(['c', 'a']))
-            .map(|(key, name)| (name.clone(), model[key].to_string()))
+            .map(|(key, name)| (name.clone(), render(key)))
             .collect();
         let mut observations: BTreeMap<String, Vec<String>> = proof
             .params
@@ -1724,6 +1855,11 @@ pub fn verify<'s>(
             );
         }
         let ret = model["ret"];
+        let result = if signed(proc.returns) {
+            numeric::value(ret, proc.result).to_string()
+        } else {
+            ret.to_string()
+        };
         let label = proc
             .returns
             .and_then(|id| {
@@ -1732,7 +1868,7 @@ pub fn verify<'s>(
                     (value == ret).then(|| format!("{}.{name}", domain.name))
                 })
             })
-            .unwrap_or_else(|| ret.to_string());
+            .unwrap_or_else(|| result.clone());
         let mut call = None;
         let mut family = None;
         let mut error = if let Some(req) = requirement {
@@ -1740,7 +1876,7 @@ pub fn verify<'s>(
                 .arguments
                 .iter()
                 .filter(|(_, pair)| pair.0 == req.call_id)
-                .map(|(key, (_, name))| (name.to_string(), model[key].to_string()))
+                .map(|(key, (_, name))| (name.to_string(), render(key)))
                 .collect();
             let actual = arguments
                 .iter()
@@ -1782,7 +1918,7 @@ pub fn verify<'s>(
             inputs,
             observations,
             acquire_order,
-            result: ret.to_string(),
+            result,
             exit_line: exit.at.line,
             actions: exit
                 .actions

@@ -4,7 +4,9 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::ast::*;
 use crate::lexer::Token;
+use crate::numeric::{self, Widths, signed};
 use crate::{MAX_DEPTH, Result, Target};
+mod integers;
 
 #[derive(Clone, Copy)]
 struct Range {
@@ -12,6 +14,7 @@ struct Range {
     cast: Option<usize>,
     zeros: u64,
     ones: u64,
+    excluded: u8,
     w: u8,
     lo: u64,
     hi: u64,
@@ -47,6 +50,7 @@ impl Range {
         }
         self.zeros &= other.zeros;
         self.ones &= other.ones;
+        self.excluded &= other.excluded;
         self.lo = self.lo.min(other.lo);
         self.hi = self.hi.max(other.hi);
         self
@@ -66,6 +70,7 @@ impl Range {
             cast: None,
             zeros: 0,
             ones: 0,
+            excluded: 0,
             w,
             lo: 0,
             hi: mask(w),
@@ -113,6 +118,7 @@ struct Compared {
 
 #[derive(Clone, Default)]
 struct State<'s> {
+    divisions: BTreeSet<(&'s str, &'s str)>,
     compared: Option<Compared>,
     dead: bool,
     rights: crate::ownership::Rights<'s>,
@@ -171,6 +177,24 @@ impl<'s> State<'s> {
         // Facts on a continuation depend only on possible predecessors.
         self.dead = incoming.iter().all(|s| s.dead);
         let active = incoming.iter().filter(|s| self.dead || !s.dead);
+        // Only immutable bindings in the enclosing scope can carry a
+        // two-operand witness across a join or the end of an iteration.
+        if incoming.iter().any(|arm| !arm.divisions.is_empty()) {
+            let mut first = active
+                .clone()
+                .next()
+                .expect("nonempty join")
+                .divisions
+                .clone();
+            first.retain(|pair| {
+                self.scalars.contains_key(pair.0)
+                    && self.scalars.contains_key(pair.1)
+                    && active.clone().all(|arm| arm.divisions.contains(pair))
+            });
+            self.divisions = first;
+        } else {
+            self.divisions.clear();
+        }
         let mut cells = active.clone().next().expect("nonempty join").cells.clone();
         for arm in active.clone().skip(1) {
             cells.retain(|key, range| {
@@ -212,7 +236,7 @@ struct Checker<'a, 's> {
     work: usize,
     params: &'a [(Token<'s>, Type)],
     nodes: &'a [Expression<'s>],
-    widths: &'a mut [u8],
+    widths: &'a mut Widths,
     resources: BTreeMap<&'s str, Type>,
     effects: BTreeSet<(&'s str, &'s str)>,
     linear: Vec<&'s str>,
@@ -224,7 +248,7 @@ struct Checker<'a, 's> {
 }
 
 pub struct Verified<'s> {
-    pub widths: Vec<u8>,
+    pub widths: Widths,
     pub proofs: Vec<crate::post::Snapshot<'s>>,
 }
 
@@ -236,7 +260,7 @@ pub fn verify<'s>(
 ) -> std::result::Result<Verified<'s>, Vec<crate::Diagnostic>> {
     let mut names = BTreeMap::new();
     let mut errors = Vec::new();
-    let mut widths = vec![0; program.exprs.len()];
+    let mut widths = Widths::new(program.exprs.len());
     let mut proofs = Vec::new();
     let mut functions = BTreeMap::new();
     for proc in &program.procs {
@@ -351,6 +375,9 @@ fn refine_mask<'s>(
     let Some(value) = state.place(nodes, word) else {
         return;
     };
+    if value.domain.is_some() {
+        return;
+    }
     if k == 0 {
         op = match op {
             "<=" => "==",
@@ -486,7 +513,25 @@ fn refine<'s>(nodes: &[Expression<'s>], state: &mut State<'s>, cond: Id, truth: 
     // Intersect in i128 to handle an empty edge at 0 or u64::MAX without wrapping.
     let mut lo = i128::from(range.lo);
     let mut hi = i128::from(range.hi);
-    let k = i128::from(value);
+    let k = if signed(range.domain) {
+        let literal = &nodes[if subject == a { b } else { a }];
+        let raw = if matches!(literal.kind, Expr::Literal(_)) && literal.at.text == "-" {
+            value.wrapping_neg() & mask(range.w)
+        } else {
+            value
+        };
+        if op == "!=" {
+            if raw == 0 {
+                range.excluded |= integers::ZERO;
+            }
+            if raw == mask(range.w) {
+                range.excluded |= integers::MINUS_ONE;
+            }
+        }
+        i128::from(raw ^ numeric::sign(range.w))
+    } else {
+        i128::from(value)
+    };
     match op {
         "==" => {
             lo = lo.max(k);
@@ -511,6 +556,9 @@ fn refine<'s>(nodes: &[Expression<'s>], state: &mut State<'s>, cond: Id, truth: 
 }
 
 fn binary(at: Token<'_>, a: Range, b: Range) -> Result<Range> {
+    if signed(a.domain) {
+        return a.signed_binary(at, b);
+    }
     if a.w == 1 {
         return Err(at.error("E12", "integer operand required"));
     }
@@ -602,6 +650,9 @@ impl<'s> Checker<'_, 's> {
     }
 
     fn status(&self, code: u64) -> String {
+        if signed(self.returns) {
+            return (i128::from(code) - i128::from(numeric::sign(self.result))).to_string();
+        }
         if let Some(id) = self.returns {
             let domain = &self.domains[id];
             if let Some((name, _)) = domain.variants.iter().find(|(_, v)| **v == code) {
@@ -722,7 +773,12 @@ impl<'s> Checker<'_, 's> {
                 if code > mask(self.result) {
                     return Err(effect.at.error("E10", "success code exceeds result type"));
                 }
-                self.success.insert(effect.name.text, code);
+                let key = if signed(self.returns) {
+                    code ^ numeric::sign(self.result)
+                } else {
+                    code
+                };
+                self.success.insert(effect.name.text, key);
             }
         }
         if self
@@ -761,13 +817,24 @@ impl<'s> Checker<'_, 's> {
         left: Id,
         right: Id,
         expected: Option<u8>,
+        domain: Option<usize>,
         depth: usize,
     ) -> Result<(Range, Range)> {
+        if expected.is_none()
+            && [left, right]
+                .iter()
+                .all(|&id| matches!(self.nodes[id].kind, Expr::Literal(_)))
+            && [left, right]
+                .iter()
+                .any(|&id| self.nodes[id].at.text == "-")
+        {
+            return self.pair(state, left, right, Some(64), Some(numeric::I64), depth);
+        }
         if expected.is_none() && matches!(self.nodes[left].kind, Expr::Literal(_)) {
             let b = self.value(state, right, None, depth)?;
             Ok((self.typed(state, left, Some(b.w), b.domain, depth)?, b))
         } else {
-            let a = self.value(state, left, expected, depth)?;
+            let a = self.typed(state, left, expected, domain, depth)?;
             Ok((a, self.typed(state, right, Some(a.w), a.domain, depth)?))
         }
     }
@@ -922,6 +989,7 @@ impl<'s> Checker<'_, 's> {
                         let key = state.rights.access(self.proc, name, "loan")?;
                         if !self.resources.get(key.text).is_some_and(|s| {
                             s.kind == Kind::View
+                                && s.domain == ty.domain
                                 && (s.record, s.width, s.count) == (ty.record, ty.width, ty.count)
                         }) {
                             return Err(name.error("E77", "loan type or extent mismatch"));
@@ -966,7 +1034,7 @@ impl<'s> Checker<'_, 's> {
             }
             Expr::Literal(k) => {
                 let w = expected.unwrap_or(64);
-                if w == 1 || *k > mask(w) {
+                if w == 1 || at.text == "-" || *k > mask(w) {
                     return Err(at.error("E10", "literal requires a fitting unsigned type"));
                 }
                 Range {
@@ -976,13 +1044,24 @@ impl<'s> Checker<'_, 's> {
                 }
             }
             Expr::Constant(value, ty) => Range {
-                lo: *value,
-                hi: *value,
+                lo: if signed(ty.domain) {
+                    *value ^ numeric::sign(ty.width)
+                } else {
+                    *value
+                },
+                hi: if signed(ty.domain) {
+                    *value ^ numeric::sign(ty.width)
+                } else {
+                    *value
+                },
                 domain: ty.domain,
                 ..Range::full(ty.width)
             },
             Expr::Code(inner) => {
                 let x = self.value(state, *inner, None, depth + 1)?;
+                if signed(x.domain) {
+                    return Err(at.error("E55", "signed integers are not nominal codes"));
+                }
                 if x.domain.is_some_and(|id| self.domains[id].value.is_some()) {
                     return Err(at.error("E91", "use the underlying value member"));
                 }
@@ -1034,14 +1113,18 @@ impl<'s> Checker<'_, 's> {
                 if ty.kind == Kind::Receipt && i.lo == i.hi {
                     *state.observed.get_mut(at.text).expect("receipt") |= 1u64 << i.lo;
                 }
+                let initial = Range {
+                    domain: ty.domain,
+                    ..Range::full(ty.width)
+                };
                 if let Some(k) = literal(&self.nodes[*index]) {
                     state
                         .cells
                         .entry((expr.at.text, k))
-                        .or_insert(Range::full(ty.width))
+                        .or_insert(initial)
                         .view()
                 } else {
-                    Range::full(ty.width)
+                    initial
                 }
             }
             _ => unreachable!("incorrect expression group"),
@@ -1150,6 +1233,31 @@ impl<'s> Checker<'_, 's> {
             return Err(at.error("E90", "expression nesting limit exceeded"));
         }
         let range = match &expr.kind {
+            Expr::Literal(k) if signed(domain) || (at.text == "-" && expected.is_none()) => {
+                let width = expected.unwrap_or(64);
+                let raw = numeric::literal(at, *k, width)
+                    .ok_or_else(|| at.error("E10", "signed literal out of range"))?;
+                let key = raw ^ numeric::sign(width);
+                Range {
+                    lo: key,
+                    hi: key,
+                    domain: domain.or(Some(numeric::I64)),
+                    ..Range::full(width)
+                }
+            }
+            Expr::Neg(inner) => {
+                let x = self.typed(
+                    state,
+                    *inner,
+                    expected,
+                    domain.filter(|_| signed(domain)),
+                    depth + 1,
+                )?;
+                if !signed(x.domain) {
+                    return Err(at.error("E12", "unary minus requires a signed operand"));
+                }
+                x.negate(at)?
+            }
             Expr::Choice(..) | Expr::Select(..) | Expr::Join(..) => {
                 self.choice_value(state, id, expected, domain, depth)?
             }
@@ -1172,13 +1280,29 @@ impl<'s> Checker<'_, 's> {
             }
             Expr::Binary(left, right) => {
                 let context = if comparison(at.text) { None } else { expected };
-                let (a, b) = self.pair(state, *left, *right, context, depth + 1)?;
-                if a.domain.is_some() && !matches!(at.text, "==" | "!=") {
+                let numeric = if signed(domain) && context.is_some() {
+                    domain
+                } else {
+                    None
+                };
+                let (a, b) = self.pair(state, *left, *right, context, numeric, depth + 1)?;
+                if a.domain.is_some() && !signed(a.domain) && !matches!(at.text, "==" | "!=") {
                     return Err(at.error("E55", "only nominal equality is allowed"));
                 }
-                let mut value = binary(at, a, b)?;
+                let mut value = if signed(a.domain)
+                    && matches!(at.text, "/" | "%")
+                    && matches!(self.nodes[*left].kind, Expr::Name)
+                    && matches!(self.nodes[*right].kind, Expr::Name)
+                    && state
+                        .divisions
+                        .contains(&(self.nodes[*left].at.text, self.nodes[*right].at.text))
+                {
+                    a.signed_div(at, b, true)?
+                } else {
+                    binary(at, a, b)?
+                };
                 if value.w == 1
-                    && a.domain.is_none()
+                    && (a.domain.is_none() || signed(a.domain))
                     && literal(&self.nodes[*left]).is_none()
                     && literal(&self.nodes[*right]).is_none()
                 {
@@ -1187,7 +1311,7 @@ impl<'s> Checker<'_, 's> {
                         bounds: [(a.lo, a.hi), (b.lo, b.hi)],
                     });
                 }
-                if at.text == "&" {
+                if at.text == "&" && a.domain.is_none() {
                     for (word, bits) in [(a, *right), (b, *left)] {
                         if let Some(k) = literal(&self.nodes[bits]) {
                             value.lo = word.ones & k;
@@ -1200,7 +1324,7 @@ impl<'s> Checker<'_, 's> {
             }
         };
         self.expect_type(at, range, expected, domain)?;
-        self.widths[id] = range.w;
+        self.widths.record(id, range.w, range.domain);
         Ok(range)
     }
 
@@ -1428,10 +1552,25 @@ impl<'s> Checker<'_, 's> {
                 ..Range::full(a.w)
             });
         }
-        if annotation.and_then(|ty| ty.domain).is_some() {
+        let domain = annotation.and_then(|ty| ty.domain);
+        if domain.is_some() && !signed(domain) {
             return Err(at.error("E55", "integer required"));
         }
-        let (a, b) = self.pair(state, *left, *right, annotation.map(|ty| ty.width), 0)?;
+        let (a, b) = self.pair(
+            state,
+            *left,
+            *right,
+            annotation.map(|ty| ty.width),
+            domain,
+            0,
+        )?;
+        if signed(a.domain) {
+            return if matches!(at.text, "div_checked" | "rem_checked") {
+                a.signed_div(at, b, true)
+            } else {
+                Ok(a.signed_full())
+            };
+        }
         if a.domain.is_some() {
             return Err(at.error("E55", "integer required"));
         }
@@ -1472,6 +1611,78 @@ impl<'s> Checker<'_, 's> {
         Ok(())
     }
 
+    // Keep distinct branch states out of the hot recursive block frame.
+    fn scope(&mut self, state: &mut State<'s>, stmt: &Statement<'s>) -> Result<bool> {
+        let at = stmt.at;
+        let Stmt::Scope {
+            borrow,
+            index,
+            body,
+            discard,
+        } = &stmt.kind
+        else {
+            unreachable!("wrong block kind")
+        };
+        if let Some(key) = index {
+            self.fresh(state, key.index)?;
+        }
+        let old = (self.obligations, self.depth, self.work);
+        let mut child = state.clone();
+        if let Some(binding) = borrow {
+            child.rights.change(
+                self.proc,
+                &self.resources,
+                binding.0,
+                Some(binding.1),
+                at.text,
+            )?;
+            if at.text == "edit" {
+                child.invalidate(self.proc, binding.0.text);
+            }
+        }
+        let end = self.block(child, body, at, true)?;
+        if *discard {
+            (self.obligations, self.depth, self.work) = old;
+        } else if let Some(mut live) = end {
+            if let Some(binding) = borrow {
+                live.rights.end();
+                live.cells.retain(|(name, _), _| *name != binding.1.text);
+            }
+            state.join(&[live], at, self)?;
+        } else {
+            return Ok(true);
+        }
+        Ok(false)
+    }
+
+    fn conditional(
+        &mut self,
+        state: &mut State<'s>,
+        stmt: &Statement<'s>,
+        can_continue: bool,
+    ) -> Result<bool> {
+        let at = stmt.at;
+        let Stmt::If(cond, yes, no) = &stmt.kind else {
+            unreachable!("wrong block kind")
+        };
+        self.value(state, *cond, Some(1), 0)?;
+        let mut live = Vec::new();
+
+        for (truth, branch) in [(true, yes), (false, no)] {
+            let mut path = state.clone();
+            refine(self.nodes, &mut path, *cond, truth);
+            if let Some(output) = self.block(path, branch, at, can_continue)? {
+                live.push(output);
+            }
+        }
+        if live.is_empty() {
+            return Ok(true);
+        } else {
+            state.join(&live, at, self)?;
+        }
+        Ok(false)
+    }
+
     fn block(
         &mut self,
         mut state: State<'s>,
@@ -1486,42 +1697,7 @@ impl<'s> Checker<'_, 's> {
                 return Err(at.error("E34", "statement after terminal operation"));
             }
             match &stmt.kind {
-                Stmt::Scope {
-                    borrow,
-                    index,
-                    body,
-                    discard,
-                } => {
-                    if let Some(key) = index {
-                        self.fresh(&state, key.index)?;
-                    }
-                    let old = (self.obligations, self.depth, self.work);
-                    let mut child = state.clone();
-                    if let Some(binding) = borrow {
-                        child.rights.change(
-                            self.proc,
-                            &self.resources,
-                            binding.0,
-                            Some(binding.1),
-                            at.text,
-                        )?;
-                        if at.text == "edit" {
-                            child.invalidate(self.proc, binding.0.text);
-                        }
-                    }
-                    let end = self.block(child, body, at, true)?;
-                    if *discard {
-                        (self.obligations, self.depth, self.work) = old;
-                    } else if let Some(mut live) = end {
-                        if let Some(binding) = borrow {
-                            live.rights.end();
-                            live.cells.retain(|(name, _), _| *name != binding.1.text);
-                        }
-                        state.join(&[live], at, self)?;
-                    } else {
-                        done = true;
-                    }
-                }
+                Stmt::Scope { .. } => done = self.scope(&mut state, stmt)?,
                 Stmt::Retry {
                     attempts,
                     exhausted,
@@ -1533,6 +1709,7 @@ impl<'s> Checker<'_, 's> {
                 Stmt::Checked {
                     name,
                     failure,
+                    left,
                     right,
                     ..
                 } => {
@@ -1540,9 +1717,20 @@ impl<'s> Checker<'_, 's> {
                     self.block(state.clone(), failure, at, false)?;
                     if matches!(at.text, "div_checked" | "rem_checked")
                         && let Some(place) = state.place(self.nodes, *right)
-                        && place.hi != 0
                     {
-                        place.lo = place.lo.max(1);
+                        if signed(place.domain) {
+                            place.excluded |= integers::ZERO;
+                            let pair = (self.nodes[*left].at.text, self.nodes[*right].at.text);
+                            if matches!(self.nodes[*left].kind, Expr::Name)
+                                && matches!(self.nodes[*right].kind, Expr::Name)
+                                && !state.mutable.contains(pair.0)
+                                && !state.mutable.contains(pair.1)
+                            {
+                                state.divisions.insert(pair);
+                            }
+                        } else if place.hi != 0 {
+                            place.lo = place.lo.max(1);
+                        }
                     }
                     state.scalars.insert(name.text, result);
                 }
@@ -1553,22 +1741,12 @@ impl<'s> Checker<'_, 's> {
                     self.block(other, failure, at, false)?;
                     refine(self.nodes, &mut state, *cond, true);
                 }
-                Stmt::If(cond, yes, no) => {
-                    self.value(&mut state, *cond, Some(1), 0)?;
-                    let mut live = Vec::new();
-                    let can_continue = fallthrough || position + 1 < body.len();
-                    for (truth, branch) in [(true, yes), (false, no)] {
-                        let mut path = state.clone();
-                        refine(self.nodes, &mut path, *cond, truth);
-                        if let Some(output) = self.block(path, branch, at, can_continue)? {
-                            live.push(output);
-                        }
-                    }
-                    if live.is_empty() {
-                        done = true;
-                    } else {
-                        state.join(&live, at, self)?;
-                    }
+                Stmt::If(..) => {
+                    done = self.conditional(
+                        &mut state,
+                        stmt,
+                        fallthrough || position + 1 < body.len(),
+                    )?
                 }
                 Stmt::Return(_) | Stmt::Finish { .. } => {
                     self.terminal(&mut state, stmt)?;

@@ -1,0 +1,122 @@
+//! Fixed-width numeric scalars, distinct from user-declared enum domains.
+//! The checker orders signed bit patterns by flipping the sign bit. Literal
+//! and LLVM values stay in their ordinary two's-complement representation.
+
+use crate::Result;
+use crate::ast::{Domain, Id, mask};
+use crate::lexer::Token;
+
+pub const I32: usize = 0;
+pub const I64: usize = 1;
+
+pub fn builtin(name: &str) -> Option<usize> {
+    match name {
+        "int" | "i32" => Some(I32),
+        "long" | "i64" => Some(I64),
+        _ => None,
+    }
+}
+
+pub fn signed(domain: Option<usize>) -> bool {
+    matches!(domain, Some(I32 | I64))
+}
+
+pub fn definitions<'s>() -> Vec<Domain<'s>> {
+    [("i32", 32), ("i64", 64)]
+        .into_iter()
+        .map(|(name, width)| Domain {
+            at: Token {
+                text: name,
+                line: 1,
+                column: 1,
+            },
+            name,
+            width,
+            address: false,
+            value: None,
+            variants: Default::default(),
+        })
+        .collect()
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Default)]
+pub enum Number {
+    #[default]
+    Plain,
+    Signed,
+}
+
+pub struct Widths(Vec<(u8, Number)>);
+
+impl Widths {
+    pub fn new(len: usize) -> Self {
+        Self(vec![Default::default(); len])
+    }
+
+    pub fn record(&mut self, id: Id, width: u8, domain: Option<usize>) {
+        self.0[id] = (
+            width,
+            if signed(domain) {
+                Number::Signed
+            } else {
+                Number::Plain
+            },
+        );
+    }
+
+    pub fn signed(&self, id: Id) -> bool {
+        self.0[id].1 == Number::Signed
+    }
+}
+
+impl std::ops::Index<Id> for Widths {
+    type Output = u8;
+    fn index(&self, id: Id) -> &u8 {
+        &self.0[id].0
+    }
+}
+
+pub fn sign(w: u8) -> u64 {
+    1 << (w - 1)
+}
+
+pub fn value(bits: u64, w: u8) -> i128 {
+    i128::from(bits ^ sign(w)) - i128::from(sign(w))
+}
+
+pub fn literal(at: Token<'_>, k: u64, w: u8) -> Option<u64> {
+    if at.text == "-" {
+        (k <= sign(w)).then(|| k.wrapping_neg() & mask(w))
+    } else {
+        (k < sign(w)).then_some(k)
+    }
+}
+
+pub fn constant(at: Token<'_>, a: u64, b: u64, width: u8) -> Result<u64> {
+    let (x, y) = (value(a, width), value(b, width));
+    let min = -i128::from(sign(width));
+    let max = -min - 1;
+    let overflow = || at.error("E16", "signed constant overflow");
+    let n = match at.text {
+        "+" | "+%" => x + y,
+        "-" | "-%" => x - y,
+        "*" | "*%" => x * y,
+        "/" | "%" if y == 0 => return Err(at.error("E17", "zero divisor in constant expression")),
+        "/" | "%" if x == min && y == -1 => return Err(overflow()),
+        "/" => x / y,
+        "%" => x % y,
+        "<<" | ">>" if !(0..i128::from(width)).contains(&y) => {
+            return Err(at.error("E15", "invalid shift"));
+        }
+        "<<" => x << y,
+        ">>" => x >> y,
+        "|" => x | y,
+        "&" => x & y,
+        "^" => x ^ y,
+        _ => return Err(at.error("E53", "expected a closed signed expression")),
+    };
+    if !matches!(at.text, "+%" | "-%" | "*%" | "<<") && !(min..=max).contains(&n) {
+        return Err(overflow());
+    }
+    Ok(n as u64 & mask(width))
+}

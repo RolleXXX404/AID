@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from abi import arguments, extension
+from signedmath import signed
 from flow import Store,Change,LoanRef
 from flow import Branch, Checked, Compute, Finish, Graph, Jump, Phi, ScalarPhi, Ref, Stage
 from flowcheck import verify_graph, require
@@ -74,6 +75,8 @@ class Emitter:
             return self.fresh(f'call {int_type(w,True)} @aid.fn.{inst.resource}({actual})')
         if op in ('bind', 'code', 'raw','limit','wrap','unbox'):
             return self.ref(args[0])
+        if op == 'neg':
+            return self.fresh(f'sub i{w} 0, {self.ref(args[0])}')
         if op in ('is','!is'):
             d=inst.tested
             v=self.typed(args[0])
@@ -121,21 +124,53 @@ class Emitter:
             access = 'volatile ' if ty.kind == 'receipt' else ''
             return self.fresh(f'load {access}i{w}, ptr {addr}, align {w // 8}')
         code = 'icmp ' + CMP[op] if op in CMP else BIN[WRAPPING.get(op, op)]
+        if signed(args[0].domain):
+            if op in CMP:
+                code = 'icmp ' + CMP[op].replace('u', 's')
+            elif op in ('/', '%', '>>'):
+                code = {'/': 'sdiv', '%': 'srem', '>>': 'ashr'}[op]
         return self.fresh(f'{code} {self.typed(args[0])}, {self.ref(args[1])}')
 
     def branch(self, condition, yes, no):
         self.ins(f'br i1 {condition}, label %{yes}, label %{no}')
 
+    def wasm_product(self, end, is_signed):
+        """Recover the exact upper word without lowering i128 to __multi3."""
+        shift = 'ashr' if is_signed else 'lshr'
+        def part(op, a, b):
+            return self.fresh(f'{op} i64 {a}, {b}')
+        x, y = self.ref(end.left), self.ref(end.right)
+        a, b = part('and', x, 4294967295), part(shift, x, 32)
+        c, d = part('and', y, 4294967295), part(shift, y, 32)
+        ac = part('mul', a, c)
+        first = part('add', part('mul', b, c), part('lshr', ac, 32))
+        second = part('add', part('mul', a, d), part('and', first, 4294967295))
+        high = part('add', part('mul', b, d), part(shift, first, 32))
+        high = part('add', high, part(shift, second, 32))
+        upper = part('shl', second, 32)
+        lower = part('and', ac, 4294967295)
+        expected = part('ashr', upper, 63) if is_signed else '0'
+        self.branch(self.fresh(f'icmp ne i64 {high}, {expected}'), end.failure, end.success)
+        return end.result.key, f'or i64 {upper}, {lower}'
+
     def checked(self, end: Checked):
         it = f'i{end.result.width}'
+        prefix = 's' if signed(end.result.domain) else 'u'
+        if self.target == 'wasm32' and end.op == 'mul' and end.result.width == 64:
+            return self.wasm_product(end, prefix == 's')
         if end.op in ('div', 'rem'):
             # Never evaluate an undefined division and mask its result later.
             bad = self.fresh(f'icmp eq {self.typed(end.right)}, 0')
+            if prefix == 's':
+                minimum = self.fresh(f'icmp eq {self.typed(end.left)}, {-(1 << (end.result.width - 1))}')
+                negative = self.fresh(f'icmp eq {self.typed(end.right)}, -1')
+                overflow = self.fresh(f'and i1 {minimum}, {negative}')
+                bad = self.fresh(f'or i1 {bad}, {overflow}')
             self.branch(bad, end.failure, end.success)
-            return end.result.key, f'u{end.op} {self.typed(end.left)}, {self.ref(end.right)}'
+            return end.result.key, f'{prefix}{end.op} {self.typed(end.left)}, {self.ref(end.right)}'
         pair = f'{{ {it}, i1 }}'
         op = {'offset':'add','distance':'sub'}.get(end.op,end.op)
-        intrinsic = f'@llvm.u{op}.with.overflow.{it}'
+        intrinsic = f'@llvm.{prefix}{op}.with.overflow.{it}'
         self.decls.add(f'declare {pair} {intrinsic}({it}, {it})')
         args = f'{self.typed(end.left)}, {self.typed(end.right)}'
         ref = self.fresh(f'call {pair} {intrinsic}({args})')

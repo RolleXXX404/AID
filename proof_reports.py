@@ -113,7 +113,7 @@ def save(path, data):
 
 
 def code(text):
-    return int(text, 16 if text.lower().startswith('0x') else 10)
+    return int(text, 16 if text.lstrip('-').lower().startswith('0x') else 10)
 
 
 def summary(report):

@@ -8,9 +8,10 @@ import re
 
 from mutation_model import Inconclusive
 from postcheck import word
+from signedmath import signed
 
 VIEW = re.compile(r'([A-Za-z_][A-Za-z0-9_]*)(?:\[([0-9]+(?:,[0-9]+)*)\])?')
-BOUND = re.compile(r'([^<!= >]+)\s*(==|!=|<=|>=|<|>)\s*(0[xX][0-9a-fA-F]+|[0-9]+)')
+BOUND = re.compile(r'([^<!= >]+)\s*(==|!=|<=|>=|<|>)\s*(-?(?:0[xX][0-9a-fA-F]+|[0-9]+))')
 TESTS = {
     '==': ('=', operator.eq),
     '!=': ('distinct', operator.ne),
@@ -45,12 +46,16 @@ class Bound:
     width: int
     op: str
     value: int
+    signed: bool = False
 
     def symbol(self, p):
         return f'p{self.parameter}' if self.index is None else p.memory(self.name, self.index)
 
     def predicate(self, symbol):
-        return f'({TESTS[self.op][0]} {symbol} {word(self.value, self.width)})'
+        op = TESTS[self.op][0]
+        if self.signed:
+            op = op.replace('bvu', 'bvs')
+        return f'({op} {symbol} {word(self.value % (1 << self.width), self.width)})'
 
     def satisfied(self, args):
         v = args[self.parameter]
@@ -117,16 +122,16 @@ def policy(proc, secret, local=(), public=(), assume=()):
     for item in assume:
         m = BOUND.fullmatch(item.strip())
         if not m:
-            raise ValueError('--assume needs an input selection, comparison and unsigned constant')
+            raise ValueError('--assume needs an input selection, comparison and integer constant')
         key, indices = select(m[1], params)
         pos, ty = params[key]
-        if ty.kind not in ('int', 'view') or ty.writable or ty.record or ty.domain:
-            raise ValueError('--assume expects an unsigned scalar or read-only word view')
-        value = int(m[3], 16 if m[3].lower().startswith('0x') else 10)
-        if not 0 <= value < 1 << ty.width:
+        if ty.kind not in ('int', 'view') or ty.writable or ty.record or (ty.domain and not signed(ty.domain)):
+            raise ValueError('--assume expects an integer scalar or read-only word view')
+        value = int(m[3], 16 if m[3].lstrip('-').lower().startswith('0x') else 10)
+        if not (ty.domain.accepts(value) if signed(ty.domain) else 0 <= value < 1 << ty.width):
             raise ValueError('assumption constant exceeds the input width')
         bounds.extend(
-            Bound(key, pos, i if ty.kind == 'view' else None, ty.width, m[2], value) for i in indices
+            Bound(key, pos, i if ty.kind == 'view' else None, ty.width, m[2], value, signed(ty.domain)) for i in indices
         )
         if len(bounds) > 4096:
             raise ValueError('too many expanded input assumptions')

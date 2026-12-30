@@ -25,7 +25,12 @@ impl<'s> Parser<'s> {
     }
 
     pub(super) fn scalar(&mut self) -> Result<Type> {
-        if let Some(&id) = self.domains.get(self.current.text) {
+        if let Some(id) = self
+            .domains
+            .get(self.current.text)
+            .copied()
+            .or_else(|| numeric::builtin(self.current.text))
+        {
             self.take()?;
             Ok(Type::scalar(self.definitions[id].width, Some(id)))
         } else {
@@ -139,6 +144,25 @@ impl<'s> Parser<'s> {
             }
             return Ok(v);
         }
+        if numeric::signed(ty.domain) {
+            return match expr.kind {
+                Expr::Literal(k) => numeric::literal(t, k, ty.width)
+                    .ok_or_else(|| t.error("E10", "signed constant too wide")),
+                Expr::Neg(inner) => {
+                    numeric::constant(t, 0, self.eval(inner, ty, depth + 1)?, ty.width)
+                }
+                Expr::Binary(x, y) if precedence(t.text) > 4 => numeric::constant(
+                    t,
+                    self.eval(x, ty, depth + 1)?,
+                    self.eval(y, ty, depth + 1)?,
+                    ty.width,
+                ),
+                _ => Err(t.error("E53", "expected a closed signed expression")),
+            };
+        }
+        if matches!(expr.kind, Expr::Literal(_)) && t.text == "-" {
+            return Err(t.error("E10", "unsigned literal required"));
+        }
         if let Expr::Wrap(inner, domain) = expr.kind
             && ty.domain == Some(domain)
         {
@@ -173,6 +197,11 @@ impl<'s> Parser<'s> {
             Expr::Literal(v) if v <= max => Ok(v),
             Expr::Literal(_) => Err(t.error("E10", "constant too wide")),
             Expr::Code(index) if t.text == "code" => {
+                if let Expr::Constant(_, other) = self.exprs[index].kind
+                    && numeric::signed(other.domain)
+                {
+                    return Err(t.error("E55", "signed integers are not nominal codes"));
+                }
                 if let Expr::Constant(k, other) = self.exprs[index].kind
                     && other
                         .domain
@@ -471,6 +500,15 @@ impl<'s> Parser<'s> {
         } else if let Some(&entry) = self.constants.get(tag.text) {
             entry
         } else {
+            if numeric::signed(self.result.domain) {
+                let n = if tag.text == "-" {
+                    self.take()?.number()?
+                } else {
+                    tag.number()?
+                };
+                return numeric::literal(tag, n, self.result.width)
+                    .ok_or_else(|| tag.error("E10", "success code exceeds result type"));
+            }
             if self.result.domain.is_some() && tag.text.as_bytes()[0].is_ascii_digit() {
                 return Err(tag.error("E55", "expected a named status"));
             }

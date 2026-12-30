@@ -6,6 +6,7 @@ pub(crate) use loops::unmatched;
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::ast::*;
+use crate::numeric;
 use crate::{Core as Module, Target};
 
 #[derive(Clone, Default)]
@@ -103,6 +104,9 @@ fn opcode(op: &str) -> &'static str {
 // Match the checked tree independently of the Python CFG. No calls, reads,
 // partial arithmetic in the exit arms, or different error codes may disappear.
 fn capacity<'s>(program: &Program<'s>, proc: &Procedure<'s>) -> Option<(&'s str, u8, u64)> {
+    if proc.returns.is_some() {
+        return None;
+    }
     let expr = &program.exprs;
     let literal = |id: Id| match expr[id].kind {
         Expr::Literal(k) => Some(k),
@@ -154,9 +158,9 @@ fn capacity<'s>(program: &Program<'s>, proc: &Procedure<'s>) -> Option<(&'s str,
 }
 
 fn program_width(proc: &Procedure<'_>, name: &str) -> Option<u8> {
-    proc.params
-        .iter()
-        .find_map(|(id, ty)| (id.text == name && ty.kind == Kind::Int).then_some(ty.width))
+    proc.params.iter().find_map(|(id, ty)| {
+        (id.text == name && ty.kind == Kind::Int && ty.domain.is_none()).then_some(ty.width)
+    })
 }
 
 impl<'s> Writer<'_, 's> {
@@ -350,7 +354,15 @@ impl<'s> Writer<'_, 's> {
             }
             Expr::Outcome(_) | Expr::Not(_) => unreachable!("postcondition in executable code"),
             Expr::Name => state.scalars[node.at.text].clone(),
+            Expr::Neg(inner) => {
+                let arg = self.value(state, *inner);
+                self.fresh(format!("sub i{w} 0, {arg}"))
+            }
+            Expr::Literal(k) if node.at.text == "-" => (-i128::from(*k)).to_string(),
             Expr::Literal(k) => self.induction(node.induction, *k, w),
+            Expr::Constant(k, ty) if numeric::signed(ty.domain) => {
+                numeric::value(*k, w).to_string()
+            }
             Expr::Constant(k, _) => k.to_string(),
             Expr::Code(inner) | Expr::Wrap(inner, _) | Expr::Unbox(inner) => {
                 self.value(state, *inner)
@@ -455,7 +467,20 @@ impl<'s> Writer<'_, 's> {
                 packed.unwrap_or_else(|| "0".into())
             }
             Expr::Binary(left, right) => {
-                let code = opcode(node.at.text);
+                let code = if self.module.widths.signed(*left) {
+                    match node.at.text {
+                        "<" => "icmp slt",
+                        "<=" => "icmp sle",
+                        ">" => "icmp sgt",
+                        ">=" => "icmp sge",
+                        "/" => "sdiv",
+                        "%" => "srem",
+                        ">>" => "ashr",
+                        other => opcode(other),
+                    }
+                } else {
+                    opcode(node.at.text)
+                };
                 let a = self.value(state, *left);
                 let b = self.value(state, *right);
                 self.fresh(format!("{code} i{} {a}, {b}", self.module.widths[*left]))
@@ -519,6 +544,78 @@ impl<'s> Writer<'_, 's> {
                 .collect();
             state.staged.insert(index, self.phi(width, &inputs));
         }
+    }
+
+    // The Wasm guest must link without compiler-rt. In base 2^32 only
+    // the most significant limbs and the two cross-term carries are signed.
+    fn wasm_product(&mut self, x: &str, y: &str, signed: bool) -> (String, String) {
+        let shift = if signed { "ashr" } else { "lshr" };
+        let a = self.fresh(format!("and i64 {x}, 4294967295"));
+        let b = self.fresh(format!("{shift} i64 {x}, 32"));
+        let c = self.fresh(format!("and i64 {y}, 4294967295"));
+        let d = self.fresh(format!("{shift} i64 {y}, 32"));
+        let ac = self.fresh(format!("mul i64 {a}, {c}"));
+        let bc = self.fresh(format!("mul i64 {b}, {c}"));
+        let carry = self.fresh(format!("lshr i64 {ac}, 32"));
+        let left = self.fresh(format!("add i64 {bc}, {carry}"));
+        let ad = self.fresh(format!("mul i64 {a}, {d}"));
+        let mid = self.fresh(format!("and i64 {left}, 4294967295"));
+        let right = self.fresh(format!("add i64 {ad}, {mid}"));
+        let bd = self.fresh(format!("mul i64 {b}, {d}"));
+        let first = self.fresh(format!("{shift} i64 {left}, 32"));
+        let hi = self.fresh(format!("add i64 {bd}, {first}"));
+        let second = self.fresh(format!("{shift} i64 {right}, 32"));
+        let high = self.fresh(format!("add i64 {hi}, {second}"));
+        let upper = self.fresh(format!("shl i64 {right}, 32"));
+        let lower = self.fresh(format!("and i64 {ac}, 4294967295"));
+        let expected = if signed {
+            self.fresh(format!("ashr i64 {upper}, 63"))
+        } else {
+            "0".into()
+        };
+        let overflow = self.fresh(format!("icmp ne i64 {high}, {expected}"));
+        (overflow, format!("or i64 {upper}, {lower}"))
+    }
+
+    // Return the instruction to emit on success. A failing division
+    // must not execute even when its result would be discarded.
+    fn checked_value(
+        &mut self,
+        state: &State<'s>,
+        text: &str,
+        left: Id,
+        right: Id,
+    ) -> (String, String) {
+        let w = self.module.widths[left];
+        let op = match text {
+            "offset_checked" => "add",
+            "distance_checked" => "sub",
+            name => name.trim_end_matches("_checked"),
+        };
+        let a = self.value(state, left);
+        let b = self.value(state, right);
+        let signed = self.module.widths.signed(left);
+        let prefix = if signed { "s" } else { "u" };
+        if self.module.target == Target::Wasm32 && w == 64 && op == "mul" {
+            return self.wasm_product(&a, &b, signed);
+        }
+        if matches!(op, "div" | "rem") {
+            let mut flag = self.fresh(format!("icmp eq i{w} {b}, 0"));
+            if signed {
+                let min = self.fresh(format!("icmp eq i{w} {a}, -{}", numeric::sign(w)));
+                let neg = self.fresh(format!("icmp eq i{w} {b}, -1"));
+                let overflow = self.fresh(format!("and i1 {min}, {neg}"));
+                flag = self.fresh(format!("or i1 {flag}, {overflow}"));
+            }
+            return (flag, format!("{prefix}{op} i{w} {a}, {b}"));
+        }
+        let intrinsic = format!("@llvm.{prefix}{op}.with.overflow.i{w}");
+        let pair = format!("{{ i{w}, i1 }}");
+        self.declarations
+            .insert(format!("declare {pair} {intrinsic}(i{w}, i{w})"));
+        let call = self.fresh(format!("call {pair} {intrinsic}(i{w} {a}, i{w} {b})"));
+        let flag = self.fresh(format!("extractvalue {pair} {call}, 1"));
+        (flag, format!("extractvalue {pair} {call}, 0"))
     }
 
     fn block(&mut self, mut state: State<'s>, body: &[Statement<'s>]) -> Option<State<'s>> {
@@ -585,35 +682,13 @@ impl<'s> Writer<'_, 's> {
                     failure,
                     ..
                 } => {
-                    let w = self.module.widths[*left];
-                    let op = match stmt.at.text {
-                        "offset_checked" => "add",
-                        "distance_checked" => "sub",
-                        text => text.trim_end_matches("_checked"),
-                    };
-                    let a = self.value(&state, *left);
-                    let b = self.value(&state, *right);
-                    if matches!(op, "div" | "rem") {
-                        let flag = self.fresh(format!("icmp eq i{w} {b}, 0"));
-                        let (bad, ok) = self.branch(&flag);
-                        self.mark(bad);
-                        self.block(state.clone(), failure);
-                        self.mark(ok);
-                        let result = self.fresh(format!("u{op} i{w} {a}, {b}"));
-                        state.scalars.insert(name.text, result);
-                        continue;
-                    }
-                    let intrinsic = format!("@llvm.u{op}.with.overflow.i{w}");
-                    let pair = format!("{{ i{w}, i1 }}");
-                    self.declarations
-                        .insert(format!("declare {pair} {intrinsic}(i{w}, i{w})"));
-                    let call = self.fresh(format!("call {pair} {intrinsic}(i{w} {a}, i{w} {b})"));
-                    let flag = self.fresh(format!("extractvalue {pair} {call}, 1"));
+                    let (flag, expression) =
+                        self.checked_value(&state, stmt.at.text, *left, *right);
                     let (bad, ok) = self.branch(&flag);
                     self.mark(bad);
                     self.block(state.clone(), failure);
                     self.mark(ok);
-                    let result = self.fresh(format!("extractvalue {pair} {call}, 0"));
+                    let result = self.fresh(expression);
                     state.scalars.insert(name.text, result);
                 }
                 Stmt::Guard(cond, failure) => {

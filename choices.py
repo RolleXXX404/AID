@@ -52,12 +52,17 @@ class Patterns:
             return Node(token, '!is' if negative else 'is', (self.stable, d))
         if token.s == 'in':
             p.take()
-            lo = p.nat()
+            def bound():
+                if p.cur.s == '-':
+                    p.take()
+                    return -p.nat()
+                return p.nat()
+            lo = bound()
             p.take('..')
             inclusive = p.cur.s == '='
             if inclusive:
                 p.take()
-            hi = p.nat() - int(not inclusive)
+            hi = bound() - int(not inclusive)
             self.add(token, lo, hi)
             start = Node(token, '>=', (self.subject, Node(token, 'lit', (lo,))))
             end = Node(token, '<=', (self.subject, Node(token, 'lit', (hi,))))
@@ -68,7 +73,7 @@ class Patterns:
             self.add(token, value, value)
         elif item.op == 'const':
             (c,) = item.args
-            self.add(token, c.value, c.value, c.domain)
+            self.add(token, c.value, c.value, None if c.domain and c.domain.kind == 'signed' else c.domain)
         else:
             token.fail('E92', 'expected a literal, constant, range, variant or type test')
         return Node(token, '==', (self.subject, item))
