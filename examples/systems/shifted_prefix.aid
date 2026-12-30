@@ -1,0 +1,27 @@
+// Update a bounded band and prove that its two neighbours are preserved.
+proc bias_span(data: edit buffer<u32,1024>, base: u32, count: u32, delta: u32) -> u32
+    uses [read(data), write(data)]
+    ensures [
+        base > 768 || count > 256 => result == 1 && unwritten(data),
+        base <= 768 && count <= 256 => result == 0,
+        result == 0 => all j in 0..count limit 256 {
+            data[base+j] == old(data[base+j]) +% delta
+        },
+        result == 0 => all j in 0..1024 limit 1024 {
+            j < base || j >= base+count => data[j] == old(data[j])
+        },
+        count == 0 => unwritten(data)
+    ] {
+    guard base <= 768 else return 1;
+    guard count <= 256 else return 1;
+    for i in 0..count limit 256 invariant [
+        i <= count,
+        all j in 0..i {
+            data[base+j] == old(data[base+j]) +% delta
+        }
+    ] {
+        let address = base + i;
+        data[address] +%= delta;
+    }
+    return 0;
+}

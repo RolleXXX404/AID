@@ -866,8 +866,8 @@ class Obligations:
             guard = self.share(both(previous, flag), 1)
             self.store_paths.setdefault(name, {})[guard] = None
             if ty.buffer:
-                width = self.footprints[label][name]
-                span = (word(0,64),f'(bvmul ((_ zero_extend 32) {index}) {word(width,64)})') if width else None
+                region = self.footprints[label][name]
+                span = region.span(index) if region else None
                 self.buffers.write(self, name, None, 0, '', guard, span)
             else:
                 self.buffers.charge(self, ty.cells)

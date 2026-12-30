@@ -157,12 +157,44 @@ class Memory:
         self.changes.setdefault(root, []).append(Store(at, column, value, guard, span))
 
 
+@dataclass(frozen=True, slots=True)
+class Prefix:
+    """Only [origin, origin + stride * completed) can have been written."""
+
+    origin: str | int = 0
+    stride: int = 1
+
+    def span(self, index):
+        start = word(self.origin) if type(self.origin) is int else f'((_ zero_extend 32) {self.origin})'
+        return start, f'(bvmul ((_ zero_extend 32) {index}) {word(self.stride)})'
+
+
+def fixed_bindings(proc):
+    """Restrict the source profile to immutable let. The SSA check below
+    must independently establish the address, even for a forged graph.
+    """
+    from syntax import Node
+
+    names = set()
+    pending = [proc.body]
+    while pending:
+        node = pending.pop()
+        if isinstance(node, Node):
+            if node.op == 'let':
+                names.add(node.args[0])
+            pending.extend(node.args)
+        elif isinstance(node, (tuple, list)):
+            pending.extend(node)
+    return names
+
+
 def walk_footprints(proc, graph):
     """Prove the prefix frame from actual stores and exclusive arguments.
 
     An arbitrary previous iteration may have written anywhere in a root.
-    Narrow that to [0, k * width) only for the unique binding constructed
-    at the header from precisely this counter. Check the SSA operands too.
+    Use a prefix only for a direct store at this counter, a checked addition
+    of one fixed base to it, or the unique iterator slice at the header.
+    Every write to a given root must agree. Calls can change a whole root.
     """
     from flow import Walk, Repeat, Step, Slice, Compute, LoanRef, Store as Write, Ref
 
@@ -171,9 +203,36 @@ def walk_footprints(proc, graph):
     roots = {name.s: name.s for name, _ in proc.params}
     for key, (parent, _) in proc.slices.items():
         roots[key] = roots[parent]
+    params = {
+        Ref(f'p{i}', 32)
+        for i, (_, ty) in enumerate(proc.params)
+        if ty.kind == 'int' and ty.width == 32 and ty.domain is None
+    }
+    fixed = fixed_bindings(proc)
+    definitions = {}
+
+    def frame(row, index):
+        if row == index:
+            return Prefix()
+        binding = definitions.get(row)
+        if not binding or binding.op != 'bind' or binding.token not in fixed:
+            return None
+        expr = definitions.get(binding.args[0])
+        if not expr or expr.op != '+' or index not in expr.args:
+            return None
+        base = expr.args[1] if expr.args[0] == index else expr.args[0]
+        # A checked loop limit is an identity on the bound.
+        while (definition := definitions.get(base)) and definition.op == 'limit':
+            base = definition.args[0]
+        if base.width == 32 and base.domain is None and (type(base.key) is int or base in params):
+            return Prefix(base.key)
+        return None
+
     opened, result = {}, {}
     for block in graph.blocks:
         for inst in block.instructions:
+            if isinstance(inst, Compute) and inst.op in ('bind', '+', 'limit'):
+                definitions[inst.result] = inst
             if isinstance(inst, Walk):
                 binding = None
                 if len(block.instructions) >= 3:
@@ -207,13 +266,12 @@ def walk_footprints(proc, graph):
             affected = {}
             for name, row in edits:
                 root = roots[name]
-                if name == root and row == index:
-                    affected.setdefault(root, 1)
-                else:
+                region = frame(row, index) if name == root else None
+                if affected.setdefault(root, region) != region:
                     affected[root] = None
             if candidate and (candidate.name, None) in edits:
                 root = roots[candidate.name]
                 if all(key == candidate.name or roots[key] != root for key, _ in edits):
-                    affected[root] = proc.slices[candidate.name][1].size
+                    affected[root] = Prefix(stride=proc.slices[candidate.name][1].size)
             result[block.end.header] = affected
     return result

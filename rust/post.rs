@@ -9,6 +9,23 @@ use crate::{MAX_DEPTH, Result, solver};
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
+/// Origin of a contiguous prefix. Only direct u32 inputs and constants
+/// are stable across the entire traversal, including nested branches.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum Origin {
+    Fixed(u32),
+    Parameter(usize),
+}
+
+impl Origin {
+    fn term(self) -> String {
+        match self {
+            Self::Fixed(n) => bv(u64::from(n), 64),
+            Self::Parameter(i) => format!("((_ zero_extend 32) p{i})"),
+        }
+    }
+}
+
 #[cfg(feature = "research-prefix")]
 #[path = "../verification/research/prefix_rule.rs"]
 pub mod prefix_experiment;
@@ -1103,6 +1120,36 @@ impl<'a, 's> Proof<'a, 's> {
         }
     }
 
+    fn shifted_origin(&self, id: Id, index: &str) -> Option<Origin> {
+        let expr = &self.program.exprs[id];
+        let Expr::Binary(x, y) = expr.kind else {
+            return None;
+        };
+        if expr.at.text != "+" || self.widths[id] != 32 {
+            return None;
+        }
+        let counter = |k: Id| {
+            let item = &self.program.exprs[k];
+            matches!(item.kind, Expr::Name) && item.at.text == index
+        };
+        let offset = &self.program.exprs[if counter(x) {
+            y
+        } else if counter(y) {
+            x
+        } else {
+            return None;
+        }];
+        match offset.kind {
+            Expr::Literal(n) | Expr::Constant(n, _) => u32::try_from(n).ok().map(Origin::Fixed),
+            Expr::Name => {
+                let &(i, ty) = self.params.get(offset.at.text)?;
+                (ty.kind == Kind::Int && ty.width == 32 && ty.domain.is_none())
+                    .then_some(Origin::Parameter(i))
+            }
+            _ => None,
+        }
+    }
+
     // Effects are statement-level. In particular an exclusive call is not a
     // subexpression, a choice arm, a guard or a checked arithmetic operand.
     fn footprint(
@@ -1110,42 +1157,71 @@ impl<'a, 's> Proof<'a, 's> {
         body: &Block<'s>,
         index: &str,
         chunks: bool,
-    ) -> BTreeMap<&'s str, Option<u32>> {
-        let mut pending = vec![body];
+    ) -> BTreeMap<&'s str, Option<(Origin, u32)>> {
+        let mut pending = vec![(body, 0)];
         let mut targets = std::collections::BTreeSet::new();
-        while let Some(block) = pending.pop() {
+        // A child inherits exactly the immutable let bindings preceding it.
+        // Pop later definitions before visiting an earlier sibling, even
+        // when both siblings use the same local spelling.
+        let mut offsets = BTreeMap::new();
+        let mut locals = Vec::new();
+        while let Some((block, inherited)) = pending.pop() {
+            for name in locals.drain(inherited..) {
+                offsets.remove(name);
+            }
             for stmt in block {
+                let depth = locals.len();
                 match &stmt.kind {
                     Stmt::Store(place, _, _, kind) => {
-                        let at_counter = matches!(kind, StoreIndex::BufferRow(id)
-                            if self.program.exprs[*id].at.text==index && matches!(self.program.exprs[*id].kind,Expr::Name));
-                        targets.insert((self.proc.root(place.text), at_counter));
+                        let origin = if let StoreIndex::BufferRow(id) = kind
+                            && let row = &self.program.exprs[*id]
+                            && matches!(row.kind, Expr::Name)
+                        {
+                            if row.at.text == index {
+                                Some(Origin::Fixed(0))
+                            } else {
+                                offsets.get(row.at.text).copied()
+                            }
+                        } else {
+                            None
+                        };
+                        targets.insert((self.proc.root(place.text), origin));
                     }
                     Stmt::Assign(_, id) | Stmt::Let { value: id, .. } | Stmt::Return(id) => {
+                        if let Stmt::Let {
+                            mutable: false,
+                            name,
+                            ..
+                        } = &stmt.kind
+                            && let Some(base) = self.shifted_origin(*id, index)
+                        {
+                            locals.push(name.text);
+                            offsets.insert(name.text, base);
+                        }
                         if let Expr::Call(args) = &self.program.exprs[*id].kind {
                             for &arg in args {
                                 if let Expr::Reference(token, true) = self.program.exprs[arg].kind {
-                                    targets.insert((self.proc.root(token.text), false));
+                                    targets.insert((self.proc.root(token.text), None));
                                 }
                             }
                         }
                     }
-                    Stmt::If(_, left, right) => pending.extend([left, right]),
+                    Stmt::If(_, left, right) => pending.extend([(left, depth), (right, depth)]),
                     Stmt::Scope {
                         body,
                         discard: false,
                         ..
                     }
-                    | Stmt::Walk { body, .. } => pending.push(body),
+                    | Stmt::Walk { body, .. } => pending.push((body, depth)),
                     Stmt::Guard(_, failure)
                     | Stmt::Fit { failure, .. }
-                    | Stmt::Checked { failure, .. } => pending.push(failure),
-                    Stmt::Slice(part) => pending.extend(part.failure.iter()),
+                    | Stmt::Checked { failure, .. } => pending.push((failure, depth)),
+                    Stmt::Slice(part) => pending.extend(part.failure.iter().map(|b| (b, depth))),
                     Stmt::Retry {
                         attempts, failure, ..
                     } => {
-                        pending.push(failure);
-                        pending.extend(attempts.iter().map(|a| &a.body));
+                        pending.push((failure, depth));
+                        pending.extend(attempts.iter().map(|a| (&a.body, depth)));
                     }
                     Stmt::Scope { discard: true, .. }
                     | Stmt::Limit(..)
@@ -1163,12 +1239,12 @@ impl<'a, 's> Proof<'a, 's> {
             key
         };
         let mut changes = BTreeMap::new();
-        for &(name, at_counter) in &targets {
+        for &(name, origin) in &targets {
             let key = root(name);
-            if name == key && at_counter {
-                changes.entry(key).or_insert(Some(1));
-            } else {
-                changes.insert(key, None);
+            let region = origin.filter(|_| name == key).map(|base| (base, 1));
+            let prior = changes.entry(key).or_insert(region);
+            if *prior != region {
+                *prior = None;
             }
         }
         if chunks
@@ -1184,7 +1260,7 @@ impl<'a, 's> Proof<'a, 's> {
             // followed by a write through the parent loses the prefix frame.
             if view.writable()
                 && self.params.get(base).is_some_and(|(_, ty)| ty.buffer)
-                && targets.contains(&(key, false))
+                && targets.contains(&(key, None))
                 && targets.iter().all(|&(x, _)| x == key || root(x) != base)
                 && start.at.text == "*"
                 && let Expr::Binary(k, size) = start.kind
@@ -1192,7 +1268,7 @@ impl<'a, 's> Proof<'a, 's> {
                 && self.program.exprs[k].at.text == index
                 && matches!(self.program.exprs[size].kind,Expr::Literal(n) if n==u64::from(view.count))
             {
-                changes.insert(base, Some(view.count));
+                changes.insert(base, Some((Origin::Fixed(0), view.count)));
             }
         }
         changes
@@ -1318,16 +1394,16 @@ impl<'a, 's> Proof<'a, 's> {
                 .or_default()
                 .push(guard.clone());
             if ty.buffer {
-                let span = footprint[name].map(|size| {
+                let span = footprint[name].map(|(origin, size)| {
                     (
-                        bv(0, 64),
+                        origin.term(),
                         format!(
                             "(bvmul ((_ zero_extend 32) {k}) {})",
                             bv(u64::from(size), 64)
                         ),
                     )
                 });
-                self.buffers.forget_range(name, guard, span);
+                self.buffers.forget_span(name, guard, span);
                 continue;
             }
             let size = ty.cells(&self.program.records);
@@ -3238,6 +3314,32 @@ mod tests {
                         )));
                     }
                 }
+            }
+        }
+    }
+
+    #[test]
+    fn displaced_frame_includes_both_endpoints_and_excludes_neighbours() {
+        for offset in ["base + i", "i + 24"] {
+            for j in [0, 7, 23, 24, 25, 30, 31, 32] {
+                let source = format!(
+                    "proc f(a:edit buffer<u32,33>,base:u32)->u32 uses[read(a),write(a)]
+                    ensures[a[{j}]==old(a[{j}])] {{
+                    guard base==24 else return 1;
+                    for i in 0..8 invariant[i<=8] {{
+                        let dest={offset}; a[dest]=9;
+                    }}
+                    return 0;
+                }}"
+                );
+                let error = crate::compile(&source, Target::Aarch64)
+                    .err()
+                    .map(|e| e.code);
+                assert_eq!(
+                    error,
+                    (24..32).contains(&j).then_some("E72"),
+                    "{offset}, cell {j}"
+                );
             }
         }
     }

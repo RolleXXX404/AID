@@ -80,20 +80,30 @@ impl<'s> Memory<'s> {
     }
 
     pub(super) fn forget(&mut self, root: &'s str, guard: String, span: Option<(String, u32)>) {
-        let span = span.map(|(start, count)| {
-            let end = format!("(bvadd {start} {})", bv(u64::from(count), 64));
-            (start, end)
-        });
-        self.forget_range(root, guard, span);
+        self.forget_span(
+            root,
+            guard,
+            span.map(|(start, n)| (start, bv(u64::from(n), 64))),
+        );
     }
 
-    pub(super) fn forget_range(
+    /// Both constant slices and induction frames supply (start, length)
+    /// in 64-bit element units. Store the half-open interval only here.
+    pub(super) fn forget_span(
         &mut self,
         root: &'s str,
         guard: String,
         span: Option<(String, String)>,
     ) {
         if self.charge(1) {
+            let span = span.map(|(start, length)| {
+                let end = if start == bv(0, 64) {
+                    length
+                } else {
+                    format!("(bvadd {start} {length})")
+                };
+                (start, end)
+            });
             self.changes
                 .entry(root)
                 .or_default()
