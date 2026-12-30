@@ -1,0 +1,162 @@
+AID small-angle library checks on Linux AArch64.
+PYTHONPATH=tests python3 -B -m unittest -v test_angles
+test_both_rails_signed_zero_and_subnormals (test_angles.AngleTests.test_both_rails_signed_zero_and_subnormals) ... ok
+test_contract_rejections (test_angles.AngleTests.test_contract_rejections) ... ok
+test_exact_polynomial_and_rounding_enclosure (test_angles.AngleTests.test_exact_polynomial_and_rounding_enclosure) ... ok
+test_unrelated_value_contracts_cannot_certify_a_changed_function (test_angles.AngleTests.test_unrelated_value_contracts_cannot_certify_a_changed_function) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 1.892s
+
+OK
+
+test_angles.cases via verification.rust_frontend.Corpus
+Group 1 {'OK': 2, 'E76': 4, 'E72': 4}
+PASS debug: 10 cases, 2 identical IR, 8 identical codes and positions (2 error codes)
+PASS release: 10 cases, 2 identical IR, 8 identical codes and positions (2 error codes)
+Group 8 {'OK': 2, 'E76': 4, 'E72': 4}
+PASS debug: 10 cases, 2 identical IR, 8 identical codes and positions (2 error codes)
+PASS release: 10 cases, 2 identical IR, 8 identical codes and positions (2 error codes)
+
+Independent arithmetic check, bitwise host, QEMU and Wasm replay
+UTC 2026-12-30T12:38:44Z, local changes to 6082dea87ce3575f5afcd568bb43598a54c2acbc
+$ python3 -B -m verification.arithmetic.angle_proof
+PASS f32 sin_small operations=16 rounding=1.501771347e-08 tail=2.921123057e-22 absolute bound < 2.0e-08
+PASS f32 cos_small operations=14 rounding=6.147214421e-08 tail=3.037967979e-20 absolute bound < 8.0e-08
+PASS f64 sin_small operations=16 rounding=2.797267029e-17 tail=2.921123057e-22 absolute bound < 4.0e-17
+PASS f64 cos_small operations=14 rounding=1.145007909e-16 tail=3.037967979e-20 absolute bound < 2.0e-16
+$ python3 -B -m verification.arithmetic.angles
+PASS model f32 2626 accepted, 84 rejected, sample upper bounds 6.824252064e-09 3.002945736e-08 table a25f8cf63dea39fd55edadf61adf83de32b9bff549986a9476c87a85b7c160a5
+PASS aarch64 f32 identical front ends, 9 SMT requests 11773 Python bytes
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS angles f32 aarch64 O0 1344 bytes 1a7998f697754d03a7be83f012e19915999d545a32b4af564b00d4f2aca39d0f
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS angles f32 aarch64 O1 792 bytes 8b87aef11229fdaf7d1099ad98551c70e7dad4d92b14a9aab6c18b528748a0ed
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS angles f32 aarch64 O2 792 bytes 8b87aef11229fdaf7d1099ad98551c70e7dad4d92b14a9aab6c18b528748a0ed
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS angles f32 aarch64 O3 792 bytes 8b87aef11229fdaf7d1099ad98551c70e7dad4d92b14a9aab6c18b528748a0ed
+PASS riscv64 f32 identical front ends, 9 SMT requests 11773 Python bytes
+PASS QEMU user riscv64 3 CPU profiles
+PASS angles f32 riscv64 O0 2584 bytes 29f082c2d10b1bf45781a7fa0c8face9a025c017914c0c47bef8802014b879fc
+PASS QEMU user riscv64 3 CPU profiles
+PASS angles f32 riscv64 O1 1856 bytes 1ed6dc9dab9f57755cc57418bc4e21d098110e923000451bea36f2c504f5bb5d
+PASS QEMU user riscv64 3 CPU profiles
+PASS angles f32 riscv64 O2 1856 bytes 1ed6dc9dab9f57755cc57418bc4e21d098110e923000451bea36f2c504f5bb5d
+PASS QEMU user riscv64 3 CPU profiles
+PASS angles f32 riscv64 O3 1856 bytes 1ed6dc9dab9f57755cc57418bc4e21d098110e923000451bea36f2c504f5bb5d
+PASS x86_64 f32 identical front ends, 9 SMT requests 11773 Python bytes
+PASS QEMU user x86_64 1 CPU profiles
+PASS angles f32 x86_64 O0 2536 bytes 2364c8718d015e2626196e7ecd6ed20a1036837fe4686999ca9a5d6c74f4ae5e
+PASS QEMU user x86_64 1 CPU profiles
+PASS angles f32 x86_64 O1 1776 bytes 4637ae6f241b1991400e7755c27e18277991a6ac8468f43dedeb103c8f55143a
+PASS QEMU user x86_64 1 CPU profiles
+PASS angles f32 x86_64 O2 1776 bytes 4637ae6f241b1991400e7755c27e18277991a6ac8468f43dedeb103c8f55143a
+PASS QEMU user x86_64 1 CPU profiles
+PASS angles f32 x86_64 O3 1776 bytes 4637ae6f241b1991400e7755c27e18277991a6ac8468f43dedeb103c8f55143a
+PASS wasm32 f32 identical front ends, 9 SMT requests 11773 Python bytes
+PASS Node Wasm32 C11 guest, zero imports
+PASS angles f32 wasm32 O0 764 bytes d2bb1d194e0d3ad961aea324116c9fa387d3d8c2587b1f8f64c76f9e9ee49deb
+PASS Node Wasm32 C11 guest, zero imports
+PASS angles f32 wasm32 O1 337 bytes 7b38111f23109919e341ec274468481e83ddfd659f0fdf295701e4177ec04e87
+PASS Node Wasm32 C11 guest, zero imports
+PASS angles f32 wasm32 O2 337 bytes 7b38111f23109919e341ec274468481e83ddfd659f0fdf295701e4177ec04e87
+PASS Node Wasm32 C11 guest, zero imports
+PASS angles f32 wasm32 O3 337 bytes 7b38111f23109919e341ec274468481e83ddfd659f0fdf295701e4177ec04e87
+PASS model f64 2637 accepted, 73 rejected, sample upper bounds 1.157328360e-17 5.637347575e-17 table c88b8565466271c8e6c9b896612b4d515a304774cb43e9495d4cdad9d855ea92
+PASS aarch64 f64 identical front ends, 9 SMT requests 12435 Python bytes
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS angles f64 aarch64 O0 1744 bytes 8f1310cfe81e656c6953db7ee19d54a57e4e4a1d8bb0247f81133ed84cf02082
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS angles f64 aarch64 O1 1200 bytes 7757a9862c05cef88a2080c9953530a94c2cfe129085480ae1c1c4f9ffaa6227
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS angles f64 aarch64 O2 1200 bytes 7757a9862c05cef88a2080c9953530a94c2cfe129085480ae1c1c4f9ffaa6227
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS angles f64 aarch64 O3 1200 bytes 7757a9862c05cef88a2080c9953530a94c2cfe129085480ae1c1c4f9ffaa6227
+PASS riscv64 f64 identical front ends, 9 SMT requests 12435 Python bytes
+PASS QEMU user riscv64 3 CPU profiles
+PASS angles f64 riscv64 O0 3056 bytes 2fda2d8c4c00b7f384069d89fde48d8ac476291a4f68724f9fbe634588f0b689
+PASS QEMU user riscv64 3 CPU profiles
+PASS angles f64 riscv64 O1 2168 bytes 08956fa96c9527153528e83537a867c339c7d36b3b77972bc50678b9601cbc6d
+PASS QEMU user riscv64 3 CPU profiles
+PASS angles f64 riscv64 O2 2168 bytes 08956fa96c9527153528e83537a867c339c7d36b3b77972bc50678b9601cbc6d
+PASS QEMU user riscv64 3 CPU profiles
+PASS angles f64 riscv64 O3 2168 bytes 08956fa96c9527153528e83537a867c339c7d36b3b77972bc50678b9601cbc6d
+PASS x86_64 f64 identical front ends, 9 SMT requests 12435 Python bytes
+PASS QEMU user x86_64 1 CPU profiles
+PASS angles f64 x86_64 O0 2592 bytes d2c06ca30e29ac0eb907d8982f4c6620489edc25d7bc45c3fafe0871e4b36d99
+PASS QEMU user x86_64 1 CPU profiles
+PASS angles f64 x86_64 O1 1824 bytes 54d14e8bdfbe1a9c858bc7c8be6b55697f0d9c9d7e33931cfc3a127762c16c4a
+PASS QEMU user x86_64 1 CPU profiles
+PASS angles f64 x86_64 O2 1824 bytes 54d14e8bdfbe1a9c858bc7c8be6b55697f0d9c9d7e33931cfc3a127762c16c4a
+PASS QEMU user x86_64 1 CPU profiles
+PASS angles f64 x86_64 O3 1824 bytes 54d14e8bdfbe1a9c858bc7c8be6b55697f0d9c9d7e33931cfc3a127762c16c4a
+PASS wasm32 f64 identical front ends, 9 SMT requests 12435 Python bytes
+PASS Node Wasm32 C11 guest, zero imports
+PASS angles f64 wasm32 O0 848 bytes d301cfb268c4a1890afdb9c0a39ebccb27f8fcb23989f7f2cec2a0a96c627e73
+PASS Node Wasm32 C11 guest, zero imports
+PASS angles f64 wasm32 O1 389 bytes 2ddc6cec893c8dde03e5795664a703d27fcbd538382347a0d794be75be5b7821
+PASS Node Wasm32 C11 guest, zero imports
+PASS angles f64 wasm32 O2 389 bytes 2ddc6cec893c8dde03e5795664a703d27fcbd538382347a0d794be75be5b7821
+PASS Node Wasm32 C11 guest, zero imports
+PASS angles f64 wasm32 O3 389 bytes 2ddc6cec893c8dde03e5795664a703d27fcbd538382347a0d794be75be5b7821
+UTC 2026-12-30T12:39:27Z, exit 0
+
+Exploratory application build with an additional paired export in the native object
+aarch64 32 [('sin_small', 0, 1), ('cos_small', 0, 1), ('sincos_small', 2, 5), ('launch', 2, 6)]
+PASS 32 aarch64 2432 5c79f3ec7b5d6958fa90f435fa6eb2388b0b3e04a547d4120c7e02f25e63184d
+wasm32 32 [('sin_small', 0, 1), ('cos_small', 0, 1), ('sincos_small', 2, 5), ('launch', 2, 6)]
+PASS 32 wasm32 2093 c94876ab2ce275cbc3f556f9350a5fe8ccd5bd2a2641b9fa6fdb7d8f22c11a9b
+aarch64 64 [('sin_small', 0, 1), ('cos_small', 0, 1), ('sincos_small', 2, 5), ('launch', 2, 6)]
+PASS 64 aarch64 3088 14eda41a8cb004f3ed94214d2b2cb032ef3bb53c099b1d19ad2cb9ff1c054368
+wasm32 64 [('sin_small', 0, 1), ('cos_small', 0, 1), ('sincos_small', 2, 5), ('launch', 2, 6)]
+PASS 64 wasm32 2389 9f00ef8717e899e6d1ff1a1147a1b91da52b737e2952deb392b0fb65128351a9
+
+Local Horizon replay with the pair and two helpers in the input
+UTC 2026-12-30T12:31:58Z, changes to ce14c9f02ca1484798f7b0588ff0500a9bd3220a, local fixture with angle library
+$ python3 -B build.py --pack-only
+Horizon.html
+$ python3 -B tests/verify.py
+f32 [0, 132, 352, 632] matched by trajectory digest, including all 32 cells after each block
+f64 [0, 143, 341, 632] matched by trajectory digest, including all 32 cells after each block
+f64 max angular errors: ['0.000824', '4.7e-05', '2.79e-06', '1.7e-07', '1.05e-08', '6.48e-10', '4.07e-11', '2.13e-12']
+f32 max angular errors: ['0.000912', '0.000142', '0.000112', '0.000309', '0.000185', '0.000527', '0.00041', '0.000434']
+rejected 6 invalid variants
+PASS
+PASS bitwise trajectory histories 2 x 1116, original versus angle helpers 4d6f8fb6484e079ebbb6bfc08a7be009662deb560adec345027b715ae7f768bf
+PASS all numerical summaries match
+$ python3 -B tests/browser.py
+Chromium 159.0.8154.58 627 200 лучей · захват 7,9%
+PASS 8 steps, 200 cells, offsets, disk, angle, zoom, reset, guide, PNG, 5 widths, zero network requests
+PASS exact displayed frame
+24357914369aac8c559b1eadac9ef355bf3d699d2960c9b3c8d970f8910daf27  build/frame.png
+UTC 2026-12-30T12:32:30Z, exit 0
+
+Helper functions only, paired native comparisons and exact operation graphs
+UTC 2026-12-30T12:42:05Z, changes to 6082dea87ce3575f5afcd568bb43598a54c2acbc, local fixture
+$ python3 -B -m verification.arithmetic.angle_horizon ../Horizon
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS f32 aarch64 identical operation graph, O3 2144 bytes byte_equal=True 5225c67d8050c23d6cd4e1fcb073383161e84c2ebc4e7fe6460346ac863651bd
+PASS QEMU user riscv64 3 CPU profiles
+PASS f32 riscv64 identical operation graph, O3 3952 bytes byte_equal=False ac765381e9ec4f15c5d2ccd1642dedccd7097b20a30316ca2c79a3534e8fec3e
+PASS QEMU user x86_64 1 CPU profiles
+PASS f32 x86_64 identical operation graph, O3 4872 bytes byte_equal=False a6c5d5d8de63d8e9e8b20bee3f1a939a226abfeebdd8f18032f09056e5eab1d8
+PASS f32 wasm32 identical operation graph, O3 1916 bytes byte_equal=True ff36f95a154a4db3f73a16a421ec0a760bc43a6e7bfaa15559337c0146051564
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS f64 aarch64 identical operation graph, O3 2608 bytes byte_equal=True 12419198171f22084535bd1eea2824a47637ab1411c77235d709d9e24eb4b533
+PASS QEMU user riscv64 3 CPU profiles
+PASS f64 riscv64 identical operation graph, O3 5856 bytes byte_equal=False 153c2a65848b79585c1c7e6316cc606c7b76dea04300e3be045cfc3252a1acd6
+PASS QEMU user x86_64 1 CPU profiles
+PASS f64 x86_64 identical operation graph, O3 5232 bytes byte_equal=False f28a8d37ed76c70bb29177bbafd8cf2fef866541e18b542f092e3403a932e625
+PASS f64 wasm32 identical operation graph, O3 2160 bytes byte_equal=True 26b65519713cf0aeb0d62dc7f12d2f54371da7d7028aa7aef6c78fa4eae818b6
+UTC 2026-12-30T12:42:34Z, exit 0

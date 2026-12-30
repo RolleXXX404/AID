@@ -1,0 +1,14 @@
+// Optional paired entry point. Prepend the precision selector and angles.aid.
+proc sincos_small(x:Real, out:edit Rotation) -> u32
+    uses [fp, write(out)]
+    ensures [
+        result <= 1,
+        result == 0 => x >= -0.125 && x <= 0.125 && !unwritten(out),
+        result == 1 => !(x >= -0.125 && x <= 0.125) && unwritten(out)
+    ] {
+    guard x >= -0.125 else return 1;
+    guard x <= 0.125 else return 1;
+    out.sine = sin_small(x);
+    out.cosine = cos_small(x);
+    return 0;
+}

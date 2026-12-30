@@ -35,6 +35,7 @@ from test_conversions import cases as conversion_cases, EXAMPLE as CONVERSIONS
 from test_fp_exits import cases as fp_exit_cases, EXAMPLE as INVERSE
 from test_unwritten import cases as unwritten_cases
 from test_precision import cases as precision_cases
+from test_angles import cases as angle_cases
 
 EXAMPLES = ROOT / 'examples/systems'
 
@@ -102,6 +103,7 @@ def cases():
     yield from fp_exit_cases()
     yield from unwritten_cases()
     yield from precision_cases()
+    yield from angle_cases()
     for path in sorted(EXAMPLES.glob('*.aid')):
         yield path.read_text(encoding='ascii'), 'OK'
     address = (EXAMPLES / 'address.aid').read_text(encoding='ascii')

@@ -1,0 +1,23 @@
+// Angles in radians. Select Real via library/precision/{f32,f64}.aid.
+// The independent polynomial and rounding check is verification/arithmetic/angles.py.
+record Rotation { sine:Real; cosine:Real; }
+
+fn sin_small(x:Real) -> Real uses [fp]
+    requires [x >= -0.125 && x <= 0.125] {
+    let square = x * x;
+    let p9:Real = 1.0 / 362880.0 - square / 39916800.0;
+    let p7:Real = 1.0 / 5040.0 - square * p9;
+    let p5:Real = 1.0 / 120.0 - square * p7;
+    let p3:Real = 1.0 / 6.0 - square * p5;
+    return x * (1.0 - square * p3);
+}
+
+fn cos_small(x:Real) -> Real uses [fp]
+    requires [x >= -0.125 && x <= 0.125] {
+    let square = x * x;
+    let p8:Real = 1.0 / 40320.0 - square / 3628800.0;
+    let p6:Real = 1.0 / 720.0 - square * p8;
+    let p4:Real = 1.0 / 24.0 - square * p6;
+    let p2:Real = 0.5 - square * p4;
+    return 1.0 - square * p2;
+}
