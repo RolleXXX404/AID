@@ -1,0 +1,50 @@
+AID eff048c + arithmetic changes, UTC 2026-12-30, Linux AArch64
+$ python3 -B -m verification.arithmetic.fixed
+PASS aarch64 16 entries 60 checks, identical raw IR
+PASS interpreter against Fraction and unbounded saturation 9992 calls
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 fixed O0 5808 bytes, all boundary counts including W and W+1
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 fixed O1 1752 bytes, all boundary counts including W and W+1
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 fixed O2 1752 bytes, all boundary counts including W and W+1
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 fixed O3 1752 bytes, all boundary counts including W and W+1
+PASS riscv64 16 entries 60 checks, identical raw IR
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 fixed O0 8680 bytes, all boundary counts including W and W+1
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 fixed O1 2344 bytes, all boundary counts including W and W+1
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 fixed O2 2344 bytes, all boundary counts including W and W+1
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 fixed O3 2344 bytes, all boundary counts including W and W+1
+PASS x86_64 16 entries 60 checks, identical raw IR
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 fixed O0 5160 bytes, all boundary counts including W and W+1
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 fixed O1 1824 bytes, all boundary counts including W and W+1
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 fixed O2 1824 bytes, all boundary counts including W and W+1
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 fixed O3 1824 bytes, all boundary counts including W and W+1
+PASS wasm32 16 entries 60 checks, identical raw IR
+PASS Node Wasm32 C11 guest, zero imports
+PASS wasm32 fixed O0 3657 bytes, all boundary counts including W and W+1
+PASS Node Wasm32 C11 guest, zero imports
+PASS wasm32 fixed O1 1289 bytes, all boundary counts including W and W+1
+PASS Node Wasm32 C11 guest, zero imports
+PASS wasm32 fixed O2 1241 bytes, all boundary counts including W and W+1
+PASS Node Wasm32 C11 guest, zero imports
+PASS wasm32 fixed O3 1241 bytes, all boundary counts including W and W+1
+$ python3 -B aidc.py run examples/arithmetic/rounding.aid --module library/fixed.aid --proc correction --args '[-10,1]'
+{
+  "result": -3,
+  "slots": {},
+  "events": []
+}
+exit 0

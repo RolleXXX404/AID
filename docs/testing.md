@@ -44,6 +44,7 @@ PYTHONPATH=tests python3 -B -m unittest -v test_core.LexerTests test_division te
 python3 -B verification/system_contracts.py --rust
 python3 -B -m verification.arithmetic.machine division signed
 python3 -B -m verification.arithmetic.product
+python3 -B -m verification.arithmetic.fixed
 python3 -B -m verification.lexer_parity
 ```
 

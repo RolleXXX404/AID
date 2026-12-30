@@ -1,0 +1,13 @@
+use fixed::shift_even_i32;
+use fixed::sub_sat_i32;
+use fixed::third_i32;
+
+proc correction(total:int, previous:int)->int uses []
+    ensures [total == 0 && previous == 0 => result == 0] {
+    let mean = shift_even_i32(total, 2);
+    return sub_sat_i32(mean, previous);
+}
+
+proc attenuate(level:int)->int uses [] {
+    return third_i32(level);
+}
