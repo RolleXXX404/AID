@@ -8,6 +8,8 @@
 
 Для [инкрементальных проверок](incremental.md) запустите `python3 -B -m verification.proof_edits`. Сценарий проверяет оба профиля Rust и Python, изменения зависимостей между запросами, отказы и отсутствие повторного использования после `UNKNOWN`. Дополнительный вариант `--serpent ../Serpent` требует локальную поставку игры.
 
+Для [конечных моделей](finite.md) запустите `PYTHONPATH=tests python3 -B -m unittest -v test_finite`. После сборки `aidc-rs` проверку состояний и переходов на четырёх целях выполняет `python3 -B -m verification.finite_models`. Сравнение со специализированным поиском по модели IPC запускается командой `python3 -B -m verification.finite_protocol`.
+
 ```bash
 python3 -B verify.py --portable --report build/portable.md
 ```

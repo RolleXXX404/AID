@@ -1,0 +1,13 @@
+{
+  "format": "aid.model",
+  "version": 1,
+  "step": "play",
+  "fields": {"turn": [0,5], "saved": [0,5], "credits": [0,3]},
+  "initial": [{"turn": 0, "saved": 0, "credits": 2}],
+  "actions": {"forward": 0, "rewind": 1},
+  "invariants": ["ordered"],
+  "edges": ["payment"],
+  "can_stop": "done",
+  "limits": {"depth": 12, "states": 75, "attempts": 150, "queue": 32},
+  "assumptions": ["Действия поступают по одному.", "Доступен только один предыдущий кадр."]
+}

@@ -1,0 +1,55 @@
+// Four steps, a single previous position and two nonrenewable credits.
+// The host model chooses the public transition and checks every edge.
+record Progress { turn: u32; saved: u32; credits: u32; }
+
+internal proc apply(s: edit Progress, action: u32, cost: u32) -> u32
+    uses [read(s), write(s)]
+    ensures [result <= 1, result != 0 => unwritten(s)] {
+    if action == 0 {
+        guard s.turn < 4 else return 1;
+        s.saved = s.turn;
+        s.turn += 1;
+        return 0;
+    }
+    guard action == 1 else return 1;
+    guard s.saved < s.turn else return 1;
+    guard s.credits > 0 else return 1;
+    let left = sub_checked(s.credits, cost) else return 1;
+    s.turn = s.saved;
+    s.credits = left;
+    return 0;
+}
+
+proc play(s: edit Progress, action: u32) -> u32
+    uses [read(s), write(s)]
+    ensures [result <= 1, result != 0 => unwritten(s)] {
+    return apply(&mut s, action, 1);
+}
+
+// Negative control. This local contract permits a free rewind.
+proc refund(s: edit Progress, action: u32) -> u32
+    uses [read(s), write(s)]
+    ensures [result <= 1, result != 0 => unwritten(s)] {
+    return apply(&mut s, action, 0);
+}
+
+proc ordered(s: loan Progress) -> u32 uses [read(s)] {
+    if s.saved > s.turn { return 1; }
+    return 0;
+}
+
+proc payment(a: loan Progress, action: u32, b: loan Progress) -> u32
+    uses [read(a), read(b)] {
+    if action == 0 {
+        guard b.credits == a.credits else return 1;
+        return 0;
+    }
+    let left = sub_checked(a.credits, 1) else return 2;
+    guard b.credits == left else return 3;
+    return 0;
+}
+
+proc done(s: loan Progress) -> u32 uses [read(s)] {
+    if s.turn == 4 { return 1; }
+    return 0;
+}

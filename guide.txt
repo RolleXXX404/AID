@@ -246,6 +246,23 @@ proc invert(src: loan view<u32,8>, dst: edit view<u32,8>) -> u32
 proc column(cell: u32) -> u32 uses [] {
     return cell % 24;
 }
+@model|Проверка конечной модели|finite deadlock trace модель трасса тупик|docs/finite.md|
+Задайте поля, начальные состояния, команды, законы и бюджеты в JSON. В модели действие возвращает 0 при переходе и 1 без записи, если оно недоступно. Статус closed относится к заданному графу. При исчерпании бюджета unknown оставляет вопрос открытым.
+  aid model examples/models/rewind.aid --spec examples/models/rewind.json
+  aid model examples/models/rewind.aid --spec examples/models/rewind.json --step refund
+===
+record Counter { n: u32; }
+proc advance(s: edit Counter, command: u32) -> u32
+    uses [read(s), write(s)] ensures [result != 0 => unwritten(s)] {
+    guard command == 0 else return 1;
+    guard s.n < 4 else return 1;
+    s.n += 1;
+    return 0;
+}
+proc done(s: loan Counter) -> u32 uses [read(s)] {
+    if s.n == 4 { return 1; }
+    return 0;
+}
 @mutations|Проверка полноты контракта|verify mutate --mutate replay мутации|docs/mutations.md|
 Сначала проверьте исходную процедуру. Затем меняйте только тело. Различие двух доказанных реализаций показывает, что контракт допускает оба поведения. Сравните их с исходной задачей. UNKNOWN оставляет вопрос открытым.
   aid verify main.aid --mutate --proc choose -o cases.json

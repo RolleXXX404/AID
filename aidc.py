@@ -42,6 +42,9 @@ def dump_unknown(errors, path):
 
 
 def main():
+    if sys.argv[1:2] == ['model']:
+        from finite_check import main as check_model
+        sys.exit(check_model(sys.argv[2:]))
     if sys.argv[1:2] == ['prove'] and '--incremental' in sys.argv[2:]:
         from revisions import main as revisions
         sys.exit(revisions(sys.argv[2:]))
@@ -66,7 +69,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('action', choices=('check', 'run', 'flow', 'abi', 'raw', 'ir', 'asm', 'obj',
                                           'build', 'batch', 'specialize', 'prove', 'explain', 'verify', 'replay',
-                                          'outcomes', 'independent', 'window', 'handoff', 'diagnose-unknown', 'guide'))
+                                          'outcomes', 'independent', 'window', 'handoff', 'diagnose-unknown', 'guide', 'model'))
     parser.add_argument('source', type=Path, help='AID source (- for check/prove), JSONL for batch, or help topic')
     parser.add_argument('--module',type=Path,action='append',default=[],metavar='FILE',
                         help='prepend this explicit module source in command-line order, repeatable')
