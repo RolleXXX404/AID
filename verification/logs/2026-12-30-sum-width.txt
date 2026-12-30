@@ -1,0 +1,19 @@
+UTC 2026-12-30T23:29:42Z, Linux AArch64, CPU 5, changes to f2d93e5cd3780dfd24aed06a94ab2fcb51afe1a9
+$ PYTHONPATH=tests python3 -B -m unittest -v test_sum_limits
+test_all_offsets_lengths_and_untouched_neighbours (test_sum_limits.Extents.test_all_offsets_lengths_and_untouched_neighbours) ... ok
+test_cfg_mutations_do_not_reuse_the_source_bound (test_sum_limits.Extents.test_cfg_mutations_do_not_reuse_the_source_bound) ... ok
+test_decisions (test_sum_limits.Extents.test_decisions) ... ok
+test_exact_width_of_the_derived_sum (test_sum_limits.Extents.test_exact_width_of_the_derived_sum) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 7.744s
+
+OK
+5 complete repetitions. Original formulas checked against the Git version.
+1 ms 6418.492 slowest query ms 1941.815 ['unsat', 'unsat', 'unsat', 'unsat', 'sat', 'unsat', 'unsat', 'unsat', 'unsat', 'sat']
+2 ms 6279.977 slowest query ms 1902.889 ['unsat', 'unsat', 'unsat', 'unsat', 'sat', 'unsat', 'unsat', 'unsat', 'unsat', 'sat']
+3 ms 6199.76 slowest query ms 1924.29 ['unsat', 'unsat', 'unsat', 'unsat', 'sat', 'unsat', 'unsat', 'unsat', 'unsat', 'sat']
+4 ms 6463.631 slowest query ms 2038.704 ['unsat', 'unsat', 'unsat', 'unsat', 'sat', 'unsat', 'unsat', 'unsat', 'unsat', 'sat']
+5 ms 7033.667 slowest query ms 2114.548 ['unsat', 'unsat', 'unsat', 'unsat', 'sat', 'unsat', 'unsat', 'unsat', 'unsat', 'sat']
+PASS (check-sat-using (then simplify solve-eqs simplify qfbv)) 5000 ms per request, median ms 6418.492 p95 ms 7033.667
+UTC 2026-12-30T23:30:25Z, exit 0

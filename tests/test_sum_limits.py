@@ -127,7 +127,24 @@ class Extents(unittest.TestCase):
                 f'(define-fun claim2 () Bool (=> (and (bvule n space) (bvult i n)) (bvult {element} {hi})))',
                 f'(define-fun claim3 () Bool (=> (and (bvult n space) (bvult i n)) (bvult (bvadd {element} (_ bv1 {w+1})) {hi})))',
             ]
-            self.assertIsNone(solver.solve('\n'.join(query)+'\n',4,['cap','base','n','i']))
+            # These are standalone bit-vector lemmas, including a 65-bit
+            # sum. Use the existing QF_BV tactic from the outset. Keep the
+            # original four implications and the normal timeout unchanged.
+            words = ['cap', 'base', 'n', 'i']
+            self.assertIsNone(solver.solve('\n'.join(query)+'\n',4,words,mode='simplify'))
+
+            # A second extra word is not justified by n < cap - base.
+            # Check the model with unbounded Python integers.
+            bad = query[-1].replace('claim3', 'claim0').replace(f'(_ bv1 {w+1})', f'(_ bv2 {w+1})')
+            self.assertNotEqual(bad.replace('claim0', 'claim3'), query[-1])
+            trial = '\n'.join([*query[:-4], bad]) + '\n'
+            failed, witness = solver.solve(trial,1,words,mode='simplify')
+            self.assertEqual(failed, 0)
+            cap, base, n, i = (witness[k] for k in words)
+            self.assertLess(i, n)
+            self.assertLess(n, cap - base)
+            self.assertLess(base + i + 1, cap)
+            self.assertGreaterEqual(base + i + 2, cap)
 
     def test_decisions(self):
         for text, expected in cases():
