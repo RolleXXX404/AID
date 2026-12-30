@@ -180,6 +180,7 @@ struct Import<'s> {
 struct Index<'s> {
     declarations: BTreeMap<Vec<&'s str>, usize>,
     aliases: BTreeMap<Vec<&'s str>, usize>,
+    precisions: BTreeMap<Vec<&'s str>, &'static str>,
     items: Vec<Item<'s>>,
 }
 
@@ -234,7 +235,10 @@ impl<'s> Index<'s> {
             root |= here.is_empty();
             if at.text == "use" {
                 let (target, mut end) = path(tokens, i + 1)?;
-                if target.len() < 2 {
+                if target.len() < 2
+                    && !(tokens[end].text == "as"
+                        && crate::numeric::floating(crate::numeric::builtin(target[0])))
+                {
                     return Err(at.error("E85", "use expects a qualified item"));
                 }
                 let mut alias = tokens[end - 1];
@@ -315,13 +319,61 @@ impl<'s> Index<'s> {
         if !here.is_empty() {
             return Err(tokens[tokens.len() - 1].error("E84", "missing } after module"));
         }
+        let imports: BTreeSet<_> = uses
+            .iter()
+            .map(|u| {
+                let mut dest = u.owner.clone();
+                dest.push(u.alias.text);
+                dest
+            })
+            .collect();
         for dep in uses {
-            let target = index.resolve(&dep.owner, &dep.path, dep.at)?;
+            let target = if dep.path.len() == 1 {
+                None
+            } else {
+                Some(index.resolve(&dep.owner, &dep.path, dep.at)?)
+            };
             let mut key = dep.owner;
             key.push(dep.alias.text);
-            if index.declarations.contains_key(&key) || index.aliases.insert(key, target).is_some()
+            if index.declarations.contains_key(&key)
+                || index.aliases.contains_key(&key)
+                || index.precisions.contains_key(&key)
             {
                 return Err(dep.alias.error("E87", "conflicting import"));
+            }
+            if let Some(target) = target {
+                index.aliases.insert(key, target);
+            } else {
+                let precision = match dep.path[0] {
+                    "f32" | "float" => "f32",
+                    "f64" | "double" => "f64",
+                    _ => unreachable!("checked precision import"),
+                };
+                let alias = dep.alias.text;
+                if crate::numeric::builtin(alias).is_some()
+                    || crate::real::unary(alias)
+                    || crate::casts::predicate(alias).is_some()
+                    || matches!(
+                        alias,
+                        "fp" | "fit"
+                            | "old"
+                            | "result"
+                            | "all"
+                            | "reads"
+                            | "observed"
+                            | "before"
+                            | "unwritten"
+                    )
+                    || index.declarations.contains_key(&vec![precision])
+                    || [dep.path[0], precision].iter().any(|&word| {
+                        let mut local = key.clone();
+                        *local.last_mut().unwrap() = word;
+                        index.declarations.contains_key(&local) || imports.contains(&local)
+                    })
+                {
+                    return Err(dep.alias.error("E87", "conflicting floating type alias"));
+                }
+                index.precisions.insert(key, precision);
             }
         }
         Ok(index)
@@ -351,7 +403,8 @@ impl<'s> Index<'s> {
                 || (!code
                     && i > item.definition
                     && matches!(item.kind, "fn" | "proc")
-                    && ((matches!(word, "reads" | "observed" | "before") && next == "(")
+                    && ((matches!(word, "reads" | "observed" | "before" | "unwritten")
+                        && next == "(")
                         || (word == "all"
                             && next != "is"
                             && next.starts_with(|c: char| c.is_ascii_alphabetic() || c == '_')
@@ -373,6 +426,17 @@ impl<'s> Index<'s> {
             } else {
                 let mut key = item.scope.clone();
                 key.push(word);
+                if let Some(&ty) = self.precisions.get(&key) {
+                    let type_use = prev == ":"
+                        || (prev == "->" && !code && brackets == 0)
+                        || (prev == "<" && i >= item.start + 2 && body[i - 2].text == "view");
+                    if !type_use && next != "(" {
+                        return Err(at.error("E87", "expected a floating type or conversion"));
+                    }
+                    out.push(at, ty);
+                    i += 1;
+                    continue;
+                }
                 let found = self
                     .declarations
                     .get(&key)
@@ -450,11 +514,13 @@ pub fn link(source: &str) -> Result<Package> {
         out.names
             .insert(index.items[id].link.clone(), name.join("::"));
     }
+    let precision_only =
+        !index.precisions.is_empty() && index.items.iter().all(|i| i.scope.is_empty());
     for group in 0..3 {
         for item in &index.items {
-            let n = match item.kind {
-                "fn" => 1,
-                "proc" => 2,
+            let n = match (precision_only, item.kind) {
+                (false, "fn") => 1,
+                (false, "proc") => 2,
                 _ => 0,
             };
             if n == group {

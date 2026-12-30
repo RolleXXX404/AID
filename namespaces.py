@@ -9,7 +9,9 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from types import MappingProxyType
-from syntax import IDENT, KEYS, Token, Note
+from syntax import FLOATS, IDENT, KEYS, NUMBERS, Token, Note
+from floatmath import FUNCTIONS as FP_FUNCTIONS
+from casts import TESTS as FIT_PREDICATES
 
 ITEMS = {'fn', 'proc', 'record', 'struct', 'wire', 'value', 'const', 'enum', 'address', 'error'}
 TYPES = {'record', 'struct', 'value', 'enum', 'address', 'error'}
@@ -17,6 +19,10 @@ RESERVED = KEYS | set(
     'module pub use as fn when in is val class ordered requires ensures for limit mut own loan edit move finish consume retain raw code layout at size align published cancelled consumed retained'.split()
 )
 PREFIX = 'aidm_'
+PRECISION_CONFLICTS = (
+    set(NUMBERS) | FP_FUNCTIONS | FIT_PREDICATES
+    | {'fp', 'fit', 'old', 'result', 'all', 'reads', 'observed', 'before', 'unwritten'}
+)
 
 
 def encode(path):
@@ -115,6 +121,7 @@ def link(tokens):
     eof = tokens[-1]
     declared = {}
     aliases = {}
+    precisions = {}
     scopes = {}
     items = []
     uses = []
@@ -145,7 +152,7 @@ def link(tokens):
         root |= not scope
         if t.s == 'use':
             path, j = parse_path(tokens, i + 1)
-            if len(path) < 2:
+            if len(path) < 2 and not (path[0] in FLOATS and tokens[j].s == 'as'):
                 t.fail('E85', 'use expects a qualified item')
             alias = tokens[j - 1]
             if tokens[j].s == 'as':
@@ -195,16 +202,30 @@ def link(tokens):
             at.fail('E86', f'{symbol.qualified} is private', notes=[Note(symbol.token, 'declared here')])
         return symbol
 
+    imports = {(*here, alias.s) for here, _, _, alias in uses}
     for here, token, path, alias in uses:
-        target = resolve(here, path, token)
+        target = resolve(here, path, token) if len(path) > 1 else None
         dest = (*here, alias.s)
-        if dest in aliases or dest in declared:
+        if dest in aliases or dest in declared or dest in precisions:
             alias.fail('E87', f'conflicting import {alias.s}')
-        aliases[dest] = target
+        if target is not None:
+            aliases[dest] = target
+        else:
+            real = FLOATS[path[0]].name.s
+            if alias.s in PRECISION_CONFLICTS or (real,) in declared or any(
+                (*here, spelling) in declared or (*here, spelling) in imports
+                for spelling in (path[0], real)
+            ):
+                alias.fail('E87', 'conflicting floating type alias')
+            precisions[dest] = real
 
     groups = [[], [], []]
+    # Selecting a precision alone must not hoist helpers across an earlier
+    # caller. Preserve the same order as in the direct, single-file parser.
+    precision_only = bool(precisions) and all(not here for here, *_ in items)
     for here, item, body, definition in items:
-        out = groups[1 if item.kind == 'fn' else 2 if item.kind == 'proc' else 0]
+        group = {'fn': 1, 'proc': 2}.get(item.kind, 0)
+        out = groups[0 if precision_only else group]
         code = False
         brackets = 0
         locals_seen = set()
@@ -221,7 +242,7 @@ def link(tokens):
                 k < definition
                 or previous == '.'
                 or (not code and k > definition and item.kind in ('fn', 'proc')
-                    and ((word in ('reads', 'observed', 'before') and following == '(')
+                    and ((word in ('reads', 'observed', 'before', 'unwritten') and following == '(')
                          or (word == 'all' and following != 'is' and IDENT.fullmatch(following)
                              and k + 2 < len(body) and body[k + 2].s == 'in')))
                 or (item.kind in ('struct', 'record', 'wire', 'value') and following == ':')
@@ -238,6 +259,18 @@ def link(tokens):
             else:
                 k += 1
                 path = (*here, word)
+                if path in precisions:
+                    # Preserve field and variant names above. An alias cannot
+                    # accidentally turn a value reference into a builtin name.
+                    if not (
+                        previous == ':'
+                        or (previous == '->' and not code and not brackets)
+                        or (previous == '<' and k >= 3 and body[k-3].s == 'view')
+                        or following == '('
+                    ):
+                        tok.fail('E87', 'expected a floating type or conversion')
+                    out.append(replace(tok, s=precisions[path], spelling=word))
+                    continue
                 symbol = declared.get(path) or aliases.get(path)
                 if not code and previous == 'all' and following == 'in' and symbol:
                     tok.fail('E87', f'{word} shadows an item or import')

@@ -1,0 +1,15 @@
+// Select Real through --module library/precision/f32.aid or f64.aid.
+const HALF: Real = 0.5;
+record Sample { level:Real; time:double; }
+
+proc save_sample(x:Real, time:double, out:edit Sample) -> Real
+    uses [fp, read(out), write(out)]
+    ensures [
+        !unwritten(out),
+        is_nan(time) || out.time == time,
+        is_nan(x) || out.level == x
+    ] {
+    out.level = x;
+    out.time = time;
+    return x * HALF;
+}

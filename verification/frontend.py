@@ -15,6 +15,7 @@ def example_source(path):
     prerequisite = {
         'examples/modules/main.aid': 'examples/modules/math.aid',
         'examples/arithmetic/rounding.aid': 'library/fixed.aid',
+        'examples/arithmetic/precision.aid': 'library/precision/f32.aid',
     }.get(relative)
     prefix = (ROOT / prerequisite).read_text(encoding='utf-8') + '\n' if prerequisite else ''
     return prefix + path.read_text(encoding='utf-8')
