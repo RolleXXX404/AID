@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 from check import compile_source
 from model import run
-from syntax import AidError
+from syntax import AidError, lex
 
 ROOT = Path(__file__).resolve().parents[1]
 MASK = (1 << 64) - 1
@@ -22,6 +22,31 @@ def rejection(src, code):
             compile_source(src)
         self.assertEqual(err.exception.code, code)
     return test
+
+
+class LexerTests(unittest.TestCase):
+    def test_positions_include_comments_blank_lines_and_final_whitespace(self):
+        text = '\r\t a// ignored № 1\n\n 0x9_a\r\n\t ->  \t'
+        self.assertEqual([(t.s, t.line, t.col) for t in lex(text)], [
+            ('a', 1, 4), ('0x9_a', 3, 2), ('->', 4, 3), ('<eof>', 4, 8)
+        ])
+        self.assertEqual(list(lex(' ' * 65536))[0].col, 65537)
+        self.assertEqual(list(lex('// αβ'))[0].col, 6)
+        self.assertEqual(list(lex('\n' * 8192))[0].line, 8193)
+
+    def test_illegal_character_stops_lazy_scan_at_its_own_column(self):
+        for bad in ('\x00', '\v', '\f', '\u00a0', '\u2028', 'Я', '/', '@', '?'):
+            tokens = lex('  value // } unread\n\t ' + bad + ' next')
+            self.assertEqual(next(tokens).s, 'value')
+            with self.subTest(bad=bad), self.assertRaises(AidError) as error:
+                next(tokens)
+            exc = error.exception
+            self.assertEqual((exc.code, exc.token.s, exc.token.line, exc.token.col), ('E01', bad, 2, 3))
+
+    def test_consecutive_operators_and_partial_numbers_keep_their_boundaries(self):
+        text = 'n!is V && a[0x1_f] >= 1_0 => a.b == 0x || q::p < 3..4; //'
+        expected = 'n ! is V && a [ 0x1_f ] >= 1_0 => a . b == 0 x || q :: p < 3 .. 4 ; <eof>'
+        self.assertEqual([t.s for t in lex(text)], expected.split())
 
 
 class Negative(unittest.TestCase):

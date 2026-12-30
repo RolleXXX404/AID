@@ -1,0 +1,4 @@
+PASS sources {'file': 77, 'system': 735, 'short': 111151, 'mixed': 8192, 'long': 64}
+PASS raw and normalized streams, token spellings, first E01 and all coordinates {'token': 68264, 'E01': 172174}
+PASS ordered stream digest 6a4f438d1fb062ed16a573872094333b08a267e073e396067df632a657c9881e
+exit 0

@@ -240,7 +240,15 @@ POST_OPS = {**OPS, '=>': -2, '||': -1, '&&': 0}
 OUTCOMES = {'published': 'publish', 'cancelled': 'cancel', 'consumed': 'consume', 'retained': 'retain'}
 CHECKED = {'add_checked', 'sub_checked', 'mul_checked','offset_checked','distance_checked'}
 KEYS = set('proc uses on guard else if let return stage publish cancel view slot signal read acquire bits u32 u64'.split()) | CHECKED
-LEX = re.compile(r'[ \t\r\n]+|//[^\n]*|[A-Za-z_][A-Za-z_0-9]*|0x[0-9a-fA-F](?:_?[0-9a-fA-F])*|[0-9](?:_?[0-9])*|::|->|==|!=|<=|>=|<<|>>|\.\.|=>|&&|\|\||[+*-]%|[][{}(),;.:=<>+*&|^!-]')
+# Consume horizontal whitespace together with the next token. An explicit
+# invalid-character branch keeps finditer from searching past a lexical error.
+# The end branch consumes trailing spaces in one match, even on a long line.
+LEX = re.compile(
+    r'[ \t\r]*(?:'
+    r'([A-Za-z_][A-Za-z_0-9]*|0x[0-9a-fA-F](?:_?[0-9a-fA-F])*|[0-9](?:_?[0-9])*|'
+    r'::|->|==|!=|<=|>=|<<|>>|\.\.|=>|&&|\|\||[+*-]%|[][{}(),;.:=<>+*&|^!-])'
+    r'|(\n+)|//[^\n]*|(.)|\Z)'
+)
 IDENT = re.compile('[a-zA-Z_][a-zA-Z_0-9]*')
 # Same structural bound as the independent Rust front end. Parsing depth
 # and tree depth differ for parentheses and left-associated expressions.
@@ -269,21 +277,18 @@ def normalize_source(source: str) -> str:
 
 
 def lex(source):
-    line = col = 1
-    pos = 0
-    while pos < len(source):
-        m = LEX.match(source, pos)
-        if not m:
-            Token(source[pos], line, col).fail('E01', f'unexpected character {source[pos]!r}')
-        s = m.group()
-        if not s.isspace() and not s.startswith('//'):
-            yield Token(s, line, col)
-        pos = m.end()
-        if '\n' in s:
-            line, col = line + s.count('\n'), len(s) - s.rfind('\n')
-        else:
-            col += len(s)
-    yield Token('<eof>', line, col)
+    line = 1
+    newline = -1
+    for m in LEX.finditer(source):
+        kind = m.lastindex
+        if kind == 1:
+            yield Token(m[1], line, m.start(1) - newline)
+        elif kind == 2:
+            line += len(m[2])
+            newline = m.end() - 1
+        elif kind == 3:
+            Token(m[3], line, m.start(3) - newline).fail('E01', f'unexpected character {m[3]!r}')
+    yield Token('<eof>', line, len(source) - newline)
 
 
 def number(t):
