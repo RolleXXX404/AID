@@ -251,9 +251,57 @@ def record(source, dest):
                 print('PASS same assembly lines', target, flush=True)
 
 
+def families(source, dest):
+    """Keep earlier decisions visible and compare complete current outcomes."""
+    from check import compile_with_proofs
+    from verification.frontend import OUT
+    from verification.rust_frontend import Corpus
+
+    pinned = {p: data for p, data in contents(source) if p.parts[0] in ('tests', 'reports')}
+    earlier = json.loads(pinned[Path('reports/probes-d0fb9c7.json')])
+    require(len(earlier) == 60, 'different previous corpus')
+    corpus = Corpus()
+    changes = []
+    for key in sorted(earlier):
+        rel = Path('tests/previous') / (key + '.aid')
+        require((dest / rel).read_bytes() == pinned[rel], 'changed previous probe')
+        corpus.add(pinned[rel].decode())
+        expected = earlier[key][1][0]
+        code = corpus.cases[-1][2].split()[0]
+        if expected != code:
+            changes.append((key, expected, code))
+    print('Previous decisions changed', changes, flush=True)
+    require(changes == [('59-prefix-all', 'E72', 'OK')], 'unexpected change in outcomes')
+    inputs = []
+    for key in ('record', 'range', 'static', 'prefix'):
+        rel = Path('tests') / (key + '.aid')
+        require((dest / rel).read_bytes() == pinned[rel], 'changed minimal probe')
+        text = pinned[rel].decode()
+        corpus.record(text)
+        if key in ('static', 'prefix'):
+            m, (proof,) = compile_with_proofs(text)
+            print(
+                'PASS',
+                key,
+                proof.conditions,
+                'claims',
+                proof.invariant_checks,
+                'invariant checks',
+                len(proof.query),
+                'bytes',
+                sha256(m.ir.encode()).hexdigest(),
+                flush=True,
+            )
+            inputs.append(m.ir)
+    require(inputs[0] == inputs[1], 'family variant changed the body')
+    for name in ('debug', 'release'):
+        for size in (1, 8):
+            corpus.compare(OUT / name / 'examples/check_corpus', group_size=size)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    commands = {'prepare': prepare, 'compare': compare, 'law': law, 'record': record}
+    commands = {'prepare': prepare, 'compare': compare, 'law': law, 'record': record, 'families': families}
     parser.add_argument('action', choices=commands)
     parser.add_argument('source', type=Path)
     parser.add_argument('dest', type=Path)

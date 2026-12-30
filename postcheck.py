@@ -389,6 +389,11 @@ class Obligations:
             self.mark_member(i,test.member)
             self.claim(i,test.value)
         self.leading = len(self.calls) + len(self.invariants)
+        # A symbolic prefix was proved for an arbitrary position in a
+        # loop or at an earlier call. A static family is already expanded
+        # to independent, closed claims. Instantiate that proof variable
+        # locally for each member. Never constrain it in the parent scope.
+        has_prefix = 'ordinal' in self.inputs
         for i, clause in enumerate(proc.ensures, self.leading):
             value = self.expression(clause)
             self.mark_member(i,self.selected_member)
@@ -396,6 +401,13 @@ class Obligations:
                 clause.t.fail('E71', 'postcondition must have type bool')
             if self.steps:
                 value = Value(f'(=> {returned} {value.term})', 1, valid=f'(=> {returned} {value.valid})')
+            member = proc.families.get(i - self.leading + 1)
+            if has_prefix and member is not None and prefix_conclusion(clause) is None:
+                # Check both definedness and truth at the selected point.
+                # Coverage remains unconditional in claim(). In a group,
+                # each selector guards only its own original clause.
+                selected = f'(= ordinal {word(member[1], 32)})'
+                value = Value(f'(=> {selected} {value.term})', 1, valid=f'(=> {selected} {value.valid})')
             self.claim(i, value)
         self.count = len(proc.ensures) + self.leading
         if not self.count:

@@ -53,6 +53,7 @@ from test_shifted_prefix import cases as shifted_prefix_cases
 from test_workspaces import cases as workspace_cases
 from test_record_facts import cases as record_facts
 from test_sum_limits import cases as sum_limits
+from test_static_prefix import cases as static_members
 
 EXAMPLES = ROOT / 'examples/systems'
 
@@ -138,6 +139,7 @@ def cases():
     yield from workspace_cases()
     yield from record_facts()
     yield from sum_limits()
+    yield from static_members()
     for path in sorted(EXAMPLES.glob('*.aid')):
         yield path.read_text(encoding='ascii'), 'OK'
     address = (EXAMPLES / 'address.aid').read_text(encoding='ascii')

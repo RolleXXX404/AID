@@ -1,0 +1,211 @@
+UTC 2026-12-30T22:07:03Z, local changes to cfd2e0df9c172448baceed1f7afbb888a413d151, Linux AArch64
+$ PYTHONPATH=tests python3 -B -m unittest -v test_static_prefix
+test_budget_is_still_a_failure (test_static_prefix.StaticPoint.test_budget_is_still_a_failure) ... ok
+test_decisions (test_static_prefix.StaticPoint.test_decisions) ... ok
+test_full_induction_and_erasure (test_static_prefix.StaticPoint.test_full_induction_and_erasure) ... ok
+test_independent_members_and_exact_positions (test_static_prefix.StaticPoint.test_independent_members_and_exact_positions) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 4.840s
+
+OK
+UTC 2026-12-30T22:07:09Z, exit 0
+
+UTC 2026-12-30T22:07:34Z, changes to cfd2e0df9c172448baceed1f7afbb888a413d151, local Linux AArch64
+$ cargo build --locked --offline --bin aidc-rs --example check_corpus
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.08s
+$ cargo build --locked --offline --release --bin aidc-rs --example check_corpus
+   Compiling aidc v0.1.0 (<checkout>)
+    Finished `release` profile [optimized] target(s) in 1m 21s
+$ cargo clippy --offline --locked --all-targets --all-features -- -D warnings
+    Checking aidc v0.1.0 (<checkout>)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 6.91s
+$ cargo test --offline --locked --all-features
+   Compiling aidc v0.1.0 (<checkout>)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 37.61s
+     Running unittests rust/lib.rs (target/debug/build/aidc/1baa4b769d296b1e/out/aidc-1baa4b769d296b1e)
+
+running 34 tests
+test check::shift_ranges::exact_intervals_including_wraps ... ok
+test check::shift_ranges::fixed_bits_move_with_the_value ... ok
+test matrix_experiment::comparison::tests::nominal_axes_and_status_are_not_erasable ... ok
+test matrix_experiment::comparison::tests::one_closed_query_covers_all_outputs_and_guard_order ... ok
+test matrix_experiment::tests::bounded_dot_and_nominal_axes ... ok
+test matrix_experiment::tests::no_partial_results_or_implicit_widening ... ok
+test matrix_experiment::tests::rectangular_transpose_and_multiple_results ... ok
+test parser::workspaces::tests::address_one_group_and_reject_a_different_nominal_layout ... ok
+test parser::workspaces::tests::alignment_and_aggregate_size_are_checked_before_codegen ... ok
+test parser::workspaces::tests::declared_alignment_does_not_change_word_width ... ok
+test post::float::tests::bit_predicates_and_partition_hold_for_arbitrary_ieee_inputs ... ok
+test post::float::tests::deferred_obligations_have_the_same_failure_condition ... ok
+test post::float::tests::exponent_classification_includes_subnormals_but_excludes_both_infinities ... ok
+test post::float::tests::unsigned_keys_match_the_four_ordered_ieee_relations ... ok
+test post::tests::chronological_sites_keep_global_positions_and_stop_at_siblings ... ok
+test post::tests::constant_reads_observe_the_latest_store_through_aliases ... ok
+test post::tests::displaced_frame_includes_both_endpoints_and_excludes_neighbours ... ok
+test post::tests::dynamic_index_keeps_every_choice_and_one_observation ... ok
+test post::tests::known_indices_name_exactly_the_selected_word ... ok
+test solver::tests::adapter_keeps_the_unknown_claim_and_rejects_an_unrelated_index ... ok
+test solver::tests::contextual_cost_counts_or_without_requiring_any_nested_ite ... ok
+test solver::tests::contextual_cost_counts_repeated_references_without_expanding_the_term ... ok
+test solver::tests::dense_order_bounds_preprocessing_only ... ok
+test solver::tests::dependency_depth_does_not_count_parallel_products_or_repeated_operands ... ok
+test solver::tests::embedded_adapter_cannot_relabel_or_truncate_a_failure ... ok
+test solver::tests::groups_cover_the_exact_sequence_once_and_preserve_calls ... ok
+test solver::tests::indexed_history_uses_the_bitvector_tactic_without_overriding_products ... ok
+test solver::tests::native_model_has_exact_word_sizes_and_structure ... ok
+test solver::tests::product_predicates_with_shared_or_independent_joins ... ok
+test solver::tests::product_strategy_follows_only_exact_aliases ... ok
+test solver::tests::select_product_strategy_before_solving_and_keep_join_priority ... ok
+test sumsq::tests::no_repetition_skipped_elements_or_missing_induction ... ok
+test sumsq::tests::preserve_linked_fold_and_multiplication_width ... ok
+test sumsq::tests::require_exact_initial_word_even_for_a_signed_zero ... ok
+
+test result: ok. 34 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.78s
+
+     Running unittests rust/main.rs (target/debug/build/aidc/68604a76d57e3fdf/out/aidc_rs-68604a76d57e3fdf)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/frontend.rs (target/debug/build/aidc/dbbb5f4720be0a74/out/frontend-dbbb5f4720be0a74)
+
+running 67 tests
+test a_drop_before_an_out_of_band_store_widens_the_frame ... ok
+test all_64_fields_are_required ... ok
+test bounded_range_and_mutable_joins ... ok
+test buffer_coordinates_are_global_and_counterexamples_are_sparse ... ok
+test buffer_size_does_not_unroll_the_solver_model ... ok
+test call_limits_precede_proofs_and_survive_discarded_scopes ... ok
+test cli_preserves_existing_files_on_failure ... ok
+test compact_loops_keep_every_proof_and_peel_the_exact_tail ... ok
+test compiler_constants_and_staged_fields_keep_their_own_copies ... ok
+test conjugation_requires_every_row_and_column ... ok
+test constants_are_checked_and_enums_remain_nominal ... ok
+test contracts_reject_invalid_types_before_solving ... ok
+test decimal_choices_get_an_actionable_type_hint ... ok
+test deeply_nested_contracts_and_constants_are_diagnostics ... ok
+test diagnostic_span_notes_and_spelling_are_public ... ok
+test distinct_module_names_and_private_implementation ... ok
+test dynamic_groups_capture_once_and_retry_each_observation ... ok
+test edit_block_tracks_each_field_and_previous_version ... ok
+test effectful_calls_prove_memory_versions_before_llvm ... ok
+test evaluation_order_survives_wire_packing ... ok
+test every_limit_in_both_word_sizes ... ok
+test exclusive_call_requires_disjoint_operands_and_preserves_no_stores ... ok
+test exhaustive_and_lazy_when ... ok
+test explicit_offsets_and_address_domains ... ok
+test float_cast_preprocessing_keeps_theory_obligations_and_models ... ok
+test floating_profile_and_deep_arithmetic ... ok
+test fuse_only_three_matching_guards ... ok
+test history_operators_require_a_postcondition_and_a_signal ... ok
+test invariant_initialization_preservation_exit_and_no_vacuous_zero_trip ... ok
+test ipc_and_wire_use_the_frozen_decoder ... ok
+test join_intersects_read_sets_and_excludes_retained_arm ... ok
+test joins_keep_only_dominating_names_and_live_ranges ... ok
+test joins_merge_values_without_merging_slot_identity ... ok
+test keep_going_collects_independent_errors_only ... ok
+test lexical_positions_and_literal_limits ... ok
+test library_line_endings_match_the_cli_for_comments_and_diagnostics ... ok
+test loan_names_are_not_scalar_requirements ... ok
+test local_loop_selection_and_retry_labels ... ok
+test logical_connectives_in_executable_tests_have_a_specific_hint ... ok
+test move_and_borrows_preserve_identity ... ok
+test named_store_offsets_do_not_truncate_or_repeat_observations ... ok
+test nested_and_checked_joins_have_real_predecessors ... ok
+test nested_block_and_expression_budgets_are_independent ... ok
+test nested_input_limits_are_diagnostics ... ok
+test nested_signed_blocks_and_arithmetic_keep_both_depth_budgets ... ok
+test nested_slice_failures_and_expressions_keep_both_depth_budgets ... ok
+test nested_traversals_share_both_depth_budgets_with_slice_failures ... ok
+test no_write_before_cancel_and_release_last ... ok
+test only_fully_observed_receipts_can_be_consumed ... ok
+test ordinary_bounds_handle_min_and_max ... ok
+test prefix_is_lazy_and_cannot_be_negated_or_used_as_a_premise ... ok
+test private_functions_and_non_recursive_calls ... ok
+test retry_edges_are_original_predicates ... ok
+test retry_requires_a_limit_and_an_explicit_failure_path ... ok
+test rv64_uses_signed_extension_for_calls_only ... ok
+test simd_aliases_and_protected_protocol_calls_are_opt_in ... ok
+test simd_raw_profiles_match_the_target ... ok
+test single_arbitrary_position_is_shared_and_never_escapes_into_the_abi ... ok
+test slots_and_signals_are_not_wasm_values ... ok
+test subranges_are_bounded_on_success_and_cannot_escape ... ok
+test terminal_when_fallback_uses_the_same_ir_as_a_guard ... ok
+test traversal_keeps_the_latch_and_checks_nonfinal_calls ... ok
+test two_independent_field_masks_and_phis ... ok
+test typed_record_dispatch_and_release_order ... ok
+test value_class_evidence_is_path_local ... ok
+test wire_rejects_bad_layout_and_truncation ... ok
+test wrong_resource_paths ... ok
+
+test result: ok. 67 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 17.13s
+
+     Running tests/one_shot.rs (target/debug/build/aidc/8a342ab2c7bb1c30/out/one_shot-8a342ab2c7bb1c30)
+
+running 7 tests
+test burst_of_old_signals_stays_on_retired_objects ... ok
+test delivery_wins_or_cancel_is_too_early ... ok
+test expired_senders_cannot_be_rebound_as_waiters ... ok
+test foreign_ring_and_corrupt_cancelled_cqe_cannot_retire_the_wait ... ok
+test matching_two_requests_requires_teardown ... ok
+test quota_dup_and_full_queue_fail_before_publication ... ok
+test same_row_and_mask_out_of_order_late_reply ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+   Doc-tests aidc
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+UTC 2026-12-30T22:10:04Z, exit 0
+
+UTC 2026-12-30T22:10:04Z, Linux AArch64, changes to cfd2e0df9c172448baceed1f7afbb888a413d151, program family test_static_prefix
+38 {'OK': 13, 'E72': 23, 'E88': 1, 'E70': 1}
+PASS debug: 38 cases, 13 identical IR, 25 identical codes and positions (3 error codes)
+PASS release: 38 cases, 13 identical IR, 25 identical codes and positions (3 error codes)
+UTC 2026-12-30T22:10:20Z, exit 0
+
+UTC 2026-12-30T22:10:50Z, local changes to cfd2e0df9c172448baceed1f7afbb888a413d151, Linux AArch64
+$ taskset -c 7 python3 -B -m verification.static_prefix --samples 20
+PASS Rust group 1 8 changed addresses and one undefined member
+PASS Rust group 8 8 changed addresses and one undefined member
+PASS pair aarch64 0 888 a3def6e6c9dfc212fef73a9647911c7b9340896d1eee30c18a720611da1d2fb4
+PASS pair aarch64 1 568 4461d9703305fe2ca259a7568ce6e7cebd7e5e6df87670fe84c4449f066048d8
+PASS pair aarch64 2 568 4461d9703305fe2ca259a7568ce6e7cebd7e5e6df87670fe84c4449f066048d8
+PASS pair aarch64 3 568 4461d9703305fe2ca259a7568ce6e7cebd7e5e6df87670fe84c4449f066048d8
+PASS pair riscv64 0 1128 4deee09272650c384a9624ff926310c44192a0aaba76d3114f3d778527a819fb
+PASS pair riscv64 1 720 381f7a6242aee548f910b31628c352ec6f537161006d605fe0fe6e5f6415f8ad
+PASS pair riscv64 2 720 381f7a6242aee548f910b31628c352ec6f537161006d605fe0fe6e5f6415f8ad
+PASS pair riscv64 3 720 381f7a6242aee548f910b31628c352ec6f537161006d605fe0fe6e5f6415f8ad
+PASS pair x86_64 0 816 73f1ca682832016320241b2b7b84900c0d9ac269953000cb6d7b1cf3778f2b2e
+PASS pair x86_64 1 544 26fe60b08f47e5c542879e07b1044ead66ea6efb46e88369eb0f47607282fb0c
+PASS pair x86_64 2 544 26fe60b08f47e5c542879e07b1044ead66ea6efb46e88369eb0f47607282fb0c
+PASS pair x86_64 3 544 26fe60b08f47e5c542879e07b1044ead66ea6efb46e88369eb0f47607282fb0c
+PASS pair wasm32 0 275 e2e06897dd402ed026d857a160bbd88a30fd65ce120fccd203f37e8a3c246f83
+PASS pair wasm32 1 218 e3dd184ae0383538071d37628ed5e830051611e9ef9f2e85efb867c694d68710
+PASS pair wasm32 2 212 33049aa171b3e1a4bbac2d2534258ae335312cdb0085261710820d330315112e
+PASS pair wasm32 3 212 33049aa171b3e1a4bbac2d2534258ae335312cdb0085261710820d330315112e
+PASS expanded 8 Python 13 claims 6 queries 10421 bytes a1f79120939d41c88c386161f09802778143e137775a5cc3f8634cf7c5e00378 20 runs median 285.397 ms p95 295.051 ms
+PASS expanded 8 Rust 13 claims 6 queries 10303 bytes e57ebdd9d8ea87d9741ff00924dd2f2a9341dd07b14d3de2c7510e01a3c665aa 20 runs median 198.714 ms p95 207.472 ms
+PASS symbolic 8 Python 6 claims 5 queries 4698 bytes 85a0ae92db6c54108ae5823159e9ed41579a319e0ace72c3ee985f30a2afb577 20 runs median 55.803 ms p95 61.071 ms
+PASS symbolic 8 Rust 6 claims 5 queries 4657 bytes 7fadd8844b4e104407c1bdedc8c299f2401cd397ab41d0959cfa80af252e8443 20 runs median 53.473 ms p95 57.117 ms
+PASS expanded 64 Python 69 claims 13 queries 57140 bytes 3f7cb0ba4bf22edd7fb697e77b6cdb6f8d4b82bddb0503299ea530249cd4901e 20 runs median 1405.501 ms p95 1721.798 ms
+PASS expanded 64 Rust 69 claims 13 queries 56581 bytes 604d1ba97440375109203cf2151fa34d079c9b317abd6f9cd06231c784f3b988 20 runs median 2147.211 ms p95 2608.561 ms
+PASS symbolic 64 Python 6 claims 5 queries 4717 bytes 365c0cfd55ccf306993d2fad51261d31c2a53e6612ad6dc94305c332ed397f85 20 runs median 69.465 ms p95 81.634 ms
+PASS symbolic 64 Rust 6 claims 5 queries 4677 bytes a7a0d102e8cd847f468e19e83d7c15099e76fcab17034a56a4d9672315f12d39 20 runs median 69.500 ms p95 87.042 ms
+UTC 2026-12-30T22:12:27Z, exit 0
+
+UTC 2026-12-30T22:12:41Z, Linux AArch64, CPU 7. Changes to cfd2e0df9c172448baceed1f7afbb888a413d151
+$ python3 -B -m verification.tide families ../Tide $out
+Previous decisions changed [('59-prefix-all', 'E72', 'OK')]
+PASS static 11 claims 2 invariant checks 10217 bytes 98a2c7595a4c4772c5a660debc573458ca04dd204a2681359c53c9d213d02ce6
+PASS prefix 4 claims 2 invariant checks 4126 bytes 98a2c7595a4c4772c5a660debc573458ca04dd204a2681359c53c9d213d02ce6
+PASS debug: 64 cases, 33 identical IR, 31 identical codes and positions (12 error codes)
+PASS debug: 64 cases, 33 identical IR, 31 identical codes and positions (12 error codes)
+PASS release: 64 cases, 33 identical IR, 31 identical codes and positions (12 error codes)
+PASS release: 64 cases, 33 identical IR, 31 identical codes and positions (12 error codes)
+UTC 2026-12-30T22:13:25Z, exit 0

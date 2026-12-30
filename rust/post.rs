@@ -2952,6 +2952,7 @@ impl<'a, 's> Proof<'a, 's> {
         if proc.ensures.is_empty() && proof.leading() == 0 {
             proof.claim(0, Symbol::new("true".into(), bool_ty()));
         }
+        let has_prefix = proof.input.contains_key("ordinal");
         for (i, id) in proc.ensures.iter().enumerate() {
             let mut cond = proof.contract(*id, None, 0)?;
             let guard = proof.selected_member.take();
@@ -2964,6 +2965,18 @@ impl<'a, 's> Proof<'a, 's> {
             if !proof.steps.is_empty() {
                 cond.defined = format!("(=> {returned} {})", cond.defined);
                 cond.raw = format!("(=> {returned} {})", cond.raw);
+            }
+            // The caller or induction hypothesis is universal in the
+            // position. Each closed, statically expanded member can use
+            // its own instance. A global equality would make two different
+            // members inconsistent and could hide a failed grouped check.
+            if has_prefix
+                && let Some(&(_, position)) = proc.families.get(&(i + 1))
+                && proof.prefix_conclusion(*id).is_none()
+            {
+                let selected = format!("(= ordinal {})", bv(position, 32));
+                cond.defined = format!("(=> {selected} {})", cond.defined);
+                cond.raw = format!("(=> {selected} {})", cond.raw);
             }
             proof.claim(i + proof.leading(), cond);
         }
