@@ -391,6 +391,35 @@ python3 -B verification/bench_verifier.py --advice --rust --cpu 6 \
 
 [Аварийный перезапуск Ark](ark-power.md), [профили и измерения Mosaic](mosaic.md), [проверки наблюдателя OnAir](onair.md) и [адаптер Lumen](lumen-session.md) вынесены в отдельные команды. Штатный запуск `verify.py --rust --cross` обходится без этих архивов.
 
+### Проверка токенов без компиляции
+
+`python3 -B -m verification.lexer_parity` сравнивает [два сканера](../verification/lexer_parity.py) на исходниках из репозитория и сгенерированных строках. Выполняются отдельные проверки исходного и нормализованного текста. Для проверки внешних проектов можно использовать уже проверенные по манифестам копии из блока выше. [Контрольная серия](../verification/logs/2026-12-30-lexer-inputs.txt) охватывает 63 файла. Для `.matrix` здесь сопоставляются только токены. Смысл формулы проверяется [самостоятельно](matrix.md).
+
+```bash
+python3 -B - "$work" <<'PY'
+from pathlib import Path
+import sys
+from verification.lexer_parity import current, previous, normalize_source
+
+count = records = 0
+for folder in ('AID-Ark-1.0', 'AID-Scope', 'AID-Lumen-1.0', 'AID-Mosaic',
+               'AID-OnAir-1.0', 'Vesper', 'AID-vs-Rust', 'review'):
+    for file in sorted((Path(sys.argv[1]) / folder).rglob('*')):
+        if not file.is_file() or file.suffix.lower() not in ('.aid', '.matrix'):
+            continue
+        text = file.read_bytes().decode('utf-8')
+        count += 1
+        for variant in (text, normalize_source(text)):
+            before = list(previous(variant))
+            if before != list(current(variant)):
+                raise ValueError(f'lexer mismatch in {file}')
+            records += len(before)
+if (count, records) != (63, 178250):
+    raise ValueError((count, records))
+print(count, records)
+PY
+```
+
 ## Ограниченные свойства истории
 
 У [исследовательского прототипа](bounded-all.md) свой запуск. Нужны Z3 и его библиотека. Для контрольных сравнений используйте один и тот же CPU и записывайте параллельную нагрузку. Новый синтаксис в обычных фронтендах не включается.
@@ -488,6 +517,8 @@ git diff --cached --check
 Исторические значения в [спецификации 0.1](../AID-Language-0.1.md) и старые журналы относятся к своим версиям. Новые результаты записываются отдельными прогонами.
 
 ## Переносимость
+
+С изменением лексера в `1d0e818` добавлены три переносимых теста. Теперь проходят по 223 теста на [Linux AArch64 с Python 3.11.17](../verification/logs/2026-12-30-lexer-portable-311.md) и на [Android AArch64 с Python 3.14.10](../verification/logs/2026-12-30-lexer-portable-314.md). Для чувствительных к координатам ошибок есть [отдельное сравнение потоков](testing.md#проверка-токенов-без-компиляции).
 
 После разделения проверки заголовка и доказательства специализации один и тот же переносимый набор из 220 тестов пройден на [Linux с Python 3.11.17](../verification/logs/2026-12-29-advice-portable-311.md) и на [Android с Python 3.14.10](../verification/logs/2026-12-29-advice-portable-314.md). Профиль проверяет отказ в специализации контракта при отсутствии решателя. Доказательство всех пунктов исходной и специализированной процедуры входит в обычные тесты с Z3.
 

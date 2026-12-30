@@ -1,0 +1,11 @@
+AID 1d0e818, raw and normalized streams from local manifest-checked case copies
+PASS AID-Ark-1.0 9 source files, stream records 18798 SHA256 c3bf5293158208915076fb3341bcc6a9079c50f26581669d7db96a7f80e81a8c
+PASS AID-Lumen-1.0 5 source files, stream records 13352 SHA256 bfc1c926b87b4e0d0ddbd98236e8b19d11dabeac45c887ac872c3dcf6ab17d74
+PASS AID-Mosaic 3 source files, stream records 7018 SHA256 f0a10b452b6619a386197a3a1cee23a127599532815e830ef863b48a58c9ca74
+PASS AID-OnAir-1.0 28 source files, stream records 106602 SHA256 f73f279507f32b165e6a3d648a66bad0c68f30a8acc5e840bb9e4112406a7d08
+PASS AID-Scope 7 source files, stream records 16190 SHA256 c35c7faf52622bb077a4a8359cedb84ffd834fca63b395d841b22bf4553cd5fd
+PASS AID-check-03be9cd 4 source files, stream records 2172 SHA256 32a6a91d5efc9968f61def42b2306d650f73bdd637b659b55534e6bd80193d1f
+PASS AID-vs-Rust 1 source files, stream records 1120 SHA256 c24bc224df8f8fdafc81678b49a1bf3131b41d3d423a0ed24e72dcd40be62bae
+PASS Vesper 6 source files, stream records 12998 SHA256 d02c9602cb3837cca640605d39f76c5d6d7dfe25e887fd098ef175ea534dc1ab
+PASS 63 inputs, 178250 records {'token': 126}
+exit 0

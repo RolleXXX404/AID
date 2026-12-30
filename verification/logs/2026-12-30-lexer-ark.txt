@@ -1,0 +1,8 @@
+Retest 1d0e818 against the 1357-boot Ark guest image
+PASS Ark machine O2: both frontends, 30 claims, closed ELF
+PASS Ark image O2: both frontends, 34 claims, closed ELF
+PASS Ark weave O2: both frontends, 76 claims, closed ELF
+PASS Ark relay O2: both frontends, 16 claims, closed ELF
+PASS identical unit and whole guest hashes b24870cf2201fe17cd6dd98bdf18d3dc81861812cd0a09def65ffb33c4e4c05e
+PASS two additional QEMU boots, ack and independent read of generation 42, all 2048 bytes
+exit 0
