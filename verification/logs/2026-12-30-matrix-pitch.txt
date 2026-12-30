@@ -1,0 +1,120 @@
+Host Linux aarch64, Python 3.13.5, Z3 version 4.13.3 - 64 bit, LLVM 19.1.7
+AID baseline 79ae5d6. Variable pitch before publication. User-mode QEMU, native and Node counts are separate.
+$ python3 -B -m unittest -v verification.research.matrix.test_matrix verification.research.matrix.test_fusion verification.research.matrix.test_comparison verification.research.matrix.test_physical verification.research.matrix.test_variable
+test_auto_counts_axis_width_instead_of_flattened_size (verification.research.matrix.test_matrix.SpecificationTests.test_auto_counts_axis_width_instead_of_flattened_size) ... ok
+test_auto_stages_only_the_first_long_guard (verification.research.matrix.test_matrix.SpecificationTests.test_auto_stages_only_the_first_long_guard) ... ok
+test_exact_status_and_before_first_write (verification.research.matrix.test_matrix.SpecificationTests.test_exact_status_and_before_first_write) ... ok
+test_extrema_transpose_and_failure_priority (verification.research.matrix.test_matrix.SpecificationTests.test_extrema_transpose_and_failure_priority) ... ok
+test_independent_serialization_and_row_major_addressing (verification.research.matrix.test_matrix.SpecificationTests.test_independent_serialization_and_row_major_addressing) ... ok
+test_refusals_match_before_any_solver_call (verification.research.matrix.test_matrix.SpecificationTests.test_refusals_match_before_any_solver_call) ... ok
+test_shape_and_exclusive_output (verification.research.matrix.test_matrix.SpecificationTests.test_shape_and_exclusive_output) ... ok
+test_cli_and_syntax_isolation (verification.research.matrix.test_matrix.ValidationTests.test_cli_and_syntax_isolation) ... ok
+test_flags_cannot_hide_behind_bitvector_equality (verification.research.matrix.test_matrix.ValidationTests.test_flags_cannot_hide_behind_bitvector_equality) ... ok
+test_full_length_reductions_and_one_changed_lane (verification.research.matrix.test_matrix.ValidationTests.test_full_length_reductions_and_one_changed_lane) ... ok
+test_inconclusive_aid_frontends_block_base_before_any_emission (verification.research.matrix.test_matrix.ValidationTests.test_inconclusive_aid_frontends_block_base_before_any_emission) ... ok
+test_minimum_of_products_keeps_exact_status_and_word_claims (verification.research.matrix.test_matrix.ValidationTests.test_minimum_of_products_keeps_exact_status_and_word_claims) ... ok
+test_no_object_on_base_unknown_or_strict_candidate_rejection (verification.research.matrix.test_matrix.ValidationTests.test_no_object_on_base_unknown_or_strict_candidate_rejection) ... ok
+test_ordinary_checked_extents_still_allow_transposition (verification.research.matrix.test_matrix.ValidationTests.test_ordinary_checked_extents_still_allow_transposition) ... ok
+test_packaging_reproducibility_and_artifact_gate (verification.research.matrix.test_matrix.ValidationTests.test_packaging_reproducibility_and_artifact_gate) ... ok
+test_real_solver_adapter_unknown_is_a_refusal (verification.research.matrix.test_matrix.ValidationTests.test_real_solver_adapter_unknown_is_a_refusal) ... ok
+test_real_unhandled_intrinsic_uses_only_the_scalar_fallback (verification.research.matrix.test_matrix.ValidationTests.test_real_unhandled_intrinsic_uses_only_the_scalar_fallback) ... ok
+test_rust_unknown_requires_a_structured_refusal_without_code (verification.research.matrix.test_matrix.ValidationTests.test_rust_unknown_requires_a_structured_refusal_without_code) ... ok
+test_stores_and_errors_are_path_sensitive (verification.research.matrix.test_matrix.ValidationTests.test_stores_and_errors_are_path_sensitive) ... ok
+test_unknown_ir_and_invalid_uses_are_refused (verification.research.matrix.test_matrix.ValidationTests.test_unknown_ir_and_invalid_uses_are_refused) ... ok
+test_unused_poison_lane_stays_poison_across_integer_arithmetic (verification.research.matrix.test_matrix.ValidationTests.test_unused_poison_lane_stays_poison_across_integer_arithmetic) ... ok
+test_bad_chain_cannot_authorize_codegen (verification.research.matrix.test_fusion.FusionTests.test_bad_chain_cannot_authorize_codegen) ... ok
+test_changing_only_the_constant_or_operator_is_detected (verification.research.matrix.test_fusion.FusionTests.test_changing_only_the_constant_or_operator_is_detected) ... ok
+test_constant_shift_then_bounded_add (verification.research.matrix.test_fusion.FusionTests.test_constant_shift_then_bounded_add) ... ok
+test_extremum_orientation_is_lossless_for_all_words (verification.research.matrix.test_fusion.FusionTests.test_extremum_orientation_is_lossless_for_all_words) ... ok
+test_guard_order_overflow_and_name_capture (verification.research.matrix.test_fusion.FusionTests.test_guard_order_overflow_and_name_capture) ... ok
+test_injected_bad_substitution_fails_both_queries (verification.research.matrix.test_fusion.FusionTests.test_injected_bad_substitution_fails_both_queries) ... ok
+test_pipeline_metadata_and_clamp (verification.research.matrix.test_fusion.FusionTests.test_pipeline_metadata_and_clamp) ... ok
+test_roundtrip_removes_the_intermediate (verification.research.matrix.test_fusion.FusionTests.test_roundtrip_removes_the_intermediate) ... ok
+test_scalar_clamp_scheduler_respects_targets_and_modes (verification.research.matrix.test_fusion.FusionTests.test_scalar_clamp_scheduler_respects_targets_and_modes) ... ok
+test_shared_input_and_fresh_binders (verification.research.matrix.test_fusion.FusionTests.test_shared_input_and_fresh_binders) ... ok
+test_shift_range_retains_counter_and_flag_requirements (verification.research.matrix.test_fusion.FusionTests.test_shift_range_retains_counter_and_flag_requirements) ... ok
+test_variable_shift_stays_conservative_and_wrapping_does_not_narrow (verification.research.matrix.test_fusion.FusionTests.test_variable_shift_stays_conservative_and_wrapping_does_not_narrow) ... ok
+test_checked_bundles_have_both_queries_and_erase_the_reference (verification.research.matrix.test_comparison.ComparisonTests.test_checked_bundles_have_both_queries_and_erase_the_reference) ... ok
+test_cli_refusal_and_independent_exports (verification.research.matrix.test_comparison.ComparisonTests.test_cli_refusal_and_independent_exports) ... ok
+test_examples_are_not_circular (verification.research.matrix.test_comparison.ComparisonTests.test_examples_are_not_circular) ... ok
+test_inconclusive_reference_can_never_fall_back (verification.research.matrix.test_comparison.ComparisonTests.test_inconclusive_reference_can_never_fall_back) ... ok
+test_native_unknown_and_invalid_reference_location (verification.research.matrix.test_comparison.ComparisonTests.test_native_unknown_and_invalid_reference_location) ... ok
+test_order_of_equations_and_u64_models (verification.research.matrix.test_comparison.ComparisonTests.test_order_of_equations_and_u64_models) ... ok
+test_signature_vs_arithmetic_errors (verification.research.matrix.test_comparison.ComparisonTests.test_signature_vs_arithmetic_errors) ... ok
+test_success_only_and_same_failure_code_are_insufficient (verification.research.matrix.test_comparison.ComparisonTests.test_success_only_and_same_failure_code_are_insufficient) ... ok
+test_bad_mask_type_length_and_nonconstant_or_excessive_stride (verification.research.matrix.test_physical.StridedLoads.test_bad_mask_type_length_and_nonconstant_or_excessive_stride) ... ok
+test_exact_column_vectors_and_no_arithmetic_credit (verification.research.matrix.test_physical.StridedLoads.test_exact_column_vectors_and_no_arithmetic_credit) ... ok
+test_in_bounds_but_wrong_stride_is_an_arithmetic_counterexample (verification.research.matrix.test_physical.StridedLoads.test_in_bounds_but_wrong_stride_is_an_arithmetic_counterexample) ... ok
+test_rvv_real_objects_and_wrong_promises (verification.research.matrix.test_physical.StridedLoads.test_rvv_real_objects_and_wrong_promises) ... ok
+test_unknown_does_not_authorize_a_verified_vector_shape (verification.research.matrix.test_physical.StridedLoads.test_unknown_does_not_authorize_a_verified_vector_shape) ... ok
+test_axes_are_checked_after_lowering (verification.research.matrix.test_variable.PitchTests.test_axes_are_checked_after_lowering) ... ok
+test_disjoint_or_signed_extent_and_truncation (verification.research.matrix.test_variable.PitchTests.test_disjoint_or_signed_extent_and_truncation) ... ok
+test_exact_input_and_profile (verification.research.matrix.test_variable.PitchTests.test_exact_input_and_profile) ... ok
+test_published_objects_controls_and_all_measured_pairs (verification.research.matrix.test_variable.PitchTests.test_published_objects_controls_and_all_measured_pairs) ... ok
+test_qf_bv_detects_a_mismatched_term (verification.research.matrix.test_variable.PitchTests.test_qf_bv_detects_a_mismatched_term) ... ok
+test_surface_coordinates_are_related_to_the_top_left_pointer (verification.research.matrix.test_variable.PitchTests.test_surface_coordinates_are_related_to_the_top_left_pointer) ... ok
+test_unknown_stops_before_emission (verification.research.matrix.test_variable.PitchTests.test_unknown_stops_before_emission) ... ok
+test_unsafe_uses_are_rejected_before_solver_success (verification.research.matrix.test_variable.PitchTests.test_unsafe_uses_are_rejected_before_solver_success) ... ok
+
+----------------------------------------------------------------------
+Ran 54 tests in 41.936s
+
+OK
+$ python3 -B -m verification.research.matrix.variable --json layout.json
+PASS aarch64 O0 scalar, two widths, strided lanes [0, 0]
+PASS aarch64 O1 scalar, two widths, strided lanes [0, 0]
+PASS aarch64 O2 scalar, two widths, strided lanes [0, 0]
+PASS aarch64 O3 scalar, two widths, strided lanes [0, 0]
+PASS aarch64 O3 neon, two widths, strided lanes [0, 0]
+PASS riscv64 O0 scalar, two widths, strided lanes [0, 0]
+PASS riscv64 O1 scalar, two widths, strided lanes [0, 0]
+PASS riscv64 O2 scalar, two widths, strided lanes [0, 0]
+PASS riscv64 O3 scalar, two widths, strided lanes [0, 0]
+PASS riscv64 O3 rvv, two widths, strided lanes [64, 52]
+PASS x86_64 O0 scalar, two widths, strided lanes [0, 0]
+PASS x86_64 O1 scalar, two widths, strided lanes [0, 0]
+PASS x86_64 O2 scalar, two widths, strided lanes [0, 0]
+PASS x86_64 O3 scalar, two widths, strided lanes [0, 0]
+PASS x86_64 O3 sse2, two widths, strided lanes [0, 0]
+PASS wasm32 O0 scalar, two widths, strided lanes [0, 0]
+PASS wasm32 O1 scalar, two widths, strided lanes [0, 0]
+PASS wasm32 O2 scalar, two widths, strided lanes [0, 0]
+PASS wasm32 O3 scalar, two widths, strided lanes [0, 0]
+PASS wasm32 O3 simd128, two widths, strided lanes [0, 0]
+PASS 40 pitched builds, 6160 claims and exact replays, 60 negative controls
+PASS {'qemu': 17, 'native': 5, 'node': 5}, 110592 legal window calls plus 442368 rejected descriptors
+$ taskset -c 6 python3 -B -m verification.research.matrix.pitch_cost --json ab.json
+scalar u32 pitch=8: 18.89 -> 19.60 ns, 0.964x, 0/20
+scalar u32 pitch=13: 27.68 -> 19.87 ns, 1.395x, 20/20
+scalar u32 pitch=31: 45.13 -> 35.06 ns, 1.297x, 20/20
+scalar u32 pitch=64: 37.87 -> 39.04 ns, 0.970x, 6/20
+scalar u64 pitch=8: 27.53 -> 26.95 ns, 0.975x, 9/20
+scalar u64 pitch=13: 59.26 -> 50.87 ns, 1.183x, 20/20
+scalar u64 pitch=31: 79.02 -> 51.05 ns, 1.580x, 20/20
+scalar u64 pitch=64: 75.22 -> 74.32 ns, 1.009x, 11/20
+neon u32 pitch=8: 10.38 -> 11.30 ns, 0.919x, 0/20
+neon u32 pitch=13: 19.41 -> 13.57 ns, 1.436x, 20/20
+neon u32 pitch=31: 33.72 -> 27.93 ns, 1.202x, 20/20
+neon u32 pitch=64: 30.13 -> 26.17 ns, 1.143x, 20/20
+neon u64 pitch=8: 18.32 -> 18.57 ns, 0.984x, 6/20
+neon u64 pitch=13: 42.10 -> 27.53 ns, 1.524x, 20/20
+neon u64 pitch=31: 55.25 -> 38.18 ns, 1.461x, 20/20
+neon u64 pitch=64: 48.54 -> 54.83 ns, 0.867x, 2/20
+$ taskset -c 6 python3 -B -m verification.research.matrix.pitch_cost --reverse --json ba.json
+neon u64 pitch=8: 20.65 -> 22.52 ns, 0.916x, 1/20
+neon u64 pitch=13: 36.94 -> 28.61 ns, 1.263x, 20/20
+neon u64 pitch=31: 58.99 -> 37.87 ns, 1.564x, 20/20
+neon u64 pitch=64: 51.57 -> 60.42 ns, 0.862x, 6/20
+neon u32 pitch=8: 10.41 -> 11.28 ns, 0.925x, 0/20
+neon u32 pitch=13: 21.56 -> 14.39 ns, 1.503x, 20/20
+neon u32 pitch=31: 36.35 -> 26.47 ns, 1.357x, 20/20
+neon u32 pitch=64: 32.16 -> 26.32 ns, 1.221x, 20/20
+scalar u64 pitch=8: 25.02 -> 25.52 ns, 0.993x, 10/20
+scalar u64 pitch=13: 48.81 -> 40.97 ns, 1.176x, 18/20
+scalar u64 pitch=31: 73.40 -> 47.89 ns, 1.532x, 20/20
+scalar u64 pitch=64: 67.99 -> 59.45 ns, 1.163x, 20/20
+scalar u32 pitch=8: 18.99 -> 19.93 ns, 0.959x, 0/20
+scalar u32 pitch=13: 28.22 -> 20.19 ns, 1.404x, 20/20
+scalar u32 pitch=31: 47.30 -> 36.71 ns, 1.258x, 19/20
+scalar u32 pitch=64: 41.46 -> 40.78 ns, 1.016x, 10/20
+exit 0

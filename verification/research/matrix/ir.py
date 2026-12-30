@@ -23,14 +23,15 @@ JUMP = re.compile(r'br label %([\w.]+)')
 RET = re.compile(rf'ret i(32|64) ({ATOM})')
 
 
-def strided_form(lanes, width):
+def strided_form(lanes, width, *, variable=False):
     """Only LLVM 19 fixed vectors with a full, literal mask and full EVL."""
     typed = f'<{lanes} x i{width}> @llvm.experimental.vp.strided.load.v{lanes}i{width}.p0.i64'
     declaration = f'declare {typed}(ptr nocapture, i64, <{lanes} x i1>, i32) #1'
     mask = ', '.join(['i1 true'] * lanes)
+    stride = rf'({REG})' if variable else r'([1-9][0-9]{0,18})'
     pattern = (
         re.escape(f'tail call {typed}(ptr align {width // 8} ')
-        + rf'({REG}), i64 ([1-9][0-9]{{0,18}})'
+        + rf'({REG}), i64 {stride}'
         + re.escape(f', <{lanes} x i1> <{mask}>, i32 {lanes})')
     )
     return declaration, (lanes, width, re.compile(pattern))
@@ -95,7 +96,7 @@ def parse_header(line, law, target):
     return None
 
 
-def blocks(ir, law, target):
+def blocks(ir, law, target, *, header=parse_header, loads=STRIDED_LOADS):
     lines = [line.partition(';')[0].strip() for line in ir.splitlines()]
     lines = [line for line in lines if line]
     body = {}
@@ -105,7 +106,7 @@ def blocks(ir, law, target):
     for line in lines:
         if line.startswith('define '):
             need(not active and not finished, 'unexpected second definition')
-            bounds = parse_header(line, law, target)
+            bounds = header(line, law, target)
             active = True
         elif line == '}':
             need(active, 'mismatched LLVM function boundary')
@@ -119,7 +120,7 @@ def blocks(ir, law, target):
             else:
                 need(label, 'expected a block label')
                 body[label].append(line)
-        elif target == 'riscv64' and line in STRIDED_LOADS:
+        elif target == 'riscv64' and line in loads:
             continue
         elif not re.fullmatch(
             r'(?:source_filename|target datalayout|target triple) = "[^"]+"'
@@ -165,6 +166,9 @@ def blocks(ir, law, target):
 
 
 class Interpreter:
+    header = staticmethod(parse_header)
+    loads = STRIDED_LOADS
+
     def __init__(self, spec, target):
         self.target = target
         self.law = spec.law
@@ -433,10 +437,10 @@ class Interpreter:
         raise Rejected('M11', f'unsupported LLVM instruction: {rhs[:128]}')
 
     def check(self, ir):
-        order, bounds = blocks(ir, self.law, self.target)
+        order, bounds = blocks(ir, self.law, self.target, header=self.header, loads=self.loads)
         if self.target == 'riscv64':
             for line in ir.splitlines():
-                if form := STRIDED_LOADS.get(line.strip()):
+                if form := self.loads.get(line.strip()):
                     need(form not in self.strided, 'duplicate strided load declaration')
                     self.strided.append(form)
         for pos, (label, lines) in enumerate(order):

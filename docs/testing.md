@@ -96,6 +96,8 @@ python3 -B -m verification.vector.kernels --ark ../AID-Ark-1.0 --vesper ../Vespe
 
 ## Эксперимент matrix
 
+Для [транспонирования с переменным шагом](matrix-pitch.md#как-повторить) после сборки Rust запустите `python3 -B -m unittest -v verification.research.matrix.test_variable`, затем `python3 -B -m verification.research.matrix.variable --json layout.json` с новым путём отчёта. Отдельные запуски `verification.research.matrix.pitch_cost` измеряют нативное выполнение на одном процессоре.
+
 [Драйвер матричных вычислений](matrix.md) использует два анализатора. Для эксперимента соберите также пример Rust `matrix-spec`. Обычная сборка языка не требует этого примера и не принимает новую грамматику.
 
 ```bash

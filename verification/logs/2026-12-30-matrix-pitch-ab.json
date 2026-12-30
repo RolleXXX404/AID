@@ -1,0 +1,2204 @@
+{
+  "affinity": [
+    6
+  ],
+  "builds": [
+    {
+      "object_sha256": "a86e5e38a10085729507234d4e80e9c6298045297c39885b44130cbf1ab94d3e",
+      "profile": null,
+      "reference_sha256": "b132a754c4e8661919133e19891cb682cb8834b1e13252b0b0f7de5a269b607d",
+      "results": [
+        {
+          "flat": {
+            "median": 18.893678665161133,
+            "p95": 19.215347290039062
+          },
+          "median_ratio": 0.9639948515438332,
+          "pairs": [
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 4926302,
+              "pitched_ns": 5139375
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 4941614,
+              "pitched_ns": 5133542
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 4927344,
+              "pitched_ns": 5117395
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 4953073,
+              "pitched_ns": 5120365
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 4964427,
+              "pitched_ns": 5143802
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 4931406,
+              "pitched_ns": 5123333
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 4952656,
+              "pitched_ns": 5119062
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 4946719,
+              "pitched_ns": 5156041
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 5020729,
+              "pitched_ns": 5148490
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 5059531,
+              "pitched_ns": 5191667
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 5014740,
+              "pitched_ns": 5112916
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 4916094,
+              "pitched_ns": 5172969
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 5037188,
+              "pitched_ns": 5199896
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 4955990,
+              "pitched_ns": 5150312
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 4934792,
+              "pitched_ns": 5153645
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 5007864,
+              "pitched_ns": 5119375
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 4973125,
+              "pitched_ns": 5131302
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 4934167,
+              "pitched_ns": 5130208
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 5022187,
+              "pitched_ns": 5138594
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 4928125,
+              "pitched_ns": 5211614
+            }
+          ],
+          "pitch": 8,
+          "pitched": {
+            "median": 19.603670120239258,
+            "p95": 19.836029052734375
+          },
+          "wins": 0
+        },
+        {
+          "flat": {
+            "median": 27.682186126708984,
+            "p95": 27.936298370361328
+          },
+          "median_ratio": 1.3954289353433451,
+          "pairs": [
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 7282917,
+              "pitched_ns": 5166875
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 7275730,
+              "pitched_ns": 5192239
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 7282343,
+              "pitched_ns": 5187188
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 7250468,
+              "pitched_ns": 5241927
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 7255261,
+              "pitched_ns": 5192553
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 7258177,
+              "pitched_ns": 5227708
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 7221042,
+              "pitched_ns": 5311979
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 7323333,
+              "pitched_ns": 5216250
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 7266458,
+              "pitched_ns": 5304792
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 7292031,
+              "pitched_ns": 5164844
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 7246875,
+              "pitched_ns": 5170156
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 7230520,
+              "pitched_ns": 5235052
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 7242343,
+              "pitched_ns": 5227448
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 7235937,
+              "pitched_ns": 5217084
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 7281927,
+              "pitched_ns": 5167968
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 7247083,
+              "pitched_ns": 5194270
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 7273333,
+              "pitched_ns": 5172292
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 7251302,
+              "pitched_ns": 5199896
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 7242448,
+              "pitched_ns": 5237656
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 7340105,
+              "pitched_ns": 5259271
+            }
+          ],
+          "pitch": 13,
+          "pitched": {
+            "median": 19.86722183227539,
+            "p95": 20.236175537109375
+          },
+          "wins": 20
+        },
+        {
+          "flat": {
+            "median": 45.130353927612305,
+            "p95": 46.579837799072266
+          },
+          "median_ratio": 1.297295028224529,
+          "pairs": [
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 12022708,
+              "pitched_ns": 9135677
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 12048125,
+              "pitched_ns": 9135104
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 11850157,
+              "pitched_ns": 8982031
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 11389219,
+              "pitched_ns": 8763855
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 11791145,
+              "pitched_ns": 9318750
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 11432500,
+              "pitched_ns": 9764010
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 11724219,
+              "pitched_ns": 9266875
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 11636771,
+              "pitched_ns": 8985469
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 11874948,
+              "pitched_ns": 8890260
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 11980573,
+              "pitched_ns": 9440000
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 12210625,
+              "pitched_ns": 9664636
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 11647761,
+              "pitched_ns": 9487708
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 12303855,
+              "pitched_ns": 9244167
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 12192188,
+              "pitched_ns": 8941615
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 11954636,
+              "pitched_ns": 9037239
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 11784427,
+              "pitched_ns": 8842032
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 11811146,
+              "pitched_ns": 9261979
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 11685365,
+              "pitched_ns": 8992031
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 11668646,
+              "pitched_ns": 9536771
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 11889688,
+              "pitched_ns": 10054948
+            }
+          ],
+          "pitch": 31,
+          "pitched": {
+            "median": 35.05677032470703,
+            "p95": 37.246742248535156
+          },
+          "wins": 20
+        },
+        {
+          "flat": {
+            "median": 37.86782455444336,
+            "p95": 39.753517150878906
+          },
+          "median_ratio": 0.9703409791812218,
+          "pairs": [
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 9652865,
+              "pitched_ns": 8896094
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 9089532,
+              "pitched_ns": 9162396
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 9415105,
+              "pitched_ns": 10512396
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 9910365,
+              "pitched_ns": 10078959
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 9391041,
+              "pitched_ns": 10949115
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 10042656,
+              "pitched_ns": 11361198
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 9470937,
+              "pitched_ns": 10489688
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 9361354,
+              "pitched_ns": 9806406
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 9943281,
+              "pitched_ns": 10306927
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 10098073,
+              "pitched_ns": 9623177
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 9985989,
+              "pitched_ns": 10231927
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 10197084,
+              "pitched_ns": 10969062
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 9555104,
+              "pitched_ns": 9580000
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 10349687,
+              "pitched_ns": 9599062
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 9725520,
+              "pitched_ns": 10441198
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 10373593,
+              "pitched_ns": 9600573
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 9358230,
+              "pitched_ns": 10512344
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 10313437,
+              "pitched_ns": 10236718
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 10611771,
+              "pitched_ns": 10090625
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 10421146,
+              "pitched_ns": 11527813
+            }
+          ],
+          "pitch": 64,
+          "pitched": {
+            "median": 39.040842056274414,
+            "p95": 43.33953094482422
+          },
+          "wins": 6
+        }
+      ],
+      "word_bits": 32
+    },
+    {
+      "object_sha256": "7d613b2b6df419b33a821f5780a3da782baa54dc9951e2144f524c14d2e3c7af",
+      "profile": null,
+      "reference_sha256": "5a7a4aaebe9a397136cd361bc825a6df4a931c40f98f804cf7511bfb2e3fea67",
+      "results": [
+        {
+          "flat": {
+            "median": 27.53128433227539,
+            "p95": 32.268760681152344
+          },
+          "median_ratio": 0.9750437099183494,
+          "pairs": [
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 7540468,
+              "pitched_ns": 8156823
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 7432083,
+              "pitched_ns": 8620364
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 8459062,
+              "pitched_ns": 8374063
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 7983437,
+              "pitched_ns": 9178750
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 6621719,
+              "pitched_ns": 6861510
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 6048386,
+              "pitched_ns": 6185833
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 6705156,
+              "pitched_ns": 6965365
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 7259011,
+              "pitched_ns": 6718177
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 7151563,
+              "pitched_ns": 7031563
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 8154427,
+              "pitched_ns": 7544896
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 7719375,
+              "pitched_ns": 6917187
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 7193958,
+              "pitched_ns": 7398854
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 6277709,
+              "pitched_ns": 7638542
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 7803750,
+              "pitched_ns": 7345052
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 6769531,
+              "pitched_ns": 7097865
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 6960365,
+              "pitched_ns": 6470417
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 7240364,
+              "pitched_ns": 7598594
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 8728438,
+              "pitched_ns": 6475885
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 6463334,
+              "pitched_ns": 5975677
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 5919479,
+              "pitched_ns": 6710365
+            }
+          ],
+          "pitch": 8,
+          "pitched": {
+            "median": 26.949745178222656,
+            "p95": 32.88407897949219
+          },
+          "wins": 9
+        },
+        {
+          "flat": {
+            "median": 59.262413024902344,
+            "p95": 65.88459014892578
+          },
+          "median_ratio": 1.1830879913891303,
+          "pairs": [
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 17271250,
+              "pitched_ns": 13677240
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 18421407,
+              "pitched_ns": 15010000
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 16737031,
+              "pitched_ns": 13198750
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 15459583,
+              "pitched_ns": 13152865
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 15562291,
+              "pitched_ns": 14437812
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 16179739,
+              "pitched_ns": 11332500
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 16026094,
+              "pitched_ns": 11850156
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 15467187,
+              "pitched_ns": 14654062
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 14437083,
+              "pitched_ns": 13470625
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 16737969,
+              "pitched_ns": 14511927
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 17129323,
+              "pitched_ns": 13496718
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 15508281,
+              "pitched_ns": 13767552
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 15334167,
+              "pitched_ns": 12673125
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 16466666,
+              "pitched_ns": 14465416
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 14713594,
+              "pitched_ns": 12147292
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 14807396,
+              "pitched_ns": 12730000
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 16375885,
+              "pitched_ns": 14392656
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 12982917,
+              "pitched_ns": 12785729
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 14494739,
+              "pitched_ns": 11427395
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 15467292,
+              "pitched_ns": 12989010
+            }
+          ],
+          "pitch": 13,
+          "pitched": {
+            "median": 50.86779594421387,
+            "p95": 55.90081024169922
+          },
+          "wins": 20
+        },
+        {
+          "flat": {
+            "median": 79.0239372253418,
+            "p95": 90.58276748657227
+          },
+          "median_ratio": 1.5803850688976429,
+          "pairs": [
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 22335573,
+              "pitched_ns": 15803958
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 26342604,
+              "pitched_ns": 15955781
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 19595052,
+              "pitched_ns": 12330885
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 21870261,
+              "pitched_ns": 13568906
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 20558490,
+              "pitched_ns": 15011615
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 23659323,
+              "pitched_ns": 12636094
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 20788750,
+              "pitched_ns": 13932396
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 23745729,
+              "pitched_ns": 13414688
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 20471198,
+              "pitched_ns": 12818750
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 22005625,
+              "pitched_ns": 14001458
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 22426198,
+              "pitched_ns": 15315781
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 21927240,
+              "pitched_ns": 13979219
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 19087968,
+              "pitched_ns": 12856718
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 20516875,
+              "pitched_ns": 12883073
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 20642552,
+              "pitched_ns": 12589636
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 21625000,
+              "pitched_ns": 13079948
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 20553906,
+              "pitched_ns": 13822968
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 19032448,
+              "pitched_ns": 10985364
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 18910677,
+              "pitched_ns": 13348177
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 19067083,
+              "pitched_ns": 13039063
+            }
+          ],
+          "pitch": 31,
+          "pitched": {
+            "median": 51.04611396789551,
+            "p95": 60.287315368652344
+          },
+          "wins": 20
+        },
+        {
+          "flat": {
+            "median": 75.21957206726074,
+            "p95": 90.24858474731445
+          },
+          "median_ratio": 1.0085838738881698,
+          "pairs": [
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 23658125,
+              "pitched_ns": 23042396
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 20309999,
+              "pitched_ns": 20720833
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 19970365,
+              "pitched_ns": 16468438
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 19278437,
+              "pitched_ns": 22647917
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 24536771,
+              "pitched_ns": 24707292
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 17862240,
+              "pitched_ns": 17453333
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 19705781,
+              "pitched_ns": 21029895
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 19028489,
+              "pitched_ns": 23375104
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 20564636,
+              "pitched_ns": 20834323
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 20576719,
+              "pitched_ns": 19407864
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 19954114,
+              "pitched_ns": 17625573
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 18972760,
+              "pitched_ns": 19609479
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 19603490,
+              "pitched_ns": 18291198
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 19567188,
+              "pitched_ns": 19555312
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 19730938,
+              "pitched_ns": 19340677
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 17974375,
+              "pitched_ns": 19971302
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 21103437,
+              "pitched_ns": 17989843
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 18386666,
+              "pitched_ns": 18087135
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 21657396,
+              "pitched_ns": 19020208
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 17609636,
+              "pitched_ns": 18623802
+            }
+          ],
+          "pitch": 64,
+          "pitched": {
+            "median": 74.31636047363281,
+            "p95": 89.1689453125
+          },
+          "wins": 11
+        }
+      ],
+      "word_bits": 64
+    },
+    {
+      "object_sha256": "0370c03d0961bf7b335a3cca108a4445d9cefbc4886392f3dda45b2859f98458",
+      "profile": "neon",
+      "reference_sha256": "18e21b6eb4cc2a8ee81830da50ef4f5f2655a2e2327e8dc7c561fa7926d6a1a4",
+      "results": [
+        {
+          "flat": {
+            "median": 10.381538391113281,
+            "p95": 10.561943054199219
+          },
+          "median_ratio": 0.9193255925874129,
+          "pairs": [
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 2743698,
+              "pitched_ns": 2947136
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 2758020,
+              "pitched_ns": 2933177
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 2725729,
+              "pitched_ns": 3003490
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 2672240,
+              "pitched_ns": 2963072
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 2760208,
+              "pitched_ns": 2980365
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 2786459,
+              "pitched_ns": 2932604
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 2731927,
+              "pitched_ns": 2991146
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 2673750,
+              "pitched_ns": 2977031
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 2737761,
+              "pitched_ns": 2953802
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 2713125,
+              "pitched_ns": 2997917
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 2714583,
+              "pitched_ns": 2963646
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 2688333,
+              "pitched_ns": 2962864
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 2717187,
+              "pitched_ns": 2956354
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 2698437,
+              "pitched_ns": 2981042
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 2768750,
+              "pitched_ns": 2949948
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 2740104,
+              "pitched_ns": 2953125
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 2709896,
+              "pitched_ns": 2946979
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 2711614,
+              "pitched_ns": 2933802
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 2733958,
+              "pitched_ns": 2970573
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 2690469,
+              "pitched_ns": 3070208
+            }
+          ],
+          "pitch": 8,
+          "pitched": {
+            "median": 11.302825927734375,
+            "p95": 11.457405090332031
+          },
+          "wins": 0
+        },
+        {
+          "flat": {
+            "median": 19.41392707824707,
+            "p95": 19.904769897460938
+          },
+          "median_ratio": 1.4355587342044225,
+          "pairs": [
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 5166614,
+              "pitched_ns": 3418073
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 5091979,
+              "pitched_ns": 3522188
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 5158750,
+              "pitched_ns": 3707188
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 4985364,
+              "pitched_ns": 3593229
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 5123438,
+              "pitched_ns": 3562865
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 5115521,
+              "pitched_ns": 3532188
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 5082344,
+              "pitched_ns": 3683698
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 5076979,
+              "pitched_ns": 3515000
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 5200729,
+              "pitched_ns": 3668334
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 5210677,
+              "pitched_ns": 3590000
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 5030364,
+              "pitched_ns": 3568021
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 5052292,
+              "pitched_ns": 3679427
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 5034531,
+              "pitched_ns": 3645625
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 5240989,
+              "pitched_ns": 3546719
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 5144896,
+              "pitched_ns": 3452605
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 5086510,
+              "pitched_ns": 3528594
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 5052448,
+              "pitched_ns": 3525521
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 5061510,
+              "pitched_ns": 3575104
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 5052187,
+              "pitched_ns": 3553333
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 5217916,
+              "pitched_ns": 3501354
+            }
+          ],
+          "pitch": 13,
+          "pitched": {
+            "median": 13.573070526123047,
+            "p95": 14.052192687988281
+          },
+          "wins": 20
+        },
+        {
+          "flat": {
+            "median": 33.71963882446289,
+            "p95": 35.041969299316406
+          },
+          "median_ratio": 1.202188422189161,
+          "pairs": [
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 8861770,
+              "pitched_ns": 7625833
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 8991563,
+              "pitched_ns": 7291719
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 8794375,
+              "pitched_ns": 7621042
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 9300573,
+              "pitched_ns": 7207604
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 9186042,
+              "pitched_ns": 7378542
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 9115730,
+              "pitched_ns": 7316042
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 9063906,
+              "pitched_ns": 8394635
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 8658541,
+              "pitched_ns": 7122031
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 8831562,
+              "pitched_ns": 7312813
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 8536770,
+              "pitched_ns": 7634219
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 8729011,
+              "pitched_ns": 7468385
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 8903334,
+              "pitched_ns": 6984011
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 8847240,
+              "pitched_ns": 7254792
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 8793333,
+              "pitched_ns": 7393750
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 8918646,
+              "pitched_ns": 7196823
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 8655364,
+              "pitched_ns": 7047136
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 9004739,
+              "pitched_ns": 7584011
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 8646250,
+              "pitched_ns": 7326510
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 8789583,
+              "pitched_ns": 7379531
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 8629532,
+              "pitched_ns": 7211146
+            }
+          ],
+          "pitch": 31,
+          "pitched": {
+            "median": 27.928451538085938,
+            "p95": 29.122234344482422
+          },
+          "wins": 20
+        },
+        {
+          "flat": {
+            "median": 30.128856658935547,
+            "p95": 31.024810791015625
+          },
+          "median_ratio": 1.1430428196235447,
+          "pairs": [
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 8122396,
+              "pitched_ns": 6655104
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 7943959,
+              "pitched_ns": 6916198
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 7931875,
+              "pitched_ns": 7064218
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 7896614,
+              "pitched_ns": 7053125
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 8270885,
+              "pitched_ns": 6692239
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 8044740,
+              "pitched_ns": 6890000
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 8132968,
+              "pitched_ns": 7203906
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 7655261,
+              "pitched_ns": 6988073
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 7899584,
+              "pitched_ns": 6828333
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 7992864,
+              "pitched_ns": 6558802
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 7623021,
+              "pitched_ns": 6710260
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 7762083,
+              "pitched_ns": 6559115
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 7562552,
+              "pitched_ns": 6831094
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 7671771,
+              "pitched_ns": 6893125
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 7979583,
+              "pitched_ns": 6921198
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 7974688,
+              "pitched_ns": 6840782
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 7287396,
+              "pitched_ns": 7003281
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 7770000,
+              "pitched_ns": 6720573
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 7822865,
+              "pitched_ns": 6877343
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 7467240,
+              "pitched_ns": 6824584
+            }
+          ],
+          "pitch": 64,
+          "pitched": {
+            "median": 26.165246963500977,
+            "p95": 26.947853088378906
+          },
+          "wins": 20
+        }
+      ],
+      "word_bits": 32
+    },
+    {
+      "object_sha256": "e5893b95cfc1f59714f7bb8f64baf0c06b02913338b3a539097f25053dd6d0a1",
+      "profile": "neon",
+      "reference_sha256": "d47c89b300f1a4358579c7fbec8db2cd14531a832766b58d1c37902ed651d383",
+      "results": [
+        {
+          "flat": {
+            "median": 18.317996978759766,
+            "p95": 18.83049774169922
+          },
+          "median_ratio": 0.9843298985528924,
+          "pairs": [
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 4793855,
+              "pitched_ns": 4869895
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 4806719,
+              "pitched_ns": 5038698
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 4799166,
+              "pitched_ns": 4878021
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 4721771,
+              "pitched_ns": 4865313
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 4980729,
+              "pitched_ns": 4974011
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 4674844,
+              "pitched_ns": 4837187
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 4851406,
+              "pitched_ns": 5123750
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 4779010,
+              "pitched_ns": 4855365
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 4722136,
+              "pitched_ns": 4778854
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 4770834,
+              "pitched_ns": 4789584
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 4804740,
+              "pitched_ns": 4749635
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 4786823,
+              "pitched_ns": 5068021
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 4883073,
+              "pitched_ns": 4788593
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 4832969,
+              "pitched_ns": 4994063
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 4764531,
+              "pitched_ns": 4884115
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 4786303,
+              "pitched_ns": 5056198
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 4827969,
+              "pitched_ns": 4765521
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 4916146,
+              "pitched_ns": 4869531
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 4813073,
+              "pitched_ns": 4845625
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 4936302,
+              "pitched_ns": 4719844
+            }
+          ],
+          "pitch": 8,
+          "pitched": {
+            "median": 18.56774139404297,
+            "p95": 19.332965850830078
+          },
+          "wins": 6
+        },
+        {
+          "flat": {
+            "median": 42.09677314758301,
+            "p95": 44.33770751953125
+          },
+          "median_ratio": 1.5237705132192298,
+          "pairs": [
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 10689896,
+              "pitched_ns": 7715000
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 11589584,
+              "pitched_ns": 7206562
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 10891094,
+              "pitched_ns": 7207656
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 11302969,
+              "pitched_ns": 8041718
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 11045833,
+              "pitched_ns": 7146979
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 12093177,
+              "pitched_ns": 7934844
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 11622864,
+              "pitched_ns": 7525104
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 11012343,
+              "pitched_ns": 7224010
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 11050937,
+              "pitched_ns": 7064531
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 10821875,
+              "pitched_ns": 7103386
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 10492395,
+              "pitched_ns": 7228802
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 11025000,
+              "pitched_ns": 7709323
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 10812500,
+              "pitched_ns": 7124635
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 10420521,
+              "pitched_ns": 7765208
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 10890105,
+              "pitched_ns": 7442291
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 11196146,
+              "pitched_ns": 7222552
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 10721875,
+              "pitched_ns": 7205990
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 11204531,
+              "pitched_ns": 7043125
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 11448750,
+              "pitched_ns": 7210208
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 11423906,
+              "pitched_ns": 7096927
+            }
+          ],
+          "pitch": 13,
+          "pitched": {
+            "median": 27.528305053710938,
+            "p95": 30.269027709960938
+          },
+          "wins": 20
+        },
+        {
+          "flat": {
+            "median": 55.247446060180664,
+            "p95": 58.912635803222656
+          },
+          "median_ratio": 1.461148066074864,
+          "pairs": [
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 16164166,
+              "pitched_ns": 10490625
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 15359479,
+              "pitched_ns": 10051875
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 14507188,
+              "pitched_ns": 9881771
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 15219323,
+              "pitched_ns": 10835625
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 13961615,
+              "pitched_ns": 10206146
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 15443594,
+              "pitched_ns": 10619844
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 14884323,
+              "pitched_ns": 9683803
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 14431771,
+              "pitched_ns": 9925677
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 14052396,
+              "pitched_ns": 9282500
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 14233073,
+              "pitched_ns": 9472031
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 14458385,
+              "pitched_ns": 9454948
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 15400625,
+              "pitched_ns": 10610313
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 14065729,
+              "pitched_ns": 9799427
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 15101511,
+              "pitched_ns": 10669635
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 14992292,
+              "pitched_ns": 10333802
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 14317135,
+              "pitched_ns": 9965261
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 14909531,
+              "pitched_ns": 10109167
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 14019896,
+              "pitched_ns": 9539323
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 13983072,
+              "pitched_ns": 9275365
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 13720938,
+              "pitched_ns": 10263229
+            }
+          ],
+          "pitch": 31,
+          "pitched": {
+            "median": 38.179656982421875,
+            "p95": 40.7014274597168
+          },
+          "wins": 20
+        },
+        {
+          "flat": {
+            "median": 48.53814697265625,
+            "p95": 50.95759963989258
+          },
+          "median_ratio": 0.866603593482743,
+          "pairs": [
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 13181666,
+              "pitched_ns": 11905833
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 12737031,
+              "pitched_ns": 16528594
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 13006771,
+              "pitched_ns": 14098229
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 12346927,
+              "pitched_ns": 12702916
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 13193438,
+              "pitched_ns": 15139791
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 12269479,
+              "pitched_ns": 16937344
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 13718906,
+              "pitched_ns": 13356406
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 12220781,
+              "pitched_ns": 14225885
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 12525156,
+              "pitched_ns": 13715521
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 12817239,
+              "pitched_ns": 16230781
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 13358229,
+              "pitched_ns": 17184375
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 11963698,
+              "pitched_ns": 14400156
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 13205729,
+              "pitched_ns": 17023177
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 12304791,
+              "pitched_ns": 16724270
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 12855573,
+              "pitched_ns": 14917708
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 12654843,
+              "pitched_ns": 16803229
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 12835417,
+              "pitched_ns": 12919583
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 12700469,
+              "pitched_ns": 13944896
+            },
+            {
+              "calls": 262144,
+              "first": 0,
+              "flat_ns": 12710937,
+              "pitched_ns": 13859479
+            },
+            {
+              "calls": 262144,
+              "first": 1,
+              "flat_ns": 12638229,
+              "pitched_ns": 14345208
+            }
+          ],
+          "pitch": 64,
+          "pitched": {
+            "median": 54.827430725097656,
+            "p95": 64.93826675415039
+          },
+          "wins": 2
+        }
+      ],
+      "word_bits": 64
+    }
+  ],
+  "cc": "14.2.0",
+  "host": "aarch64",
+  "llvm": "19.1.7",
+  "reverse": false,
+  "rounds": 20
+}
