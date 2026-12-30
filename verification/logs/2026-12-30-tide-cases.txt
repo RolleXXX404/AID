@@ -1,0 +1,146 @@
+UTC 2026-12-30T21:06:59Z, Linux AArch64 local Tide
+PASS files 321 manifest 1eb1ee2f9cd71aa0b705494891b9295f58cb1cf3a546e2da588599586586ee30 snapshot d0fb9c7181fe0a040dd3af7faabb9f2ecc6ca526
+PASS files 321 manifest 1eb1ee2f9cd71aa0b705494891b9295f58cb1cf3a546e2da588599586586ee30 snapshot d0fb9c7181fe0a040dd3af7faabb9f2ecc6ca526
+UTC 2026-12-30T21:07:13Z, exit 0
+
+UTC 2026-12-30T21:07:35Z, Linux AArch64 local Tide
+$ python3 -B tools/validate.py
+f32 13 definitions, 108 obligations, 4 builds, 480 steps, 532 calls
+f64 13 definitions, 108 obligations, 4 builds, 480 steps, 532 calls
+OK · local evidence, IR, ABI, objects, source, HTML and both Wasm binaries
+UTC 2026-12-30T21:07:36Z, exit 0
+
+UTC 2026-12-30T21:09:32Z, Linux AArch64, local language changes to d0fb9c7181fe0a040dd3af7faabb9f2ecc6ca526
+record Python exit 1 {"file": "tests/record.aid", "line": 8, "column": 12, "end_column": 13, "code": "E16", "message": "possible overflow in +, computed 1..42
+record Rust exit 1 {"file":"tests/record.aid","code":"E16","line":8,"column":12,"end_column":13,"message":"possible overflow in + for u32","notes":[],"help"
+range Python exit 1 {"file": "tests/range.aid", "line": 7, "column": 9, "end_column": 12, "code": "E24", "message": "store index not proven within 0..15", "n
+range Rust exit 1 {"file":"tests/range.aid","code":"E24","line":7,"column":9,"end_column":12,"message":"buffer store index not proved in bounds","notes":[]
+static Python exit 1 {"file": "tests/static.aid", "line": 3, "column": 51, "end_column": 53, "code": "E72", "message": "postcondition 2 (j=0) is false in the
+static Rust exit 1 {"file":"tests/static.aid","code":"E72","line":3,"column":51,"end_column":53,"message":"postcondition 2 (j=0) is false in the induction m
+prefix Python exit 0 OK: fill
+prefix Rust exit 0 OK: fill
+PASS all four paired probes match d0fb9c7
+UTC 2026-12-30T21:09:51Z, exit 0
+
+UTC 2026-12-30T21:12:12Z, Linux AArch64, isolated energy and local caller. AID 3b686086e0dee09470dc1a021384a752d9bb9292
+OBSERVED 32 ok accepted by both 5 local claims, energy 2.0 obj e39ec5bbfb069e4dcda89122948896d1d4e105ce59fed19585db46aa36ddba91
+OBSERVED 32 repeat accepted by both 5 local claims, energy 16384.0 obj 5981c392fb48a735f614de0d8961da4eeb9ba13efb72b23b6fcb5b4eac729c3f
+PASS 32 sum E88 Python + Rust
+OBSERVED 64 ok accepted by both 5 local claims, energy 2.0 obj f9f061f0eac9d45b94bb898a888fbb8b6a350519ebdb2ba8334fa9b1443675c0
+OBSERVED 64 repeat accepted by both 5 local claims, energy 16384.0 obj 35f541b8d8765ace4f70beeb96a5e2b045603a9ac94d2841984d22c5e9edbc25
+PASS 64 sum E88 Python + Rust
+UTC 2026-12-30T21:12:41Z, exit 0
+
+UTC 2026-12-30T21:19:55Z, Linux AArch64, local archive 3b686086e0dee09470dc1a021384a752d9bb9292
+e29ad18c29ef86b62ddca6979bf361575bb5d7be9b425fdc974ef567968d7300  target/release/aidc-rs
+PASS isolated archived compiler and matching release executable
+UTC 2026-12-30T21:19:58Z, exit 0
+
+UTC 2026-12-30T21:19:18Z, Linux AArch64, AID 3b686086e0dee09470dc1a021384a752d9bb9292
+$ python3 -B -m verification.tide prepare ../Tide $out
+PASS local Tide inputs 1eb1ee2f9cd71aa0b705494891b9295f58cb1cf3a546e2da588599586586ee30, 321 checked, native host aarch64
+UTC 2026-12-30T21:19:24Z, exit 0
+
+UTC 2026-12-30T21:21:43Z, Linux AArch64, CPU 4. AID 3b686086e0dee09470dc1a021384a752d9bb9292, supplied sources
+$ bash tools/build.sh 32
+OK: survey, disturb, begin_solve, step, march
+OK: survey, disturb, begin_solve, step, march
+7219bac29ec65fee9a3889e5b77e476a2c5147a9a626dfd80df9be4de5b637b2  build/f32/wasm32.py.ll
+753892143a3964a233f538b0389bdee8ffa7de5eed40575cb606420064b61da0  build/f32/x86_64.py.ll
+2cd94983e2123eb7f260ac86027ab427c25a300a07845566af450a8db942e02e  build/f32/aarch64.py.ll
+f0358d0c77021c45e30eea8c7db76014602a6b8129f23e3a105707220efda287  build/f32/riscv64.py.ll
+note: wasm32 O3 expand loops: reachable backedges raw=9, target=29
+note: wasm32 O3 simd128 confirmed SIMD in disturb, attempt
+note: wasm32 O3 module.wasm exports survey, disturb, begin_solve, step, march, memory supplied by env.__linear_memory
+OK: build/f32/run.bp4mzeeJ/kit/report.json
+note: x86_64 O3 expand loops: reachable backedges raw=9, target=29
+note: x86_64 O3 avx2 confirmed SIMD in disturb, attempt
+OK: build/f32/run.jVQpHvyU/kit/report.json
+note: aarch64 O3 expand loops: reachable backedges raw=9, target=29
+note: aarch64 O3 neon confirmed SIMD in disturb, begin_solve, attempt
+OK: build/f32/run.0oGGLD9E/kit/report.json
+note: riscv64 O3 expand loops: reachable backedges raw=9, target=28
+OK: build/f32/run.CYPPHBrU/kit/report.json
+PASS builds f32 UTC 2026-12-30T21:26:25Z
+$ bash tools/build.sh 64
+OK: survey, disturb, begin_solve, step, march
+OK: survey, disturb, begin_solve, step, march
+2d88f8ee13d30f95be2c1c577c33979b26039872bdb24bbd86e1bac76ca9a73e  build/f64/wasm32.py.ll
+557689b54cad70ed3b26fafbcc77acb3b46e4644773e5d71738aca7fbd86bf75  build/f64/x86_64.py.ll
+b9cd599b7e40a653af9c9771d217a795a1f9ada797526df2584383b81c8c8759  build/f64/aarch64.py.ll
+3cd0fb7fb6498e82ebdba7548219216616d4d160fb83bd2da2a201af409c10e0  build/f64/riscv64.py.ll
+note: wasm32 O3 expand loops: reachable backedges raw=9, target=29
+note: wasm32 O3 simd128 confirmed SIMD in disturb, attempt
+note: wasm32 O3 module.wasm exports survey, disturb, begin_solve, step, march, memory supplied by env.__linear_memory
+OK: build/f64/run.msmWc4Lo/kit/report.json
+note: x86_64 O3 expand loops: reachable backedges raw=9, target=29
+note: x86_64 O3 avx2 confirmed SIMD in disturb, attempt
+OK: build/f64/run.rqeK3LKX/kit/report.json
+note: aarch64 O3 expand loops: reachable backedges raw=9, target=29
+note: aarch64 O3 neon confirmed SIMD in disturb, begin_solve, attempt
+OK: build/f64/run.qKdlcYia/kit/report.json
+note: riscv64 O3 expand loops: reachable backedges raw=9, target=28
+OK: build/f64/run.UabnG4oE/kit/report.json
+PASS builds f64 UTC 2026-12-30T21:35:59Z
+$ python3 -B -m verification.tide compare ../Tide $out
+PASS f32 aarch64 IR, object and ABI 2728 50163ce43958c5631e8d14800a8d89e4533c5618ff82ce5636888ec15f57b48c
+PASS f32 riscv64 IR, object and ABI 3360 8882190eab2785df0a47ca8f838c15b62a86a7200bdb03344a0d8cac9047fcbb
+PASS f32 x86_64 IR, object and ABI 2896 e8ed0e600d1cb8360ff192ae36d5885704eb17ce0969073751a06e95c66776ff
+PASS f32 wasm32 IR, object and ABI 2962 7439f39239701c52c015aa955ae7d3eb90b2be00f489587bf79ec8e5600a2387
+PASS f32 13 definitions, 108 claims, 40 invariant checks
+PASS f64 aarch64 IR, object and ABI 2584 57196941a8408d87fb348c37c57ce4904c2b33692e42bcf43481004562a8b23a
+PASS f64 riscv64 IR, object and ABI 3368 29e59618e72f5413ebb6950b4fe00a11d10e47802b3f43958ddf027c7c28de02
+PASS f64 x86_64 IR, object and ABI 2928 d28e26bdea5ffcdf34681f70c7cbae98c69374358cd8cb9b2a1f11c5b85a77ed
+PASS f64 wasm32 IR, object and ABI 3111 efea6c7ade3cb96d4d23eca859c675bbb4857d87e62635c3d784b582444beba8
+PASS f64 13 definitions, 108 claims, 40 invariant checks
+PASS all eight native and guest bundles
+UTC 2026-12-30T21:36:05Z, exit 0
+
+UTC 2026-12-30T21:48:01Z, Linux AArch64 plain release-3b68608, CPU 7
+$ python3 -B -u tools/previous.py
+59-prefix-all E02 E72 E72
+previous decisions 60 differences []
+$ python3 -B -u tools/interpret.py
+16381 3 0 [1.5, 1.5, 1.5]
+16384 0 0 [1.0, 1.0, 1.0]
+16384 1 1 [1.0, 1.0, 1.0]
+PASS interpreter report matches original
+UTC 2026-12-30T21:49:40Z, exit 0
+
+UTC 2026-12-30T21:43:36Z, Linux AArch64 plain release-3b68608, CPU 7
+$ python3 -B -u tools/blindspot.py
+{'python': 105, 'rust': 105, 'original': {'gamma': 2.0, 'status': 0, 'tick': 1}, 'mutant': {'gamma': 0.0, 'status': 7, 'tick': 0}}
+$ python3 -B -u tools/blindspot.py --repeat-first
+{'python': 108, 'rust': 108, 'original': {'gamma': 2.0, 'status': 0, 'tick': 1}, 'mutant': {'gamma': 16384.0, 'status': 0, 'tick': 1}}
+MATCH norm {'python': 105, 'rust': 105, 'original': {'gamma': 2.0, 'status': 0, 'tick': 1}, 'mutant': {'gamma': 0.0, 'status': 7, 'tick': 0}}
+MATCH repeat {'python': 108, 'rust': 108, 'original': {'gamma': 2.0, 'status': 0, 'tick': 1}, 'mutant': {'gamma': 16384.0, 'status': 0, 'tick': 1}}
+UTC 2026-12-30T21:45:26Z, exit 0
+
+UTC 2026-12-30T21:45:26Z, Linux AArch64 plain release-3b68608, CPU 7
+$ python3 -B -u tools/negative.py
+prefix OK OK
+range E24 E24
+record E16 E16
+static E72 E72
+overwrite-before-commit E74 E74
+wrong-east-neighbour E88 E88
+late-skip E88 E88
+wrong-beta-sign E74 E74
+swap-residual E74 E74
+alias E95 E95
+bad-norm E88 E88
+OBSERVED overwrite-before-commit python E74 overwrite-before-commit.aid:275:21: E74: solver returned unknown (canceled) in attempt, postcondition 4, query 4, (check-sat-using (or-el
+OBSERVED overwrite-before-commit rust E74 overwrite-before-commit.aid:275:21: E74: solver returned unknown in attempt, postcondition 4, query 4, (check-sat-using (or-else (then si
+OBSERVED wrong-east-neighbour python E88 wrong-east-neighbour.aid:62:9: E88: invariant 2 is false during preservation
+OBSERVED wrong-east-neighbour rust E88 wrong-east-neighbour.aid:62:9: E88: invariant 2 is false during preservation
+OBSERVED late-skip python E88 late-skip.aid:154:9: E88: invariant 2 is false during preservation
+OBSERVED late-skip rust E88 late-skip.aid:154:9: E88: invariant 2 is false during preservation
+OBSERVED wrong-beta-sign python E74 wrong-beta-sign.aid:287:21: E74: solver returned unknown (canceled) in attempt, postcondition 10, query 10, (check-sat-using (or-else (th
+OBSERVED wrong-beta-sign rust E74 wrong-beta-sign.aid:287:21: E74: solver returned unknown in attempt, postcondition 10, query 10, (check-sat-using (or-else (then simplify
+OBSERVED swap-residual python E74 swap-residual.aid:279:21: E74: solver returned unknown (canceled) in attempt, postcondition 8, query 8, (check-sat-using (or-else (then s
+OBSERVED swap-residual rust E74 swap-residual.aid:279:21: E74: solver returned unknown in attempt, postcondition 8, query 8, (check-sat-using (or-else (then simplify bit
+OBSERVED alias python E95 alias.aid:333:45: E95: overlapping arguments to a mutable call
+OBSERVED alias rust E95 alias.aid:333:45: E95: overlapping arguments to a mutable call
+OBSERVED bad-norm python E88 bad-norm.aid:40:51: E88: invariant 2 is false during preservation
+OBSERVED bad-norm rust E88 bad-norm.aid:40:51: E88: invariant 2 is false during preservation
+UTC 2026-12-30T21:48:01Z, exit 0

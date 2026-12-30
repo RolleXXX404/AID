@@ -1,0 +1,90 @@
+UTC 2026-12-30T21:32:13Z, Linux AArch64 plain release-3b68608, CPU 7
+$ python3 -B -u tools/oracle.py 32
+32 0 {'i': 240, 'rmse_truth': 6.672179718203474e-08, 'rmse_fft': 6.672967231015067e-08, 'residual_sq': 7.149502208791611e-14, 'gamma': 1.553671199940737e-14}
+32 0.001 {'i': 240, 'rmse_truth': 0.0009218686468926648, 'rmse_fft': 1.6308843627793896e-07, 'residual_sq': 0.016389988362789154, 'gamma': 3.362938318660427e-14}
+Wasm: all 532 calls matched AArch64, including scratch and padding.
+UTC 2026-12-30T21:32:17Z, exit 0
+
+UTC 2026-12-30T21:35:36Z, Linux AArch64 plain release-3b68608, CPU 3
+$ python3 -B -u tools/oracle.py 64
+64 0 {'i': 240, 'rmse_truth': 5.439755818183945e-09, 'rmse_fft': 5.439755805118816e-09, 'residual_sq': 3.1983309759583775e-14, 'gamma': 1.53710469278801e-14}
+64 0.001 {'i': 240, 'rmse_truth': 0.0009218510676635937, 'rmse_fft': 5.505690485404395e-09, 'residual_sq': 0.016390028471150217, 'gamma': 1.631627495193697e-14}
+Wasm: all 532 calls matched AArch64, including scratch and padding.
+UTC 2026-12-30T21:36:08Z, exit 0
+
+UTC 2026-12-30T21:36:39Z, Linux AArch64 plain release-3b68608, CPU 4
+$ python3 -B -u tools/cross.py
+{'bits': 32, 'target': 'aarch64', 'iterations': 48, 'stale_ticket': 4, 'bytes': 852032, 'sha256': 'c254d2ef8c24e1039e141b037293274eddcdd6b32915b05516badcd7b8795334'}
+{'bits': 32, 'target': 'riscv64', 'iterations': 48, 'stale_ticket': 4, 'bytes': 852032, 'sha256': 'c254d2ef8c24e1039e141b037293274eddcdd6b32915b05516badcd7b8795334'}
+{'bits': 64, 'target': 'aarch64', 'iterations': 48, 'stale_ticket': 4, 'bytes': 1704000, 'sha256': '5b848e90310d23959ebc5d24af8e080affd3b33b0c328ad39aea06fa97f21bd5'}
+{'bits': 64, 'target': 'riscv64', 'iterations': 48, 'stale_ticket': 4, 'bytes': 1704000, 'sha256': '5b848e90310d23959ebc5d24af8e080affd3b33b0c328ad39aea06fa97f21bd5'}
+PASS all four state dumps and metadata match supplied cross.json
+UTC 2026-12-30T21:36:43Z, exit 0
+
+UTC 2026-12-30T21:38:06Z, Linux AArch64, local Tide link comparison
+LLD 23.1.5 (/checkout/src/llvm-project/llvm 0a5579eb649d3634a9c30ac873300cc2944fa070)
+$ wasm-ld --no-entry --fatal-warnings --import-memory=env,__linear_memory --stack-first -z stack-size=0 module.o -o module.wasm
+7439f39239701c52c015aa955ae7d3eb90b2be00f489587bf79ec8e5600a2387  module.o
+f59c0ea9572c85c83514c7ec340847747941b98fb9b691a5f9d767d58e089629  module.wasm
+PASS f32 exact linked module
+$ wasm-ld --no-entry --fatal-warnings --import-memory=env,__linear_memory --stack-first -z stack-size=0 module.o -o module.wasm
+efea6c7ade3cb96d4d23eca859c675bbb4857d87e62635c3d784b582444beba8  module.o
+fcb762d2915c486c1caff8ac27ff58a6a7cf9fc093aa43054694bdc414aa9115  module.wasm
+PASS f64 exact linked module
+$ python3 -B tools/site.py
+fc21b9a6b888ef266142bd0de3c78d9d4e39df31942c8167c0efce9a247ff4f8  Tide.html
+PASS exact offline document, including embedded source and both built Wasm payloads
+UTC 2026-12-30T21:38:08Z, exit 0
+
+UTC 2026-12-30T21:38:21Z, Linux AArch64 linked release-3b68608, CPU 4,5,7
+fc21b9a6b888ef266142bd0de3c78d9d4e39df31942c8167c0efce9a247ff4f8  Tide.html
+$ python3 -B tools/ui.py
+1350 [] 48 0,12960
+offline OK, f32/f64, all screens, controls, rejection, 240 steps, both downloads
+390 [] 48 0,12960
+offline OK, f32/f64, all screens, controls, rejection, 240 steps, both downloads
+UTC 2026-12-30T21:38:52Z, exit 0
+
+UTC 2026-12-30T21:51:58Z, Linux AArch64, CPU 7. Changes to c26dbbdb07091e5fd474651403ea5f88040d55af
+$ python3 -B -m verification.tide record ../Tide $out
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 original 515 inputs 584 bytes 598054be1003ad96bc352b4af095ab1fc99011b7e25b96a608e0212f13a789fe
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 compute-first 515 inputs 584 bytes 598054be1003ad96bc352b4af095ab1fc99011b7e25b96a608e0212f13a789fe
+objects equal aarch64 True
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 original 515 inputs 744 bytes 62d9ed6b5df2a19af6ea8d6234b8ea7c47ac66b968e2b75d792fe2ffe73ffbea
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 compute-first 515 inputs 744 bytes 655929e8be782d821729ebb88b299e3239f70a75dada7e02a73fcf41b4276889
+objects equal riscv64 False
+PASS same assembly lines riscv64
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 original 515 inputs 544 bytes 1f3f9f8919cb8e30224f7896a7ac1b966ad27089b3db3d7dfa4189cd6ba39a29
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 compute-first 515 inputs 544 bytes 8d9bb698af6b030c26dffa5eaabf0d04a73e35122695877d4749681a95f7f4a8
+objects equal x86_64 False
+PASS same assembly lines x86_64
+PASS Node Wasm32 C11 guest, zero imports
+PASS wasm32 original 515 inputs 225 bytes 1c28d4234a76a5846377e782aa03282cdd11610354ba596012fa8870c332015d
+PASS Node Wasm32 C11 guest, zero imports
+PASS wasm32 compute-first 515 inputs 225 bytes 1c28d4234a76a5846377e782aa03282cdd11610354ba596012fa8870c332015d
+objects equal wasm32 True
+UTC 2026-12-30T21:52:06Z, exit 0
+
+UTC 2026-12-30T21:40:33Z, Linux AArch64, CPU 7. Changes to 78005e336e41a7e7c14f7110fe2c11de7ed2f594
+$ python3 -B -m verification.tide law ../Tide $out
+PASS f32 Rust 108 claims plus {'input': 'a', 'elements': 16384, 'element': 'f32', 'accumulator': 'f32', 'initial': '+0', 'order': 'ascending', 'operations': ['mul.rne', 'add.rne']}
+PASS f32 x86_64 108 claims, identical ABI, IR and object e8ed0e600d1cb8360ff192ae36d5885704eb17ce0969073751a06e95c66776ff
+PASS f32 wasm32 108 claims, identical ABI, IR and object 7439f39239701c52c015aa955ae7d3eb90b2be00f489587bf79ec8e5600a2387
+PASS f32 aarch64 108 claims, identical ABI, IR and object 50163ce43958c5631e8d14800a8d89e4533c5618ff82ce5636888ec15f57b48c
+PASS f32 riscv64 108 claims, identical ABI, IR and object 8882190eab2785df0a47ca8f838c15b62a86a7200bdb03344a0d8cac9047fcbb
+PASS f32 Python and Rust reject repeated word after ordinary checks E73 (38, 4)
+PASS f64 Rust 108 claims plus {'input': 'a', 'elements': 16384, 'element': 'f64', 'accumulator': 'f64', 'initial': '+0', 'order': 'ascending', 'operations': ['mul.rne', 'add.rne']}
+PASS f64 x86_64 108 claims, identical ABI, IR and object d28e26bdea5ffcdf34681f70c7cbae98c69374358cd8cb9b2a1f11c5b85a77ed
+PASS f64 wasm32 108 claims, identical ABI, IR and object efea6c7ade3cb96d4d23eca859c675bbb4857d87e62635c3d784b582444beba8
+PASS f64 aarch64 108 claims, identical ABI, IR and object 57196941a8408d87fb348c37c57ce4904c2b33692e42bcf43481004562a8b23a
+PASS f64 riscv64 108 claims, identical ABI, IR and object 29e59618e72f5413ebb6950b4fe00a11d10e47802b3f43958ddf027c7c28de02
+PASS f64 Python and Rust reject repeated word after ordinary checks E73 (38, 4)
+UTC 2026-12-30T21:42:49Z, exit 0
