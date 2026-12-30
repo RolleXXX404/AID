@@ -1256,3 +1256,32 @@ fn buffer_size_does_not_unroll_the_solver_model() {
     body.push_str("return 0;}");
     error(&body, "E81");
 }
+
+#[test]
+fn float_cast_preprocessing_keeps_theory_obligations_and_models() {
+    for source in ["f32", "f64"] {
+        for dest in ["i32", "i64", "u32", "u64"] {
+            let text = format!(
+                "proc scaled(x:{source})->{dest} uses[fp]
+                ensures[!fits_{dest}(x*2.0)=>result==0,
+                        fits_{dest}(x*2.0)=>result=={dest}(x*2.0)] {{
+                    let y:{dest}=fit(x*2.0) else return 0;
+                    return y;
+                }}"
+            );
+            let m = compile(&text, Target::Wasm32).unwrap();
+            let query = &m.postconditions_smt2().unwrap()[0].1;
+            assert_eq!(query.matches("sat-preprocess fail-if-undecided").count(), 2);
+            for (bad, n) in [
+                (text.replace("return 0;", "return 1;"), 1),
+                (text.replace("return y;", "return y+%1;"), 2),
+            ] {
+                let err = compile(&bad, Target::Wasm32).err().unwrap();
+                assert_eq!(err.code, "E72");
+                let trace = err.counterexample.unwrap();
+                assert_eq!(trace.condition, n);
+                assert!(trace.inputs["x"].starts_with("0x"));
+            }
+        }
+    }
+}

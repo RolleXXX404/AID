@@ -182,6 +182,16 @@ fn large_context(program: &str) -> bool {
 
 pub(crate) fn check_command(program: &str) -> &'static str {
     if program.starts_with("(set-logic QF_FPBV)") {
+        if program.contains("(fp.mul ")
+            && (program.contains("(_ fp.to_ubv ") || program.contains("(_ fp.to_sbv "))
+        {
+            // A partial propositional goal cannot replace the FP formula.
+            // This is one check, with the original timeout and model checks.
+            return concat!(
+                "(check-sat-using (then simplify (or-else (then sat-preprocess fail-if-undecided) skip) ",
+                "ctx-simplify aig simplify ctx-simplify fpa2bv simplify solve-eqs ackermannize_bv simplify bit-blast sat))"
+            );
+        }
         return "(check-sat-using (then simplify fpa2bv simplify solve-eqs qfbv))";
     }
     #[cfg(feature = "research-matrix")]

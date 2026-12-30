@@ -82,6 +82,9 @@ def context(raw):
     else:
         require(i < len(lines), 'missing failed claim')
         allowed = {solver.check_command(base), '(check-sat)', solver.PRODUCT_CHECK}
+        if base.startswith('(set-logic QF_FPBV)'):
+            # Archived failures keep the command used to obtain UNKNOWN.
+            allowed.add(solver.FP_CHECK)
         command = None
         last = None
         while i < len(lines):

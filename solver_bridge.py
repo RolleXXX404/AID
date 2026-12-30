@@ -8,6 +8,11 @@ import sys
 from time import perf_counter_ns
 
 TIMEOUT_MS = 5000
+FP_CHECK = '(check-sat-using (then simplify fpa2bv simplify solve-eqs qfbv))'
+FP_CAST_CHECK = (
+    '(check-sat-using (then simplify (or-else (then sat-preprocess fail-if-undecided) skip) '
+    'ctx-simplify aig simplify ctx-simplify fpa2bv simplify solve-eqs ackermannize_bv simplify bit-blast sat))'
+)
 
 
 class SolverError(RuntimeError):
@@ -152,7 +157,12 @@ def large_context(program):
 
 def check_command(program):
     if program.startswith('(set-logic QF_FPBV)'):
-        return '(check-sat-using (then simplify fpa2bv simplify solve-eqs qfbv))'
+        # A guard can decide an exit before the product or its conversion
+        # is evaluated. Discard partial Boolean preprocessing: conversion
+        # goals still need the exact FP/BV terms. One solver request/budget.
+        if '(fp.mul ' in program and ('(_ fp.to_ubv ' in program or '(_ fp.to_sbv ' in program):
+            return FP_CAST_CHECK
+        return FP_CHECK
     # Only the optional matrix checker emits this marker. Canonicalize
     # commutative BV operations before comparing clamped products.
     if '; aid: matrix clamped products\n' in program:
