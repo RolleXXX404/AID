@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from syntax import Domain, Token
+from syntax import Domain, Node, Token
 
 
 @dataclass(frozen=True, slots=True)
@@ -104,7 +104,7 @@ class Jump:
 
 @dataclass(frozen=True, slots=True)
 class Walk:
-    """Entry of a nonempty counted region. The verifier visits its body once."""
+    """Entry of a counted region. The verifier visits its body once."""
     token: Token
     index: Token
     result: Ref
@@ -112,11 +112,21 @@ class Walk:
     maximum: int
     predecessor: str
     carried: tuple[tuple[str, Ref, Ref], ...]
+    invariants: tuple[Node, ...] = ()
+    captures: tuple[tuple[str, Ref], ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
 class Repeat(Jump):
     """The unique latch of a Walk. Only the exit is a forward CFG edge."""
+    header: str
+    updated: tuple[Ref, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class Step:
+    """Backedge of a pre-tested loop, after proving preservation."""
+    token: Token
     header: str
     updated: tuple[Ref, ...]
 
@@ -159,7 +169,7 @@ class Finish:
 class Block:
     label: str
     instructions: tuple[Phi | ScalarPhi | Compute | Stage | Store | Change | Slice | Walk, ...]
-    end: Branch | Checked | Jump | Finish
+    end: Branch | Checked | Jump | Step | Finish
 
 
 @dataclass(frozen=True, slots=True)
@@ -196,7 +206,13 @@ def render(proc, graph: Graph) -> str:
     def operation(inst):
         if isinstance(inst, Walk):
             carry = ''.join(f', {name} {value(old)} -> {value(out)}' for name, old, out in inst.carried)
-            return f'{value(inst.result)} = walk {inst.index.s} until {value(inst.count)} limit {inst.maximum}{carry}'
+            clauses = ''
+            if inst.invariants:
+                from postcheck import render_clause
+                clauses = ' invariant [' + ', '.join(render_clause(c,proc) for c in inst.invariants) + ']'
+            return f'{value(inst.result)} = walk {inst.index.s} until {value(inst.count)} limit {inst.maximum}{carry}{clauses}'
+        if isinstance(inst, Step):
+            return f'step {inst.header} ({", ".join(map(value,inst.updated))})'
         if isinstance(inst, Repeat):
             updates = ', '.join(map(value, inst.updated))
             return f'repeat {inst.header} ({updates}) exit={inst.target}'
@@ -274,9 +290,11 @@ def render(proc, graph: Graph) -> str:
         lines.extend('  ensures ' + render_clause(x, proc) for x in proc.ensures)
     for label, t in proc.loop_labels.items():
         lines.append(f'  loop label {label} at {t.line}:{t.col} ({t.s})')
+    counted = {(i.token.line,i.index.s) for b in graph.blocks for i in b.instructions if isinstance(i,Walk)}
     for line, index, start, stop, dynamic in proc.loops:
         form='dynamic limit' if dynamic else 'static end'
-        lines.append(f'  loop {line}: {index} from {start}, {form} {stop}, unrolled {stop-start}')
+        method = 'one inductive step' if (line,index) in counted else f'unrolled {stop-start}'
+        lines.append(f'  loop {line}: {index} from {start}, {form} {stop}, {method}')
     for line,limit in proc.retries:
         lines.append(f'  do {line}: when true retries, exhausted after {limit} attempts')
     for block in graph.blocks:

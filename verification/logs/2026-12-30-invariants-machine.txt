@@ -1,0 +1,92 @@
+UTC 2026-12-30T17:14:07Z, local changes to 72500b7d6529ec91dedf980784ad3bfc3b5cb1ed, Linux AArch64
+$ python3 -B -m verification.invariants
+PASS both E88 invariant_base clause 2 i=0 cause=false
+PASS both E88 invariant_step clause 2 i=65535 cause=false
+PASS both E88 invariant_step clause 2 i=65535 cause=undefined
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 O0 47 obligations, 34 induction checks, same IR, assembly and object 1760 d015d19537f721030669d43b2042343c4461e6cdbc1daf63aeded992d39e1dc1
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 O1 47 obligations, 34 induction checks, same IR, assembly and object 808 bc01254669618f154c51ae9f4b865759b1e9843199985e420b75c10be45d8b67
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 O2 47 obligations, 34 induction checks, same IR, assembly and object 808 bc01254669618f154c51ae9f4b865759b1e9843199985e420b75c10be45d8b67
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 O3 47 obligations, 34 induction checks, same IR, assembly and object 808 bc01254669618f154c51ae9f4b865759b1e9843199985e420b75c10be45d8b67
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 O0 47 obligations, 34 induction checks, same IR, assembly and object 2368 6ab6361a8c99aacab3cf79018dfe4d3bcac4f8290ad2d4e2c643ca783b330bfc
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 O1 47 obligations, 34 induction checks, same IR, assembly and object 984 02d7720a43120625364e12d60c60e56b2c79ad0ba413e07d599845391f084946
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 O2 47 obligations, 34 induction checks, same IR, assembly and object 984 02d7720a43120625364e12d60c60e56b2c79ad0ba413e07d599845391f084946
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 O3 47 obligations, 34 induction checks, same IR, assembly and object 984 02d7720a43120625364e12d60c60e56b2c79ad0ba413e07d599845391f084946
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 O0 47 obligations, 34 induction checks, same IR, assembly and object 1528 50692683a6c2007f6f0629116f6cfcbfa2ba2650ad734e8f13d9a2a1bfe15bab
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 O1 47 obligations, 34 induction checks, same IR, assembly and object 768 2b61b7e68b54ee684178c25269fa8c08a472f391b78a3f454b918bb776ba36d1
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 O2 47 obligations, 34 induction checks, same IR, assembly and object 768 2b61b7e68b54ee684178c25269fa8c08a472f391b78a3f454b918bb776ba36d1
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 O3 47 obligations, 34 induction checks, same IR, assembly and object 768 2b61b7e68b54ee684178c25269fa8c08a472f391b78a3f454b918bb776ba36d1
+PASS Node Wasm32 C11 guest, zero imports
+PASS wasm32 O0 47 obligations, 34 induction checks, same IR, assembly and object 964 4f92bf714b2683e1a6c47add02b0a5a0a38737cda61700b763d3a2d4cc11c195
+PASS Node Wasm32 C11 guest, zero imports
+PASS wasm32 O1 47 obligations, 34 induction checks, same IR, assembly and object 422 54d2d263f82b336d938d8d7b86d25d1aa37906b637d7fe1c7946186f2c653ec3
+PASS Node Wasm32 C11 guest, zero imports
+PASS wasm32 O2 47 obligations, 34 induction checks, same IR, assembly and object 401 568e4c2dfaa6aef013fa5c5b2edaee81b35e7ffaca51305c878ad7a1f4d46ec2
+PASS Node Wasm32 C11 guest, zero imports
+PASS wasm32 O3 47 obligations, 34 induction checks, same IR, assembly and object 401 568e4c2dfaa6aef013fa5c5b2edaee81b35e7ffaca51305c878ad7a1f4d46ec2
+UTC 2026-12-30T17:14:34Z, exit 0
+
+UTC 2026-12-30T17:14:07Z, local changes to 72500b7d6529ec91dedf980784ad3bfc3b5cb1ed, Linux AArch64
+$ taskset -c 6 python3 -B -m verification.invariants --samples 12 --largest-expanded 256
+words=1 induction Python 9201 bytes 16 queries median 118.855 ms p95 132.258 ms samples 120.234,124.308,118.235,118.702,112.325,117.521,123.123,119.009,117.672,132.258,114.736,121.553
+words=1 induction Rust 9341 bytes 16 queries median 122.090 ms p95 135.917 ms samples 117.080,122.043,126.743,135.917,117.337,116.687,122.138,120.506,115.931,123.189,125.382,123.612
+words=1 expanded Python 3984 bytes 6 queries median 60.803 ms p95 67.214 ms samples 67.214,63.002,65.474,64.023,60.078,60.010,59.335,59.505,61.528,60.018,60.018,64.468
+words=1 expanded Rust 3951 bytes 6 queries median 62.286 ms p95 74.132 ms samples 59.977,57.441,63.485,61.445,60.830,66.832,74.132,64.770,58.531,63.127,60.892,65.692
+words=4 induction Python 9201 bytes 16 queries median 120.334 ms p95 129.664 ms samples 123.199,117.573,119.362,121.217,126.502,129.664,115.293,119.685,124.935,119.555,120.982,118.007
+words=4 induction Rust 9341 bytes 16 queries median 108.730 ms p95 120.079 ms samples 120.079,108.636,107.865,108.824,114.539,109.210,106.703,105.366,111.396,109.819,105.781,102.749
+words=4 expanded Python 5784 bytes 6 queries median 110.749 ms p95 116.866 ms samples 110.471,108.192,109.732,109.135,111.027,108.112,116.866,109.975,112.781,112.051,112.962,111.034
+words=4 expanded Rust 5374 bytes 6 queries median 119.924 ms p95 124.589 ms samples 120.188,123.798,120.832,119.177,116.098,120.268,124.589,123.719,119.659,119.229,118.797,116.538
+words=16 induction Python 9211 bytes 16 queries median 122.784 ms p95 130.828 ms samples 122.807,125.445,125.134,126.080,122.760,120.483,120.130,130.828,124.922,114.128,119.583,119.298
+words=16 induction Rust 9351 bytes 16 queries median 112.828 ms p95 124.750 ms samples 119.066,121.700,111.940,124.750,120.616,109.302,107.873,111.557,107.641,115.812,109.929,113.717
+words=16 expanded Python 13255 bytes 6 queries median 148.668 ms p95 155.509 ms samples 145.233,141.857,144.051,151.878,152.098,140.932,146.905,148.663,154.564,155.509,148.673,149.544
+words=16 expanded Rust 11396 bytes 6 queries median 121.933 ms p95 137.700 ms samples 120.071,119.577,116.005,116.121,119.698,123.777,125.794,120.089,130.157,137.700,124.155,133.924
+words=64 induction Python 9211 bytes 16 queries median 140.729 ms p95 149.510 ms samples 139.455,143.500,134.956,149.510,144.183,145.892,136.786,131.772,136.475,135.800,143.029,142.003
+words=64 induction Rust 9351 bytes 16 queries median 138.142 ms p95 150.866 ms samples 148.519,150.866,141.717,147.774,139.619,135.104,134.176,130.723,132.764,143.058,134.347,136.665
+words=64 expanded Python 43327 bytes 6 queries median 889.003 ms p95 939.262 ms samples 939.262,925.743,921.753,930.706,919.042,892.793,885.213,883.907,884.305,880.090,870.186,873.946
+words=64 expanded Rust 35397 bytes 6 queries median 484.481 ms p95 493.044 ms samples 473.368,486.613,484.812,479.942,485.655,478.621,484.507,491.635,493.044,484.456,482.652,478.909
+words=256 induction Python 9221 bytes 16 queries median 139.693 ms p95 144.666 ms samples 139.450,140.934,136.369,137.636,136.452,143.252,138.309,139.937,144.666,139.048,140.251,141.173
+words=256 induction Rust 9361 bytes 16 queries median 143.963 ms p95 146.795 ms samples 146.795,143.705,143.854,144.073,142.718,142.538,144.275,140.283,145.094,144.830,144.074,143.080
+words=256 expanded Python 165604 bytes 6 queries median 8958.461 ms p95 9625.911 ms samples 8695.632,9173.624,8874.787,8992.459,9324.017,8924.462,8787.014,8755.801,8822.282,9625.911,9563.745,9077.437
+words=256 expanded Rust 134666 bytes 6 queries median 6116.096 ms p95 6496.785 ms samples 5950.447,5877.899,5938.988,6265.681,6108.966,5951.233,6196.687,5836.892,6123.225,6372.121,6365.371,6496.785
+words=576 induction Python 9221 bytes 16 queries median 192.510 ms p95 258.191 ms samples 174.861,185.804,189.961,181.910,215.027,206.253,214.971,209.912,195.060,185.066,188.447,258.191
+words=576 induction Rust 9361 bytes 16 queries median 218.556 ms p95 294.934 ms samples 229.249,207.864,199.175,253.373,260.367,294.934,259.294,238.090,184.842,188.258,174.163,168.959
+words=36864 induction Python 9241 bytes 16 queries median 198.964 ms p95 230.660 ms samples 211.984,218.431,208.027,187.313,230.660,225.259,198.356,199.572,193.528,172.770,163.729,183.531
+words=36864 induction Rust 9381 bytes 16 queries median 178.518 ms p95 212.168 ms samples 187.533,185.165,177.007,169.855,174.111,164.630,168.757,158.868,203.277,212.168,193.197,180.029
+words=65536 induction Python 9241 bytes 16 queries median 193.361 ms p95 239.528 ms samples 172.762,193.142,218.731,239.528,229.788,195.038,170.044,170.446,213.413,193.579,188.274,192.738
+words=65536 induction Rust 9381 bytes 16 queries median 214.084 ms p95 250.987 ms samples 241.771,207.055,204.816,214.244,196.281,250.987,224.213,213.925,179.528,232.223,187.747,234.342
+UTC 2026-12-30T17:18:23Z, exit 0
+
+UTC 2026-12-30T17:18:59Z, local changes to 72500b7d6529ec91dedf980784ad3bfc3b5cb1ed, Linux AArch64
+$ taskset -c 6 python3 -B -m verification.induction_probe
+1 probe claims 5 Python 4766 Rust 4604 bytes, single end-to-end including Rust process 134.29 / 75.75 ms
+1 enumerated claims 5 Python 4442 Rust 4236 bytes, single end-to-end including Rust process 42.83 / 72.27 ms
+4 probe claims 5 Python 4766 Rust 4604 bytes, single end-to-end including Rust process 50.34 / 98.74 ms
+PASS both E88 substitution src[0] for src[i]
+4 enumerated claims 14 Python 11150 Rust 11210 bytes, single end-to-end including Rust process 122.05 / 154.45 ms
+PASS both E88 substitution src[0] for src[i]
+16 probe claims 5 Python 4775 Rust 4613 bytes, single end-to-end including Rust process 49.84 / 90.30 ms
+PASS both E88 substitution src[0] for src[i]
+16 enumerated claims 50 Python 38737 Rust 39948 bytes, single end-to-end including Rust process 966.72 / 937.11 ms
+PASS both E88 substitution src[0] for src[i]
+32 probe claims 5 Python 4775 Rust 4613 bytes, single end-to-end including Rust process 68.39 / 99.01 ms
+PASS both E88 substitution src[0] for src[i]
+32 enumerated claims 98 Python 75677 Rust 78470 bytes, single end-to-end including Rust process 3517.89 / 3534.64 ms
+PASS both E88 substitution src[0] for src[i]
+65536 probe claims 5 Python 4802 Rust 4640 bytes, single end-to-end including Rust process 72.86 / 125.28 ms
+PASS both E88 substitution src[0] for src[i]
+UTC 2026-12-30T17:19:16Z, exit 0

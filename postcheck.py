@@ -19,7 +19,7 @@ from syntax import INTEGER_TARGETS
 
 from flow import Branch, Checked, Compute, Finish, Jump, Phi, ScalarPhi, Stage
 import solver_bridge
-from flow import Store,LoanRef,Slice,Walk,Repeat
+from flow import Store,LoanRef,Slice,Walk,Repeat,Step
 from syntax import MAX_DEPTH, I64, F64, AidError, Domain, Note, OUTCOMES, WRAPPING
 
 # No session is active during ordinary single-target compilation.
@@ -241,6 +241,18 @@ def fixed_prefix(reads, name, width):
 
 
 @dataclass(frozen=True)
+class InvariantCheck:
+    loop: Walk
+    phase: str
+    number: int
+    value: Value
+
+    @property
+    def token(self):
+        return self.loop.invariants[self.number-1].t
+
+
+@dataclass(frozen=True)
 class VerifiedPostconditions:
     """Snapshot of one successful check. Never used to authorize a later lowering."""
 
@@ -251,6 +263,7 @@ class VerifiedPostconditions:
     entry_requirements: int = 0
     call_checks: int = 0
     group_size: int = 1
+    invariant_checks: int = 0
 
     def summary(self):
         data = dict(
@@ -269,6 +282,8 @@ class VerifiedPostconditions:
             )
         if self.group_size > 1:
             data.update(group_size=self.group_size, solver_queries=self.query.count('(check-sat'))
+        if self.invariant_checks:
+            data['invariant_checks'] = self.invariant_checks
         return data
 
 
@@ -301,6 +316,9 @@ class Obligations:
         self.exits = []
         self.walks = {}
         self.steps = []
+        self.invariants = []
+        self.loop_names = None
+        self.loop_fields = None
         self.footprints = bufferproof.walk_footprints(proc,graph)
         # A mask applies only while translating a lazy RHS. The coverage and
         # definedness obligations, result and counterexample site stay global.
@@ -349,14 +367,17 @@ class Obligations:
         )
         for i, (_, _, _, _, (_, value)) in enumerate(self.calls):
             self.claim(i, value)
-        for i, clause in enumerate(proc.ensures, len(self.calls)):
+        for i, test in enumerate(self.invariants,len(self.calls)):
+            self.claim(i,test.value)
+        self.leading = len(self.calls) + len(self.invariants)
+        for i, clause in enumerate(proc.ensures, self.leading):
             value = self.expression(clause)
             if value.width != 1:
                 clause.t.fail('E71', 'postcondition must have type bool')
             if self.steps:
                 value = Value(f'(=> {returned} {value.term})', 1, valid=f'(=> {returned} {value.valid})')
             self.claim(i, value)
-        self.count = len(proc.ensures) + len(self.calls)
+        self.count = len(proc.ensures) + self.leading
         if not self.count:
             if not proc.requires:
                 raise ValueError('no postconditions to prove')
@@ -364,7 +385,7 @@ class Obligations:
             self.count = 1
         self.group_size = _group_size.get()
         self.windows = (
-            solver_bridge.groups(self.count, len(self.calls), self.group_size)
+            solver_bridge.groups(self.count, self.leading, self.group_size)
             if self.group_size > 1
             else None
         )
@@ -757,16 +778,49 @@ class Obligations:
             return f'(bvneg {values[0]})'
         return binary(op, *values, domain=inst.args[0].domain)
 
+    def induction(self, inst, phase, on, fields, updates=()):
+        # Snapshot the induction environment independently of the global
+        # exit table. No assumption about a head constrains the base check.
+        index = self.ref(inst.result)
+        refs = dict(inst.captures)
+        if phase == 'invariant_base':
+            position = word(0,32)
+            refs.update((name,old) for name,old,_ in inst.carried)
+        elif phase == 'invariant_step':
+            position = f'(bvadd {index} {word(1,32)})'
+            refs.update((item[0],update) for item,update in zip(inst.carried,updates,strict=True))
+        else:
+            position = index
+            refs.update((name,ref) for name,_,ref in inst.carried)
+        self.loop_names = {k:Value(self.ref(r),r.width,r.domain) for k,r in refs.items()}
+        self.loop_names[inst.index.s] = Value(position,32)
+        self.loop_fields = fields
+        accepted = []
+        for i, clause in enumerate(inst.invariants,1):
+            v = self.expression(clause)
+            if v.width != 1:
+                clause.t.fail('E71','loop invariant must have type bool')
+            if phase == 'head':
+                accepted.extend((v.valid,v.term))
+            else:
+                guarded = Value(f'(=> {on} {v.term})',1,valid=f'(=> {on} {v.valid})')
+                self.invariants.append(InvariantCheck(inst,phase,i,guarded))
+        self.loop_names = self.loop_fields = None
+        return both(*accepted)
+
     def open_walk(self, label, inst, on, fields):
         serial = inst.result.key
         index = self.input(serial, inst.result, f'{inst.index.s}@{inst.token.line}:{inst.token.col}')
-        self.walks[label] = index, self.ref(inst.count)
-        self.lines.append(f'(assert (=> {on} (bvult {index} {self.ref(inst.count)})))')
+        self.walks[label] = inst
+        if inst.invariants:
+            self.induction(inst,'invariant_base',on,fields)
+        relation = 'bvule' if inst.invariants else 'bvult'
+        self.lines.append(f'(assert (=> {on} ({relation} {index} {self.ref(inst.count)})))')
         previous = self.share(both(on, f'(distinct {index} {word(0,32)})'), 1)
         for n, (name, old, target) in enumerate(inst.carried):
             unknown = self.input(f'c{serial}_{n}', target, name)
             self.define(target.key, target.width, f'(ite {previous} {unknown} {self.ref(old)})')
-        if inst.maximum == 1:
+        if inst.maximum == 0 or inst.maximum == 1 and not inst.invariants:
             return
         for name, (i, ty) in self.params.items():
             if name not in self.footprints[label]:
@@ -811,6 +865,10 @@ class Obligations:
                     self.region_events[id(inst)] = self.regions[inst.resource][:2]
                 if isinstance(inst, Walk):
                     self.open_walk(block.label, inst, on, fields)
+                    if inst.invariants:
+                        ok = self.share(self.induction(inst,'head',on,fields),1)
+                        self.steps.append(both(on,f'(not {ok})'))
+                        on = self.share(both(on,ok),1)
                 elif isinstance(inst, Compute):
                     term = self.call(inst, on, fields) if inst.op == 'call' else self.compute(inst, fields, on)
                     self.define(inst.result.key, inst.result.width, term)
@@ -844,8 +902,14 @@ class Obligations:
                 self.exits.append((on, end, fields))
                 finished.append((on, self.cursors))
                 continue
+            if isinstance(end, Step):
+                head = self.walks.pop(end.header)
+                self.induction(head,'invariant_step',on,fields,end.updated)
+                self.steps.append(on)
+                continue
             if isinstance(end, Repeat):
-                index, count = self.walks.pop(end.header)
+                head = self.walks.pop(end.header)
+                index, count = self.ref(head.result),self.ref(head.count)
                 last = self.share(f'(= (bvadd {index} {word(1,32)}) {count})', 1)
                 self.steps.append(both(on, f'(not {last})'))
                 edges = [(end.target, both(on, last))]
@@ -971,6 +1035,8 @@ class Obligations:
             return Value(term, element.width, element.domain, self.outcome('publish', name))
         if ('read', name) not in self.effects:
             expr.t.fail('E21', f'missing effect read({name})')
+        if self.loop_fields is not None and not old:
+            return Value(self.read_cell(self.loop_fields, name, index),element.width,element.domain)
         if ty.writable and not old and self.exits:
             cases=[(path,row[name,index] if (name,index) in row else self.memory(name,index))
                    for path,_,row in self.exits]
@@ -1028,6 +1094,10 @@ class Obligations:
 
     def _eval(self, expr, expected):
         t, op, args = expr.t, expr.op, expr.args
+        if self.loop_names is not None and op in ('name','result'):
+            if op == 'result' or t.s not in self.loop_names:
+                t.fail('E70', 'expected a live scalar in loop invariant')
+            return self.loop_names[t.s]
         if self.bindings is not None and op in ('name', 'result'):
             return self.bindings[t.s]
         if op == 'result':
@@ -1134,6 +1204,8 @@ class Obligations:
                 return Value(f'(not {self.edit_args[name][0]})', 1)
             if self.bindings is not None or name not in self.params or not self.params[name][1].writable:
                 args[0].fail('E70', 'unwritten requires an edit or own memory parameter')
+            if self.loop_fields is not None:
+                return Value(self.share(f'(not {any_of(self.store_paths.get(name,()))})',1),1)
             key = (op, name)
             if key not in self.cache:
                 written = any_of(self.store_paths.get(name, ()))
@@ -1267,7 +1339,7 @@ class Obligations:
     def issue(self, program, names, timings=None):
         if self.windows:
             return solver_bridge.solve_grouped(
-                program, self.count, names, self.group_size, len(self.calls), timings=timings
+                program, self.count, names, self.group_size, self.leading, timings=timings
             )
         if timings is not None:
             return solver_bridge.solve(program, self.count, names, timings=timings)
@@ -1350,8 +1422,8 @@ class Obligations:
                 strategy=solver_bridge.check_command(program),
             )
             if last is not None and last > claim:
-                first_condition = claim - len(self.calls)
-                last_condition = last - len(self.calls)
+                first_condition = claim - self.leading
+                last_condition = last - self.leading
                 token = proc.ensures[first_condition - 1].t
                 details.update(
                     phase='ensures_group',
@@ -1366,8 +1438,13 @@ class Obligations:
                 details.update(phase='call', callee=callee.name.s, call=call_id, condition=number)
                 notes.append(Note(clause.t, f'requirement {number} declared here'))
                 subject = f'call {call_id} to {callee.name.s}, requirement {number}'
+            elif i < self.leading:
+                test = self.invariants[i-len(self.calls)]
+                token = test.token
+                details.update(phase=test.phase,condition=test.number)
+                subject = f'{test.phase} condition {test.number}'
             elif proc.ensures:
-                number = claim - len(self.calls)
+                number = claim - self.leading
                 token = proc.ensures[number - 1].t
                 details.update(phase='ensures', condition=number)
                 subject = f'postcondition {number}'
@@ -1401,6 +1478,8 @@ class Obligations:
             if self.proc.requires
             else self.calls[0][0]
             if self.calls
+            else self.invariants[0].token
+            if self.invariants
             else self.proc.ensures[0].t
         )
         program = self.program()
@@ -1463,6 +1542,7 @@ class Obligations:
                 len(self.proc.requires),
                 len(self.calls),
                 self.group_size,
+                len(self.invariants),
             )
         index, values = failure
         if (
@@ -1534,8 +1614,21 @@ class Obligations:
                 **history,
             )
             raise error
+        elif index < self.leading:
+            check = self.invariants[index - len(self.calls)]
+            base = check.phase == 'invariant_base'
+            k = 0 if base else values[check.loop.result.key]
+            where = 'initialization' if base else 'preservation'
+            label = self.inputs[check.loop.result.key]
+            example[label] = str(k)
+            error = AidError(check.token, 'E88', f'invariant {check.number} is {cause} during {where}',
+                             [Note(check.loop.token, f'{check.loop.index.s}={k}'),
+                              Note(self.proc.name, 'induction model: '+', '.join(f'{n}={v}' for n,v in example.items()))])
+            error.counterexample = dict(phase=check.phase, condition=check.number, cause=cause,
+                                        inputs=example, iteration=str(k), modular=True)
+            raise error
         else:
-            number = index - len(self.calls) + 1
+            number = index - self.leading + 1
             if number > len(self.proc.ensures):
                 at.fail('E74', 'invalid coverage counterexample')
             clause = self.proc.ensures[number - 1]

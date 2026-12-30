@@ -361,7 +361,12 @@ class _Activation:
                 for local in self.env.keys() - outer:
                     del self.env[local]
             elif op == 'walk':
-                index, count, statements = a
+                index, count, statements, limit, _ = a
+                if limit is not None:
+                    actual = self.env[limit.s]
+                    if not 0 <= actual <= count:
+                        raise AssertionError('unproved induction bound')
+                    count = actual
                 outer = set(self.env)
                 previous = self.slices.copy()
                 for pos in range(count):

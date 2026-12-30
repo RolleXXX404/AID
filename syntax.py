@@ -1011,6 +1011,8 @@ class Parser:
             stop=end.args[0].value
         else:
             token.fail('E80','dynamic upper bound requires limit N')
+        if self.cur.s == 'invariant':
+            return self.induction(token, depth, index, start, stop, end if dynamic else None)
         if stop<start or stop-start>256:
             token.fail('E80','expected an ordered range of at most 256 iterations')
         count=stop-start
@@ -1050,6 +1052,40 @@ class Parser:
         return Node(token,'scope',(index,(*prefix, *iterations),False),
                     LoopSite(start,stop,dynamic,barrier))
 
+    def induction(self, token, depth, index, start, stop, end):
+        if start != 0 or not 0 <= stop <= MAX_WALK:
+            token.fail('E80', 'an invariant needs a zero-based range with limit at most 65536')
+        if self.walk_depth + self.retry_depth + len(self.indices) >= 8:
+            token.fail('E81', 'loop nesting exceeds 8')
+        marker = self.take('invariant')
+        if index.s == 'result':
+            index.fail('E11', 'result cannot be the induction variable')
+        self.take('[')
+        self.in_post, self.in_pre = True, False
+        clauses = tuple(self.items(']', self.expr))
+        self.in_post = False
+        if not clauses:
+            marker.fail('E70', 'empty loop invariant')
+        self.loops.append((token.line,index.s,0,stop,end is not None))
+        self.walk_depth += 1
+        body = self.block(depth)
+        self.walk_depth -= 1
+        prefix = []
+        limit = None
+        if end is not None:
+            # Freeze the length before any body effect. The optional refusal
+            # executes before the base obligation on the accepted path.
+            limit = replace(token,s=f'$bound{self.walk_depth}')
+            prefix.append(Node(token,'let',(limit,end,None)))
+            if self.cur.s == 'else':
+                self.take()
+                test = Node(replace(token,s='<='),'<=',(Node(limit,'name'),Node(token,'lit',(stop,))))
+                prefix.append(Node(token,'guard',(test,self.failure(depth))))
+            else:
+                prefix.append(Node(token,'limit',(limit,stop)))
+        loop = Node(token,'walk',(index,stop,body,limit,clauses))
+        return Node(token,'scope',(None,(*prefix,loop),False))
+
     def chunks(self, token, depth, first, second):
         iterator = self.take()
         if iterator.s not in ('chunks', 'chunks_mut'):
@@ -1079,7 +1115,7 @@ class Parser:
         self.walk_depth += 1
         body = self.block(depth)
         self.walk_depth -= 1
-        return Node(token, 'walk', (index, count, (part, *body)))
+        return Node(token, 'walk', (index, count, (part, *body), None, ()))
 
     def retry(self, token, depth):
         if self.retry_depth + self.walk_depth + len(self.indices) >= 8:

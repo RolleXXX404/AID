@@ -12,7 +12,7 @@ from tempfile import TemporaryDirectory
 from abi import CNameError, interface, target_info
 from aidllvm import emit_bundle, resolve_simd, version
 from audit import check_imports, imports
-from flow import Compute, Repeat, render
+from flow import Compute, Repeat, Step, render
 from lower import emit_with_proofs
 from objectinfo import inspect_elf, inspect_wasm
 
@@ -99,7 +99,7 @@ def generate(module, source: bytes, opt: int, require_closed: bool, *,
         raise ValueError('--reviewed cannot be combined with --no-builtins')
     selected = resolve_simd(target, simd)
     loops=module.loop_policy if loops is None else loops
-    counted = any(isinstance(b.end, Repeat) for g in module.graphs.values() for b in g.blocks)
+    counted = any(isinstance(b.end, (Repeat,Step)) for g in module.graphs.values() for b in g.blocks)
     if require_simd and selected is None:
         raise ValueError('--require-simd requires --simd')
     if type(explain_simd) is not bool or (explain_simd and selected is None):

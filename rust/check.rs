@@ -294,9 +294,9 @@ struct Checker<'a, 's> {
     domains: &'a [Domain<'s>],
 }
 
-pub struct Verified<'s> {
+pub struct Verified {
     pub widths: Widths,
-    pub proofs: Vec<crate::post::Snapshot<'s>>,
+    pub proofs: Vec<crate::post::Snapshot>,
 }
 
 pub fn verify<'s>(
@@ -304,7 +304,7 @@ pub fn verify<'s>(
     target: Target,
     keep_going: bool,
     group_size: usize,
-) -> std::result::Result<Verified<'s>, Vec<crate::Diagnostic>> {
+) -> std::result::Result<Verified, Vec<crate::Diagnostic>> {
     let mut names = BTreeMap::new();
     let mut errors = Vec::new();
     let mut widths = Widths::new(program.exprs.len());
@@ -2199,8 +2199,54 @@ impl<'s> Checker<'_, 's> {
         Ok(())
     }
 
+    fn refine_invariant(&self, state: &mut State<'s>, clauses: &[Id]) {
+        let mut pending: Vec<_> = clauses.iter().copied().rev().collect();
+        while let Some(id) = pending.pop() {
+            let expr = &self.nodes[id];
+            let Expr::Binary(a, b) = expr.kind else {
+                continue;
+            };
+            if expr.at.text == "&&" {
+                pending.extend([b, a]);
+                continue;
+            }
+            if !comparison(expr.at.text) {
+                continue;
+            }
+            let lookup = |key: Id| {
+                matches!(self.nodes[key].kind, Expr::Name)
+                    .then(|| state.scalars.get(self.nodes[key].at.text).copied())
+                    .flatten()
+            };
+            match (lookup(a), lookup(b)) {
+                (Some(x), Some(y))
+                    if x.domain.is_none() && y.domain.is_none() && x.w == y.w && x.w != 1 =>
+                {
+                    state.compared = Some(Compared {
+                        id,
+                        bounds: [(x.lo, x.hi), (y.lo, y.hi)],
+                    });
+                    refine(self.nodes, state, id, true);
+                }
+                (Some(_), _) if literal(&self.nodes[b]).is_some() => {
+                    refine(self.nodes, state, id, true)
+                }
+                (_, Some(_)) if literal(&self.nodes[a]).is_some() => {
+                    refine(self.nodes, state, id, true)
+                }
+                _ => {}
+            }
+        }
+    }
+
     fn traversal(&mut self, state: &mut State<'s>, stmt: &Statement<'s>) -> Result<()> {
-        let Stmt::Walk { index, count, body } = &stmt.kind else {
+        let Stmt::Walk {
+            index,
+            count,
+            body,
+            contract,
+        } = &stmt.kind
+        else {
             unreachable!()
         };
         let at = stmt.at;
@@ -2215,6 +2261,17 @@ impl<'s> Checker<'_, 's> {
             ));
         }
         self.fresh(state, *index)?;
+        let stop = contract.as_ref().and_then(|c| c.bound).map_or_else(
+            || Range {
+                lo: u64::from(*count),
+                hi: u64::from(*count),
+                ..Range::full(32)
+            },
+            |t| state.scalars[t.text],
+        );
+        if stop.w != 32 || stop.domain.is_some() || stop.hi > u64::from(*count) {
+            return Err(at.error("E83", "induction needs a u32 upper bound within its limit"));
+        }
         let mut inner = state.clone();
         inner.cells.clear();
         inner.compared = None;
@@ -2231,10 +2288,35 @@ impl<'s> Checker<'_, 's> {
         inner.scalars.insert(
             index.text,
             Range {
-                hi: u64::from(*count) - 1,
+                hi: stop.hi.saturating_sub(1),
                 ..Range::full(32)
             },
         );
+        let exit = if let Some(spec) = contract {
+            self.obligations = true;
+            let captures = inner
+                .scalars
+                .iter()
+                .filter(|(name, _)| !name.starts_with('$'))
+                .map(|(name, v)| (name.to_string(), Type::scalar(v.w, v.domain)))
+                .collect();
+            self.widths.heads.insert(spec.clauses[0], captures);
+            let mut out = inner.clone();
+            out.scalars.insert(
+                index.text,
+                Range {
+                    lo: stop.lo,
+                    hi: stop.hi,
+                    ..Range::full(32)
+                },
+            );
+            inner.dead |= stop.hi == 0;
+            self.refine_invariant(&mut inner, &spec.clauses);
+            self.refine_invariant(&mut out, &spec.clauses);
+            Some(out)
+        } else {
+            None
+        };
         let (work, steps) = (self.work, self.steps);
         let Some(end) = self.block(inner, body, at, true)? else {
             return Err(at.error(
@@ -2254,7 +2336,7 @@ impl<'s> Checker<'_, 's> {
         if self.steps > 16_777_216 {
             return Err(at.error("E81", "counted traversals exceed 16777216 steps"));
         }
-        state.join(&[end], at, self)
+        state.join(&[exit.unwrap_or(end)], at, self)
     }
 
     // Keep branch snapshots out of the recursive block frame. A deeply

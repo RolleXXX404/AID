@@ -6,7 +6,7 @@ from signedmath import signed
 from floatmath import real
 import floatlower as fp
 import casts
-from flow import Store,Change,LoanRef,Slice,Walk,Repeat
+from flow import Store,Change,LoanRef,Slice,Walk,Repeat,Step
 from flow import Branch, Checked, Compute, Finish, Graph, Jump, Phi, ScalarPhi, Ref, Stage
 from flowcheck import verify_graph, require
 from syntax import Procedure, WRAPPING
@@ -247,7 +247,8 @@ class Emitter:
     def open_walk(self, inst, pre):
         if self.report is not None:
             self.report.append(dict(symbol=self.proc.symbol, line=inst.token.line, column=inst.token.col,
-                                    kind='chunks', policy='keep', start=0, maximum=inst.maximum,
+                                    kind='induction' if inst.invariants else 'chunks',
+                                    policy='keep', start=0, maximum=inst.maximum,
                                     strategy='kept', reason='induction', factor=1, tail=0, cleanup=False))
         header = self.current
         prefix = '%w' + header
@@ -268,6 +269,9 @@ class Emitter:
             self.lines[line+i+1] = (f'  {self.ref(ref)} = phi {fp.llvm_type(ref)} '
                                     f'[ {self.ref(old)}, %{pre} ], [ {self.ref(update)}, %{latch} ]')
         self.ins(f'{nxt} = add nuw i32 {index}, 1')
+        if isinstance(end,Step):
+            self.ins(f'br label %{header}{BACKEDGE}')
+            return
         again = self.fresh(f'icmp ult i32 {nxt}, {self.ref(inst.count)}')
         self.ins(f'br i1 {again}, label %{header}, label %{target}{BACKEDGE}')
 
@@ -322,7 +326,9 @@ class Emitter:
             for inst in block.instructions:
                 self.instruction(inst,pending)
             end = block.end
-            if isinstance(end, Repeat):
+            if isinstance(end, Step):
+                self.close_walk(end,end.header,None)
+            elif isinstance(end, Repeat):
                 staged[end.target] = pending
                 self.close_walk(end, end.header, end.target)
             elif isinstance(end, Jump):

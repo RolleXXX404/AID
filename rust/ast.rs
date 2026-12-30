@@ -218,11 +218,17 @@ pub enum StoreIndex<'s> {
     BufferRow(Id),
 }
 
+pub struct LoopContract<'s> {
+    pub bound: Option<Token<'s>>,
+    pub clauses: Vec<Id>,
+}
+
 pub enum Stmt<'s> {
     Walk {
         index: Token<'s>,
         count: u32,
         body: Block<'s>,
+        contract: Option<Box<LoopContract<'s>>>,
     },
     Slice(Box<Slice<'s>>),
     Move(Token<'s>, Token<'s>),

@@ -20,7 +20,7 @@ import solver_bridge as solver
 
 HEADER = '; AID UNKNOWN diagnostic only. This file authorizes no build.'
 WHERE = re.compile(
-    r'; procedure ([A-Za-z_][A-Za-z0-9_:]*) phase (entry|call|coverage|ensures|ensures_group) '
+    r'; procedure ([A-Za-z_][A-Za-z0-9_:]*) phase (entry|call|coverage|ensures|ensures_group|invariant_base|invariant_step) '
     r'query ([1-9][0-9]*) timeout_ms ([0-9]+)'
 )
 FORM = re.compile(r'\((declare-const|define-fun|assert) [A-Za-z0-9_#() .><=!+*/?-]+\)')

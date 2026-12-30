@@ -898,9 +898,7 @@ impl<'s> Writer<'_, 's> {
                     self.store(&state, *name, *index, *value, *address);
                 }
                 Stmt::Limit(..) => {}
-                Stmt::Walk { index, count, body } => {
-                    self.traversal(&mut state, index.text, *count, body)
-                }
+                Stmt::Walk { .. } => self.traversal(&mut state, stmt),
                 Stmt::Scope {
                     body,
                     index,

@@ -5,6 +5,7 @@
 use crate::Result;
 use crate::ast::{Domain, Id, Type, mask};
 use crate::lexer::Token;
+use std::collections::BTreeMap;
 
 pub const I32: usize = 0;
 pub const I64: usize = 1;
@@ -65,24 +66,32 @@ pub enum Number {
     Float,
 }
 
-pub struct Widths(Vec<(u8, Number)>, std::collections::BTreeMap<Id, Type>);
+pub struct Widths {
+    numbers: Vec<(u8, Number)>,
+    mutable: BTreeMap<Id, Type>,
+    pub(crate) heads: BTreeMap<Id, BTreeMap<String, Type>>,
+}
 
 impl Widths {
     pub fn new(len: usize) -> Self {
-        Self(vec![Default::default(); len], Default::default())
+        Self {
+            numbers: vec![Default::default(); len],
+            mutable: BTreeMap::new(),
+            heads: BTreeMap::new(),
+        }
     }
 
     // Keep the nominal domain only for locals that can cross a backedge.
     pub fn bind_mutable(&mut self, id: Id, ty: Type) {
-        self.1.insert(id, ty);
+        self.mutable.insert(id, ty);
     }
 
     pub fn mutable_type(&self, id: Id) -> Type {
-        self.1[&id]
+        self.mutable[&id]
     }
 
     pub fn record(&mut self, id: Id, width: u8, domain: Option<usize>) {
-        self.0[id] = (
+        self.numbers[id] = (
             width,
             if signed(domain) {
                 Number::Signed
@@ -95,11 +104,11 @@ impl Widths {
     }
 
     pub fn signed(&self, id: Id) -> bool {
-        self.0[id].1 == Number::Signed
+        self.numbers[id].1 == Number::Signed
     }
 
     pub fn fp(&self, id: Id) -> bool {
-        self.0[id].1 == Number::Float
+        self.numbers[id].1 == Number::Float
     }
 
     pub fn llvm(&self, id: Id) -> &'static str {
@@ -110,7 +119,7 @@ impl Widths {
 impl std::ops::Index<Id> for Widths {
     type Output = u8;
     fn index(&self, id: Id) -> &u8 {
-        &self.0[id].0
+        &self.numbers[id].0
     }
 }
 

@@ -164,9 +164,9 @@ def walk_footprints(proc, graph):
     Narrow that to [0, k * width) only for the unique binding constructed
     at the header from precisely this counter. Check the SSA operands too.
     """
-    from flow import Walk, Repeat, Slice, Compute, LoanRef, Store as Write, Ref
+    from flow import Walk, Repeat, Step, Slice, Compute, LoanRef, Store as Write, Ref
 
-    if not any(isinstance(block.end, Repeat) for block in graph.blocks):
+    if not any(isinstance(block.end, (Repeat, Step)) for block in graph.blocks):
         return {}
     roots = {name.s: name.s for name, _ in proc.params}
     for key, (parent, _) in proc.slices.items():
@@ -188,26 +188,32 @@ def walk_footprints(proc, graph):
                             and part.offset == mul.result
                         ):
                             binding = part
-                opened[block.label] = binding, set()
+                opened[block.label] = binding, inst.result, set()
             elif opened:
                 if isinstance(inst, Slice):
-                    for label, (candidate, edits) in opened.items():
+                    for label, (candidate, index, edits) in opened.items():
                         if candidate and candidate.name == inst.name and candidate is not inst:
-                            opened[label] = None, edits
+                            opened[label] = None, index, edits
                 elif isinstance(inst, Write):
-                    for _, edits in opened.values():
-                        edits.add(inst.resource)
+                    for _, _, edits in opened.values():
+                        edits.add((inst.resource, inst.row))
                 elif isinstance(inst, Compute) and inst.op == 'call':
                     for arg in inst.args:
                         if isinstance(arg, LoanRef) and arg.mutable:
-                            for _, edits in opened.values():
-                                edits.add(arg.resource)
-        if isinstance(block.end, Repeat):
-            candidate, edits = opened.pop(block.end.header)
-            affected = {roots[edit]: None for edit in edits}
-            if candidate and candidate.name in edits:
+                            for _, _, edits in opened.values():
+                                edits.add((arg.resource, None))
+        if isinstance(block.end, (Repeat, Step)):
+            candidate, index, edits = opened.pop(block.end.header)
+            affected = {}
+            for name, row in edits:
+                root = roots[name]
+                if name == root and row == index:
+                    affected.setdefault(root, 1)
+                else:
+                    affected[root] = None
+            if candidate and (candidate.name, None) in edits:
                 root = roots[candidate.name]
-                if all(key == candidate.name or roots[key] != root for key in edits):
+                if all(key == candidate.name or roots[key] != root for key, _ in edits):
                     affected[root] = proc.slices[candidate.name][1].size
             result[block.end.header] = affected
     return result

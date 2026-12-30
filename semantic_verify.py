@@ -132,7 +132,9 @@ def rejected_fixture(body, changed, error):
 def rejection(body, changed, name, error, compilers, right, *, recorded=None):
     left = body.module
     code = error.code
-    if code in ('E74', 'E90'):
+    # A failed invariant may use an abstract head that a concrete execution
+    # cannot reach. Do not count it as a static error or a reproduced trace.
+    if code in ('E74', 'E88', 'E90'):
         return dict(classification='UNKNOWN', reason=error.message)
     if code not in ('E72', 'E76'):
         return dict(classification='static_rejected')

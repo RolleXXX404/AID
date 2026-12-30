@@ -417,13 +417,17 @@ fn execute(options: Options) -> Result<(), String> {
         } else {
             // Procedure identifiers are restricted to ASCII letters, '_' and digits.
             let summaries = proofs.into_iter().map(|(name,count)| {
+                let inv=match module.invariant_checks(name) {
+                    Some(n) if n>0=>format!(r#","invariant_checks":{n}"#),
+                    _=>String::new()
+                };
                 let grouped=if options.group_size>1{
                     let size=options.group_size;
                     let queries=module.proof_queries(name).expect("snapshot for checked procedure");
                     format!(r#","group_size":{size},"solver_queries":{queries}"#)
                 }else{String::new()};
                 format!(
-                    r#"{{"procedure":"{name}","status":"proved","logic":"{}","conditions":{count}{grouped}}}"#,
+                    r#"{{"procedure":"{name}","status":"proved","logic":"{}","conditions":{count}{grouped}{inv}}}"#,
                     module.proof_logic(name).expect("snapshot for checked procedure")
                 )
             }).collect::<Vec<_>>().join(",\n");

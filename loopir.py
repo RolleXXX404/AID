@@ -14,7 +14,7 @@ from types import MappingProxyType
 from typing import NamedTuple
 
 from aidopt import fuse_guards
-from flow import Branch, Checked, Compute, Graph, Jump, Ref, Repeat
+from flow import Branch, Checked, Compute, Graph, Jump, Ref, Repeat, Step
 from floatlower import llvm_type
 from flowcheck import require
 from lower import Emitter
@@ -485,7 +485,9 @@ class LoopEmitter(Emitter):
         key = block.label
         self.departures[key] = self.current
         end = block.end
-        if isinstance(end, Repeat):
+        if isinstance(end, Step):
+            self.close_walk(end,self.label(end.header),None)
+        elif isinstance(end, Repeat):
             self.staged[end.target] = self.pending
             self.close_walk(end, self.label(end.header), self.label(end.target))
         elif isinstance(end, Jump):

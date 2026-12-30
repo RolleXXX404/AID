@@ -15,7 +15,7 @@ from syntax import has_fp_type
 
 from flow import Branch, Change, Checked, Compute, Finish, Graph, Jump, LoanRef, Phi, ScalarPhi, Ref, Slice, Stage, Store
 from flowshape import InvalidGraph, Representation, require
-from flow import Walk, Repeat
+from flow import Walk, Repeat, Step
 from syntax import MAX_STEPS, MAX_WALK
 from ownership import Rights
 from syntax import MAX_CALL_DEPTH, MAX_CALLS, AidError, Domain, Procedure, Token
@@ -582,7 +582,7 @@ def last_scalar_uses(graph: Graph) -> dict[str, int] | None:
     for i in range(len(graph.blocks) - 1, -1, -1):
         block = graph.blocks[i]
         end = block.end
-        if isinstance(end, Repeat):
+        if isinstance(end, (Repeat,Step)):
             for value in end.updated:
                 touch(value, i)
         elif isinstance(end, Branch):
@@ -595,6 +595,8 @@ def last_scalar_uses(graph: Graph) -> dict[str, int] | None:
         for inst in reversed(block.instructions):
             if isinstance(inst, Walk):
                 touch(inst.count, i)
+                for _, ref in inst.captures:
+                    touch(ref, i)
                 for _, start, _ in inst.carried:
                     touch(start, i)
             elif isinstance(inst, Compute):
@@ -724,7 +726,7 @@ class Verifier:
         self.keys.add(ref.key)
         frame.scalars[ref] = bounds
 
-    def edge(self, label, frame, *, jump=False):
+    def edge(self, label, frame, *, jump=False, leave=False):
         require(type(label) is str and BLOCK_NAME.fullmatch(label)
                 and (label not in self.labels or
                      (jump and label in self.joins and label in self.incoming)),
@@ -735,7 +737,10 @@ class Verifier:
             if jump:
                 self.joins.add(label)
         require(self.current not in self.incoming[label], 'duplicate predecessor')
-        require(self.nesting.setdefault(label, tuple(self.walks)) == tuple(self.walks),
+        pending = tuple(self.walks)
+        if leave:
+            pending = pending[:-1]
+        require(self.nesting.setdefault(label, pending) == pending,
                 'edge crosses a counted region')
         if self.last_use is not None:
             frame.retire(self.last_use, self.position)
@@ -1075,7 +1080,7 @@ class Verifier:
             raise InvalidGraph(f'unrecognized operation {op}')
         return full(w)
 
-    def open_walk(self, frame, inst, incoming):
+    def open_walk(self, frame, inst, incoming, block):
         require(tuple(incoming) == (inst.predecessor,) and self.current in self.joins,
                 'counted region needs one preheader')
         require(len(self.walks) < 8 and all(ty.kind in ('int','view') for _,ty in self.proc.params),
@@ -1083,22 +1088,38 @@ class Verifier:
         require(inst.count.width == inst.result.width == 32 and
                 inst.count.domain is None and inst.result.domain is None, 'invalid counter type')
         low, high = frame.bounds(inst.count)
-        require(1 <= low <= high <= inst.maximum <= MAX_WALK, 'unproved iteration count')
+        minimum = 0 if inst.invariants else 1
+        require(minimum <= low <= high <= inst.maximum <= MAX_WALK, 'unproved iteration count')
+        if inst.invariants:
+            require(len(block.instructions) == 2 and isinstance(block.end,Branch),
+                    'induction needs one header comparison')
+            test = block.instructions[1]
+            require(isinstance(test,Compute) and test.op=='<' and test.args==(inst.result,inst.count)
+                    and test.result==block.end.condition, 'invalid induction guard')
+            self.has_invariants = True
+        else:
+            require(not inst.captures, 'implicit loop cannot introduce captured words')
+        captured = {inst.index.s}
+        for name, ref in inst.captures:
+            require(name not in captured,'duplicate induction binding')
+            frame.bounds(ref)
+            captured.add(name)
         saved = {}
         for name, old, target in inst.carried:
             frame.bounds(old)
-            require(name not in saved and old.width in INTEGERS and
+            require(name not in saved and name not in captured and old.width in INTEGERS and
                     (old.width, old.domain) == (target.width, target.domain), 'wrong carried type')
             saved[name] = target
         self.walks[self.current] = (inst, self.budget, self.steps, frame.rights.fork())
         frame.cells.clear()
-        self.define(frame, inst.result, (0, high-1))
+        self.define(frame, inst.result, (0, high-minimum))
         for ref in saved.values():
             self.define(frame, ref, full(ref.width, ref.domain))
 
     def close_walk(self, frame, end):
         require(self.walks and next(reversed(self.walks)) == end.header, 'mismatched counted latch')
         head, before, steps, rights = self.walks.pop(end.header)
+        require(isinstance(end,Step) == bool(head.invariants),'wrong kind of counted latch')
         require(rights.compatible(frame.rights), 'ownership changed on counted backedge')
         require(len(head.carried) == len(end.updated), 'wrong number of carried values')
         for (_, _, ref), value in zip(head.carried, end.updated, strict=True):
@@ -1106,10 +1127,11 @@ class Verifier:
             require((ref.width, ref.domain) == (value.width, value.domain), 'wrong update type')
         self.budget = charge_walk(head.token, head.maximum, before, self.budget)
         self.steps = charge_steps(head.token, steps + head.maximum * (1 + self.steps - steps))
-        self.edge(end.target, frame)
+        if isinstance(end,Repeat):
+            self.edge(end.target, frame)
 
     def verify_end(self, frame, end):
-        if isinstance(end, Repeat):
+        if isinstance(end, (Repeat, Step)):
             self.close_walk(frame, end)
         elif isinstance(end, Jump):
             self.edge(end.target, frame, jump=True)
@@ -1117,11 +1139,20 @@ class Verifier:
             frame.bounds(end.condition)
             require(end.condition.width == 1, 'branch requires bool')
             producer = self.producers.get(end.condition)
+            header = self.walks[self.current][0] if self.current in self.walks else None
+            inductive = header is not None and bool(header.invariants)
             for label, truth in ((end.yes, True), (end.no, False)):
                 path = frame.fork()
                 refine(path, producer, truth, self.producers)
+                if inductive:
+                    if not truth:
+                        path.scalars[header.result] = frame.bounds(header.count)
+                    refs = dict(header.captures)
+                    refs.update((name,ref) for name,_,ref in header.carried)
+                    refs[header.index.s] = header.result
+                    refine_inputs(path,refs,header.invariants)
                 path.remember()
-                self.edge(label, path)
+                self.edge(label, path, leave=inductive and not truth)
         elif isinstance(end, Checked):
             frame.bounds(end.left)
             frame.bounds(end.right)
@@ -1204,6 +1235,7 @@ class Verifier:
 
     def verify(self, graph: Graph):
         self.shape.graph(graph)
+        self.has_invariants = False
         self.last_use = last_scalar_uses(graph)
         for position, block in enumerate(graph.blocks):
             self.position = position
@@ -1216,7 +1248,7 @@ class Verifier:
                 if isinstance(inst, Walk):
                     require(inst is block.instructions[0] and self.current not in self.walks,
                             'counter outside start of block')
-                    self.open_walk(frame, inst, incoming)
+                    self.open_walk(frame, inst, incoming, block)
                 elif isinstance(inst, Compute):
                     self.define(frame, inst.result, self.operation(frame, inst))
                     if inst.op in ('bind', 'raw', 'wrap', 'code', 'limit'):
@@ -1299,7 +1331,7 @@ def call_budget(graph, earlier):
             if isinstance(inst, Compute) and inst.op == 'call':
                 require(inst.resource in earlier, 'missing callee budget')
                 budget = charge_call(inst.token, budget, earlier[inst.resource])
-        if isinstance(block.end, Repeat):
+        if isinstance(block.end, (Repeat, Step)):
             before, count = starts.pop(block.end.header)
             budget = charge_walk(block.end.token, count, before, budget)
     return budget
@@ -1310,7 +1342,7 @@ def verify_graph(proc: Procedure, graph: Graph, target: str, functions=None) -> 
         verifier = Verifier(proc, target, functions)
         verifier.verify(graph)
         proof = None
-        if proc.ensures or proc.requires or any(fn.requires for fn in verifier.called.values()):
+        if proc.ensures or proc.requires or verifier.has_invariants or any(fn.requires for fn in verifier.called.values()):
             from postcheck import Obligations
             proof = Obligations(proc, graph, verifier.called).check()
         # A failed proof must never contribute a return interval or call budget.

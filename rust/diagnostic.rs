@@ -21,6 +21,7 @@ pub struct CallFailure {
 
 #[derive(Debug)]
 pub struct Counterexample {
+    pub invariant: Option<(&'static str, u64)>,
     pub family: Option<(String, u64)>,
     pub call: Option<CallFailure>,
     pub modular: bool,
@@ -220,6 +221,13 @@ impl Counterexample {
             .map(|(key, value)| format!("{}:{}", quoted(key), quoted(value)))
             .collect::<Vec<_>>()
             .join(",");
+        if let Some((phase, iteration)) = self.invariant {
+            return format!(
+                r#"{{"phase":"{phase}","condition":{},"cause":{},"inputs":{{{inputs}}},"iteration":"{iteration}","modular":true}}"#,
+                self.condition,
+                quoted(self.cause)
+            );
+        }
         if let Some(call) = &self.call {
             let (file, line) = position(path, sources, call.requirement_line);
             let site = if sources.is_empty() {

@@ -1,0 +1,26 @@
+// A caller supplies the memory and an arbitrary word to observe.
+proc fill_prefix(data: edit buffer<u32,65536>, count: u32, value: u32, probe: u32) -> u32
+    uses [read(data), write(data)]
+    ensures [
+        count > 65536 => result == 0 && unwritten(data),
+        count <= 65536 => result == count,
+        result == 0 => unwritten(data),
+        result > 0 => !unwritten(data),
+        probe < result => data[probe] == value,
+        probe >= result && probe < 65536 => data[probe] == old(data[probe])
+    ] {
+    guard count <= 65536 else return 0;
+    let mut done: u32 = 0;
+    for i in 0..count limit 65536
+        invariant [
+            i <= count,
+            done == i,
+            i == 0 => unwritten(data),
+            i > 0 => !unwritten(data),
+            probe < i => data[probe] == value
+        ] {
+        data[i] = value;
+        done += 1;
+    }
+    return done;
+}

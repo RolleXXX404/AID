@@ -1,0 +1,47 @@
+// Refusal before the loop, an early return inside it, and an ordinary exit.
+proc stop_before(n: u32, cut: u32) -> u32
+    uses []
+    ensures [
+        n > 65536 => result == 0,
+        n <= 65536 && cut < n => result == cut,
+        n <= 65536 && cut >= n => result == n
+    ] {
+    let mut done: u32 = 0;
+    for i in 0..n limit 65536 invariant [done == i, i <= cut] {
+        guard i != cut else return done;
+        done += 1;
+    } else return 0;
+    return done;
+}
+
+// The count is frozen before the first write to its source.
+proc frozen(n: u32) -> u32 uses []
+    ensures [n <= 8 => result == n, n > 8 => result == 9] {
+    let mut stop = n;
+    let mut total: u32 = 0;
+    for i in 0..stop limit 8 invariant [i <= n, total == i] {
+        stop = 4294967295;
+        total += 1;
+    } else return 9;
+    return total;
+}
+
+proc nested_limits(rows: u32, cols: u32) -> u32 uses []
+    ensures [
+        rows > 192 || cols > 192 => result == 0,
+        rows <= 192 && cols <= 192 => result == rows * 192
+    ] {
+    guard rows <= 192 else return 0;
+    guard cols <= 192 else return 0;
+    let mut stride: u32 = 0;
+    for r in 0..rows limit 192 invariant [r <= rows, stride == r * 192, stride <= 36864] {
+        let mut lane: u32 = 0;
+        for c in 0..cols limit 192
+            invariant [c <= cols, lane == c, r < 192, stride == r * 192, stride <= 36864] {
+            lane += 1;
+        }
+        guard lane == cols else return 1;
+        stride += 192;
+    }
+    return stride;
+}

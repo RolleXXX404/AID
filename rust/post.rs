@@ -66,9 +66,10 @@ impl Symbol {
     }
 }
 
-pub struct Snapshot<'s> {
-    pub name: &'s str,
+pub struct Snapshot {
+    pub name: String,
     pub count: usize,
+    pub invariant_checks: usize,
     pub query: String,
 }
 
@@ -112,6 +113,16 @@ struct Requirement<'s> {
     declaration: Token<'s>,
     number: usize,
     reads: usize,
+}
+
+struct InvariantCheck<'s> {
+    at: Token<'s>,
+    index: Token<'s>,
+    label: String,
+    symbol: String,
+    phase: &'static str,
+    number: usize,
+    check: Symbol,
 }
 
 struct Acquisition<'s> {
@@ -161,6 +172,9 @@ struct Proof<'a, 's> {
     float_names: BTreeMap<String, u8>,
     exits: Vec<Exit<'s>>,
     steps: Vec<String>,
+    invariants: Vec<InvariantCheck<'s>>,
+    loop_names: Option<BTreeMap<String, Symbol>>,
+    loop_memory: BTreeMap<(&'s str, u64), String>,
     // Scoped to the right-hand side of a lazy FP postcondition.
     status_filters: Vec<(u64, bool)>,
     quotients: BTreeMap<String, (u8, String, String)>,
@@ -514,7 +528,7 @@ impl<'a, 's> Proof<'a, 's> {
             .map_or_else(|| self.params[name].1, |entry| entry.1)
     }
 
-    fn begin_region(&mut self, part: &Slice<'s>, mut state: State<'s>) -> State<'s> {
+    fn begin_region(&mut self, part: &Slice<'s>, mut state: State<'s>) -> Result<State<'s>> {
         let (parent, view) = self.proc.slices[part.name.text];
         let w = self.widths[part.offset];
         let mut start = self.program_value(&mut state, part.offset);
@@ -522,7 +536,7 @@ impl<'a, 's> Proof<'a, 's> {
             let maximum = self.view_type(parent).count - view.count;
             let success = self.define(1, format!("(bvule {start} {})", bv(maximum.into(), w)));
             let (yes, no) = self.split(state, &success);
-            self.walk(no, failure);
+            self.walk(no, failure)?;
             state = yes;
         }
         let mut fixed = match self.program.exprs[part.offset].kind {
@@ -550,7 +564,7 @@ impl<'a, 's> Proof<'a, 's> {
                 fixed,
             },
         );
-        state
+        Ok(state)
     }
 
     fn positions(&self, root: &'s str, index: u64) -> Vec<(u64, String)> {
@@ -1000,17 +1014,19 @@ impl<'a, 's> Proof<'a, 's> {
         state: &mut State<'s>,
         attempts: &[Attempt<'s>],
         failure: &Block<'s>,
-    ) -> Option<()> {
+    ) -> Result<()> {
         let mut current = state.clone();
         let mut stopped = Vec::with_capacity(attempts.len());
         for step in attempts {
-            let mut after = self.walk(current.clone(), &step.body)?;
+            let mut after = self
+                .walk(current.clone(), &step.body)?
+                .ok_or_else(|| step.test.error("E74", "retry has no path to its test"))?;
             let condition = self.program_value(&mut after, step.condition);
             let (again, stop) = self.split(after, &condition);
             stopped.push(stop);
             current.continue_from(again);
         }
-        self.walk(current, failure);
+        self.walk(current, failure)?;
         // The false edges are disjoint. Fold them in reverse order
         // without evaluating any condition a second time.
         let mut last = stopped.pop().expect("at least one attempt");
@@ -1021,7 +1037,7 @@ impl<'a, 's> Proof<'a, 's> {
             last = merged;
         }
         state.continue_from(last);
-        Some(())
+        Ok(())
     }
 
     fn fallible_terms(
@@ -1072,20 +1088,27 @@ impl<'a, 's> Proof<'a, 's> {
 
     // Effects are statement-level. In particular an exclusive call is not a
     // subexpression, a choice arm, a guard or a checked arithmetic operand.
-    fn footprint(&self, body: &Block<'s>, index: &str) -> BTreeMap<&'s str, Option<u32>> {
+    fn footprint(
+        &self,
+        body: &Block<'s>,
+        index: &str,
+        chunks: bool,
+    ) -> BTreeMap<&'s str, Option<u32>> {
         let mut pending = vec![body];
         let mut targets = std::collections::BTreeSet::new();
         while let Some(block) = pending.pop() {
             for stmt in block {
                 match &stmt.kind {
-                    Stmt::Store(place, ..) => {
-                        targets.insert(self.proc.root(place.text));
+                    Stmt::Store(place, _, _, kind) => {
+                        let at_counter = matches!(kind, StoreIndex::BufferRow(id)
+                            if self.program.exprs[*id].at.text==index && matches!(self.program.exprs[*id].kind,Expr::Name));
+                        targets.insert((self.proc.root(place.text), at_counter));
                     }
                     Stmt::Assign(_, id) | Stmt::Let { value: id, .. } | Stmt::Return(id) => {
                         if let Expr::Call(args) = &self.program.exprs[*id].kind {
                             for &arg in args {
                                 if let Expr::Reference(token, true) = self.program.exprs[arg].kind {
-                                    targets.insert(self.proc.root(token.text));
+                                    targets.insert((self.proc.root(token.text), false));
                                 }
                             }
                         }
@@ -1122,11 +1145,20 @@ impl<'a, 's> Proof<'a, 's> {
             }
             key
         };
-        let mut changes: BTreeMap<_, _> = targets.iter().map(|&name| (root(name), None)).collect();
-        if let Some(Statement {
-            kind: Stmt::Slice(part),
-            ..
-        }) = body.first()
+        let mut changes = BTreeMap::new();
+        for &(name, at_counter) in &targets {
+            let key = root(name);
+            if name == key && at_counter {
+                changes.entry(key).or_insert(Some(1));
+            } else {
+                changes.insert(key, None);
+            }
+        }
+        if chunks
+            && let Some(Statement {
+                kind: Stmt::Slice(part),
+                ..
+            }) = body.first()
         {
             let key = part.name.text;
             let (base, view) = self.proc.slices[key];
@@ -1135,8 +1167,8 @@ impl<'a, 's> Proof<'a, 's> {
             // followed by a write through the parent loses the prefix frame.
             if view.writable()
                 && self.params.get(base).is_some_and(|(_, ty)| ty.buffer)
-                && targets.contains(key)
-                && targets.iter().all(|&x| x == key || root(x) != base)
+                && targets.contains(&(key, false))
+                && targets.iter().all(|&(x, _)| x == key || root(x) != base)
                 && start.at.text == "*"
                 && let Expr::Binary(k, size) = start.kind
                 && matches!(self.program.exprs[k].kind, Expr::Name)
@@ -1149,8 +1181,76 @@ impl<'a, 's> Proof<'a, 's> {
         changes
     }
 
-    fn traversal(&mut self, state: &mut State<'s>, stmt: &Statement<'s>) {
-        let Stmt::Walk { index, count, body } = &stmt.kind else {
+    fn invariant(
+        &mut self,
+        state: &State<'s>,
+        stmt: &Statement<'s>,
+        phase: &'static str,
+        symbol: &str,
+        position: String,
+    ) -> Result<String> {
+        let Stmt::Walk {
+            index,
+            contract: Some(plan),
+            ..
+        } = &stmt.kind
+        else {
+            unreachable!()
+        };
+        let mut names = BTreeMap::new();
+        for (name, &ty) in &self.widths.heads[&plan.clauses[0]] {
+            let value = if name == index.text {
+                position.clone()
+            } else {
+                state.names[name.as_str()].clone()
+            };
+            names.insert(name.clone(), Symbol::new(value, ty));
+        }
+        self.loop_names = Some(names);
+        self.loop_memory.clone_from(&state.memory);
+        let mut accepted = Vec::new();
+        for (i, &id) in plan.clauses.iter().enumerate() {
+            let at = self.program.exprs[id].at;
+            let v = self.contract(id, None, 0)?;
+            if v.ty.width != 1 {
+                return Err(at.error("E71", "loop invariant must have type bool"));
+            }
+            if phase == "head" {
+                accepted.extend([v.defined, v.raw]);
+            } else {
+                let check = Symbol {
+                    ty: bool_ty(),
+                    raw: format!("(=> {} {})", state.on, v.raw),
+                    defined: format!("(=> {} {})", state.on, v.defined),
+                };
+                self.invariants.push(InvariantCheck {
+                    at,
+                    index: *index,
+                    phase,
+                    symbol: symbol.to_owned(),
+                    label: self.input[symbol].clone(),
+                    number: i + 1,
+                    check,
+                });
+            }
+        }
+        self.loop_names = None;
+        self.loop_memory.clear();
+        Ok(if accepted.is_empty() {
+            "true".into()
+        } else {
+            format!("(and {})", accepted.join(" "))
+        })
+    }
+
+    fn traversal(&mut self, state: &mut State<'s>, stmt: &Statement<'s>) -> Result<()> {
+        let Stmt::Walk {
+            index,
+            count,
+            body,
+            contract,
+        } = &stmt.kind
+        else {
             unreachable!()
         };
         self.serial += 1;
@@ -1160,8 +1260,17 @@ impl<'a, 's> Proof<'a, 's> {
             plain(32),
             format!("{}@{}:{}", index.text, stmt.at.line, stmt.at.column),
         );
-        let bound = bv(u64::from(*count), 32);
-        writeln!(self.smt, "(assert (=> {} (bvult {k} {bound})))", state.on).unwrap();
+        let bound = contract.as_ref().and_then(|c| c.bound).map_or_else(
+            || bv(u64::from(*count), 32),
+            |n| state.names[n.text].clone(),
+        );
+        let test = if contract.is_some() {
+            self.invariant(state, stmt, "invariant_base", &k, bv(0, 32))?;
+            "bvule"
+        } else {
+            "bvult"
+        };
+        writeln!(self.smt, "(assert (=> {} ({test} {k} {bound})))", state.on).unwrap();
         let previous = self.define(
             1,
             format!("(and {} (distinct {k} {}))", state.on, bv(0, 32)),
@@ -1176,10 +1285,10 @@ impl<'a, 's> Proof<'a, 's> {
             );
             inner.names.insert(name, value);
         }
-        let footprint = self.footprint(body, index.text);
+        let footprint = self.footprint(body, index.text, contract.is_none());
         for (i, &(param, ty)) in self.proc.params.iter().enumerate() {
             let name = param.text;
-            if *count == 1 || !footprint.contains_key(name) {
+            if *count == 0 || (*count == 1 && contract.is_none()) || !footprint.contains_key(name) {
                 continue;
             }
             let flag = format!("prior_{n}_{i}");
@@ -1218,11 +1327,33 @@ impl<'a, 's> Proof<'a, 's> {
                 inner.memory.insert((name, j), value);
             }
         }
-        let mut end = self.walk(inner, body).expect("checked latch");
+        if contract.is_some() {
+            let predicate = self.invariant(&inner, stmt, "head", &k, k.clone())?;
+            let accepted = self.define(1, predicate);
+            self.steps
+                .push(format!("(and {} (not {accepted}))", inner.on));
+            inner.on = self.define(1, format!("(and {} {accepted})", inner.on));
+            let (active, exit) = self.split(inner, &format!("(bvult {k} {bound})"));
+            let end = self
+                .walk(active, body)?
+                .ok_or_else(|| stmt.at.error("E74", "missing induction latch"))?;
+            self.invariant(
+                &end,
+                stmt,
+                "invariant_step",
+                &k,
+                format!("(bvadd {k} {})", bv(1, 32)),
+            )?;
+            self.steps.push(end.on);
+            state.continue_from(exit);
+            return Ok(());
+        }
+        let mut end = self.walk(inner, body)?.expect("checked latch");
         let last = self.define(1, format!("(= (bvadd {k} {}) {bound})", bv(1, 32)));
         self.steps.push(format!("(and {} (not {last}))", end.on));
         end.on = self.define(1, format!("(and {} {last})", end.on));
         state.continue_from(end);
+        Ok(())
     }
 
     fn conditional(
@@ -1231,20 +1362,20 @@ impl<'a, 's> Proof<'a, 's> {
         test: Id,
         yes: &Block<'s>,
         no: &Block<'s>,
-    ) -> Option<()> {
+    ) -> Result<bool> {
         let cond = self.program_value(state, test);
         let (left, right) = self.split(state.clone(), &cond);
-        let a = self.walk(left, yes);
-        let b = self.walk(right, no);
+        let a = self.walk(left, yes)?;
+        let b = self.walk(right, no)?;
         match (a, b) {
-            (None, None) => return None,
+            (None, None) => return Ok(false),
             (Some(arm), None) | (None, Some(arm)) => state.continue_from(arm),
             (Some(a), Some(b)) => self.merge(state, a, b, &cond),
         }
-        Some(())
+        Ok(true)
     }
 
-    fn fallible_arm(&mut self, mut state: State<'s>, stmt: &Statement<'s>) -> State<'s> {
+    fn fallible_arm(&mut self, mut state: State<'s>, stmt: &Statement<'s>) -> Result<State<'s>> {
         let (Stmt::Fit { name, failure, .. } | Stmt::Checked { name, failure, .. }) = &stmt.kind
         else {
             unreachable!()
@@ -1252,16 +1383,16 @@ impl<'a, 's> Proof<'a, 's> {
         let (width, guard, result) = self.fallible_terms(&mut state, stmt);
         let condition = self.define(1, guard);
         let (mut yes, no) = self.split(state, &condition);
-        self.walk(no, failure);
+        self.walk(no, failure)?;
         yes.names.insert(name.text, self.define(width, result));
-        yes
+        Ok(yes)
     }
 
-    fn walk(&mut self, mut state: State<'s>, body: &Block<'s>) -> Option<State<'s>> {
+    fn walk(&mut self, mut state: State<'s>, body: &Block<'s>) -> Result<Option<State<'s>>> {
         for stmt in body {
             match &stmt.kind {
                 Stmt::Move(..) | Stmt::Drop(..) => {}
-                Stmt::Slice(part) => state = self.begin_region(part, state),
+                Stmt::Slice(part) => state = self.begin_region(part, state)?,
                 Stmt::Store(name, index, value, address) => {
                     let v = self.program_value(&mut state, *value);
                     let root = self.proc.root(name.text);
@@ -1284,10 +1415,12 @@ impl<'a, 's> Proof<'a, 's> {
                     }
                 }
                 Stmt::Limit(..) => {}
-                Stmt::Walk { .. } => self.traversal(&mut state, stmt),
+                Stmt::Walk { .. } => self.traversal(&mut state, stmt)?,
                 Stmt::Scope { body, discard, .. } => {
                     if !discard {
-                        let end = self.walk(state.clone(), body)?;
+                        let Some(end) = self.walk(state.clone(), body)? else {
+                            return Ok(None);
+                        };
                         state.continue_from(end);
                     }
                 }
@@ -1313,17 +1446,23 @@ impl<'a, 's> Proof<'a, 's> {
                     let v = self.program_value(&mut state, *value);
                     state.staged.insert((self.proc.root(slot.text), *index), v);
                 }
-                Stmt::Fit { .. } | Stmt::Checked { .. } => state = self.fallible_arm(state, stmt),
+                Stmt::Fit { .. } | Stmt::Checked { .. } => {
+                    state = self.fallible_arm(state, stmt)?
+                }
                 Stmt::Retry {
                     attempts, failure, ..
                 } => self.retry_states(&mut state, attempts, failure)?,
                 Stmt::Guard(test, failure) => {
                     let cond = self.program_value(&mut state, *test);
                     let (yes, no) = self.split(state, &cond);
-                    self.walk(no, failure);
+                    self.walk(no, failure)?;
                     state = yes;
                 }
-                Stmt::If(test, yes, no) => self.conditional(&mut state, *test, yes, no)?,
+                Stmt::If(test, yes, no) => {
+                    if !self.conditional(&mut state, *test, yes, no)? {
+                        return Ok(None);
+                    }
+                }
                 Stmt::Return(id) | Stmt::Finish { result: id, .. } => {
                     let result = self.program_value(&mut state, *id);
                     let actions = match &stmt.kind {
@@ -1340,11 +1479,11 @@ impl<'a, 's> Proof<'a, 's> {
                         literal_status: self.literal_status(*id),
                         actions,
                     });
-                    return None;
+                    return Ok(None);
                 }
             }
         }
-        Some(state)
+        Ok(Some(state))
     }
 
     fn literal_status(&self, id: Id) -> Option<u64> {
@@ -1422,7 +1561,9 @@ impl<'a, 's> Proof<'a, 's> {
         {
             return Err(operand.error("E70", "unwritten requires an edit or own memory parameter"));
         }
-        if let Some(flag) = self.unwritten.get(name) {
+        if self.loop_names.is_none()
+            && let Some(flag) = self.unwritten.get(name)
+        {
             return Ok(Symbol::new(flag.clone(), bool_ty()));
         }
         let predicate = match self.store_paths.get(name) {
@@ -1430,7 +1571,9 @@ impl<'a, 's> Proof<'a, 's> {
             None => "true".into(),
         };
         let flag = self.define(1, predicate);
-        self.unwritten.insert(name, flag.clone());
+        if self.loop_names.is_none() {
+            self.unwritten.insert(name, flag.clone());
+        }
         Ok(Symbol::new(flag, bool_ty()))
     }
 
@@ -1534,6 +1677,14 @@ impl<'a, 's> Proof<'a, 's> {
         {
             return Err(at.error("E21", "missing read effect in postcondition"));
         }
+        if self.loop_names.is_some() && !old {
+            let value = self
+                .loop_memory
+                .get(&(name, idx))
+                .cloned()
+                .unwrap_or_else(|| self.cell(name, idx));
+            return Ok(Symbol::new(value, field));
+        }
         if ty.writable() && !old && !self.exits.is_empty() {
             if !self.status_filters.is_empty()
                 && let Some(symbol) = self.projected_cell(name, idx, field)
@@ -1588,6 +1739,13 @@ impl<'a, 's> Proof<'a, 's> {
             Expr::Call(_) | Expr::Choice(..) | Expr::Select(..) | Expr::Join(..) => {
                 return Err(at.error("E70", "executable operation in contract"));
             }
+            Expr::Name if self.loop_names.is_some() => self
+                .loop_names
+                .as_ref()
+                .and_then(|names| names.get(at.text))
+                .filter(|_| at.text != "result")
+                .ok_or_else(|| at.error("E70", "expected a live scalar in loop invariant"))?
+                .clone(),
             Expr::Name if !self.bindings.is_empty() => self
                 .bindings
                 .get(at.text)
@@ -2097,8 +2255,12 @@ impl<'a, 's> Proof<'a, 's> {
         Ok(value)
     }
 
+    fn leading(&self) -> usize {
+        self.obligations.len() + self.invariants.len()
+    }
+
     fn count(&self) -> usize {
-        (self.obligations.len() + self.proc.ensures.len()).max(1)
+        (self.leading() + self.proc.ensures.len()).max(1)
     }
 
     fn unknown(
@@ -2142,8 +2304,8 @@ impl<'a, 's> Proof<'a, 's> {
         let (at, subject) = if let Some(i) = index {
             info.query = position.unwrap() - start + 1 + usize::from(!proc.requires.is_empty());
             if let Some(end) = last {
-                let first = i + 1 - self.obligations.len();
-                let stop = end - self.obligations.len();
+                let first = i + 1 - self.leading();
+                let stop = end - self.leading();
                 info.phase = "ensures_group";
                 info.first_condition = Some(first);
                 info.last_condition = Some(stop);
@@ -2165,8 +2327,12 @@ impl<'a, 's> Proof<'a, 's> {
                         req.number
                     ),
                 )
-            } else if let Some(&id) = proc.ensures.get(i - self.obligations.len()) {
-                let n = i + 1 - self.obligations.len();
+            } else if let Some(test) = self.invariants.get(i - self.obligations.len()) {
+                info.phase = test.phase;
+                info.condition = Some(test.number);
+                (test.at, format!("{} condition {}", test.phase, test.number))
+            } else if let Some(&id) = proc.ensures.get(i - self.leading()) {
+                let n = i + 1 - self.leading();
                 info.phase = "ensures";
                 info.condition = Some(n);
                 let mut subject = format!("postcondition {n}");
@@ -2447,6 +2613,9 @@ impl<'a, 's> Proof<'a, 's> {
             input: BTreeMap::new(),
             exits: Vec::new(),
             steps: Vec::new(),
+            invariants: Vec::new(),
+            loop_names: None,
+            loop_memory: BTreeMap::new(),
             status_filters: Vec::new(),
             quotients: BTreeMap::new(),
             store_paths: BTreeMap::new(),
@@ -2497,7 +2666,7 @@ impl<'a, 's> Proof<'a, 's> {
             };
             writeln!(proof.smt, "{check}").unwrap();
         }
-        if proof.walk(state, &proc.body).is_some() || proof.exits.is_empty() {
+        if proof.walk(state, &proc.body)?.is_some() || proof.exits.is_empty() {
             return Err(proc.name.error("E74", "incomplete symbolic execution"));
         }
         if proof.reads.len() > u32::MAX as usize {
@@ -2552,7 +2721,11 @@ impl<'a, 's> Proof<'a, 's> {
         }
         proof.buffers.check(proc.name)?;
         proof.check_calls()?;
-        if proc.ensures.is_empty() && proof.obligations.is_empty() {
+        for i in 0..proof.invariants.len() {
+            let check = proof.invariants[i].check.clone();
+            proof.claim(i + proof.obligations.len(), check);
+        }
+        if proc.ensures.is_empty() && proof.leading() == 0 {
             proof.claim(0, Symbol::new("true".into(), bool_ty()));
         }
         for (i, id) in proc.ensures.iter().enumerate() {
@@ -2566,7 +2739,7 @@ impl<'a, 's> Proof<'a, 's> {
                 cond.defined = format!("(=> {returned} {})", cond.defined);
                 cond.raw = format!("(=> {returned} {})", cond.raw);
             }
-            proof.claim(i + proof.obligations.len(), cond);
+            proof.claim(i + proof.leading(), cond);
         }
         proof.buffers.check(proc.name)?;
         Ok(proof)
@@ -2578,7 +2751,7 @@ pub fn verify<'s>(
     proc: &Procedure<'s>,
     widths: &Widths,
     group_size: usize,
-) -> Result<Snapshot<'s>> {
+) -> Result<Snapshot> {
     let proof = Proof::build(program, proc, widths)?;
     let count = proof.count();
     let origin = proc
@@ -2586,6 +2759,7 @@ pub fn verify<'s>(
         .first()
         .map(|&id| program.exprs[id].at)
         .or_else(|| proof.obligations.first().map(|o| o.at))
+        .or_else(|| proof.invariants.first().map(|o| o.at))
         .or_else(|| proc.ensures.first().map(|&id| program.exprs[id].at))
         .unwrap_or(proc.name);
     let names: Vec<_> = proof
@@ -2598,7 +2772,7 @@ pub fn verify<'s>(
         .chain(["ret".into(), "site".into(), "coverage".into()])
         .chain((0..count).map(|i| format!("d{i}")))
         .collect();
-    let groups = solver::Groups::new(count, proof.obligations.len(), group_size)
+    let groups = solver::Groups::new(count, proof.leading(), group_size)
         .map_err(|message| origin.error("E74", message))?;
     let mut refinement = None;
     let answer = match &groups {
@@ -2635,13 +2809,20 @@ pub fn verify<'s>(
     };
     if let Some((index, model)) = result {
         let requirement = proof.obligations.get(index);
+        let invariant = index
+            .checked_sub(proof.obligations.len())
+            .and_then(|i| proof.invariants.get(i));
         let number = if let Some(r) = requirement {
             r.number
+        } else if let Some(test) = invariant {
+            test.number
         } else {
-            index - proof.obligations.len() + 1
+            index - proof.leading() + 1
         };
         let at = if let Some(r) = requirement {
             r.at
+        } else if let Some(test) = invariant {
+            test.at
         } else {
             proc.ensures
                 .get(number - 1)
@@ -2702,6 +2883,15 @@ pub fn verify<'s>(
                 );
             }
         }
+        let position = invariant.map(|test| {
+            let k = if test.phase == "invariant_base" {
+                0
+            } else {
+                model[&test.symbol]
+            };
+            inputs.insert(test.label.clone(), k.to_string());
+            (test.phase, k)
+        });
         let mut detail = if inputs.is_empty() {
             "no inputs".to_string()
         } else {
@@ -2774,6 +2964,18 @@ pub fn verify<'s>(
                 req.declaration,
                 format!("required here for {}({actual})", at.text),
             )
+        } else if let Some(test) = invariant {
+            let phase = if test.phase == "invariant_base" {
+                "initialization"
+            } else {
+                "preservation"
+            };
+            let k = position.expect("invariant index").1;
+            at.error(
+                "E88",
+                format!("invariant {number} is {cause} during {phase}"),
+            )
+            .note(test.index, format!("{}={k}", test.index.text))
         } else {
             let mut subject = format!("postcondition {number}");
             if let Some(&(name, value)) = proc.families.get(&number) {
@@ -2797,6 +2999,7 @@ pub fn verify<'s>(
             },
         );
         error.counterexample = Some(crate::Counterexample {
+            invariant: position,
             family,
             call,
             modular: !proof.steps.is_empty() || proof.input.keys().any(|k| k.starts_with('c')),
@@ -2816,7 +3019,8 @@ pub fn verify<'s>(
         return Err(error);
     }
     Ok(Snapshot {
-        name: proc.name.text,
+        name: proc.name.text.to_owned(),
+        invariant_checks: proof.invariants.len(),
         count,
         query: if let Some(layout) = groups.as_ref() {
             solver::queries_for(&proof.smt, 0..layout.spans.len(), Some(layout))

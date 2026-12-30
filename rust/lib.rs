@@ -55,7 +55,7 @@ impl FromStr for Target {
 pub struct Module<'s> {
     body: Body<'s>,
     symbols: Vec<String>,
-    proofs: Vec<(String, usize, String)>,
+    proofs: Vec<post::Snapshot>,
 }
 
 struct Core<'s> {
@@ -187,9 +187,9 @@ fn compile_inner<'s>(
                 *name = full.clone();
             }
         }
-        for (name, _, _) in &mut compiled.proofs {
-            if let Some(full) = package.names.get(name) {
-                *name = full.clone();
+        for proof in &mut compiled.proofs {
+            if let Some(full) = package.names.get(&proof.name) {
+                proof.name = full.clone();
             }
         }
         Ok(Module {
@@ -255,10 +255,6 @@ fn compile_unit<'s>(
         .filter(|p| !p.internal)
         .map(|p| p.name.text.to_string())
         .collect();
-    let proofs = proofs
-        .into_iter()
-        .map(|p| (p.name.to_owned(), p.count, p.query))
-        .collect();
     Ok(Module {
         body: Body::Core(Core {
             program,
@@ -274,34 +270,38 @@ fn compile_unit<'s>(
 impl Module<'_> {
     /// Only available after every declared contract has been proved.
     pub fn postconditions(&self) -> impl Iterator<Item = (&str, usize)> + '_ {
-        self.proofs.iter().map(|(name, n, _)| (name.as_str(), *n))
+        self.proofs.iter().map(|p| (p.name.as_str(), p.count))
+    }
+
+    pub fn invariant_checks(&self, name: &str) -> Option<usize> {
+        self.proofs
+            .iter()
+            .find(|p| p.name == name)
+            .map(|p| p.invariant_checks)
     }
 
     pub fn proof_queries(&self, name: &str) -> Option<usize> {
         self.proofs
             .iter()
-            .find(|(symbol, _, _)| symbol == name)
-            .map(|(_, _, text)| text.matches("(check-sat").count())
+            .find(|p| p.name == name)
+            .map(|p| p.query.matches("(check-sat").count())
     }
 
     pub fn proof_logic(&self, name: &str) -> Option<&'static str> {
-        self.proofs
-            .iter()
-            .find(|(symbol, _, _)| symbol == name)
-            .map(|(_, _, text)| {
-                if text.starts_with("(set-logic QF_FPBV)") {
-                    "QF_FPBV"
-                } else {
-                    "QF_BV"
-                }
-            })
+        self.proofs.iter().find(|p| p.name == name).map(|p| {
+            if p.query.starts_with("(set-logic QF_FPBV)") {
+                "QF_FPBV"
+            } else {
+                "QF_BV"
+            }
+        })
     }
 
     pub fn postconditions_smt2(&self) -> Result<Vec<(&str, String)>> {
         Ok(self
             .proofs
             .iter()
-            .map(|(name, _, query)| (name.as_str(), query.clone()))
+            .map(|p| (p.name.as_str(), p.query.clone()))
             .collect())
     }
 

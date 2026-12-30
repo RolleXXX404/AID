@@ -1382,3 +1382,49 @@ fn named_store_offsets_do_not_truncate_or_repeat_observations() {
     let raw = compile(events, Target::Aarch64).unwrap().llvm_ir();
     assert_eq!(raw.matches("load atomic").count(), 2);
 }
+
+#[test]
+fn invariant_initialization_preservation_exit_and_no_vacuous_zero_trip() {
+    for form in ["", " invariant[i<=1]"] {
+        error(
+            &format!("proc f()->u32 uses[]{{for i in 0..-1{form}{{}}return 0;}}"),
+            "E80",
+        );
+    }
+    let source = include_str!("../examples/systems/invariant.aid");
+    for target in [
+        Target::Aarch64,
+        Target::Riscv64,
+        Target::X86_64,
+        Target::Wasm32,
+    ] {
+        let m = compile(source, target).unwrap();
+        assert_eq!(m.invariant_checks("fill_prefix"), Some(10));
+        assert_eq!(m.proof_queries("fill_prefix"), Some(16));
+        assert!(m.llvm_ir().contains("add nuw i32"));
+    }
+    let text = "proc count(n:u32)->u32 uses[] ensures[n<=65536=>result==n]{
+        let mut x:u32=0;
+        for i in 0..n limit 65536 invariant[x==i]{x+=1;}else return 0;
+        return x;}";
+    compile(text, Target::Aarch64).unwrap();
+    let wrong = text.replace("x+=1;", "if i!=65535{x+=1;}");
+    let hit = compile(&wrong, Target::Aarch64).err().unwrap();
+    assert_eq!(hit.code, "E88");
+    assert_eq!(
+        hit.counterexample.unwrap().invariant,
+        Some(("invariant_step", 65535))
+    );
+    let weak = text.replace("x==i", "x<=i");
+    error(&weak, "E72");
+    let empty = "proc f()->u32 uses[]{for i in 0..0 invariant[i>0]{}return 0;}";
+    let hit = compile(empty, Target::Aarch64).err().unwrap();
+    assert_eq!(hit.code, "E88");
+    assert_eq!(
+        hit.counterexample.unwrap().invariant,
+        Some(("invariant_base", 0))
+    );
+    let undefined = empty.replace("i>0", "1/i==0");
+    let hit = compile(&undefined, Target::Aarch64).err().unwrap();
+    assert_eq!(hit.counterexample.unwrap().cause, "undefined");
+}

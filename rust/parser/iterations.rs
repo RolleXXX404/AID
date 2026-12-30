@@ -8,6 +8,9 @@ const LIMIT_NAMES: [&str; 8] = [
 const WALK_NAMES: [&str; 8] = [
     "$walk0", "$walk1", "$walk2", "$walk3", "$walk4", "$walk5", "$walk6", "$walk7",
 ];
+const BOUND_NAMES: [&str; 8] = [
+    "$bound0", "$bound1", "$bound2", "$bound3", "$bound4", "$bound5", "$bound6", "$bound7",
+];
 
 impl<'s> Parser<'s> {
     fn loop_test(&mut self, limit: Token<'s>, op: &'static str, k: u64) -> Id {
@@ -36,6 +39,9 @@ impl<'s> Parser<'s> {
         } else {
             match self.exprs[end].kind {
                 Expr::Literal(v) => {
+                    if self.exprs[end].at.text == "-" && v != 0 {
+                        return Err(at.error("E80", "negative loop bound"));
+                    }
                     if let Some(parent) = self.exprs[end].induction {
                         self.static_indices.insert(parent.name);
                     }
@@ -45,6 +51,15 @@ impl<'s> Parser<'s> {
                 _ => return Err(at.error("E80", "dynamic upper bound requires limit N")),
             }
         };
+        if self.current.text == "invariant" {
+            if start != 0 || stop > 65536 {
+                return Err(at.error(
+                    "E80",
+                    "an invariant needs a zero-based range with limit at most 65536",
+                ));
+            }
+            return self.induction(at, depth, index, stop as u32, dynamic.then_some(end));
+        }
         let count = stop
             .checked_sub(start)
             .filter(|n| *n <= 256)
@@ -127,6 +142,74 @@ impl<'s> Parser<'s> {
 }
 
 impl<'s> Parser<'s> {
+    fn induction(
+        &mut self,
+        at: Token<'s>,
+        depth: usize,
+        index: Token<'s>,
+        count: u32,
+        end: Option<Id>,
+    ) -> Result<Stmt<'s>> {
+        if self.indices.len() + self.walk_depth + self.retry_depth >= BOUND_NAMES.len() {
+            return Err(at.error("E81", "loop nesting exceeds 8"));
+        }
+        let marker = self.take()?;
+        if index.text == "result" {
+            return Err(index.error("E11", "result cannot be the induction variable"));
+        }
+        self.expect("[")?;
+        self.in_post = true;
+        self.in_pre = false;
+        let clauses = self.list("]", |p| p.expr(1, 0))?;
+        self.in_post = false;
+        if clauses.is_empty() {
+            return Err(marker.error("E70", "empty loop invariant"));
+        }
+        self.walk_depth += 1;
+        let body = self.block(depth)?;
+        self.walk_depth -= 1;
+        let mut statements = Vec::new();
+        let mut bound = None;
+        if let Some(value) = end {
+            let limit = Token {
+                text: BOUND_NAMES[self.walk_depth],
+                ..at
+            };
+            bound = Some(limit);
+            statements.push(Statement {
+                at,
+                kind: Stmt::Let {
+                    mutable: false,
+                    name: limit,
+                    annotation: None,
+                    value,
+                },
+            });
+            let check = if self.accept("else")? {
+                let test = self.loop_test(limit, "<=", u64::from(count));
+                Stmt::Guard(test, self.failure(depth)?)
+            } else {
+                Stmt::Limit(limit, u64::from(count))
+            };
+            statements.push(Statement { at, kind: check });
+        }
+        statements.push(Statement {
+            at,
+            kind: Stmt::Walk {
+                index,
+                count,
+                body,
+                contract: Some(Box::new(LoopContract { bound, clauses })),
+            },
+        });
+        Ok(Stmt::Scope {
+            borrow: None,
+            index: None,
+            body: statements,
+            discard: false,
+        })
+    }
+
     fn chunks(
         &mut self,
         at: Token<'s>,
@@ -193,7 +276,12 @@ impl<'s> Parser<'s> {
                 kind: Stmt::Slice(Box::new(part)),
             },
         );
-        Ok(Stmt::Walk { index, count, body })
+        Ok(Stmt::Walk {
+            index,
+            count,
+            body,
+            contract: None,
+        })
     }
 
     pub(super) fn retry(&mut self, at: Token<'s>, depth: usize) -> Result<Stmt<'s>> {

@@ -413,13 +413,16 @@ impl<'s> Writer<'_, 's> {
         self.lines.push(format!("  br label %b{to}"));
     }
 
-    pub(super) fn traversal(
-        &mut self,
-        state: &mut State<'s>,
-        index: &'s str,
-        count: u32,
-        body: &[Statement<'s>],
-    ) {
+    pub(super) fn traversal(&mut self, state: &mut State<'s>, stmt: &Statement<'s>) {
+        let Stmt::Walk {
+            index,
+            count,
+            body,
+            contract,
+        } = &stmt.kind
+        else {
+            unreachable!()
+        };
         let from = if self.current == 0 {
             String::from("entry")
         } else {
@@ -432,11 +435,21 @@ impl<'s> Writer<'_, 's> {
         let mut inner = state.clone();
         let prefix = format!("%wb{header}");
         self.lines.push(String::new());
-        inner.scalars.insert(index, format!("{prefix}.i"));
+        inner.scalars.insert(index.text, format!("{prefix}.i"));
         for (i, key) in state.mutable.keys().enumerate() {
             self.lines.push(String::new());
             inner.scalars.insert(key, format!("{prefix}.m{i}"));
         }
+        let exit = contract.as_ref().map(|plan| {
+            let n = plan.bound.map_or_else(
+                || count.to_string(),
+                |limit| state.scalars[limit.text].clone(),
+            );
+            let cond = self.fresh(format!("icmp ult i32 {prefix}.i, {n}"));
+            let (active, exit) = self.branch(&cond);
+            self.mark(active);
+            exit
+        });
         let after = self.block(inner, body).expect("checked latch");
         let latch = self.current;
         self.lines[base] =
@@ -446,10 +459,20 @@ impl<'s> Writer<'_, 's> {
             let back = &after.scalars[name];
             self.lines[base + i + 1] =
                 format!("  {prefix}.m{i} = phi {ty} [ {initial}, %{from} ], [ {back}, %b{latch} ]");
-            state.scalars.insert(name, back.clone());
+            let final_value = if exit.is_some() {
+                format!("{prefix}.m{i}")
+            } else {
+                back.clone()
+            };
+            state.scalars.insert(name, final_value);
         }
         self.lines
             .push(format!("  {prefix}.next = add nuw i32 {prefix}.i, 1"));
+        if let Some(exit) = exit {
+            self.lines.push(format!("  br label %b{header}{EDGE}"));
+            self.mark(exit);
+            return;
+        }
         let test = self.fresh(format!("icmp ult i32 {prefix}.next, {count}"));
         let exit = self.label();
         self.lines.push(format!(

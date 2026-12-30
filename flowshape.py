@@ -25,6 +25,7 @@ from flow import (
     Phi,
     Ref,
     Repeat,
+    Step,
     ScalarPhi,
     Stage,
     Store,
@@ -317,6 +318,11 @@ class Representation:
             self.reference(inst.result)
             self.reference(inst.count)
             require(type(inst.carried) is tuple, 'invalid carried values')
+            require(type(inst.invariants) is tuple and all(type(n) is Node for n in inst.invariants)
+                    and pairs(inst.captures), 'invalid induction obligations')
+            for key, ref in inst.captures:
+                require(name(key),'invalid captured name')
+                self.reference(ref)
             for item in inst.carried:
                 require(type(item) is tuple and len(item)==3 and name(item[0]), 'invalid carried name')
                 self.reference(item[1])
@@ -350,8 +356,8 @@ class Representation:
 
     def terminator(self, end):
         kind = type(end)
-        if kind is Repeat:
-            require(type(end.target) is str and type(end.header) is str and type(end.updated) is tuple,
+        if kind in (Repeat, Step):
+            require((kind is Step or type(end.target) is str) and type(end.header) is str and type(end.updated) is tuple,
                     'invalid counted latch')
             for value in end.updated:
                 self.reference(value)

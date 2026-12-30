@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 from hashlib import sha256
 import re
 
-from syntax import IDENT, body_open, lex, number
+from syntax import IDENT, Node, body_open, lex, number
 
 INVERT = {'==': '!=', '!=': '==', '<': '>=', '>=': '<', '>': '<=', '<=': '>'}
 BOUNDARY = {'<': '<=', '<=': '<', '>': '>=', '>=': '>'}
@@ -95,9 +95,36 @@ class Body:
                 stack.append(i)
             elif w in (']', ')', '}'):
                 self.pairs[stack.pop()] = i
+        self.contracts = self.invariant_spans()
         self.variants = []
         if self.proc.returns and self.proc.returns.kind in ('error', 'enum'):
             self.variants = [t.s for t, _ in self.proc.returns.variants]
+
+    def invariant_spans(self):
+        if 'invariant' not in self.words:
+            return ()
+        # Match the parsed clause, including a zero-trip outer scope. A
+        # resource or helper called invariant remains an executable site.
+        points = set()
+        pending = [self.proc.body]
+        while pending:
+            node = pending.pop()
+            if isinstance(node, Node):
+                if node.op == 'walk' and node.args[4]:
+                    points.add(self.offset(node.args[4][0].t))
+                pending.append(node.args)
+            elif isinstance(node, tuple):
+                pending.extend(node)
+        regions = []
+        for i, word in enumerate(self.words):
+            if word == 'invariant' and self.words[i+1:i+2] == ['[']:
+                last = self.pairs[i+1]
+                span = self.span(i,last,'')
+                if self.words[last+1:last+2] == ['{'] and any(span.start <= p < span.end for p in points):
+                    regions.append((span.start,span.end))
+        if any(not any(a <= point < b for a,b in regions) for point in points):
+            raise ValueError('missing loop invariant span')
+        return tuple(regions)
 
     def offset(self, t):
         return self.lines[t.line - 1] + t.col - 1
@@ -171,6 +198,8 @@ class Body:
         seen = set()
         for candidate in self._selected(allowed):
             if candidate.operator not in allowed or candidate.edits in seen:
+                continue
+            if any(e.start < b and e.end > a for e in candidate.edits for a,b in self.contracts):
                 continue
             if all(self.text[e.start : e.end] == e.replacement for e in candidate.edits):
                 continue

@@ -9,7 +9,7 @@ import floatmath as fm
 from syntax import F32, F64, INTEGER_TARGETS, has_fp_type
 import casts
 from ownership import Rights
-from flow import Store, Change, LoanRef, Slice, Walk, Repeat
+from flow import Store, Change, LoanRef, Slice, Walk, Repeat, Step
 
 from flow import Block, Branch, Checked, Compute, Finish, Graph, Jump, Phi, ScalarPhi, Ref, Stage
 from aidopt import fuse_guards as optimize_prefix
@@ -1319,11 +1319,34 @@ class Checker:
         env.invalidate(self.p, dest.s)
         self.instructions.append(Slice(st.t, source.s, dest.s, start))
 
+    @staticmethod
+    def refine_invariant(env, clauses):
+        # A comparison may contribute interval bounds only if it is itself
+        # an invariant (or a conjunct), never from the consequent of =>.
+        pending = list(reversed(clauses))
+        while pending:
+            clause = pending.pop()
+            if clause.op == '&&':
+                pending.extend(reversed(clause.args))
+            elif clause.op in CMP:
+                a, b = clause.args
+                if all(n.op == 'name' and n.t.s in env.names for n in (a,b)):
+                    x, y = env.names[a.t.s], env.names[b.t.s]
+                    if x.ref.domain is None and y.ref.domain is None and x.w == y.w and x.w != 1:
+                        env.comparison = clause, x, y
+                        narrow(env,clause,True)
+                elif any(n.op == 'name' and n.t.s in env.names for n in (a,b)) and any(
+                        n.op in ('lit','const') for n in (a,b)):
+                    narrow(env,clause,True)
+
     def walk(self, env, st):
-        index, count, statements = st.args
+        index, count, statements, limit, clauses = st.args
         if any(ty.kind not in ('view','int') for _,ty in self.p.params):
             st.t.fail('E80', 'counted traversals require a computational procedure')
         self.check_name(env, index)
+        stop = env.names[limit.s] if limit else Value(Ref(count,32),count,count)
+        if stop.w != 32 or stop.ref.domain or stop.hi > count:
+            st.t.fail('E83','induction needs a u32 upper bound within its limit')
         before, steps = self.budget, self.steps
         self.label += 1
         head = f'b{self.label}'
@@ -1336,14 +1359,30 @@ class Checker:
         inner.cells.clear()
         inner.comparison = None
         counter = self.fresh(32)
-        inner.names[index.s] = Value(counter, 0, count-1)
+        inner.names[index.s] = Value(counter, 0, stop.hi if clauses else count-1)
         carried = []
         for name in sorted(env.mutable):
             old = env.names[name].ref
             ref = self.fresh(old.width, old.domain)
             carried.append((name, old, ref))
             inner.names[name] = top(ref)
-        self.instructions.append(Walk(st.t,index,counter,Ref(count,32),count,predecessor,tuple(carried)))
+        captures = tuple((name, v.ref) for name,v in sorted(env.names.items())
+                         if name not in env.mutable and not name.startswith('$')) if clauses else ()
+        self.instructions.append(Walk(st.t,index,counter,stop.ref,count,predecessor,tuple(carried),
+                                      clauses,captures))
+        if clauses:
+            # The positive edge visits one arbitrary iteration. The other
+            # edge exits at the header, even if the body never ran.
+            test = self.operation(st.t,'<',1,[counter,stop.ref])
+            active,last = self.labels()
+            self.terminate(Branch(st.t,test,active,last))
+            self.current = active
+            exit_state = inner.fork()
+            exit_state.names[index.s] = Value(counter,stop.lo,stop.hi)
+            inner.names[index.s] = Value(counter,0,max(0,stop.hi-1))
+            inner.dead |= stop.hi == 0
+            self.refine_invariant(inner,clauses)
+            self.refine_invariant(exit_state,clauses)
         after = self.block(inner, statements, st.t, fallthrough=True)
         if after is None:
             st.t.fail('E80','counted traversal needs a path to the next iteration')
@@ -1352,9 +1391,13 @@ class Checker:
         self.budget = charge_walk(st.t, count, before, self.budget)
         self.steps = charge_steps(st.t, steps + count * (1 + self.steps - steps))
         updated = tuple(after.names[name].ref for name,_,_ in carried)
-        self.label += 1
-        last = f'b{self.label}'
-        self.terminate(Repeat(st.t, last, head, updated))
+        if clauses:
+            self.terminate(Step(st.t,head,updated))
+            after = exit_state
+        else:
+            self.label += 1
+            last = f'b{self.label}'
+            self.terminate(Repeat(st.t, last, head, updated))
         self.current = last
         after.names = {name: after.names[name] for name in env.names}
         after.mutable = env.mutable.copy()

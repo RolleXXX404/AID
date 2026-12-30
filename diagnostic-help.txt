@@ -63,6 +63,7 @@ E84 Declare module blocks first. Use :: to separate the components of a module p
 E85 Refer to a declared module item by its full path or import it explicitly with use.
 E86 Publish the item with pub only if it belongs to the public interface of its module.
 E87 Choose a fresh local name or disambiguate imports with use path::item as alias.
+E88 Prove the loop invariant at entry and after a continuing iteration. Check its definedness and the reported index.
 E89 Use a source identifier outside the reserved aidm_ module prefix.
 E90 Reduce nesting or split a long expression into smaller bindings.
 E91 Check the representation, member name and allowed interval of this value class.

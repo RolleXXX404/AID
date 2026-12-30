@@ -26,8 +26,12 @@ def location(query, number):
     elif number <= len(query.calls):
         token, callee, _, index, (call, _) = query.calls[number - 1]
         info = dict(phase='call', condition=index, callee=callee.name.s, call=call)
+    elif number <= query.leading:
+        check = query.invariants[number - 1 - len(query.calls)]
+        token = check.token
+        info = dict(phase=check.phase, condition=check.number)
     elif proc.ensures:
-        n = number - len(query.calls)
+        n = number - query.leading
         token = proc.ensures[n - 1].t
         info = dict(phase='ensures', condition=n)
         if family := proc.families.get(n):
@@ -83,7 +87,7 @@ class Session:
             count,
             tuple(names),
             query.group_size,
-            len(query.calls),
+            query.leading,
         )
         row = dict(
             procedure=query.proc.name.s,
