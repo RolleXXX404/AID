@@ -39,7 +39,7 @@ class ObjectSession:
             self._bytes = 0
 
     def compile(self, source: str, target='aarch64', opt=2, *, pic=False, closed=False,
-                fuse_guards=True, simd=None, loops='expand') -> Product:
+                fuse_guards=True, simd=None, loops='expand', no_builtins=False) -> Product:
         # Validate flags even on hits. In Python False and 0 compare equal.
         if type(source) is not str or type(target) is not str:
             raise ValueError('expected a source string and target name')
@@ -47,6 +47,8 @@ class ObjectSession:
             raise ValueError('optimization level must be an integer from 0 to 3')
         if type(pic) is not bool or type(closed) is not bool:
             raise ValueError('pic and closed must be booleans')
+        if type(no_builtins) is not bool:
+            raise ValueError('no_builtins must be a boolean')
         if target == 'wasm32' and (pic or closed):
             raise ValueError('pic and closed require an ELF target')
         selected = aidllvm.resolve_simd(target, simd)
@@ -54,11 +56,11 @@ class ObjectSession:
         ir = module.llvm_ir(simd=selected is not None,loops=loops)  # Recheck even on hits.
         # Compare the full IR, never a caller-provided digest or a pathname.
         # The loaded LLVM instance and compiler code are fixed for this process.
-        key = (ir, target, aidllvm.target_profile(target, selected), opt, pic, selected, loops)
+        key = (ir, target, aidllvm.target_profile(target, selected), opt, pic, selected, loops, no_builtins)
         with self._lock:
             item = self._items.get(key)
             if item is None:
-                obj = aidllvm.emit(ir, target, 'obj', opt, pic=pic, simd=selected)
+                obj = aidllvm.emit(ir, target, 'obj', opt, pic=pic, simd=selected, no_builtins=no_builtins)
             else:
                 obj, _ = item
             if closed:
@@ -81,7 +83,7 @@ class ObjectSession:
         self._bytes += size
 
 
-def batch(lines, output, target, opt, closed, *, fuse_guards=True, simd=None, loops='expand'):
+def batch(lines, output, target, opt, closed, *, fuse_guards=True, simd=None, loops='expand', no_builtins=False):
     """JSON Lines: one UTF-8 encoded JSON source string in, one result out."""
     session = ObjectSession()
     selected = aidllvm.resolve_simd(target, simd)
@@ -97,7 +99,7 @@ def batch(lines, output, target, opt, closed, *, fuse_guards=True, simd=None, lo
                 raise ValueError('expected a JSON string containing AID source')
             source.encode('utf-8')  # Reject lone surrogate escapes.
             product = session.compile(source, target, opt, closed=closed, fuse_guards=fuse_guards,
-                                      simd=selected,loops=loops)
+                                      simd=selected,loops=loops,no_builtins=no_builtins)
         except AidError as ex:
             error = json.loads(diagnostic(f'input-{count}', source, ex, 'json'))
             result = dict(ok=False, error=error)
@@ -109,6 +111,8 @@ def batch(lines, output, target, opt, closed, *, fuse_guards=True, simd=None, lo
                           object_base64=base64.b64encode(product.data).decode('ascii'))
         if selected is not None:
             result.update(simd=selected, target=target)
+        if no_builtins:
+            result['no_builtins']=True
         if loops!='expand':
             result.update(loops=loops if type(loops) is str else loops.arguments())
         failed |= not result['ok']

@@ -182,6 +182,7 @@ def build_many(source, original, args, requested_simd):
                 loops=args.loops,
                 require_loop=args.require_loop,
                 explain_simd=args.explain_simd,
+                no_builtins=args.no_builtins,
             )
             if 'c_header_error' in report:
                 print(f'warning: {report["c_header_error"]}', file=sys.stderr)
@@ -203,6 +204,8 @@ def build_many(source, original, args, requested_simd):
             profile=profile,
             session_sha256=sha256(Path(__file__).read_bytes()).hexdigest(),
         )
+        if args.no_builtins:
+            data['no_builtins'] = True
         (root / 'report.json').write_text(
             json.dumps(data, sort_keys=True, indent=2) + '\n', encoding='utf-8'
         )

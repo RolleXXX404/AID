@@ -300,20 +300,25 @@ def _check_effects(lib, module, target, simd):
 
 
 def emit(ir: str, target: str, kind: str = "asm", opt: int = 2, *,
-         pic: bool = False, simd: str | None = None) -> bytes:
+         pic: bool = False, simd: str | None = None, no_builtins: bool = False) -> bytes:
     """Parse IR, configure the target, verify and optionally optimize, then emit."""
     with _target_scope(target):
-        return _outputs(ir, target, (kind,), opt, pic, simd)[kind]
+        return _outputs(ir, target, (kind,), opt, pic, simd, no_builtins=no_builtins)[kind]
 
 
 def emit_bundle(ir: str, target: str, opt: int = 2, *, pic: bool = False,
-                simd: str | None = None, keep_scalar=(), loop_counts=None) -> dict[str, bytes]:
+                simd: str | None = None, keep_scalar=(), loop_counts=None,
+                no_builtins: bool = False) -> dict[str, bytes]:
     """Produce all three views of one verified, optimized module."""
     with _target_scope(target):
-        return _outputs(ir, target, ("ir", "asm", "obj"), opt, pic, simd, keep_scalar, loop_counts)
+        return _outputs(ir, target, ("ir", "asm", "obj"), opt, pic, simd, keep_scalar, loop_counts,
+                        no_builtins=no_builtins)
 
 
-def _outputs(ir, target, kinds, opt, pic, simd, keep_scalar=(), loop_counts=None, *, trace_passes=False):
+def _outputs(ir, target, kinds, opt, pic, simd, keep_scalar=(), loop_counts=None, *,
+             trace_passes=False, no_builtins=False):
+    if type(no_builtins) is not bool:
+        raise ValueError('no_builtins must be a boolean')
     if not isinstance(ir, str) or not ir.strip() or "\0" in ir:
         raise ValueError("Expected non-empty textual IR without NUL characters")
     profile = target_profile(target, simd)
@@ -379,11 +384,15 @@ def _outputs(ir, target, kinds, opt, pic, simd, keep_scalar=(), loop_counts=None
         # LLVM 19's Wasm lowering changes the process-wide minimum size of a
         # jump table. Native AID leaves keep direct control flow regardless of
         # which backend ran first. Leave declarations (e.g. intrinsics) alone.
-        if target != "wasm32":
+        if target != "wasm32" or no_builtins:
             function = lib.LLVMGetFirstFunction(mod)
             while function:
                 if lib.LLVMGetFirstBasicBlock(function):
-                    lib.LLVMAddTargetDependentFunctionAttr(function, b"no-jump-tables", b"true")
+                    if target != "wasm32":
+                        lib.LLVMAddTargetDependentFunctionAttr(function, b"no-jump-tables", b"true")
+                    if no_builtins:
+                        # A target preference only. Check actual dependencies on the object.
+                        lib.LLVMAddTargetDependentFunctionAttr(function, b"no-builtins", b"")
                 function = lib.LLVMGetNextFunction(function)
 
         def verify(module):

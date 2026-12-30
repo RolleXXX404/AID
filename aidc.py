@@ -85,6 +85,8 @@ def main():
     parser.add_argument('--bind', help='specialize a scalar parameter, e.g. --bind n=8')
     parser.add_argument('--args', default='[]', help='JSON array of inputs for run')
     parser.add_argument('--closed', action='store_true', help='reject undefined ELF symbols in obj, build or batch')
+    parser.add_argument('--no-builtins', action='store_true',
+                        help='disable LLVM library optimizations on all definitions before target emission')
     parser.add_argument('--reviewed', action='store_true', help='require an exact reviewed O2 ELF build, implies --closed')
     parser.add_argument('--diagnostic-format', choices=('text', 'json'), default='text',
                         help='format for source diagnostics on stderr')
@@ -102,6 +104,8 @@ def main():
     args = parser.parse_args(argv)
     if args.also_target and args.action!='build':
         parser.error('--also-target requires build')
+    if args.no_builtins and (args.reviewed or args.action not in ('ir','asm','obj','build','batch')):
+        parser.error('--no-builtins requires ir, asm, obj, build or batch without --reviewed')
     if args.compare_abi and args.action != 'abi':
         parser.error('--compare-abi requires abi')
     if args.profile and (args.action!='prove' or args.format=='smt2'):
@@ -168,10 +172,12 @@ def main():
         try:
             if args.source == Path('-'):
                 sys.exit(batch(sys.stdin.buffer, sys.stdout, args.target, args.O, args.closed,
-                               fuse_guards=args.fuse_guards, simd=args.simd, loops=args.loops))
+                               fuse_guards=args.fuse_guards, simd=args.simd, loops=args.loops,
+                               no_builtins=args.no_builtins))
             with args.source.open('rb') as lines:
                 sys.exit(batch(lines, sys.stdout, args.target, args.O, args.closed,
-                               fuse_guards=args.fuse_guards, simd=args.simd, loops=args.loops))
+                               fuse_guards=args.fuse_guards, simd=args.simd, loops=args.loops,
+                               no_builtins=args.no_builtins))
         except (OSError, RuntimeError, ValueError) as exc:
             sys.exit(f'{args.source}: {exc}')
     if args.action == 'build' and not args.out:
@@ -228,7 +234,8 @@ def main():
             from bundle import build, link_notes
             report = build(m, original, args.out, args.O, args.closed, reviewed=args.reviewed,
                            simd=args.simd, require_simd=args.require_simd, keep_scalar=args.keep_scalar,
-                           loops=args.loops,require_loop=args.require_loop,explain_simd=args.explain_simd)
+                           loops=args.loops,require_loop=args.require_loop,explain_simd=args.explain_simd,
+                           no_builtins=args.no_builtins)
             if 'c_header_error' in report:
                 print(f"warning: {report['c_header_error']}", file=sys.stderr)
             for note in link_notes(report):
@@ -272,7 +279,7 @@ def main():
             data = files['module.o']
         else:
             data = emit(m.llvm_ir(simd=args.simd is not None,loops=args.loops), args.target, args.action, args.O,
-                        simd=args.simd)
+                        simd=args.simd, no_builtins=args.no_builtins)
         if args.closed and not args.reviewed:
             from audit import closed
             closed(data, target=args.target, opt=args.O)

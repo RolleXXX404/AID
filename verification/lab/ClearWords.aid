@@ -1,0 +1,6 @@
+proc clear_words(dst:edit view<u32,26>)->u32
+    uses [read(dst),write(dst)]
+    ensures [result==0, all i in 0..26 {dst[i]==0}] {
+    for i in 0..26 { dst[i]=0; }
+    return 0;
+}

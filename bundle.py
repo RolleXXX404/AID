@@ -84,7 +84,7 @@ def match_review(report, files):
 
 def generate(module, source: bytes, opt: int, require_closed: bool, *,
              reviewed=False, simd=None, require_simd=(), keep_scalar=(),loops=None,require_loop=(),
-             explain_simd=False):
+             explain_simd=False, no_builtins=False):
     try:
         module = module.for_build(source)
     except ValueError as exc:
@@ -92,6 +92,10 @@ def generate(module, source: bytes, opt: int, require_closed: bool, *,
             raise ValueError(f'no unique reviewed build: {exc}') from exc
         raise
     target = module.target
+    if type(no_builtins) is not bool:
+        raise ValueError('no_builtins must be a boolean')
+    if reviewed and no_builtins:
+        raise ValueError('--reviewed cannot be combined with --no-builtins')
     selected = resolve_simd(target, simd)
     loops=module.loop_policy if loops is None else loops
     if require_simd and selected is None:
@@ -115,6 +119,8 @@ def generate(module, source: bytes, opt: int, require_closed: bool, *,
     inspect_code = None
     compiler_files = COMPILER_FILES
     backend={}
+    if no_builtins:
+        backend['no_builtins']=True
     loop_report=None
     if type(loops) is not str or loops!='expand':
         import loopir
@@ -155,6 +161,8 @@ def generate(module, source: bytes, opt: int, require_closed: bool, *,
     report = dict(format='aid.build', version=1, target=target_info(target, simd=selected), optimization=opt,
                   tools=tools, require_closed=require_closed,
                   compiler_sha256={f: digest((ROOT / f).read_bytes()) for f in compiler_files})
+    if no_builtins:
+        report['no_builtins']=True
     report['guard_fusions'] = [
         dict(procedure=name, parameter=proc.params[int(test.args[0].key[1:])][0].s,
              width=test.args[0].width, maximum=test.args[1].key)
@@ -197,7 +205,7 @@ def generate(module, source: bytes, opt: int, require_closed: bool, *,
         if explain_simd:
             from simd_notes import collect
             remarks=collect(ir, target, opt, selected, kept, products,
-                            {p.symbol for p in module.procs.values()})
+                            {p.symbol for p in module.procs.values()}, no_builtins=no_builtins)
         report['simd'] = vector.report(module, selected, opt, ir, products['ir'].decode('utf-8'),
                                        decoded, requested, kept, remarks=remarks)
     report['files'] = {name: dict(bytes=len(data), sha256=digest(data))
@@ -245,13 +253,14 @@ def link_notes(report):
 
 def build(module, source: bytes, target_dir: Path, opt: int, require_closed: bool, *,
           reviewed=False, simd=None, require_simd=(), keep_scalar=(),loops=None,require_loop=(),
-          explain_simd=False):
+          explain_simd=False, no_builtins=False):
     """Publish only after all emission and checks have succeeded."""
     if target_dir.exists() or target_dir.is_symlink():
         raise ValueError(f'output already exists: {target_dir}. Choose a new build directory')
     files, report = generate(module, source, opt, require_closed, reviewed=reviewed,
                              simd=simd, require_simd=require_simd, keep_scalar=keep_scalar,
-                             loops=loops,require_loop=require_loop,explain_simd=explain_simd)
+                             loops=loops,require_loop=require_loop,explain_simd=explain_simd,
+                             no_builtins=no_builtins)
     target_dir.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(prefix='.aid-build-', dir=target_dir.parent) as tmp:
         path = Path(tmp)

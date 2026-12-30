@@ -1,0 +1,93 @@
+Host Linux aarch64, Python 3.13.5, LLVM 19.1.7
+AID baseline f7d402c, backend no-builtins option before publication
+$ PYTHONPATH=tests python3 -B -m unittest -v test_no_builtins test_incremental test_linkage test_build test_reviewed test_simd_notes test_proof_profile
+test_batch_and_protected_protocol (test_no_builtins.NoBuiltinsTests.test_batch_and_protected_protocol) ... ok
+test_cli_build_many_and_simd_remark_replay (test_no_builtins.NoBuiltinsTests.test_cli_build_many_and_simd_remark_replay) ... ok
+test_exact_input_proofs_and_logical_interface (test_no_builtins.NoBuiltinsTests.test_exact_input_proofs_and_logical_interface) ... ok
+test_fill_without_library_calls_on_all_targets (test_no_builtins.NoBuiltinsTests.test_fill_without_library_calls_on_all_targets) ... ok
+test_no_cache_reuse_across_flags_or_allowing_a_missing_dependency (test_no_builtins.NoBuiltinsTests.test_no_cache_reuse_across_flags_or_allowing_a_missing_dependency) ... ok
+test_batch_jsonl (test_incremental.ReuseTests.test_batch_jsonl) ... ok
+test_cli_batch_matches_individual_object (test_incremental.ReuseTests.test_cli_batch_matches_individual_object) ... ok
+test_edit_regenerate_and_revert (test_incremental.ReuseTests.test_edit_regenerate_and_revert) ... ok
+test_invalid_flags_do_not_alias_hits (test_incremental.ReuseTests.test_invalid_flags_do_not_alias_hits) ... ok
+test_lru_pressure_and_clear (test_incremental.ReuseTests.test_lru_pressure_and_clear) ... ok
+test_no_cache_commit_on_error_and_closed_audit_every_time (test_incremental.ReuseTests.test_no_cache_commit_on_error_and_closed_audit_every_time) ... ok
+test_no_reuse_across_target_opt_or_relocation (test_incremental.ReuseTests.test_no_reuse_across_target_opt_or_relocation) ... ok
+test_no_skipped_source_checks_or_stale_objects (test_incremental.ReuseTests.test_no_skipped_source_checks_or_stale_objects) ... ok
+test_parallel_requests (test_incremental.ReuseTests.test_parallel_requests) ... ok
+test_cli_target_and_dependencies_before_linking (test_linkage.LinkageTests.test_cli_target_and_dependencies_before_linking) ... ok
+test_closed_rechecks_a_cached_object_and_batch_can_continue (test_linkage.LinkageTests.test_closed_rechecks_a_cached_object_and_batch_can_continue) ... ok
+test_elf_and_wasm_optimized_imports (test_linkage.LinkageTests.test_elf_and_wasm_optimized_imports) ... ok
+test_function_table_memory_and_global (test_linkage.LinkageTests.test_function_table_memory_and_global) ... ok
+test_import_never_reads_past_its_section (test_linkage.LinkageTests.test_import_never_reads_past_its_section) ... ok
+test_abi_flow_and_proofs_keep_the_same_input_during_emission (test_build.BuildTests.test_abi_flow_and_proofs_keep_the_same_input_during_emission) ... ok
+test_bad_sections_and_bad_instructions (test_build.BuildTests.test_bad_sections_and_bad_instructions) ... ok
+test_build_inputs_only_share_immutable_definitions (test_build.BuildTests.test_build_inputs_only_share_immutable_definitions) ... ok
+test_build_rejects_metadata_drift_and_detached_copies (test_build.BuildTests.test_build_rejects_metadata_drift_and_detached_copies) ... ok
+test_build_rejects_mixed_inputs_before_llvm (test_build.BuildTests.test_build_rejects_mixed_inputs_before_llvm) ... ok
+test_c_name_conflict_does_not_discard_elf (test_build.BuildTests.test_c_name_conflict_does_not_discard_elf) ... ok
+test_cli_preserves_input_bytes (test_build.BuildTests.test_cli_preserves_input_bytes) ... ok
+test_failed_checks_leave_no_partial_output (test_build.BuildTests.test_failed_checks_leave_no_partial_output) ... ok
+test_native_reports_match_checked_ir_and_actual_object (test_build.BuildTests.test_native_reports_match_checked_ir_and_actual_object) ... ok
+test_normalized_line_endings_preserve_original_utf8 (test_build.BuildTests.test_normalized_line_endings_preserve_original_utf8) ... ok
+test_output_is_reproducible_in_other_directories (test_build.BuildTests.test_output_is_reproducible_in_other_directories) ... ok
+test_unknown_is_not_zero_stack (test_build.BuildTests.test_unknown_is_not_zero_stack) ... ok
+test_wasm_is_relocatable_and_not_a_native_audit (test_build.BuildTests.test_wasm_is_relocatable_and_not_a_native_audit) ... ok
+test_all_reviews_are_accounted_for (test_reviewed.ReviewTests.test_all_reviews_are_accounted_for) ... ok
+test_contract_weakening_is_not_a_reviewed_build (test_reviewed.ReviewTests.test_contract_weakening_is_not_a_reviewed_build) ... ok
+test_drift_in_each_artifact_and_in_audit_is_rejected (test_reviewed.ReviewTests.test_drift_in_each_artifact_and_in_audit_is_rejected) ... ok
+test_even_a_comment_changes_the_review_without_changing_machine_code (test_reviewed.ReviewTests.test_even_a_comment_changes_the_review_without_changing_machine_code) ... ok
+test_flags_and_mutation_do_not_leave_a_bundle (test_reviewed.ReviewTests.test_flags_and_mutation_do_not_leave_a_bundle) ... ok
+test_record_stack_measurements_distinguish_incoming_arguments (test_reviewed.ReviewTests.test_record_stack_measurements_distinguish_incoming_arguments) ... ok
+test_rejected_object_cannot_replace_previous_file (test_reviewed.ReviewTests.test_rejected_object_cannot_replace_previous_file) ... ok
+test_retry_family_and_enumerated_claims_require_distinct_approvals (test_reviewed.ReviewTests.test_retry_family_and_enumerated_claims_require_distinct_approvals) ... ok
+test_attribution_never_guesses_an_unknown_symbol_or_unreported_cost (test_simd_notes.SimdNotes.test_attribution_never_guesses_an_unknown_symbol_or_unreported_cost) ... ok
+test_cli_and_explicit_scalar_policy (test_simd_notes.SimdNotes.test_cli_and_explicit_scalar_policy) ... ok
+test_diagnostic_failures_leave_no_directory (test_simd_notes.SimdNotes.test_diagnostic_failures_leave_no_directory) ... ok
+test_even_a_positive_remark_never_passes_the_machine_gate (test_simd_notes.SimdNotes.test_even_a_positive_remark_never_passes_the_machine_gate) ... ok
+test_excess_messages_are_counted (test_simd_notes.SimdNotes.test_excess_messages_are_counted) ... ok
+test_remarks_do_not_change_any_output_across_concurrent_profiles (test_simd_notes.SimdNotes.test_remarks_do_not_change_any_output_across_concurrent_profiles) ... ok
+test_cli_build_group_and_atomic_refusal (test_proof_profile.ProfileTests.test_cli_build_group_and_atomic_refusal) ... ok
+test_exact_program_only_and_no_cross_session_hits (test_proof_profile.ProfileTests.test_exact_program_only_and_no_cross_session_hits) ... ok
+test_identical_rendering_is_required_on_all_targets (test_proof_profile.ProfileTests.test_identical_rendering_is_required_on_all_targets) ... ok
+test_proof_timings_cover_entry_and_call_and_families (test_proof_profile.ProfileTests.test_proof_timings_cover_entry_and_call_and_families) ... ok
+test_requirements_and_unknown_are_never_reused_as_proofs (test_proof_profile.ProfileTests.test_requirements_and_unknown_are_never_reused_as_proofs) ... ok
+
+----------------------------------------------------------------------
+Ran 51 tests in 55.382s
+
+OK
+test_linkage.ZERO | target | -O | no-builtins (0 or 1) | object bytes | target attribute | imports
+zero aarch64 0 0 1008 False
+zero aarch64 0 1 1008 True
+zero aarch64 1 0 696 False U memset
+zero aarch64 1 1 656 True
+zero aarch64 2 0 696 False U memset
+zero aarch64 2 1 656 True
+zero aarch64 3 0 696 False U memset
+zero aarch64 3 1 656 True
+zero riscv64 0 0 1168 False
+zero riscv64 0 1 1168 True
+zero riscv64 1 0 864 False U memset
+zero riscv64 1 1 912 True
+zero riscv64 2 0 864 False U memset
+zero riscv64 2 1 912 True
+zero riscv64 3 0 864 False U memset
+zero riscv64 3 1 912 True
+zero x86_64 0 0 1304 False
+zero x86_64 0 1 1304 True
+zero x86_64 1 0 656 False U memset
+zero x86_64 1 1 704 True
+zero x86_64 2 0 656 False U memset
+zero x86_64 2 1 704 True
+zero x86_64 3 0 656 False U memset
+zero x86_64 3 1 704 True
+zero wasm32 0 0 1618 False ['__linear_memory']
+zero wasm32 0 1 1618 True ['__linear_memory']
+zero wasm32 1 0 242 False ['__linear_memory', 'memset']
+zero wasm32 1 1 741 True ['__linear_memory']
+zero wasm32 2 0 242 False ['__linear_memory', 'memset']
+zero wasm32 2 1 741 True ['__linear_memory']
+zero wasm32 3 0 242 False ['__linear_memory', 'memset']
+zero wasm32 3 1 741 True ['__linear_memory']
+exit 0
