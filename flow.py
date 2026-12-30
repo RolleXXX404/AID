@@ -101,6 +101,25 @@ class Jump:
 
 
 @dataclass(frozen=True, slots=True)
+class Walk:
+    """Entry of a nonempty counted region. The verifier visits its body once."""
+    token: Token
+    index: Token
+    result: Ref
+    count: Ref
+    maximum: int
+    predecessor: str
+    carried: tuple[tuple[str, Ref, Ref], ...]
+
+
+@dataclass(frozen=True, slots=True)
+class Repeat(Jump):
+    """The unique latch of a Walk. Only the exit is a forward CFG edge."""
+    header: str
+    updated: tuple[Ref, ...]
+
+
+@dataclass(frozen=True, slots=True)
 class Branch:
     token: Token
     condition: Ref
@@ -137,7 +156,7 @@ class Finish:
 @dataclass(frozen=True, slots=True)
 class Block:
     label: str
-    instructions: tuple[Phi | ScalarPhi | Compute | Stage | Store | Change | Slice, ...]
+    instructions: tuple[Phi | ScalarPhi | Compute | Stage | Store | Change | Slice | Walk, ...]
     end: Branch | Checked | Jump | Finish
 
 
@@ -173,6 +192,12 @@ def render(proc, graph: Graph) -> str:
         return ty.label(name, index)
 
     def operation(inst):
+        if isinstance(inst, Walk):
+            carry = ''.join(f', {name} {value(old)} -> {value(out)}' for name, old, out in inst.carried)
+            return f'{value(inst.result)} = walk {inst.index.s} until {value(inst.count)} limit {inst.maximum}{carry}'
+        if isinstance(inst, Repeat):
+            updates = ', '.join(map(value, inst.updated))
+            return f'repeat {inst.header} ({updates}) exit={inst.target}'
         if isinstance(inst, Slice):
             parent, ty = proc.slices[inst.name]
             return f'{inst.name} = {inst.token.s}({parent}, {value(inst.offset)}, {ty.size})'

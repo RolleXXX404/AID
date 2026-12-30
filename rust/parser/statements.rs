@@ -4,14 +4,13 @@
 use super::*;
 
 impl<'s> Parser<'s> {
-    pub(super) fn slice_binding(
+    pub(super) fn declare_slice(
         &mut self,
         at: Token<'s>,
         name: Token<'s>,
         input: Id,
-        offset: Id,
         length: Id,
-    ) -> Result<Slice<'s>> {
+    ) -> Result<Token<'s>> {
         let source = self.exprs[input].at;
         if !matches!(self.exprs[input].kind, Expr::Name) {
             return Err(at.error("E77", "expected a source, an offset and a constant length"));
@@ -66,6 +65,18 @@ impl<'s> Parser<'s> {
         self.params.insert(name.text, view);
         self.slice_sites.insert(name.text, site);
         self.slices.insert(name.text, (root, view));
+        Ok(source)
+    }
+
+    pub(super) fn slice_binding(
+        &mut self,
+        at: Token<'s>,
+        name: Token<'s>,
+        input: Id,
+        offset: Id,
+        length: Id,
+    ) -> Result<Slice<'s>> {
+        let source = self.declare_slice(at, name, input, length)?;
         let failure = if self.accept("else")? {
             Some(Vec::new())
         } else {

@@ -1,0 +1,31 @@
+// An interrupted pass keeps the suffix beginning with the refused page.
+proc stamp(data: edit buffer<u32,1536>, stop: u32, probe: u32) -> u32
+    uses [read(data), write(data)]
+    ensures [
+        result <= 24,
+        result < 24 => result == stop,
+        result < 24 && probe >= result * 64 && probe < 1536 =>
+            data[probe] == old(data[probe]),
+        result == 0 => unwritten(data),
+        result == 24 => !unwritten(data) && data[1535] == 23
+    ] {
+    for page, block in chunks_mut(data, 64) {
+        guard page != stop else return page;
+        for lane in 0..64 {
+            block[lane] = page;
+        }
+    }
+    return 24;
+}
+
+// Order-sensitive rolling checksum over a shared borrow.
+proc checksum(data: loan buffer<u32,1536>, seed: u32) -> u32
+    uses [read(data)] {
+    let mut acc = seed;
+    for block in chunks(data, 64) {
+        for lane in 0..64 {
+            acc = (acc *% 33) ^ block[lane];
+        }
+    }
+    return acc;
+}

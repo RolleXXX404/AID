@@ -5,6 +5,9 @@ use super::*;
 const LIMIT_NAMES: [&str; 8] = [
     "$limit0", "$limit1", "$limit2", "$limit3", "$limit4", "$limit5", "$limit6", "$limit7",
 ];
+const WALK_NAMES: [&str; 8] = [
+    "$walk0", "$walk1", "$walk2", "$walk3", "$walk4", "$walk5", "$walk6", "$walk7",
+];
 
 impl<'s> Parser<'s> {
     fn loop_test(&mut self, limit: Token<'s>, op: &'static str, k: u64) -> Id {
@@ -15,7 +18,15 @@ impl<'s> Parser<'s> {
 
     pub(super) fn iterations(&mut self, at: Token<'s>, depth: usize) -> Result<Stmt<'s>> {
         let index = self.variable()?;
+        let second = if self.accept(",")? {
+            Some(self.variable()?)
+        } else {
+            None
+        };
         self.expect("in")?;
+        if matches!(self.current.text, "chunks" | "chunks_mut") || second.is_some() {
+            return self.chunks(at, depth, index, second);
+        }
         let start = self.nat()?;
         self.expect("..")?;
         let end = self.expr(1, 0)?;
@@ -39,7 +50,7 @@ impl<'s> Parser<'s> {
             .filter(|n| *n <= 256)
             .ok_or_else(|| at.error("E80", "expected an ordered range of at most 256 iterations"))?
             as usize;
-        if self.indices.len() + self.retry_depth >= LIMIT_NAMES.len()
+        if self.indices.len() + self.retry_depth + self.walk_depth >= LIMIT_NAMES.len()
             || self.remaining < count.max(1)
         {
             return Err(at.error("E81", "loop expansion exceeds depth 8 or 4096 iterations"));
@@ -116,8 +127,77 @@ impl<'s> Parser<'s> {
 }
 
 impl<'s> Parser<'s> {
+    fn chunks(
+        &mut self,
+        at: Token<'s>,
+        depth: usize,
+        first: Token<'s>,
+        second: Option<Token<'s>>,
+    ) -> Result<Stmt<'s>> {
+        let marker = self.take()?;
+        let text = match marker.text {
+            "chunks" => "slice",
+            "chunks_mut" => "slice_mut",
+            _ => return Err(marker.error("E80", "expected chunks or chunks_mut")),
+        };
+        if self.indices.len() + self.retry_depth + self.walk_depth >= WALK_NAMES.len() {
+            return Err(at.error("E81", "loop nesting exceeds 8"));
+        }
+        self.expect("(")?;
+        let source = self.expr(1, 0)?;
+        self.expect(",")?;
+        let length = self.expr(1, 0)?;
+        self.expect(")")?;
+        let index = if second.is_some() {
+            first
+        } else {
+            Token {
+                text: WALK_NAMES[self.walk_depth],
+                ..at
+            }
+        };
+        let name = second.unwrap_or(first);
+        let slice = Token { text, ..marker };
+        let source = self.declare_slice(slice, name, source, length)?;
+        let (root, view) = self.slices[name.text];
+        let parent = self.params[root];
+        if !parent.buffer {
+            return Err(source.error("E94", "chunks needs a buffer"));
+        }
+        let count = parent.count / view.count;
+        if !parent.count.is_multiple_of(view.count) || !(1..=65536).contains(&count) {
+            return Err(marker.error("E80", "expected 1..65536 complete chunks without a tail"));
+        }
+        let counter = self.push(index, Expr::Name);
+        let size = self.push(self.exprs[length].at, Expr::Literal(u64::from(view.count)));
+        let offset = self.push(
+            Token {
+                text: "*",
+                ..marker
+            },
+            Expr::Binary(counter, size),
+        );
+        let part = Slice {
+            source,
+            name,
+            offset,
+            failure: None,
+        };
+        self.walk_depth += 1;
+        let mut body = self.block(depth)?;
+        self.walk_depth -= 1;
+        body.insert(
+            0,
+            Statement {
+                at: slice,
+                kind: Stmt::Slice(Box::new(part)),
+            },
+        );
+        Ok(Stmt::Walk { index, count, body })
+    }
+
     pub(super) fn retry(&mut self, at: Token<'s>, depth: usize) -> Result<Stmt<'s>> {
-        if self.indices.len() + self.retry_depth >= LIMIT_NAMES.len() {
+        if self.indices.len() + self.retry_depth + self.walk_depth >= LIMIT_NAMES.len() {
             return Err(at.error("E81", "loop nesting exceeds 8"));
         }
         self.retry_depth += 1;

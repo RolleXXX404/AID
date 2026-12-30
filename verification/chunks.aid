@@ -1,0 +1,21 @@
+// Two independent counted regions, then a short loop containing a traversal.
+proc nested(a: loan buffer<u32,16>) -> u32 uses [read(a)] {
+    let mut x: u32 = 0;
+    for i, row in chunks(a, 4) {
+        for j, col in chunks(a, 8) {
+            x = (x *% 9) +% row[j] +% col[i];
+        }
+    }
+    return x;
+}
+
+proc reordered(a: edit buffer<u32,12>) -> u32 uses [read(a), write(a)] {
+    let mut x: u32 = 0;
+    for i in 0..4 {
+        for k, part in chunks_mut(a, 3) {
+            part[0] = x;
+            x = x +% part[1] +% k +% i;
+        }
+    }
+    return x;
+}

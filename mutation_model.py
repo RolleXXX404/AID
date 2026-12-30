@@ -13,7 +13,7 @@ from hashlib import sha256
 import json
 import re
 
-from flow import Branch, Checked, Compute, Finish, Jump, Store
+from flow import Branch, Checked, Compute, Finish, Jump, Store, Repeat
 from model import _invoke, run
 from postcheck import Obligations, any_of, both, choose, word
 import solver_bridge
@@ -222,6 +222,8 @@ class Executable(Obligations):
     """Exact scalar expansion for the relation and for already checked calls."""
 
     def __init__(self, module, name, budget=None):
+        if any(isinstance(b.end, Repeat) for b in module.graphs[name].blocks):
+            raise Inconclusive('an induction step is not a complete execution trace')
         self.module = module
         self.budget = [MAX_HELPERS] if budget is None else budget
         proc = module.procs[name]
@@ -281,6 +283,8 @@ class ReplayObligations(Obligations):
     """Retain the real call obligations, then bind only the completed prefix."""
 
     def __init__(self, proc, graph, helpers):
+        if any(isinstance(b.end, Repeat) for b in graph.blocks):
+            raise Inconclusive('a symbolic iteration requires a full traversal replay')
         self.sites = []
         super().__init__(proc, graph, helpers)
 

@@ -272,7 +272,7 @@ def link(tokens):
                     if not (
                         previous == ':'
                         or (previous == '->' and not code and not brackets)
-                        or (previous == '<' and k >= 3 and body[k-3].s == 'view')
+                        or (previous == '<' and k >= 3 and body[k-3].s in ('view','buffer'))
                         or following == '('
                     ):
                         tok.fail('E87', 'expected a floating type or conversion')

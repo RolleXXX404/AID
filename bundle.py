@@ -12,7 +12,7 @@ from tempfile import TemporaryDirectory
 from abi import CNameError, interface, target_info
 from aidllvm import emit_bundle, resolve_simd, version
 from audit import check_imports, imports
-from flow import Compute, render
+from flow import Compute, Repeat, render
 from lower import emit_with_proofs
 from objectinfo import inspect_elf, inspect_wasm
 
@@ -99,6 +99,7 @@ def generate(module, source: bytes, opt: int, require_closed: bool, *,
         raise ValueError('--reviewed cannot be combined with --no-builtins')
     selected = resolve_simd(target, simd)
     loops=module.loop_policy if loops is None else loops
+    counted = any(isinstance(b.end, Repeat) for g in module.graphs.values() for b in g.blocks)
     if require_simd and selected is None:
         raise ValueError('--require-simd requires --simd')
     if type(explain_simd) is not bool or (explain_simd and selected is None):
@@ -108,7 +109,7 @@ def generate(module, source: bytes, opt: int, require_closed: bool, *,
     if require_loop and loops=='expand':
         raise ValueError('--require-loop needs a compact loop policy')
     if reviewed:
-        if loops!='expand':
+        if loops!='expand' or counted:
             raise ValueError('--reviewed requires expanded loops')
         if selected is not None:
             raise ValueError('--reviewed cannot be combined with --simd')
@@ -119,6 +120,8 @@ def generate(module, source: bytes, opt: int, require_closed: bool, *,
         raise ValueError('--closed requires an ELF target')
     inspect_code = None
     compiler_files = COMPILER_FILES
+    if any(ty.buffer for proc in module.procs.values() for _,ty in proc.params):
+        compiler_files += ('bufferproof.py',)
     backend={}
     if type(wasm_export) not in (list, tuple):
         raise ValueError('wasm_export expects a sequence of public names')
@@ -129,7 +132,7 @@ def generate(module, source: bytes, opt: int, require_closed: bool, *,
     if no_builtins:
         backend['no_builtins']=True
     loop_report=None
-    if type(loops) is not str or loops!='expand':
+    if type(loops) is not str or loops!='expand' or counted:
         import loopir
         loopir.policy(loops)
         compiler_files+=('loopir.py',)

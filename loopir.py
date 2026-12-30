@@ -14,7 +14,7 @@ from types import MappingProxyType
 from typing import NamedTuple
 
 from aidopt import fuse_guards
-from flow import Branch, Checked, Compute, Graph, Jump, Ref
+from flow import Branch, Checked, Compute, Graph, Jump, Ref, Repeat
 from floatlower import llvm_type
 from flowcheck import require
 from lower import Emitter
@@ -478,11 +478,17 @@ class LoopEmitter(Emitter):
             key, value = self.extracts.pop(block.label)
             self.values[key] = self.fresh(value)
 
+    def open_walk(self, inst, pre):
+        super().open_walk(inst, self.departures[pre])
+
     def end(self, block):
         key = block.label
         self.departures[key] = self.current
         end = block.end
-        if isinstance(end, Jump):
+        if isinstance(end, Repeat):
+            self.staged[end.target] = self.pending
+            self.close_walk(end, self.label(end.header), self.label(end.target))
+        elif isinstance(end, Jump):
             self.staged.setdefault(end.target, self.pending)
             self.jump(self.label(end.target))
         elif isinstance(end, Branch):

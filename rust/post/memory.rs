@@ -37,7 +37,7 @@ enum Effect {
     },
     Unknown {
         guard: String,
-        span: Option<(String, u32)>,
+        span: Option<(String, String)>,
     },
 }
 
@@ -63,7 +63,7 @@ pub(super) struct Memory<'s> {
 }
 
 impl<'s> Memory<'s> {
-    fn charge(&mut self, amount: usize) -> bool {
+    pub(super) fn charge(&mut self, amount: usize) -> bool {
         self.work = self.work.saturating_add(amount);
         self.work <= LIMIT
     }
@@ -80,6 +80,19 @@ impl<'s> Memory<'s> {
     }
 
     pub(super) fn forget(&mut self, root: &'s str, guard: String, span: Option<(String, u32)>) {
+        let span = span.map(|(start, count)| {
+            let end = format!("(bvadd {start} {})", bv(u64::from(count), 64));
+            (start, end)
+        });
+        self.forget_range(root, guard, span);
+    }
+
+    pub(super) fn forget_range(
+        &mut self,
+        root: &'s str,
+        guard: String,
+        span: Option<(String, String)>,
+    ) {
         if self.charge(1) {
             self.changes
                 .entry(root)
@@ -195,8 +208,7 @@ impl<'s> Proof<'_, 's> {
         for i in 0..limit {
             let (cond, value) = match self.buffers.changes[root][i].clone() {
                 Effect::Unknown { mut guard, span } => {
-                    if let Some((start, count)) = span {
-                        let end = format!("(bvadd {start} {})", bv(u64::from(count), 64));
+                    if let Some((start, end)) = span {
                         let index = addr.term();
                         guard =
                             format!("(and {guard} (bvule {start} {index}) (bvult {index} {end}))");

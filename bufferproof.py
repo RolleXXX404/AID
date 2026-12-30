@@ -51,7 +51,7 @@ class Store:
     column: int
     value: str
     guard: str
-    span: tuple[str, int] | None = None
+    span: tuple[str, int | str] | None = None
 
 
 @dataclass
@@ -138,7 +138,8 @@ class Memory:
                 test = change.guard
                 if change.span:
                     start, length = change.span
-                    end = f'(bvadd {start} {word(length)})'
+                    size = word(length) if type(length) is int else length
+                    end = f'(bvadd {start} {size})'
                     test = f'(and {test} (bvule {start} {at.term()}) (bvult {at.term()} {end}))'
             elif change.column == column:
                 same = at.equals(change.at)
@@ -154,3 +155,59 @@ class Memory:
     def write(self, ctx, root, at, column, value, guard, span=None):
         self.charge(ctx, 1)
         self.changes.setdefault(root, []).append(Store(at, column, value, guard, span))
+
+
+def walk_footprints(proc, graph):
+    """Prove the prefix frame from actual stores and exclusive arguments.
+
+    An arbitrary previous iteration may have written anywhere in a root.
+    Narrow that to [0, k * width) only for the unique binding constructed
+    at the header from precisely this counter. Check the SSA operands too.
+    """
+    from flow import Walk, Repeat, Slice, Compute, LoanRef, Store as Write, Ref
+
+    if not any(isinstance(block.end, Repeat) for block in graph.blocks):
+        return {}
+    roots = {name.s: name.s for name, _ in proc.params}
+    for key, (parent, _) in proc.slices.items():
+        roots[key] = roots[parent]
+    opened, result = {}, {}
+    for block in graph.blocks:
+        for inst in block.instructions:
+            if isinstance(inst, Walk):
+                binding = None
+                if len(block.instructions) >= 3:
+                    mul, part = block.instructions[1:3]
+                    if isinstance(part, Slice) and isinstance(mul, Compute):
+                        root, view = proc.slices[part.name]
+                        if (
+                            root == roots[root]
+                            and view.writable
+                            and mul.op == '*'
+                            and mul.args == (inst.result, Ref(view.size, 32))
+                            and part.offset == mul.result
+                        ):
+                            binding = part
+                opened[block.label] = binding, set()
+            elif opened:
+                if isinstance(inst, Slice):
+                    for label, (candidate, edits) in opened.items():
+                        if candidate and candidate.name == inst.name and candidate is not inst:
+                            opened[label] = None, edits
+                elif isinstance(inst, Write):
+                    for _, edits in opened.values():
+                        edits.add(inst.resource)
+                elif isinstance(inst, Compute) and inst.op == 'call':
+                    for arg in inst.args:
+                        if isinstance(arg, LoanRef) and arg.mutable:
+                            for _, edits in opened.values():
+                                edits.add(arg.resource)
+        if isinstance(block.end, Repeat):
+            candidate, edits = opened.pop(block.end.header)
+            affected = {roots[edit]: None for edit in edits}
+            if candidate and candidate.name in edits:
+                root = roots[candidate.name]
+                if all(key == candidate.name or roots[key] != root for key in edits):
+                    affected[root] = proc.slices[candidate.name][1].size
+            result[block.end.header] = affected
+    return result

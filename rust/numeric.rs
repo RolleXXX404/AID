@@ -3,7 +3,7 @@
 //! and LLVM values stay in their ordinary two's-complement representation.
 
 use crate::Result;
-use crate::ast::{Domain, Id, mask};
+use crate::ast::{Domain, Id, Type, mask};
 use crate::lexer::Token;
 
 pub const I32: usize = 0;
@@ -65,11 +65,20 @@ pub enum Number {
     Float,
 }
 
-pub struct Widths(Vec<(u8, Number)>);
+pub struct Widths(Vec<(u8, Number)>, std::collections::BTreeMap<Id, Type>);
 
 impl Widths {
     pub fn new(len: usize) -> Self {
-        Self(vec![Default::default(); len])
+        Self(vec![Default::default(); len], Default::default())
+    }
+
+    // Keep the nominal domain only for locals that can cross a backedge.
+    pub fn bind_mutable(&mut self, id: Id, ty: Type) {
+        self.1.insert(id, ty);
+    }
+
+    pub fn mutable_type(&self, id: Id) -> Type {
+        self.1[&id]
     }
 
     pub fn record(&mut self, id: Id, width: u8, domain: Option<usize>) {

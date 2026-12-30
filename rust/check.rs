@@ -269,6 +269,7 @@ struct Callee<'a, 's> {
     procedure: &'a Procedure<'s>,
     depth: usize,
     work: usize,
+    steps: u64,
     result: Range,
 }
 
@@ -279,6 +280,7 @@ struct Checker<'a, 's> {
     obligations: bool,
     depth: usize,
     work: usize,
+    steps: u64,
     params: &'a [(Token<'s>, Type)],
     nodes: &'a [Expression<'s>],
     widths: &'a mut Widths,
@@ -328,6 +330,7 @@ pub fn verify<'s>(
             functions: &functions,
             depth: 0,
             work: 0,
+            steps: 0,
             obligations: !proc.ensures.is_empty() || !proc.requires.is_empty(),
             params: &proc.params,
             nodes: &program.exprs,
@@ -344,6 +347,7 @@ pub fn verify<'s>(
         let typed = checker.procedure(proc, target);
         let obligations = checker.obligations;
         let (depth, work) = (checker.depth, checker.work);
+        let steps = checker.steps;
         let checked = typed.and_then(|_| {
             if obligations {
                 proofs.push(crate::post::verify(program, proc, &widths, group_size)?);
@@ -362,6 +366,7 @@ pub fn verify<'s>(
                     procedure: proc,
                     depth,
                     work,
+                    steps,
                     result: function_range(&program.exprs, proc),
                 },
             );
@@ -1257,6 +1262,10 @@ impl<'s> Checker<'_, 's> {
                 if self.depth > 32 || self.work > 65536 {
                     return Err(at.error("E79", "call tree exceeds depth 32 or 65536 calls"));
                 }
+                self.steps += callee.steps;
+                if self.steps > 16_777_216 {
+                    return Err(at.error("E81", "counted traversals exceed 16777216 steps"));
+                }
                 callee.result
             }
             _ => unreachable!("incorrect expression group"),
@@ -1799,6 +1808,8 @@ impl<'s> Checker<'_, 's> {
                         return Err(name.error("E82", "mutable bindings need a word type"));
                     }
                     state.mutable.insert(name.text);
+                    self.widths
+                        .bind_mutable(*value, Type::scalar(range.w, range.domain));
                 } else if annotation.is_none()
                     && range.domain == Some(numeric::F64)
                     && self.decimal_arms(*value)
@@ -2036,7 +2047,7 @@ impl<'s> Checker<'_, 's> {
         if let Some(key) = index {
             self.fresh(state, key.index)?;
         }
-        let old = (self.obligations, self.depth, self.work);
+        let old = (self.obligations, self.depth, self.work, self.steps);
         let mut child = state.clone();
         if let Some(binding) = borrow {
             child.rights.change(
@@ -2052,7 +2063,7 @@ impl<'s> Checker<'_, 's> {
         }
         let end = self.block(child, body, at, true)?;
         if *discard {
-            (self.obligations, self.depth, self.work) = old;
+            (self.obligations, self.depth, self.work, self.steps) = old;
         } else if let Some(mut live) = end {
             if let Some(binding) = borrow {
                 live.rights.end();
@@ -2179,6 +2190,90 @@ impl<'s> Checker<'_, 's> {
         Ok(())
     }
 
+    fn traversal(&mut self, state: &mut State<'s>, stmt: &Statement<'s>) -> Result<()> {
+        let Stmt::Walk { index, count, body } = &stmt.kind else {
+            unreachable!()
+        };
+        let at = stmt.at;
+        if self
+            .params
+            .iter()
+            .any(|(_, ty)| !matches!(ty.kind, Kind::Int | Kind::View))
+        {
+            return Err(at.error(
+                "E80",
+                "counted traversals require a computational procedure",
+            ));
+        }
+        self.fresh(state, *index)?;
+        let mut inner = state.clone();
+        inner.cells.clear();
+        inner.compared = None;
+        for name in &state.mutable {
+            let old = state.scalars[name];
+            inner.scalars.insert(
+                name,
+                Range {
+                    domain: old.domain,
+                    ..Range::full(old.w)
+                },
+            );
+        }
+        inner.scalars.insert(
+            index.text,
+            Range {
+                hi: u64::from(*count) - 1,
+                ..Range::full(32)
+            },
+        );
+        let (work, steps) = (self.work, self.steps);
+        let Some(end) = self.block(inner, body, at, true)? else {
+            return Err(at.error(
+                "E80",
+                "counted traversal needs a path to the next iteration",
+            ));
+        };
+        if !state.rights.compatible(&end.rights) {
+            return Err(at.error("E95", "ownership must be restored on each iteration"));
+        }
+        let calls = (work as u64) + u64::from(*count) * (self.work - work) as u64;
+        if calls > 65536 {
+            return Err(at.error("E79", "call tree exceeds depth 32 or 65536 calls"));
+        }
+        self.work = calls as usize;
+        self.steps = steps + u64::from(*count) * (1 + self.steps - steps);
+        if self.steps > 16_777_216 {
+            return Err(at.error("E81", "counted traversals exceed 16777216 steps"));
+        }
+        state.join(&[end], at, self)
+    }
+
+    // Keep branch snapshots out of the recursive block frame. A deeply
+    // nested error arm can itself end with a maximum-depth expression.
+    fn guard_arm(&mut self, state: &mut State<'s>, stmt: &Statement<'s>) -> Result<()> {
+        let Stmt::Guard(cond, failure) = &stmt.kind else {
+            unreachable!()
+        };
+        self.value(state, *cond, Some(1), 0)?;
+        let mut other = state.clone();
+        refine(self.nodes, &mut other, *cond, false);
+        self.block(other, failure, stmt.at, false)?;
+        refine(self.nodes, state, *cond, true);
+        Ok(())
+    }
+
+    fn fallible_arm(&mut self, state: &mut State<'s>, stmt: &Statement<'s>) -> Result<()> {
+        let (Stmt::Fit { name, failure, .. } | Stmt::Checked { name, failure, .. }) = &stmt.kind
+        else {
+            unreachable!()
+        };
+        let result = self.fallible_operands(state, stmt)?;
+        self.block(state.clone(), failure, stmt.at, false)?;
+        self.remember_success(state, stmt, result);
+        state.scalars.insert(name.text, result);
+        Ok(())
+    }
+
     fn block(
         &mut self,
         mut state: State<'s>,
@@ -2204,6 +2299,7 @@ impl<'s> Checker<'_, 's> {
                     self.open_slice(&mut state, at, part)?;
                     opened.push(part.name);
                 }
+                Stmt::Walk { .. } => self.traversal(&mut state, stmt)?,
                 Stmt::Scope { .. } => done = self.scope(&mut state, stmt)?,
                 Stmt::Retry {
                     attempts,
@@ -2213,19 +2309,8 @@ impl<'s> Checker<'_, 's> {
                 } => {
                     self.retry(&mut state, at, attempts, *exhausted, failure)?;
                 }
-                Stmt::Fit { name, failure, .. } | Stmt::Checked { name, failure, .. } => {
-                    let result = self.fallible_operands(&mut state, stmt)?;
-                    self.block(state.clone(), failure, at, false)?;
-                    self.remember_success(&mut state, stmt, result);
-                    state.scalars.insert(name.text, result);
-                }
-                Stmt::Guard(cond, failure) => {
-                    self.value(&mut state, *cond, Some(1), 0)?;
-                    let mut other = state.clone();
-                    refine(self.nodes, &mut other, *cond, false);
-                    self.block(other, failure, at, false)?;
-                    refine(self.nodes, &mut state, *cond, true);
-                }
+                Stmt::Fit { .. } | Stmt::Checked { .. } => self.fallible_arm(&mut state, stmt)?,
+                Stmt::Guard(..) => self.guard_arm(&mut state, stmt)?,
                 Stmt::If(..) => {
                     done = self.conditional(
                         &mut state,

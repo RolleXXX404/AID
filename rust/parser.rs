@@ -98,6 +98,7 @@ struct Parser<'s> {
     loop_labels: BTreeMap<&'s str, Token<'s>>,
     when_depth: usize,
     retry_depth: usize,
+    walk_depth: usize,
 }
 
 pub fn parse(mut lexer: Lexer<'_>) -> Result<Program<'_>> {
@@ -133,6 +134,7 @@ pub fn parse(mut lexer: Lexer<'_>) -> Result<Program<'_>> {
         loop_labels: BTreeMap::new(),
         when_depth: 0,
         retry_depth: 0,
+        walk_depth: 0,
     };
     loop {
         match parser.current.text {

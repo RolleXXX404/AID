@@ -437,7 +437,9 @@ impl<'s> Index<'s> {
                 if let Some(&ty) = self.precisions.get(&key) {
                     let type_use = prev == ":"
                         || (prev == "->" && !code && brackets == 0)
-                        || (prev == "<" && i >= item.start + 2 && body[i - 2].text == "view");
+                        || (prev == "<"
+                            && i >= item.start + 2
+                            && matches!(body[i - 2].text, "view" | "buffer"));
                     if !type_use && next != "(" {
                         return Err(at.error("E87", "expected a floating type or conversion"));
                     }

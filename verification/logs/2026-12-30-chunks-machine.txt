@@ -1,0 +1,282 @@
+UTC 2026-12-30T16:41:54Z, local changes to 0b56b217fea6660272b741c1b1aec08c383f02b4, Linux AArch64
+$ python3 -B -m verification.chunks
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 f32 loops=expand O0 3920 bytes 362c97beede2c7bb363dcaa460abe77e9d9f4341cf6c292a67a37486e3556a04
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 f32 loops=expand O1 2384 bytes 66e7aa32e2cbb1cca9a9bdd809f4dcd5547f0b7769aa1b9553f89395c4e0117f
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 f32 loops=expand O2 2392 bytes f46069be5c004be941135429477944fe6c06091f5675e44d4d5c58baabb51eff
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 f32 loops=expand O3 2392 bytes f46069be5c004be941135429477944fe6c06091f5675e44d4d5c58baabb51eff
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 f32 loops=keep O0 2176 bytes 472520e0cea5935e1dc1382ced47ffcc473dc949964c24a1e9e5f5e2ec628d28
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 f32 loops=keep O1 1064 bytes d8aab327e352545684d3409e49dd5da0f4f4914b9f17466b3202558f8180ed3b
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 f32 loops=keep O2 1072 bytes caf47f0590dbd6fa7a33f0f3a590e043cfe60851148c0081bc944ca430c86591
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 f32 loops=keep O3 1072 bytes caf47f0590dbd6fa7a33f0f3a590e043cfe60851148c0081bc944ca430c86591
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 f32 loops=4 O0 2496 bytes 9916580ea25ee000d8e7930f20f72139abd51a222e37901f4be51c000965d985
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 f32 loops=4 O1 1256 bytes fb01d7f60789b5285932303677ab0be88c8a315fc9e59fd962386923bd8d9bb3
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 f32 loops=4 O2 1256 bytes 4c15d6ae55166ffb2564f8f9d96859b32b1fb789b5634d8eb5f90f1296f7ff72
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 f32 loops=4 O3 1256 bytes 4c15d6ae55166ffb2564f8f9d96859b32b1fb789b5634d8eb5f90f1296f7ff72
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 f32 loops=expand O0 4928 bytes 94c969e27dae365787b0ec904fa9059edfd8e06d7bbb42771e37ca4e9c0e5df1
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 f32 loops=expand O1 3328 bytes 443fddd3c356364591d4edcb07f02b659812085fc5d9e79a93d4c2bec3e451c7
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 f32 loops=expand O2 3344 bytes 6a78f9b97108fb08ab0e48ad72b38c9afe3c4f84517962f8edfd0d75b2670c69
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 f32 loops=expand O3 3344 bytes 6a78f9b97108fb08ab0e48ad72b38c9afe3c4f84517962f8edfd0d75b2670c69
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 f32 loops=keep O0 3024 bytes 1c95022c87eb2a329f31c7777146591d201765139678c8be026690a5950ba4c0
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 f32 loops=keep O1 1272 bytes ebd3e7bae01fdae1506ada03bbaa7854fcbfcabb04a5aaad06f418aa89908de3
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 f32 loops=keep O2 1288 bytes 3d67b993afee767ac6936e5446f58f051aacb477ded2ecc8e946be25a0f4148c
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 f32 loops=keep O3 1288 bytes 3d67b993afee767ac6936e5446f58f051aacb477ded2ecc8e946be25a0f4148c
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 f32 loops=4 O0 3440 bytes 22b7b67fad72ee073a1cc6f83a2131e6bfc1520d173d9e0457522005507ea803
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 f32 loops=4 O1 1472 bytes a68189e22f939d2a093735b390f706451c5d0bd27944656a9173ab7f73148e6a
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 f32 loops=4 O2 1488 bytes aa366039ab04acb29400ea18c5935a5d4ab1de1085d1716784d6a66494833a69
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 f32 loops=4 O3 1488 bytes aa366039ab04acb29400ea18c5935a5d4ab1de1085d1716784d6a66494833a69
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 f32 loops=expand O0 4152 bytes 0b597d4d6ecd6600bc2da46cd566be5d65bd1080cab65ca70f0d469d41bf5362
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 f32 loops=expand O1 3632 bytes ae3be5bccb14de1b0672f935deba6de39d4576d4adafe6c622243851be57f225
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 f32 loops=expand O2 2544 bytes 0a580e8da4120531a442cbd1bcf32d87e3e793403062ae74a3afcd12f085a287
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 f32 loops=expand O3 2544 bytes 0a580e8da4120531a442cbd1bcf32d87e3e793403062ae74a3afcd12f085a287
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 f32 loops=keep O0 2168 bytes 813ca574f22ef0577b36a060a43c80a08383f6fbbccfc6efa46c337a5e37f25c
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 f32 loops=keep O1 1264 bytes 39e2e4929c6dd2f594f75916cc9eddf1f38113360dd9200315f4a35ed5738b44
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 f32 loops=keep O2 1296 bytes b097af8347c03f9e607838615dab26a360c25cbd3807ba86d9468575d2bd70ea
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 f32 loops=keep O3 1296 bytes b097af8347c03f9e607838615dab26a360c25cbd3807ba86d9468575d2bd70ea
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 f32 loops=4 O0 2456 bytes fd119c2c508e3235fc98e43bc8b2462c5566ecad0e30b732b148dcff4f257aeb
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 f32 loops=4 O1 1520 bytes 584dc70c78f1db19354731122da4b7d21b0fb17873512f26d8e370b878da8087
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 f32 loops=4 O2 1520 bytes f8796a61c2ab8ab0a5132cfcb289d9ae4be2e8d91c359a5e1adf0c1a80c60918
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 f32 loops=4 O3 1520 bytes f8796a61c2ab8ab0a5132cfcb289d9ae4be2e8d91c359a5e1adf0c1a80c60918
+PASS Node Wasm32 C11 guest, zero imports
+PASS 36864 pixels through end of Wasm memory, 26 suffixes and 26 ordered folds
+PASS wasm32 f32 loops=expand O0 9259 bytes 3f054a5c0aab08eff880656932e8a908f3256eca98e2202ab9cab5188fe6820d
+PASS Node Wasm32 C11 guest, zero imports
+PASS 36864 pixels through end of Wasm memory, 26 suffixes and 26 ordered folds
+PASS wasm32 f32 loops=expand O1 3837 bytes ea7ccbe2f321dde7cad0bccc2b2c31c8e8046bddab7483e8b79aa1a8ca9ebd0c
+PASS Node Wasm32 C11 guest, zero imports
+PASS 36864 pixels through end of Wasm memory, 26 suffixes and 26 ordered folds
+PASS wasm32 f32 loops=expand O2 3744 bytes e32577a2cc90ff12777348285c933979b754a49a09ce46f5ccdec992929c1838
+PASS Node Wasm32 C11 guest, zero imports
+PASS 36864 pixels through end of Wasm memory, 26 suffixes and 26 ordered folds
+PASS wasm32 f32 loops=expand O3 3744 bytes e32577a2cc90ff12777348285c933979b754a49a09ce46f5ccdec992929c1838
+PASS Node Wasm32 C11 guest, zero imports
+PASS 36864 pixels through end of Wasm memory, 26 suffixes and 26 ordered folds
+PASS wasm32 f32 loops=keep O0 1555 bytes 90d920550b578d682b91ee3b4c93b355b9c151a033c54857bffd82d6770a11ff
+PASS Node Wasm32 C11 guest, zero imports
+PASS 36864 pixels through end of Wasm memory, 26 suffixes and 26 ordered folds
+PASS wasm32 f32 loops=keep O1 876 bytes 8a7be839451ed4e5a959f31190fa3d996e9fc36ed74551c695c7953140a17155
+PASS Node Wasm32 C11 guest, zero imports
+PASS 36864 pixels through end of Wasm memory, 26 suffixes and 26 ordered folds
+PASS wasm32 f32 loops=keep O2 745 bytes 25da6e0c7e8f206e6fe41b2755e4413b774a494424758fef3852a5ae6b3fca1e
+PASS Node Wasm32 C11 guest, zero imports
+PASS 36864 pixels through end of Wasm memory, 26 suffixes and 26 ordered folds
+PASS wasm32 f32 loops=keep O3 745 bytes 25da6e0c7e8f206e6fe41b2755e4413b774a494424758fef3852a5ae6b3fca1e
+PASS Node Wasm32 C11 guest, zero imports
+PASS 36864 pixels through end of Wasm memory, 26 suffixes and 26 ordered folds
+PASS wasm32 f32 loops=4 O0 2491 bytes 6b00b8f5ca685a8c3e721464593410653c82942e3e9117ce174cbe9a6c8fa25e
+PASS Node Wasm32 C11 guest, zero imports
+PASS 36864 pixels through end of Wasm memory, 26 suffixes and 26 ordered folds
+PASS wasm32 f32 loops=4 O1 1143 bytes 0d874547658e46a08a0efa15a82fc5a435a4fce8d7df2e0236ed3907dd77e5b7
+PASS Node Wasm32 C11 guest, zero imports
+PASS 36864 pixels through end of Wasm memory, 26 suffixes and 26 ordered folds
+PASS wasm32 f32 loops=4 O2 1005 bytes 350f4e8739a4d350fe520f7c9774523105781b2e35e16158acdc0e23a6b65d17
+PASS Node Wasm32 C11 guest, zero imports
+PASS 36864 pixels through end of Wasm memory, 26 suffixes and 26 ordered folds
+PASS wasm32 f32 loops=4 O3 1005 bytes 350f4e8739a4d350fe520f7c9774523105781b2e35e16158acdc0e23a6b65d17
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 f64 loops=expand O0 3920 bytes 4b476db7a23732ae95504022468d8cbf24a22915c61b18c55fcda9648a89382c
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 f64 loops=expand O1 2384 bytes d1c05570085de29d8f2ea6ff90ad9bae07b9b1878cd0383c7b4af2a860af4dec
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 f64 loops=expand O2 2392 bytes 5e0e03d199de89a046fd693834c5e653ef43ab3bd5d54c82c16a2c4ee7656779
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 f64 loops=expand O3 2392 bytes 5e0e03d199de89a046fd693834c5e653ef43ab3bd5d54c82c16a2c4ee7656779
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 f64 loops=keep O0 2176 bytes 7911d12bbe6b298c88fe5457cfe4fb783ec6a611303e58ef114cbb1e40eda282
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 f64 loops=keep O1 1064 bytes ecb10a42ce5bf039afc703d3c3a10b8b93a890f3a3f88df0b2a6841d05d9a12a
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 f64 loops=keep O2 1072 bytes 1f55655d326da42c2f24a97c15a2d64462997b0abe0ee21fb38f12c6273f8f20
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 f64 loops=keep O3 1072 bytes 1f55655d326da42c2f24a97c15a2d64462997b0abe0ee21fb38f12c6273f8f20
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 f64 loops=4 O0 2496 bytes c0e3191d40cf4f1627fc556a52f3a373f80866775649725700ef08f526cbb7a6
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 f64 loops=4 O1 1256 bytes 9a2f5428b2fd8dc91815c13ca3a0893181e0b090f584d9db85b3fd977fa1384f
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 f64 loops=4 O2 1256 bytes 46474f6d9147b9be8eac8b1cc7a44adb2778ee4da02a9a917abffe0376084522
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 f64 loops=4 O3 1256 bytes 46474f6d9147b9be8eac8b1cc7a44adb2778ee4da02a9a917abffe0376084522
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 f64 loops=expand O0 4920 bytes 66e7a3c527f00d6ed961db1a5c5eeb145c62885a21dfc4fc1d43658c6ae02161
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 f64 loops=expand O1 3584 bytes b7bba59ab104832998293943c84561cdbab9699e627aa6e0dad1aa89df9d5178
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 f64 loops=expand O2 3600 bytes 66d6ed7cb40f130e534cdc4e7480f535e6161fd5a08892b44151db414857fe9e
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 f64 loops=expand O3 3600 bytes 66d6ed7cb40f130e534cdc4e7480f535e6161fd5a08892b44151db414857fe9e
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 f64 loops=keep O0 3016 bytes 3877e99313839d920c48a60e117d696fb274d9a326b4d911556439df2f96d27d
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 f64 loops=keep O1 1528 bytes 7238f541aac8cc548b90156b0f1a654e9c0ae23a059fee8859ddd9fbfa44a277
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 f64 loops=keep O2 1544 bytes 64d8d8ed51d629e4d0cdf626b72d7a675de49d8343b455aba1ec0b254c43f14e
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 f64 loops=keep O3 1544 bytes 64d8d8ed51d629e4d0cdf626b72d7a675de49d8343b455aba1ec0b254c43f14e
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 f64 loops=4 O0 3440 bytes 219519d53f22fbd1fe0b9a220f289f5b4bee9029b22924a3cbb77081bb0b405c
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 f64 loops=4 O1 1728 bytes 8717fc5e94c43104d951fa452a507a1fd7c7f7e85ae5541e39012e74c080c21d
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 f64 loops=4 O2 1744 bytes a916b0d59f2f6cb2048445d10383654b96c56b43e0539bafeeff61a5be1d45b7
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 f64 loops=4 O3 1744 bytes a916b0d59f2f6cb2048445d10383654b96c56b43e0539bafeeff61a5be1d45b7
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 f64 loops=expand O0 4248 bytes 28d5eef588cd7a354dbc1daa8d94177e693de214579534920c4deca13efc9b04
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 f64 loops=expand O1 3728 bytes f6c6a9c0e883c9ec570cd6771119d6dfbe4d6a2e216bafae9427fde3bb579489
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 f64 loops=expand O2 2944 bytes 0f97bc5cf9778dbd3b616048eae23c41699e21bad33f26a7009d8c54ad693507
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 f64 loops=expand O3 2944 bytes 0f97bc5cf9778dbd3b616048eae23c41699e21bad33f26a7009d8c54ad693507
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 f64 loops=keep O0 2168 bytes 8f5edf700346ad6dbd5917828a04f4111e15d77fc9aa77afbc3f62a3becb0aac
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 f64 loops=keep O1 1272 bytes 36563e4b0f3653429f7f66affc28f0eb346ba14e08d2e51816cc29b7d5193681
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 f64 loops=keep O2 1304 bytes 8e87544654aefe5b430a0ec29fafd328a5c62defe1e60fe1c957f8a43633f107
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 f64 loops=keep O3 1304 bytes 8e87544654aefe5b430a0ec29fafd328a5c62defe1e60fe1c957f8a43633f107
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 f64 loops=4 O0 2456 bytes 6a98a019744fa12ccab471d0ae5c3fe494c4f07117794b347d7c234dbbcc2cfd
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 f64 loops=4 O1 1520 bytes a493af82a82677520603169aff9db89f9c1e4ea201efffb40dd142b0806472c1
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 f64 loops=4 O2 1536 bytes 0c2b9cf5536f0bbff179cc597357e5fd17295e846d20878cf0c681e6431f7791
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 f64 loops=4 O3 1536 bytes 0c2b9cf5536f0bbff179cc597357e5fd17295e846d20878cf0c681e6431f7791
+PASS Node Wasm32 C11 guest, zero imports
+PASS 36864 pixels through end of Wasm memory, 26 suffixes and 26 ordered folds
+PASS wasm32 f64 loops=expand O0 9279 bytes f30dc69ac7e5e249c0a4691f650c239eb4efd0d441eeea965839df1fa27f11cc
+PASS Node Wasm32 C11 guest, zero imports
+PASS 36864 pixels through end of Wasm memory, 26 suffixes and 26 ordered folds
+PASS wasm32 f64 loops=expand O1 4093 bytes 77cbfbd19a7a3a354eff18cc56da33c37eb315fe666ac51e8abd197b7445a28d
+PASS Node Wasm32 C11 guest, zero imports
+PASS 36864 pixels through end of Wasm memory, 26 suffixes and 26 ordered folds
+PASS wasm32 f64 loops=expand O2 4000 bytes 1fee9d7efba1298cf4cb363bb3effddd4668584031c9a6b96bb1dbe9fad2838e
+PASS Node Wasm32 C11 guest, zero imports
+PASS 36864 pixels through end of Wasm memory, 26 suffixes and 26 ordered folds
+PASS wasm32 f64 loops=expand O3 4000 bytes 1fee9d7efba1298cf4cb363bb3effddd4668584031c9a6b96bb1dbe9fad2838e
+PASS Node Wasm32 C11 guest, zero imports
+PASS 36864 pixels through end of Wasm memory, 26 suffixes and 26 ordered folds
+PASS wasm32 f64 loops=keep O0 1559 bytes 32d619f371f47a3b5b10b911164898d01c967a11b055c656a255a3c321f53b00
+PASS Node Wasm32 C11 guest, zero imports
+PASS 36864 pixels through end of Wasm memory, 26 suffixes and 26 ordered folds
+PASS wasm32 f64 loops=keep O1 880 bytes 68950b7620c8bc8133401ad1cfeaf038574134acd7814b5c1773dd18f2ec6b71
+PASS Node Wasm32 C11 guest, zero imports
+PASS 36864 pixels through end of Wasm memory, 26 suffixes and 26 ordered folds
+PASS wasm32 f64 loops=keep O2 749 bytes 255532205622f0d225e59c17d392a454beaf225237c170a39f4f2c45b9ef2440
+PASS Node Wasm32 C11 guest, zero imports
+PASS 36864 pixels through end of Wasm memory, 26 suffixes and 26 ordered folds
+PASS wasm32 f64 loops=keep O3 749 bytes 255532205622f0d225e59c17d392a454beaf225237c170a39f4f2c45b9ef2440
+PASS Node Wasm32 C11 guest, zero imports
+PASS 36864 pixels through end of Wasm memory, 26 suffixes and 26 ordered folds
+PASS wasm32 f64 loops=4 O0 2495 bytes 2d07519ca3f1764f28118a1b6b1213dcca3dbccd99463f8ec2457cd04a81480d
+PASS Node Wasm32 C11 guest, zero imports
+PASS 36864 pixels through end of Wasm memory, 26 suffixes and 26 ordered folds
+PASS wasm32 f64 loops=4 O1 1159 bytes caae72d797bed3d06e2fb028b6fbcb365e864a458c4267f7d4d3a38b6bc3c6b0
+PASS Node Wasm32 C11 guest, zero imports
+PASS 36864 pixels through end of Wasm memory, 26 suffixes and 26 ordered folds
+PASS wasm32 f64 loops=4 O2 1021 bytes 2f61a2456dbba101f8bd7dad416e88f0c193e257e2952ce35d20a2ada4fc23ee
+PASS Node Wasm32 C11 guest, zero imports
+PASS 36864 pixels through end of Wasm memory, 26 suffixes and 26 ordered folds
+PASS wasm32 f64 loops=4 O3 1021 bytes 2f61a2456dbba101f8bd7dad416e88f0c193e257e2952ce35d20a2ada4fc23ee
+UTC 2026-12-30T16:43:31Z, exit 0
+
+UTC 2026-12-30T16:41:45Z, local changes to 0b56b217fea6660272b741c1b1aec08c383f02b4, Linux AArch64
+$ python3 -B -m verification.loops.emit_agreement --source examples/systems/chunks.aid
+LLVM 19.1.7
+PASS stop.ll O0 IR, assembly, object, reassembled .text 128 bytes d54681fe20c00f10efcfb1d4abbcf3bd03938af28267674f42ac686831f38ddf
+PASS stop.ll O1 IR, assembly, object, reassembled .text 84 bytes 65dda9cbc6c7e115288056ced249227fd5a178793d2b45dd0a5cf12638a91544
+PASS stop.ll O2 IR, assembly, object, reassembled .text 84 bytes 65dda9cbc6c7e115288056ced249227fd5a178793d2b45dd0a5cf12638a91544
+PASS stop.ll O3 IR, assembly, object, reassembled .text 84 bytes 65dda9cbc6c7e115288056ced249227fd5a178793d2b45dd0a5cf12638a91544
+PASS chunks.aid-expand O0 IR, assembly, object, reassembled .text 1512 bytes 2964b2d85d203dd473f541cd1727b2fda0745fc8e37533206eb9c6bd396c9a15
+PASS chunks.aid-expand O1 IR, assembly, object, reassembled .text 1392 bytes 0e122294eed06a92c263e9aeebd097854a5ad703ac01e1300e76cdfadb979eb6
+PASS chunks.aid-expand O2 IR, assembly, object, reassembled .text 1392 bytes 0e122294eed06a92c263e9aeebd097854a5ad703ac01e1300e76cdfadb979eb6
+PASS chunks.aid-expand O3 IR, assembly, object, reassembled .text 1392 bytes 0e122294eed06a92c263e9aeebd097854a5ad703ac01e1300e76cdfadb979eb6
+PASS chunks.aid-keep O0 IR, assembly, object, reassembled .text 412 bytes bc379f0bfac0090ab4371de7f3619a1ea3e444abd771a5175b536c5765015d90
+PASS chunks.aid-keep O1 IR, assembly, object, reassembled .text 168 bytes 8ae2d066fe0c6446bd7746066a70d0db16db567dbec564e6af1eec72646ae3cd
+PASS chunks.aid-keep O2 IR, assembly, object, reassembled .text 168 bytes 8ae2d066fe0c6446bd7746066a70d0db16db567dbec564e6af1eec72646ae3cd
+PASS chunks.aid-keep O3 IR, assembly, object, reassembled .text 168 bytes 8ae2d066fe0c6446bd7746066a70d0db16db567dbec564e6af1eec72646ae3cd
+PASS chunks.aid-4 O0 IR, assembly, object, reassembled .text 508 bytes 90a633479dcd607b62195d0a806fc0a8231378fbd37b79e1a880ca6568be25e4
+PASS chunks.aid-4 O1 IR, assembly, object, reassembled .text 228 bytes 80ed16f6a49585b657494666b3b4655b837d90cebd0adc5e400a281dc5105263
+PASS chunks.aid-4 O2 IR, assembly, object, reassembled .text 228 bytes 80ed16f6a49585b657494666b3b4655b837d90cebd0adc5e400a281dc5105263
+PASS chunks.aid-4 O3 IR, assembly, object, reassembled .text 228 bytes 80ed16f6a49585b657494666b3b4655b837d90cebd0adc5e400a281dc5105263
+UTC 2026-12-30T16:41:48Z, exit 0
+
+UTC 2026-12-30T16:26:00Z, local changes to 0b56b217fea6660272b741c1b1aec08c383f02b4, Linux AArch64
+$ taskset -c 5 python3 -B -m verification.chunks --samples 20
+blocks=1 Python 2057 bytes 2 queries median 33.921 ms p95 40.835 ms samples 29.975,34.517,29.244,33.891,40.835,34.409,34.983,36.608,40.527,32.884,33.951,33.471,31.728,30.851,41.032,35.801,33.252,35.949,31.737,31.021
+blocks=1 Rust 1938 bytes 2 queries median 32.690 ms p95 37.590 ms samples 32.102,29.496,34.289,37.590,33.306,30.064,38.622,35.549,32.277,35.792,33.500,31.843,32.611,29.824,35.247,30.402,30.968,31.520,36.281,32.769
+blocks=4 Python 2143 bytes 2 queries median 32.753 ms p95 34.644 ms samples 34.644,34.136,34.189,34.044,33.757,32.938,32.984,29.376,32.569,31.671,36.561,31.148,32.056,30.451,31.133,32.121,29.203,33.705,30.615,34.080
+blocks=4 Rust 2020 bytes 2 queries median 33.693 ms p95 104.990 ms samples 32.161,34.645,29.534,104.990,32.547,32.236,35.147,30.471,32.019,34.669,34.812,114.654,35.431,33.120,32.602,31.199,34.265,38.262,62.074,29.678
+blocks=16 Python 2145 bytes 2 queries median 32.965 ms p95 45.402 ms samples 31.051,45.951,36.159,33.834,34.281,33.059,34.524,32.585,31.919,45.402,33.084,31.925,36.249,33.962,30.700,30.390,31.536,31.686,32.871,30.734
+blocks=16 Rust 2022 bytes 2 queries median 32.752 ms p95 37.497 ms samples 32.786,37.497,37.628,31.416,34.705,33.986,33.750,32.976,35.523,29.051,28.278,28.109,36.800,30.402,32.718,32.237,34.171,28.986,29.800,31.691
+blocks=64 Python 2145 bytes 2 queries median 34.895 ms p95 40.629 ms samples 34.475,39.644,33.833,35.810,33.778,38.656,40.629,32.038,34.364,43.416,37.821,37.626,35.316,36.032,35.562,33.110,30.889,29.690,33.719,29.784
+blocks=64 Rust 2022 bytes 2 queries median 32.195 ms p95 36.672 ms samples 29.250,32.651,31.545,28.724,29.005,30.175,31.640,31.583,30.025,32.788,33.812,36.672,33.830,33.258,33.682,30.935,37.717,32.439,31.951,34.853
+blocks=256 Python 2147 bytes 2 queries median 35.711 ms p95 42.881 ms samples 28.925,36.369,33.526,34.459,32.724,40.740,38.670,29.990,35.137,35.435,40.221,36.915,34.801,35.489,32.099,42.881,38.086,36.428,55.906,35.933
+blocks=256 Rust 2024 bytes 2 queries median 32.872 ms p95 37.189 ms samples 38.404,36.536,28.832,31.206,34.178,30.659,30.592,33.943,35.925,37.189,35.594,36.612,34.873,30.632,32.111,30.162,31.449,32.659,33.085,32.274
+blocks=576 Python 2147 bytes 2 queries median 34.031 ms p95 39.722 ms samples 33.934,39.454,38.255,38.815,39.722,37.138,29.844,49.409,32.534,34.127,35.647,35.964,34.986,31.745,31.437,29.268,29.338,30.941,30.830,33.565
+blocks=576 Rust 2024 bytes 2 queries median 35.582 ms p95 49.148 ms samples 34.826,40.326,32.545,35.020,38.241,37.529,35.655,35.509,52.781,42.387,49.148,33.902,29.424,31.894,31.781,42.008,33.616,32.740,38.053,38.403
+blocks=65536 Python 2151 bytes 2 queries median 35.121 ms p95 50.010 ms samples 41.546,62.867,31.137,33.884,41.340,50.010,41.854,42.277,45.387,35.104,32.692,35.138,34.457,41.301,31.754,35.602,33.839,32.777,29.799,31.059
+blocks=65536 Rust 2028 bytes 2 queries median 36.352 ms p95 106.274 ms samples 27.621,119.426,30.680,41.884,32.619,30.690,33.614,34.571,31.109,106.274,40.322,36.897,40.354,35.807,31.902,54.249,37.003,59.120,32.898,56.378
+UTC 2026-12-30T16:26:12Z, exit 0

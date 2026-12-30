@@ -213,6 +213,11 @@ pub struct Slice<'s> {
 }
 
 pub enum Stmt<'s> {
+    Walk {
+        index: Token<'s>,
+        count: u32,
+        body: Block<'s>,
+    },
     Slice(Box<Slice<'s>>),
     Move(Token<'s>, Token<'s>),
     Drop(Token<'s>),

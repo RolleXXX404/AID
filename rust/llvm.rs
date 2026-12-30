@@ -75,7 +75,9 @@ fn render_with_layout(
         .collect::<Vec<_>>()
         .join("\n\n")
         + "\n";
-    let mut ir = if module.options.loops == LoopPolicy::Expand && module.options.loop_at.is_empty()
+    let mut ir = if module.options.loops == LoopPolicy::Expand
+        && module.options.loop_at.is_empty()
+        && !ir.contains("!llvm.loop !AID")
     {
         ir
     } else {
@@ -775,6 +777,37 @@ impl<'s> Writer<'_, 's> {
             .push(format!("  store {tyname} {v}, ptr {cell}, align {}", w / 8));
     }
 
+    // The snapshots for an expanded retry are needed only at its own site.
+    // Keep them out of every nested slice failure or ordinary guard.
+    fn expanded_retry(
+        &mut self,
+        state: &mut State<'s>,
+        attempts: &[Attempt<'s>],
+        failure: &Block<'s>,
+    ) -> Option<()> {
+        self.labels += 1;
+        let join = self.labels;
+        let mut current = state.clone();
+        let mut incoming = Vec::with_capacity(attempts.len());
+        for step in attempts {
+            let after = self.block(current.clone(), &step.body)?;
+            let condition = self.value(&after, step.condition);
+            let (again, stop) = self.branch(&condition);
+            self.mark(stop);
+            self.lines.push(format!("  br label %b{join}"));
+            current.staged.clone_from(&after.staged);
+            for key in current.mutable.keys() {
+                current.scalars.insert(key, after.scalars[key].clone());
+            }
+            incoming.push((stop, after));
+            self.mark(again);
+        }
+        self.block(current, failure);
+        self.mark(join);
+        self.merge(state, &incoming);
+        Some(())
+    }
+
     fn block(&mut self, mut state: State<'s>, body: &[Statement<'s>]) -> Option<State<'s>> {
         for stmt in body {
             match &stmt.kind {
@@ -822,6 +855,9 @@ impl<'s> Writer<'_, 's> {
                     self.store(*name, *index, *value, *induction, v);
                 }
                 Stmt::Limit(..) => {}
+                Stmt::Walk { index, count, body } => {
+                    self.traversal(&mut state, index.text, *count, body)
+                }
                 Stmt::Scope {
                     body,
                     index,
@@ -915,26 +951,7 @@ impl<'s> Writer<'_, 's> {
                         self.retry_loop(&mut state, attempts, failure, factor)?;
                         continue;
                     }
-                    self.labels += 1;
-                    let join = self.labels;
-                    let mut current = state.clone();
-                    let mut incoming = Vec::with_capacity(attempts.len());
-                    for step in attempts {
-                        let after = self.block(current.clone(), &step.body)?;
-                        let condition = self.value(&after, step.condition);
-                        let (again, stop) = self.branch(&condition);
-                        self.mark(stop);
-                        self.lines.push(format!("  br label %b{join}"));
-                        current.staged.clone_from(&after.staged);
-                        for key in current.mutable.keys() {
-                            current.scalars.insert(key, after.scalars[key].clone());
-                        }
-                        incoming.push((stop, after));
-                        self.mark(again);
-                    }
-                    self.block(current, failure);
-                    self.mark(join);
-                    self.merge(&mut state, &incoming);
+                    self.expanded_retry(&mut state, attempts, failure)?;
                 }
                 Stmt::Stage { slot, index, value } => {
                     let v = self.value(&state, *value);

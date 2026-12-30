@@ -9,11 +9,12 @@ import floatmath as fm
 from syntax import F32, F64, INTEGER_TARGETS, has_fp_type
 import casts
 from ownership import Rights
-from flow import Store, Change, LoanRef, Slice
+from flow import Store, Change, LoanRef, Slice, Walk, Repeat
 
 from flow import Block, Branch, Checked, Compute, Finish, Graph, Jump, Phi, ScalarPhi, Ref, Stage
 from aidopt import fuse_guards as optimize_prefix
 from flowcheck import InvalidGraph, charge_call, verify_graph, verify_guard_fusion
+from flowcheck import charge_steps, charge_walk
 from lower import emit_ir
 from syntax import MAX_DEPTH, I64, AidError, Constant, Domain, Node, Note, Parser, Procedure, Record, Token, Wire, normalize_source
 
@@ -489,6 +490,7 @@ class Checker:
         self.p, self.widths, self.target = p, widths, target
         self.functions = functions or {}
         self.budget = (0, 0)
+        self.steps = 0
         self.resources = {}
         self.linear = {}
         self.order = ()
@@ -777,6 +779,7 @@ class Checker:
                 for (formal, index), fact in contract_cells(fn, fn.ensures).items():
                     env.cells[edits[formal], index] = fact
             self.budget = charge_call(t, self.budget, callee.budget)
+            self.steps = charge_steps(t, self.steps + callee.steps)
             ref=self.operation(t,op,fn.result,actual,resource=t.s,domain=fn.returns)
             return Value(ref, *callee.bounds, Note(fn.name, 'result range follows from the verified signature'))
         if op == 'const':
@@ -1316,6 +1319,47 @@ class Checker:
         env.invalidate(self.p, dest.s)
         self.instructions.append(Slice(st.t, source.s, dest.s, start))
 
+    def walk(self, env, st):
+        index, count, statements = st.args
+        if any(ty.kind not in ('view','int') for _,ty in self.p.params):
+            st.t.fail('E80', 'counted traversals require a computational procedure')
+        self.check_name(env, index)
+        before, steps = self.budget, self.steps
+        self.label += 1
+        head = f'b{self.label}'
+        predecessor = self.current
+        self.terminate(Jump(st.t, head))
+        self.current = head
+        inner = env.fork()
+        # A previous iteration may have changed any writable cell. Immutable
+        # scalar copies of pre-loop reads still refer to the original values.
+        inner.cells.clear()
+        inner.comparison = None
+        counter = self.fresh(32)
+        inner.names[index.s] = Value(counter, 0, count-1)
+        carried = []
+        for name in sorted(env.mutable):
+            old = env.names[name].ref
+            ref = self.fresh(old.width, old.domain)
+            carried.append((name, old, ref))
+            inner.names[name] = top(ref)
+        self.instructions.append(Walk(st.t,index,counter,Ref(count,32),count,predecessor,tuple(carried)))
+        after = self.block(inner, statements, st.t, fallthrough=True)
+        if after is None:
+            st.t.fail('E80','counted traversal needs a path to the next iteration')
+        if not after.rights.compatible(env.rights):
+            st.t.fail('E95','ownership must be restored on each iteration')
+        self.budget = charge_walk(st.t, count, before, self.budget)
+        self.steps = charge_steps(st.t, steps + count * (1 + self.steps - steps))
+        updated = tuple(after.names[name].ref for name,_,_ in carried)
+        self.label += 1
+        last = f'b{self.label}'
+        self.terminate(Repeat(st.t, last, head, updated))
+        self.current = last
+        after.names = {name: after.names[name] for name in env.names}
+        after.mutable = env.mutable.copy()
+        return after
+
     def block(self, env, body, origin, *, fallthrough=False):
         done = False
         opened = []
@@ -1347,6 +1391,8 @@ class Checker:
                         live.names={key:live.names[key] for key in env.names}
                         live.mutable=env.mutable.copy()
                         env=live
+            elif op == 'walk':
+                env = self.walk(env, st)
             elif op == 'retry':
                 env = self.retry(env, st)
             elif op=='scope':
@@ -1359,6 +1405,7 @@ class Checker:
                     dry.resources,dry.effects,dry.linear,dry.order=self.resources,self.effects,self.linear,self.order
                     dry.tmp=self.tmp
                     dry.budget = self.budget
+                    dry.steps = self.steps
                     dry.block(env.fork(),statements,st.t,fallthrough=True)
                     continue
                 live=self.block(env.fork(),statements,st.t,fallthrough=True)
@@ -1524,7 +1571,7 @@ def compile_with_proofs(source: str, target: str = 'aarch64', *, fuse_guards: bo
                 candidate = optimize_prefix(p, graph)
                 if candidate is not graph:
                     verified = verify_guard_fusion(p, graph, candidate, target, functions)
-            if checker.budget != verified.budget:
+            if checker.budget != verified.budget or checker.steps != verified.steps:
                 raise InvalidGraph(f'{p.name.s}: source and CFG call budgets differ')
             graphs[p.name.s] = verified.graph
             if checker.trace is not None:

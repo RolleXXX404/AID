@@ -23,7 +23,7 @@ struct Cursor {
 struct State<'s> {
     cursors: BTreeMap<&'s str, Cursor>,
     memory: BTreeMap<(&'s str, u64), String>,
-    mutable: BTreeMap<&'s str, u8>,
+    mutable: BTreeMap<&'s str, Type>,
     on: String,
     names: BTreeMap<&'s str, String>,
     staged: BTreeMap<(&'s str, u64), String>,
@@ -160,6 +160,7 @@ struct Proof<'a, 's> {
     signed_names: BTreeMap<String, u8>,
     float_names: BTreeMap<String, u8>,
     exits: Vec<Exit<'s>>,
+    steps: Vec<String>,
     // Scoped to the right-hand side of a lazy FP postcondition.
     status_filters: Vec<(u64, bool)>,
     quotients: BTreeMap<String, (u8, String, String)>,
@@ -970,7 +971,7 @@ impl<'a, 's> Proof<'a, 's> {
             };
             state.memory.insert(key, v);
         }
-        for (&key, &width) in &state.mutable {
+        for (&key, &ty) in &state.mutable {
             let (v, other) = (&a.names[key], &b.names[key]);
             let value = if v == other {
                 v.clone()
@@ -978,7 +979,7 @@ impl<'a, 's> Proof<'a, 's> {
                 if !self.smt.contains("; aid: scalar joins\n") {
                     self.smt.push_str("; aid: scalar joins\n");
                 }
-                self.define(width, format!("(ite {cond} {v} {other})"))
+                self.define(ty.width, format!("(ite {cond} {v} {other})"))
             };
             state.names.insert(key, value);
         }
@@ -1069,6 +1070,193 @@ impl<'a, 's> Proof<'a, 's> {
         }
     }
 
+    // Effects are statement-level. In particular an exclusive call is not a
+    // subexpression, a choice arm, a guard or a checked arithmetic operand.
+    fn footprint(&self, body: &Block<'s>, index: &str) -> BTreeMap<&'s str, Option<u32>> {
+        let mut pending = vec![body];
+        let mut targets = std::collections::BTreeSet::new();
+        while let Some(block) = pending.pop() {
+            for stmt in block {
+                match &stmt.kind {
+                    Stmt::Store(place, ..) => {
+                        targets.insert(self.proc.root(place.text));
+                    }
+                    Stmt::Assign(_, id) | Stmt::Let { value: id, .. } | Stmt::Return(id) => {
+                        if let Expr::Call(args) = &self.program.exprs[*id].kind {
+                            for &arg in args {
+                                if let Expr::Reference(token, true) = self.program.exprs[arg].kind {
+                                    targets.insert(self.proc.root(token.text));
+                                }
+                            }
+                        }
+                    }
+                    Stmt::If(_, left, right) => pending.extend([left, right]),
+                    Stmt::Scope {
+                        body,
+                        discard: false,
+                        ..
+                    }
+                    | Stmt::Walk { body, .. } => pending.push(body),
+                    Stmt::Guard(_, failure)
+                    | Stmt::Fit { failure, .. }
+                    | Stmt::Checked { failure, .. } => pending.push(failure),
+                    Stmt::Slice(part) => pending.extend(part.failure.iter()),
+                    Stmt::Retry {
+                        attempts, failure, ..
+                    } => {
+                        pending.push(failure);
+                        pending.extend(attempts.iter().map(|a| &a.body));
+                    }
+                    Stmt::Scope { discard: true, .. }
+                    | Stmt::Limit(..)
+                    | Stmt::Move(..)
+                    | Stmt::Drop(_)
+                    | Stmt::Stage { .. }
+                    | Stmt::Finish { .. } => {}
+                }
+            }
+        }
+        let root = |mut key: &'s str| {
+            while let Some((parent, _)) = self.proc.slices.get(key) {
+                key = parent;
+            }
+            key
+        };
+        let mut changes: BTreeMap<_, _> = targets.iter().map(|&name| (root(name), None)).collect();
+        if let Some(Statement {
+            kind: Stmt::Slice(part),
+            ..
+        }) = body.first()
+        {
+            let key = part.name.text;
+            let (base, view) = self.proc.slices[key];
+            let start = &self.program.exprs[part.offset];
+            // Only the generated iterator slice has this origin. A drop
+            // followed by a write through the parent loses the prefix frame.
+            if view.writable()
+                && self.params.get(base).is_some_and(|(_, ty)| ty.buffer)
+                && targets.contains(key)
+                && targets.iter().all(|&x| x == key || root(x) != base)
+                && start.at.text == "*"
+                && let Expr::Binary(k, size) = start.kind
+                && matches!(self.program.exprs[k].kind, Expr::Name)
+                && self.program.exprs[k].at.text == index
+                && matches!(self.program.exprs[size].kind,Expr::Literal(n) if n==u64::from(view.count))
+            {
+                changes.insert(base, Some(view.count));
+            }
+        }
+        changes
+    }
+
+    fn traversal(&mut self, state: &mut State<'s>, stmt: &Statement<'s>) {
+        let Stmt::Walk { index, count, body } = &stmt.kind else {
+            unreachable!()
+        };
+        self.serial += 1;
+        let n = self.serial;
+        let k = self.variable(
+            format!("k{n}"),
+            plain(32),
+            format!("{}@{}:{}", index.text, stmt.at.line, stmt.at.column),
+        );
+        let bound = bv(u64::from(*count), 32);
+        writeln!(self.smt, "(assert (=> {} (bvult {k} {bound})))", state.on).unwrap();
+        let previous = self.define(
+            1,
+            format!("(and {} (distinct {k} {}))", state.on, bv(0, 32)),
+        );
+        let mut inner = state.clone();
+        inner.names.insert(index.text, k.clone());
+        for (i, (&name, &ty)) in state.mutable.iter().enumerate() {
+            let fresh = self.variable(format!("ck{n}_{i}"), ty, name.into());
+            let value = self.define(
+                ty.width,
+                format!("(ite {previous} {fresh} {})", state.names[name]),
+            );
+            inner.names.insert(name, value);
+        }
+        let footprint = self.footprint(body, index.text);
+        for (i, &(param, ty)) in self.proc.params.iter().enumerate() {
+            let name = param.text;
+            if *count == 1 || !footprint.contains_key(name) {
+                continue;
+            }
+            let flag = format!("prior_{n}_{i}");
+            writeln!(self.smt, "(declare-const {flag} Bool)").unwrap();
+            let guard = self.define(1, format!("(and {previous} {flag})"));
+            self.store_paths
+                .entry(name)
+                .or_default()
+                .push(guard.clone());
+            if ty.buffer {
+                let span = footprint[name].map(|size| {
+                    (
+                        bv(0, 64),
+                        format!(
+                            "(bvmul ((_ zero_extend 32) {k}) {})",
+                            bv(u64::from(size), 64)
+                        ),
+                    )
+                });
+                self.buffers.forget_range(name, guard, span);
+                continue;
+            }
+            let size = ty.cells(&self.program.records);
+            if !self.buffers.charge(size as usize) {
+                continue;
+            }
+            for j in 0..size {
+                let field = ty.element(&self.program.records, j);
+                let before = self.read_cell(state, name, j);
+                let fresh = self.variable(
+                    format!("ck{n}_{i}_{j}"),
+                    field,
+                    ty.cell_label(&self.program.records, name, j as usize),
+                );
+                let value = self.define(field.width, format!("(ite {guard} {fresh} {before})"));
+                inner.memory.insert((name, j), value);
+            }
+        }
+        let mut end = self.walk(inner, body).expect("checked latch");
+        let last = self.define(1, format!("(= (bvadd {k} {}) {bound})", bv(1, 32)));
+        self.steps.push(format!("(and {} (not {last}))", end.on));
+        end.on = self.define(1, format!("(and {} {last})", end.on));
+        state.continue_from(end);
+    }
+
+    fn conditional(
+        &mut self,
+        state: &mut State<'s>,
+        test: Id,
+        yes: &Block<'s>,
+        no: &Block<'s>,
+    ) -> Option<()> {
+        let cond = self.program_value(state, test);
+        let (left, right) = self.split(state.clone(), &cond);
+        let a = self.walk(left, yes);
+        let b = self.walk(right, no);
+        match (a, b) {
+            (None, None) => return None,
+            (Some(arm), None) | (None, Some(arm)) => state.continue_from(arm),
+            (Some(a), Some(b)) => self.merge(state, a, b, &cond),
+        }
+        Some(())
+    }
+
+    fn fallible_arm(&mut self, mut state: State<'s>, stmt: &Statement<'s>) -> State<'s> {
+        let (Stmt::Fit { name, failure, .. } | Stmt::Checked { name, failure, .. }) = &stmt.kind
+        else {
+            unreachable!()
+        };
+        let (width, guard, result) = self.fallible_terms(&mut state, stmt);
+        let condition = self.define(1, guard);
+        let (mut yes, no) = self.split(state, &condition);
+        self.walk(no, failure);
+        yes.names.insert(name.text, self.define(width, result));
+        yes
+    }
+
     fn walk(&mut self, mut state: State<'s>, body: &Block<'s>) -> Option<State<'s>> {
         for stmt in body {
             match &stmt.kind {
@@ -1085,6 +1273,7 @@ impl<'a, 's> Proof<'a, 's> {
                     self.write_cell(&mut state, root, *index, v);
                 }
                 Stmt::Limit(..) => {}
+                Stmt::Walk { .. } => self.traversal(&mut state, stmt),
                 Stmt::Scope { body, discard, .. } => {
                     if !discard {
                         let end = self.walk(state.clone(), body)?;
@@ -1102,7 +1291,9 @@ impl<'a, 's> Proof<'a, 's> {
                     ..
                 } => {
                     if *mutable {
-                        state.mutable.insert(name.text, self.widths[*value]);
+                        state
+                            .mutable
+                            .insert(name.text, self.widths.mutable_type(*value));
                     }
                     let v = self.program_value(&mut state, *value);
                     state.names.insert(name.text, v);
@@ -1111,14 +1302,7 @@ impl<'a, 's> Proof<'a, 's> {
                     let v = self.program_value(&mut state, *value);
                     state.staged.insert((self.proc.root(slot.text), *index), v);
                 }
-                Stmt::Fit { name, failure, .. } | Stmt::Checked { name, failure, .. } => {
-                    let (width, guard, result) = self.fallible_terms(&mut state, stmt);
-                    let condition = self.define(1, guard);
-                    let (yes, no) = self.split(state, &condition);
-                    self.walk(no, failure);
-                    state = yes;
-                    state.names.insert(name.text, self.define(width, result));
-                }
+                Stmt::Fit { .. } | Stmt::Checked { .. } => state = self.fallible_arm(state, stmt),
                 Stmt::Retry {
                     attempts, failure, ..
                 } => self.retry_states(&mut state, attempts, failure)?,
@@ -1128,19 +1312,7 @@ impl<'a, 's> Proof<'a, 's> {
                     self.walk(no, failure);
                     state = yes;
                 }
-                Stmt::If(test, yes, no) => {
-                    let cond = self.program_value(&mut state, *test);
-                    let (left, right) = self.split(state.clone(), &cond);
-                    let a = self.walk(left, yes);
-                    let b = self.walk(right, no);
-                    match (a, b) {
-                        (None, None) => return None,
-                        (Some(arm), None) | (None, Some(arm)) => {
-                            state.continue_from(arm);
-                        }
-                        (Some(a), Some(b)) => self.merge(&mut state, a, b, &cond),
-                    }
-                }
+                Stmt::If(test, yes, no) => self.conditional(&mut state, *test, yes, no)?,
                 Stmt::Return(id) | Stmt::Finish { result: id, .. } => {
                     let result = self.program_value(&mut state, *id);
                     let actions = match &stmt.kind {
@@ -2263,6 +2435,7 @@ impl<'a, 's> Proof<'a, 's> {
             params: BTreeMap::new(),
             input: BTreeMap::new(),
             exits: Vec::new(),
+            steps: Vec::new(),
             status_filters: Vec::new(),
             quotients: BTreeMap::new(),
             store_paths: BTreeMap::new(),
@@ -2330,6 +2503,12 @@ impl<'a, 's> Proof<'a, 's> {
             overlap = proof.define(1, format!("(or {overlap} (and {path} {some}))"));
             some = proof.define(1, format!("(or {path} {some})"));
         }
+        let returned = some.clone();
+        for i in 0..proof.steps.len() {
+            let path = proof.steps[i].clone();
+            overlap = proof.define(1, format!("(or {overlap} (and {path} {some}))"));
+            some = proof.define(1, format!("(or {path} {some})"));
+        }
         writeln!(proof.smt,"(define-fun coverage () (_ BitVec 32) (ite (and {some} (not {overlap})) #x00000001 #x00000000))").unwrap();
         let mut ret = bv(0, proc.result);
         let mut site = bv(0, 32);
@@ -2366,11 +2545,15 @@ impl<'a, 's> Proof<'a, 's> {
             proof.claim(0, Symbol::new("true".into(), bool_ty()));
         }
         for (i, id) in proc.ensures.iter().enumerate() {
-            let cond = proof.contract(*id, None, 0)?;
+            let mut cond = proof.contract(*id, None, 0)?;
             if cond.ty.width != 1 {
                 return Err(program.exprs[*id]
                     .at
                     .error("E71", "postcondition must have type bool"));
+            }
+            if !proof.steps.is_empty() {
+                cond.defined = format!("(=> {returned} {})", cond.defined);
+                cond.raw = format!("(=> {returned} {})", cond.raw);
             }
             proof.claim(i + proof.obligations.len(), cond);
         }
@@ -2567,12 +2750,14 @@ pub fn verify<'s>(
                 requirement_line: req.declaration.line,
                 arguments,
             });
+            let context = if proof.steps.is_empty() {
+                "on a reachable call"
+            } else {
+                "in the induction model"
+            };
             at.error(
                 "E76",
-                format!(
-                    "{} requirement {number} is {cause} on a reachable call",
-                    at.text
-                ),
+                format!("{} requirement {number} is {cause} {context}", at.text),
             )
             .note(
                 req.declaration,
@@ -2584,14 +2769,26 @@ pub fn verify<'s>(
                 family = Some((name.to_owned(), value));
                 subject.push_str(&format!(" ({name}={value})"));
             }
-            at.error("E72", format!("{subject} is {cause} for a reachable input"))
+            let context = if proof.steps.is_empty() {
+                "for a reachable input"
+            } else {
+                "in the induction model"
+            };
+            at.error("E72", format!("{subject} is {cause} {context}"))
                 .note(exit.at, format!("exit with result {label}"))
         }
-        .note(proc.name, format!("counterexample: {detail}"));
+        .note(
+            proc.name,
+            if proof.steps.is_empty() {
+                format!("counterexample: {detail}")
+            } else {
+                format!("induction model: {detail}")
+            },
+        );
         error.counterexample = Some(crate::Counterexample {
             family,
             call,
-            modular: proof.input.keys().any(|k| k.starts_with('c')),
+            modular: !proof.steps.is_empty() || proof.input.keys().any(|k| k.starts_with('c')),
             condition: number,
             cause,
             inputs,

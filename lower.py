@@ -6,7 +6,7 @@ from signedmath import signed
 from floatmath import real
 import floatlower as fp
 import casts
-from flow import Store,Change,LoanRef,Slice
+from flow import Store,Change,LoanRef,Slice,Walk,Repeat
 from flow import Branch, Checked, Compute, Finish, Graph, Jump, Phi, ScalarPhi, Ref, Stage
 from flowcheck import verify_graph, require
 from syntax import Procedure, WRAPPING
@@ -17,11 +17,13 @@ BIN = {'+': 'add', '-': 'sub', '*': 'mul', '&': 'and', '|': 'or', '^': 'xor',
 
 
 class Emitter:
-    def __init__(self, proc, decls, target, *, simd=False, protected=False):
+    def __init__(self, proc, decls, target, *, simd=False, protected=False, report=None):
         self.proc, self.decls, self.target = proc, decls, target
         self.simd, self.protected = simd, protected
         self.resources = {}
         self.values = {}
+        self.walks = {}
+        self.report = report
         self.lines = []
         self.tmp = 0
 
@@ -229,7 +231,37 @@ class Emitter:
         ty, _ = self.resources[inst.resource]
         return inst.index // len(ty.record.fields) if ty.block else inst.index
 
+    def open_walk(self, inst, pre):
+        if self.report is not None:
+            self.report.append(dict(symbol=self.proc.symbol, line=inst.token.line, column=inst.token.col,
+                                    kind='chunks', policy='keep', start=0, maximum=inst.maximum,
+                                    strategy='kept', reason='induction', factor=1, tail=0, cleanup=False))
+        header = self.current
+        prefix = '%w' + header
+        self.values[inst.result.key] = prefix + '.i'
+        self.walks[header] = inst, pre, len(self.lines)
+        self.lines += [''] * (1 + len(inst.carried))
+        for i, (_, _, ref) in enumerate(inst.carried):
+            self.values[ref.key] = f'{prefix}.m{i}'
+
+    def close_walk(self, end, header, target):
+        from loopir import BACKEDGE
+        inst, pre, line = self.walks.pop(header)
+        index = self.ref(inst.result)
+        nxt = f'%w{header}.next'
+        latch = self.current
+        self.lines[line] = f'  {index} = phi i32 [ 0, %{pre} ], [ {nxt}, %{latch} ]'
+        for i, ((_, old, ref), update) in enumerate(zip(inst.carried, end.updated, strict=True)):
+            self.lines[line+i+1] = (f'  {self.ref(ref)} = phi {fp.llvm_type(ref)} '
+                                    f'[ {self.ref(old)}, %{pre} ], [ {self.ref(update)}, %{latch} ]')
+        self.ins(f'{nxt} = add nuw i32 {index}, 1')
+        again = self.fresh(f'icmp ult i32 {nxt}, {self.ref(inst.count)}')
+        self.ins(f'br i1 {again}, label %{header}, label %{target}{BACKEDGE}')
+
     def instruction(self, inst, pending):
+        if isinstance(inst, Walk):
+            self.open_walk(inst, inst.predecessor)
+            return
         if isinstance(inst,Change):
             return
         if isinstance(inst, Slice):
@@ -267,6 +299,7 @@ class Emitter:
         staged = {'entry': {}}
         extracts = {}
         for block in graph.blocks:
+            self.current = block.label
             self.lines.append(block.label + ':')
             pending = staged.pop(block.label)
             if block.label in extracts:
@@ -275,7 +308,10 @@ class Emitter:
             for inst in block.instructions:
                 self.instruction(inst,pending)
             end = block.end
-            if isinstance(end, Jump):
+            if isinstance(end, Repeat):
+                staged[end.target] = pending
+                self.close_walk(end, end.header, end.target)
+            elif isinstance(end, Jump):
                 # The verifier requires an explicit Phi for each differing field.
                 # All other staged values are identical on every predecessor.
                 staged.setdefault(end.target, pending)
@@ -345,11 +381,12 @@ def emit_with_proofs(procs: dict[str, Procedure], graphs: dict[str, Graph], targ
             text=lower_loops(unit,functions,decls,simd,p.name.s in protected,loops,loop_report,
                              layouts.get(p.name.s) if layouts else None)
         else:
-            text=Emitter(p,decls,unit.target,simd=simd,protected=p.name.s in protected).function(unit.graph)
+            text=Emitter(p,decls,unit.target,simd=simd,protected=p.name.s in protected,
+                         report=loop_report).function(unit.graph)
         body.append(text)
     proofs = tuple(unit.proof for unit in checked if unit.proof is not None)
     ir='\n\n'.join(sorted(decls) + body) + '\n'
-    if loops!='expand':
+    if loops!='expand' or '!llvm.loop !AID' in ir:
         from loopir import metadata
         ir=metadata(ir,simd)
     if target=='riscv64' and any(p.fp for p in procs.values()):

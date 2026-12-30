@@ -24,9 +24,11 @@ from flow import (
     Slice,
     Phi,
     Ref,
+    Repeat,
     ScalarPhi,
     Stage,
     Store,
+    Walk,
 )
 from syntax import Domain, IDENT, Member, Node, Procedure, Record, Token, Type
 
@@ -309,6 +311,16 @@ class Representation:
             for label, ref in inst.incoming:
                 require(type(label) is str, 'invalid phi predecessor')
                 self.reference(ref)
+        elif kind is Walk:
+            require(token(inst.index) and type(inst.predecessor) is str and type(inst.maximum) is int,
+                    'invalid counted region')
+            self.reference(inst.result)
+            self.reference(inst.count)
+            require(type(inst.carried) is tuple, 'invalid carried values')
+            for item in inst.carried:
+                require(type(item) is tuple and len(item)==3 and name(item[0]), 'invalid carried name')
+                self.reference(item[1])
+                self.reference(item[2])
         elif kind is Slice:
             require(name(inst.source) and name(inst.name) and inst.token.s in ('slice','slice_mut'),
                     'invalid slice operation')
@@ -336,7 +348,12 @@ class Representation:
 
     def terminator(self, end):
         kind = type(end)
-        if kind is Jump:
+        if kind is Repeat:
+            require(type(end.target) is str and type(end.header) is str and type(end.updated) is tuple,
+                    'invalid counted latch')
+            for value in end.updated:
+                self.reference(value)
+        elif kind is Jump:
             require(type(end.target) is str, 'invalid jump target')
         elif kind is Branch:
             self.reference(end.condition)

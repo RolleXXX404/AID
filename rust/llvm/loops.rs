@@ -108,6 +108,7 @@ pub(crate) fn unmatched(program: &Program<'_>, options: &CodegenOptions) -> Opti
     while let Some(block) = stack.pop() {
         for stmt in block {
             match &stmt.kind {
+                Stmt::Walk { body, .. } => stack.push(body),
                 Stmt::Scope { body, index, .. } => {
                     if index.is_some() {
                         missing.remove(&(stmt.at.line, stmt.at.column));
@@ -410,6 +411,51 @@ impl<'s> Writer<'_, 's> {
 
     fn jump(&mut self, to: usize) {
         self.lines.push(format!("  br label %b{to}"));
+    }
+
+    pub(super) fn traversal(
+        &mut self,
+        state: &mut State<'s>,
+        index: &'s str,
+        count: u32,
+        body: &[Statement<'s>],
+    ) {
+        let from = if self.current == 0 {
+            String::from("entry")
+        } else {
+            format!("b{}", self.current)
+        };
+        let header = self.label();
+        self.jump(header);
+        self.mark(header);
+        let base = self.lines.len();
+        let mut inner = state.clone();
+        let prefix = format!("%wb{header}");
+        self.lines.push(String::new());
+        inner.scalars.insert(index, format!("{prefix}.i"));
+        for (i, key) in state.mutable.keys().enumerate() {
+            self.lines.push(String::new());
+            inner.scalars.insert(key, format!("{prefix}.m{i}"));
+        }
+        let after = self.block(inner, body).expect("checked latch");
+        let latch = self.current;
+        self.lines[base] =
+            format!("  {prefix}.i = phi i32 [ 0, %{from} ], [ {prefix}.next, %b{latch} ]");
+        for (i, (&name, &ty)) in state.mutable.iter().enumerate() {
+            let initial = &state.scalars[name];
+            let back = &after.scalars[name];
+            self.lines[base + i + 1] =
+                format!("  {prefix}.m{i} = phi {ty} [ {initial}, %{from} ], [ {back}, %b{latch} ]");
+            state.scalars.insert(name, back.clone());
+        }
+        self.lines
+            .push(format!("  {prefix}.next = add nuw i32 {prefix}.i, 1"));
+        let test = self.fresh(format!("icmp ult i32 {prefix}.next, {count}"));
+        let exit = self.label();
+        self.lines.push(format!(
+            "  br i1 {test}, label %b{header}, label %b{exit}{EDGE}"
+        ));
+        self.mark(exit);
     }
 
     fn open_loop(

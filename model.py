@@ -360,6 +360,18 @@ class _Activation:
                     return result
                 for local in self.env.keys() - outer:
                     del self.env[local]
+            elif op == 'walk':
+                index, count, statements = a
+                outer = set(self.env)
+                previous = self.slices.copy()
+                for pos in range(count):
+                    self.env[index.s] = pos
+                    result = yield from self.block(statements)
+                    if result is not None:
+                        return result
+                    for local in self.env.keys() - outer:
+                        del self.env[local]
+                    self.slices = previous.copy()
             elif op == 'retry':
                 attempts, _, exhausted = a
                 outer = set(self.env)

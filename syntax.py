@@ -323,6 +323,8 @@ IDENT = re.compile('[a-zA-Z_][a-zA-Z_0-9]*')
 MAX_DEPTH = 128
 MAX_CALL_DEPTH = 32
 MAX_CALLS = 65_536
+MAX_WALK = 65_536
+MAX_STEPS = 16_777_216
 
 
 def body_open(tokens, start):
@@ -405,6 +407,7 @@ class Parser:
         self.loops = []
         self.when_depth = 0
         self.retry_depth=0
+        self.walk_depth=0
         self.retries=[]
 
     def take(self, expected=None):
@@ -986,7 +989,13 @@ class Parser:
 
     def loop(self, token, depth):
         index=self.variable()
+        second = None
+        if self.cur.s == ',':
+            self.take()
+            second = self.variable()
         self.take('in')
+        if self.cur.s in ('chunks', 'chunks_mut') or second is not None:
+            return self.chunks(token, depth, index, second)
         start=self.nat()
         self.take('..')
         end=self.expr()
@@ -1006,7 +1015,7 @@ class Parser:
             token.fail('E80','expected an ordered range of at most 256 iterations')
         count=stop-start
         self.loop_budget-=max(1,count)
-        if self.loop_budget<0 or len(self.indices)+self.retry_depth>=8:
+        if self.loop_budget<0 or len(self.indices)+self.retry_depth+self.walk_depth>=8:
             token.fail('E81','loop expansion exceeds depth 8 or 4096 iterations')
         self.loops.append((token.line,index.s,start,stop,dynamic))
         # Replay the original token stream, preserving source locations.
@@ -1041,8 +1050,39 @@ class Parser:
         return Node(token,'scope',(index,(*prefix, *iterations),False),
                     LoopSite(start,stop,dynamic,barrier))
 
+    def chunks(self, token, depth, first, second):
+        iterator = self.take()
+        if iterator.s not in ('chunks', 'chunks_mut'):
+            iterator.fail('E80', 'expected chunks or chunks_mut')
+        if self.walk_depth + self.retry_depth + len(self.indices) >= 8:
+            token.fail('E81', 'loop nesting exceeds 8')
+        self.take('(')
+        source = self.expr()
+        self.take(',')
+        length = self.expr()
+        self.take(')')
+        index = first if second else replace(token, s=f'$walk{self.walk_depth}')
+        name = second or first
+        at = replace(iterator, s='slice_mut' if iterator.s == 'chunks_mut' else 'slice')
+        self.declare_slice(at,name,source,length)
+        root, view = self.slices[name.s]
+        parent = self.params[root]
+        if not parent.buffer:
+            source.t.fail('E94', 'chunks needs a buffer')
+        count, tail = divmod(parent.size, view.size)
+        if tail or not 1 <= count <= MAX_WALK:
+            iterator.fail('E80', 'expected 1..65536 complete chunks without a tail')
+        size = Node(length.t,'lit',(view.size,))
+        offset = Node(replace(at, s='*'), '*', (Node(index,'name'), size))
+        part = Node(at, 'slice', (source.t, name, offset, None))
+        self.loops.append((token.line,index.s,0,count,False))
+        self.walk_depth += 1
+        body = self.block(depth)
+        self.walk_depth -= 1
+        return Node(token, 'walk', (index, count, (part, *body)))
+
     def retry(self, token, depth):
-        if self.retry_depth + len(self.indices) >= 8:
+        if self.retry_depth + self.walk_depth + len(self.indices) >= 8:
             token.fail('E81', 'loop nesting exceeds 8')
         self.retry_depth += 1
         limit = None
@@ -1092,10 +1132,9 @@ class Parser:
         self.aliases[dest.s]=root
         self.params[dest.s]=ty
 
-    def slice_binding(self, expr, dest, depth):
-        if len(expr.args) != 3 or expr.args[0].op != 'name':
-            expr.t.fail('E77', 'expected a source, an offset and a constant length')
-        source, offset, length = expr.args
+    def declare_slice(self, at, dest, source, length):
+        if source.op != 'name':
+            at.fail('E77', 'expected a source, an offset and a constant length')
         token = source.t
         root = self.aliases.get(token.s, token.s)
         ty = self.params.get(root)
@@ -1109,7 +1148,7 @@ class Parser:
             length.t.fail('E04', 'slice length must be a constant')
         if not 1 <= count <= min(64, ty.size):
             length.t.fail('E04', 'slice length must fit the source and be in 1..64')
-        mode = 'edit' if expr.t.s == 'slice_mut' else 'loan'
+        mode = 'edit' if at.s == 'slice_mut' else 'loan'
         view = replace(ty, size=count, mode=mode, buffer=False)
         if dest.s in self.params and (
             self.slices.get(dest.s) != (root, view) or self.slice_sites[dest.s] != dest
@@ -1118,13 +1157,19 @@ class Parser:
         self.slices[dest.s] = root, view
         self.slice_sites[dest.s] = dest
         self.params[dest.s] = view
+
+    def slice_binding(self, expr, dest, depth):
+        if len(expr.args) != 3:
+            expr.t.fail('E77', 'expected a source, an offset and a constant length')
+        source, offset, length = expr.args
+        self.declare_slice(expr.t,dest,source,length)
         if self.cur.s == 'else':
             self.take()
             failure = self.failure(depth)
         else:
             self.take(';')
             failure = None
-        return Node(expr.t, 'slice', (token, dest, offset, failure))
+        return Node(expr.t, 'slice', (source.t, dest, offset, failure))
 
     def statement(self, depth):
         if depth > MAX_DEPTH:

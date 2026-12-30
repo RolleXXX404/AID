@@ -1285,3 +1285,68 @@ fn float_cast_preprocessing_keeps_theory_obligations_and_models() {
         }
     }
 }
+
+#[test]
+fn traversal_keeps_the_latch_and_checks_nonfinal_calls() {
+    let source = include_str!("../examples/arithmetic/chunks.aid");
+    for pages in [1, 8, 576, 65536] {
+        let text = source.replace("36864", &(pages * 64).to_string());
+        let m = compile(&text, Target::Wasm32).unwrap();
+        let ir = m.llvm_ir();
+        assert_eq!(ir.matches("call i32 @aid.fn.normalize").count(), 1);
+        assert!(ir.contains(&format!("icmp ult i32 %wb1.next, {pages}")));
+        let smt = &m.postconditions_smt2().unwrap()[1].1;
+        assert!(smt.len() < 5000 && !smt.contains("Array") && !smt.contains("forall"));
+    }
+    error(&source.replace("36864", "36865"), "E80");
+    error(&source.replace("36864", "4194368"), "E80");
+    let bad = "fn accept(k:u32)->u32 requires [k != 17] = 0;
+      proc scan(data:loan buffer<u32,36864>)->u32 uses[read(data)] {
+        for k, part in chunks(data,64) {let rc=accept(k);}return 0;}";
+    let denied = compile(bad, Target::Wasm32).err().unwrap();
+    assert_eq!(denied.code, "E76");
+    let trace = denied.counterexample.unwrap();
+    assert_eq!(trace.call.unwrap().arguments["k"], "17");
+}
+
+#[test]
+fn a_drop_before_an_out_of_band_store_widens_the_frame() {
+    let src = include_str!("../examples/systems/chunks.aid");
+    compile(src, Target::Aarch64).unwrap();
+    let bad = src.replace(
+        "block[lane] = page;\n        }",
+        "block[lane] = page;\n        }\n        drop block;data[1535]=7;",
+    );
+    assert_ne!(src, bad);
+    let fail = compile(&bad, Target::Aarch64).err().unwrap();
+    assert_eq!(fail.code, "E72");
+    assert_eq!(fail.counterexample.unwrap().condition, 3);
+}
+
+#[test]
+fn nested_traversals_share_both_depth_budgets_with_slice_failures() {
+    let n = 116;
+    let mut text =
+        "proc deep(data:loan buffer<u32,2>,x:u32)->u32 uses[read(data)] ensures[result==result] {"
+            .to_owned();
+    for i in 0..8 {
+        text.push_str(&format!("for page{i} in chunks(data,1){{"));
+    }
+    for i in 0..n {
+        text.push_str(&format!("let s{i}=slice(data,x,1) else {{"));
+    }
+    text.push_str(&format!("return {}x;", "x | ".repeat(124)));
+    for _ in 1..n {
+        text.push_str("}return 0;");
+    }
+    text.push('}');
+    for _ in 0..8 {
+        text.push('}');
+    }
+    text.push_str("return 0;}");
+    let m = compile(&text, Target::Aarch64).unwrap();
+    let ir = m.llvm_ir();
+    assert_eq!(ir.matches("icmp ule i32").count(), n);
+    assert_eq!(ir.matches("phi i32").count(), 8);
+    assert_eq!(ir.matches("or i32").count(), 124);
+}

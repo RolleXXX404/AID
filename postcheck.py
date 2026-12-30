@@ -19,7 +19,7 @@ from syntax import INTEGER_TARGETS
 
 from flow import Branch, Checked, Compute, Finish, Jump, Phi, ScalarPhi, Stage
 import solver_bridge
-from flow import Store,LoanRef,Slice
+from flow import Store,LoanRef,Slice,Walk,Repeat
 from syntax import MAX_DEPTH, I64, F64, AidError, Domain, Note, OUTCOMES, WRAPPING
 
 # No session is active during ordinary single-target compilation.
@@ -299,6 +299,9 @@ class Obligations:
         self.signed_names = {}
         self.float_names = {'ret':proc.result} if fm.real(proc.returns) else {}
         self.exits = []
+        self.walks = {}
+        self.steps = []
+        self.footprints = bufferproof.walk_footprints(proc,graph)
         # A mask applies only while translating a lazy RHS. The coverage and
         # definedness obligations, result and counterexample site stay global.
         self.memory_paths = None
@@ -329,6 +332,12 @@ class Obligations:
         for at, _, _ in self.exits:
             unique = self.share(both(unique, f'(not (and {seen} {at}))'), 1)
             seen = self.share(any_of((seen, at)), 1)
+        returned = seen
+        # A non-final step is a proof obligation, not a procedure return.
+        # Calls made on it must still meet all of their preconditions.
+        for at in self.steps:
+            unique = self.share(both(unique, f'(not (and {seen} {at}))'), 1)
+            seen = self.share(any_of((seen, at)), 1)
         self.flag('coverage', both(seen, unique))
         self.define(
             'ret',
@@ -344,6 +353,8 @@ class Obligations:
             value = self.expression(clause)
             if value.width != 1:
                 clause.t.fail('E71', 'postcondition must have type bool')
+            if self.steps:
+                value = Value(f'(=> {returned} {value.term})', 1, valid=f'(=> {returned} {value.valid})')
             self.claim(i, value)
         self.count = len(proc.ensures) + len(self.calls)
         if not self.count:
@@ -746,6 +757,36 @@ class Obligations:
             return f'(bvneg {values[0]})'
         return binary(op, *values, domain=inst.args[0].domain)
 
+    def open_walk(self, label, inst, on, fields):
+        serial = inst.result.key
+        index = self.input(serial, inst.result, f'{inst.index.s}@{inst.token.line}:{inst.token.col}')
+        self.walks[label] = index, self.ref(inst.count)
+        self.lines.append(f'(assert (=> {on} (bvult {index} {self.ref(inst.count)})))')
+        previous = self.share(both(on, f'(distinct {index} {word(0,32)})'), 1)
+        for n, (name, old, target) in enumerate(inst.carried):
+            unknown = self.input(f'c{serial}_{n}', target, name)
+            self.define(target.key, target.width, f'(ite {previous} {unknown} {self.ref(old)})')
+        if inst.maximum == 1:
+            return
+        for name, (i, ty) in self.params.items():
+            if name not in self.footprints[label]:
+                continue
+            flag = f'prior_{serial}_{i}'
+            self.lines.append(f'(declare-const {flag} Bool)')
+            guard = self.share(both(previous, flag), 1)
+            self.store_paths.setdefault(name, {})[guard] = None
+            if ty.buffer:
+                width = self.footprints[label][name]
+                span = (word(0,64),f'(bvmul ((_ zero_extend 32) {index}) {word(width,64)})') if width else None
+                self.buffers.write(self, name, None, 0, '', guard, span)
+            else:
+                self.buffers.charge(self, ty.cells)
+                for j in range(ty.cells):
+                    field = ty.element(j)
+                    old = self.read_cell(fields, name, j)
+                    fresh = self.input(f'c{serial}_{i}_{j}', field, ty.label(name, j))
+                    fields[name,j] = self.share(f'(ite {guard} {fresh} {old})', field.width)
+
     def lower(self, graph):
         pending = {'entry': [(None, 'true', {})]}
         cursors = {None: {}}
@@ -768,7 +809,9 @@ class Obligations:
             for inst in block.instructions:
                 if isinstance(inst, (Compute, Store)) and inst.resource in self.regions:
                     self.region_events[id(inst)] = self.regions[inst.resource][:2]
-                if isinstance(inst, Compute):
+                if isinstance(inst, Walk):
+                    self.open_walk(block.label, inst, on, fields)
+                elif isinstance(inst, Compute):
                     term = self.call(inst, on, fields) if inst.op == 'call' else self.compute(inst, fields, on)
                     self.define(inst.result.key, inst.result.width, term)
                 elif isinstance(inst,Slice):
@@ -794,7 +837,12 @@ class Obligations:
                 self.exits.append((on, end, fields))
                 finished.append((on, self.cursors))
                 continue
-            if isinstance(end, Jump):
+            if isinstance(end, Repeat):
+                index, count = self.walks.pop(end.header)
+                last = self.share(f'(= (bvadd {index} {word(1,32)}) {count})', 1)
+                self.steps.append(both(on, f'(not {last})'))
+                edges = [(end.target, both(on, last))]
+            elif isinstance(end, Jump):
                 edges = [(end.target, on)]
             else:
                 if isinstance(end, Checked):
@@ -1443,7 +1491,8 @@ class Obligations:
         history = dict(observations=observations, acquire_order=order) if observations else {}
         result = values['ret']
         name = (self.proc.returns.label(result) if self.proc.returns else None) or str(result)
-        note = 'counterexample: ' + (', '.join(f'{k}={v}' for k, v in example.items()) or 'no inputs')
+        note = ('induction model: ' if self.steps else 'counterexample: ') + (
+            ', '.join(f'{k}={v}' for k, v in example.items()) or 'no inputs')
         if observations:
             note += '\nobservations: ' + ', '.join(
                 f'{name}=[{", ".join(words)}]' for name, words in observations.items()
@@ -1461,7 +1510,8 @@ class Obligations:
             error = AidError(
                 token,
                 'E76',
-                f'{callee.name.s} requirement {number} is {cause} on a reachable call',
+                f'{callee.name.s} requirement {number} is {cause} ' +
+                ('in the induction model' if self.steps else 'on a reachable call'),
                 [
                     Note(clause.t, f'required here for {callee.name.s}({actual})'),
                     Note(self.proc.name, note),
@@ -1487,7 +1537,8 @@ class Obligations:
             error = AidError(
                 clause.t,
                 'E72',
-                f'postcondition {number}{element} is {cause} for a reachable input',
+                f'postcondition {number}{element} is {cause} ' +
+                ('in the induction model' if self.steps else 'for a reachable input'),
                 [Note(end.token, f'exit with result {name}'), Note(self.proc.name, note)],
             )
         error.counterexample = dict(
@@ -1501,6 +1552,6 @@ class Obligations:
         )
         if family:
             error.counterexample['family'] = dict(binder=family[0], index=family[1])
-        if self.call_count:
+        if self.call_count or self.steps:
             error.counterexample['modular'] = True
         raise error
