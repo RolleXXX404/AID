@@ -136,6 +136,47 @@ def cases():
 
 
 class BlockTests(unittest.TestCase):
+    def test_edit_cannot_alias_any_borrowed_row(self):
+        body = '->u32 uses[read(a),write(b)] ensures[result==a[0].lo] {b.lo=9;return a[0].lo;}'
+        params = ['a:loan view<Pair,3>', 'b:edit Pair']
+        for order in ((0, 1), (1, 0)):
+            m = compile_source(PAIR + 'proc f(' + ','.join(params[i] for i in order) + ')' + body)
+            for record in DATA:
+                args = [DATA, record]
+                with self.assertRaisesRegex(ValueError, 'aliases'):
+                    run(m, 'f', [args[i] for i in order])
+                args[1] = dict(record)
+                self.assertEqual(run(m, 'f', [args[i] for i in order])['result'], DATA[0]['lo'])
+        shared = compile_source(
+            PAIR + 'proc f(a:loan view<Pair,3>,b:loan Pair)->u32 uses[read(a),read(b)]'
+            '{return a[0].lo +% b.hi;}'
+        )
+        self.assertEqual(run(shared, 'f', [DATA, DATA[0]])['result'], DATA[0]['lo'] + DATA[0]['hi'])
+
+    def test_loan_cannot_alias_endpoint_storage(self):
+        src = (
+            PAIR + 'proc f(a:loan view<Pair,1>,b:slot<Pair>)->u32 uses[read(a),publish(b) on 0]'
+            '{stage b.lo=a[0].lo;stage b.hi=0;publish b->0;}'
+        )
+        item = dict(lo=42, hi=31)
+        with self.assertRaisesRegex(ValueError, 'aliases'):
+            run(compile_source(src), 'f', [[item], dict(row=item, tail=0, next=1)])
+
+    def test_snapshot_normalization_preserves_other_inputs(self):
+        m = compile_source(
+            'record A{v:float;} record B{v:double;}'
+            'proc f(a:loan view<A,1>,b:loan B)->double uses[fp,read(b)]{return b.v;}'
+        )
+        item = {'v': 1.0000000000000002}
+        self.assertEqual(run(m, 'f', [[item], item])['result'], 1.0000000000000002)
+        sample = compile_source(
+            'proc f(s:signal<u32>,d:edit view<u32,2>)->u32 uses[acquire(s),write(d)]'
+            '{let first=acquire(s);d[1]=first;return acquire(s);}'
+        )
+        data = [5, 7]
+        result = run(sample, 'f', [{'reads': data}, data])
+        self.assertEqual((result['result'], result['objects']['d'], data), (7, [5, 5], [5, 7]))
+
     def test_large_loan_keeps_one_exact_argument(self):
         _, proofs = compile_with_proofs(WIDE)
         q = proofs[-1].query

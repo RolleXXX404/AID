@@ -1,0 +1,68 @@
+UTC 2026-12-30T13:31:00Z, changes to 09f9ad9038f89825d4338ef162aef8103a9203f1, local model checks
+$ PYTHONPATH=tests python3 -B -m unittest -v test_blocks test_ownership test_history test_observer_policy test_front test_floating test_records
+test_abi_and_physical_loop (test_blocks.BlockTests.test_abi_and_physical_loop) ... ok
+test_active_prefix (test_blocks.BlockTests.test_active_prefix) ... ok
+test_decisions (test_blocks.BlockTests.test_decisions) ... ok
+test_edit_cannot_alias_any_borrowed_row (test_blocks.BlockTests.test_edit_cannot_alias_any_borrowed_row) ... ok
+test_graph_requires_row_column_and_read_right (test_blocks.BlockTests.test_graph_requires_row_column_and_read_right) ... ok
+test_input_shape_and_loan (test_blocks.BlockTests.test_input_shape_and_loan) ... ok
+test_large_loan_keeps_one_exact_argument (test_blocks.BlockTests.test_large_loan_keeps_one_exact_argument) ... ok
+test_loan_cannot_alias_endpoint_storage (test_blocks.BlockTests.test_loan_cannot_alias_endpoint_storage) ... ok
+test_nested_counterexample_and_event_width (test_blocks.BlockTests.test_nested_counterexample_and_event_width) ... ok
+test_snapshot_normalization_preserves_other_inputs (test_blocks.BlockTests.test_snapshot_normalization_preserves_other_inputs) ... ok
+test_alias_guard_and_abi (test_ownership.OwnershipTests.test_alias_guard_and_abi) ... ok
+test_controls (test_ownership.OwnershipTests.test_controls) ... ok
+test_erased_borrowing_matches_direct_access (test_ownership.OwnershipTests.test_erased_borrowing_matches_direct_access) ... ok
+test_graph_joins_require_the_same_borrow_stack (test_ownership.OwnershipTests.test_graph_joins_require_the_same_borrow_stack) ... ok
+test_graph_replays_moves_drops_and_exclusivity (test_ownership.OwnershipTests.test_graph_replays_moves_drops_and_exclusivity) ... ok
+test_loans_observe_the_state_at_the_call (test_ownership.OwnershipTests.test_loans_observe_the_state_at_the_call) ... ok
+test_update_snapshots_and_no_writes_on_failure (test_ownership.OwnershipTests.test_update_snapshots_and_no_writes_on_failure) ... ok
+test_constant_projection_keeps_the_other_arm_and_the_variable_suffix (test_history.HistoryTests.test_constant_projection_keeps_the_other_arm_and_the_variable_suffix) ... ok
+test_dynamic_ranks_on_paths (test_history.HistoryTests.test_dynamic_ranks_on_paths) ... ok
+test_equal_ir_cache_cannot_bypass_a_claim (test_history.HistoryTests.test_equal_ir_cache_cannot_bypass_a_claim) ... ok
+test_examples (test_history.HistoryTests.test_examples) ... ok
+test_explicit_and_implicit_last_index_agree (test_history.HistoryTests.test_explicit_and_implicit_last_index_agree) ... ok
+test_interleaved_signal_histories (test_history.HistoryTests.test_interleaved_signal_histories) ... ok
+test_long_literal_prefix_retains_general_dynamic_selection (test_history.HistoryTests.test_long_literal_prefix_retains_general_dynamic_selection) ... ok
+test_malformed_acquire_flags_fail_closed (test_history.HistoryTests.test_malformed_acquire_flags_fail_closed) ... ok
+test_metadata_specialization_and_no_runtime_checks (test_history.HistoryTests.test_metadata_specialization_and_no_runtime_checks) ... ok
+test_original_gap_and_replay (test_history.HistoryTests.test_original_gap_and_replay) ... ok
+test_precondition_witness_stops_at_the_call (test_history.HistoryTests.test_precondition_witness_stops_at_the_call) ... ok
+test_replay_exact_path_and_signal_order (test_history.HistoryTests.test_replay_exact_path_and_signal_order) ... ok
+test_undefined_index_respects_laziness (test_history.HistoryTests.test_undefined_index_respects_laziness) ... ok
+test_validation_cannot_rely_on_an_old_proof (test_history.HistoryTests.test_validation_cannot_rely_on_an_old_proof) ... ok
+test_assumptions_are_explicit_and_nonvacuous (test_observer_policy.ObserverPolicyTests.test_assumptions_are_explicit_and_nonvacuous) ... ok
+test_compare_does_not_promote_unknown (test_observer_policy.ObserverPolicyTests.test_compare_does_not_promote_unknown) ... ok
+test_explicit_word_sets_keep_addresses (test_observer_policy.ObserverPolicyTests.test_explicit_word_sets_keep_addresses) ... ok
+test_refuse_ambiguous_and_nonstatic_sets (test_observer_policy.ObserverPolicyTests.test_refuse_ambiguous_and_nonstatic_sets) ... ok
+test_transient_writes_demo_and_cli (test_observer_policy.ObserverPolicyTests.test_transient_writes_demo_and_cli) ... ok
+test_decisions_and_specific_hints (test_front.FrontTests.test_decisions_and_specific_hints) ... ok
+test_signed_coordinate_is_checked_before_truncation (test_front.FrontTests.test_signed_coordinate_is_checked_before_truncation) ... ok
+test_when_preserves_nan_comparisons_and_ties (test_front.FrontTests.test_when_preserves_nan_comparisons_and_ties) ... ok
+test_choice_precision_help_is_specific_to_decimal_branches (test_floating.FloatTests.test_choice_precision_help_is_specific_to_decimal_branches) ... ok
+test_examples (test_floating.FloatTests.test_examples) ... ok
+test_exceptions_and_nonfusion (test_floating.FloatTests.test_exceptions_and_nonfusion) ... ok
+test_floating_model_is_not_an_unsigned_interval (test_floating.FloatTests.test_floating_model_is_not_an_unsigned_interval) ... ok
+test_fp_precondition_and_profile_boundary (test_floating.FloatTests.test_fp_precondition_and_profile_boundary) ... ok
+test_ir_types_and_isolation (test_floating.FloatTests.test_ir_types_and_isolation) ... ok
+test_json_rounds_directly_at_the_boundary (test_floating.FloatTests.test_json_rounds_directly_at_the_boundary) ... ok
+test_literal_boundaries_and_negative_zero (test_floating.FloatTests.test_literal_boundaries_and_negative_zero) ... ok
+test_logic_and_unknown (test_floating.FloatTests.test_logic_and_unknown) ... ok
+test_replay_nan_and_signed_zero (test_floating.FloatTests.test_replay_nan_and_signed_zero) ... ok
+test_closed_arithmetic_errors (test_records.TypeTests.test_closed_arithmetic_errors) ... ok
+test_constants_in_types_and_expressions (test_records.TypeTests.test_constants_in_types_and_expressions) ... ok
+test_empty_or_malformed_domains_do_not_enter_graph_proofs (test_records.TypeTests.test_empty_or_malformed_domains_do_not_enter_graph_proofs) ... ok
+test_graph_cannot_change_types_or_layout (test_records.TypeTests.test_graph_cannot_change_types_or_layout) ... ok
+test_invalid_module_declarations (test_records.TypeTests.test_invalid_module_declarations) ... ok
+test_layout_and_padding (test_records.TypeTests.test_layout_and_padding) ... ok
+test_model_and_retry (test_records.TypeTests.test_model_and_retry) ... ok
+test_named_view_and_bad_field (test_records.TypeTests.test_named_view_and_bad_field) ... ok
+test_nominal_domain_cannot_be_forged (test_records.TypeTests.test_nominal_domain_cannot_be_forged) ... ok
+test_nominal_tags_and_explicit_extraction (test_records.TypeTests.test_nominal_tags_and_explicit_extraction) ... ok
+test_specialization_checks_declarations_and_nominal_values (test_records.TypeTests.test_specialization_checks_declarations_and_nominal_values) ... ok
+
+----------------------------------------------------------------------
+Ran 60 tests in 13.010s
+
+OK
+UTC 2026-12-30T13:31:14Z, exit 0

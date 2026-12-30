@@ -115,17 +115,28 @@ class _Activation:
             if type(arg) not in (int, str):
                 mutable = True
             if ty.kind in ('slot', 'receipt', 'view') and isinstance(arg, (dict, list)):
-                for obj in (arg, arg.get('row')) if ty.kind != 'view' and isinstance(arg, dict) else (arg,):
-                    if obj is None:
+                # Check the objects supplied by the caller before copying.
+                # An edit of one element also conflicts with a block loan.
+                if ty.block and isinstance(arg, list):
+                    if len(arg) != ty.size:
+                        raise ValueError(f'invalid input for {param.s}: expected {ty.size} records')
+                    parts = (arg, *arg)
+                elif ty.kind != 'view' and isinstance(arg, dict):
+                    parts = (arg, arg.get('row'))
+                else:
+                    parts = (arg,)
+                for obj in parts:
+                    if not isinstance(obj, (dict, list)):
                         continue
                     if id(obj) in owners and (
                         ty.kind != 'view' or ty.writable or owners[id(obj)][1] != 'view'
                     ):
                         raise ValueError(f'{param.s} aliases {owners[id(obj)][0]}')
                     owners[id(obj)] = param.s, ty.mode if ty.writable else ty.kind
-        # Preserve aliases within composite snapshots. Plain words and labels
-        # are immutable but still go through the same width and domain checks.
-        snapshot = deepcopy(args) if mutable else tuple(args)
+        # Normalize each typed snapshot independently. An f32 conversion
+        # must not round another parameter, nor can a store edit a supplied
+        # observation sequence. Keep sharing within one composite snapshot.
+        snapshot = tuple(deepcopy(value) for value in args) if mutable else tuple(args)
         for (param, ty), arg in zip(p.params, snapshot, strict=True):
             key = param.s
             if ty.kind == 'signal' and isinstance(arg, dict) and set(arg) == {'reads'}:
