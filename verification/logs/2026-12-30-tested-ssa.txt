@@ -1,0 +1,10 @@
+UTC 2026-12-30T13:55:51Z, AID Language 94eb386bcd6481f1a86d1fe75488f30c56538cc2, clean local clone
+$ python3 -B verification/flow_liveness.py
+PASS test_retry_facts: {'sources': 81, 'accepted': 40, 'edits_rejected': 1220, 'edits_accepted': 58}
+PASS verification.retry_contracts: {'sources': 192, 'accepted': 8, 'edits_rejected': 32}
+PASS verification.system_contracts: {'sources': 1695, 'accepted': 704, 'edits_accepted': 1638, 'edits_rejected': 1199}
+PASS verification.postconditions: {'sources': 163, 'accepted': 49, 'edits_accepted': 142, 'edits_rejected': 302}
+PASS test_history: {'sources': 165, 'accepted': 62, 'edits_accepted': 669, 'edits_rejected': 417}
+PASS test_before: {'sources': 63, 'accepted': 31, 'edits_accepted': 708, 'edits_rejected': 389}
+PASS SSA retention: {'sources': 2359, 'accepted': 894, 'edits_rejected': 3559, 'edits_accepted': 3215}
+UTC 2026-12-30T13:59:55Z, exit 0

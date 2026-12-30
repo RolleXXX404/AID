@@ -1,0 +1,29 @@
+UTC 2026-12-30T13:48:51Z
+AID Language 94eb386bcd6481f1a86d1fe75488f30c56538cc2, clean local clone
+$ python3 -B verification/frame_gate.py --rust --all-sites
+PASS FrameGate buffer: different, replay verified
+PASS FrameGate plane: different, replay verified
+PASS FrameGate short-buffer: different, replay verified
+PASS FrameGate short-plane: different, replay verified
+PASS FrameGate wrong-cause: different, replay verified
+PASS FrameGate extra-ready: different, replay verified
+PASS FrameGate early-route: different, replay verified
+FrameGate full complete: {'static_rejected': 28, 'contract_rejected': 17, 'different': 38, 'equivalent': 0, 'UNKNOWN': 0}
+PASS FrameGateHistory buffer: contract_rejected, replay verified
+PASS FrameGateHistory plane: contract_rejected, replay verified
+PASS FrameGateHistory short-buffer: contract_rejected, replay verified
+PASS FrameGateHistory short-plane: contract_rejected, replay verified
+PASS FrameGateHistory wrong-cause: contract_rejected, replay verified
+PASS FrameGateHistory extra-ready: contract_rejected, replay verified
+PASS FrameGateHistory early-route: contract_rejected, replay verified
+FrameGateHistory full complete: {'static_rejected': 28, 'contract_rejected': 55, 'different': 0, 'equivalent': 0, 'UNKNOWN': 0}
+PASS 14 CLI replays, 7 distinct changes and 7 contract rejections
+UTC 2026-12-30T13:55:19Z
+$ python3 -B verification/vesper_mutations.py ../Vesper --rust
+Vesper SHA256SUMS d04e49231d1b6315bec0a64a3d06b981fd098afa6f013f43eb869a8162f4aa72
+{"case": "dispatch_original", "cli_replays": 5, "conflicts": {"bytes": 134310, "queries": 60}, "counts": {"different": 5}, "frontends": ["python", "rust"], "module_proof": {"ir_sha256": "3281fae3c7d5c0c2510e770af59bc060c795ffb64ef0ec5a301dd0f195309e79", "proof_bytes": 42118, "queries": 37, "status": "accepted"}, "pinned": {"bytes": 0, "queries": 0}, "relation": {"bytes": 151075, "queries": 10}, "timings": {"measured": 5, "median_ms": 2198.947499, "p95_ms": 2377.001613}}
+{"case": "dispatch_strong", "cli_replays": 5, "conflicts": {"bytes": 134310, "queries": 60}, "counts": {"contract_rejected": 5}, "frontends": ["python", "rust"], "module_proof": {"ir_sha256": "3281fae3c7d5c0c2510e770af59bc060c795ffb64ef0ec5a301dd0f195309e79", "proof_bytes": 43099, "queries": 39, "status": "accepted"}, "pinned": {"bytes": 232699, "queries": 10}, "relation": {"bytes": 0, "queries": 0}, "timings": {"measured": 5, "median_ms": 1893.694062, "p95_ms": 2036.901666}}
+{"case": "convert16_original", "cli_replays": 64, "conflicts": {"bytes": 0, "queries": 0}, "counts": {"contract_rejected": 2, "different": 62}, "frontends": ["python", "rust"], "module_proof": {"ir_sha256": "aaade0edc8b7c7bedc16044de6ecf8b7c36408f5d1944aa90d1d00780be7e7bb", "proof_bytes": 16465, "queries": 7, "status": "accepted"}, "pinned": {"bytes": 228304, "queries": 4}, "relation": {"bytes": 5165692, "queries": 124}, "timings": {"measured": 64, "median_ms": 295.507552, "p95_ms": 365.747709}}
+{"case": "convert16_strong", "cli_replays": 64, "conflicts": {"bytes": 0, "queries": 0}, "counts": {"contract_rejected": 64}, "frontends": ["python", "rust"], "module_proof": {"ir_sha256": "aaade0edc8b7c7bedc16044de6ecf8b7c36408f5d1944aa90d1d00780be7e7bb", "proof_bytes": 34199, "queries": 23, "status": "accepted"}, "pinned": {"bytes": 9469964, "queries": 128}, "relation": {"bytes": 0, "queries": 0}, "timings": {"measured": 64, "median_ms": 560.2226825, "p95_ms": 665.811979}}
+PASS 138 CLI replays, 40 simultaneous failure scenarios, 128 individual bit changes
+UTC 2026-12-30T14:00:38Z, exit 0

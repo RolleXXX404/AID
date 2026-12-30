@@ -47,6 +47,7 @@ fi
 cargo build --offline --locked --release --bin aidc-rs
 python3 -B -m verification.arithmetic.front ../Front --cross
 python3 -B -m verification.blocks ../Front
+python3 -B -m verification.front_mixed ../Front
 python3 -B -m verification.block_edges
 python3 -B -m verification.arithmetic.writes ../Horizon
 python3 -B -m verification.arithmetic.precision ../Horizon
@@ -55,7 +56,7 @@ python3 -B -m verification.arithmetic.horizon ../Horizon --samples 5 --cross
 python3 -B -m verification.arithmetic.echo ../Echo
 ```
 
-Сначала проверяются последствия преждевременной записи, изменение контракта и границы блока, затем обе точности Horizon и варианты арифметики Echo. Для браузерных испытаний и воспроизведения полных приложений см. [Front](front.md#повторение), [Horizon](horizon.md) и [Echo](echo.md).
+Сначала проверяются последствия преждевременной записи, изменение контракта и границы блока, затем обе точности Horizon и варианты арифметики Echo. Для [суммирования в смешанной точности](front.md#сетка-f32-и-накопители-f64) требуется снимок `build/start.bin` из поставки Front. Для браузерных испытаний и воспроизведения полных приложений см. [Front](front.md#повторение), [Horizon](horizon.md) и [Echo](echo.md).
 
 ## Модули Wasm для хоста
 
@@ -616,7 +617,9 @@ git diff --cached --check
 
 ## Переносимость
 
-С изменением лексера в `1d0e818` добавлены три переносимых теста. Теперь проходят по 223 теста на [Linux AArch64 с Python 3.11.17](../verification/logs/2026-12-30-lexer-portable-311.md) и на [Android AArch64 с Python 3.14.10](../verification/logs/2026-12-30-lexer-portable-314.md). Для чувствительных к координатам ошибок есть [отдельное сравнение потоков](testing.md#проверка-токенов-без-компиляции).
+На `94eb386` переносимый набор из 233 тестов пройден на [Linux AArch64 с Python 3.13.5](../verification/logs/2026-12-30-tested-linux.md) и [Android AArch64 с Python 3.14.10](../verification/logs/2026-12-30-tested-android.md). На этой ревизии испытания с Python 3.11 не повторялись.
+
+С изменением лексера в `1d0e818` добавлены три переносимых теста. На той ревизии прошли по 223 теста на [Linux AArch64 с Python 3.11.17](../verification/logs/2026-12-30-lexer-portable-311.md) и на [Android AArch64 с Python 3.14.10](../verification/logs/2026-12-30-lexer-portable-314.md). Для чувствительных к координатам ошибок есть [отдельное сравнение потоков](testing.md#проверка-токенов-без-компиляции).
 
 После разделения проверки заголовка и доказательства специализации один и тот же переносимый набор из 220 тестов пройден на [Linux с Python 3.11.17](../verification/logs/2026-12-29-advice-portable-311.md) и на [Android с Python 3.14.10](../verification/logs/2026-12-29-advice-portable-314.md). Профиль проверяет отказ в специализации контракта при отсутствии решателя. Доказательство всех пунктов исходной и специализированной процедуры входит в обычные тесты с Z3.
 

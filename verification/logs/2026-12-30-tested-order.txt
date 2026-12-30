@@ -1,0 +1,9 @@
+UTC 2026-12-30T13:55:07Z, AID Language 94eb386bcd6481f1a86d1fe75488f30c56538cc2, clean local clone
+$ python3 -B verification/target_order.py
+PASS mixed targets: seed=11 workers=3 bundles=840
+PASS mixed targets: seed=12 workers=1 bundles=840
+PASS mixed targets: seed=13 workers=3 bundles=840
+PASS mixed targets: seed=14 workers=1 bundles=840
+PASS mixed targets: seed=15 workers=3 bundles=840
+PASS mixed targets: seed=16 workers=1 bundles=840
+UTC 2026-12-30T13:56:15Z, exit 0

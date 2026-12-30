@@ -10,7 +10,7 @@
 
 Разобраны пять исходных памяток `DEVELOPER.md`, отдельная экспертиза на `03be9cd` с дополнением по `6b91d6e` и [новый пример Strata](strata.md). Точка сравнения первого этапа — [`e69ea0f`](https://github.com/RolleXXX404/AID/tree/e69ea0f). В таблицах собраны предложенные проверки, решения и их ограничения. Внешние проекты остаются у их авторов. В репозитории языка хранятся собственные примеры, стенды и результаты.
 
-В [полном прогоне `b7e20b4`](../verification/logs/2026-12-30-final-full.md) оба фронтенда совпали по 89 754 программам ядра языка и по 1 383 системным примерам. В шести загрузках QEMU с локальным AID Core подтверждены 31 074 пары SQ/CQ. [Дополнительный прогон отмены](../verification/logs/2026-12-30-final-one-shot.txt) и [проверка матриц](../verification/logs/2026-12-30-arith-laws.txt) учитываются отдельно. Испытания на физической плате остаются открытыми.
+В [полном прогоне `94eb386`](../verification/logs/2026-12-30-tested-full.md) оба фронтенда совпали по 89 754 программам ядра языка и по 1 695 системным примерам. В шести загрузках QEMU с локальным AID Core подтверждены 31 074 пары SQ/CQ. [Дополнительный прогон отмены](../verification/logs/2026-12-30-tested-one-shot.txt) и [проверка матриц](../verification/logs/2026-12-30-tested-laws.txt) учитываются отдельно. Испытания на физической плате остаются открытыми.
 
 [Сравнение времени компиляции](performance.md#итог-после-настройки-лексера) выявило и помогло устранить замедление на семи коротких модулях Python. В двух порядках запуска они проверялись на 1,50–2,20% быстрее исходной версии. На 2 048 условиях в тех же сериях время увеличилось примерно на 1%. Сохранились все 984 проверенных машинных объекта старых программ.
 
@@ -23,6 +23,9 @@
 | Может ли личный вход изменить видимую команду | [`independent`](independence.md) | Доказательство для выбранного наблюдателя или две воспроизведённые трассы |
 | Почему долго проверяется один пункт | [`prove --profile`](proof-profile.md) | Время, размер контекста и сведения по каждой команде решателя |
 | Как повторить остановку на `UNKNOWN` | [`--dump-unknown`](compiler.md#экспорт-нерешённого-запроса) | Префикс исходной задачи с последним нерешённым запросом |
+| На какой пункт ушло время при повторе | [`diagnose-unknown`](front.md#разбор-unknown) | Времена всей группы и отдельных условий с сохранением исходного `E74` |
+| Была ли запись с последующим восстановлением | [`unwritten(dst)`](postconditions.md#отказ-без-записи) | Отсутствие записей AID на выбранных выходах или контрпример |
+| Как обработать несколько записей с разными типами полей | [`loan view<Sample,6>`](blocks.md) | Проверяемые границы, права чтения и доступ к полям по имени |
 | Совпадает ли математика с отдельной спецификацией | [`matrix … --against`](matrix.md#сравнение-с-отдельным-эталоном) | Два независимых доказательства, включая поведение при отказах |
 | Нужен ли промежуточный буфер между двумя формулами | [`matrix … --then`](matrix-fusion.md) | Проверка подстановки, промежуточных границ и порядка отказов |
 | Как сравнить два блока изображения без нарезки кадра | [`window`](windows.md) | Проверяемые займы для отдельного ABI с шагом строки |
@@ -111,6 +114,29 @@
 
 ## В каких ревизиях искать изменения
 
+### От Vesper до Front
+
+| Изменение | Коммиты в AID |
+|---|---|
+| Сетка Front с накопителями двойной точности и границами ошибки | [`48c5ae5`](https://github.com/RolleXXX404/AID/commit/48c5ae585cb53b24b8a4c65c0956adeb7d12b38c) |
+| Прямое сравнение лексеров Python и Rust на исходных и нормализованных текстах | [`761382f`](https://github.com/RolleXXX404/AID/commit/761382f58ee9c886ce073f9d212bfbd4c99afc6b) |
+| Front, типизированный блок и проверка пересечений в интерпретаторе | [`09f9ad9`](https://github.com/RolleXXX404/AID/commit/09f9ad9038f89825d4338ef162aef8103a9203f1) · [`94eb386`](https://github.com/RolleXXX404/AID/commit/94eb386bcd6481f1a86d1fe75488f30c56538cc2) |
+| Front, разбор незавершённых запросов и диагностика условий | [`ff2f790`](https://github.com/RolleXXX404/AID/commit/ff2f7906d2ab3ff700534305359012565154e9d6) · [`5235f12`](https://github.com/RolleXXX404/AID/commit/5235f12fa42f5ef678e97be2287d65c81ed4b32d) |
+| Horizon, выбор точности при импорте и малые углы | [`6082dea`](https://github.com/RolleXXX404/AID/commit/6082dea87ce3575f5afcd568bb43598a54c2acbc) · [`2f3c63d`](https://github.com/RolleXXX404/AID/commit/2f3c63d8741be75a65ba40b810b6766eb03c4b88) |
+| Horizon, выбор выхода, отсутствие записи и интерфейс Wasm | [`89e79b6`](https://github.com/RolleXXX404/AID/commit/89e79b61b3a46413bc55489cee323b8e77e418eb) · [`74119c3`](https://github.com/RolleXXX404/AID/commit/74119c3f31d0471c80b89c0038309ea9f5e0b20f) · [`adc998f`](https://github.com/RolleXXX404/AID/commit/adc998f8e74ceebc79168e4050c21d3d2ab8b9cd) · [`f0908eb`](https://github.com/RolleXXX404/AID/commit/f0908eb6c6b07b68065bb6de782469c6d5904ac1) |
+| Echo, проверка разности, одинаковые операнды и опыт со знаком | [`460f906`](https://github.com/RolleXXX404/AID/commit/460f9064a4d5ee9e73694eeadab38a72bb452196) · [`d8c2d03`](https://github.com/RolleXXX404/AID/commit/d8c2d03d32d4527c7bd5907474b98a82e80bf73f) · [`ce14c9f`](https://github.com/RolleXXX404/AID/commit/ce14c9f02ca1484798f7b0588ff0500a9bd3220a) |
+| Деление, знаковые числа и округление | [`2847d79`](https://github.com/RolleXXX404/AID/commit/2847d7968dc4dd6d9c76c5b038226ac7cccf3b8b) · [`eff048c`](https://github.com/RolleXXX404/AID/commit/eff048c1da41fc7c9277fec07c1cc91b69f03e4b) · [`ce4a50e`](https://github.com/RolleXXX404/AID/commit/ce4a50eb9a936b67d64bea4867f32e362425ccb4) |
+| Вещественные числа и проверяемый переход к целому | [`2beee51`](https://github.com/RolleXXX404/AID/commit/2beee5194f0833fa94d91bf92d39a0e4ea627844) · [`b7e20b4`](https://github.com/RolleXXX404/AID/commit/b7e20b45de0cac7e6a42d4e514fa68cb18d0ccd9) |
+| Поздние уведомления и исчерпание квоты | [`a6361f6`](https://github.com/RolleXXX404/AID/commit/a6361f6eaeb267f7b2c66846e8c524700c35bc76) |
+| Группы постусловий и переменный шаг матриц | [`79ae5d6`](https://github.com/RolleXXX404/AID/commit/79ae5d6cfe5d2e2785653a642e206457bea28ba1) · [`dd642a6`](https://github.com/RolleXXX404/AID/commit/dd642a6d984a99075bf88fe6cdc32e5b8865ce27) |
+| Вызовы между модулями и сверка адаптера C11 | [`c3094d8`](https://github.com/RolleXXX404/AID/commit/c3094d8d2ddeded7b6f31c38dfdc50e2e735bcd5) · [`05d2dfb`](https://github.com/RolleXXX404/AID/commit/05d2dfbb996b212e576bbc4ce324a3e26d73160a) |
+| Strata, состояние банка и два перехода подряд | [`75d6a43`](https://github.com/RolleXXX404/AID/commit/75d6a43ab2f6ca10a5e8e61855c608ad8436eee2) · [`8f6511a`](https://github.com/RolleXXX404/AID/commit/8f6511aae762dc4dca9b73f68d19c7d0c43ce47f) |
+| Границы сдвига, нулевое произведение, ABI Wasm и автономная сборка | [`e1d8e26`](https://github.com/RolleXXX404/AID/commit/e1d8e2609f46f5f267c90ed9861713768586b234) · [`c6d9122`](https://github.com/RolleXXX404/AID/commit/c6d9122dc8564aed5553aa11e80d41b40252f2ad) · [`f7d402c`](https://github.com/RolleXXX404/AID/commit/f7d402c7629093260bf63b0757728a340fd7a182) · [`e66ee6f`](https://github.com/RolleXXX404/AID/commit/e66ee6fe42e5e01f15a567afd173027a3f170dfc) |
+| Vesper, порядок отказов, запись в цикле и архивные мутации | [`52a5bb9`](https://github.com/RolleXXX404/AID/commit/52a5bb9608450ce4cfe1b1a1ab652efa7f3dc6a5) · [`0be9850`](https://github.com/RolleXXX404/AID/commit/0be98501e95890cedcd25e916f21d6f3e32f989f) |
+| Предыдущие общие проверки | [`7499ff1`](https://github.com/RolleXXX404/AID/commit/7499ff1e6b19af1fcbbd8543747facdc8cdcbeeb) · [`4288558`](https://github.com/RolleXXX404/AID/commit/42885582e39f3f5fcc6572574cbde342d8924493) · [`12358d3`](https://github.com/RolleXXX404/AID/commit/12358d34c9af46768dd87c4b54b58828f03cd4df) |
+
+### Первые пять проектов и экспертиза
+
 В [`1d0e818`](https://github.com/RolleXXX404/AID/commit/1d0e81871d669ee166539db5dd80e34c9bf9e63d) изменён сканер Python. Сверены [240 438 потоков токенов](../verification/logs/2026-12-30-lexer-check.txt), [63 файла внешних проектов](../verification/logs/2026-12-30-lexer-inputs.txt), [минимальные версии инструментов](../verification/logs/2026-12-30-lexer-minimum.txt) и [3 553 файла сборок](../verification/logs/2026-12-30-lexer-laws.txt).
 
 Сохранены отдельные отчёты [о повторении 409, 412 и 603 исторических тестов](../verification/logs/2026-12-29-advice-legacy.txt), [о неизменности 3 553 файлов](../verification/logs/2026-12-29-advice-confirmed-baseline.txt) и [о проверке матриц и окон](../verification/logs/2026-12-29-advice-laws.txt). При аварийном завершении использовался [отдельный гость Ark](ark-power.md). В [проверке отмены на AID Core](ipc-model.md#повторение-после-разбора-внешних-проектов) ядро запускалось по другому сценарию.
@@ -144,5 +170,9 @@
 | `AID-Mosaic/developer.md` | `1978b7ee02985e4e7c121099d85dd9981d6654bf87a1a22db573ac61acd540ad` |
 | `AID-OnAir-1.0/DEVELOPER.md` | `c25b84f29e96ff7bb39079e3a7de446c038108bf92451346796f32143718c935` |
 | `AID-check-03be9cd/README.md` | `b80eecd226a65cc08b49afb561846e5c8a67e427da43a6c6c71d7d13bc619a47` |
+| `AID-Strata/developer.md` | `ceb21ebe8e36e86f57e492bd0669f6b22aaaeb36bf2c5844497144055e1021b8` |
+| `Horizon/developer.md` | `d5744ab572e1d58c48ed7c639c254e5cc17c600ea7a907d8fa87824f8e8fb2c3` |
+| `Front/developer.md` | `075a20306f1309cf2fae95ef9eeef47a12dfcc77f60da3895ffb05de3ea5a4f0` |
+| `examples/echo/developer.md` из `a752bcd` | `8464255dc4261165ca5df2bb20ed01e0a03f35fb4e81b753467be59b0b541b98` |
 
 [Команды воспроизведения](testing.md) · [Результаты и отрицательные контроли](../TESTS.md) · [Границы допуска](../ROADMAP.md)
