@@ -21,6 +21,7 @@ from verification.frontend import ROOT
 from verification.vector.baseline import BEFORE_ADVICE
 
 REVISIONS = BEFORE_ADVICE, '0f4202adb5df644676f111b4710c15e528069cc5'
+LEXER_REVISIONS = REVISIONS[1], '1d0e81871d669ee166539db5dd80e34c9bf9e63d'
 ORDERS = ((0, 1, 2, 3), (1, 3, 0, 2), (3, 2, 1, 0), (2, 0, 3, 1))
 ROUNDS = 24
 WARMUPS = 4
@@ -114,10 +115,16 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--json', type=Path, required=True)
     parser.add_argument('--large', action='store_true', help='also run 2048 clauses')
-    parser.add_argument('--head', action='store_true', help='compare the baseline to the current commit')
+    versions = parser.add_mutually_exclusive_group()
+    versions.add_argument('--head', action='store_true', help='compare the baseline to the current commit')
+    versions.add_argument(
+        '--lexer',
+        action='store_true',
+        help='compare the fixed revisions before and after the scanner change',
+    )
     args = parser.parse_args()
     sys.path.insert(0, str(ROOT / 'tests'))
-    revisions = REVISIONS
+    revisions = LEXER_REVISIONS if args.lexer else REVISIONS
     if args.head:
         latest = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
         revisions = BEFORE_ADVICE, latest
