@@ -1,0 +1,334 @@
+UTC 2026-12-30T13:40:17Z
+AID Language 94eb386bcd6481f1a86d1fe75488f30c56538cc2, clean local clone
+$ python3 -B -u -m verification.arithmetic.front ../Front --cross
+f64
+PASS manual witness r=1 u=1001 v=0 p=1 q=0 BadMotion dst.p 1 -> 0
+original f64 group=1 value Python OK 370.201 ms Rust OK 816.790 ms
+early f64 group=1 value Python E72 1270.928 ms Rust E72 3075.400 ms
+f64 group=1 value Python 11841 bytes, 3 queries
+original f64 group=1 unwritten Python OK 522.843 ms Rust OK 911.731 ms
+early f64 group=1 unwritten Python E72 1097.565 ms Rust E72 3182.887 ms
+f64 group=1 unwritten Python 8588 bytes, 3 queries
+original f64 group=8 value Python OK 272.391 ms Rust OK 431.323 ms
+early f64 group=8 value Python E72 1938.233 ms Rust E72 3013.731 ms
+f64 group=8 value Python 11653 bytes, 1 queries
+original f64 group=8 unwritten Python OK 249.787 ms Rust OK 717.626 ms
+early f64 group=8 unwritten Python E72 2118.165 ms Rust E72 3706.828 ms
+f64 group=8 unwritten Python 8400 bytes, 1 queries
+PASS f64 aarch64 same IR/assembly/object O0-O3
+PASS f64 riscv64 same IR/assembly/object O0-O3
+PASS f64 x86_64 same IR/assembly/object O0-O3
+PASS f64 wasm32 same IR/assembly/object O0-O3
+f32
+PASS manual witness r=1 u=1001 v=0 p=1 q=0 BadMotion dst.p 1 -> 0
+original f32 group=1 value Python OK 194.858 ms Rust OK 336.621 ms
+early f32 group=1 value Python E72 247.174 ms Rust E72 1037.911 ms
+f32 group=1 value Python 11538 bytes, 3 queries
+original f32 group=1 unwritten Python OK 189.063 ms Rust OK 292.076 ms
+early f32 group=1 unwritten Python E72 312.616 ms Rust E72 673.044 ms
+f32 group=1 unwritten Python 8321 bytes, 3 queries
+original f32 group=8 value Python OK 118.752 ms Rust OK 259.018 ms
+early f32 group=8 value Python E72 459.054 ms Rust E72 1124.098 ms
+f32 group=8 value Python 11350 bytes, 1 queries
+original f32 group=8 unwritten Python OK 108.720 ms Rust OK 168.029 ms
+early f32 group=8 unwritten Python E72 482.784 ms Rust E72 924.378 ms
+f32 group=8 unwritten Python 8133 bytes, 1 queries
+PASS f32 aarch64 same IR/assembly/object O0-O3
+PASS f32 riscv64 same IR/assembly/object O0-O3
+PASS f32 x86_64 same IR/assembly/object O0-O3
+PASS f32 wasm32 same IR/assembly/object O0-O3
+$ python3 -B -u -m verification.blocks ../Front
+PASS aarch64 loops=keep 24 claims 15320 bytes
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS block aarch64 O0 1272 bytes 6c30b3322f4c9c824ec9da0dccf9e932ffb3f62465dc0769bcff178e1a7c605a
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS block aarch64 O1 696 bytes 8c32e69331fe8ae0abe3662dd9ab2c5bb2f6b424d7abf63b02d2763eca413414
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS block aarch64 O2 696 bytes 8c32e69331fe8ae0abe3662dd9ab2c5bb2f6b424d7abf63b02d2763eca413414
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS block aarch64 O3 696 bytes 8c32e69331fe8ae0abe3662dd9ab2c5bb2f6b424d7abf63b02d2763eca413414
+PASS aarch64 loops=expand 24 claims 15320 bytes
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS block aarch64 O3 768 bytes 06762563fdb4ca0336a2dd944c42e8ff357e39ff79b87d78cf37ed98564181c6
+PASS aarch64 loops=auto 24 claims 15320 bytes
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS block aarch64 O3 696 bytes 8c32e69331fe8ae0abe3662dd9ab2c5bb2f6b424d7abf63b02d2763eca413414
+PASS aarch64 loops=2 24 claims 15320 bytes
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS block aarch64 O3 776 bytes f4ed035014bfea0681aa65a0d883f1e3ad061867a10df8f5e4592ffe8d80e8aa
+PASS aarch64 loops=4 24 claims 15320 bytes
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS block aarch64 O3 768 bytes 06762563fdb4ca0336a2dd944c42e8ff357e39ff79b87d78cf37ed98564181c6
+PASS f32 aarch64 fixed sizes 4000 4000 byte_equal=True
+PASS f32 aarch64 prefix counts 0..6, 7 and UINT32_MAX, 38072 bytes, 1 queries
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS block aarch64 O0 8288 bytes 15e2d924afdeacc2262b5b19664b3f3513a7ee0a39d66cc6c17a286553e18e9e
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS block aarch64 O1 4024 bytes fc5fc9760ff3438d69ec9bebc7788e87d1b5cc20a0404f2459c966dc7d3d23d2
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS block aarch64 O2 4024 bytes fc5fc9760ff3438d69ec9bebc7788e87d1b5cc20a0404f2459c966dc7d3d23d2
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS block aarch64 O3 4024 bytes fc5fc9760ff3438d69ec9bebc7788e87d1b5cc20a0404f2459c966dc7d3d23d2
+PASS f64 aarch64 fixed sizes 4592 4592 byte_equal=True
+PASS f64 aarch64 prefix counts 0..6, 7 and UINT32_MAX, 39392 bytes, 1 queries
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS block aarch64 O0 8984 bytes f2191a1c2ccf1a03e4e6a9adafc2634882672a03630c3ac2f09cbd1411f37e80
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS block aarch64 O1 4616 bytes 6d57c64ec8fe58cadf451582e1d17e7bb53493e5bb52092fafb2fa468d8ac210
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS block aarch64 O2 4616 bytes 6d57c64ec8fe58cadf451582e1d17e7bb53493e5bb52092fafb2fa468d8ac210
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS block aarch64 O3 4616 bytes 6d57c64ec8fe58cadf451582e1d17e7bb53493e5bb52092fafb2fa468d8ac210
+PASS riscv64 loops=keep 24 claims 15320 bytes
+PASS QEMU user riscv64 3 CPU profiles
+PASS block riscv64 O0 1680 bytes 7c41a2c3c38b02d1e339bf715fb5e4cf9d9f9b32be0501991c6238cfc10b91fc
+PASS QEMU user riscv64 3 CPU profiles
+PASS block riscv64 O1 864 bytes b7556257b64580253485cd69a90897bda68d76492f5ce20d7966d228f66bb703
+PASS QEMU user riscv64 3 CPU profiles
+PASS block riscv64 O2 864 bytes b7556257b64580253485cd69a90897bda68d76492f5ce20d7966d228f66bb703
+PASS QEMU user riscv64 3 CPU profiles
+PASS block riscv64 O3 864 bytes b7556257b64580253485cd69a90897bda68d76492f5ce20d7966d228f66bb703
+PASS riscv64 loops=expand 24 claims 15320 bytes
+PASS QEMU user riscv64 3 CPU profiles
+PASS block riscv64 O3 920 bytes 8ab2d9e747049b5cad6d07ab2fa980d67f800fd63423bfe3133d8395a68eea49
+PASS riscv64 loops=auto 24 claims 15320 bytes
+PASS QEMU user riscv64 3 CPU profiles
+PASS block riscv64 O3 864 bytes b7556257b64580253485cd69a90897bda68d76492f5ce20d7966d228f66bb703
+PASS riscv64 loops=2 24 claims 15320 bytes
+PASS QEMU user riscv64 3 CPU profiles
+PASS block riscv64 O3 968 bytes 5be6b524b9f86286c9ba49496a83722f7df56332b86ad3e5d0bcdb23c2300d75
+PASS riscv64 loops=4 24 claims 15320 bytes
+PASS QEMU user riscv64 3 CPU profiles
+PASS block riscv64 O3 920 bytes 8ab2d9e747049b5cad6d07ab2fa980d67f800fd63423bfe3133d8395a68eea49
+PASS f32 riscv64 fixed sizes 5952 5952 byte_equal=True
+PASS f32 riscv64 prefix counts 0..6, 7 and UINT32_MAX, 38072 bytes, 1 queries
+PASS QEMU user riscv64 3 CPU profiles
+PASS block riscv64 O0 11864 bytes 161e28a863729e98a64c4d918af05b5eb914756377c1e72802165a3afd71350c
+PASS QEMU user riscv64 3 CPU profiles
+PASS block riscv64 O1 5936 bytes ca610230b944cc977b86c5622a22e3d67459b9c2c67dc8ff6fdd9b42e757d815
+PASS QEMU user riscv64 3 CPU profiles
+PASS block riscv64 O2 5936 bytes ca610230b944cc977b86c5622a22e3d67459b9c2c67dc8ff6fdd9b42e757d815
+PASS QEMU user riscv64 3 CPU profiles
+PASS block riscv64 O3 5976 bytes 537e2de266b2947c409e359c76b553a000bd36e2a3ca91a80e1d3a13564e8fe0
+PASS f64 riscv64 fixed sizes 8824 8824 byte_equal=True
+PASS f64 riscv64 prefix counts 0..6, 7 and UINT32_MAX, 39392 bytes, 1 queries
+PASS QEMU user riscv64 3 CPU profiles
+PASS block riscv64 O0 13096 bytes 7b2c4735ab2d21d5d73541c2953bd2dff0dd33874ad05849e67a559787c65c4b
+PASS QEMU user riscv64 3 CPU profiles
+PASS block riscv64 O1 8824 bytes e9fa7ef78ec412dee7872dd4e43309ca390a851c679cb665ff4a96dc0b09b934
+PASS QEMU user riscv64 3 CPU profiles
+PASS block riscv64 O2 8824 bytes e9fa7ef78ec412dee7872dd4e43309ca390a851c679cb665ff4a96dc0b09b934
+PASS QEMU user riscv64 3 CPU profiles
+PASS block riscv64 O3 8856 bytes 3c8f311e25a4b164b4982c62b817fa26a30e77aa5e1cd74a4d97d0f965312d63
+PASS x86_64 loops=keep 24 claims 15320 bytes
+PASS QEMU user x86_64 1 CPU profiles
+PASS block x86_64 O0 1184 bytes c3b4bcdddab8f0b0655676821a0181e703b8d8fb74428fb68c00a01665362a77
+PASS QEMU user x86_64 1 CPU profiles
+PASS block x86_64 O1 680 bytes e15f06df938b43d802e7396c032c6e3b6c928a85f0c15d0cdc4a075b1b5aabe2
+PASS QEMU user x86_64 1 CPU profiles
+PASS block x86_64 O2 680 bytes e15f06df938b43d802e7396c032c6e3b6c928a85f0c15d0cdc4a075b1b5aabe2
+PASS QEMU user x86_64 1 CPU profiles
+PASS block x86_64 O3 680 bytes e15f06df938b43d802e7396c032c6e3b6c928a85f0c15d0cdc4a075b1b5aabe2
+PASS x86_64 loops=expand 24 claims 15320 bytes
+PASS QEMU user x86_64 1 CPU profiles
+PASS block x86_64 O3 720 bytes 033408310879378a259905977bf363ead3f358209d263d35afdfb45b6fa155cd
+PASS x86_64 loops=auto 24 claims 15320 bytes
+PASS QEMU user x86_64 1 CPU profiles
+PASS block x86_64 O3 680 bytes e15f06df938b43d802e7396c032c6e3b6c928a85f0c15d0cdc4a075b1b5aabe2
+PASS x86_64 loops=2 24 claims 15320 bytes
+PASS QEMU user x86_64 1 CPU profiles
+PASS block x86_64 O3 768 bytes c67cba4a0ea98263bfe4ab3ba63894de9d5ab858ae6d1f9292179e1c2c8fadfb
+PASS x86_64 loops=4 24 claims 15320 bytes
+PASS QEMU user x86_64 1 CPU profiles
+PASS block x86_64 O3 720 bytes 033408310879378a259905977bf363ead3f358209d263d35afdfb45b6fa155cd
+PASS f32 x86_64 fixed sizes 8664 8664 byte_equal=True
+PASS f32 x86_64 prefix counts 0..6, 7 and UINT32_MAX, 38072 bytes, 1 queries
+PASS QEMU user x86_64 1 CPU profiles
+PASS block x86_64 O0 12808 bytes f519a19641e160ed178a06f265e37b1f96db027b6c2560d291445c349c28281b
+PASS QEMU user x86_64 1 CPU profiles
+PASS block x86_64 O1 8912 bytes d2d102a9255788b1ffc7c615bf0c6f59d59f5f5bca7ff8f6881d404cdafa3872
+PASS QEMU user x86_64 1 CPU profiles
+PASS block x86_64 O2 8648 bytes 8ebe142a596e833ba308de55909709ead2281b599bedf05c849f2e72ce87bba0
+PASS QEMU user x86_64 1 CPU profiles
+PASS block x86_64 O3 8696 bytes b8a608a378169c77a7f7253b13dcba03fa3db82a1079111e0ae705f4348701d4
+PASS f64 x86_64 fixed sizes 9528 9528 byte_equal=True
+PASS f64 x86_64 prefix counts 0..6, 7 and UINT32_MAX, 39392 bytes, 1 queries
+PASS QEMU user x86_64 1 CPU profiles
+PASS block x86_64 O0 13248 bytes f721e1474880394e3ffbf1ab37bc74cb986bda2f27687f8542f6c04e0819af47
+PASS QEMU user x86_64 1 CPU profiles
+PASS block x86_64 O1 9408 bytes e92dfa6321e206051e19bd960970a8da83cadadc736bc957afcd726ecfdd7f96
+PASS QEMU user x86_64 1 CPU profiles
+PASS block x86_64 O2 9560 bytes 51f8de0c95cc7a8dfcc2000add05f41dc08a8c2a77a6a6afcc7436463c39f28f
+PASS QEMU user x86_64 1 CPU profiles
+PASS block x86_64 O3 9560 bytes 51f8de0c95cc7a8dfcc2000add05f41dc08a8c2a77a6a6afcc7436463c39f28f
+PASS wasm32 loops=keep 24 claims 15320 bytes
+PASS Node Wasm32 C11 guest, zero imports
+PASS block wasm32 O0 580 bytes b1eec3f8a5a3056a8eac7029ca3b3ca27cbc7470d4a8cba24b7f286563c04caa
+PASS Node Wasm32 C11 guest, zero imports
+PASS block wasm32 O1 354 bytes 9060f26b038a0d3f8f8bee9ce8411e0d1c436d47f600e20f18cfad4eb9941f25
+PASS Node Wasm32 C11 guest, zero imports
+PASS block wasm32 O2 339 bytes fbd7089df096e107e02d37d7ddbe65d537575a7b7de484366478e4695d388028
+PASS Node Wasm32 C11 guest, zero imports
+PASS block wasm32 O3 339 bytes fbd7089df096e107e02d37d7ddbe65d537575a7b7de484366478e4695d388028
+PASS wasm32 loops=expand 24 claims 15320 bytes
+PASS Node Wasm32 C11 guest, zero imports
+PASS block wasm32 O3 420 bytes 78f0823c57aa3b604d22f93e12a51a706d2a18319231eae9b404b7d0f8d8741b
+PASS wasm32 loops=auto 24 claims 15320 bytes
+PASS Node Wasm32 C11 guest, zero imports
+PASS block wasm32 O3 339 bytes fbd7089df096e107e02d37d7ddbe65d537575a7b7de484366478e4695d388028
+PASS wasm32 loops=2 24 claims 15320 bytes
+PASS Node Wasm32 C11 guest, zero imports
+PASS block wasm32 O3 452 bytes 33bf0ccf65c0aeb4acde29f3e010cb64d60cb7353dc1f76b5d7ebeb559b0eacf
+PASS wasm32 loops=4 24 claims 15320 bytes
+PASS Node Wasm32 C11 guest, zero imports
+PASS block wasm32 O3 420 bytes 78f0823c57aa3b604d22f93e12a51a706d2a18319231eae9b404b7d0f8d8741b
+PASS f32 wasm32 fixed sizes 4314 4314 byte_equal=True
+PASS 6 records, 36 bytes each, 40 bytes of totals
+PASS f32 wasm32 prefix counts 0..6, 7 and UINT32_MAX, 38072 bytes, 1 queries
+PASS Node Wasm32 C11 guest, zero imports
+PASS block wasm32 O0 9794 bytes 36b5e25fae87173e8732af718f859a928ed6cc914cdb91159c86061973283a72
+PASS Node Wasm32 C11 guest, zero imports
+PASS block wasm32 O1 4617 bytes 0fc30f386ac531d1dabbd32a6d08f973d4b3e3a9ced2677a9c79709fe14f4462
+PASS Node Wasm32 C11 guest, zero imports
+PASS block wasm32 O2 4336 bytes fb245d3eed437c0837103bc9abd2008177e95058d61a2fdf8f9756affd87fbb3
+PASS Node Wasm32 C11 guest, zero imports
+PASS block wasm32 O3 4336 bytes fb245d3eed437c0837103bc9abd2008177e95058d61a2fdf8f9756affd87fbb3
+PASS f64 wasm32 fixed sizes 4805 4805 byte_equal=True
+PASS 6 records, 72 bytes each, 80 bytes of totals
+PASS f64 wasm32 prefix counts 0..6, 7 and UINT32_MAX, 39392 bytes, 1 queries
+PASS Node Wasm32 C11 guest, zero imports
+PASS block wasm32 O0 10050 bytes 3dd4bf66b5b569601230e3a7381c6b61cb94ddaa5cc1a323a601a04ee5936b06
+PASS Node Wasm32 C11 guest, zero imports
+PASS block wasm32 O1 5128 bytes 2ba335ab6d4904657bb7fe8cc7568cc9fd7955e44e8dbf23717d5ebfa972d5aa
+PASS Node Wasm32 C11 guest, zero imports
+PASS block wasm32 O2 4827 bytes 65c08cfe7291c0fb758aa408558abe9a007e1ca95b53febcecd673bfbb8628a5
+PASS Node Wasm32 C11 guest, zero imports
+PASS block wasm32 O3 4827 bytes 65c08cfe7291c0fb758aa408558abe9a007e1ca95b53febcecd673bfbb8628a5
+$ python3 -B -u -m verification.block_edges
+host read-only block between inaccessible pages, page size 4096
+PASS aarch64 O0 64 words and 5 out-of-range indices, last offset 262140
+host read-only block between inaccessible pages, page size 4096
+PASS aarch64 O1 64 words and 5 out-of-range indices, last offset 262140
+host read-only block between inaccessible pages, page size 4096
+PASS aarch64 O2 64 words and 5 out-of-range indices, last offset 262140
+host read-only block between inaccessible pages, page size 4096
+PASS aarch64 O3 64 words and 5 out-of-range indices, last offset 262140
+PASS wasm32 O0 64 words and 5 out-of-range indices, last offset 262140
+PASS wasm32 O1 64 words and 5 out-of-range indices, last offset 262140
+PASS wasm32 O2 64 words and 5 out-of-range indices, last offset 262140
+PASS wasm32 O3 64 words and 5 out-of-range indices, last offset 262140
+$ python3 -B -u -m verification.arithmetic.writes ../Horizon
+PASS accept group 1 2 claims, 2 requests, Python 3730 bytes, Rust 3463 bytes
+PASS accept group 8 2 claims, 1 requests, Python 3651 bytes, Rust 3384 bytes
+PASS aarch64 O0-O3 equal IR, assembly and object
+PASS riscv64 O0-O3 equal IR, assembly and object
+PASS x86_64 O0-O3 equal IR, assembly and object
+PASS launch group 1 5 claims, 5 requests, Python 13005 bytes, Rust 12580 bytes
+PASS launch group 8 5 claims, 1 requests, Python 12623 bytes, Rust 12198 bytes
+PASS aarch64 O0-O3 equal IR, assembly and object
+PASS riscv64 O0-O3 equal IR, assembly and object
+PASS x86_64 O0-O3 equal IR, assembly and object
+PASS wasm32 O0-O3 equal IR, assembly and object
+PASS launch group 1 5 claims, 5 requests, Python 16160 bytes, Rust 15777 bytes
+PASS launch group 8 5 claims, 1 requests, Python 15778 bytes, Rust 15395 bytes
+PASS restored output accepted by value comparison, 2 executed writes, E72 with unwritten in both compilers and both groups
+$ python3 -B -u -m verification.arithmetic.precision ../Horizon
+note: wasm32 O3 keep loops: reachable backedges raw=0, target=0
+note: wasm32 O3 module.wasm exports save_sample, memory supplied by env.__linear_memory
+PASS f32 fixed f64 timestamp, parameters, result, constant and record
+note: wasm32 O3 keep loops: reachable backedges raw=0, target=0
+note: wasm32 O3 module.wasm exports save_sample, memory supplied by env.__linear_memory
+PASS f64 fixed f64 timestamp, parameters, result, constant and record
+Horizon common source SHA-256 8872db6dff4b09032dd022b4ff3ed371c12cf9f53e214454c9aae81ed4ec8ae2
+PASS f32 aarch64 same layouts, constants and IR, O0-O3 equal objects and assembly
+PASS f32 riscv64 same layouts, constants and IR, O0-O3 equal objects and assembly
+PASS f32 x86_64 same layouts, constants and IR, O0-O3 equal objects and assembly
+PASS f32 wasm32 same layouts, constants and IR, O0-O3 equal objects and assembly
+note: wasm32 O3 keep loops: reachable backedges raw=1, target=1
+note: wasm32 O3 module.wasm exports launch, march, residual, sample, memory supplied by env.__linear_memory
+PASS f32 Wasm bytes 1916 ff36f95a154a4db3f73a16a421ec0a760bc43a6e7bfaa15559337c0146051564
+PASS f64 aarch64 same layouts, constants and IR, O0-O3 equal objects and assembly
+PASS f64 riscv64 same layouts, constants and IR, O0-O3 equal objects and assembly
+PASS f64 x86_64 same layouts, constants and IR, O0-O3 equal objects and assembly
+PASS f64 wasm32 same layouts, constants and IR, O0-O3 equal objects and assembly
+note: wasm32 O3 keep loops: reachable backedges raw=1, target=1
+note: wasm32 O3 module.wasm exports launch, march, residual, sample, memory supplied by env.__linear_memory
+PASS f64 Wasm bytes 2160 26b65519713cf0aeb0d62dc7f12d2f54371da7d7028aa7aef6c78fa4eae818b6
+$ python3 -B -u -m verification.arithmetic.angle_horizon ../Horizon
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS f32 aarch64 identical operation graph, O3 2144 bytes byte_equal=True 5225c67d8050c23d6cd4e1fcb073383161e84c2ebc4e7fe6460346ac863651bd
+PASS QEMU user riscv64 3 CPU profiles
+PASS f32 riscv64 identical operation graph, O3 3952 bytes byte_equal=False ac765381e9ec4f15c5d2ccd1642dedccd7097b20a30316ca2c79a3534e8fec3e
+PASS QEMU user x86_64 1 CPU profiles
+PASS f32 x86_64 identical operation graph, O3 4872 bytes byte_equal=False a6c5d5d8de63d8e9e8b20bee3f1a939a226abfeebdd8f18032f09056e5eab1d8
+PASS f32 wasm32 identical operation graph, O3 1916 bytes byte_equal=True ff36f95a154a4db3f73a16a421ec0a760bc43a6e7bfaa15559337c0146051564
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS f64 aarch64 identical operation graph, O3 2608 bytes byte_equal=True 12419198171f22084535bd1eea2824a47637ab1411c77235d709d9e24eb4b533
+PASS QEMU user riscv64 3 CPU profiles
+PASS f64 riscv64 identical operation graph, O3 5856 bytes byte_equal=False 153c2a65848b79585c1c7e6316cc606c7b76dea04300e3be045cfc3252a1acd6
+PASS QEMU user x86_64 1 CPU profiles
+PASS f64 x86_64 identical operation graph, O3 5232 bytes byte_equal=False f28a8d37ed76c70bb29177bbafd8cf2fef866541e18b542f092e3403a932e625
+PASS f64 wasm32 identical operation graph, O3 2160 bytes byte_equal=True 26b65519713cf0aeb0d62dc7f12d2f54371da7d7028aa7aef6c78fa4eae818b6
+$ python3 -B -u -m verification.arithmetic.horizon ../Horizon --samples 5 --cross
+PASS f32 all quotient operands UNSAT and 4 omitted exceptional cases SAT
+PASS f64 all quotient operands UNSAT and 4 omitted exceptional cases SAT
+guarded 1 Python 15834 bytes 5 queries median 101.978 ms p95 145.979 ms samples 102.837,99.119,145.979,101.978,94.755
+guarded 1 Rust 15777 bytes 5 queries median 93.309 ms p95 117.382 ms samples 104.630,93.309,87.384,90.825,117.382
+PASS guarded group 1 early write E72 in both compilers
+guarded 8 Python 15452 bytes 1 queries median 75.939 ms p95 88.211 ms samples 75.939,88.211,81.574,75.231,66.814
+guarded 8 Rust 15395 bytes 1 queries median 71.371 ms p95 83.913 ms samples 83.913,64.819,71.371,65.209,72.583
+PASS guarded group 8 early write E72 in both compilers
+PASS guarded aarch64 O0-O3 equal IR, assembly and object without ensures
+PASS guarded riscv64 O0-O3 equal IR, assembly and object without ensures
+PASS guarded x86_64 O0-O3 equal IR, assembly and object without ensures
+PASS guarded wasm32 O0-O3 equal IR, assembly and object without ensures
+split 1 Python 17882 bytes 12 queries median 147.953 ms p95 165.026 ms samples 164.326,135.761,147.953,165.026,124.222
+split 1 Rust 18012 bytes 12 queries median 115.929 ms p95 153.250 ms samples 108.316,114.983,115.929,123.858,153.250
+PASS split group 1 early write E72 in both compilers
+split 8 Python 16924 bytes 2 queries median 97.346 ms p95 119.618 ms samples 93.552,105.693,119.618,97.346,90.746
+split 8 Rust 17054 bytes 2 queries median 94.802 ms p95 138.125 ms samples 94.802,138.125,82.906,103.463,82.730
+PASS split group 8 early write E72 in both compilers
+PASS split aarch64 O0-O3 equal IR, assembly and object without ensures
+PASS split riscv64 O0-O3 equal IR, assembly and object without ensures
+PASS split x86_64 O0-O3 equal IR, assembly and object without ensures
+PASS split wasm32 O0-O3 equal IR, assembly and object without ensures
+delayed 1 Python 9918 bytes 5 queries median 108.301 ms p95 116.042 ms samples 108.301,99.297,95.147,116.042,111.694
+delayed 1 Rust 10332 bytes 5 queries median 115.183 ms p95 141.665 ms samples 94.232,108.551,141.665,119.300,115.183
+PASS delayed group 1 early write E72 in both compilers
+delayed 8 Python 9536 bytes 1 queries median 72.891 ms p95 76.421 ms samples 59.413,74.421,72.891,72.525,76.421
+delayed 8 Rust 9950 bytes 1 queries median 84.167 ms p95 94.624 ms samples 77.286,84.835,70.295,84.167,94.624
+PASS delayed group 8 early write E72 in both compilers
+PASS delayed aarch64 O0-O3 equal IR, assembly and object without ensures
+PASS delayed riscv64 O0-O3 equal IR, assembly and object without ensures
+PASS delayed x86_64 O0-O3 equal IR, assembly and object without ensures
+PASS delayed wasm32 O0-O3 equal IR, assembly and object without ensures
+$ python3 -B -u -m verification.arithmetic.echo ../Echo
+Local Echo a752bcddde1a0bed2632e2f15efb63c7c3e69ddb
+PASS reflect and undo: 5 clauses, Python and Rust
+PASS pulse: 3 clauses, Python and Rust
+PASS 121 pulse pairs on both versions
+PASS absorb: 2 clauses, Python and Rust
+PASS gate IR
+wrapping packed raw d3a13cc73210dce6b8c0d4ca029c909444d1bc766bb1b33456515de3e423f691 object 6ad3295ef237ed489e53c50a319d322d063c0aa259850beda8ae8605a57e78e7
+ordinary packed raw d3a13cc73210dce6b8c0d4ca029c909444d1bc766bb1b33456515de3e423f691 object 6ad3295ef237ed489e53c50a319d322d063c0aa259850beda8ae8605a57e78e7
+PASS O0-O3 identical Wasm IR, assembly and object for ordinary and wrapping subtraction
+checked scalar raw 517ad55ca336b9872f900e52a2e27e835926c41b6b2f32a56407171c662b20c5 object f2e5debeba4453c94a2ec9fd9d40e2facc0b3ab6e36eb37172aeb00c86cec8b1
+UTC 2026-12-30T13:46:21Z, exit 0
