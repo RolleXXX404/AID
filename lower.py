@@ -226,7 +226,8 @@ class Emitter:
         return self.fresh(f'phi {fp.llvm_type(inst.result)} {args}')
 
     def store_index(self, inst):
-        return inst.index
+        ty, _ = self.resources[inst.resource]
+        return inst.index // len(ty.record.fields) if ty.block else inst.index
 
     def instruction(self, inst, pending):
         if isinstance(inst,Change):
@@ -234,9 +235,15 @@ class Emitter:
         if isinstance(inst,Store):
             ty,ptr=self.resources[inst.resource]
             member=ty.element(inst.index)
-            offset=member.offset if ty.record else self.store_index(inst)
-            unit = 'i8' if ty.record else fp.llvm_type(inst.value)
-            cell=self.fresh(f'getelementptr {unit}, ptr {ptr}, i32 {offset}')
+            if ty.block:
+                row = self.store_index(inst)
+                cell = self.fresh(
+                    f'getelementptr [{ty.record.size} x i8], ptr {ptr}, i32 {row}, i32 {member.offset}'
+                )
+            else:
+                offset=member.offset if ty.record else self.store_index(inst)
+                unit = 'i8' if ty.record else fp.llvm_type(inst.value)
+                cell=self.fresh(f'getelementptr {unit}, ptr {ptr}, i32 {offset}')
             self.ins(f'store {self.typed(inst.value)}, ptr {cell}, align {member.width//8}')
         elif isinstance(inst, ScalarPhi):
             self.values[inst.result.key]=self.phi(inst)

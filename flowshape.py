@@ -148,7 +148,7 @@ class Representation:
         self.domain(ty.domain, ty.width)
         require(
             type(ty.block) is bool
-            and (not ty.block or (ty.kind == 'view' and ty.mode == 'loan' and ty.record is not None)),
+            and (not ty.block or (ty.kind == 'view' and ty.mode in ('loan','edit') and ty.record is not None)),
             'invalid record block',
         )
         require(ty.domain is None or ty.kind == 'int'

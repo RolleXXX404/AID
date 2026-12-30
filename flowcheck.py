@@ -660,6 +660,9 @@ class Verifier:
             else:
                 require(code is None, 'unexpected status for read effect')
             self.effects[key] = code
+        for name, ty in self.resources.items():
+            if ty.block and ty.writable:
+                require(('write',name) in self.effects, 'missing exclusive block effect')
         for name in self.linear:
             op = 'publish' if self.resources[name].kind == 'slot' else 'consume'
             require((op, name) in self.effects, 'linear resource without terminal contract')
@@ -907,7 +910,7 @@ class Verifier:
             if op == 'row_field':
                 require(
                     ty.block
-                    and ty.mode == 'loan'
+                    and ty.mode in ('loan', 'edit')
                     and ty.kind == 'view'
                     and len(args) == 2
                     and args[0].width in INTEGERS
@@ -1148,7 +1151,7 @@ class Verifier:
                             'invalid store alias')
                     require(('write',inst.resource) in self.effects,'undeclared write')
                     ty=self.resources[inst.resource]
-                    require(ty.writable and type(inst.index) is int and 0<=inst.index<ty.size,'invalid store')
+                    require(ty.writable and type(inst.index) is int and 0<=inst.index<ty.cells,'invalid store')
                     frame.bounds(inst.value)
                     member=ty.element(inst.index)
                     require((inst.value.width,inst.value.domain)==(member.width,member.domain),'store type mismatch')

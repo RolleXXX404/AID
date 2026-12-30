@@ -1,0 +1,22 @@
+use f32 as Real;
+
+record Complex {
+    re: Real;
+    im: Real;
+}
+
+proc transform(src: loan view<Complex,64>, dst: edit view<Complex,64>) -> u32
+    uses [fp, read(src), read(dst), write(dst)]
+    ensures [
+        result == 0,
+        all i in 0..64 {
+            (dst[i].re == src[i].re || (is_nan(dst[i].re) && is_nan(src[i].re))) &&
+            (dst[i].im == -src[i].im || (is_nan(dst[i].im) && is_nan(src[i].im)))
+        }
+    ] {
+    for i in 0..64 {
+        dst[i].re = src[i].re;
+        dst[i].im = -src[i].im;
+    }
+    return 0;
+}

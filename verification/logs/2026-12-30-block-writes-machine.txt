@@ -1,0 +1,259 @@
+UTC 2026-12-30T14:40:29Z, local changes to cb1c25a5b28bf908e8ac4a7afcff6bb0570daaa1, Linux AArch64
+$ python3 -B -m verification.block_edges
+host read-only block between inaccessible pages, page size 4096
+PASS aarch64 O0 64 words, 5 out-of-range indices and isolated store at offset 262140
+host read-only block between inaccessible pages, page size 4096
+PASS aarch64 O1 64 words, 5 out-of-range indices and isolated store at offset 262140
+host read-only block between inaccessible pages, page size 4096
+PASS aarch64 O2 64 words, 5 out-of-range indices and isolated store at offset 262140
+host read-only block between inaccessible pages, page size 4096
+PASS aarch64 O3 64 words, 5 out-of-range indices and isolated store at offset 262140
+PASS wasm32 O0 64 words, 5 out-of-range indices and isolated store at offset 262140
+PASS wasm32 O1 64 words, 5 out-of-range indices and isolated store at offset 262140
+PASS wasm32 O2 64 words, 5 out-of-range indices and isolated store at offset 262140
+PASS wasm32 O3 64 words, 5 out-of-range indices and isolated store at offset 262140
+UTC 2026-12-30T14:40:41Z, exit 0
+
+UTC 2026-12-30T14:41:07Z, local changes to cb1c25a5b28bf908e8ac4a7afcff6bb0570daaa1, Linux AArch64
+$ python3 -B -m verification.edit_blocks
+aarch64 f32 expand [('update', 9, 10367), ('increment', 10, 14571), ('transform', 65, 101650), ('shift_left', 12, 4187)]
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 f32 expand O0 2704 837fdd45ee8daecd39493f5dcb271c26ed35cbaf580a655a442ae5fae6066634
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 f32 expand O1 2128 947e3dec2d0e27d635ce97a2d3d179860d6285f75f0c77185486f703e8e0b7e0
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 f32 expand O2 2096 96f91ef5492dfda2f35b34f4632b088943623764e81f35b0b1ad42911017c1c6
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 f32 expand O3 2096 96f91ef5492dfda2f35b34f4632b088943623764e81f35b0b1ad42911017c1c6
+aarch64 f32 keep [('update', 9, 10367), ('increment', 10, 14571), ('transform', 65, 101650), ('shift_left', 12, 4187)]
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 f32 keep O0 1448 75d8282c0c2238f0f2c160aad8498afe110ede0f955ca929b8744b78abd28d53
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 f32 keep O1 752 e385b43948e41ecef4a279053c1a3a412079bb2fdcd6b029ac3eff4603a7e017
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 f32 keep O2 752 e385b43948e41ecef4a279053c1a3a412079bb2fdcd6b029ac3eff4603a7e017
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 f32 keep O3 752 e385b43948e41ecef4a279053c1a3a412079bb2fdcd6b029ac3eff4603a7e017
+aarch64 f32 4 [('update', 9, 10367), ('increment', 10, 14571), ('transform', 65, 101650), ('shift_left', 12, 4187)]
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 f32 4 O0 1640 4a9016fd8678de20bedab59046bd272eea9c21186d32990b677ed30d7693af89
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 f32 4 O1 960 b0eca71d0712b5b7e54db1418bdefbd0300b6eb744e48c07ac3beae817a4fcde
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 f32 4 O2 928 1c803f8590031fa08a007644016458886b6c0e3ba118af43632cbf271e00dda8
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 f32 4 O3 928 1c803f8590031fa08a007644016458886b6c0e3ba118af43632cbf271e00dda8
+riscv64 f32 expand [('update', 9, 10367), ('increment', 10, 14571), ('transform', 65, 101650), ('shift_left', 12, 4187)]
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 f32 expand O0 3120 077867ec1f2b3d231934eb7a607d170b8f65c8dcdcb2edffdf1897cdc7f73bf6
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 f32 expand O1 2288 55afc57cc66484c865853b61b99af7319f23fd460d5c0851ccd20396f1908782
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 f32 expand O2 2248 b53e0e28232c4a9d465fe4f953f0c4fbfc6e6ead7eefb7169ec348ef1eaaa025
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 f32 expand O3 2248 b53e0e28232c4a9d465fe4f953f0c4fbfc6e6ead7eefb7169ec348ef1eaaa025
+riscv64 f32 keep [('update', 9, 10367), ('increment', 10, 14571), ('transform', 65, 101650), ('shift_left', 12, 4187)]
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 f32 keep O0 1992 2223f1a65469ea83cd27229e73fca3805d6b9fe35c1976d5334f62aa38333b15
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 f32 keep O1 912 60f8268c88822d3402ffbf7c9829acd163c34053d16ec2b3c4330eed3c49d0eb
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 f32 keep O2 912 60f8268c88822d3402ffbf7c9829acd163c34053d16ec2b3c4330eed3c49d0eb
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 f32 keep O3 912 60f8268c88822d3402ffbf7c9829acd163c34053d16ec2b3c4330eed3c49d0eb
+riscv64 f32 4 [('update', 9, 10367), ('increment', 10, 14571), ('transform', 65, 101650), ('shift_left', 12, 4187)]
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 f32 4 O0 2160 8b87f32bd19d096a0ca8d2ba20a0cad8d1a52ff32f775ee174788d845b99a8eb
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 f32 4 O1 1112 dae569de09048a103ae31dd5b21dff86fde7c3f5e6828bfc6988d44bfdbb5652
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 f32 4 O2 1072 567859b0d095518812a7fbe00a84d18e3e25077cab6439a758fc111d0a523f5e
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 f32 4 O3 1072 567859b0d095518812a7fbe00a84d18e3e25077cab6439a758fc111d0a523f5e
+x86_64 f32 expand [('update', 9, 10367), ('increment', 10, 14571), ('transform', 65, 101650), ('shift_left', 12, 4187)]
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 f32 expand O0 4016 2fb575c0de8fd4cc485d2f598bff9f36f229c88f710e81816e467e6b4ed47eb6
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 f32 expand O1 3016 7ecf368274738f51331b6e00626513510ad6d8d47d8c5aa02ca1cdde9d3196d5
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 f32 expand O2 3000 4679ee0b465d159208866fe1c417e3adb05d240622db7e579e7628f85abf513c
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 f32 expand O3 3000 4679ee0b465d159208866fe1c417e3adb05d240622db7e579e7628f85abf513c
+x86_64 f32 keep [('update', 9, 10367), ('increment', 10, 14571), ('transform', 65, 101650), ('shift_left', 12, 4187)]
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 f32 keep O0 1376 562e42531f26e157a5a8e8a1cda3dece7c646489c331acc07a1b774e309b5f79
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 f32 keep O1 984 f3a3de2579f9d0feb052b12c8c2b6095e687051684dd44ddc4ea218833320d95
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 f32 keep O2 984 f3a3de2579f9d0feb052b12c8c2b6095e687051684dd44ddc4ea218833320d95
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 f32 keep O3 984 f3a3de2579f9d0feb052b12c8c2b6095e687051684dd44ddc4ea218833320d95
+x86_64 f32 4 [('update', 9, 10367), ('increment', 10, 14571), ('transform', 65, 101650), ('shift_left', 12, 4187)]
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 f32 4 O0 1584 c0c7663d23603276cf8bd6d0ff3eea2e7b7acbf650e4d5bfe35fd1f4da027dbd
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 f32 4 O1 1096 3474d334817ea1e9fb878b9986c9896d526368912b833a2bd4c8253c7d5985f9
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 f32 4 O2 1080 51915732cb17426d4bbe297078a87336ada54f4256586b1896fb0515969edbb6
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 f32 4 O3 1080 51915732cb17426d4bbe297078a87336ada54f4256586b1896fb0515969edbb6
+wasm32 f32 expand [('update', 9, 10367), ('increment', 10, 14571), ('transform', 65, 101650), ('shift_left', 12, 4187)]
+PASS Node Wasm32 C11 guest, zero imports
+PASS wasm32 f32 expand O0 7852 b0ae6901b5aedd8a1ca2b6a3053b2dd559538c981bbc300e9ba5c61e49b9492a
+PASS Node Wasm32 C11 guest, zero imports
+PASS wasm32 f32 expand O1 2837 4574b19471faeea5aa75b99f760179ca3803bde8de62637a8187c345bb1667d7
+PASS Node Wasm32 C11 guest, zero imports
+PASS wasm32 f32 expand O2 2819 d4e1268ba985b446eaa1a05c4062890c4efa4a7a83c6ba19b346b1535931e4a3
+PASS Node Wasm32 C11 guest, zero imports
+PASS wasm32 f32 expand O3 2819 d4e1268ba985b446eaa1a05c4062890c4efa4a7a83c6ba19b346b1535931e4a3
+wasm32 f32 keep [('update', 9, 10367), ('increment', 10, 14571), ('transform', 65, 101650), ('shift_left', 12, 4187)]
+PASS Node Wasm32 C11 guest, zero imports
+PASS wasm32 f32 keep O0 894 fb891e942b9288ef29598b96eaf2bfe0955b00e3a0a6822cedf9601b1876cf3b
+PASS Node Wasm32 C11 guest, zero imports
+PASS wasm32 f32 keep O1 444 74a711538e99f5fc4e11ce65a2a100702f5f919079add5622996673dea6dc28c
+PASS Node Wasm32 C11 guest, zero imports
+PASS wasm32 f32 keep O2 413 77c24b772740502fa36fe8e6ce83337368bbcb6031be6345d09c52962016b28d
+PASS Node Wasm32 C11 guest, zero imports
+PASS wasm32 f32 keep O3 413 77c24b772740502fa36fe8e6ce83337368bbcb6031be6345d09c52962016b28d
+wasm32 f32 4 [('update', 9, 10367), ('increment', 10, 14571), ('transform', 65, 101650), ('shift_left', 12, 4187)]
+PASS Node Wasm32 C11 guest, zero imports
+PASS wasm32 f32 4 O0 1769 00062507752c4d0c4c8542dee146450b6062c552c1377002fcc139e0e668fbdb
+PASS Node Wasm32 C11 guest, zero imports
+PASS wasm32 f32 4 O1 687 3458f595a9418f2b985b48b485af508a6dc0af97e96c4a4e3f6deb1989a24460
+PASS Node Wasm32 C11 guest, zero imports
+PASS wasm32 f32 4 O2 659 e37c3389dca14dc79a83e652fc43c4bea3cad599e6d6a7eea1c158bd2a1105ec
+PASS Node Wasm32 C11 guest, zero imports
+PASS wasm32 f32 4 O3 659 e37c3389dca14dc79a83e652fc43c4bea3cad599e6d6a7eea1c158bd2a1105ec
+aarch64 f64 expand [('update', 9, 10367), ('increment', 10, 14571), ('transform', 65, 103442), ('shift_left', 12, 4187)]
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 f64 expand O0 2704 45c7dc668ad845a3af0fb7cbc629b1f72c2cf85ce89e6ab6aa4c1613b6852966
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 f64 expand O1 2128 f7ce44fcfc472892847445fcbac0ea05e82453a17812a1aec4ddde17e99696bd
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 f64 expand O2 2096 d1d481018f2efa0bad719dcbc7d7926197d604e270f33ac4a322e89f5ce0c580
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 f64 expand O3 2096 d1d481018f2efa0bad719dcbc7d7926197d604e270f33ac4a322e89f5ce0c580
+aarch64 f64 keep [('update', 9, 10367), ('increment', 10, 14571), ('transform', 65, 103442), ('shift_left', 12, 4187)]
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 f64 keep O0 1448 3f0e39efb501d4b85e447cdb5ad52c464a44abf18c389e58a21d9c7318433770
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 f64 keep O1 752 9fe0270333a0f33f0218bc78ab2761a14a25190be36241364aafcd6672045784
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 f64 keep O2 752 9fe0270333a0f33f0218bc78ab2761a14a25190be36241364aafcd6672045784
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 f64 keep O3 752 9fe0270333a0f33f0218bc78ab2761a14a25190be36241364aafcd6672045784
+aarch64 f64 4 [('update', 9, 10367), ('increment', 10, 14571), ('transform', 65, 103442), ('shift_left', 12, 4187)]
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 f64 4 O0 1640 1fa5069fb6dc19c4ca1a97772f0a440b32c36f4839c3fb9debaba880aa223a92
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 f64 4 O1 960 4a203a1eb43c45c7320f72cd5445780fe75844b0c5b4bc572bb8929382e6fb2e
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 f64 4 O2 928 3283b7bd2a7a190521cc9a5b0f358cd479755d851acf8997d5c7571f2b3d03c0
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 f64 4 O3 928 3283b7bd2a7a190521cc9a5b0f358cd479755d851acf8997d5c7571f2b3d03c0
+riscv64 f64 expand [('update', 9, 10367), ('increment', 10, 14571), ('transform', 65, 103442), ('shift_left', 12, 4187)]
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 f64 expand O0 3120 12d0f87c72ef715b86d282232f2f1967d5f8937af0db429bba549c1e96e5cc2c
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 f64 expand O1 2288 0d8316bd0aafed2c75b9fa305a30937dd645341e2b518e8b5338828c71eefe68
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 f64 expand O2 2248 6dc52081b5aa703ca83cdd87d13d79748e991c267dd6f3c5ba4a54e8f13873db
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 f64 expand O3 2248 6dc52081b5aa703ca83cdd87d13d79748e991c267dd6f3c5ba4a54e8f13873db
+riscv64 f64 keep [('update', 9, 10367), ('increment', 10, 14571), ('transform', 65, 103442), ('shift_left', 12, 4187)]
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 f64 keep O0 1992 bb2b7c85bb8fb361139b23bb5b4da340fd4442fa34815161a2b555b6b86e2c52
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 f64 keep O1 912 a8e2a725714377fab1efa53940192718889a011cb4d9c4b06871975a50450c0d
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 f64 keep O2 912 a8e2a725714377fab1efa53940192718889a011cb4d9c4b06871975a50450c0d
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 f64 keep O3 912 a8e2a725714377fab1efa53940192718889a011cb4d9c4b06871975a50450c0d
+riscv64 f64 4 [('update', 9, 10367), ('increment', 10, 14571), ('transform', 65, 103442), ('shift_left', 12, 4187)]
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 f64 4 O0 2160 8bd4c9b82477632635bd01b89b3bfb9a8e532d2dd7688fce4ce37fc4246239ae
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 f64 4 O1 1112 73d825c287ad21863d9e52f925e4fefbc9933badc47d248fecbe82f612975025
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 f64 4 O2 1072 47f55aa8dab4a26739d68acc208f505f9b6ca0fe4b58a7c419a6ae9538426474
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 f64 4 O3 1072 47f55aa8dab4a26739d68acc208f505f9b6ca0fe4b58a7c419a6ae9538426474
+x86_64 f64 expand [('update', 9, 10367), ('increment', 10, 14571), ('transform', 65, 103442), ('shift_left', 12, 4187)]
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 f64 expand O0 4752 814614152f26d8040f68f7d3a5c5af0949366d182deb064f2168fa14706a927d
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 f64 expand O1 3048 7185a1f930ca4eb8ddac3c742f2154b5ffefafe6cf352e045d7bc49d18fd73b7
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 f64 expand O2 3032 2da1827ba19db36938c42a1c9961927ef133e12e71ff15c39944df4c27f05e09
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 f64 expand O3 3032 2da1827ba19db36938c42a1c9961927ef133e12e71ff15c39944df4c27f05e09
+x86_64 f64 keep [('update', 9, 10367), ('increment', 10, 14571), ('transform', 65, 103442), ('shift_left', 12, 4187)]
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 f64 keep O0 1424 3cc7be7b3693a2602cb9ebc6c23d166ab16221090abd6649b5696fd2bf052134
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 f64 keep O1 984 8d80c335dfe88256c3e1f3a0a1d735abb5407b79a7d2f5554a349c4491748904
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 f64 keep O2 984 8d80c335dfe88256c3e1f3a0a1d735abb5407b79a7d2f5554a349c4491748904
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 f64 keep O3 984 8d80c335dfe88256c3e1f3a0a1d735abb5407b79a7d2f5554a349c4491748904
+x86_64 f64 4 [('update', 9, 10367), ('increment', 10, 14571), ('transform', 65, 103442), ('shift_left', 12, 4187)]
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 f64 4 O0 1792 30b5b0464cec569d16539bd1bc70ca5c73ed4b61bb5cf80ad8c545628edd3561
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 f64 4 O1 1112 33dfcecef0b30178ced2ebcfbf34cee05d998ed8e712cca6b24583f3c6f9e94b
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 f64 4 O2 1096 988b002e2fae21cab9d8e0b1b2d345d1d4b01248396176859dff33391239114f
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 f64 4 O3 1096 988b002e2fae21cab9d8e0b1b2d345d1d4b01248396176859dff33391239114f
+wasm32 f64 expand [('update', 9, 10367), ('increment', 10, 14571), ('transform', 65, 103442), ('shift_left', 12, 4187)]
+PASS Node Wasm32 C11 guest, zero imports
+PASS wasm32 f64 expand O0 7868 b4f0dcd7baf780ca8ba906ff431c28a177eaa313866a1638fbc848cafb3d53bb
+PASS Node Wasm32 C11 guest, zero imports
+PASS wasm32 f64 expand O1 2853 b68732b7d2fad2693f3c81ff8f9471a807a9ce5942b54d9970a94a05c759390a
+PASS Node Wasm32 C11 guest, zero imports
+PASS wasm32 f64 expand O2 2835 a677f7ce1e23e980d8ec6df85c8e2fb8b04e7303264890984d09c3e8ba4db546
+PASS Node Wasm32 C11 guest, zero imports
+PASS wasm32 f64 expand O3 2835 a677f7ce1e23e980d8ec6df85c8e2fb8b04e7303264890984d09c3e8ba4db546
+wasm32 f64 keep [('update', 9, 10367), ('increment', 10, 14571), ('transform', 65, 103442), ('shift_left', 12, 4187)]
+PASS Node Wasm32 C11 guest, zero imports
+PASS wasm32 f64 keep O0 894 68a9e029c5b95847cf0f9bd0a9367ba2debbe88d49dff022ee2ca5a11aae1ac0
+PASS Node Wasm32 C11 guest, zero imports
+PASS wasm32 f64 keep O1 444 3351f3e3dbae347a759fd4c8d4131d0c5e20ce6a87fe4f3e9da80d8d7f7cd492
+PASS Node Wasm32 C11 guest, zero imports
+PASS wasm32 f64 keep O2 413 64b5b3897b813c6565b6b8370afbbc0a372bad20c39ce060731e17f4b6674983
+PASS Node Wasm32 C11 guest, zero imports
+PASS wasm32 f64 keep O3 413 64b5b3897b813c6565b6b8370afbbc0a372bad20c39ce060731e17f4b6674983
+wasm32 f64 4 [('update', 9, 10367), ('increment', 10, 14571), ('transform', 65, 103442), ('shift_left', 12, 4187)]
+PASS Node Wasm32 C11 guest, zero imports
+PASS wasm32 f64 4 O0 1769 36c5fe3df7493907a3f70df55a41e622af9ab28923b393c24524371ec7953f83
+PASS Node Wasm32 C11 guest, zero imports
+PASS wasm32 f64 4 O1 688 b006438909b0800b0730e74178c0b18ea6eababcec267236d6617b3adff73a95
+PASS Node Wasm32 C11 guest, zero imports
+PASS wasm32 f64 4 O2 660 552c3c7b679ffe1e4eb40beb0acdf352a58c5dbdee8546b122aa0c6e6f652f9c
+PASS Node Wasm32 C11 guest, zero imports
+PASS wasm32 f64 4 O3 660 552c3c7b679ffe1e4eb40beb0acdf352a58c5dbdee8546b122aa0c6e6f652f9c
+UTC 2026-12-30T14:43:29Z, exit 0

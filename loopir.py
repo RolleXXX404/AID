@@ -448,7 +448,7 @@ class LoopEmitter(Emitter):
         return super().ref(value)
 
     def store_index(self, inst):
-        return self.index_operand(self.trace.stores.get(id(inst)), inst.index, 32)
+        return self.index_operand(self.trace.stores.get(id(inst)), super().store_index(inst), 32)
 
     def new_label(self):
         self.labels += 1

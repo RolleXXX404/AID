@@ -567,7 +567,7 @@ impl<'a, 's> Proof<'a, 's> {
                 for (&id, (_, ty)) in args.iter().zip(&f.params) {
                     actual.push(
                         if let Expr::Reference(token, _) = self.program.exprs[id].kind {
-                            if ty.block {
+                            if ty.block && !self.params[self.proc.root(token.text)].1.writable() {
                                 Argument::Block(self.proc.root(token.text))
                             } else {
                                 let cells = (0..ty.cells(&self.program.records))
@@ -1203,6 +1203,7 @@ impl<'a, 's> Proof<'a, 's> {
             .block_loans
             .get(base.text)
             .map(|p| p.ty)
+            .or_else(|| self.loans.get(base.text).map(|p| p.0))
             .or_else(|| self.params.get(base.text).map(|p| p.1))
             .ok_or_else(|| base.error("E70", "unknown record block"))?;
         let sub = &self.program.exprs[index];

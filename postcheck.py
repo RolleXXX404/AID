@@ -370,9 +370,9 @@ class Obligations:
         }
         for i, ((n, ty), x) in enumerate(zip(fn.params, inst.args, strict=True)):
             if isinstance(x, LoanRef):
-                if ty.block:
-                    # A record block can only be borrowed immutably. Keep its
-                    # identity and materialize just the cells a contract uses.
+                if ty.block and not self.params[x.resource][1].writable:
+                    # The entry state suffices only for an immutable root.
+                    # A loan of an edit block must see preceding stores.
                     self.block_loans[n.s] = (ty, x.resource, i if fn.requires else None)
                     continue
                 cells = [

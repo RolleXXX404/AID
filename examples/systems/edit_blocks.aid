@@ -1,0 +1,41 @@
+// An explicit prefix bound prevents a partial update on refusal.
+const N: u32 = 6;
+struct Element layout(size=32, align=16) {
+    id: u32 at 4;
+    value: u64 at 16;
+}
+
+internal proc update(dst: edit view<Element,N>, active: u32) -> u32
+    uses [read(dst), write(dst)]
+    requires [active <= N]
+    ensures [
+        result == 0,
+        active == 0 => unwritten(dst),
+        active != 0 => !unwritten(dst),
+        all i in 0..N {
+            dst[i].id == old(dst[i].id) &&
+            (i < active => dst[i].value == old(dst[i].value) +% 1) &&
+            (i >= active => dst[i].value == old(dst[i].value))
+        }
+    ] {
+    for i in 0..active limit N {
+        dst[i].value +%= 1;
+    }
+    return 0;
+}
+
+proc increment(dst: edit view<Element,N>, active: u32) -> u32
+    uses [read(dst), write(dst)]
+    ensures [
+        active > N => result == 1 && unwritten(dst),
+        active <= N => result == 0,
+        active == 0 => unwritten(dst),
+        all i in 0..N {
+            dst[i].id == old(dst[i].id) &&
+            (active <= N && i < active => dst[i].value == old(dst[i].value) +% 1) &&
+            (i >= active || active > N => dst[i].value == old(dst[i].value))
+        }
+    ] {
+    guard active <= N else return 1;
+    return update(&mut dst, active);
+}

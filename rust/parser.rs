@@ -316,6 +316,19 @@ impl<'s> Parser<'s> {
         if self.fp {
             effects.retain(|e| e.at.text != "fp");
         }
+        for (param, ty) in &params {
+            if ty.block
+                && ty.writable()
+                && !effects
+                    .iter()
+                    .any(|e| e.at.text == "write" && e.name.text == param.text)
+            {
+                return Err(param.error(
+                    "E94",
+                    "an edit block needs write permission, use loan for read-only access",
+                ));
+            }
+        }
         let order = if self.accept("ordered")? {
             self.expect("[")?;
             Some(self.list("]", Self::name)?)
@@ -410,8 +423,8 @@ impl<'s> Parser<'s> {
             self.take()?;
         }
         let (_, mut ty) = self.param_type(name)?;
-        if ty.block && mode != Mode::Loan {
-            return Err(name.error("E94", "a block of records requires a shared loan"));
+        if ty.block && !matches!(mode, Mode::Loan | Mode::Edit) {
+            return Err(name.error("E94", "a block of records requires loan or edit"));
         }
         if mode != Mode::Plain
             && ty.kind != Kind::View

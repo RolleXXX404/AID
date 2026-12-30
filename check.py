@@ -1366,7 +1366,7 @@ class Checker:
                 ty=self.resources.get(root)
                 if not ty or not ty.writable or ('write',root) not in self.effects:
                     name.fail('E98','store needs own or edit memory and write permission')
-                if i>=ty.size:
+                if i>=ty.cells:
                     st.t.fail('E24','store outside object')
                 field=ty.element(i)
                 val=self.value(env,rhs,field.domain or field.width)

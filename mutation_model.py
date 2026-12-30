@@ -347,7 +347,7 @@ class Side:
                 action = 'publish' if ty.kind == 'slot' else 'consume'
                 self.outputs.append(self.p.outcome(action, key))
             if ty.kind == 'slot' or (ty.writable and key not in local):
-                for i in range(ty.size):
+                for i in range(ty.cells):
                     if (key, i) in hidden:
                         continue
                     width = ty.element(i).width

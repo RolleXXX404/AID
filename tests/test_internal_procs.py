@@ -216,6 +216,21 @@ def cases():
 
 
 class InternalTests(unittest.TestCase):
+    def test_scoped_borrows_inside_helpers_preserve_the_external_trace(self):
+        source = """internal proc f(v:edit view<u32,1>)->u32 uses[read(v),write(v)] {
+            edit v as slot1 {slot1[0]=17;}
+            loan v as frozen {return frozen[0];}
+        }
+        fn check_value(v:loan view<u32,1>)->u32 uses[read(v)]{loan v as tmp{return tmp[0];}}
+        proc g(dst:edit view<u32,1>)->u32 uses[read(dst),write(dst)]{
+            let status=f(&mut dst);return check_value(&dst);
+        }"""
+        output = run(compile_source(source), 'g', [[0]], store_values=True)
+        self.assertEqual(output['result'], 17)
+        self.assertEqual(
+            output['events'], [['store', 'dst', 0, 17], ['read', 'dst', 0], ['read', 'dst', 0]]
+        )
+
     def test_examples_and_failures(self):
         for number, (text, expected) in enumerate(cases()):
             with self.subTest(case=number):

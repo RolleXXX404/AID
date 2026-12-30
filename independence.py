@@ -117,7 +117,9 @@ def public(out, local, hidden=()):
         op, key = event[:2]
         if op in MEMORY:
             concealed = op == 'store' and (key in local or (key, event[2]) in hidden)
-            events.append(event[:3] if concealed else event)
+            # Only the stored value is hidden. For a record block the row
+            # and field are both part of the observable address.
+            events.append(event[:-1] if concealed else event)
     return dict(
         result=out['result'],
         actions=out['actions'],

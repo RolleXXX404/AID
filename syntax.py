@@ -643,8 +643,8 @@ class Parser:
         self.take(':')
         qualifier = self.take() if self.cur.s in ('own','loan','edit') else None
         _,ty=self.param_type(name)
-        if ty.block and (qualifier is None or qualifier.s != 'loan'):
-            name.fail('E94', 'a block of records requires a shared loan')
+        if ty.block and (qualifier is None or qualifier.s not in ('loan', 'edit')):
+            name.fail('E94', 'a block of records requires loan or edit')
         if qualifier:
             if ty.kind!='view' and not (qualifier.s=='own' and ty.kind in ('slot','receipt')):
                 qualifier.fail('E94','expected a memory object or an owned linear endpoint')
@@ -695,9 +695,9 @@ class Parser:
             key.fail('E51', 'select a record by index before selecting its field')
         return ty.record.index(key)
 
-    def indexed(self, base, *, read=False):
+    def indexed(self, base, *, allow_block=False):
         ty = self.params.get(base.s)
-        if ty and ty.record and not (ty.block and read):
+        if ty and ty.record and not (ty.block and allow_block):
             base.fail('E51', f'select a named field of {ty.record.name.s}')
         self.take('[')
         return bool(ty and ty.block)
@@ -861,6 +861,11 @@ class Parser:
                 effects = self.items(']', self.effect)
                 if self.fp:
                     effects = [effect for effect in effects if effect[0].s != 'fp']
+            for param, ty in params:
+                if ty.block and ty.writable and not any(
+                    op.s == 'write' and obj.s == param.s for op, obj, _ in effects
+                ):
+                    param.fail('E94', 'an edit block needs write permission, use loan for read-only access')
             order = None
             if self.cur.s == 'ordered':
                 self.take()
@@ -1175,15 +1180,25 @@ class Parser:
             else:
                 slot, op = t, 'store'
             member = self.cur.s == '.'
+            block = False
             if member:
                 i = self.member(slot)
             else:
-                self.indexed(slot)
+                block = self.indexed(slot, allow_block=op == 'store')
                 if op == 'store':
                     i, store_index = self.static_subscript()
                 else:
                     i = self.nat()
                 self.take(']')
+                if block:
+                    if self.cur.s != '.':
+                        slot.fail('E51', 'a block store needs an indexed record and a field')
+                    column = self.member(slot, block=True)
+                    ty = self.params[slot.s]
+                    if i >= ty.size:
+                        t.fail('E24', 'store outside record block')
+                    row = i
+                    i = row * len(ty.record.fields) + column
             if op == 'stage':
                 self.stage_count += 1
             update = None
@@ -1192,11 +1207,12 @@ class Parser:
             self.take('=')
             rhs = self.expr()
             if update:
-                lhs = (
-                    Node(slot, 'member', (i,))
-                    if member
-                    else Node(slot, 'index', (Node(slot, 'lit', (i,), store_index),))
-                )
+                if member:
+                    lhs = Node(slot, 'member', (i,))
+                elif block:
+                    lhs = Node(slot, 'row_field', (Node(slot, 'lit', (row,), store_index), column))
+                else:
+                    lhs = Node(slot, 'index', (Node(slot, 'lit', (i,), store_index),))
                 rhs = Node(update, update.s, (lhs, rhs))
             args = (slot, i, rhs)
         elif op in ('publish', 'cancel', 'consume', 'retain'):
@@ -1405,7 +1421,7 @@ class Parser:
             elif self.cur.s == '.':
                 n = self.wire_expr(name, child)
             elif self.cur.s == '[':
-                block = self.indexed(name, read=True)
+                block = self.indexed(name, allow_block=True)
                 if self.in_post and self.cur.s in self.indices:
                     source = self.cur
                     value, _ = self.static_subscript()

@@ -223,6 +223,10 @@ class _Activation:
             for name, updated in called.get('objects', {}).items():
                 self.env[references[name]] = updated
             for event in called['events']:
+                if event[0] in ('loan', 'edit', 'end'):
+                    # These local names end inside the callee. Only its
+                    # actual memory operations belong to the caller trace.
+                    continue
                 if event[0] not in ('read', 'store'):
                     raise AssertionError('unexpected internal effect')
                 self.events.append([event[0], references[event[1]], *event[2:]])
@@ -394,11 +398,18 @@ class _Activation:
                     del self.env[local]
             elif op == 'store':
                 key = self.root(a[0].s)
-                index = self.types[key].field(a[1])
-                self.env[key][index] = yield from self.expr(a[2])
-                self.events.append(['store', key, index])
+                ty = self.types[key]
+                index = ty.field(a[1])
+                value = yield from self.expr(a[2])
+                if ty.block:
+                    row = a[1] // len(ty.record.fields)
+                    self.env[key][row][index] = value
+                    self.events.append(['store', key, row, index])
+                else:
+                    self.env[key][index] = value
+                    self.events.append(['store', key, index])
                 if self.store_values:
-                    self.events[-1].append(self.env[key][index])
+                    self.events[-1].append(value)
             elif op == 'stage':
                 self.fields[self.root(a[0].s), a[1]] = yield from self.expr(a[2])
             elif op == 'return':

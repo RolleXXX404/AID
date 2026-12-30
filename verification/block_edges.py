@@ -1,4 +1,4 @@
-"""Read the last valid word of a maximal loan on the host and in Wasm."""
+"""Read and update the very last word of a maximal block on the host and in Wasm."""
 
 from pathlib import Path
 import subprocess
@@ -18,6 +18,11 @@ proc final_word(rows:loan view<Page,64>, n:u64)->u32 uses[read(rows)]
     guard n<64 else return 0;
     return rows[n].tail;
 }
+proc replace_last(rows:edit view<Page,64>, value:u32)->u32 uses[read(rows),write(rows)]
+    ensures [result==0, rows[63].tail==value, !unwritten(rows)] {
+    rows[63].tail=value;
+    return 0;
+}
 """
 NATIVE = r"""
 #define _GNU_SOURCE
@@ -26,6 +31,7 @@ NATIVE = r"""
 #include <unistd.h>
 #include <stdlib.h>
 #include <stdio.h>
+#include <string.h>
 #define CHECK(x) do { if(!(x)) abort(); } while(0)
 int main(void) {
     long page=sysconf(_SC_PAGESIZE);
@@ -36,6 +42,13 @@ int main(void) {
     Aid_Page *data=(Aid_Page *)(void *)(region+page);
     CHECK(!mprotect(data,size,PROT_READ|PROT_WRITE));
     for(unsigned i=0;i<64;i++) data[i].tail=111+i;
+    unsigned char *copy=malloc(size);
+    CHECK(copy);
+    memcpy(copy,data,size);
+    CHECK(replace_last(data,UINT32_MAX)==0 && data[63].tail==UINT32_MAX);
+    CHECK(!memcmp(copy,data,size-4));
+    CHECK(replace_last(data,174)==0 && !memcmp(copy,data,size));
+    free(copy);
     CHECK(!mprotect(data,size,PROT_READ));
     for(uint64_t i=0;i<64;++i) CHECK(final_word(data,i)==111+i);
     const uint64_t outside[]={64,65,UINT32_MAX,UINT64_C(1)<<32,UINT64_MAX};
@@ -59,6 +72,13 @@ assert.equal(block.count,64)
 assert.equal(block.bytes,memory.buffer.byteLength)
 assert.equal(63*stride+fields[0].offset,block.bytes-4)
 for(let i=0;i<64;i++) word.setUint32(i*stride+fields[0].offset, 111+i,true)
+const saved=new Uint8Array(memory.buffer).slice()
+assert(abi.exports.find(e=>e.name==='replace_last').arguments[0].writable)
+assert.equal(api.replace_last(0,0xffffffff),0)
+assert.equal(word.getUint32(block.bytes-4,true),0xffffffff)
+assert.deepEqual(saved.subarray(0,-4),new Uint8Array(memory.buffer,0,block.bytes-4))
+assert.equal(api.replace_last(0,174),0)
+assert.deepEqual(saved,new Uint8Array(memory.buffer))
 for(let i=0;i<64;i++) assert.equal(api.final_word(0,BigInt(i)),111+i)
 for(const n of [64n,65n,0xffffffffn,0x100000000n,0xffffffffffffffffn])assert.equal(api.final_word(0,n),0)
 """
@@ -68,7 +88,7 @@ def main():
     for target in [native_target(), 'wasm32']:
         m, ir, proofs = checked(SOURCE, target, 'expand')
         require(
-            proofs[0].conditions == 65,
+            [proof.conditions for proof in proofs] == [65, 3],
             'expected one postcondition for each valid word and one for rejection',
         )
         with TemporaryDirectory() as work:
@@ -76,7 +96,9 @@ def main():
             for level in range(4):
                 if target == 'wasm32':
                     with group_claims(8):
-                        files, _ = generate(m, SOURCE.encode(), level, False, wasm_export=('final_word',))
+                        files, _ = generate(
+                            m, SOURCE.encode(), level, False, wasm_export=('final_word', 'replace_last')
+                        )
                     for file in ('module.mjs', 'module.wasm'):
                         (folder / file).write_bytes(files[file])
                     subprocess.run(
@@ -106,7 +128,7 @@ def main():
                     )
                     subprocess.run([folder / 'test'], cwd=folder, check=True, timeout=30)
                 print(
-                    f'PASS {target} O{level} 64 words and 5 out-of-range indices, last offset 262140',
+                    f'PASS {target} O{level} 64 words, 5 out-of-range indices and isolated store at offset 262140',
                     flush=True,
                 )
 

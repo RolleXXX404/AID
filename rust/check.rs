@@ -1743,7 +1743,7 @@ impl<'s> Checker<'_, 's> {
                             "store requires exclusive memory and write permission",
                         )
                     })?;
-                if *index >= u64::from(ty.count) {
+                if *index >= ty.cells(self.records) {
                     return Err(at.error("E24", "store outside object"));
                 }
                 let field = ty.element(self.records, *index);

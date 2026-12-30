@@ -43,11 +43,21 @@ impl<'s> Parser<'s> {
             at
         };
         let member = self.current.text == ".";
+        let block = self
+            .params
+            .get(slot.text)
+            .copied()
+            .filter(|ty| ty.block && at.text != "stage");
+        let mut projection = None;
         let mut induction = None;
         let index = if member {
             self.member(slot)?
         } else {
-            self.indexed(slot)?;
+            if block.is_some() {
+                self.expect("[")?;
+            } else {
+                self.indexed(slot)?;
+            }
             let key = if at.text != "stage" && self.indices.contains_key(self.current.text) {
                 let name = self.take()?.text;
                 let origin = self.indices[name];
@@ -57,7 +67,22 @@ impl<'s> Parser<'s> {
                 self.nat()?
             };
             self.expect("]")?;
-            key
+            if let Some(ty) = block {
+                if self.current.text != "." {
+                    return Err(
+                        slot.error("E51", "a block store needs an indexed record and a field")
+                    );
+                }
+                let column = self.member_at(slot, true)?;
+                if key >= u64::from(ty.count) {
+                    return Err(at.error("E24", "store outside record block"));
+                }
+                projection = Some((key, column));
+                let n = self.records[ty.record.expect("record block")].fields.len() as u64;
+                key * n + column
+            } else {
+                key
+            }
         };
         let update = if at.text != "stage"
             && matches!(
@@ -73,6 +98,10 @@ impl<'s> Parser<'s> {
         if let Some(operator) = update {
             let lhs = if member {
                 self.push(slot, Expr::Member(index))
+            } else if let Some((row, column)) = projection {
+                let k = self.push(slot, Expr::Literal(row));
+                self.exprs[k].induction = induction;
+                self.push(slot, Expr::RowField(k, column))
             } else {
                 let k = self.push(slot, Expr::Literal(index));
                 self.exprs[k].induction = induction;

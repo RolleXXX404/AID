@@ -1122,3 +1122,50 @@ fn exclusive_call_requires_disjoint_operands_and_preserves_no_stores() {
         "E72",
     );
 }
+
+#[test]
+fn edit_block_tracks_each_field_and_previous_version() {
+    let source = include_str!("../examples/systems/edit_blocks.aid");
+    let program = compile(source, Target::Aarch64).unwrap();
+    let ir = program.llvm_ir();
+    assert!(ir.contains("getelementptr [32 x i8], ptr %p0, i32 5, i32 16"));
+    error(
+        &source.replace("dst[i].value +%=", "dst[i+1].value +%="),
+        "E24",
+    );
+    error(&source.replace("value +%= 1", "value +%= 2"), "E72");
+    error(
+        &source.replace("active <= N else", "active <= 7 else"),
+        "E76",
+    );
+    let shared = "record R{x:u32;y:u32;}
+        fn after(a:loan view<R,2>)->u32 uses[read(a)] requires[a[1].y==7] = a[1].y;
+        proc test(a:edit view<R,2>)->u32 uses[read(a),write(a)]{
+            a[1].y=7;
+            return after(&a);
+        }";
+    compile(shared, Target::Wasm32).unwrap();
+    error(&shared.replace("a[1].y=7;", "a[1].x=7;"), "E76");
+    error(
+        &shared.replace("a[1].y=7;", "a[18446744073709551615].y=7;"),
+        "E24",
+    );
+}
+
+#[test]
+fn conjugation_requires_every_row_and_column() {
+    let source = include_str!("../examples/arithmetic/conjugate.aid");
+    compile(source, Target::Wasm32).unwrap();
+    let err = compile(
+        &source.replace("for i in 0..64", "for i in 0..63"),
+        Target::Wasm32,
+    )
+    .err()
+    .unwrap();
+    assert_eq!(err.code, "E72");
+    assert_eq!(
+        err.counterexample.unwrap().family,
+        Some(("i".to_owned(), 63))
+    );
+    error(&source.replace("= -src[i].im;", "= src[i].im;"), "E72");
+}

@@ -750,15 +750,26 @@ impl<'s> Writer<'_, 's> {
                     let (p, ty) = self.resources[self.proc.root(name.text)];
                     let w = ty.element(&self.module.program.records, *index).width;
                     let tyname = self.module.widths.llvm(*value);
-                    let (unit, offset) = ty.record.map_or((tyname, *index as usize), |id| {
-                        (
-                            "i8",
-                            self.module.program.records[id].fields[*index as usize].offset,
-                        )
-                    });
                     let v = self.value(&state, *value);
-                    let offset = self.induction(*induction, offset as u64, 32);
-                    let cell = self.fresh(format!("getelementptr {unit}, ptr %p{p}, i32 {offset}"));
+                    let cell = if ty.block {
+                        let rec = &self.module.program.records[ty.record.expect("record block")];
+                        let count = rec.fields.len();
+                        let offset = rec.fields[*index as usize % count].offset;
+                        let stride = rec.bytes;
+                        let row = self.induction(*induction, *index / count as u64, 32);
+                        self.fresh(format!(
+                            "getelementptr [{stride} x i8], ptr %p{p}, i32 {row}, i32 {offset}"
+                        ))
+                    } else {
+                        let (unit, offset) = ty.record.map_or((tyname, *index as usize), |id| {
+                            (
+                                "i8",
+                                self.module.program.records[id].fields[*index as usize].offset,
+                            )
+                        });
+                        let offset = self.induction(*induction, offset as u64, 32);
+                        self.fresh(format!("getelementptr {unit}, ptr %p{p}, i32 {offset}"))
+                    };
                     self.lines
                         .push(format!("  store {tyname} {v}, ptr {cell}, align {}", w / 8));
                 }

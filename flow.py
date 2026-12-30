@@ -161,7 +161,7 @@ def render(proc, graph: Graph) -> str:
 
     def field(name, index):
         ty = resources[name]
-        return f'{name}.{ty.field(index)}' if ty.record else f'{name}[{index}]'
+        return ty.label(name, index)
 
     def operation(inst):
         if isinstance(inst,Change):
