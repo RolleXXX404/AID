@@ -137,6 +137,8 @@ struct Proof<'a, 's> {
     // Scoped to the right-hand side of a lazy FP postcondition.
     status_filters: Vec<(u64, bool)>,
     quotients: BTreeMap<String, (u8, String, String)>,
+    store_paths: BTreeMap<&'s str, Vec<String>>,
+    unwritten: BTreeMap<&'s str, String>,
     serial: usize,
     reads: Vec<Acquisition<'s>>,
     cursors: BTreeMap<&'s str, Cursor>,
@@ -815,7 +817,12 @@ impl<'a, 's> Proof<'a, 's> {
                 Stmt::Move(..) | Stmt::Drop(..) => {}
                 Stmt::Store(name, index, value, _) => {
                     let v = self.program_value(&mut state, *value);
-                    state.memory.insert((self.proc.root(name.text), *index), v);
+                    let root = self.proc.root(name.text);
+                    let paths = self.store_paths.entry(root).or_default();
+                    if paths.last() != Some(&state.on) {
+                        paths.push(state.on.clone());
+                    }
+                    state.memory.insert((root, *index), v);
                 }
                 Stmt::Limit(..) => {}
                 Stmt::Scope { body, discard, .. } => {
@@ -963,6 +970,24 @@ impl<'a, 's> Proof<'a, 's> {
         Some(Symbol::new(self.define(field.width, raw), field))
     }
 
+    fn no_stores(&mut self, operand: Token<'s>) -> Result<Symbol> {
+        let name = operand.text;
+        if !self.bindings.is_empty() || !self.params.get(name).is_some_and(|(_, ty)| ty.writable())
+        {
+            return Err(operand.error("E70", "unwritten requires an edit or own memory parameter"));
+        }
+        if let Some(flag) = self.unwritten.get(name) {
+            return Ok(Symbol::new(flag.clone(), bool_ty()));
+        }
+        let predicate = match self.store_paths.get(name) {
+            Some(paths) => format!("(not (or {}))", paths.join(" ")),
+            None => "true".into(),
+        };
+        let flag = self.define(1, predicate);
+        self.unwritten.insert(name, flag.clone());
+        Ok(Symbol::new(flag, bool_ty()))
+    }
+
     fn outcome(&mut self, op: &str, name: &str) -> String {
         let mut paths = Vec::new();
         for exit in &self.exits {
@@ -1106,6 +1131,7 @@ impl<'a, 's> Proof<'a, 's> {
             Expr::Acquire(_) => {
                 return Err(at.error("E70", "acquire is unavailable in postconditions"));
             }
+            Expr::Outcome(operand) if at.text == "unwritten" => self.no_stores(*operand)?,
             Expr::Outcome(operand) => {
                 let (op, kind) = match at.text {
                     "published" => ("publish", Kind::Slot),
@@ -1867,6 +1893,8 @@ impl<'a, 's> Proof<'a, 's> {
             exits: Vec::new(),
             status_filters: Vec::new(),
             quotients: BTreeMap::new(),
+            store_paths: BTreeMap::new(),
+            unwritten: BTreeMap::new(),
             serial: 0,
             reads: Vec::new(),
             cursors: BTreeMap::new(),

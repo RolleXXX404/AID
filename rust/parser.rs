@@ -921,10 +921,13 @@ impl<'s> Parser<'s> {
             } else if self.in_post
                 && matches!(
                     name.text,
-                    "published" | "cancelled" | "consumed" | "retained"
+                    "published" | "cancelled" | "consumed" | "retained" | "unwritten"
                 )
                 && self.accept("(")?
             {
+                if self.in_pre && name.text == "unwritten" {
+                    return Err(name.error("E75", "write history is unavailable before the call"));
+                }
                 let operand = self.name()?;
                 self.expect(")")?;
                 self.push(name, Expr::Outcome(operand))

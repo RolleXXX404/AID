@@ -49,6 +49,7 @@ python3 -B -m verification.arithmetic.fixed
 python3 -B -m verification.arithmetic.float_model
 python3 -B -m verification.arithmetic.float_checks --samples 8
 python3 -B -m verification.arithmetic.horizon
+python3 -B -m verification.arithmetic.writes
 python3 -B -m verification.lexer_parity
 ```
 

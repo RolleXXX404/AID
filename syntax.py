@@ -1299,6 +1299,12 @@ class Parser:
                     args += (other, self.expr(depth=child))
                 self.take(')')
                 n = Node(name, name.s, args)
+            elif self.in_post and name.s == 'unwritten' and self.cur.s == '(':
+                if self.in_pre:
+                    name.fail('E75', 'write history is unavailable before the call')
+                self.take('(')
+                n = Node(name, 'unwritten', (self.name(),))
+                self.take(')')
             elif self.in_post and name.s in OUTCOMES and self.cur.s == '(':
                 self.take()
                 n = Node(name, 'outcome', (self.name(),))

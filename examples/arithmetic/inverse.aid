@@ -6,6 +6,8 @@ proc inverse(x:double, dst:edit Output) -> Status
     ensures [
         result == Status.Ok => x >= 0.25 && x <= 8.0 && dst.value == 1.0 / x,
         result == Status.Bad => !(x >= 0.25 && x <= 8.0),
+        result == Status.Ok => !unwritten(dst),
+        result != Status.Ok => unwritten(dst),
         result != Status.Ok => dst.value == old(dst.value)
             || (is_nan(dst.value) && is_nan(old(dst.value)))
     ] {

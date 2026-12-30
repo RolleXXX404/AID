@@ -167,7 +167,7 @@ def render_clause(expr, proc, substitutions=None):
             return f'{n.t.s}.{params[n.t.s].field(args[0])}'
         if op == 'index':
             return f'{n.t.s}[{show(args[0])}]'
-        if op == 'outcome':
+        if op in ('outcome', 'unwritten'):
             return f'{n.t.s}({args[0].s})'
         if op == 'reads':
             return f'reads({args[0].s})'
@@ -293,6 +293,7 @@ class Obligations:
         # definedness obligations, result and counterexample site stay global.
         self.memory_paths = None
         self.quotients = {}
+        self.store_paths = {}
         self.reads: list[Acquisition] = []
         self.cursors = {}
         self.call_reads = {}
@@ -640,6 +641,9 @@ class Obligations:
                     term = self.call(inst, on, fields) if inst.op == 'call' else self.compute(inst, fields, on)
                     self.define(inst.result.key, inst.result.width, term)
                 elif isinstance(inst,Store):
+                    # The verified store already carries the root of a move
+                    # or edit. Reaching the block executes all of its stores.
+                    self.store_paths.setdefault(inst.resource, {})[on] = None
                     fields[inst.resource,inst.index]=self.ref(inst.value)
                 elif isinstance(inst, Stage):
                     fields[inst.slot, inst.index] = self.ref(inst.value)
@@ -873,6 +877,15 @@ class Obligations:
             a = self.history(args[0], args[1], rank=True)
             b = self.history(args[2], args[3], rank=True)
             return Value(self.share(f'(bvult {a.term} {b.term})', 1), 1, valid=both(a.valid, b.valid))
+        if op == 'unwritten':
+            name = args[0].s
+            if self.bindings is not None or name not in self.params or not self.params[name][1].writable:
+                args[0].fail('E70', 'unwritten requires an edit or own memory parameter')
+            key = (op, name)
+            if key not in self.cache:
+                written = any_of(self.store_paths.get(name, ()))
+                self.cache[key] = self.share(f'(not {written})', 1)
+            return Value(self.cache[key], 1)
         if op == 'outcome':
             name = args[0].s
             action = OUTCOMES[t.s]

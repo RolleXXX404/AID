@@ -1,0 +1,13 @@
+proc accept(ready:signal<u32>, row:edit view<u32,2>) -> u32
+    uses [acquire(ready), write(row)]
+    ensures [
+        result == 1 => reads(ready) == 4 && unwritten(row),
+        result == 0 => !unwritten(row) && observed(ready, reads(ready)-1) != 0
+    ] {
+    let mut word:u32 = 0;
+    do {
+        word = acquire(ready);
+    } when word == 0 limit 4 exhausted return 1;
+    row[0] = word;
+    return 0;
+}
