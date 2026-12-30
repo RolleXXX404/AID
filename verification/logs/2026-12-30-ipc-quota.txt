@@ -1,0 +1,88 @@
+Host Linux aarch64, Python 3.13.5. AID Core 23f58dc7bab433789ab8364e723eaa1bc5b9d025, local blobs only
+$ python3 -B -m unittest -v verification.research.test_quota verification.research.test_ipc_model verification.research.test_protocol_guest
+test_accounting_faults_are_independent_of_the_queue (verification.research.test_quota.QuotaTests.test_accounting_faults_are_independent_of_the_queue) ... ok
+test_complete_recovery_traversal (verification.research.test_quota.QuotaTests.test_complete_recovery_traversal) ... ok
+test_cutoffs_and_replay_are_fail_closed (verification.research.test_quota.QuotaTests.test_cutoffs_and_replay_are_fail_closed) ... ok
+test_late_signal_keeps_the_old_identity_and_cannot_ack_three (verification.research.test_quota.QuotaTests.test_late_signal_keeps_the_old_identity_and_cannot_ack_three) ... ok
+test_no_write_no_tag_advance_and_no_credit_before_finish (verification.research.test_quota.QuotaTests.test_no_write_no_tag_advance_and_no_credit_before_finish) ... ok
+test_sender_that_never_retires_stalls_the_one_object_policy (verification.research.test_quota.QuotaTests.test_sender_that_never_retires_stalls_the_one_object_policy) ... ok
+test_cancel_every_matching_request (verification.research.test_ipc_model.ModelTests.test_cancel_every_matching_request) ... ok
+test_cancel_races_and_recheck (verification.research.test_ipc_model.ModelTests.test_cancel_races_and_recheck) ... ok
+test_cannot_pass_by_truncating_control (verification.research.test_ipc_model.ModelTests.test_cannot_pass_by_truncating_control) ... ok
+test_coalescence_keeps_sources_only_in_proof (verification.research.test_ipc_model.ModelTests.test_coalescence_keeps_sources_only_in_proof) ... ok
+test_conservation (verification.research.test_ipc_model.ModelTests.test_conservation) ... ok
+test_controls (verification.research.test_ipc_model.ModelTests.test_controls) ... ok
+test_exact_status_and_wrap (verification.research.test_ipc_model.ModelTests.test_exact_status_and_wrap) ... ok
+test_graph_coverage (verification.research.test_ipc_model.ModelTests.test_graph_coverage) ... ok
+test_incomplete_is_unknown (verification.research.test_ipc_model.ModelTests.test_incomplete_is_unknown) ... ok
+test_legacy_replay_preserves_only_the_old_policy (verification.research.test_ipc_model.ModelTests.test_legacy_replay_preserves_only_the_old_policy) ... ok
+test_no_blind_drain_and_full_reclamation (verification.research.test_ipc_model.ModelTests.test_no_blind_drain_and_full_reclamation) ... ok
+test_no_ghost_in_accept (verification.research.test_ipc_model.ModelTests.test_no_ghost_in_accept) ... ok
+test_old_schedule_only_changes_the_replacement_target (verification.research.test_ipc_model.ModelTests.test_old_schedule_only_changes_the_replacement_target) ... ok
+test_premature_close_and_lost_bit_are_rejected (verification.research.test_ipc_model.ModelTests.test_premature_close_and_lost_bit_are_rejected) ... ok
+test_replay_does_not_trust_artifacts_or_traces (verification.research.test_ipc_model.ModelTests.test_replay_does_not_trust_artifacts_or_traces) ... ok
+test_reuse_mutant_fails_before_ack (verification.research.test_ipc_model.ModelTests.test_reuse_mutant_fails_before_ack) ... ok
+test_guest_event_controls (verification.research.test_protocol_guest.GuestTests.test_guest_event_controls) ... ok
+test_isolation_evidence_is_required_in_every_boot (verification.research.test_protocol_guest.GuestTests.test_isolation_evidence_is_required_in_every_boot) ... ok
+test_pinned_adapter_and_probe (verification.research.test_protocol_guest.GuestTests.test_pinned_adapter_and_probe) ... ok
+test_published_runs (verification.research.test_protocol_guest.GuestTests.test_published_runs) ... ok
+test_race_mask_and_rounds (verification.research.test_protocol_guest.GuestTests.test_race_mask_and_rounds) ... ok
+
+----------------------------------------------------------------------
+Ran 27 tests in 7.426s
+
+OK
+$ python3 -B -m verification.research.quota ../aid-core-current --rust -o report.json
+quota-1 BOUNDED - {"depth_frontier":0,"dequeued":864,"expanded":844,"max_depth":31,"peak":{"charged":1,"cq":1,"outstanding_refunds":1,"pending":1,"reserved_and_used":1,"search_queue":53,"sq":1},"queued_at_stop":0,"states":864,"terminal":20,"transitions":1451}
+quota-2 BOUNDED - {"depth_frontier":0,"dequeued":4765,"expanded":4728,"max_depth":31,"peak":{"charged":2,"cq":2,"outstanding_refunds":2,"pending":2,"reserved_and_used":2,"search_queue":415,"sq":2},"queued_at_stop":0,"states":4765,"terminal":37,"transitions":10431}
+quota-3 BOUNDED - {"depth_frontier":0,"dequeued":5376,"expanded":5356,"max_depth":29,"peak":{"charged":3,"cq":2,"outstanding_refunds":3,"pending":2,"reserved_and_used":2,"search_queue":504,"sq":2},"queued_at_stop":0,"states":5376,"terminal":20,"transitions":14058}
+stuck-sender VIOLATION deadlock {"depth_frontier":0,"dequeued":122,"expanded":121,"max_depth":10,"peak":{"charged":1,"cq":1,"outstanding_refunds":1,"pending":1,"reserved_and_used":1,"search_queue":35,"sq":1},"queued_at_stop":20,"states":142,"terminal":0,"transitions":280}
+unsafe-shared VIOLATION stale_signal {"depth_frontier":0,"dequeued":823,"expanded":823,"max_depth":20,"peak":{"cq":2,"pending":2,"reserved_and_used":2,"search_queue":88,"sq":2},"queued_at_stop":51,"states":875,"terminal":0,"transitions":2051}
+$ python3 -B -m verification.research.quota ../aid-core-current --rust --replay report.json --show quota-2/confirmed_by_new_signal
+PASS exact five-scenario replay
+quota-1 BOUNDED - {"depth_frontier":0,"dequeued":864,"expanded":844,"max_depth":31,"peak":{"charged":1,"cq":1,"outstanding_refunds":1,"pending":1,"reserved_and_used":1,"search_queue":53,"sq":1},"queued_at_stop":0,"states":864,"terminal":20,"transitions":1451}
+quota-2 BOUNDED - {"depth_frontier":0,"dequeued":4765,"expanded":4728,"max_depth":31,"peak":{"charged":2,"cq":2,"outstanding_refunds":2,"pending":2,"reserved_and_used":2,"search_queue":415,"sq":2},"queued_at_stop":0,"states":4765,"terminal":37,"transitions":10431}
+quota-3 BOUNDED - {"depth_frontier":0,"dequeued":5376,"expanded":5356,"max_depth":29,"peak":{"charged":3,"cq":2,"outstanding_refunds":3,"pending":2,"reserved_and_used":2,"search_queue":504,"sq":2},"queued_at_stop":0,"states":5376,"terminal":20,"transitions":14058}
+stuck-sender VIOLATION deadlock {"depth_frontier":0,"dequeued":122,"expanded":121,"max_depth":10,"peak":{"charged":1,"cq":1,"outstanding_refunds":1,"pending":1,"reserved_and_used":1,"search_queue":35,"sq":1},"queued_at_stop":20,"states":142,"terminal":0,"transitions":280}
+unsafe-shared VIOLATION stale_signal {"depth_frontier":0,"dequeued":823,"expanded":823,"max_depth":20,"peak":{"cq":2,"pending":2,"reserved_and_used":2,"search_queue":88,"sq":2},"queued_at_stop":51,"states":875,"terminal":0,"transitions":2051}
+ 1 client  WAIT              {"charged":1,"charged_before":0,"live":[1],"object":[0,1],"refunds":[],"req":1,"retained":[1],"slot":0,"sqe":[29,4294967296,1,0,0,0,0,0],"waiting":0} SQ=0/1 CQ=0/0
+ 2 client  WAIT              {"charged":2,"charged_before":1,"live":[1,2],"object":[1,1],"refunds":[],"req":2,"retained":[1,2],"slot":1,"sqe":[29,4294967297,2,0,0,0,0,0],"waiting":0} SQ=0/2 CQ=0/0
+ 3 poll    take              {"charged":2,"charged_before":2,"live":[1,2],"object":[0,1],"refunds":[],"req":1,"retained":[1,2],"waiting":0} SQ=1/2 CQ=0/0
+ 4 poll    add               {"charged":2,"charged_before":2,"live":[1,2],"object":[0,1],"refunds":[],"req":1,"retained":[1,2],"waiting":0} SQ=1/2 CQ=0/0
+ 5 client  CANCEL            {"charged":2,"charged_before":2,"count":1,"live":[1,2],"refunds":[],"removed":[1],"retained":[1,2],"tag":4294967296,"waiting":0} SQ=1/2 CQ=0/1
+ 6 client  withdraw          {"charged":2,"charged_before":2,"live":[1,2],"object":[0,1],"refunds":[],"req":1,"retained":[1,2],"waiting":0} SQ=1/2 CQ=0/1
+ 7 client  ACK               {"accepted_as":1,"charged":2,"charged_before":2,"cqe":[4294967296,4294967285,0,0],"live":[1,2],"object":[0,1],"probes":[{"candidate":1,"expected":[4294967296,4294967285,0,0],"result":0}],"refunds":[],"retained":[1,2],"waiting":0} SQ=1/2 CQ=1/1
+ 8 client  CREATE_refused    {"charged":2,"charged_before":2,"live":[1,2],"refunds":[],"req":3,"retained":[1,2],"status":-7,"waiting":3} SQ=1/2 CQ=1/1
+ 9 poll    enqueue           {"charged":2,"charged_before":2,"live":[1,2],"object":[0,1],"refunds":[],"req":1,"retained":[1,2],"waiting":3} SQ=1/2 CQ=1/1
+10 poll    recheck           {"active":false,"charged":2,"charged_before":2,"live":[1,2],"object":[0,1],"refunds":[],"req":1,"retained":[1,2],"waiting":3,"withdraw":true} SQ=1/2 CQ=1/1
+11 poll    take              {"charged":2,"charged_before":2,"live":[1,2],"object":[1,1],"refunds":[],"req":2,"retained":[1,2],"waiting":3} SQ=2/2 CQ=1/1
+12 poll    add               {"charged":2,"charged_before":2,"live":[1,2],"object":[1,1],"refunds":[],"req":2,"retained":[1,2],"waiting":3} SQ=2/2 CQ=1/1
+13 peer    SIGNAL            {"charged":2,"charged_before":2,"for":2,"handle":2,"live":[1,2],"mask":1,"object":[1,1],"refunds":[],"retained":[1],"waiting":3} SQ=2/2 CQ=1/1
+14 poll    ready             {"charged":2,"charged_before":2,"live":[1,2],"object":[1,1],"refunds":[],"req":2,"retained":[1],"value":1,"waiting":3} SQ=2/2 CQ=1/1
+15 poll    deliver           {"charged":2,"charged_before":2,"gone":false,"live":[1,2],"object":[1,1],"refunds":[],"req":2,"retained":[1],"sources":[2],"waiting":3} SQ=2/2 CQ=1/2
+16 client  ACK               {"accepted_as":2,"charged":2,"charged_before":2,"cqe":[4294967297,0,1,0],"live":[1,2],"object":[1,1],"probes":[{"candidate":2,"expected":[4294967297,0,1,0],"result":0}],"refunds":[],"retained":[1],"waiting":3} SQ=2/2 CQ=2/2
+17 kernel  release_object    {"bits":0,"charged":2,"charged_before":2,"live":[1],"object":[1,1],"refunds":[2],"req":2,"retained":[1],"waiting":3} SQ=2/2 CQ=2/2
+18 kernel  refund            {"charged":1,"charged_before":2,"live":[1],"object":[1,1],"refunds":[],"req":2,"retained":[1],"waiting":3} SQ=2/2 CQ=2/2
+19 client  WAIT              {"charged":2,"charged_before":1,"live":[1,3],"object":[1,2],"refunds":[],"req":3,"retained":[1,3],"slot":0,"sqe":[29,8589934592,3,0,0,0,0,0],"waiting":0} SQ=2/3 CQ=2/2
+20 poll    take              {"charged":2,"charged_before":2,"live":[1,3],"object":[1,2],"refunds":[],"req":3,"retained":[1,3],"waiting":0} SQ=3/3 CQ=2/2
+21 poll    add               {"charged":2,"charged_before":2,"live":[1,3],"object":[1,2],"refunds":[],"req":3,"retained":[1,3],"waiting":0} SQ=3/3 CQ=2/2
+22 poll    enqueue           {"charged":2,"charged_before":2,"live":[1,3],"object":[1,2],"refunds":[],"req":3,"retained":[1,3],"waiting":0} SQ=3/3 CQ=2/2
+23 peer    SIGNAL            {"charged":2,"charged_before":2,"for":1,"handle":1,"live":[1,3],"mask":1,"object":[0,1],"refunds":[],"retained":[3],"waiting":0} SQ=3/3 CQ=2/2
+24 peer    SIGNAL            {"charged":2,"charged_before":2,"for":3,"handle":3,"live":[1,3],"mask":1,"object":[1,2],"refunds":[],"retained":[3],"waiting":0} SQ=3/3 CQ=2/2
+25 peer    deliver           {"charged":2,"charged_before":2,"gone":false,"live":[1,3],"object":[1,2],"refunds":[],"req":3,"retained":[],"sources":[3],"waiting":0} SQ=3/3 CQ=2/3
+26 client  ACK               {"accepted_as":3,"charged":2,"charged_before":2,"cqe":[8589934592,0,1,0],"live":[1,3],"object":[1,2],"probes":[{"candidate":3,"expected":[8589934592,0,1,0],"result":0}],"refunds":[],"retained":[],"waiting":0} SQ=3/3 CQ=3/3
+--depth 2
+quota-1 UNKNOWN depth_budget {"depth_frontier":4,"dequeued":6,"expanded":2,"max_depth":2,"peak":{"charged":1,"cq":0,"outstanding_refunds":0,"pending":0,"reserved_and_used":1,"search_queue":4,"sq":1},"queued_at_stop":0,"states":6,"terminal":0,"transitions":5}
+quota-2 UNKNOWN depth_budget {"depth_frontier":4,"dequeued":6,"expanded":2,"max_depth":2,"peak":{"charged":2,"cq":0,"outstanding_refunds":0,"pending":0,"reserved_and_used":1,"search_queue":4,"sq":2},"queued_at_stop":0,"states":6,"terminal":0,"transitions":5}
+quota-3 UNKNOWN depth_budget {"depth_frontier":4,"dequeued":6,"expanded":2,"max_depth":2,"peak":{"charged":2,"cq":0,"outstanding_refunds":0,"pending":0,"reserved_and_used":1,"search_queue":4,"sq":2},"queued_at_stop":0,"states":6,"terminal":0,"transitions":5}
+stuck-sender UNKNOWN depth_budget {"depth_frontier":4,"dequeued":6,"expanded":2,"max_depth":2,"peak":{"charged":1,"cq":0,"outstanding_refunds":0,"pending":0,"reserved_and_used":1,"search_queue":4,"sq":1},"queued_at_stop":0,"states":6,"terminal":0,"transitions":5}
+unsafe-shared UNKNOWN depth_budget {"depth_frontier":4,"dequeued":6,"expanded":2,"max_depth":2,"peak":{"cq":0,"pending":0,"reserved_and_used":1,"search_queue":4,"sq":2},"queued_at_stop":0,"states":6,"terminal":0,"transitions":5}
+PASS incomplete search refused, exit 2
+--max-states 2
+quota-1 UNKNOWN state_budget {"depth_frontier":0,"dequeued":2,"expanded":2,"max_depth":1,"peak":{"charged":1,"cq":0,"outstanding_refunds":0,"pending":0,"reserved_and_used":0,"search_queue":1,"sq":1},"queued_at_stop":0,"states":2,"terminal":0,"transitions":1}
+quota-2 UNKNOWN state_budget {"depth_frontier":0,"dequeued":2,"expanded":2,"max_depth":1,"peak":{"charged":1,"cq":0,"outstanding_refunds":0,"pending":0,"reserved_and_used":0,"search_queue":1,"sq":1},"queued_at_stop":0,"states":2,"terminal":0,"transitions":1}
+quota-3 UNKNOWN state_budget {"depth_frontier":0,"dequeued":2,"expanded":2,"max_depth":1,"peak":{"charged":1,"cq":0,"outstanding_refunds":0,"pending":0,"reserved_and_used":0,"search_queue":1,"sq":1},"queued_at_stop":0,"states":2,"terminal":0,"transitions":1}
+stuck-sender UNKNOWN state_budget {"depth_frontier":0,"dequeued":2,"expanded":2,"max_depth":1,"peak":{"charged":1,"cq":0,"outstanding_refunds":0,"pending":0,"reserved_and_used":0,"search_queue":1,"sq":1},"queued_at_stop":0,"states":2,"terminal":0,"transitions":1}
+unsafe-shared UNKNOWN state_budget {"depth_frontier":0,"dequeued":2,"expanded":2,"max_depth":1,"peak":{"cq":0,"pending":0,"reserved_and_used":0,"search_queue":1,"sq":1},"queued_at_stop":0,"states":2,"terminal":0,"transitions":1}
+PASS incomplete search refused, exit 2
+exit 0

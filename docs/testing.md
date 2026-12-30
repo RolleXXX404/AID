@@ -451,6 +451,8 @@ python3 -B verification/research/prefix_cli_cost.py --rounds 20 -o prefix-cli.js
 
 ## Составные протоколы
 
+Для [модели квоты уведомлений](ipc-quota.md#повторение) используются отдельные исходники и отчёт. Команда `python3 -B -m verification.research.quota ../aid-core-current --rust --replay verification/logs/2026-12-30-ipc-quota.json --show quota-2/confirmed_by_new_signal` повторяет все пять переборов и печатает одну трассу. Достаточно локального снимка `23f58dc` без удалённых репозиториев и собранного `aidc-rs`.
+
 Локальная копия `../aid-core-current` должна содержать коммит `23f58dc7bab433789ab8364e723eaa1bc5b9d025`. Стенд использует только чтение закреплённого Git-объекта. Для базовых испытаний ниже оставьте прежний каталог `../aid-core`.
 
 ```bash
