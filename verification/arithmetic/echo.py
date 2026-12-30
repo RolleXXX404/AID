@@ -127,29 +127,42 @@ def vector(wave):
             )
 
 
-def measure(wave, rounds):
+def measure(wave, rounds, *, grouped=False):
     require(1 <= rounds <= 100, 'expected between one and 100 replays')
     prefix = wave[: wave.index('fn reflect')]
     pulse = variants(wave)[2]
-    for label, src in [('absorb', wave), ('pulse', pulse)]:
+    group = 8 if grouped else 1
+    inputs = [('pulse', wave), ('pulse', pulse)] if grouped else [('absorb', wave), ('pulse', pulse)]
+    for label, src in inputs:
         source = prefix + procedure(src, label)
-        _, (proof,) = compile_with_proofs(source)
+        with group_claims(group):
+            _, (proof,) = compile_with_proofs(source)
         rust = subprocess.check_output(
-            [RUST, 'prove', '-', '--proc', label, '--format', 'smt2'],
+            [RUST, 'prove', '-', '--proc', label, '--format', 'smt2', f'--group-claims={group}'],
             input=source.encode(),
             timeout=40,
         )
-        for frontend, data in [('Python', proof.query.encode()), ('Rust', rust)]:
+        exports = [('Python', proof.query.encode()), ('Rust', rust)]
+        if grouped:
+            label = 'pulse' if src == wave else 'checked'
+            command = b'(check-sat-using (then simplify solve-eqs simplify qfbv))'
+            require(all(data.count(command) == 1 for _, data in exports), 'missing grouped product command')
+            if src == wave:
+                # Offline timing control only. Both real checks have succeeded
+                # above. No result here can authorize a different build.
+                exports.insert(0, ('previous Python', exports[0][1].replace(command, b'(check-sat)')))
+        for frontend, data in exports:
             samples = []
-            require(data.count(b'(check-sat') == proof.conditions, 'wrong query count')
+            count = ceil(proof.conditions / group)
+            require(data.count(b'(check-sat') == count, 'wrong query count')
             for _ in range(rounds):
                 start = perf_counter_ns()
                 replies = subprocess.check_output(['z3', '-in', '-smt2'], input=data, timeout=30).split()
                 samples.append((perf_counter_ns() - start) / 1e6)
-                require(replies == [b'unsat'] * proof.conditions, 'unknown or rejected numerical claim')
+                require(replies == [b'unsat'] * count, 'unknown or rejected numerical claim')
             p95 = sorted(samples)[ceil(rounds * 0.95) - 1]
             print(
-                f'{label} {frontend} {len(data)} bytes {proof.conditions} queries',
+                f'{label} {frontend} {len(data)} bytes {count} queries',
                 f'median {median(samples):.3f} ms p95 {p95:.3f} ms',
                 'samples',
                 ','.join(f'{v:.3f}' for v in samples),
@@ -160,12 +173,17 @@ def measure(wave, rounds):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('checkout', type=Path)
-    parser.add_argument('--measure', type=int, help='only measure Z3 replays, in fresh processes')
+    timing = parser.add_mutually_exclusive_group()
+    timing.add_argument('--measure', type=int, help='only measure Z3 replays, in fresh processes')
+    timing.add_argument('--grouped-pulse', type=int, help='measure one group for each pulse implementation')
     args = parser.parse_args()
     wave, gate, undo = sources(args.checkout)
     print('Local Echo', REVISION, flush=True)
     if args.measure is not None:
         measure(wave, args.measure)
+        return
+    if args.grouped_pulse is not None:
+        measure(wave, args.grouped_pulse, grouped=True)
         return
     numerical(wave, undo)
     checked_ir(gate, compile_source(gate), True)

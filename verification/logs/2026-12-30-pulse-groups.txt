@@ -1,0 +1,44 @@
+First two failed vector checks on b7e20b4, default solver budget unchanged.
+echo-end-review: syntax.AidError: 69:24: E74: solver returned unknown (timeout) in pulse, postconditions 1..3, query 1, (check-sat), budget 5000 ms
+echo-end-pinned: syntax.AidError: 69:24: E74: solver returned unknown (timeout) in pulse, postconditions 1..3, query 1, (check-sat), budget 5000 ms
+Preliminary CPU 7 standalone comparison. Historical run and four measured candidate exports.
+pulse Python 3427 bytes, 1 request per run (check-sat) 10 unsat 0 unknown [3090.36, 3036.32, 3032.44, 3062.57, 3277.13, 3137.23, 3135.84, 3279.17, 3212.3, 3411.84]
+median and p95 of conclusive runs (ms) 3136.535 3411.84
+pulse Python 3473 bytes, 1 request per run (check-sat-using (then simplify solve-eqs simplify qfbv)) 10 unsat 0 unknown [998.53, 995.89, 987.07, 1026.09, 1435.06, 1601.23, 1141.32, 998.13, 1099.25, 1109.7]
+median and p95 of conclusive runs (ms) 1062.67 1601.23
+pulse Rust 3425 bytes, 1 request per run (check-sat-using (then simplify solve-eqs simplify qfbv)) 10 unsat 0 unknown [1617.22, 1342.57, 1553.54, 1755.05, 1523.54, 1616.74, 1399.29, 1261.35, 1236.37, 1311.55]
+median and p95 of conclusive runs (ms) 1461.415 1755.05
+checked Python 3388 bytes, 1 request per run (check-sat-using (then simplify solve-eqs simplify qfbv)) 10 unsat 0 unknown [1697.52, 1634.53, 1575.14, 1600.13, 1558.61, 1645.93, 1628.65, 1582.15, 1588.02, 1610.6]
+median and p95 of conclusive runs (ms) 1605.365 1697.52
+checked Rust 3425 bytes, 1 request per run (check-sat-using (then simplify solve-eqs simplify qfbv)) 10 unsat 0 unknown [1702.54, 1751.32, 1908.91, 1629.2, 1770.99, 1608.25, 1705.09, 1610.33, 1671.02, 1732.15]
+median and p95 of conclusive runs (ms) 1703.815 1908.91
+
+UTC 2026-12-30T11:39:24Z, changes to 89e79b6, local arithmetic examples
+$ python3 -B -m verification.arithmetic.echo ../AID-Echo
+Local Echo a752bcddde1a0bed2632e2f15efb63c7c3e69ddb
+PASS reflect and undo: 5 clauses, Python and Rust
+PASS pulse: 3 clauses, Python and Rust
+PASS 121 pulse pairs on both versions
+PASS absorb: 2 clauses, Python and Rust
+PASS gate IR
+wrapping packed raw d3a13cc73210dce6b8c0d4ca029c909444d1bc766bb1b33456515de3e423f691 object 6ad3295ef237ed489e53c50a319d322d063c0aa259850beda8ae8605a57e78e7
+ordinary packed raw d3a13cc73210dce6b8c0d4ca029c909444d1bc766bb1b33456515de3e423f691 object 6ad3295ef237ed489e53c50a319d322d063c0aa259850beda8ae8605a57e78e7
+PASS O0-O3 identical Wasm IR, assembly and object for ordinary and wrapping subtraction
+checked scalar raw 517ad55ca336b9872f900e52a2e27e835926c41b6b2f32a56407171c662b20c5 object f2e5debeba4453c94a2ec9fd9d40e2facc0b3ab6e36eb37172aeb00c86cec8b1
+
+Focused tests with alias tracking.
+test solver::tests::product_strategy_follows_only_exact_aliases ... ok
+test result: ok. 23 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.96s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 50 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.09s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+UTC 2026-12-30T11:51:12Z, changes to 89e79b6, fixture a752bcd
+$ taskset -c 6 python3 -B -m verification.arithmetic.echo ../AID-Echo --grouped-pulse 10
+Local Echo a752bcddde1a0bed2632e2f15efb63c7c3e69ddb
+pulse previous Python 3427 bytes 1 queries median 3390.923 ms p95 3538.371 ms samples 3265.679,3385.161,3456.620,3322.196,3326.543,3537.515,3396.685,3329.901,3538.371,3502.231
+pulse Python 3473 bytes 1 queries median 1028.587 ms p95 1164.515 ms samples 1020.805,1027.645,992.264,1036.292,1057.963,1089.582,1000.149,1164.515,998.265,1029.529
+pulse Rust 3425 bytes 1 queries median 1335.824 ms p95 1397.755 ms samples 1397.755,1337.492,1334.155,1301.829,1344.158,1331.965,1320.851,1367.894,1314.760,1355.056
+checked Python 3388 bytes 1 queries median 1484.951 ms p95 1690.180 ms samples 1468.033,1495.951,1503.282,1690.180,1445.639,1496.684,1535.307,1473.951,1443.860,1461.227
+checked Rust 3425 bytes 1 queries median 1453.807 ms p95 1578.366 ms samples 1423.542,1530.786,1578.366,1429.292,1466.859,1434.810,1447.738,1450.511,1457.103,1546.652
+UTC 2026-12-30T11:52:46Z, exit 0

@@ -138,7 +138,12 @@ fn multiplies_difference(program: &str) -> bool {
         if body.contains("(bvmul ") && symbols(body).any(|s| operands.contains(s)) {
             return true;
         }
-        if body.contains("(bvsub (_ bv") {
+        let alias = body
+            .strip_prefix("() (_ BitVec ")
+            .and_then(|line| line.split_once(") "))
+            .filter(|(width, _)| !width.is_empty() && width.bytes().all(|c| c.is_ascii_digit()))
+            .and_then(|(_, rhs)| rhs.strip_suffix(')'));
+        if body.contains("(bvsub (_ bv") || alias.is_some_and(|rhs| operands.contains(rhs)) {
             operands.insert(name);
         }
     }
@@ -631,6 +636,18 @@ mod tests {
             );
         }
         assert_eq!(check_command(QUERY), "(check-sat)");
+    }
+
+    #[test]
+    fn product_strategy_follows_only_exact_aliases() {
+        let base = "(define-fun t1 () (_ BitVec 32) (bvsub (_ bv8 32) k))\n";
+        let product = "(define-fun y () (_ BitVec 32) (bvmul t3 t3))\n";
+        for (rhs, want) in [("t1", true), ("t10", false), ("(bvadd t1 k)", false)] {
+            let text = format!(
+                "{base}(define-fun t2 () (_ BitVec 32) {rhs})\n(define-fun t3 () (_ BitVec 32) t2)\n{product}"
+            );
+            assert_eq!(multiplies_difference(&text), want);
+        }
     }
 
     #[test]

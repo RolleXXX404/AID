@@ -7,6 +7,7 @@ from check import compile_source, compile_with_proofs
 from flow import Graph, Ref
 from flowcheck import InvalidGraph, verify_graph
 from model import run
+from solver_bridge import multiplies_difference
 from syntax import AidError
 
 SCALE = """proc scaled(x:u32, pad:u32, copy:u32)->u32 uses[]
@@ -72,6 +73,22 @@ def cases(width):
 
 
 class OrderedMathTests(TestCase):
+    def test_constant_difference_survives_exact_ssa_aliases(self):
+        source = '''proc weight(k:u32)->u32 uses[] ensures [result <= 65536] {
+            guard k < 256 else return 0;
+            let tail = 256 - k;
+            let copy = tail;
+            return copy * copy;
+        }'''
+        _, (proof,) = compile_with_proofs(source)
+        self.assertIn('(then simplify solve-eqs simplify qfbv)', proof.query)
+        pattern = '''(define-fun t1 () (_ BitVec 32) (bvsub (_ bv8 32) k))
+(define-fun t2 () (_ BitVec 32) {})
+(define-fun t3 () (_ BitVec 32) t2)
+(define-fun y () (_ BitVec 32) (bvmul t3 t3))'''
+        for rhs, want in [('t1', True), ('t10', False), ('(bvadd t1 k)', False)]:
+            self.assertEqual(multiplies_difference(pattern.format(rhs)), want)
+
     def test_control_flow(self):
         for width in (32, 64):
             for src, want in cases(width):

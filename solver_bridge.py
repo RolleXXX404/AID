@@ -115,7 +115,10 @@ def multiplies_difference(program):
     for name, body in definitions(program):
         if '(bvmul ' in body and not differences.isdisjoint(_SYMBOL.findall(body)):
             return True
-        if '(bvsub (_ bv' in body:
+        # A let binding may give an existing term another name. Follow only
+        # exact word aliases, never an expression that happens to refer to it.
+        alias = re.fullmatch(r'\(\) \(_ BitVec \d+\) ([A-Za-z0-9_]+)\)', body)
+        if '(bvsub (_ bv' in body or (alias and alias[1] in differences):
             differences.add(name)
     return False
 
