@@ -39,6 +39,24 @@ fi
 
 [Проверки рядов](blocks.md#повторение) доступны без внешних примеров. В `--rust --cross` входят `verification.blocks` и однократный `verification.block_scale`. Для [сверки с Front](front.md#блоки-ячеек) укажите путь к проекту. Бенчмарк выполняйте отдельно от остальных тестов.
 
+## Повторение на внешних проектах
+
+Нужны локальные каталоги Front и Horizon и отдельная копия [Echo](echo.md) на `a752bcd`. В командах ниже они находятся рядом с репозиторием языка. Входные программы проверяются по хешам. Для Horizon требуются также файлы Wasm из поставки. Сборка языка и проверка собственных примеров от этих каталогов не зависят.
+
+```bash
+cargo build --offline --locked --release --bin aidc-rs
+python3 -B -m verification.arithmetic.front ../Front --cross
+python3 -B -m verification.blocks ../Front
+python3 -B -m verification.block_edges
+python3 -B -m verification.arithmetic.writes ../Horizon
+python3 -B -m verification.arithmetic.precision ../Horizon
+python3 -B -m verification.arithmetic.angle_horizon ../Horizon
+python3 -B -m verification.arithmetic.horizon ../Horizon --samples 5 --cross
+python3 -B -m verification.arithmetic.echo ../Echo
+```
+
+Сначала проверяются последствия преждевременной записи, изменение контракта и границы блока, затем обе точности Horizon и варианты арифметики Echo. Для браузерных испытаний и воспроизведения полных приложений см. [Front](front.md#повторение), [Horizon](horizon.md) и [Echo](echo.md).
+
 ## Модули Wasm для хоста
 
 В `--cross` входит [проверка явных экспортов](wasm-host.md#повторение). Нужны Node и `wasm-ld`. С флагом `--typescript` стенд дополнительно проверяет сгенерированные сигнатуры компилятором `tsc`.
@@ -67,6 +85,7 @@ python3 -B -m verification.arithmetic.angle_proof
 python3 -B -m verification.arithmetic.angles
 python3 -B -m verification.arithmetic.writes
 python3 -B -m verification.lexer_parity
+python3 -B -m verification.lexer_rust
 ```
 
 [Модель FP](floating.md) сверяется со стандартными функциями C на хосте. Сценарий `float_checks` требует `check_corpus` в обеих сборках, утилиту Z3 и нативный Rust. Он сопоставляет два варианта циклов и два размера групп доказательства, собирает привязки и запускает клиент. Два самостоятельных запроса для корня воспроизводятся в каждом новом процессе Z3. Для измерения на одном ядре запустите команду через `taskset -c` с доступным номером CPU.
@@ -461,7 +480,16 @@ python3 -B verification/bench_verifier.py --advice --rust --cpu 6 \
 
 ### Проверка токенов без компиляции
 
-`python3 -B -m verification.lexer_parity` сравнивает [два сканера](../verification/lexer_parity.py) на исходниках из репозитория и сгенерированных строках. Выполняются отдельные проверки исходного и нормализованного текста. Для проверки внешних проектов можно использовать уже проверенные по манифестам копии из блока выше. [Контрольная серия](../verification/logs/2026-12-30-lexer-inputs.txt) охватывает 63 файла. Для `.matrix` здесь сопоставляются только токены. Смысл формулы проверяется [самостоятельно](matrix.md).
+`python3 -B -m verification.lexer_rust` [напрямую сравнивает](../verification/lexer_rust.py) лексеры Python и Rust на текстах программ и сгенерированных строках. Нужен `rustc`. Временный исполняемый файл получается из исходного `rust/lib.rs` и [тестовой функции](../verification/lexer_stream.rs), добавленной в памяти. Сборки с отладочными проверками и с `-O` читают входы независимо от Python. Сверяются текст каждого токена, его начальная и конечная позиции, конец файла либо код и диапазон первой ошибки `E01`. Каждую строку проверяют в исходном и нормализованном виде. В Python нормализация выполняется перед входом в лексер, в Rust разбор `CR`, `CRLF` и `LF` выполняет сам лексер.
+
+Два фиксированных примера проверяют пустой вход и границу между дробью с показателем и диапазоном после комментария с символом Unicode. Для дополнительной проверки укажите пути к файлам UTF‑8. Пример для Bash запускает и основной набор, и [локальную проверку внешних примеров](../verification/logs/2026-12-30-tested-lexer.txt).
+
+```bash
+python3 -B -m verification.lexer_rust ../Front/{src,experiments,build}/*.aid \
+    ../Horizon/{src,experiments,build}/*.aid ../Echo/{examples,verification}/echo/*.aid
+```
+
+`python3 -B -m verification.lexer_parity` сравнивает [две реализации на Python](../verification/lexer_parity.py), включая независимый эталон. Выполняются отдельные проверки исходного и нормализованного текста. Для проверки внешних проектов можно использовать уже проверенные по манифестам копии из блока выше. [Контрольная серия](../verification/logs/2026-12-30-lexer-inputs.txt) охватывает 63 файла. Для `.matrix` здесь сопоставляются только токены. Смысл формулы проверяется [самостоятельно](matrix.md).
 
 ```bash
 python3 -B - "$work" <<'PY'

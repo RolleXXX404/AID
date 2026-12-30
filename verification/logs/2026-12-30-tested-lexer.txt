@@ -1,0 +1,16 @@
+UTC 2026-12-30T13:50:13Z, AID Language 94eb386bcd6481f1a86d1fe75488f30c56538cc2, standalone lexer driver
+65a5d5b0e7150a2b027e84d9c9004241af48ab6c3477e9864a2d3f3bdeec9bb1  verification/lexer_rust.py
+085e7b98f88bb22ce024b5bf50ebaa4b7b0f70889c742da5e01310fd6a147b0d  verification/lexer_stream.rs
+2cead52be73481c870bd778636c240357fe233c67537a9c06fa4e8c3bfc1280d  rust/lib.rs
+0ba9dde20a783adda037eec1d3f76b9fd925ea766ed232a258eabb91d660d79a  rust/lexer.rs
+38df11187d5ff861bd5572facb96967db7933630830b46388c63d53d6ad4cb92  syntax.py
+Python 3.13.5
+rustc 1.100.1 (20ddd0171 2026-11-25)
+$ python3 -B -m verification.lexer_rust ../Front/{src,experiments,build}/*.aid ../Horizon/{src,experiments,build}/*.aid ../Echo/{examples,verification}/echo/*.aid
+PASS Python vs Rust debug and release 2 streams {'range': 1, 'E01': 1, 'empty': 1, 'success': 1}
+PASS token text, start and end coordinates, EOF and first E01 b8adf84791419ea23b56e8c726f7eec7e0a08f2d7346aab179fd47b969e44326
+PASS Python vs Rust debug and release 250590 streams {'file': 194, 'success': 120772, 'system': 3390, 'short': 222302, 'E01': 129818, 'mixed': 16384, 'long': 128, 'numbers': 8192}
+PASS token text, start and end coordinates, EOF and first E01 a85eab13133f9d9022b4bdb2ee44a7b1654c21b0ce0afbeafa4eb9840bef9aa6
+PASS Python vs Rust debug and release 42 streams {'external': 42, 'success': 42}
+PASS token text, start and end coordinates, EOF and first E01 56b2594fc3e50d0c1b3b1a49a2f7a90e2bf0b306a9d53622e2cdd4adbecc4188
+UTC 2026-12-30T13:50:39Z, exit 0
