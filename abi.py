@@ -10,6 +10,10 @@ from syntax import Domain, Procedure, Record
 from signedmath import signed
 from floatmath import real, unpack
 from floatlower import features as fp_features, name as fp_name
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from workspaces import Layout
 
 FORMAT_VERSION = 1
 CALLING_CONVENTION = {
@@ -49,7 +53,7 @@ class Argument:
     role: str
     width: int  # scalar or element width, never the address width
     count: int = 1
-    record: Record | None = None
+    record: Record | Layout | None = None
     domain: Domain | None = None
     block: bool = False
 
@@ -115,9 +119,17 @@ class Argument:
 
 
 def arguments(proc: Procedure):
+    remaining = 0
+    groups = {g.first:g for g in proc.workspaces} if not proc.internal and proc.workspaces else None
     for i, (name, ty) in enumerate(proc.params):
+        if remaining:
+            remaining -= 1
+            continue
         key = f'p{i}'
-        if ty.kind in ('slot', 'receipt'):
+        if groups and (group := groups.get(i)):
+            remaining = len(group.layout.fields)-1
+            yield Argument(key,group.name.s,group.mode,ty.width,record=group.layout)
+        elif ty.kind in ('slot', 'receipt'):
             cursor = 'tail' if ty.kind == 'slot' else 'head'
             role = 'row' if ty.kind == 'slot' else 'receipt'
             yield Argument(key, name.s, role, ty.width, ty.size, ty.record)
@@ -136,6 +148,16 @@ def target_info(target, *, simd=None):
                 calling_convention=CALLING_CONVENTION[target], endian='little',
                 pointer_bits=32 if target == 'wasm32' else 64,
                 object_format='wasm' if target == 'wasm32' else 'elf64')
+
+
+def workspace_descriptor(layout):
+    items = []
+    for member in layout.fields:
+        ty = member.ty
+        element = ty.record.name.s if ty.record else word_type(ty.width,ty.domain)
+        items.append(dict(name=member.name.s, kind='buffer', element=element, count=ty.size,
+                          access=ty.mode, offset=member.offset, alignment=member.alignment, bytes=member.size))
+    return dict(name=layout.name.s, bytes=layout.size, alignment=layout.alignment, fields=items)
 
 
 def describe(module, *, simd=None):
@@ -184,6 +206,11 @@ def describe(module, *, simd=None):
                         extension=None if real(proc.returns) else extension(proc.result, target))))
         if proc.fp:
             procedures[-1]['fp'] = 'ieee-rne'
+        if proc.workspaces:
+            procedures[-1]['workspaces'] = [
+                dict(name=g.name.s, layout=g.layout.name.s, access=g.mode, first=g.first,
+                     count=len(g.layout.fields)) for g in proc.workspaces
+            ]
         if proc.order:
             procedures[-1]['completion_order'] = [name.s for name in proc.order]
             procedures[-1]['group_atomic'] = False
@@ -289,6 +316,9 @@ def describe(module, *, simd=None):
         data['version'] = 5
     if any(ty.buffer for p in module.procs.values() for _, ty in p.params):
         data['version'] = 6
+    if groups := module.workspaces:
+        data['version'] = 7
+        data['workspaces'] = [workspace_descriptor(layout) for layout in groups.values()]
     return data
 
 
@@ -312,6 +342,9 @@ def annotations(proc):
             yield 'ensures ' + render_clause(clause, proc)
     if proc.order:
         yield 'disjoint endpoints, ordered releases (not group-atomic): ' + ', '.join(n.s for n in proc.order)
+    for group in proc.workspaces:
+        access = 'exclusive' if group.mode=='edit' else 'shared'
+        yield f'{group.name.s} requires one {access} {group.layout.name.s} allocation of {group.layout.size} bytes'
     for name, ty in proc.params:
         if ty.record:
             rec = ty.record
@@ -451,6 +484,20 @@ def c_types(module):
         yield f'_Static_assert(sizeof({ty}) == {rec.size} && _Alignof({ty}) == {rec.alignment}, "{ty} layout");'
         for field, key in zip(rec.fields, names_c, strict=True):
             yield f'_Static_assert(offsetof({ty}, {key}) == {field.offset}, "{ty}.{key} offset");'
+    for layout in module.workspaces.values():
+        if not module.visible(layout.name.s):
+            continue
+        ty = unique(f'Aid_{layout.name.s}')
+        keys = list(field_names([f.name for f in layout.fields],C_RESERVED))
+        yield f'typedef struct {ty} {{'
+        for key,field in zip(keys,layout.fields,strict=True):
+            t = field.ty
+            element = 'Aid_' + t.record.name.s if t.record else c_type(t.width,t.domain)
+            yield f'    {element} {key}[{t.size}];'
+        yield f'}} {ty};'
+        yield f'_Static_assert(sizeof({ty}) == {layout.size} && _Alignof({ty}) == {layout.alignment}, "{ty} layout");'
+        for key,field in zip(keys,layout.fields,strict=True):
+            yield f'_Static_assert(offsetof({ty}, {key}) == {field.offset}, "{ty}.{key} offset");'
 
 
 def c_header(module, *, guest=False):
@@ -475,7 +522,7 @@ def c_header(module, *, guest=False):
             '_Static_assert(DBL_MANT_DIG == 53 && sizeof(double) == 8 && DBL_MAX_EXP == 1024, "AID f64 ABI");'])
     if atomic_widths:
         body.append('#include <stdatomic.h>')
-    if module.records:
+    if module.records or module.workspaces:
         body.append('#include <stddef.h>')
     body.extend(c_types(module))
     if guest:
@@ -558,6 +605,26 @@ def rust_declarations(module):
                   f'    assert!(::core::mem::size_of::<{name}>() == {rec.size});',
                   f'    assert!(::core::mem::align_of::<{name}>() == {rec.alignment});']
         for field, key in zip(rec.fields, names_rs, strict=True):
+            lines.append(f'    assert!(::core::mem::offset_of!({name}, {key}) == {field.offset});')
+        lines.append('};')
+    for layout in module.workspaces.values():
+        if not module.visible(layout.name.s):
+            continue
+        name = f'Aid_{layout.name.s}'
+        if name in generated:
+            raise ValueError('colliding names in Rust workspace declarations')
+        generated.add(name)
+        used.add(name)
+        keys = list(field_names([f.name for f in layout.fields],RUST_RESERVED))
+        lines += ['#[allow(non_camel_case_types, non_snake_case)]','#[repr(C)]',f'pub struct {name} {{']
+        for key,field in zip(keys,layout.fields,strict=True):
+            t = field.ty
+            element = 'Aid_' + t.record.name.s if t.record else rust_type(t.width,t.domain)
+            lines.append(f'    pub {key}: [{element}; {t.size}],')
+        lines += ['}', 'const _: () = {',
+                  f'    assert!(::core::mem::size_of::<{name}>() == {layout.size});',
+                  f'    assert!(::core::mem::align_of::<{name}>() == {layout.alignment});']
+        for key,field in zip(keys,layout.fields,strict=True):
             lines.append(f'    assert!(::core::mem::offset_of!({name}, {key}) == {field.offset});')
         lines.append('};')
     lines.append('unsafe extern "C" {')

@@ -71,6 +71,13 @@ class Emitter:
         linkage = 'internal ' if self.proc.internal else ''
         self.lines.append(f'define {linkage}{result} @{self.proc.symbol}({", ".join(params)}){attr} {{')
 
+    def project_workspace(self):
+        if self.proc.internal:
+            return
+        for group in self.proc.workspaces:
+            for i, member in enumerate(group.layout.fields[1:], group.first+1):
+                self.ins(f'%p{i} = getelementptr i8, ptr %p{group.first}, i32 {member.offset}')
+
     def address(self, expr, offset=None):
         # A pointer is reusable for the identical SSA operands in this basic
         # block. The contents at that address are never cached.
@@ -319,6 +326,8 @@ class Emitter:
         for block in graph.blocks:
             self.current = block.label
             self.lines.append(block.label + ':')
+            if self.proc.workspaces and block.label == 'entry':
+                self.project_workspace()
             pending = staged.pop(block.label)
             if block.label in extracts:
                 key, value = extracts.pop(block.label)

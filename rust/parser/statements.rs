@@ -93,6 +93,12 @@ impl<'s> Parser<'s> {
 
     pub(super) fn statement_head(&mut self) -> Result<Token<'s>> {
         let mut at = self.take()?;
+        if at.text.contains('.')
+            && self.params.contains_key(at.text)
+            && !matches!(self.current.text, "[" | ".")
+        {
+            return Err(at.error("E02", "expected an indexed workspace field store"));
+        }
         if self.current.text == ":"
             && !reserved(at.text)
             && at

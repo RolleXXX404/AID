@@ -73,12 +73,22 @@ def arguments(proc, scalars, streams):
             else:
                 cursor = 'tail' if ty.kind == 'slot' else 'head'
                 args.append({'row': row, cursor: 0xFFFF_FFFF, 'next': 0})
+    if proc.workspaces:
+        from workspaces import bundle_args
+        return bundle_args(proc,args)
+    return args
+
+
+def logical_args(proc, args):
+    if proc.workspaces:
+        from workspaces import expand_args
+        return expand_args(proc,args)
     return args
 
 
 def trace(module, name, args, *, store_values=False):
     p = module.exports[name]
-    values = {t.s: v for (t, _), v in zip(p.params, args, strict=True)}
+    values = {t.s: v for (t, _), v in zip(p.params, logical_args(p,args), strict=True)}
     result = run(module, name, args, store_values=store_values)
     histories = {t.s: [] for t, ty in p.params if ty.kind == 'signal'}
     order = []
@@ -167,7 +177,8 @@ def witness_args(left, right, name, scalars, streams):
     }
     args = arguments(left.exports[name], scalars, data)
     pair = paired(left, right, name, args)
-    for (token, ty), arg in zip(left.exports[name].params, args, strict=True):
+    proc = left.exports[name]
+    for (token, ty), arg in zip(proc.params, logical_args(proc,args), strict=True):
         if ty.kind == 'signal':
             used = max(len(pair[side]['observations'][token.s]) for side in ('original', 'mutant'))
             del arg['reads'][used:]
@@ -490,7 +501,7 @@ class Side:
 
 def compare(left, right, name, timeout=5000):
     """One finite equality query, after checking the common domain is nonempty."""
-    for key in ('params', 'effects', 'result', 'returns', 'order', 'requires', 'ensures', 'fp'):
+    for key in ('params','workspaces','effects','result','returns','order','requires','ensures','fp'):
         if getattr(left.exports[name], key) != getattr(right.exports[name], key):
             raise Inconclusive(f'procedure {key} changed')
     a, b = Side(left, name, 'l_'), Side(right, name, 'r_')
@@ -649,7 +660,7 @@ def confirm_violation(source, module, name, error, args, *, archived=None):
     # A rejected precondition never licenses a call to its callee. Earlier
     # calls must have valid arguments on the trace used to replay the failure.
     terms = [f'claim{i}' for i, prior in enumerate(ob.calls) if prior[4][0] <= end]
-    for i, ((token, ty), value) in enumerate(zip(proc.params, args, strict=True)):
+    for i, ((token, ty), value) in enumerate(zip(proc.params, logical_args(proc,args), strict=True)):
         if ty.kind == 'int':
             terms.append(f'(= p{i} {ob.encode_word("p" + str(i), value, ty.width)})')
         elif ty.kind == 'signal':

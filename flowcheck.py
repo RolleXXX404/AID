@@ -909,6 +909,19 @@ class Verifier:
             require(not fn.effectful or not self.proc.internal or self.proc.effectful,
                     'effectful call from a pure function')
             require(len(args)==len(fn.params),'invalid call signature')
+            for group in fn.workspaces:
+                # Whole-group borrows cannot be reassembled out of equal
+                # looking fields belonging to different allocations.
+                field = args[group.first]
+                require(isinstance(field,LoanRef), 'missing workspace borrow')
+                root = field.resource.partition('.')[0]
+                actual_group = next((item for item in self.proc.workspaces if item.name.s == root),None)
+                require(actual_group is not None and actual_group.layout == group.layout
+                        and (group.mode=='loan' or actual_group.mode=='edit'), 'workspace type mismatch')
+                for j, member in enumerate(group.layout.fields,group.first):
+                    ref = args[j]
+                    require(isinstance(ref,LoanRef) and ref.resource == root+'.'+member.name.s
+                            and ref.token.s == ref.resource, 'workspace borrow has mixed origins')
             references = {}
             for r,(formal,ty) in zip(args,fn.params,strict=True):
                 if ty.kind=='int':

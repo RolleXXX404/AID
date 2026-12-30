@@ -46,7 +46,7 @@ def stores(body):
         ty = body.proc.slices[key][1] if key in body.proc.slices else body.params[key]
         if not ty.writable or ty.record or ty.domain:
             continue
-        opening = locations[slot.line, slot.col] + 1
+        opening = locations[slot.line, slot.col] + (3 if '.' in slot.s else 1)
         eq = body.pairs[opening] + 1
         if body.words[eq] != '=':  # no compound assignment
             continue

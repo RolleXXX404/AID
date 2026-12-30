@@ -473,6 +473,8 @@ class LoopEmitter(Emitter):
 
     def enter(self, block):
         self.mark(self.label(block.label))
+        if self.proc.workspaces and block.label == 'entry':
+            self.project_workspace()
         self.pending = self.staged.pop(block.label)
         if block.label in self.extracts:
             key, value = self.extracts.pop(block.label)

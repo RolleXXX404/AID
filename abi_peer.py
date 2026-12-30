@@ -27,7 +27,7 @@ def projected(data):
     if (
         data['format'] != 'aid.module'
         or type(data['version']) is not int
-        or data['version'] not in (1, 2, 3, 4, 5, 6)
+        or data['version'] not in (1, 2, 3, 4, 5, 6, 7)
     ):
         raise ValueError('unsupported AID ABI document')
     physical = data['target']
@@ -45,9 +45,12 @@ def projected(data):
     declarations = [*data['procedures'], *data.get('functions', [])]
     blocks = any('record' in p and 'count' in p for d in declarations for p in d['parameters'])
     buffers = any(p.get('kind') == 'buffer' for d in declarations for p in d['parameters'])
-    if buffers != (data['version'] == 6) or not buffers and blocks != (data['version'] == 5):
+    grouped = bool(data.get('workspaces'))
+    if grouped != (data['version']==7) or (not grouped and any(d.get('workspaces') for d in declarations)):
+        raise ValueError('invalid ABI version for workspaces')
+    if not grouped and (buffers != (data['version'] == 6) or not buffers and blocks != (data['version'] == 5)):
         raise ValueError('invalid ABI version for record blocks')
-    if data['version'] == 4 or ((blocks or buffers) and any(d.get('fp') for d in declarations)):
+    if data['version'] == 4 or ((blocks or buffers or grouped) and any(d.get('fp') for d in declarations)):
         neon = target == 'aarch64' and physical.get('features') == target_info(target, simd='neon')['features']
         features = fp_features(target, simd=neon)
         expected = features.split(',') if features else []
@@ -75,7 +78,7 @@ def projected(data):
             raise ValueError('invalid exported ABI symbol')
         if not isinstance(proc['arguments'], list):
             raise ValueError('invalid ABI arguments')
-        fields = {k: proc[k] for k in ('qualified', 'completion_order', 'group_atomic', 'fp') if k in proc}
+        fields = {k: proc[k] for k in ('qualified','completion_order','group_atomic','fp','workspaces') if k in proc}
         symbols[name] = dict(
             parameters=proc['parameters'],
             effects=proc['effects'],
@@ -83,7 +86,7 @@ def projected(data):
             result=argument(proc['result']),
             **fields,
         )
-    return symbols, {k: data.get(k, []) for k in ('wires', 'records', 'domains', 'constants')}
+    return symbols, {k: data.get(k, []) for k in ('wires', 'records', 'domains', 'constants','workspaces')}
 
 
 def compare(module, reference, *, simd=None):

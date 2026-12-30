@@ -57,7 +57,13 @@ def run(module, name, args, *, store_values=False):
     name = module.resolve(name)
     if name not in module.exports:
         raise ValueError(f'no procedure {name!r}')
+    proc = module.exports[name]
+    if proc.workspaces:
+        from workspaces import expand_args, pack
+        args = expand_args(proc, args)
     result = _invoke(module, name, args, store_values=store_values)
+    if proc.workspaces and 'objects' in result:
+        result['objects'] = pack(proc, result['objects'])
     return fm.external(result) if module.exports[name].fp else result
 
 
@@ -116,6 +122,8 @@ class _Activation:
         p = self.proc
         mutable = False
         owners = {}
+        exclusive = {key for group in p.workspaces if not p.internal and group.mode=='edit'
+                     for key,_ in group.projects()}
         for (param, ty), arg in zip(p.params, args, strict=True):
             if type(arg) not in (int, str):
                 mutable = True
@@ -134,10 +142,10 @@ class _Activation:
                     if not isinstance(obj, (dict, list)):
                         continue
                     if id(obj) in owners and (
-                        ty.kind != 'view' or ty.writable or owners[id(obj)][1] != 'view'
+                        ty.kind != 'view' or ty.writable or param.s in exclusive or owners[id(obj)][1] != 'view'
                     ):
                         raise ValueError(f'{param.s} aliases {owners[id(obj)][0]}')
-                    owners[id(obj)] = param.s, ty.mode if ty.writable else ty.kind
+                    owners[id(obj)] = param.s, 'edit' if param.s in exclusive else ty.mode if ty.writable else ty.kind
         # Normalize each typed snapshot independently. An f32 conversion
         # must not round another parameter, nor can a store edit a supplied
         # observation sequence. Keep sharing within one composite snapshot.
@@ -494,6 +502,10 @@ class _Activation:
             raise AssertionError('unterminated procedure')
         out = dict(result=result, slots=self.slots, events=self.events)
         objects = {name: self.env[name] for name, ty in self.types.items() if ty.writable}
+        if self.proc.workspaces and not self.proc.internal:
+            for group in self.proc.workspaces:
+                if group.mode=='edit':
+                    objects.update({key:self.env[key] for key,_ in group.projects()})
         if objects:
             out['objects'] = objects
         if self.proc.returns and self.proc.returns.value_class:

@@ -3,6 +3,7 @@ mod contracts;
 mod declarations;
 mod iterations;
 mod statements;
+mod workspaces;
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::ast::*;
@@ -67,7 +68,10 @@ struct FinishDefinition<'s> {
     used: bool,
 }
 
+pub(crate) type NameSlot = std::cell::OnceCell<Vec<String>>;
+
 struct Parser<'s> {
+    spaces: workspaces::Spaces<'s>,
     lexer: Lexer<'s>,
     current: Token<'s>,
     wires: BTreeMap<&'s str, Wire<'s>>,
@@ -105,9 +109,14 @@ struct Parser<'s> {
     contract_list: bool,
 }
 
-pub fn parse(mut lexer: Lexer<'_>) -> Result<Program<'_>> {
+pub fn parse(lexer: Lexer<'_>) -> Result<Program<'_>> {
+    parse_with_storage(lexer, &[])
+}
+
+pub fn parse_with_storage<'s>(mut lexer: Lexer<'s>, pool: &'s [NameSlot]) -> Result<Program<'s>> {
     let current = lexer.next_token()?;
     let mut parser = Parser {
+        spaces: Default::default(),
         lexer,
         current,
         wires: BTreeMap::new(),
@@ -144,9 +153,11 @@ pub fn parse(mut lexer: Lexer<'_>) -> Result<Program<'_>> {
         parsing_prefix: false,
         contract_list: false,
     };
+    parser.spaces.pool = pool;
     loop {
         match parser.current.text {
             "wire" => parser.wire()?,
+            "workspace" => parser.workspace()?,
             "record" | "struct" => parser.record()?,
             "enum" | "error" | "address" => parser.enumeration()?,
             "const" => parser.constant()?,
@@ -175,6 +186,16 @@ pub fn parse(mut lexer: Lexer<'_>) -> Result<Program<'_>> {
 
 impl<'s> Parser<'s> {
     fn take(&mut self) -> Result<Token<'s>> {
+        let token = self.take_word()?;
+        if self.current.text == "." && self.spaces.contains(token.text) {
+            self.take_word()?;
+            let member = self.take_word()?;
+            return self.spaces.member(token, member);
+        }
+        Ok(token)
+    }
+
+    fn take_word(&mut self) -> Result<Token<'s>> {
         let previous = self.current;
         if self.in_post && !self.indices.is_empty() {
             self.family_tokens += 1;
@@ -314,8 +335,9 @@ impl<'s> Parser<'s> {
             return Err(name.error("E77", "reserved intrinsic name"));
         }
         self.expect("(")?;
-        let params = self.list(")", Self::parameter)?;
+        let mut params = self.list(")", Self::parameter)?;
         self.expect("->")?;
+        let projections = self.spaces.parameters(name, &mut params)?;
         self.params = params.iter().map(|(n, t)| (n.text, *t)).collect();
         self.result = self.scalar()?;
         let result = self.result.width;
@@ -330,6 +352,7 @@ impl<'s> Parser<'s> {
         if self.fp {
             effects.retain(|e| e.at.text != "fp");
         }
+        let effects = self.spaces.effects(effects)?;
         for (param, ty) in &params {
             if ty.block
                 && ty.writable()
@@ -367,7 +390,10 @@ impl<'s> Parser<'s> {
             } else {
                 &mut ensures
             };
-            if self.params.contains_key("result") || self.constants.contains_key("result") {
+            if self.params.contains_key("result")
+                || self.constants.contains_key("result")
+                || self.spaces.contains("result")
+            {
                 return Err(at.error("E70", "result is reserved in postconditions"));
             }
             self.in_post = true;
@@ -414,7 +440,9 @@ impl<'s> Parser<'s> {
         }
         self.finishes.clear();
         self.slice_sites.clear();
+        self.spaces.clear();
         Ok(Procedure {
+            projections,
             loop_labels: std::mem::take(&mut self.loop_labels),
             aliases: std::mem::take(&mut self.aliases),
             slices: std::mem::take(&mut self.slices),
@@ -447,6 +475,10 @@ impl<'s> Parser<'s> {
         };
         if mode != Mode::Plain {
             self.take()?;
+        }
+        if self.spaces.layouts.contains_key(self.current.text) {
+            let layout = self.take()?.text;
+            return self.spaces.bind(name, layout, mode);
         }
         let (_, mut ty) = self.param_type(name)?;
         if ty.buffer && mode == Mode::Plain {
@@ -1028,7 +1060,11 @@ impl<'s> Parser<'s> {
                 }
                 let operand = self.name()?;
                 self.expect(")")?;
-                self.push(name, Expr::Outcome(operand))
+                if name.text == "unwritten" && self.spaces.contains(operand.text) {
+                    self.untouched(name, operand)?
+                } else {
+                    self.push(name, Expr::Outcome(operand))
+                }
             } else if self.in_post && name.text == "old" && self.accept("(")? {
                 let id = self.expr(1, depth + 1)?;
                 self.expect(")")?;
@@ -1127,6 +1163,7 @@ impl<'s> Parser<'s> {
                 }
                 self.take()?;
                 let args = self.list(")", |p| p.expr(1, depth + 1))?;
+                let args = self.group_arguments(name, args)?;
                 if !matches!(name.text, "slice" | "slice_mut") || self.functions.contains(name.text)
                 {
                     for &arg in &args {

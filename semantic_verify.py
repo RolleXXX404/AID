@@ -68,7 +68,9 @@ def jobs(body, plan, operators):
         for key, words in spec.get('reads', {}).items():
             if args is None or key not in body.signals:
                 raise ValueError(f'{label}: expected an argument list and a signal')
-            args[list(body.params).index(key)] = {'reads': words}
+            index = list(body.params).index(key)
+            index -= sum(len(g.layout.fields)-1 for g in body.proc.workspaces if g.first < index)
+            args[index] = {'reads': words}
         selected.append(Job(label, matches[0], args))
     return selected, False
 

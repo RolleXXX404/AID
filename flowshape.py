@@ -8,6 +8,7 @@ checks (dominance, ranges, effects, ownership) remain in flowcheck.
 
 from __future__ import annotations
 
+from dataclasses import replace
 from types import MappingProxyType
 from syntax import NUMBERS
 
@@ -111,10 +112,71 @@ def check_domain(domain, width):
 class Representation:
     """One nominal definition per name during a single verifier pass."""
 
-    __slots__ = ('domains',)
+    __slots__ = ('domains','projections')
 
     def __init__(self):
         self.domains = {}
+        self.projections = set()
+
+    def resource(self, key):
+        return name(key) or type(key) is str and key in self.projections
+
+    def resource_token(self, t):
+        return token(t) and self.resource(t.s)
+
+    def check_workspaces(self, proc):
+        """Recompute every offset and logical member from its typed extent."""
+        from workspaces import Binding, Field, Layout
+
+        used = set()
+        layouts = {}
+        end = 0
+        expected = {}
+        for group in proc.workspaces:
+            require(
+                type(group) is Binding and identifier(group.name) and group.name.s not in used
+                and group.mode in ('loan','edit') and type(group.first) is int and group.first >= end
+                and type(group.layout) is Layout,
+                'invalid workspace argument',
+            )
+            used.add(group.name.s)
+            layout = group.layout
+            require(
+                identifier(layout.name) and type(layout.fields) is tuple and 1 <= len(layout.fields) <= 64
+                and type(layout.size) is int and type(layout.alignment) is int
+                and layouts.setdefault(layout.name.s,layout) == layout,
+                'invalid workspace layout',
+            )
+            end = group.first + len(layout.fields)
+            require(end <= len(proc.params), 'truncated workspace')
+            cursor, alignment = 0, 1
+            for i, member in enumerate(layout.fields,group.first):
+                require(type(member) is Field and identifier(member.name) and member.name.s!='_'
+                        and type(member.offset) is int, 'invalid workspace field')
+                self.layout(member.ty)
+                ty = member.ty
+                require(ty.buffer and ty.mode in ('loan','edit'), 'invalid workspace buffer')
+                align = ty.record.alignment if ty.record else ty.width//8
+                size = ty.size * (ty.record.size if ty.record else ty.width//8)
+                alignment = max(alignment,align)
+                cursor = (cursor+align-1) & -align
+                require(cursor == member.offset, 'invalid workspace member offset')
+                cursor += size
+                key = group.name.s+'.'+member.name.s
+                require(key not in self.projections, 'duplicate workspace member')
+                self.projections.add(key)
+                expected[i] = key, replace(ty,mode='loan') if group.mode=='loan' else ty
+            require(
+                layout.alignment == alignment and layout.size == (cursor+alignment-1) & -alignment
+                and layout.size <= 0x7fff_ffff
+                and (group.mode=='loan' or any(f.ty.writable for f in layout.fields)),
+                'invalid workspace extent or access',
+            )
+        for i,(ident,ty) in enumerate(proc.params):
+            require(
+                (ident.s,ty) == expected[i] if i in expected else identifier(ident) and ident.s not in used,
+                'invalid logical workspace member',
+            )
 
     def domain(self, domain, width):
         if domain is None:
@@ -232,17 +294,21 @@ class Representation:
                 'invalid internal procedure mode')
         require(type(proc.fp) is bool, 'invalid FP profile')
         self.domain(proc.returns, proc.result)
+        param = token if proc.workspaces else identifier
         require(
             type(proc.params) in (list, tuple)
-            and all(type(row) is tuple and len(row) == 2 and identifier(row[0]) for row in proc.params),
+            and type(proc.workspaces) is tuple
+            and all(type(row) is tuple and len(row) == 2 and param(row[0]) for row in proc.params),
             'invalid parameter',
         )
+        if proc.workspaces:
+            self.check_workspaces(proc)
         for _, ty in proc.params:
             self.layout(ty)
         require(
             type(proc.effects) in (list, tuple)
             and all(
-                type(row) is tuple and len(row) == 3 and identifier(row[0]) and identifier(row[1])
+                type(row) is tuple and len(row) == 3 and identifier(row[0]) and self.resource_token(row[1])
                 for row in proc.effects
             ),
             'invalid effect',
@@ -253,7 +319,7 @@ class Representation:
         )
         require(
             type(proc.aliases) in (dict, MappingProxyType)
-            and all(name(a) and name(b) for a, b in proc.aliases.items()),
+            and all(name(a) and self.resource(b) for a, b in proc.aliases.items()),
             'invalid resource alias',
         )
         for contracts in (proc.requires, proc.ensures):
@@ -263,7 +329,7 @@ class Representation:
             )
         require(type(proc.slices) in (dict, MappingProxyType), 'invalid slice table')
         for alias, item in proc.slices.items():
-            require(name(alias) and type(item) is tuple and len(item)==2 and name(item[0]),
+            require(name(alias) and type(item) is tuple and len(item)==2 and self.resource(item[0]),
                     'invalid slice binding')
             self.layout(item[1])
 
@@ -283,7 +349,7 @@ class Representation:
         if kind is Compute:
             require(type(inst.op) is str, 'invalid opcode')
             require(
-                type(inst.args) is tuple and (inst.resource is None or name(inst.resource)),
+                type(inst.args) is tuple and (inst.resource is None or self.resource(inst.resource)),
                 'invalid operands',
             )
             require(
@@ -294,7 +360,7 @@ class Representation:
             for ref in inst.args:
                 if type(ref) is LoanRef:
                     require(
-                        inst.op == 'call' and identifier(ref.token) and name(ref.resource)
+                        inst.op == 'call' and self.resource_token(ref.token) and self.resource(ref.resource)
                         and type(ref.mutable) is bool,
                         'invalid loan operand',
                     )
@@ -328,20 +394,20 @@ class Representation:
                 self.reference(item[1])
                 self.reference(item[2])
         elif kind is Slice:
-            require(name(inst.source) and name(inst.name) and inst.token.s in ('slice','slice_mut'),
+            require(self.resource(inst.source) and name(inst.name) and inst.token.s in ('slice','slice_mut'),
                     'invalid slice operation')
             self.reference(inst.offset)
         elif kind is Change:
             require(
                 name(inst.op)
-                and name(inst.source)
+                and self.resource(inst.source)
                 and (inst.name is None or name(inst.name))
-                and name(inst.resource),
+                and self.resource(inst.resource),
                 'invalid ownership transition',
             )
         elif kind is Store or kind is Stage:
             if kind is Store:
-                require(name(inst.resource) and name(inst.via), 'invalid store provenance')
+                require(self.resource(inst.resource) and self.resource(inst.via), 'invalid store provenance')
                 if inst.row is not None:
                     self.reference(inst.row)
             else:

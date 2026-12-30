@@ -294,6 +294,8 @@ class Procedure:
     effectful: bool = False
     # Local view name -> (backing resource, statically known view type).
     slices: Mapping[str, tuple[str, Type]] = field(default_factory=lambda: MappingProxyType({}))
+    # Each public group becomes one pointer. Proofs keep the resources distinct.
+    workspaces: tuple = ()
 
     @property
     def symbol(self):
@@ -389,6 +391,9 @@ class Parser:
         self.wires = {}
         self.constants = {}
         self.records = {}
+        self.workspaces = {}
+        self.groups = {}
+        self.group_signatures = {}
         self.domains = {}
         self.has_values=False
         self.params = {}
@@ -414,7 +419,7 @@ class Parser:
         self.contract_list = False
         self.retries=[]
 
-    def take(self, expected=None):
+    def take(self, expected=None, project=True):
         t = self.cur
         if self.in_post and self.indices:
             self.family_tokens += 1
@@ -431,11 +436,17 @@ class Parser:
                         'The && and || operators are available in contracts.')
             t.fail('E02', f"expected {expected or 'token'}, got {t.s}", hint=hint)
         self.cur = next(self.stream)
+        if self.groups and project and self.cur.s == '.' and (group := self.groups.get(t.s)):
+            self.take('.')
+            member = self.take(project=False)
+            if not IDENT.fullmatch(member.s) or member.s in KEYS:
+                member.fail('E03', 'expected non-reserved identifier')
+            return group.project(t, member)
         return t
 
     def name(self):
         t = self.take()
-        if not IDENT.fullmatch(t.s) or t.s in KEYS:
+        if (not IDENT.fullmatch(t.s) and not (self.groups and t.s in self.params)) or t.s in KEYS:
             t.fail('E03', 'expected non-reserved identifier')
         return t
 
@@ -446,7 +457,7 @@ class Parser:
         return int(t.s[1:])
 
     def unique(self, name):
-        for table in (self.constants, self.domains, self.records, self.wires):
+        for table in (self.constants, self.domains, self.records, self.wires, self.workspaces):
             if name.s in table:
                 name.fail('E11', f'duplicate declaration {name.s}',
                           notes=[Note(table[name.s].name, 'previous declaration')])
@@ -645,9 +656,11 @@ class Parser:
 
     def variable(self):
         token = self.name()
+        if self.groups and (token.s in self.groups or '.' in token.s):
+            token.fail('E11', 'cannot shadow a workspace or projected field')
         if token.s in self.indices:
             token.fail('E11','cannot shadow a loop index')
-        if token.s in self.constants or token.s in self.domains or token.s in self.records:
+        if token.s in self.constants or token.s in self.domains or token.s in self.records or token.s in self.workspaces:
             self.unique(token)
         return token
 
@@ -655,6 +668,9 @@ class Parser:
         name = self.variable()
         self.take(':')
         qualifier = self.take() if self.cur.s in ('own','loan','edit') else None
+        if self.cur.s in self.workspaces:
+            import workspaces
+            return workspaces.parameter(self, name, qualifier)
         _,ty=self.param_type(name)
         if ty.buffer and qualifier is None:
             name.fail('E94', 'a buffer needs loan, edit or own')
@@ -902,8 +918,12 @@ class Parser:
         declarations = {'wire': self.wire, 'record': self.record, 'struct': self.record,
                         'const': self.const, 'enum': self.domain, 'error': self.domain,
                         'address': self.domain, 'value':self.value_class}
-        while self.cur.s in declarations:
-            declarations[self.cur.s]()
+        while self.cur.s in declarations or self.cur.s == 'workspace':
+            if self.cur.s == 'workspace':
+                import workspaces
+                workspaces.parse_layout(self)
+            else:
+                declarations[self.cur.s]()
         while self.cur.s != '<eof>':
             effectful = self.cur.s == 'internal'
             if effectful:
@@ -917,6 +937,8 @@ class Parser:
             self.take('(')
             params = self.items(')', self.param)
             self.take('->')
+            if self.workspaces:
+                params = workspaces.bind(self, params, name)
             self.params = {param.s: ty for param, ty in params}
             self.aliases={}
             self.slices = {}
@@ -931,6 +953,8 @@ class Parser:
                 effects = self.items(']', self.effect)
                 if self.fp:
                     effects = [effect for effect in effects if effect[0].s != 'fp']
+                if self.groups:
+                    effects = workspaces.effects(self.groups, effects)
             for param, ty in params:
                 if ty.block and ty.writable and not any(
                     op.s == 'write' and obj.s == param.s for op, obj, _ in effects
@@ -948,7 +972,7 @@ class Parser:
                 before = clause.s == 'requires'
                 if before and (not internal or posts):
                     clause.fail('E75','requires is allowed on internal functions before ensures')
-                if 'result' in self.params or 'result' in self.constants:
+                if 'result' in self.params or 'result' in self.constants or 'result' in self.groups:
                     clause.fail('E70', 'result is reserved in postconditions')
                 self.in_post = True
                 self.in_pre = before
@@ -984,7 +1008,9 @@ class Parser:
                 tuple(posts), internal, tuple(pres), tuple(self.loops),
                 MappingProxyType(self.aliases.copy()), tuple(self.retries), MappingProxyType(families),
                 MappingProxyType(self.loop_labels), self.fp, effectful, MappingProxyType(self.slices.copy()),
+                tuple(self.groups.values()),
             ))
+            self.groups.clear()
             if internal:
                 self.functions.add(name.s)
         if not procs:
@@ -1567,7 +1593,12 @@ class Parser:
                 if self.in_pre:
                     name.fail('E75', 'write history is unavailable before the call')
                 self.take('(')
-                n = Node(name, 'unwritten', (self.name(),))
+                arg = self.name()
+                if arg.s in self.groups:
+                    import workspaces
+                    n = workspaces.untouched(self.groups[arg.s], name, arg)
+                else:
+                    n = Node(name, 'unwritten', (arg,))
                 self.take(')')
             elif self.in_post and name.s in OUTCOMES and self.cur.s == '(':
                 self.take()
@@ -1641,6 +1672,9 @@ class Parser:
                     name.fail('E70','contracts cannot call executable functions')
                 self.take()
                 arguments = self.items(')', lambda: self.expr(depth=child))
+                if name.s in self.group_signatures:
+                    import workspaces
+                    arguments = workspaces.arguments(self, name, arguments)
                 if name.s not in ('slice', 'slice_mut') or name.s in self.functions:
                     for j, argument in enumerate(arguments):
                         if argument.op == 'name' and argument.t.s in self.slices:

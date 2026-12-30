@@ -122,6 +122,8 @@ def generate(module, source: bytes, opt: int, require_closed: bool, *,
     compiler_files = COMPILER_FILES
     if any(ty.buffer for proc in module.procs.values() for _,ty in proc.params):
         compiler_files += ('bufferproof.py',)
+    if module.workspaces:
+        compiler_files += ('workspaces.py',)
     backend={}
     if type(wasm_export) not in (list, tuple):
         raise ValueError('wasm_export expects a sequence of public names')

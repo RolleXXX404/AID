@@ -70,6 +70,9 @@ def evaluate(module, generator):
 
 def failed_tests(module, name, checks, args):
     """Cross-check even the skipped tests using the independent source evaluator."""
+    if module.exports[name].workspaces:
+        from workspaces import expand_args
+        args = expand_args(module.exports[name],args)
     frame = _Activation(module, name, args)
     statements = frame.proc.body
     if evaluate(module, frame.block(statements[: checks[0]['first']])) is not None:

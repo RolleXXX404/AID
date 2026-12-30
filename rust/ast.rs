@@ -112,6 +112,7 @@ pub struct Member<'s> {
 pub struct Record<'s> {
     pub at: Token<'s>,
     pub fields: Vec<Member<'s>>,
+    pub word_width: u8,
     pub alignment: u8,
     pub bytes: usize,
     pub padding: Vec<usize>,
@@ -295,7 +296,14 @@ pub struct Effect<'s> {
     pub success: Option<u64>,
 }
 
+pub struct Projection {
+    pub first: usize,
+    pub offset: usize,
+    pub mode: Mode,
+}
+
 pub struct Procedure<'s> {
+    pub projections: BTreeMap<usize, Projection>,
     pub aliases: BTreeMap<&'s str, &'s str>,
     pub slices: BTreeMap<&'s str, (&'s str, Type)>,
     pub internal: bool,

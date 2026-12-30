@@ -225,6 +225,8 @@ def _bindings(report, abi):
         wires=abi.get('wires', []),
     )
     types = ['export interface AidExports {']
+    if abi.get('workspaces'):
+        host['workspaces'] = abi['workspaces']
     for entry in report['exports']:
         proc = procs[entry['symbol']]
         params = proc['arguments']

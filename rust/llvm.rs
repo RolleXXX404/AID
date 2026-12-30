@@ -196,11 +196,12 @@ impl<'s> Writer<'_, 's> {
                 state.scalars.insert(name.text, format!("%p{i}"));
             } else {
                 self.resources.insert(name.text, (i, *ty));
-                let alias = if data && ty.writable() {
-                    " noalias"
-                } else {
-                    ""
-                };
+                let projection = proc.projections.get(&i).filter(|_| !proc.internal);
+                if projection.is_some_and(|p| p.first != i) {
+                    continue;
+                }
+                let writable = projection.map_or_else(|| ty.writable(), |p| p.mode == Mode::Edit);
+                let alias = if data && writable { " noalias" } else { "" };
                 params.push(format!("ptr{alias} %p{i}"));
                 if matches!(ty.kind, Kind::Slot | Kind::Receipt) {
                     let cursor = if ty.kind == Kind::Slot {
@@ -262,6 +263,16 @@ impl<'s> Writer<'_, 's> {
             params.join(", ")
         ));
         self.lines.push("entry:".into());
+        if !proc.internal {
+            for (&i, p) in &proc.projections {
+                if p.first != i {
+                    self.lines.push(format!(
+                        "  %p{i} = getelementptr i8, ptr %p{}, i32 {}",
+                        p.first, p.offset
+                    ));
+                }
+            }
+        }
         if let Some((name, w, k)) = candidate {
             let n = &state.scalars[name];
             let prev = self.fresh(format!("sub i{w} {n}, 1"));

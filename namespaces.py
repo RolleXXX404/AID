@@ -13,8 +13,8 @@ from syntax import FLOATS, IDENT, KEYS, NUMBERS, Token, Note
 from floatmath import FUNCTIONS as FP_FUNCTIONS
 from casts import TESTS as FIT_PREDICATES
 
-ITEMS = {'fn', 'proc', 'record', 'struct', 'wire', 'value', 'const', 'enum', 'address', 'error'}
-TYPES = {'record', 'struct', 'value', 'enum', 'address', 'error'}
+ITEMS = {'fn', 'proc', 'record', 'struct', 'workspace', 'wire', 'value', 'const', 'enum', 'address', 'error'}
+TYPES = {'record', 'struct', 'workspace', 'value', 'enum', 'address', 'error'}
 RESERVED = KEYS | set(
     'module pub use as fn when in is val class ordered requires ensures for limit mut own loan edit move finish consume retain raw code layout at size align published cancelled consumed retained'.split()
 )
@@ -252,7 +252,7 @@ def link(tokens):
                     and ((word in ('reads', 'observed', 'before', 'unwritten') and following == '(')
                          or (word == 'all' and following != 'is' and IDENT.fullmatch(following)
                              and k + 2 < len(body) and body[k + 2].s == 'in')))
-                or (item.kind in ('struct', 'record', 'wire', 'value') and following == ':')
+                or (item.kind in ('struct', 'record', 'workspace', 'wire', 'value') and following == ':')
                 or (item.kind in ('enum', 'error') and following == '=')
                 or (previous in ('(', ',') and following == '=')
             ):

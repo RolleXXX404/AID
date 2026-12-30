@@ -164,31 +164,44 @@ fn compile_inner<'s>(
             *first.error("E74", "claim groups must contain 1..8 conditions"),
         ]);
     }
-    if matches!(first.text, "module" | "use") {
-        let package = namespaces::link(source).map_err(|e| vec![*e])?;
-        let mut compiled = compile_unit(
-            lexer::Lexer::prepared(&package.words),
-            target,
-            keep_going,
-            options,
-            named,
-            group_size,
-        )
-        .map_err(|mut errors| {
-            for e in &mut errors {
-                package.locate(e);
-            }
-            errors
-        })?;
+    let linked = matches!(first.text, "module" | "use");
+    let groups = !matches!(first.text, "proc" | "fn" | "internal") && source.contains("workspace");
+    if linked || groups {
+        let package = linked
+            .then(|| namespaces::link(source))
+            .transpose()
+            .map_err(|e| vec![*e])?;
+        // Every workspace parameter consumes a colon in the unexpanded
+        // source. Store each projected name once for the lifetime of parsing,
+        // checking and lowering, without leaking strings or changing the ABI.
+        let slots = if groups {
+            source.bytes().filter(|&b| b == b':').count()
+        } else {
+            0
+        };
+        let pool = Vec::from_iter((0..slots).map(|_| parser::NameSlot::new()));
+        let lex = package.as_ref().map_or_else(
+            || lexer::Lexer::new(source),
+            |p| lexer::Lexer::prepared(&p.words),
+        );
+        let mut compiled = compile_unit(lex, &pool, target, keep_going, options, named, group_size)
+            .map_err(|mut errors| {
+                if let Some(pkg) = &package {
+                    for e in &mut errors {
+                        pkg.locate(e);
+                    }
+                }
+                errors
+            })?;
         let normal = compiled.llvm_ir();
         let unfused = compiled.llvm_ir_unfused();
         for name in &mut compiled.symbols {
-            if let Some(full) = package.names.get(name) {
+            if let Some(full) = package.as_ref().and_then(|p| p.names.get(name)) {
                 *name = full.clone();
             }
         }
         for proof in &mut compiled.proofs {
-            if let Some(full) = package.names.get(&proof.name) {
+            if let Some(full) = package.as_ref().and_then(|p| p.names.get(&proof.name)) {
                 proof.name = full.clone();
             }
         }
@@ -200,6 +213,7 @@ fn compile_inner<'s>(
     } else {
         compile_unit(
             lexer::Lexer::new(source),
+            &[],
             target,
             keep_going,
             options,
@@ -211,13 +225,19 @@ fn compile_inner<'s>(
 
 fn compile_unit<'s>(
     lex: lexer::Lexer<'s>,
+    pool: &'s [parser::NameSlot],
     target: Target,
     keep_going: bool,
     mut options: CodegenOptions,
     named: &std::collections::BTreeMap<String, LoopPolicy>,
     group_size: usize,
 ) -> std::result::Result<Module<'s>, Vec<Diagnostic>> {
-    let program = parser::parse(lex).map_err(|e| vec![*e])?;
+    let program = if pool.is_empty() {
+        parser::parse(lex)
+    } else {
+        parser::parse_with_storage(lex, pool)
+    }
+    .map_err(|e| vec![*e])?;
     let check::Verified { widths, proofs } =
         check::verify(&program, target, keep_going, group_size)?;
     for (name, &policy) in named {

@@ -298,18 +298,23 @@ class Body:
                     for name, ty in self.params.items():
                         if ty.kind == 'int':
                             yield one('publish', eq + 1, j - 1, name)
-            if following == '[' and op in self.params and self.params[op].kind in ('receipt', 'view'):
+            resource, first = op, i
+            if following == '[' and prev == '.' and i >= 2 and self.proc.workspaces:
+                # Retain the complete source span, including intervening
+                # whitespace. The logical name has no whitespace.
+                resource, first = w[i-2]+'.'+op, i-2
+            if following == '[' and resource in self.params and self.params[resource].kind in ('receipt', 'view'):
                 end = self.pairs[i + 1]
                 if w[end + 1 : end + 2] != ['=']:
                     for value in ('0', '1'):
                         yield one('index', i + 2, end - 1, value)
                     for other, ty in self.params.items():
                         if (
-                            other != op
+                            other != resource
                             and ty.kind in ('receipt', 'view')
-                            and ty.width == self.params[op].width
+                            and ty.width == self.params[resource].width
                         ):
-                            yield one('source', i, i, other)
+                            yield one('source', first, i, other)
                     key = tuple(w[i + 2 : end])
                     if len(key) == 3 and key[1] == '.' or len(key) == 1 and IDENT.fullmatch(key[0]):
                         indices[key] = True

@@ -277,6 +277,7 @@ impl<'s> Index<'s> {
                 "fn" | "proc"
                     | "record"
                     | "struct"
+                    | "workspace"
                     | "wire"
                     | "value"
                     | "const"
@@ -417,7 +418,10 @@ impl<'s> Index<'s> {
                             && next != "is"
                             && next.starts_with(|c: char| c.is_ascii_alphabetic() || c == '_')
                             && body.get(i + 2).is_some_and(|t| t.text == "in"))))
-                || (matches!(item.kind, "record" | "struct" | "wire" | "value") && next == ":")
+                || (matches!(
+                    item.kind,
+                    "record" | "struct" | "workspace" | "wire" | "value"
+                ) && next == ":")
                 || (matches!(item.kind, "enum" | "error") && next == "=")
                 || (matches!(prev, "(" | ",") && next == "=")
             {
@@ -489,7 +493,7 @@ impl<'s> Index<'s> {
                 && !def.public
                 && matches!(
                     def.kind,
-                    "record" | "struct" | "value" | "enum" | "address" | "error"
+                    "record" | "struct" | "workspace" | "value" | "enum" | "address" | "error"
                 )
                 && (!matches!(item.kind, "fn" | "proc") || !code)
             {

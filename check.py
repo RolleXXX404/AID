@@ -203,7 +203,7 @@ class _BuildInput:
 
     @classmethod
     def capture(cls, module, source, loops, layouts):
-        names = ('procs', 'graphs', 'wires', 'constants', 'domains', 'records')
+        names = ('procs', 'graphs', 'wires', 'constants', 'domains', 'records','workspaces')
         tables = tuple((name, tuple(getattr(module, name).items())) for name in names)
         return cls(sha256(source.encode('utf-8')).digest(), module.target, module.package, tables,
                    loops,MappingProxyType(layouts))
@@ -221,6 +221,7 @@ class Module:
     records: dict[str, Record] = field(default_factory=dict)
     package: object | None = None
     numbers: dict[int, Domain] = field(default_factory=dict)
+    workspaces: dict = field(default_factory=dict)
     _input: _BuildInput | None = field(default=None, init=False, repr=False, compare=False)
 
     def for_build(self, source: bytes) -> Module:
@@ -1647,6 +1648,6 @@ def compile_with_proofs(source: str, target: str = 'aarch64', *, fuse_guards: bo
     if type(loops) is not str:
         loops.validate(procs.values())
     module = Module(procs, widths, parser.wires, graphs, target,
-                    parser.constants, parser.domains, parser.records,parser.package,numbers)
+                    parser.constants, parser.domains, parser.records,parser.package,numbers,parser.workspaces)
     module._input = _BuildInput.capture(module, source,loops,layouts)
     return module, tuple(proofs)

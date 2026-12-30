@@ -7,6 +7,7 @@ impl<'s> Parser<'s> {
             || self.wires.contains_key(name.text)
             || self.domains.contains_key(name.text)
             || self.layouts.contains_key(name.text)
+            || self.spaces.layouts.contains_key(name.text)
         {
             return Err(name.error("E11", "duplicate module declaration"));
         }
@@ -15,6 +16,9 @@ impl<'s> Parser<'s> {
 
     pub(super) fn variable(&mut self) -> Result<Token<'s>> {
         let t = self.name()?;
+        if self.spaces.contains(t.text) || t.text.contains('.') {
+            return Err(t.error("E11", "cannot shadow a workspace or projected field"));
+        }
         if self.indices.contains_key(t.text) {
             return Err(t.error("E11", "cannot shadow a loop index"));
         }
@@ -461,7 +465,10 @@ impl<'s> Parser<'s> {
         self.records.push(Record {
             at: name,
             fields,
-            alignment,
+            // Alignment can be 64 bytes even for a single u32 word. Keep
+            // field access widths independent of aggregate placement.
+            word_width: alignment * 8,
+            alignment: layout.map_or(alignment, |(_, _, a)| a as u8),
             bytes: layout.map_or_else(
                 || offset.next_multiple_of(usize::from(alignment)),
                 |(_, size, _)| size as usize,
@@ -478,7 +485,7 @@ impl<'s> Parser<'s> {
         Ok(Type {
             mode: Mode::Plain,
             kind,
-            width: rec.alignment * 8,
+            width: rec.word_width,
             count: rec.fields.len() as u32,
             record: Some(index),
             domain: None,

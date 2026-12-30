@@ -1,0 +1,67 @@
+// One public pointer groups four disjoint inline arrays.
+record Progress {
+    iteration: u32;
+    marker: u64;
+}
+
+record Sample {
+    index: u32;
+    stamp: u64;
+}
+
+workspace Work {
+    src: loan buffer<u32,17>;
+    tags: loan buffer<u64,3>;
+    rows: buffer<Sample,16>;
+    dst: buffer<u32,16>;
+}
+
+internal proc transfer(w: edit Work, delta: u32) -> u32
+    uses [read(w), write(w)]
+    requires [delta <= 7]
+    ensures [
+        result == 0,
+        all k in 0..16 limit 16 {
+            w.dst[k] == w.src[k+1] +% delta
+            && w.rows[k].index == k
+            && w.rows[k].stamp == w.tags[1]
+        }
+    ] {
+    for i in 0..16 invariant [
+        i <= 16,
+        all j in 0..i {
+            w.dst[j] == w.src[j+1] +% delta
+            && w.rows[j].index == j
+            && w.rows[j].stamp == w.tags[1]
+        }
+    ] {
+        w.dst[i] = w.src[i+1] +% delta;
+        w.rows[i].index = i;
+        w.rows[i].stamp = w.tags[1];
+    }
+    return 0;
+}
+
+proc advance(state: edit Progress, work: edit Work, delta: u32) -> u32
+    uses [read(state), write(state), read(work), write(work)]
+    ensures [
+        result <= 2,
+        old(state.iteration) >= 1000 => result == 1,
+        old(state.iteration) < 1000 && delta > 7 => result == 2,
+        old(state.iteration) < 1000 && delta <= 7 => result == 0,
+        result != 0 => unwritten(state) && unwritten(work),
+        result == 0 => state.iteration == old(state.iteration) + 1
+            && state.marker == work.tags[0],
+        result == 0 => all k in 0..16 limit 16 {
+            work.dst[k] == work.src[k+1] +% delta
+            && work.rows[k].index == k
+            && work.rows[k].stamp == work.tags[1]
+        }
+    ] {
+    guard state.iteration < 1000 else return 1;
+    guard delta <= 7 else return 2;
+    let status = transfer(&mut work, delta);
+    state.iteration += 1;
+    state.marker = work.tags[0];
+    return status;
+}
