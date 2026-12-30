@@ -2122,7 +2122,7 @@ impl<'a, 's> Proof<'a, 's> {
                     )
                 });
                 Symbol {
-                    raw: self.define(width, formula),
+                    raw: self.address_expression(width, formula),
                     ty: plain(width),
                     defined: format!("(and {} {} {safe})", a.defined, b.defined),
                 }
@@ -2331,7 +2331,8 @@ impl<'a, 's> Proof<'a, 's> {
                 "symbolic all must be a whole claim or the conclusion of an implication",
             ));
         }
-        if self.points.is_none() && self.proc.fp && self.loop_names.is_some() {
+        if self.points.is_none() && self.proc.fp && (self.loop_names.is_some() || self.buffers.post)
+        {
             self.points = Some(float::Pointwise::default());
         }
         if self

@@ -80,11 +80,38 @@ class Pointwise:
     def __init__(self):
         self.known = {}
         self.seed = []
+        self.addresses = {}
 
     @staticmethod
     def initial_words(ctx):
         eligible = (k for k in ctx.float_names if k in ctx.inputs and k.startswith(('buf', 'p')))
         return sorted(eligible, key=lambda k: (not k.startswith('p'), k))[:8]
+
+    def alternating(self, ctx):
+        """One candidate for neighbour swaps and rounding-order mistakes.
+
+        For binary precision p, 2**p and 1/4 expose a large ULP gap. Use
+        address parity instead of the order of reads, so aliases agree.
+        Intermediate versions of mutable memory remain unrestricted.
+        """
+        if not self.addresses or 'ordinal' not in ctx.inputs:
+            return []
+        names = sorted(k for k in ctx.float_names if k in ctx.inputs and k.startswith(('buf', 'p')))
+        terms = []
+        for key in names[:32]:
+            w = ctx.float_names[key]
+            small = f'(_ bv{bits(0.25, w)} {w})'
+            value = small
+            if key.startswith('buf') and not ctx.buffers.offsets['addr_' + key][1].writable:
+                big = bits(1 << (24 if w == 32 else 53), w)
+                value = f'(ite (= ((_ extract 0 0) addr_{key}) #b0) (_ bv{big} {w}) {small})'
+            terms.append(f'(= {key} {value})')
+        terms.extend(
+            f'(= p{i} (_ bv{i} {ty.width}))'
+            for i, ty in ctx.params.values()
+            if i < 16 and ty.kind == 'int' and ty.domain is None
+        )
+        return [*terms, '(= ordinal (_ bv0 32))']
 
     def partition(self, ctx):
         # Try distinct non-identity values, NaNs, then a zero buffer with
@@ -98,7 +125,8 @@ class Pointwise:
             exceptional.append(f'(= {key} (_ bv{nan(w)} {w}))')
         cells = sorted(k for k in ctx.float_names if k in ctx.inputs and k.startswith(('buf', 'cbuf')))
         zero = [f'(= {key} (_ bv0 {ctx.float_names[key]}))' for key in cells[:16]]
-        parts = ['(and ' + ' '.join(case) + ')' for case in (finite, exceptional, zero) if case]
+        cases = (self.alternating(ctx), finite, exceptional, zero)
+        parts = ['(and ' + ' '.join(case) + ')' for case in cases if case]
         if parts:
             p = ' '.join(parts)
             ctx.lines.append(f'(assert (or {p} (not (or {p}))))')

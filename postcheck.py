@@ -536,6 +536,16 @@ class Obligations:
         self.counter += 1
         return self.define(f'e{self.counter}', width, term)
 
+    def address_expression(self, term, width):
+        # Share only pure computations over the same immutable SSA words.
+        # Each read still selects a memory generation and checks its guard.
+        if self.points is None or not term.startswith(('(bvadd ', '(bvmul ', '(bvsub ', '(bvurem ', '(bvudiv ')):
+            return self.share(term, width)
+        key = width, term
+        if key not in self.points.addresses:
+            self.points.addresses[key] = self.share(term, width)
+        return self.points.addresses[key]
+
     def input(self, name, ty, label):
         if name not in self.inputs:
             self.inputs[name] = label
@@ -1135,7 +1145,7 @@ class Obligations:
         if expr is not self.prefix_root or self.ordinal_name is not None:
             expr.t.fail('E70','symbolic all must be a whole claim or the conclusion of an implication')
         binder, upper, maximum, body = expr.args
-        if self.points is None and self.proc.fp and self.loop_names is not None:
+        if self.points is None and self.proc.fp and (self.loop_names is not None or self.in_call_post):
             self.points = floatproof.Pointwise()
         if self.loop_names is not None and binder.s in self.loop_names:
             binder.fail('E11','all index shadows a live loop binding')
@@ -1376,7 +1386,7 @@ class Obligations:
                     return projected
         w = 1 if op in RELATIONS else a.width
         valid = both(a.valid, b.valid, defined(op, a.term, b.term, a.width))
-        return Value(self.share(binary(op, a.term, b.term), w), w, valid=valid)
+        return Value(self.address_expression(binary(op, a.term, b.term), w), w, valid=valid)
 
     def result_product(self, a, b):
         """Pull the zero case out of a product with a single possible result word."""

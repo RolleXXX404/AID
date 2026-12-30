@@ -17,6 +17,7 @@ fn as_float(word: &str, w: u8) -> String {
 pub(super) struct Pointwise {
     operations: Vec<Operation>,
     cases: Vec<String>,
+    addresses: BTreeMap<(u8, String), String>,
 }
 
 struct Operation {
@@ -84,12 +85,82 @@ fn partition<'a>(
 }
 
 impl Proof<'_, '_> {
+    fn alternating(&self) -> Option<String> {
+        if !self.input.contains_key("ordinal") || self.points.as_ref()?.addresses.is_empty() {
+            return None;
+        }
+        // Bias one witness towards neighbouring cells of different magnitude.
+        // 2**precision and 1/4 are exactly representable. Address parity
+        // ensures consistency between reads, including symbolic aliases.
+        let mut terms = Vec::new();
+        let names = self.float_names.iter().filter(|(k, _)| {
+            self.input.contains_key(*k) && (k.starts_with("buf") || k.starts_with('p'))
+        });
+        for (key, &w) in names.take(32) {
+            let small = bv(
+                if w == 32 {
+                    0x3e80_0000
+                } else {
+                    0x3fd0_0000_0000_0000
+                },
+                w,
+            );
+            let value = if key.starts_with("buf")
+                && !self.buffers.labels[&format!("addr_{key}")].1.writable()
+            {
+                let precision = if w == 32 { 24 } else { 53 };
+                let big = bv(
+                    crate::real::integer(1u64 << precision, false, w).unwrap(),
+                    w,
+                );
+                format!("(ite (= ((_ extract 0 0) addr_{key}) #b0) {big} {small})")
+            } else {
+                small
+            };
+            terms.push(format!("(= {key} {value})"));
+        }
+        for (i, (_, ty)) in self.proc.params.iter().take(16).enumerate() {
+            if ty.kind == Kind::Int && ty.domain.is_none() {
+                terms.push(format!("(= p{i} {})", bv(i as u64, ty.width)));
+            }
+        }
+        terms.push(format!("(= ordinal {})", bv(0, 32)));
+        Some(format!("(and {})", terms.join(" ")))
+    }
+
+    pub(super) fn address_expression(&mut self, width: u8, text: String) -> String {
+        if let Some(points) = &self.points
+            && ["(bvadd ", "(bvmul ", "(bvsub ", "(bvurem ", "(bvudiv "]
+                .iter()
+                .any(|op| text.starts_with(op))
+        {
+            // This caches an expression on immutable words, never the loaded
+            // value. Every read still selects the current version of memory.
+            let key = (width, text);
+            if let Some(symbol) = points.addresses.get(&key) {
+                return symbol.clone();
+            }
+            let name = self.define(width, key.1.clone());
+            self.points
+                .as_mut()
+                .unwrap()
+                .addresses
+                .insert(key, name.clone());
+            return name;
+        }
+        self.define(width, text)
+    }
+
     pub(super) fn finish_points(&mut self) {
+        let alternating = self.alternating();
         let Some(points) = &mut self.points else {
             return;
         };
         if points.operations.is_empty() {
             return;
+        }
+        if let Some(case) = alternating {
+            points.cases.insert(0, case);
         }
         let cells = self.float_names.iter().filter(|(k, _)| {
             self.input.contains_key(*k) && (k.starts_with("buf") || k.starts_with("cbuf"))
