@@ -157,22 +157,40 @@ def evaluate(
     against=None,
     observe='effects',
     seed=0,
-    count=16,
+    count=None,
     ranges=None,
     args=None,
     max_words=1 << 20,
     max_shrinks=256,
     where=(),
     max_draws=None,
+    model=None,
+    enabled_only=False,
+    trace_report=None,
     rust=False,
     sums=(),
 ):
     require(observe in ('result', 'effects', 'trace'), 'unknown observation policy')
     require(type(seed) is int and 0 <= seed < 2**64, 'expected an unsigned 64-bit seed')
-    require(type(count) is int and count > 0, 'expected a positive count')
+    require(count is None or type(count) is int and count > 0, 'expected a positive count')
     require(type(max_words) is int and max_words > 0, 'expected a positive input budget')
     require(type(max_shrinks) is int and max_shrinks >= 0, 'expected a nonnegative reduction budget')
-    require(args is None or count == 1, 'one explicit input requires count 1')
+    require(type(enabled_only) is bool, 'expected a boolean enabled_only flag')
+    require(not enabled_only or model is not None, '--enabled-only requires --model')
+    require(
+        trace_report is None or model is not None and args is None,
+        '--from-trace requires --model without --args',
+    )
+    if model is not None:
+        require(
+            seed == 0 and max_draws is None,
+            'model inputs use deterministic graph order without random draws',
+        )
+    if args is not None or trace_report is not None:
+        require(count in (None, 1), 'one explicit input requires count 1')
+        count = 1
+    elif model is None and count is None:
+        count = 16
     require(isinstance(proc, str) and proc, 'expected a procedure name')
     ranges = dict(ranges or {})
     left = verify_source(raw, rust, sums)
@@ -197,6 +215,11 @@ def evaluate(
         )
         lengths |= _sites(right, b)
         peer = dict(procedure=against, sha256=sha256(reference).hexdigest())
+    if trace_report is not None:
+        from case_reachable import from_trace
+
+        require(peer is not None, '--from-trace needs --against or --reference')
+        args = from_trace(right, reference, model, trace_report, against, rust)
     spec = shape(left.exports[a], lengths, ranges)
     report = dict(
         format='aid.cases',
@@ -218,14 +241,30 @@ def evaluate(
         proves_equivalence=False,
     )
     cost = max(1, words(spec), _size(args) if args is not None else 0)
-    limit = count
+    reachable = None
     if admission.checks:
-        limit = 1 if args is not None else (max_draws if max_draws is not None else count * 32)
-        report.update(where=admission.rows, max_draws=limit, drawn=0)
-    if cost * count > max_words:
-        return dict(report, status='unknown', cutoff='input_words', required_words=cost * count)
-    draws = min(max_words // cost, limit)
-    cases = [normalize(spec, args)] if args is not None else samples(spec, seed, draws)
+        report['where'] = admission.rows
+    if model is not None:
+        from case_reachable import Reachable
+
+        if trace_report is not None:
+            report.update(input='model_trace', trace_sha256=sha256(trace_report).hexdigest())
+        elif args is None:
+            report['input'] = 'model'
+        reachable = Reachable(left, proc, model, enabled_only)
+        report.update(model=reachable.report, drawn=0)
+        if reachable.graph is None:
+            return dict(report, status='unknown', cutoff='model_' + reachable.report['status'])
+        cases = [normalize(spec, args)] if args is not None else reachable.inputs(spec)
+    else:
+        limit = count
+        if admission.checks:
+            limit = 1 if args is not None else (max_draws if max_draws is not None else count * 32)
+            report.update(max_draws=limit, drawn=0)
+        if cost * count > max_words:
+            return dict(report, status='unknown', cutoff='input_words', required_words=cost * count)
+        draws = min(max_words // cost, limit)
+        cases = [normalize(spec, args)] if args is not None else samples(spec, seed, draws)
 
     def compare(data):
         x = trace(left, a, data, store_values=True)
@@ -241,10 +280,14 @@ def evaluate(
 
     generated = []
     for data in cases:
-        if admission.checks:
+        if reachable is not None:
+            if (report['drawn'] + 1) * cost > max_words:
+                return dict(report, status='unknown', cutoff='input_words')
+            reachable.accepts(data, explicit=True)
+        if admission.checks or reachable is not None:
             report['drawn'] += 1
-            if not admission.accepts(data, explicit=args is not None):
-                continue
+        if admission.checks and not admission.accepts(data, explicit=args is not None):
+            continue
         try:
             failure, initial = compare(data)
         except ValueError as exc:
@@ -253,13 +296,25 @@ def evaluate(
             raise
         report['checked'] += 1
         if peer is None:
+            if reachable is not None:
+                initial['position'] = reachable.position(data)
             generated.append(initial)
         if failure is None:
             if report['checked'] == count:
                 break
             continue
 
+        depth = None
+        if reachable is not None:
+            initial['prefix'] = reachable.prefix(data, right, b)
+            depth = initial['prefix']['depth']
+            report['model']['rejected_shrinks'] = 0
+            report['model']['divergent_prefixes'] = 0
+
         def keep(candidate):
+            if reachable is not None and not reachable.accepts(candidate, max_depth=depth):
+                report['model']['rejected_shrinks'] += 1
+                return False
             if admission.checks and not admission.accepts(candidate, reduction=True):
                 return False
             try:
@@ -268,17 +323,39 @@ def evaluate(
                 if str(exc).endswith('missing an acquire observation'):
                     return False
                 raise
-            return same(reason, failure)
+            if not same(reason, failure):
+                return False
+            if reachable is not None and initial['prefix']['same_states']:
+                # Do not lose a common run while replacing the last input.
+                if not reachable.prefix(candidate, right, b)['same_states']:
+                    report['model']['divergent_prefixes'] += 1
+                    return False
+            return True
 
         reduced, stats = shrink(spec, data, keep, max_shrinks)
+        if reachable is not None:
+            require(
+                reachable.accepts(reduced, max_depth=depth), 'reduced input not reachable at required depth'
+            )
         if admission.checks:
             require(admission.accepts(reduced), 'reduced input failed the admission predicates')
         final, example = compare(reduced)
         require(same(failure, final), 'reduction changed the reported difference')
+        if reachable is not None:
+            example['prefix'] = reachable.prefix(reduced, right, b)
+            require(
+                not initial['prefix']['same_states'] or example['prefix']['same_states'],
+                'lost the common prefix during reduction',
+            )
         return dict(
             report, status='difference', difference=failure, original=initial, reduced=example, shrink=stats
         )
-    if report['checked'] < count:
+    if reachable is not None:
+        if report['checked'] == 0:
+            return dict(report, status='unknown', cutoff='empty_domain')
+        if peer is None:
+            report['model']['index'] = reachable.index(generated)
+    elif report['checked'] < count:
         return dict(report, status='unknown', cutoff='input_words' if draws < limit else 'draws')
     if peer is None:
         return dict(report, status='generated', cases=generated)
@@ -296,8 +373,20 @@ def main(argv):
         '--reference', type=Path, help='other source, default is the same file with --against'
     )
     parser.add_argument('--seed', type=int, default=0)
-    parser.add_argument('--count', type=int, help='default 16, one for an explicit input')
-    parser.add_argument('--args', help='test or reduce one AID input as a JSON argument array')
+    parser.add_argument(
+        '--count', type=int, help='default 16 random inputs, one explicit input or the whole model'
+    )
+    explicit = parser.add_mutually_exclusive_group()
+    explicit.add_argument('--args', help='test or reduce one AID input as a JSON argument array')
+    explicit.add_argument(
+        '--from-trace', type=Path, help='verify a failing model report and use the last command'
+    )
+    parser.add_argument(
+        '--model', type=Path, metavar='SPEC', help='admit only reachable inputs of this finite model'
+    )
+    parser.add_argument(
+        '--enabled-only', action='store_true', help='only commands enabled by the model step'
+    )
     parser.add_argument(
         '--range', dest='ranges', type=_range, action='append', default=[], metavar='NAME=LO..HI'
     )
@@ -328,20 +417,22 @@ def main(argv):
         if opt.args is not None:
             data = parse(opt.args.encode())
             require(type(data) is list, 'expected an argument array')
-        count = opt.count if opt.count is not None else (1 if data is not None else 16)
         result = evaluate(
             opt.source.read_bytes(),
             opt.proc,
             reference=opt.reference.read_bytes() if opt.reference else None,
             against=opt.against,
             seed=opt.seed,
-            count=count,
+            count=opt.count,
             args=data,
             observe=opt.observe,
             max_words=opt.max_words,
             max_shrinks=opt.max_shrinks,
             where=opt.where,
             max_draws=opt.max_draws,
+            model=opt.model.read_bytes() if opt.model is not None else None,
+            enabled_only=opt.enabled_only,
+            trace_report=opt.from_trace.read_bytes() if opt.from_trace is not None else None,
             ranges=opt.ranges,
             rust=opt.rust,
             sums=opt.require_sumsq,

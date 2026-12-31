@@ -88,6 +88,11 @@ def evaluate(raw, manifest, *, rust=False, step=None, overrides=None, graph=Fals
     require(type(graph) is bool, 'expected boolean graph flag')
     require(policy is not None or goal is None, '--goal requires --policy')
     bound = load_spec(verify_source(raw, rust), manifest, step=step, overrides=overrides)
+    return search(bound, raw, manifest, rust, graph=graph, policy=policy, goal=goal)
+
+
+def search(bound, raw, manifest, rust, *, graph=False, policy=None, goal=None):
+    """Run a new search on the transition just checked by the CLI or case generator."""
     goal = bound.can_stop if goal is None else goal
     choice = None if policy is None else bound.policy(policy, goal)
     index = None
