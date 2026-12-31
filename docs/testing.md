@@ -14,6 +14,8 @@
 
 Для [генерации и сокращения](cases.md) используйте `PYTHONPATH=tests python3 -B -m unittest -v test_cases` и `python3 -B -m verification.case_corpus`. При наличии проверенной внешней поставки `python3 -B -m verification.serpent_cases ../Serpent` находит два различия, повторяет их с обоими фронтендами и сверяет границы целочисленным перебором.
 
+Команда `python3 -B -m verification.reduced_witnesses` открывает [архивные отчёты](mutations.md#сокращение-проверенного-примера), заново проверяет исходное нарушение и ищет краткую версию тех же входных данных. Вариант `PYTHONPATH=tests python3 -B -m unittest -v test_replay_shrink` использует небольшие локальные примеры.
+
 ```bash
 python3 -B verify.py --portable --report build/portable.md
 ```

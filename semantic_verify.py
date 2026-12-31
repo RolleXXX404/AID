@@ -22,6 +22,7 @@ from mutation_model import Inconclusive, arguments, compare, confirm_violation, 
 from mutation_sites import Body, Candidate, EXTRA_OPERATORS, OPERATORS, digest
 import solver_bridge
 from syntax import AidError
+from tool_reports import parse, same
 
 ROOT = Path(__file__).resolve().parent
 RUST = ROOT / 'target/release/aidc-rs'
@@ -69,7 +70,7 @@ def jobs(body, plan, operators):
             if args is None or key not in body.signals:
                 raise ValueError(f'{label}: expected an argument list and a signal')
             index = list(body.params).index(key)
-            index -= sum(len(g.layout.fields)-1 for g in body.proc.workspaces if g.first < index)
+            index -= sum(len(g.layout.fields) - 1 for g in body.proc.workspaces if g.first < index)
             args[index] = {'reads': words}
         selected.append(Job(label, matches[0], args))
     return selected, False
@@ -333,8 +334,13 @@ def analyze(
     )
 
 
-def replay(report, case, rust=False):
-    if report.get('format') != 'aid.mutations' or report.get('version') != 1:
+def replay(report, case, rust=False, *, shrink_budget=None):
+    if (
+        type(report) is not dict
+        or report.get('format') != 'aid.mutations'
+        or type(report.get('version')) is not int
+        or report['version'] != 1
+    ):
         raise ValueError('invalid mutation report')
     src = report['source']
     if digest(src) != report['source_sha256']:
@@ -387,14 +393,14 @@ def replay(report, case, rust=False):
         evidence = rejection(
             body, changed, name, error, item['frontends'], right, recorded=item.get('counterexamples')
         )
-        if evidence['classification'] != item['classification'] or evidence.get(
-            'counterexamples'
-        ) != item.get('counterexamples'):
+        if evidence['classification'] != item['classification'] or not same(
+            evidence.get('counterexamples'), item.get('counterexamples')
+        ):
             raise ValueError('rejection did not replay')
         result.update(evidence)
     elif item['classification'] == 'different':
         pair = paired(left, mutant, name, item['witness']['input'])
-        if pair != item['witness'] or not pair['changed']:
+        if not same(pair, item['witness']) or not pair['changed']:
             raise ValueError('behavioral witness changed')
         result['witness'] = pair
     elif item['classification'] == 'equivalent':
@@ -404,7 +410,9 @@ def replay(report, case, rust=False):
         result['relation'] = meta
     else:
         raise ValueError('incompatible original and replay outcome')
-    if 'example' in item and paired(left, mutant, name, item['example']['input']) != item['example']:
+    if 'example' in item and not same(
+        paired(left, mutant, name, item['example']['input']), item['example']
+    ):
         raise ValueError('additional example changed')
     if candidate.operator == 'priority' and right is not None:
         from mutation_priority import conflicts
@@ -423,6 +431,13 @@ def replay(report, case, rust=False):
         raise ValueError('unexpected priority evidence')
     result['verified'] = True
     result['checked_frontends'] = list(tools)
+    if shrink_budget is not None:
+        from case_replay import reduce_mutation
+
+        reduced = reduce_mutation(item, left, right, name, changed, error, shrink_budget)
+        result['reduction'] = reduced
+        if reduced['search']['status'] == 'unknown':
+            result['status'] = 'UNKNOWN'
     return result
 
 
@@ -455,6 +470,12 @@ def main(argv):
         )
     else:
         parser.add_argument('--case', required=True)
+        parser.add_argument(
+            '--shrink',
+            type=int,
+            metavar='N',
+            help='reduce a reproduced difference or E72/E76 witness in at most N trials',
+        )
     args = parser.parse_args(argv[1:])
     if getattr(args, 'summary', False) and not args.out:
         parser.error('--summary requires -o FILE to keep the complete witnesses')
@@ -486,7 +507,9 @@ def main(argv):
                 )
                 line = last + 1
         else:
-            report = replay(json.loads(args.source.read_text(encoding='utf-8')), args.case, args.rust)
+            report = replay(
+                parse(args.source.read_bytes()), args.case, args.rust, shrink_budget=args.shrink
+            )
         data = json.dumps(report, indent=2, ensure_ascii=False) + '\n'
         if args.out:
             with args.out.open('x', encoding='utf-8') as out:

@@ -32,6 +32,17 @@ class Inconclusive(ValueError):
     pass
 
 
+class WitnessMismatch(Inconclusive):
+    """A concrete input failed to reproduce the pinned violation."""
+
+
+class DifferentCallArguments(WitnessMismatch):
+    """A new input reached the same failed requirement with other actuals."""
+    def __init__(self, arguments):
+        super().__init__('the invalid arguments did not replay')
+        self.arguments=arguments
+
+
 def default_word(ty):
     d = ty.domain
     if not d or d.address or sm.signed(d) or fm.real(d):
@@ -718,20 +729,22 @@ def confirm_violation(source, module, name, error, args, *, archived=None):
     keys.extend(key for c in completed for key in (c.active, c.result, *c.operands))
     failure = solver_bridge.replay_claim(program, index, keys)
     if failure is None and completed:
-        raise Inconclusive('the failed clause did not reproduce with concrete helper results')
-    if failure is None or failure[0] != index or failure[1]['coverage'] != 1:
+        raise WitnessMismatch('the failed clause did not reproduce with concrete helper results')
+    if failure is None:
+        raise WitnessMismatch('the failed clause did not reproduce on the supplied input')
+    if failure[0] != index or failure[1]['coverage'] != 1:
         raise Inconclusive('the failed clause did not reproduce on the supplied input')
     model = failure[1]
     order = [site.signal for site in ob.reads[:limit] if model[site.active]]
     if order != example.get('acquire_order', []):
-        raise Inconclusive('the observed order differs on replay')
+        raise WitnessMismatch('the observed order differs on replay')
     if error.code == 'E76':
         actual = {shown: str(ob.decode_word(key, model[key])) for key, (n, label) in ob.argument_keys.items()
                   if n == call[4][0] and (shown:=ob.buffers.label(key,label,model)) is not None}
         if actual != example['arguments']:
-            raise Inconclusive('the invalid arguments did not replay')
+            raise DifferentCallArguments(actual)
     elif ob.exits[model['site']][1].token.line != example['exit_line']:
-        raise Inconclusive('the failing exit did not replay')
+        raise WitnessMismatch('the failing exit did not replay')
     result = dict(
         logic=ob.logic,
         condition=example['condition'],
