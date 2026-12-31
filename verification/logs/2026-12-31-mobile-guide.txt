@@ -1,0 +1,14 @@
+UTC 2026-12-31T01:44:51Z, Linux AArch64 Python and Termux host. AID 92a2218299deb0248f0527a169411fda528e1157
+Compare offline guide/example bytes, case reduction, finite library, refusal without Z3
+Linux aarch64 3.13.5
+Android aarch64 3.14.10
+PASS identical guide --json 26228 505c6c8ae03949b1f088523e5396bfe962e8fbc681118df98ccc9c32dabf412b
+PASS identical guide E24 730 e147027f9dd27e70fab1155c16abffb3c182b658d7d1365843d3fbd647b081f6
+PASS identical guide frames 1070 4f5fe62d8a2806fb8ee3effbae2b40a010d03788dc567b970dac4eaf04522f44
+PASS identical guide cases --example 157 365d55058422e5bd90b5f04844d1e627bca49ad05a0229acdf8fb68d6ebf5281
+PASS identical guide --search память 235 6e3b55ef17ec69cebf00340361abadc236b1d20752b41c0a74b70cc496ed7224
+PASS same generated samples and reduction [7] to [5]
+PASS standalone library example violation 4
+PASS missing Termux solver, rejected two requests [(1, 'E74'), (2, 'E74')]
+PASS missing Termux solver, model with contracts rejected 7:21: E74: postconditions require libz3.so.4 with the Z3 C API
+UTC 2026-12-31T01:45:12Z, exit 0
