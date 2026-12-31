@@ -1,0 +1,100 @@
+UTC 2026-12-31T14:53:01Z, Linux AArch64, clean AID e3d53371d4228ae964b79dbc406be0618483b208, no remote
+$ cargo build --offline --locked --release --bin aidc-rs
+   Compiling aidc v0.1.0 ($work/harbor/original)
+    Finished `release` profile [optimized] target(s) in 36.69s
+UTC 2026-12-31T14:53:38Z, exit 0
+
+UTC 2026-12-31T14:54:27Z, Linux AArch64, CPU 4, AID e3d53371d4228ae964b79dbc406be0618483b208, local tree
+$ python3 -B -m verification.harbor.host prepare ../Harbor "$out"
+PASS 168 inputs bd55d862643325e930c38252d2232a3ee55e7c2a19c34f1e3ed55d5c3ef700d2 native aarch64 no imported objects
+UTC 2026-12-31T14:54:28Z, exit 0
+
+UTC 2026-12-31T14:54:28Z, Linux AArch64, CPU 4,5,6,7, AID e3d53371d4228ae964b79dbc406be0618483b208, local tree
+$ bash reproduce.sh
+OK: available, operate, gap, blind, inventory, fifo, conservation, done, pilot, possible, progress
+OK: available, operate, gap, blind, inventory, fifo, conservation, done, pilot, possible, progress
+OK: forward
+OK: forward
+note: wasm32 O3 module.wasm exports available, operate, gap, blind, inventory, fifo, conservation, done, pilot, possible, progress, memory supplied by env.__linear_memory
+OK: $work/harbor/app/build/run.SF2vQiie/wasm32/report.json
+e34d6d3b3619f016835e926556f22f449dc1d0649b065c2624c4b2d03deadc04  raw.ll
+c33ecba5f2ebbdf80dab33b3e0dd2de20c48ad6c30c7013e3c822a6e06cad29d  module.o
+OK: $work/harbor/app/build/run.SF2vQiie/gate/report.json
+9ede9e149015e4fdadc476110979183fb76585cbd255d401661721ac45543100  raw.ll
+92abd32364a235d98b779777eb491609a652ce6d1853eb25a550b2b6fec3048a  module.o
+OK: $work/harbor/app/build/run.SF2vQiie/gate-aarch64/report.json
+9ede9e149015e4fdadc476110979183fb76585cbd255d401661721ac45543100  raw.ll
+b59cdfdf40597eb76afe2631d776abacef68319e74c365c50ebd4a3aed855a7c  module.o
+OK: $work/harbor/app/build/run.SF2vQiie/gate-riscv64/report.json
+2f22ff22c056dd014e5081ee0cdf3b8ad711b84e4b65ffd12d0265ae44a86a11  raw.ll
+1d92284e9b38022994c7e02352510451306e1fece75f34702f34bf89919d8ba0  module.o
+OK: $work/harbor/app/build/run.SF2vQiie/x86_64/report.json
+e34d6d3b3619f016835e926556f22f449dc1d0649b065c2624c4b2d03deadc04  raw.ll
+c32954e6a44e515779fb24bb4fc6dae9ed32386259200296af2e2bcaf19ce21c  module.o
+OK: $work/harbor/app/build/run.SF2vQiie/aarch64/report.json
+e34d6d3b3619f016835e926556f22f449dc1d0649b065c2624c4b2d03deadc04  raw.ll
+f5625eb309efc8ae55b50dd443478c14e1dbe219c569f1478b2cbad4bc74155c  module.o
+OK: $work/harbor/app/build/run.SF2vQiie/riscv64/report.json
+7aaa44913d9e414588260f92fd41d26da67f20212c9cf6628692a6bfab73151d  raw.ll
+d4d377563630bfc6cd978f13a772ffaac908db38a096bf9226f939920a7c78c4  module.o
+python incremental [(27, 0), (None, None), (0, 27)]
+rust incremental [(27, 0), (None, None), (0, 27)]
+operate closed reproduced
+gap violation reproduced
+blind violation reproduced
+effects difference reproduced
+ranges difference reproduced
+pinned difference reproduced
+closure 319 weak 385 reduced {'head': 1, 'tail': 1, 'phase': 0, 'stamp': 0, 'left': 2, 'right': 0, 'amber': 0, 'mint': 0, 'blue': 0}
+port 13 27
+gate 1 13
+{"rounds":4096,"accepted":114688,"busy":57344,"capacity":16,"initial_cursor":4294967288,"final_cursor":114680}
+{'states': 319, 'accepted': 1028, 'blocked': 2800, 'invalid': 957, 'depth': 23, 'pilot_steps': {0: 1, 1: 15, 2: 36, 3: 15, 4: 14, 5: 28, 6: 46, 7: 37, 8: 15, 9: 24, 10: 31, 11: 29, 12: 15, 13: 7, 14: 4, 15: 2}, 'max_pilot_steps': 15, 'negative_steps': 16, 'targets': ['aarch64 native', 'wasm32 Node', 'aarch64 QEMU user', 'riscv64 QEMU user'], 'rows': 4801, 'output_bytes': 230448, 'sha256': '679832c460c74161c15f2e872563a9b7f6290e134a52b5ccc04796caf6715253'}
+1440 ok
+1280 ok
+1024 ok
+820 ok
+390 ok
+320 ok
+UTC 2026-12-31T14:56:57Z, exit 0
+
+UTC 2026-12-31T14:57:38Z, Linux AArch64, CPU 7, AID e3d53371d4228ae964b79dbc406be0618483b208, local tree
+$ python3 -B -u -m verification.harbor.host compare ../Harbor "$out"
+PASS aarch64 raw.ll target.ll module.s module.o abi.json module.h module.rs
+PASS riscv64 raw.ll target.ll module.s module.o abi.json module.h module.rs
+PASS x86_64 raw.ll target.ll module.s module.o abi.json module.h module.rs
+PASS wasm32 raw.ll target.ll module.s module.o abi.json module.wasm module.mjs module.d.mts
+PASS gate raw.ll target.ll module.s module.o abi.json module.h module.rs
+PASS report reports/blind.json
+PASS report reports/codes.json
+PASS report reports/cross.json
+PASS report reports/cutoff.json
+PASS report reports/effects.json
+PASS report reports/gap.json
+PASS report reports/gate-python.json
+PASS report reports/gate-rust.json
+PASS report reports/incremental-python.json
+PASS report reports/incremental-rust.json
+PASS report reports/operate.json
+PASS report reports/pinned.json
+PASS report reports/port-python.json
+PASS report reports/port-rust.json
+PASS report reports/ranges.json
+PASS report reports/rings.json
+PASS report reports/run-gate.json
+PASS report reports/run-port.json
+PASS report reports/session-blind.json
+PASS report reports/session-gap.json
+PASS report reports/session-operate.json
+PASS report reports/shrink-fifo.json
+PASS report reports/shrink-inventory.json
+Chromium 159.0.8154.58
+PASS report reports/ui.json
+PASS report reports/weak-spec.json
+PASS report reports/weak.json
+PASS standalone page except native target label 284768 248f1b51f3368f7b89753ce674a21f4a303bf2d8f94bd0f1ea22107e171c4a75
+PASS inputs 230448 64af44172c59bae26b0fba157603b7a9a2906ed6598d177cf5c802791c5e7caf
+PASS outputs 230448 679832c460c74161c15f2e872563a9b7f6290e134a52b5ccc04796caf6715253
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86-64 4801 rows, 230448 output bytes
+UTC 2026-12-31T14:57:41Z, exit 0
