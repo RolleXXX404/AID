@@ -1,0 +1,237 @@
+UTC 2026-12-31T00:05:24Z
+AID Language 0686186ef7b5659c03b91195678fd50d0c920497, clean local clone
+$ python3 -B -u -m verification.arithmetic.machine division signed floating conversions
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS division aarch64 O0 1152 bytes 14f520e7e94438459201e98f5df60310712842b03d64a6b96ce8884f1c56a9ea
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS division aarch64 O1 720 bytes b09f20398c57c16432bff84e9bc81be74aecef8fe75626dbd007821ec8a6534d
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS division aarch64 O2 720 bytes b09f20398c57c16432bff84e9bc81be74aecef8fe75626dbd007821ec8a6534d
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS division aarch64 O3 720 bytes b09f20398c57c16432bff84e9bc81be74aecef8fe75626dbd007821ec8a6534d
+PASS QEMU user riscv64 3 CPU profiles
+PASS division riscv64 O0 1528 bytes 21dc50ff41073710aeb7361a6070ba46af45acb841452cebe119efbc75427936
+PASS QEMU user riscv64 3 CPU profiles
+PASS division riscv64 O1 912 bytes 600751c5fc31156d7505cd2bb1d00bbc17128767cdfc3355881d163f4527da02
+PASS QEMU user riscv64 3 CPU profiles
+PASS division riscv64 O2 912 bytes 600751c5fc31156d7505cd2bb1d00bbc17128767cdfc3355881d163f4527da02
+PASS QEMU user riscv64 3 CPU profiles
+PASS division riscv64 O3 912 bytes 600751c5fc31156d7505cd2bb1d00bbc17128767cdfc3355881d163f4527da02
+PASS QEMU user x86_64 1 CPU profiles
+PASS division x86_64 O0 1072 bytes 566760130282ec830fc53bc914e07a6c1343f72c2d16af3ac43cb1272ccced6a
+PASS QEMU user x86_64 1 CPU profiles
+PASS division x86_64 O1 696 bytes 7f8eadd3fddabdafe79b025c2865b77936d23fe41f3b5e18addeaa815290d3fc
+PASS QEMU user x86_64 1 CPU profiles
+PASS division x86_64 O2 712 bytes 74eeff493bbe075ed01ab35387a7ca124ba88e100960d3fba3390db7c500a0eb
+PASS QEMU user x86_64 1 CPU profiles
+PASS division x86_64 O3 712 bytes c42c3b84204d2158c6cb6f087f7c09e9c80785e1a87bb59c5a374d5eb96cbe11
+PASS Node Wasm32 C11 guest, zero imports
+PASS division wasm32 O0 416 bytes e9f0e8e0cddc5c40566f6bc06868052bf0a2d5d213c029c5dbaff6f3f6396df2
+PASS Node Wasm32 C11 guest, zero imports
+PASS division wasm32 O1 323 bytes 0b65a53f4dfdec6394ba363b2f4c8300d205a9dbe92918f4ca5141bbad745d56
+PASS Node Wasm32 C11 guest, zero imports
+PASS division wasm32 O2 323 bytes 0b65a53f4dfdec6394ba363b2f4c8300d205a9dbe92918f4ca5141bbad745d56
+PASS Node Wasm32 C11 guest, zero imports
+PASS division wasm32 O3 323 bytes 0b65a53f4dfdec6394ba363b2f4c8300d205a9dbe92918f4ca5141bbad745d56
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS signed aarch64 O0 2592 bytes 7bf38124fbcb662b4527ce6f14d2880013717fb4dddd85fd0922f82aa81ac607
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS signed aarch64 O1 1272 bytes cd550aad225de546b8e06a4244552685b3383e32ab4e577e6768fce663ea763c
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS signed aarch64 O2 1272 bytes cd550aad225de546b8e06a4244552685b3383e32ab4e577e6768fce663ea763c
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS signed aarch64 O3 1272 bytes cd550aad225de546b8e06a4244552685b3383e32ab4e577e6768fce663ea763c
+PASS QEMU user riscv64 3 CPU profiles
+PASS signed riscv64 O0 3920 bytes 74729a665205362df9432cfeef13729c37f9aeb0dfcd59409923441c2105d5ed
+PASS QEMU user riscv64 3 CPU profiles
+PASS signed riscv64 O1 1520 bytes 93f08f1f387d28ed27070187553821adfb80f9710bc2fd069709f7bfc367853c
+PASS QEMU user riscv64 3 CPU profiles
+PASS signed riscv64 O2 1520 bytes 93f08f1f387d28ed27070187553821adfb80f9710bc2fd069709f7bfc367853c
+PASS QEMU user riscv64 3 CPU profiles
+PASS signed riscv64 O3 1520 bytes 93f08f1f387d28ed27070187553821adfb80f9710bc2fd069709f7bfc367853c
+PASS QEMU user x86_64 1 CPU profiles
+PASS signed x86_64 O0 2280 bytes 88fdb9f7c61ac75fbf37f49b9f2f6475a553c9eeef77e99447654215361f9212
+PASS QEMU user x86_64 1 CPU profiles
+PASS signed x86_64 O1 1240 bytes 7a1ac3a3e10b824554a9fec6f9638df0d17540681e1da5785744f415133c26b0
+PASS QEMU user x86_64 1 CPU profiles
+PASS signed x86_64 O2 1288 bytes 48bdce758a86474b8a22aceca5874d34d7914792736438ef892cba3dfb236272
+PASS QEMU user x86_64 1 CPU profiles
+PASS signed x86_64 O3 1288 bytes 48bdce758a86474b8a22aceca5874d34d7914792736438ef892cba3dfb236272
+PASS Node Wasm32 C11 guest, zero imports
+PASS signed wasm32 O0 1815 bytes 290fa9721a71e158cd26938070940cf1bb3bbb3cb0a47b974bc29e47fe01a9cc
+PASS Node Wasm32 C11 guest, zero imports
+PASS signed wasm32 O1 989 bytes 7bc5c2b80e7744f13d8d890b42f75b7c32e5de576e7f3b2ed134d61cf07d0a38
+PASS Node Wasm32 C11 guest, zero imports
+PASS signed wasm32 O2 960 bytes 03e8678a27b4088f57b801d9548dbaead79765a6f7437616878d10460518e96f
+PASS Node Wasm32 C11 guest, zero imports
+PASS signed wasm32 O3 960 bytes 03e8678a27b4088f57b801d9548dbaead79765a6f7437616878d10460518e96f
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS floating aarch64 O0 2648 bytes 87b72031c4c3785175290e4a426748bc004d8a1fa8955ed136c4d32082f0cbb4
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS floating aarch64 O1 1376 bytes 8ab8a6a75e971dd385eb50c8c2d0a9ee8bad3ece3c715a55768599d82864b67f
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS floating aarch64 O2 1376 bytes 8ab8a6a75e971dd385eb50c8c2d0a9ee8bad3ece3c715a55768599d82864b67f
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS floating aarch64 O3 1376 bytes 8ab8a6a75e971dd385eb50c8c2d0a9ee8bad3ece3c715a55768599d82864b67f
+PASS QEMU user riscv64 3 CPU profiles
+PASS floating riscv64 O0 3840 bytes 34029f2f556bae2ffdb740f454e1f268f52c1e5ff60f28bf4514afd13d85cc58
+PASS QEMU user riscv64 3 CPU profiles
+PASS floating riscv64 O1 1920 bytes 257dfda3ffae688f02819db266ae92a075e9c8bab017b30cd814e569059fb0d8
+PASS QEMU user riscv64 3 CPU profiles
+PASS floating riscv64 O2 1920 bytes 257dfda3ffae688f02819db266ae92a075e9c8bab017b30cd814e569059fb0d8
+PASS QEMU user riscv64 3 CPU profiles
+PASS floating riscv64 O3 1920 bytes 257dfda3ffae688f02819db266ae92a075e9c8bab017b30cd814e569059fb0d8
+PASS QEMU user x86_64 1 CPU profiles
+PASS floating x86_64 O0 3224 bytes e5042b3413a8c0aa3a974313f518042b8ca7fa43bd7fbfd7359801f9083f4e55
+PASS QEMU user x86_64 1 CPU profiles
+PASS floating x86_64 O1 2112 bytes 884aaa5c5ef615bea8c98e0e054735790405768c87d21400bd69d91378750c28
+PASS QEMU user x86_64 1 CPU profiles
+PASS floating x86_64 O2 2112 bytes 884aaa5c5ef615bea8c98e0e054735790405768c87d21400bd69d91378750c28
+PASS QEMU user x86_64 1 CPU profiles
+PASS floating x86_64 O3 2112 bytes 884aaa5c5ef615bea8c98e0e054735790405768c87d21400bd69d91378750c28
+PASS Node Wasm32 C11 guest, zero imports
+PASS floating wasm32 O0 1348 bytes 4f536edb8141fa3ca56e57e2635d05b7e3d4bc13f7b60898899e1e08133025cb
+PASS Node Wasm32 C11 guest, zero imports
+PASS floating wasm32 O1 779 bytes c00415ce717c2b6aa96840bdfd2640894a6963e72c888a2b4af017fef39d272e
+PASS Node Wasm32 C11 guest, zero imports
+PASS floating wasm32 O2 779 bytes c00415ce717c2b6aa96840bdfd2640894a6963e72c888a2b4af017fef39d272e
+PASS Node Wasm32 C11 guest, zero imports
+PASS floating wasm32 O3 779 bytes c00415ce717c2b6aa96840bdfd2640894a6963e72c888a2b4af017fef39d272e
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS conversions aarch64 O0 1952 bytes 9f2a5c9cfbf0a922e36a893072fa2644b8dfaf98c828492c5989b9fc37409876
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS conversions aarch64 O1 1088 bytes 1219c9f06c502aa419e6c66d36e6c363fdb5e48a6e24da1236c91cd74d28cd0a
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS conversions aarch64 O2 1088 bytes 1219c9f06c502aa419e6c66d36e6c363fdb5e48a6e24da1236c91cd74d28cd0a
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS conversions aarch64 O3 1088 bytes 1219c9f06c502aa419e6c66d36e6c363fdb5e48a6e24da1236c91cd74d28cd0a
+PASS QEMU user riscv64 3 CPU profiles
+PASS conversions riscv64 O0 3696 bytes a2a6e5df8ad186882df098907136aa4d6917f4bcddef0c97f0a1748793991d8e
+PASS QEMU user riscv64 3 CPU profiles
+PASS conversions riscv64 O1 2152 bytes 23fa54765819e35373c800e8d48bb1627396f31a180b50cb9d137b4601764dd0
+PASS QEMU user riscv64 3 CPU profiles
+PASS conversions riscv64 O2 2152 bytes 23fa54765819e35373c800e8d48bb1627396f31a180b50cb9d137b4601764dd0
+PASS QEMU user riscv64 3 CPU profiles
+PASS conversions riscv64 O3 2152 bytes 23fa54765819e35373c800e8d48bb1627396f31a180b50cb9d137b4601764dd0
+PASS QEMU user x86_64 1 CPU profiles
+PASS conversions x86_64 O0 2760 bytes 8cd662a035c9a40a77f1ffe1166802ac03ff725072026e50d15d745e3e107453
+PASS QEMU user x86_64 1 CPU profiles
+PASS conversions x86_64 O1 2000 bytes a6427712c3aad329b80f163baa0052679b678217655f92c75070366c16a938e8
+PASS QEMU user x86_64 1 CPU profiles
+PASS conversions x86_64 O2 2000 bytes a6427712c3aad329b80f163baa0052679b678217655f92c75070366c16a938e8
+PASS QEMU user x86_64 1 CPU profiles
+PASS conversions x86_64 O3 2000 bytes a6427712c3aad329b80f163baa0052679b678217655f92c75070366c16a938e8
+PASS Node Wasm32 C11 guest, zero imports
+PASS conversions wasm32 O0 1304 bytes 88a99c08e624f60e18a0058d26fb384dd0f4568ad518fe9692f8d19bf567e928
+PASS Node Wasm32 C11 guest, zero imports
+PASS conversions wasm32 O1 830 bytes 614c83a4d9292acd338f50a7c9252b3e118f3cc289f4fa0a464186f06385af5b
+PASS Node Wasm32 C11 guest, zero imports
+PASS conversions wasm32 O2 805 bytes 5c5dda842c692a2a40d17af18d6382a946c184deab7035c6c668fb8ff8bd264d
+PASS Node Wasm32 C11 guest, zero imports
+PASS conversions wasm32 O3 805 bytes 5c5dda842c692a2a40d17af18d6382a946c184deab7035c6c668fb8ff8bd264d
+$ python3 -B -u -m verification.arithmetic.fixed
+PASS aarch64 16 entries 60 checks, identical raw IR
+PASS interpreter against Fraction and unbounded saturation 9992 calls
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 fixed O0 5808 bytes, all boundary counts including W and W+1
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 fixed O1 1752 bytes, all boundary counts including W and W+1
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 fixed O2 1752 bytes, all boundary counts including W and W+1
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 fixed O3 1752 bytes, all boundary counts including W and W+1
+PASS riscv64 16 entries 60 checks, identical raw IR
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 fixed O0 8680 bytes, all boundary counts including W and W+1
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 fixed O1 2344 bytes, all boundary counts including W and W+1
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 fixed O2 2344 bytes, all boundary counts including W and W+1
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 fixed O3 2344 bytes, all boundary counts including W and W+1
+PASS x86_64 16 entries 60 checks, identical raw IR
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 fixed O0 5160 bytes, all boundary counts including W and W+1
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 fixed O1 1824 bytes, all boundary counts including W and W+1
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 fixed O2 1824 bytes, all boundary counts including W and W+1
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 fixed O3 1824 bytes, all boundary counts including W and W+1
+PASS wasm32 16 entries 60 checks, identical raw IR
+PASS Node Wasm32 C11 guest, zero imports
+PASS wasm32 fixed O0 3657 bytes, all boundary counts including W and W+1
+PASS Node Wasm32 C11 guest, zero imports
+PASS wasm32 fixed O1 1289 bytes, all boundary counts including W and W+1
+PASS Node Wasm32 C11 guest, zero imports
+PASS wasm32 fixed O2 1241 bytes, all boundary counts including W and W+1
+PASS Node Wasm32 C11 guest, zero imports
+PASS wasm32 fixed O3 1241 bytes, all boundary counts including W and W+1
+$ python3 -B -u -m verification.arithmetic.conversions
+PASS i32 -> i32 checked domain UNSAT and perturbed edge SAT
+PASS i32 -> i64 checked domain UNSAT and perturbed edge SAT
+PASS i32 -> u32 checked domain UNSAT and perturbed edge SAT
+PASS i32 -> u64 checked domain UNSAT and perturbed edge SAT
+PASS i64 -> i32 checked domain UNSAT and perturbed edge SAT
+PASS i64 -> i64 checked domain UNSAT and perturbed edge SAT
+PASS i64 -> u32 checked domain UNSAT and perturbed edge SAT
+PASS i64 -> u64 checked domain UNSAT and perturbed edge SAT
+PASS u32 -> i32 checked domain UNSAT and perturbed edge SAT
+PASS u32 -> i64 checked domain UNSAT and perturbed edge SAT
+PASS u32 -> u32 checked domain UNSAT and perturbed edge SAT
+PASS u32 -> u64 checked domain UNSAT and perturbed edge SAT
+PASS u64 -> i32 checked domain UNSAT and perturbed edge SAT
+PASS u64 -> i64 checked domain UNSAT and perturbed edge SAT
+PASS u64 -> u32 checked domain UNSAT and perturbed edge SAT
+PASS u64 -> u64 checked domain UNSAT and perturbed edge SAT
+PASS f32 -> i32 checked domain UNSAT and perturbed edge SAT
+PASS f32 -> i64 checked domain UNSAT and perturbed edge SAT
+PASS f32 -> u32 checked domain UNSAT and perturbed edge SAT
+PASS f32 -> u64 checked domain UNSAT and perturbed edge SAT
+PASS f64 -> i32 checked domain UNSAT and perturbed edge SAT
+PASS f64 -> i64 checked domain UNSAT and perturbed edge SAT
+PASS f64 -> u32 checked domain UNSAT and perturbed edge SAT
+PASS f64 -> u64 checked domain UNSAT and perturbed edge SAT
+$ python3 -B -u -m verification.arithmetic.product
+PASS product64 carry and low word unsat 1645 bytes afe4c5dd91c78039f412e24a1c8a7830189f108e8a62c03571c5301d284c37e2
+PASS product64 carry mutation sat 1645 bytes b950364fcaf4c45a5aaeeac33dc90c9ffb97e062a50a1afcee1b7a149dd12b2c
+PASS unsigned_product64 carry and low word unsat 1541 bytes 65d076bc56eb3360283f5e99bd31a34ad4772e9bd089dc0192c5361f43e9a71c
+PASS unsigned_product64 carry mutation sat 1541 bytes 3cf3ea1facfa2c73da70cc00e874752a638d6e937413de61381956e2ba85abb2
+$ python3 -B -u -m verification.arithmetic.float_model
+PASS f32: 85300 operations and 8199 decimal conversions, 2195 out of range
+PASS f64: 85300 operations and 8199 decimal conversions, 561 out of range
+$ python3 -B -u -m verification.arithmetic.angle_proof
+PASS f32 sin_small operations=16 rounding=1.501771347e-08 tail=2.921123057e-22 absolute bound < 2.0e-08
+PASS f32 cos_small operations=14 rounding=6.147214421e-08 tail=3.037967979e-20 absolute bound < 8.0e-08
+PASS f64 sin_small operations=16 rounding=2.797267029e-17 tail=2.921123057e-22 absolute bound < 4.0e-17
+PASS f64 cos_small operations=14 rounding=1.145007909e-16 tail=3.037967979e-20 absolute bound < 2.0e-16
+$ tsc --version
+Version 5.9.3
+$ python3 -B -u -m verification.wasm_exports --rust --typescript
+PASS Wasm O0 303 bytes 1 calls linked, ABI, memory guards, FP and i64 0e335d5d4d515e82b81a9708af0de17a54a11a7b14492d987ebe83a61baf1768
+PASS Wasm O1 267 bytes 0 calls linked, ABI, memory guards, FP and i64 e790d0b0ae2ed519b60b5bd3cac0b97dcd7d6ba87970689a4c27a94e61bdc1cb
+PASS Wasm O2 267 bytes 0 calls linked, ABI, memory guards, FP and i64 e790d0b0ae2ed519b60b5bd3cac0b97dcd7d6ba87970689a4c27a94e61bdc1cb
+PASS Wasm O3 267 bytes 0 calls linked, ABI, memory guards, FP and i64 e790d0b0ae2ed519b60b5bd3cac0b97dcd7d6ba87970689a4c27a94e61bdc1cb
+PASS TypeScript client, correct calls and three negative type checks
+PASS multi-target selection, five CLI refusals without partial publication
+UTC 2026-12-31T00:09:21Z, exit 0

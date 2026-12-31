@@ -1,0 +1,27 @@
+UTC 2026-12-30T23:56:14Z, Linux AArch64, CPU 7. AID 0686186ef7b5659c03b91195678fd50d0c920497
+$ cargo build --offline --locked --example check_corpus --bin aidc-rs
+   Compiling aidc v0.1.0 ($work/model-legacy)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 34.64s
+$ cargo build --offline --locked --release --example check_corpus --bin aidc-rs
+   Compiling aidc v0.1.0 ($work/model-legacy)
+    Finished `release` profile [optimized] target(s) in 1m 18s
+$ python3 -B -m verification.vector.baseline --advice
+AID baseline artifacts, local snapshots with no external inputs
+before e69ea0f9d01b689867df58dee1f27207d4ca778a
+aarch64 {'sources': 32, 'ir': 128, 'asm': 128, 'obj': 128, 'simd_ir': 128, 'simd_asm': 128, 'simd_obj': 128, 'proofs': 40}
+riscv64 {'sources': 32, 'ir': 128, 'asm': 128, 'obj': 128, 'simd_ir': 128, 'simd_asm': 128, 'simd_obj': 128, 'proofs': 40}
+x86_64 {'sources': 32, 'ir': 128, 'asm': 128, 'obj': 128, 'simd_ir': 256, 'simd_asm': 256, 'simd_obj': 256, 'proofs': 40}
+wasm32 {'E07': 21, 'sources': 11, 'proofs': 21, 'ir': 44, 'asm': 44, 'obj': 44, 'simd_ir': 44, 'simd_asm': 44, 'simd_obj': 44}
+after 0686186ef7b5659c03b91195678fd50d0c920497
+aarch64 also checked current retry contract families
+aarch64 {'sources': 32, 'ir': 128, 'asm': 128, 'obj': 128, 'simd_ir': 128, 'simd_asm': 128, 'simd_obj': 128, 'proofs': 40}
+riscv64 also checked current retry contract families
+riscv64 {'sources': 32, 'ir': 128, 'asm': 128, 'obj': 128, 'simd_ir': 128, 'simd_asm': 128, 'simd_obj': 128, 'proofs': 40}
+x86_64 also checked current retry contract families
+x86_64 {'sources': 32, 'ir': 128, 'asm': 128, 'obj': 128, 'simd_ir': 256, 'simd_asm': 256, 'simd_obj': 256, 'proofs': 40}
+wasm32 {'E07': 21, 'sources': 11, 'proofs': 21, 'ir': 44, 'asm': 44, 'obj': 44, 'simd_ir': 44, 'simd_asm': 44, 'simd_obj': 44}
+full byte comparison passed 3553 {'.asm': 984, '.ir': 984, '.obj': 984, '.json': 246, '.ll': 214, '.smt2': 141}
+manifest digest 0f40d92f859fb2c3fa040b317d4c4b58af7f84105f8d6e3b82f13dacad7f8d4f
+object bytes 768082
+exit 0
+UTC 2026-12-30T23:59:24Z, exit 0
