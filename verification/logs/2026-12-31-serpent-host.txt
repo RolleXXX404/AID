@@ -1,0 +1,75 @@
+UTC 2026-12-31T00:23:21Z, Linux AArch64, CPU 0. AID 80debcaa2228d59c51eb9179a34202f1389fb4ec, local tree
+$ python3 -B -m verification.serpent_host prepare ../Serpent "$out"
+PASS 216 input hashes 02436381a7a3ef1b528f2d363fb9f3a7985051f2bc18dfd9cc5a8c2af477f9af native aarch64 sources only, original case unchanged
+UTC 2026-12-31T00:23:24Z, exit 0
+
+UTC 2026-12-31T00:38:07Z, Linux AArch64, CPU 7. AID 39ad54ef21a655da4a216eaa3933501ff5b21ce8, clean local snapshot
+$ bash tools/build.sh
+OK: start, onward, turnBack, tick, route, echo
+OK: start, onward, turnBack, tick, route, echo
+note: wasm32 O3 expand loops: reachable backedges raw=12, target=20
+note: wasm32 O3 module.wasm exports start, onward, turnBack, tick, route, echo, memory supplied by env.__linear_memory
+OK: build/run.rgIOZPQK/output/report.json
+6730ab59d38c0a38edc668455ed91d59ca994e079ee131c8c87c473639352668  build/run.rgIOZPQK/rs.ll
+note: x86_64 O3 expand loops: reachable backedges raw=12, target=20
+OK: build/run.wFXKuuki/output/report.json
+6279d828ad772fea65abf3be33b0494c53e43d2ebd0d421647920396f45e1bb0  build/run.wFXKuuki/rs.ll
+note: aarch64 O3 expand loops: reachable backedges raw=12, target=20
+OK: build/run.QG7fPYh6/output/report.json
+d4c534da61e3b4dfd1c46eae45d6fdff0aada6b0fc1af00b3e83686c3db59a0d  build/run.QG7fPYh6/rs.ll
+note: riscv64 O3 expand loops: reachable backedges raw=12, target=20
+OK: build/run.MvW7RMqP/output/report.json
+9510193170547760c8ae4575652699d15012faf0c24919fc54301c6a4fe34325  build/run.MvW7RMqP/rs.ll
+UTC 2026-12-31T00:41:09Z, exit 0
+
+UTC 2026-12-31T00:41:09Z, Linux AArch64, CPU 7. AID 39ad54ef21a655da4a216eaa3933501ff5b21ce8, clean local snapshot
+$ python3 -B tools/site.py
+UTC 2026-12-31T00:41:10Z, exit 0
+
+UTC 2026-12-31T00:41:11Z, Linux AArch64, CPU 7. AID d14fe4cf13657842c26a85630bda972fe904d5c2, local tree
+$ python3 -B -m verification.serpent_host compare ../Serpent "$out"
+PASS aarch64 verified raw.ll target.ll module.s module.o abi.json object e6fe00cf092059965d9fb12d3bef3635cc24174c7b695d798b69fac0c914b7b8
+PASS riscv64 verified raw.ll target.ll module.s module.o abi.json object 248ae61b004c559dc615cbf1c0d546486a8176d6a219c4a908c3d412c3e3cfcf
+PASS x86_64 verified raw.ll target.ll module.s module.o abi.json object 9025070f11f823512f37810179b19bf375009091787bb3cc6902851f0d3f1a38
+PASS wasm32 verified raw.ll target.ll module.s module.o abi.json module.wasm module.mjs module.d.mts object ebf615644255133647beff7b27a031315f98e13c10e55fab980cd19a7cb53e3d
+PASS python 27 definitions, 230 obligations, ordered radius
+PASS rust 27 definitions, 230 obligations, ordered radius
+PASS rebuilt page 2696451 bytes 351880031cbc662ff8a8d95e55d97badaa565cfa652310d144f7588b4e815352
+UTC 2026-12-31T00:41:12Z, exit 0
+
+UTC 2026-12-31T00:41:13Z, Linux AArch64, CPU 7. AID 39ad54ef21a655da4a216eaa3933501ff5b21ce8, clean local snapshot
+$ python3 -B tools/replay.py tests/demo.json tests/branch.json tests/movie.json
+tests/demo.json {'calls': 482, 'room': 5, 'phase': 3, 'score': 12500, 'tick': 159, 'charges': 2}
+tests/branch.json {'calls': 13, 'room': 1, 'phase': 0, 'score': 0, 'tick': 2, 'charges': 1}
+tests/movie.json {'calls': 78, 'room': 1, 'phase': 2, 'score': 1600, 'tick': 67, 'charges': 1}
+UTC 2026-12-31T00:41:14Z, exit 0
+
+UTC 2026-12-31T00:41:43Z, Linux AArch64, CPU 7. AID 39ad54ef21a655da4a216eaa3933501ff5b21ce8, clean local snapshot
+$ python3 -B tools/scenarios.py
+Counter({'moves': 12350, 'paths': 11325, 'red': 925, 'echo_cases': 476, 'unchanged': 346, 'rewinds': 142, 'rounds': 120, 'teleports': 82, 'death_3': 31, 'death_2': 30, 'death_1': 28, 'gold': 12, 'death_4': 8})
+UTC 2026-12-31T00:41:57Z, exit 0
+
+UTC 2026-12-31T00:41:57Z, Linux AArch64, CPU 7. AID 39ad54ef21a655da4a216eaa3933501ff5b21ce8, clean local snapshot
+$ python3 -B tools/cross.py
+{'rooms': [[1, 5, 47, 1500], [2, 6, 45, 3500], [3, 7, 99, 6000], [4, 8, 127, 9000], [5, 9, 159, 12500]], 'portals': 8, 'daily_score': 6500, 'events': Counter({'tick': 679, 'route': 667, 'onward': 5, 'start': 4, 'turnBack': 4, 'echo': 1}), 'wasm32': {'calls': 1360, 'bytes': 65536}, 'aarch64': {'calls': 1360, 'bytes': 65536}, 'riscv64': {'calls': 1360, 'bytes': 65536}, 'native': 'aarch64', 'final_sha256': 'b702231b0497bcb536efa10428cf233c7eaad279f438bdc639e571ce541bb2df'}
+UTC 2026-12-31T00:42:00Z, exit 0
+
+UTC 2026-12-31T00:42:00Z, Linux AArch64, CPU 7. AID a3d04a4f2415fec010faf24e24e18273436c94b8, local tree
+$ python3 -B -m verification.serpent_host x86 ../Serpent "$out"
+PASS x86_64 user-mode QEMU 1360 calls and complete 65536-byte snapshots b702231b0497bcb536efa10428cf233c7eaad279f438bdc639e571ce541bb2df
+UTC 2026-12-31T00:42:03Z, exit 0
+
+UTC 2026-12-31T00:44:08Z, Linux AArch64, CPU 4,5,6,7. AID 39ad54ef21a655da4a216eaa3933501ff5b21ce8, clean local snapshot
+$ python3 -B tools/ui.py
+{'branch': {'calls': 13, 'room': 1, 'phase': 0, 'score': 0, 'tick': 2, 'charges': 1}, 'demo': {'calls': 482, 'room': 5, 'phase': 3, 'score': 12500, 'tick': 159, 'charges': 2}, '390': {'height': 844, 'dpad': True, 'swipe': True}, '320': {'height': 568, 'dpad': True, 'swipe': True}, '844': {'height': 390, 'dpad': True, 'swipe': True}, '1024': {'height': 768, 'dpad': False, 'swipe': True}, 'page_errors': [], 'external_requests': []}
+UTC 2026-12-31T00:45:16Z, exit 0
+
+UTC 2026-12-31T00:57:03Z, Linux AArch64, CPU 7. AID 3990233bc525d3a87e1907c3d0a134b6558a0fee, local tree
+$ python3 -B -m verification.serpent_host reports ../Serpent "$out"
+PASS supplied results reproduced scenarios
+PASS supplied results reproduced interpreter
+PASS supplied results reproduced cross
+PASS supplied results reproduced radius
+PASS supplied results reproduced ui
+PASS supplied results reproduced controls
+UTC 2026-12-31T00:57:04Z, exit 0

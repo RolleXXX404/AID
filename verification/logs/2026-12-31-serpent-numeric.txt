@@ -1,0 +1,59 @@
+UTC 2026-12-31T00:42:20Z, Linux AArch64, CPU 7. AID 39ad54ef21a655da4a216eaa3933501ff5b21ce8, clean local snapshot
+$ python3 -B tools/interpret.py
+src/temple.aid branch {'events': 13, 'stores': Counter({'w.body': 94, 'clock.tape': 93}), 'score': 0}
+src/temple.aid demo {'events': 482, 'stores': Counter({'w.body': 6125, 'clock.tape': 6090}), 'score': 12500}
+tests/baseline/full.aid branch {'events': 13, 'stores': Counter({'clock.tape': 3840, 'w.body': 3840}), 'score': 0}
+tests/baseline/full.aid demo {'events': 482, 'stores': Counter({'clock.tape': 183168, 'w.body': 183168}), 'score': 12500}
+UTC 2026-12-31T00:43:11Z, exit 0
+
+UTC 2026-12-31T00:43:11Z, Linux AArch64, CPU 7. AID 39ad54ef21a655da4a216eaa3933501ff5b21ce8, clean local snapshot
+$ python3 -B tools/radius.py
+{'game': {'pairs': 735360, 'missed': 0, 'false_alarm': 0}, 'wrong-axis': {'first': {'room': 1, 'head': 0, 'enemy': 5, 'dx': -5, 'dy': 0, 'expected': 1, 'got': 0}, 'pairs': 735360, 'missed': 41292, 'false_alarm': 88988}, 'wrong-delta': {'first': {'room': 1, 'head': 0, 'enemy': 5, 'dx': -5, 'dy': 0, 'expected': 1, 'got': 0}, 'pairs': 735360, 'missed': 41292, 'false_alarm': 88988}}
+UTC 2026-12-31T00:43:55Z, exit 0
+
+UTC 2026-12-31T00:45:33Z, Linux AArch64, CPU 7. AID 39ad54ef21a655da4a216eaa3933501ff5b21ce8, clean local snapshot
+$ env REVERSE=0 python3 -B tools/benchmark.py
+{'unit': 'ns per tick including start and onward', 'campaigns_per_run': 2000, 'warmup': 200, 'samples': {'full': [682.237, 685.2541, 682.3601, 673.5638, 679.3212, 688.6003, 685.0346, 684.4729, 676.0898, 686.6736, 679.4655, 679.1714, 675.2767, 678.5194, 672.9592, 684.2833, 677.8247, 679.0085, 678.2417, 676.5055], 'live': [82.8698, 82.2992, 82.5605, 82.7211, 82.128, 82.8331, 83.0523, 83.2465, 82.5954, 82.9107, 82.2302, 82.2823, 83.6129, 82.4328, 82.6057, 82.6528, 82.0371, 82.6267, 82.7753, 82.4588]}, 'median': {'full': 679.2463, 'live': 82.61619999999999}, 'ratio': 8.221708333232467}
+UTC 2026-12-31T00:46:07Z, exit 0
+
+UTC 2026-12-31T00:46:08Z, Linux AArch64, CPU 7. AID 39ad54ef21a655da4a216eaa3933501ff5b21ce8, clean local snapshot
+$ env REVERSE=1 python3 -B tools/benchmark.py
+{'unit': 'ns per tick including start and onward', 'campaigns_per_run': 2000, 'warmup': 200, 'samples': {'full': [680.5706, 680.9976, 676.3053, 677.755, 682.0632, 682.5847, 682.5408, 684.9901, 682.3989, 680.8551, 679.8229, 686.4628, 676.4272, 685.0822, 685.7427, 681.304, 684.7442, 679.5703, 675.298, 679.1506], 'live': [82.6141, 82.1008, 82.4103, 82.4007, 83.5403, 83.4406, 82.6476, 82.1048, 82.6998, 82.8451, 82.2896, 82.393, 84.1229, 82.1337, 82.171, 83.1571, 82.7891, 83.0178, 83.7052, 82.8985]}, 'median': {'full': 681.1508, 'live': 82.6737}, 'ratio': 8.239026437670022}
+UTC 2026-12-31T00:46:42Z, exit 0
+
+UTC 2026-12-31T00:46:42Z, Linux AArch64, CPU 7. AID 39ad54ef21a655da4a216eaa3933501ff5b21ce8, clean local snapshot
+$ python3 -B tools/controls.py
+echo-shift python True E88
+echo-shift rust True E88
+bad-band python True E24
+bad-band rust True E24
+wrong-delta python False OK
+wrong-delta python True OK
+wrong-delta rust False OK
+wrong-delta rust True OK
+wrong-axis python False OK
+wrong-axis python True E73
+wrong-axis rust False OK
+wrong-axis rust True E73
+skip-last python True E88
+skip-last rust True E88
+charge-refund python True E72
+charge-refund rust True E72
+bad-turn python True E72
+bad-turn rust True E72
+stale-write python True E72
+stale-write rust True E72
+gold-price python True E72
+gold-price rust True E72
+UTC 2026-12-31T00:48:55Z, exit 0
+
+UTC 2026-12-31T00:51:27Z, Linux AArch64, CPU 7. AID 77fbee466c43e423817caf88954a1004a0c71d3c, local tree
+$ python3 -B -u -m verification.serpent_state ../Serpent
+PASS current 230 obligations and ordered radius e6fe00cf092059965d9fb12d3bef3635cc24174c7b695d798b69fac0c914b7b8
+{"policy":"ticket","status":"violation","depth":4,"states":396,"images":175,"edges":539,"attempts":678,"peak":301,"trace":[{"turn":0,"credit":2,"head":201,"phase":0,"generation":0,"ticket":null,"issued_in":null,"arena":"6115c162b6d8f2daa73eb92284c90000b781875b4144354f87b598ac971e0bdb"},{"turn":0,"credit":2,"head":201,"phase":0,"generation":0,"ticket":0,"issued_in":0,"arena":"6115c162b6d8f2daa73eb92284c90000b781875b4144354f87b598ac971e0bdb"},{"turn":1,"credit":2,"head":202,"phase":0,"generation":0,"ticket":0,"issued_in":0,"arena":"3caf825cbeadf38e541b6ed60a952c260d5b31871f155b9fa5c625fcde664b69"},{"turn":0,"credit":1,"head":201,"phase":0,"generation":1,"ticket":0,"issued_in":0,"arena":"d2622c4702158b397616a921def006880452ec68daab877c0ca74d4f6e68feab"},{"turn":1,"credit":1,"head":177,"phase":0,"generation":1,"ticket":null,"issued_in":null,"arena":"54aedaaf5c371e327305592cf2a17a7d1d674a614a294e477e8ba19c3170fbeb"}],"actions":["hold","right","rewind","deliver"]}
+{"policy":"clear","status":"closed","depth":4,"states":403,"images":175,"edges":600,"attempts":2821,"peak":298}
+{"policy":"generation","status":"closed","depth":4,"states":436,"images":175,"edges":620,"attempts":3052,"peak":327}
+PASS route current first 2 length 21 independent shortest 21 invalid entries [] path [308, 307, 306, 305, 281, 257, 233, 232, 231, 230, 229, 228, 227, 226, 225, 224, 223, 222, 221, 220, 196, 172]
+PASS earlier control 230 obligations and ordered radius 0df68273f8cc62e725eac9dd0c6d83f8964b562063b44dddad2b9883b1dde3ad
+PASS route earlier control first 0 length 7 independent shortest 21 invalid entries [[1, 309, 308, 75]] path [308, 309, 75, 99, 123, 147, 148, 172]
+UTC 2026-12-31T00:51:58Z, exit 0
