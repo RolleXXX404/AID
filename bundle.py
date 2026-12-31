@@ -9,7 +9,7 @@ import platform
 import subprocess
 from tempfile import TemporaryDirectory
 
-from abi import CNameError, interface, target_info
+from abi import CNameError, c_header_warnings, interface, target_info
 from aidllvm import emit_bundle, resolve_simd, version
 from audit import check_imports, imports
 from flow import Compute, Repeat, Step, render
@@ -234,6 +234,8 @@ def generate(module, source: bytes, opt: int, require_closed: bool, *,
         files['module.rs'] = interface(module, 'rust').encode()
         try:
             files['module.h'] = interface(module, 'c').encode()
+            if warnings := list(c_header_warnings(module)):
+                report['c_header_warnings'] = warnings
         except CNameError as error:
             report['c_header_error'] = str(error)
 
@@ -262,6 +264,8 @@ def link_notes(report):
     """Report dependencies in the emitted object. The source alone cannot predict them."""
     target = report['target']['name']
     profile = f"{target} O{report['optimization']}"
+    for warning in report.get('c_header_warnings', ()):
+        yield f"{profile} {warning}"
     if 'loops' in report:
         info=report['loops']
         edges=info['backedges']

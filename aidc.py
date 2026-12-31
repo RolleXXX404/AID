@@ -334,6 +334,10 @@ def execute(parser,args):
                 from abi_peer import compare
                 compare(m, args.compare_abi.read_text(encoding='utf-8'), simd=args.simd)
             data = interface(m, args.format or 'json', simd=args.simd).encode()
+            if args.format in ('c','target-c'):
+                from abi import c_header_warnings
+                for warning in c_header_warnings(m):
+                    print(f'warning: {warning}',file=sys.stderr)
         elif args.action == 'flow':
             if args.proc and args.proc not in m.procs:
                 raise ValueError(f'no procedure {args.proc!r}')

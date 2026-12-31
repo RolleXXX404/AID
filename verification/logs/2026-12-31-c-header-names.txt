@@ -1,0 +1,64 @@
+UTC 2026-12-31T00:54:47Z, local changes to 3990233bc525d3a87e1907c3d0a134b6558a0fee, Linux AArch64
+$ PYTHONPATH=tests python3 -B -m unittest -v test_c_names test_build test_linkage test_guide test_cli test_proof_profile
+test_only_external_c_identifiers (test_c_names.HostedNames.test_only_external_c_identifiers) ... ok
+test_public_signature_and_object_are_not_renamed (test_c_names.HostedNames.test_public_signature_and_object_are_not_renamed) ... ok
+test_real_c11_client_and_cli (test_c_names.HostedNames.test_real_c11_client_and_cli) ... ok
+test_abi_flow_and_proofs_keep_the_same_input_during_emission (test_build.BuildTests.test_abi_flow_and_proofs_keep_the_same_input_during_emission) ... ok
+test_bad_sections_and_bad_instructions (test_build.BuildTests.test_bad_sections_and_bad_instructions) ... ok
+test_build_inputs_only_share_immutable_definitions (test_build.BuildTests.test_build_inputs_only_share_immutable_definitions) ... ok
+test_build_rejects_metadata_drift_and_detached_copies (test_build.BuildTests.test_build_rejects_metadata_drift_and_detached_copies) ... ok
+test_build_rejects_mixed_inputs_before_llvm (test_build.BuildTests.test_build_rejects_mixed_inputs_before_llvm) ... ok
+test_c_name_conflict_does_not_discard_elf (test_build.BuildTests.test_c_name_conflict_does_not_discard_elf) ... ok
+test_cli_preserves_input_bytes (test_build.BuildTests.test_cli_preserves_input_bytes) ... ok
+test_failed_checks_leave_no_partial_output (test_build.BuildTests.test_failed_checks_leave_no_partial_output) ... ok
+test_native_reports_match_checked_ir_and_actual_object (test_build.BuildTests.test_native_reports_match_checked_ir_and_actual_object) ... ok
+test_normalized_line_endings_preserve_original_utf8 (test_build.BuildTests.test_normalized_line_endings_preserve_original_utf8) ... ok
+test_output_is_reproducible_in_other_directories (test_build.BuildTests.test_output_is_reproducible_in_other_directories) ... ok
+test_unknown_is_not_zero_stack (test_build.BuildTests.test_unknown_is_not_zero_stack) ... ok
+test_wasm_is_relocatable_and_not_a_native_audit (test_build.BuildTests.test_wasm_is_relocatable_and_not_a_native_audit) ... ok
+test_cli_target_and_dependencies_before_linking (test_linkage.LinkageTests.test_cli_target_and_dependencies_before_linking) ... ok
+test_closed_rechecks_a_cached_object_and_batch_can_continue (test_linkage.LinkageTests.test_closed_rechecks_a_cached_object_and_batch_can_continue) ... ok
+test_elf_and_wasm_optimized_imports (test_linkage.LinkageTests.test_elf_and_wasm_optimized_imports) ... ok
+test_function_table_memory_and_global (test_linkage.LinkageTests.test_function_table_memory_and_global) ... ok
+test_import_never_reads_past_its_section (test_linkage.LinkageTests.test_import_never_reads_past_its_section) ... ok
+test_aliases_diagnostic_and_search (test_guide.GuideTests.test_aliases_diagnostic_and_search) ... ok
+test_cli_examples_and_stdin_work_outside_checkout (test_guide.GuideTests.test_cli_examples_and_stdin_work_outside_checkout) ... ok
+test_examples_are_real_programs (test_guide.GuideTests.test_examples_are_real_programs) ... ok
+test_flow_filter (test_cli.CliTests.test_flow_filter) ... ok
+test_json_is_for_errors (test_cli.CliTests.test_json_is_for_errors) ... ok
+test_no_output_clobber_on_error (test_cli.CliTests.test_no_output_clobber_on_error) ... ok
+test_reject_source_alias (test_cli.CliTests.test_reject_source_alias) ... ok
+test_collection_does_not_create_partial_module (test_cli.CollectDiagnosticTests.test_collection_does_not_create_partial_module) ... ok
+test_deep_input_has_a_structured_diagnostic (test_cli.CollectDiagnosticTests.test_deep_input_has_a_structured_diagnostic) ... ok
+test_json_is_always_a_list_and_the_previous_output_survives (test_cli.CollectDiagnosticTests.test_json_is_always_a_list_and_the_previous_output_survives) ... ok
+test_already_staged (test_cli.DiagnosticTests.test_already_staged) ... ok
+test_false_branch_and_reversed_comparison (test_cli.DiagnosticTests.test_false_branch_and_reversed_comparison) ... ok
+test_incomplete_block_after_let_points_to_opening_statement (test_cli.DiagnosticTests.test_incomplete_block_after_let_points_to_opening_statement) ... ok
+test_missing_token_at_eof (test_cli.DiagnosticTests.test_missing_token_at_eof) ... ok
+test_overflow_path (test_cli.DiagnosticTests.test_overflow_path) ... ok
+test_path_does_not_include_sibling (test_cli.DiagnosticTests.test_path_does_not_include_sibling) ... ok
+test_text_source_and_caret (test_cli.DiagnosticTests.test_text_source_and_caret) ... ok
+test_wrapping_loses_bound (test_cli.DiagnosticTests.test_wrapping_loses_bound) ... ok
+test_exact_spelling_span_and_unique_edit (test_cli.ProtocolDiagnosticTests.test_exact_spelling_span_and_unique_edit) ... ok
+test_help_catalog_and_public_command (test_cli.ProtocolDiagnosticTests.test_help_catalog_and_public_command) ... ok
+test_named_fields_and_order_positions (test_cli.ProtocolDiagnosticTests.test_named_fields_and_order_positions) ... ok
+test_variants_and_nominal_type_notes (test_cli.ProtocolDiagnosticTests.test_variants_and_nominal_type_notes) ... ok
+test_cli_build_group_and_atomic_refusal (test_proof_profile.ProfileTests.test_cli_build_group_and_atomic_refusal) ... ok
+test_exact_program_only_and_no_cross_session_hits (test_proof_profile.ProfileTests.test_exact_program_only_and_no_cross_session_hits) ... ok
+test_identical_rendering_is_required_on_all_targets (test_proof_profile.ProfileTests.test_identical_rendering_is_required_on_all_targets) ... ok
+test_proof_timings_cover_entry_and_call_and_families (test_proof_profile.ProfileTests.test_proof_timings_cover_entry_and_call_and_families) ... ok
+test_requirements_and_unknown_are_never_reused_as_proofs (test_proof_profile.ProfileTests.test_requirements_and_unknown_are_never_reused_as_proofs) ... ok
+
+----------------------------------------------------------------------
+Ran 48 tests in 71.166s
+
+OK
+UTC 2026-12-31T00:56:00Z, exit 0
+
+UTC 2026-12-31T00:57:05Z, Linux AArch64, CPU 7. AID 3990233bc525d3a87e1907c3d0a134b6558a0fee, local tree
+$ python3 -B -m verification.serpent_host names ../Serpent "$out"
+PASS C11 turnBack stdio False compatible []
+PASS C11 turnBack stdio True compatible []
+PASS C11 rewind stdio False compatible ["export 'rewind' can conflict with <stdio.h>. Choose a distinct AID procedure name when linking with the C library."]
+PASS C11 rewind stdio True conflict ["export 'rewind' can conflict with <stdio.h>. Choose a distinct AID procedure name when linking with the C library."]
+UTC 2026-12-31T00:57:32Z, exit 0

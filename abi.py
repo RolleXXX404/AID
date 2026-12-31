@@ -500,6 +500,26 @@ def c_types(module):
             yield f'_Static_assert(offsetof({ty}, {key}) == {field.offset}, "{ty}.{key} offset");'
 
 
+# Functions declared by the C11 standard I/O header. A standalone client
+# can still generate a header. Only report an integration hazard, without
+# silently changing the external name or calling convention.
+STDIO_FUNCTIONS = frozenset('''
+remove rename tmpfile tmpnam fclose fflush fopen freopen setbuf setvbuf
+fprintf fscanf printf scanf snprintf sprintf sscanf vfprintf vfscanf vprintf
+vscanf vsnprintf vsprintf vsscanf fgetc fgets fputc fputs getc getchar putc
+putchar puts ungetc fread fwrite fgetpos fseek fsetpos ftell rewind clearerr
+feof ferror perror
+'''.split())
+
+
+def c_header_warnings(module):
+    for proc in module.exports.values():
+        symbol = proc.name.s
+        if symbol in STDIO_FUNCTIONS:
+            yield (f"export {symbol!r} can conflict with <stdio.h>. "
+                   "Choose a distinct AID procedure name when linking with the C library.")
+
+
 def c_header(module, *, guest=False):
     if guest != (module.target == 'wasm32'):
         raise ValueError('wasm32 requires a guest interface, use --format target-c')
