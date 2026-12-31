@@ -1,0 +1,36 @@
+UTC 2026-12-31T01:54:56Z, Linux AArch64, CPU 7. AID 276a06d2eede4dbe331266740922e5c2dd2f5ee8, local tree
+$ python3 -B -u -m verification.proof_edits
+PASS Python group 1 capacity 0 12 edits and invalid UTF-8
+PASS Python group 1 capacity 1 12 edits and invalid UTF-8
+PASS Python group 1 capacity 16777216 12 edits and invalid UTF-8
+PASS Python group 8 capacity 0 12 edits and invalid UTF-8
+PASS Python group 8 capacity 1 12 edits and invalid UTF-8
+PASS Python group 8 capacity 16777216 12 edits and invalid UTF-8
+PASS Python law, module reload, location, ordered files, invalid options and empty stream
+PASS debug group 1 capacity 0 12 edits and invalid UTF-8
+PASS debug group 1 capacity 1 12 edits and invalid UTF-8
+PASS debug group 1 capacity 16777216 12 edits and invalid UTF-8
+PASS debug group 8 capacity 0 12 edits and invalid UTF-8
+PASS debug group 8 capacity 1 12 edits and invalid UTF-8
+PASS debug group 8 capacity 16777216 12 edits and invalid UTF-8
+PASS debug law, module reload, location, ordered files, invalid options and empty stream
+PASS debug two UNKNOWN responses, two E74 refusals, no retry and no cached success
+PASS release group 1 capacity 0 12 edits and invalid UTF-8
+PASS release group 1 capacity 1 12 edits and invalid UTF-8
+PASS release group 1 capacity 16777216 12 edits and invalid UTF-8
+PASS release group 8 capacity 0 12 edits and invalid UTF-8
+PASS release group 8 capacity 1 12 edits and invalid UTF-8
+PASS release group 8 capacity 16777216 12 edits and invalid UTF-8
+PASS release law, module reload, location, ordered files, invalid options and empty stream
+PASS release two UNKNOWN responses, two E74 refusals, no retry and no cached success
+UTC 2026-12-31T01:55:24Z, exit 0
+
+UTC 2026-12-31T01:53:29Z, Linux AArch64. AID 276a06d2eede4dbe331266740922e5c2dd2f5ee8, local tree
+$ cargo build --offline --locked --lib
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.18s
+Compile Rust session client from docs/incremental.md
+Python ['E76', '17 0 17']
+PASS Python rejected change and recovered
+Rust ['E76', '17 0 17', 'advance 1 0', 'twice 1 2', 'step_pair 0 1']
+PASS Rust rejected change and recovered
+UTC 2026-12-31T01:53:39Z, exit 0

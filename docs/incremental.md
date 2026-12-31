@@ -70,6 +70,57 @@ assert p.wait() == 1
 
 [Интерфейс Python](../revisions.py) возвращает пару из проверенного модуля и отчёта через `ProofSession().verify(source)`. В [Rust](../rust/revisions.rs) это `aidc::revisions::ProofSession::new(target, group_size, capacity, required)` и метод `verify`. У обеих реализаций метод `clear` удаляет все сохранённые результаты. Сессия обрабатывает запросы последовательно.
 
+## Проверка из программы
+
+Обе библиотеки можно вызывать в процессе редактора. В [этом модуле](../examples/systems/composition.aid) `twice` дважды увеличивает счётчик. Если разрешить вход со значением 999, второй вызов нарушит требование `advance`. Пример проверяет также возврат к исходной версии сразу после отказа.
+
+```python
+from pathlib import Path
+from revisions import ProofSession
+from syntax import AidError
+
+text = Path('examples/systems/composition.aid').read_text(encoding='ascii')
+session = ProofSession()
+_, first = session.verify(text)
+try:
+    session.verify(text.replace('s.iteration < 999]', 's.iteration <= 999]'))
+except AidError as error:
+    print(error.code)
+else:
+    raise RuntimeError('Подмена не обнаружена')
+_, last = session.verify(text)
+print(first['solver_queries'], last['solver_queries'], last['reused_queries'])
+```
+
+В Rust сохраните пример в `build/session.rs`. Ссылки на снимки доступны на всё время жизни проверенного модуля. Выданная ранее ссылка не меняет своего значения, когда сессия проверяет другую программу.
+
+```rust
+use aidc::{Target, revisions::ProofSession};
+use std::fs;
+
+fn main() {
+    let source = fs::read_to_string("examples/systems/composition.aid").unwrap();
+    let mut session = ProofSession::new(Target::Aarch64, 1, 16 << 20, vec![]).unwrap();
+    let (module, first) = session.verify(&source).unwrap();
+    let changed = source.replace("s.iteration < 999]", "s.iteration <= 999]");
+    let error = session.verify(&changed).err().expect("ожидался отказ");
+    println!("{}", error.code);
+    let (_, last) = session.verify(&source).unwrap();
+    println!("{} {} {}", first.solver_queries, last.solver_queries, last.reused_queries);
+    for proof in module.proof_snapshots() {
+        println!("{} {} {}", proof.name, proof.entry_requirements, proof.call_checks);
+    }
+}
+```
+
+```bash
+cargo build --offline --locked --lib
+rustc --edition 2024 build/session.rs --extern aidc=target/debug/libaidc.rlib -o build/session
+./build/session
+```
+
+При локально определяемой версии Z3 [обе программы](../verification/logs/2026-12-31-serpent-clients.txt) печатают `E76`, затем `17 0 17`. Rust также выводит `advance 1 0`, `twice 1 2` и `step_pair 0 1`. Последние числа относятся к проверкам условий вызова внутри модуля. Их смысл разобран в [главе о внутренних процедурах](internal.md#условия-на-каждом-вызове).
+
 ## Проверка на Serpent
 
 [Стенд](../verification/proof_edits.py) читает проверенный локальный снимок. Исходная версия содержит 230 обязательств в 27 определениях. Дополнительно к ним запрошен закон последовательной суммы квадратов `radius`. Все изменения применяются в памяти, авторская версия остаётся прежней. В двух фронтендах получено одинаковое распределение запросов.
