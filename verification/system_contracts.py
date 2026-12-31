@@ -176,7 +176,7 @@ def main():
     print(f'PASS system programs: {len(corpus.cases)} cases, {dict(corpus.codes)}', flush=True)
     if args.rust:
         for mode in ('debug', 'release'):
-            corpus.compare(OUT / mode / 'examples/check_corpus')
+            corpus.compare(OUT / mode / 'examples/check_corpus', batch_size=256)
     if args.rust:
         check_files([RUST])
         print('PASS Rust multi-file source locations and protected dependencies',flush=True)

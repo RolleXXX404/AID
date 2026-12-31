@@ -1,0 +1,32 @@
+UTC 2026-12-30T23:59:16Z, Linux AArch64, changes to 0686186ef7b5659c03b91195678fd50d0c920497
+$ PYTHONPATH=tests python3 -B -m unittest -v test_corpus_batches
+test_batch_boundaries_preserve_bytes_and_global_order (test_corpus_batches.CorpusBatches.test_batch_boundaries_preserve_bytes_and_global_order) ... ok
+test_invalid_budget_or_empty_input (test_corpus_batches.CorpusBatches.test_invalid_budget_or_empty_input) ... ok
+test_malformed_or_late_answers_stop_the_whole_suite (test_corpus_batches.CorpusBatches.test_malformed_or_late_answers_stop_the_whole_suite) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.022s
+
+OK
+Live framed check. Compare 513 UTF-8 programs as single requests and as batches of 256.
+PASS debug: 513 cases, 342 identical IR, 171 identical codes and positions (1 error codes)
+Checked debug cases 1..256 of 513
+Checked debug cases 257..512 of 513
+Checked debug cases 513..513 of 513
+PASS debug: 513 cases, 342 identical IR, 171 identical codes and positions (1 error codes)
+PASS debug: 513 cases, 342 identical IR, 171 identical codes and positions (1 error codes)
+Checked debug cases 1..256 of 513
+Checked debug cases 257..512 of 513
+Checked debug cases 513..513 of 513
+PASS debug: 513 cases, 342 identical IR, 171 identical codes and positions (1 error codes)
+PASS release: 513 cases, 342 identical IR, 171 identical codes and positions (1 error codes)
+Checked release cases 1..256 of 513
+Checked release cases 257..512 of 513
+Checked release cases 513..513 of 513
+PASS release: 513 cases, 342 identical IR, 171 identical codes and positions (1 error codes)
+PASS release: 513 cases, 342 identical IR, 171 identical codes and positions (1 error codes)
+Checked release cases 1..256 of 513
+Checked release cases 257..512 of 513
+Checked release cases 513..513 of 513
+PASS release: 513 cases, 342 identical IR, 171 identical codes and positions (1 error codes)
+UTC 2026-12-30T23:59:19Z, exit 0

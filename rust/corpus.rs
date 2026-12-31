@@ -1,5 +1,5 @@
 //! Length-prefixed test interface for verification/rust_frontend.py.
-//! A single process handles the full corpus without relying on shell quoting.
+//! Each process handles a complete batch without relying on shell quoting.
 use aidc::{CodegenOptions, compile_with_proof_groups};
 use std::io::{self, BufRead, Read, Write};
 

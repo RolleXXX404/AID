@@ -277,7 +277,7 @@ def full_corpus():
         flush=True,
     )
     for profile in ('release', 'debug'):
-        grouped.compare(OUT / profile / 'examples/check_corpus', group_size=8)
+        grouped.compare(OUT / profile / 'examples/check_corpus', group_size=8, batch_size=256)
 
 
 def main():

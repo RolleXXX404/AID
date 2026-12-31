@@ -77,12 +77,14 @@ def extra_cases():
 class Corpus:
     def __init__(self):
         self.payload = bytearray()
+        self.boundaries = [0]
         self.cases = []
         self.codes = Counter()
 
     def record(self, source, target='aarch64'):
         data = source.encode('utf-8')
         self.payload.extend(f'{target} {len(data)}\n'.encode() + data)
+        self.boundaries.append(len(self.payload))
         try:
             module = compile_source(source, target)
         except AidError as ex:
@@ -100,25 +102,44 @@ class Corpus:
         except AidError:
             pass
 
-    def compare(self, binary, *, keep_ir=False, group_size=1):
+    def compare(self, binary, *, keep_ir=False, group_size=1, batch_size=None):
+        # Partition complete input frames before launching the first child.
+        # A failed batch aborts the comparison. Never bisect or retry it.
+        if batch_size is not None and (type(batch_size) is not int or batch_size<1):
+            raise ValueError('invalid Rust comparison batch size')
+        count=len(self.cases)
+        if not count or len(self.boundaries)!=count+1 or self.boundaries[-1]!=len(self.payload):
+            raise ValueError('incomplete Rust comparison corpus')
+        size = batch_size or count
         opts = ['--group-claims',str(group_size)] if group_size != 1 else []
-        proc = subprocess.run([binary,*opts], input=self.payload, stdout=subprocess.PIPE,
-                              cwd=ROOT, check=True, timeout=180)
-        stream = io.BytesIO(proc.stdout)
         accepted = []
-        for i, (target, source, status, expected) in enumerate(self.cases, 1):
-            header = stream.readline().decode().strip()
-            actual = b''
-            if header.startswith('OK '):
-                actual = stream.read(int(header[3:]))
-                header = 'OK'
-            if (header, actual) != (status, expected):
-                raise ValueError(f'case {i} {target}: Python {status}, Rust {header}\n{source}\n'
-                                 f'first 400 IR bytes: {expected[:400]!r} vs {actual[:400]!r}')
-            if keep_ir and header == 'OK':
-                accepted.append(actual.decode('utf-8'))
-        if stream.read():
-            raise ValueError('extra Rust corpus output')
+        for start in range(0,count,size):
+            end=min(count,start+size)
+            payload=self.payload if size>=count else self.payload[self.boundaries[start]:self.boundaries[end]]
+            proc = subprocess.run([binary,*opts], input=payload, stdout=subprocess.PIPE,
+                                  cwd=ROOT, check=True, timeout=180)
+            stream = io.BytesIO(proc.stdout)
+            for idx in range(start,end):
+                target,source,status,expected=self.cases[idx]
+                line=stream.readline()
+                if not line.endswith(b'\n'):
+                    raise ValueError(f'missing or truncated Rust reply at case {idx+1}')
+                header=line[:-1].decode('ascii')
+                actual=b''
+                if header.startswith('OK '):
+                    if status!='OK' or header!=f'OK {len(expected)}':
+                        raise ValueError(f'case {idx+1} {target}: Python {status} ({len(expected)} bytes), Rust {header}')
+                    actual=stream.read(len(expected))
+                    header='OK'
+                if (header,actual)!=(status,expected):
+                    raise ValueError(f'case {idx+1} {target}: Python {status}, Rust {header}\n{source}\n'
+                                     f'first 400 IR bytes: {expected[:400]!r} vs {actual[:400]!r}')
+                if keep_ir and header=='OK':
+                    accepted.append(actual.decode('utf-8'))
+            if stream.read():
+                raise ValueError(f'extra Rust corpus output after case {end}')
+            if size<count:
+                print(f'Checked {binary.parent.parent.name} cases {start+1}..{end} of {count}',flush=True)
         print(f'PASS {binary.parent.parent.name}: {len(self.cases)} cases, '
               f'{self.codes["OK"]} identical IR, {len(self.cases) - self.codes["OK"]} '
               f'identical codes and positions ({len(self.codes) - 1} error codes)', flush=True)
