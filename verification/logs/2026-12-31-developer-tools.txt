@@ -1,0 +1,20 @@
+UTC 2026-12-31T01:40:47Z, Linux AArch64. AID fe4a11e6ddc17d6e1a1443612d83bcea286dda8b, local tree
+$ ./aid guide --json
+PASS 30 topics 78 diagnostics
+$ ./aid prove --incremental examples/models/rewind.aid examples/models/rewind.aid
+PASS queries new/reused [(6, 0), (0, 6)]
+$ target/release/aidc-rs guide --json
+PASS 30 topics 78 diagnostics
+$ target/release/aidc-rs prove --incremental examples/models/rewind.aid examples/models/rewind.aid
+PASS queries new/reused [(6, 0), (0, 6)]
+$ ./aid model examples/models/rewind.aid --spec examples/models/rewind.json
+Expected process status 0 closed 21 8 None
+$ ./aid model examples/models/rewind.aid --spec examples/models/rewind.json --step refund
+Expected process status 1 violation 3 2 {'states': [{'turn': 0, 'saved': 0, 'credits': 2}, {'turn': 1, 'saved': 0, 'credits': 2}, {'turn': 0, 'saved': 0, 'credits': 2}], 'actions': ['forward', 'rewind'], 'failure': {'kind': 'edge', 'label': 'payment=3'}}
+$ ./aid model examples/models/rewind.aid --spec examples/models/rewind.json --step refund --depth 1
+Expected process status 3 unknown 2 1 None
+$ ./aid cases examples/models/rewind.aid --proc play --against refund --range action=0..2 --seed 5 --count 32
+Expected process status 1 difference {'path': ['objects', 's', 'credits'], 'kind': 'value', 'left': 'positive', 'right': 'positive', 'order': 'less', 'results': [0, 0]} [{'turn': 1, 'saved': 0, 'credits': 2}, 1]
+$ ./aid cases examples/models/rewind.aid --proc play --against refund --range action=0..2 --seed 5 --count 32 --range s.turn=0..5 --range s.saved=0..5 --range s.credits=0..3 --rust
+Expected process status 1 difference {'path': ['objects', 's', 'credits'], 'kind': 'value', 'left': 'zero', 'right': 'positive', 'order': 'less', 'results': [0, 0]} [{'turn': 1, 'saved': 0, 'credits': 1}, 1]
+UTC 2026-12-31T01:41:04Z, exit 0
