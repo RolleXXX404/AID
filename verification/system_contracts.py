@@ -56,6 +56,7 @@ from test_workspaces import cases as workspace_cases
 from test_record_facts import cases as record_facts
 from test_sum_limits import cases as sum_limits
 from test_static_prefix import cases as static_members
+from test_components import cases as components, EXAMPLE as COMPONENTS
 
 EXAMPLES = ROOT / 'examples/systems'
 
@@ -144,6 +145,7 @@ def cases():
     yield from record_facts()
     yield from sum_limits()
     yield from static_members()
+    yield from components()
     for path in sorted(EXAMPLES.glob('*.aid')):
         yield path.read_text(encoding='ascii'), 'OK'
     address = (EXAMPLES / 'address.aid').read_text(encoding='ascii')
@@ -183,14 +185,21 @@ def main():
     solver = z3_api()
     if args.rust:
         check_index_selection(solver)
-    for path in [*sorted(EXAMPLES.glob('*.aid')), DIVISION, SIGNED, FLOATING, CONVERSIONS, INVERSE]:
+    for path in [*sorted(EXAMPLES.glob('*.aid')), DIVISION, SIGNED, FLOATING, CONVERSIONS, INVERSE, COMPONENTS]:
         module, proofs = compile_with_proofs(path.read_text(encoding='ascii'))
         if args.rust and proofs:
             result = subprocess.run(
                 [RUST, 'prove', path], text=True, capture_output=True, check=True, timeout=40
             )
-            refs = [(item['procedure'], item['conditions']) for item in json.loads(result.stdout)]
+            rust = json.loads(result.stdout)
+            refs = [(item['procedure'], item['conditions']) for item in rust]
             require(refs == [(module.source_name(p.procedure), p.conditions) for p in proofs], 'mismatched proof counts')
+            keys = ('entry_requirements', 'call_checks', 'entry_sat')
+            for item, proof in zip(rust, proofs, strict=True):
+                summary = proof.summary()
+                for key in keys:
+                    require((key in item) == (key in summary) and type(item.get(key)) is type(summary.get(key))
+                            and item.get(key) == summary.get(key), f'{path.name} {proof.procedure}: {key}')
         for proof in proofs:
             entry = bool(module.procs[proof.procedure].requires)
             replay(solver, proof.query, proof.conditions, entry)

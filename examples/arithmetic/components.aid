@@ -1,0 +1,28 @@
+// The contract at the call checks the input. --require-sumsq norm2 checks the fold.
+fn norm2(v: loan buffer<f32,2>) -> f32
+    uses [fp, read(v)] {
+    let mut total: f32 = 0.0;
+    for k in 0..2 invariant [k <= 2] {
+        let term = v[k];
+        total += term * term;
+    }
+    return total;
+}
+
+fn displacement(v: loan buffer<f32,2>, a: u32, b: u32) -> f32
+    uses [fp, read(v)]
+    requires [
+        equal_or_both_nan(v[0], f32(b % 32) - f32(a % 32)),
+        equal_or_both_nan(v[1], f32(b / 32) - f32(a / 32))
+    ] = norm2(&v);
+
+// Two row-major indices on a 32 by 32 grid.
+proc distance_squared(a: u32, b: u32, delta: edit buffer<f32,2>) -> f32
+    uses [fp, read(delta), write(delta)]
+    ensures [(a >= 1024 || b >= 1024) => result == -1.0 && unwritten(delta)] {
+    guard a < 1024 else return -1.0;
+    guard b < 1024 else return -1.0;
+    delta[0] = f32(b % 32) - f32(a % 32);
+    delta[1] = f32(b / 32) - f32(a / 32);
+    return displacement(&delta, a, b);
+}

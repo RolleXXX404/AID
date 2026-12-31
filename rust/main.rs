@@ -326,6 +326,49 @@ fn dump_unknown(errors: &mut [aidc::Diagnostic], path: Option<&Path>) {
     }
 }
 
+fn write_proof(
+    out: &mut String,
+    proof: &aidc::ProofSnapshot,
+    group: usize,
+    law: Option<&aidc::SumSquares>,
+) {
+    use std::fmt::Write as _;
+    // A qualified procedure name consists only of ASCII identifiers and ::.
+    write!(
+        out,
+        r#"{{"procedure":"{}","status":"proved","logic":"{}","conditions":{}"#,
+        proof.name,
+        proof.logic(),
+        proof.count
+    )
+    .unwrap();
+    let entry = proof.entry_requirements;
+    let checks = proof.call_checks;
+    if entry != 0 || checks != 0 {
+        let sat = if entry > 0 { "true" } else { "null" };
+        write!(
+            out,
+            r#","entry_requirements":{entry},"call_checks":{checks},"entry_sat":{sat}"#
+        )
+        .unwrap();
+    }
+    if group > 1 {
+        write!(
+            out,
+            r#","group_size":{group},"solver_queries":{}"#,
+            proof.solver_queries()
+        )
+        .unwrap();
+    }
+    if proof.invariant_checks != 0 {
+        write!(out, r#","invariant_checks":{}"#, proof.invariant_checks).unwrap();
+    }
+    if let Some(ordered) = law {
+        write!(out, r#","sumsq":{}"#, ordered.json()).unwrap();
+    }
+    out.push('}');
+}
+
 fn execute(options: Options) -> Result<(), String> {
     let path = options.input.display();
     let stdin = options.input == Path::new("-");
@@ -418,42 +461,34 @@ fn execute(options: Options) -> Result<(), String> {
         }
     } else if options.action == Action::Prove {
         let selected = |name: &str| options.proc.as_deref().is_none_or(|n| n == name);
-        let proofs: Vec<_> = module
-            .postconditions()
-            .filter(|(name, _)| selected(name))
-            .collect();
-        if proofs.is_empty() {
+        let mut proofs = module
+            .proof_snapshots()
+            .filter(|p| selected(&p.name))
+            .peekable();
+        if proofs.peek().is_none() {
             return Err("no matching procedure with postconditions".into());
         }
         if options.smt2 {
-            if proofs.len() != 1 {
+            let only = proofs.next().expect("nonempty proof selection");
+            if proofs.next().is_some() {
                 return Err("select one procedure with --proc for SMT-LIB export".into());
             }
-            module
-                .postconditions_smt2()
-                .map_err(|e| diagnostics(&e))?
-                .into_iter()
-                .find_map(|(name, query)| selected(name).then_some(query))
-                .ok_or("no matching postcondition query")?
+            only.query.clone()
         } else {
-            // Procedure identifiers are restricted to ASCII letters, '_' and digits.
-            let summaries = proofs.into_iter().map(|(name,count)| {
-                let inv=match module.invariant_checks(name) {
-                    Some(n) if n>0=>format!(r#","invariant_checks":{n}"#),
-                    _=>String::new()
-                };
-                let grouped=if options.group_size>1{
-                    let size=options.group_size;
-                    let queries=module.proof_queries(name).expect("snapshot for checked procedure");
-                    format!(r#","group_size":{size},"solver_queries":{queries}"#)
-                }else{String::new()};
-                let ordered=module.sumsq(name).map(|law|format!(r#","sumsq":{}"#,law.json())).unwrap_or_default();
-                format!(
-                    r#"{{"procedure":"{name}","status":"proved","logic":"{}","conditions":{count}{grouped}{inv}{ordered}}}"#,
-                    module.proof_logic(name).expect("snapshot for checked procedure")
-                )
-            }).collect::<Vec<_>>().join(",\n");
-            format!("[{summaries}]\n")
+            let mut out = String::from("[");
+            for (i, proof) in proofs.enumerate() {
+                if i != 0 {
+                    out.push_str(",\n");
+                }
+                write_proof(
+                    &mut out,
+                    proof,
+                    options.group_size,
+                    module.sumsq(&proof.name),
+                );
+            }
+            out.push_str("]\n");
+            out
         }
     } else {
         format!("OK: {}\n", module.symbols().collect::<Vec<_>>().join(", "))

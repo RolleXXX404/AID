@@ -39,6 +39,8 @@ struct Entry {
     names: Vec<String>,
     leading: usize,
     count: usize,
+    requirements: usize,
+    calls: usize,
     invariants: usize,
     bytes: usize,
 }
@@ -57,6 +59,8 @@ impl Cache {
             k.name == proof.name
                 && k.count == proof.count
                 && k.leading == leading
+                && k.requirements == proof.entry_requirements
+                && k.calls == proof.call_checks
                 && k.invariants == proof.invariant_checks
                 && k.query == proof.query
                 && k.names == names
@@ -90,6 +94,8 @@ impl Cache {
             names: names.to_vec(),
             leading,
             count: proof.count,
+            requirements: proof.entry_requirements,
+            calls: proof.call_checks,
             invariants: proof.invariant_checks,
             bytes,
         }));
@@ -228,7 +234,7 @@ impl ProofSession {
             .map(|(p, reused)| Procedure {
                 name: p.name.clone(),
                 conditions: p.count,
-                queries: p.query.matches("(check-sat").count(),
+                queries: p.solver_queries(),
                 smt_bytes: p.query.len(),
                 reused,
             })
@@ -356,6 +362,8 @@ mod tests {
             name: "f".into(),
             query: "query".into(),
             count: 3,
+            entry_requirements: 1,
+            call_checks: 0,
             invariant_checks: 2,
         };
         let words = ["p0".to_owned()];
@@ -363,6 +371,12 @@ mod tests {
         assert!(store.lookup(&row, &words, 2));
         assert!(!store.lookup(&row, &["p1".to_owned()], 2));
         assert!(!store.lookup(&row, &words, 1));
+        row.entry_requirements = 0;
+        assert!(!store.lookup(&row, &words, 2));
+        row.entry_requirements = 1;
+        row.call_checks = 1;
+        assert!(!store.lookup(&row, &words, 2));
+        row.call_checks = 0;
         row.invariant_checks = 1;
         assert!(!store.lookup(&row, &words, 2));
         row.invariant_checks = 2;

@@ -25,6 +25,7 @@ pub mod matrix_experiment;
 
 pub use diagnostic::{CallFailure, Counterexample, Diagnostic, InconclusiveProof, Note, explain};
 pub use llvm::LoopPolicy;
+pub use post::Snapshot as ProofSnapshot;
 use std::str::FromStr;
 pub use sumsq::SumSquares;
 
@@ -344,6 +345,20 @@ impl Module<'_> {
         self.proofs.iter().map(|p| (p.name.as_str(), p.count))
     }
 
+    /// Walk successful proofs without a per-procedure name lookup or cloning SMT.
+    pub fn proof_snapshots(&self) -> impl Iterator<Item = &ProofSnapshot> {
+        self.proofs.iter()
+    }
+
+    /// Requirement clauses at entry and separate caller obligations.
+    /// A single call can discharge more than one clause.
+    pub fn call_obligations(&self, name: &str) -> Option<(usize, usize)> {
+        self.proofs
+            .iter()
+            .find(|p| p.name == name)
+            .map(|p| (p.entry_requirements, p.call_checks))
+    }
+
     pub fn invariant_checks(&self, name: &str) -> Option<usize> {
         self.proofs
             .iter()
@@ -355,17 +370,14 @@ impl Module<'_> {
         self.proofs
             .iter()
             .find(|p| p.name == name)
-            .map(|p| p.query.matches("(check-sat").count())
+            .map(ProofSnapshot::solver_queries)
     }
 
     pub fn proof_logic(&self, name: &str) -> Option<&'static str> {
-        self.proofs.iter().find(|p| p.name == name).map(|p| {
-            if p.query.starts_with("(set-logic QF_FPBV)") {
-                "QF_FPBV"
-            } else {
-                "QF_BV"
-            }
-        })
+        self.proofs
+            .iter()
+            .find(|p| p.name == name)
+            .map(ProofSnapshot::logic)
     }
 
     pub fn postconditions_smt2(&self) -> Result<Vec<(&str, String)>> {

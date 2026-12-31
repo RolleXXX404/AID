@@ -83,11 +83,29 @@ impl Symbol {
     }
 }
 
+/// A checked procedure. Only borrowed snapshots leave the owning module.
+#[non_exhaustive]
 pub struct Snapshot {
     pub name: String,
     pub count: usize,
+    pub entry_requirements: usize,
+    pub call_checks: usize,
     pub invariant_checks: usize,
     pub query: String,
+}
+
+impl Snapshot {
+    pub fn logic(&self) -> &'static str {
+        if self.query.starts_with("(set-logic QF_FPBV)") {
+            "QF_FPBV"
+        } else {
+            "QF_BV"
+        }
+    }
+
+    pub fn solver_queries(&self) -> usize {
+        self.query.matches("(check-sat").count()
+    }
 }
 
 enum Argument<'s> {
@@ -3056,6 +3074,8 @@ pub fn verify<'s>(
         .map_err(|message| origin.error("E74", message))?;
     let snapshot = || Snapshot {
         name: proc.name.text.to_owned(),
+        entry_requirements: proc.requires.len(),
+        call_checks: proof.obligations.len(),
         invariant_checks: proof.invariants.len(),
         count,
         query: if let Some(layout) = groups.as_ref() {

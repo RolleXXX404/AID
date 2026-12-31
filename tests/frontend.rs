@@ -1079,6 +1079,10 @@ fn compiler_constants_and_staged_fields_keep_their_own_copies() {
 fn effectful_calls_prove_memory_versions_before_llvm() {
     let source = include_str!("../examples/systems/composition.aid");
     let checked = compile(source, Target::Aarch64).unwrap();
+    assert_eq!(checked.call_obligations("advance"), Some((1, 0)));
+    assert_eq!(checked.call_obligations("twice"), Some((1, 2)));
+    assert_eq!(checked.call_obligations("step_pair"), Some((0, 1)));
+    assert_eq!(checked.call_obligations("not_a_procedure"), None);
     let ir = checked.llvm_ir();
     assert_eq!(ir.matches("define internal ").count(), 2);
     assert_eq!(ir.matches("call i32 @aid.fn.advance").count(), 2);
@@ -1100,6 +1104,20 @@ fn effectful_calls_prove_memory_versions_before_llvm() {
     .unwrap();
     assert_eq!(failed.inputs["s.iteration"], "999");
     assert_eq!(failed.call.unwrap().arguments["s.iteration"], "1000");
+}
+
+#[test]
+fn coordinate_requirements_are_checked_before_using_the_reduction() {
+    let src = include_str!("../examples/arithmetic/components.aid");
+    let checked = compile(src, Target::Aarch64).unwrap();
+    assert_eq!(checked.call_obligations("norm2"), Some((0, 0)));
+    assert_eq!(checked.call_obligations("displacement"), Some((2, 0)));
+    assert_eq!(checked.call_obligations("distance_squared"), Some((0, 2)));
+    let wrong = src.replace(
+        "delta[1] = f32(b / 32) - f32(a / 32);",
+        "delta[1] = delta[0];",
+    );
+    error(&wrong, "E76");
 }
 
 #[test]
