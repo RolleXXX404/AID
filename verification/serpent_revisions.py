@@ -7,7 +7,7 @@ from pathlib import Path
 
 from objectinfo import require
 from proof_profile import Session
-from verification.proof_edits import PYTHON, RUST, process
+from verification.proof_edits import PYTHON, RUST, benchmark_source, process
 from verification.serpent import application, changed, steering
 from verification.serpent_variant import corruptions, original_change, substitute, variant
 
@@ -114,12 +114,20 @@ def run(name, cli, group, old, full, mutations):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('source', type=Path)
-    parser.add_argument('--group', choices=(1, 8), type=int)
+    options = parser.add_mutually_exclusive_group()
+    options.add_argument('--group', choices=(1, 8), type=int)
+    options.add_argument(
+        '--samples', type=int, help='measure paired edits on the strengthened game in groups of 8'
+    )
     args = parser.parse_args()
     base, edits = application(args.source)
     with Session():
         full = variant(base)
     print('SHA256', sha256(base.encode()).hexdigest(), sha256(full.encode()).hexdigest(), flush=True)
+    if args.samples is not None:
+        require(1 <= args.samples <= 32, 'expected 1..32 samples')
+        benchmark_source(full, args.samples, claims=292, queries=128, contract_queries=16)
+        return
     mutants = list(trials(base, full, edits))
     require(len(mutants) == 17 and len({k for k, *_ in mutants}) == 17, 'missing controls')
     for group in [args.group] if args.group is not None else (1, 8):

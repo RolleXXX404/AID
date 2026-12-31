@@ -295,16 +295,32 @@ def app_check(root):
 
 def benchmark(root, samples):
     original, _ = application(root)
-    start = original.index('{', original.index('fn steer('))
+    benchmark_source(original, samples, claims=230, queries=116)
+
+
+def benchmark_source(original, samples, *, claims, queries, contract_queries=None):
+    """Measure edit cost with and without a populated session for the same text."""
+    header = original.index('fn steer(')
+    start = original.index('{', header)
     require(original[start:].count('previous & 3') == 1, 'ambiguous edit for producer')
+    if contract_queries is not None:
+        require(original[header:start].count('result < 4') == 1, 'ambiguous steering law')
     for name, cli in [('Python', PYTHON), ('Rust', RUST)]:
         options = ['--require-sumsq', 'radius', '--group-claims', '8']
         times = {'cold': [], 'edit': [], 'same': []}
+        if contract_queries is not None:
+            times['contract'] = []
         sizes = {key: [] for key in times}
         with process(cli, options) as warm, process(cli, [*options, '--cache-bytes', '0']) as cold:
             for submit in (cold, warm):
                 first, ms = submit(original)
-                require(first['ok'] and first['solver_queries'] == 116, 'failed warmup')
+                require(
+                    first['ok']
+                    and first['solver_queries'] == queries
+                    and sum(p['conditions'] for p in first['procedures']) == claims
+                    and first['sumsq'] == ['radius'],
+                    'failed warmup',
+                )
                 print(name, 'warmup', f'{ms:.3f} ms', flush=True)
             for i in range(1, samples + 1):
                 # Each fresh expression preserves the two least significant
@@ -312,18 +328,33 @@ def benchmark(root, samples):
                 text = original[:start] + original[start:].replace(
                     'previous & 3', f'(previous +% {4 * i}) & 3', 1
                 )
-                jobs = [('cold', cold, text, 116), ('edit', warm, text, 1), ('same', warm, original, 0)]
+                jobs = [('cold', cold, text, queries), ('edit', warm, text, 1), ('same', warm, original, 0)]
+                if contract_queries is not None:
+                    # The extra conjunct follows from result < 4. Every edit
+                    # changes the source law seen by the caller, but leaves
+                    # the number of obligations and the behaviour unchanged.
+                    law = original[header:start].replace('result < 4', f'result < 4 && result != {4 + i}')
+                    updated = original[:header] + law + original[start:]
+                    jobs.append(('contract', warm, updated, contract_queries))
                 for label, submit, source, new in jobs if i % 2 else reversed(jobs):
                     row, ms = submit(source)
                     require(
-                        row['ok'] and row['solver_queries'] == new and row['reused_queries'] == 116 - new,
+                        row['ok']
+                        and row['solver_queries'] == new
+                        and row['reused_queries'] == queries - new,
                         f'{name} {label} {i} wrong plan or refusal',
                     )
                     require(
-                        sum(p['conditions'] for p in row['procedures']) == 230
+                        sum(p['conditions'] for p in row['procedures']) == claims
                         and row['sumsq'] == ['radius'],
                         'missing application law',
                     )
+                    if label != 'cold':
+                        active = [p['procedure'] for p in row['procedures'] if not p['reused']]
+                        require(
+                            active == {'same': [], 'edit': ['steer'], 'contract': ['steer', 'tick']}[label],
+                            'unexpected dependencies',
+                        )
                     size = sum(p['smt_bytes'] for p in row['procedures'])
                     sizes[label].append(size)
                     times[label].append(ms)

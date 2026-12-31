@@ -1,0 +1,197 @@
+UTC 2026-12-31T01:55:30Z, Linux AArch64, CPU 7. AID 276a06d2eede4dbe331266740922e5c2dd2f5ee8, local tree
+$ python3 -B -u -m verification.serpent_revisions ../Serpent --samples 20
+PASS 13 copied and 10 kept, 16 pages. Original and generated bodies with contracts: 2533 4051 bytes
+SHA256 0261b8cae9b997faa390c0fb4ffd8a717239df31de669063207a00d8a3d1ae87 e10ce22dc4382a0916c7d1661f757ad9d9aefd6733020fc1517dc8eb43f48dc7
+Python warmup 10184.441 ms
+Python warmup 9010.990 ms
+Python cold 1 8949.227 ms 128 queries 414046 bytes
+Python edit 1 217.828 ms 1 queries 414046 bytes
+Python same 1 216.094 ms 0 queries 413991 bytes
+Python contract 1 2326.233 ms 16 queries 414203 bytes
+Python contract 2 2240.182 ms 16 queries 414203 bytes
+Python same 2 211.662 ms 0 queries 413991 bytes
+Python edit 2 221.271 ms 1 queries 414046 bytes
+Python cold 2 9017.308 ms 128 queries 414046 bytes
+Python cold 3 9007.515 ms 128 queries 414047 bytes
+Python edit 3 225.272 ms 1 queries 414047 bytes
+Python same 3 212.327 ms 0 queries 413991 bytes
+Python contract 3 2232.391 ms 16 queries 414203 bytes
+Python contract 4 2245.942 ms 16 queries 414203 bytes
+Python same 4 212.016 ms 0 queries 413991 bytes
+Python edit 4 228.092 ms 1 queries 414047 bytes
+Python cold 4 9381.859 ms 128 queries 414047 bytes
+Python cold 5 9141.532 ms 128 queries 414047 bytes
+Python edit 5 225.079 ms 1 queries 414047 bytes
+Python same 5 219.499 ms 0 queries 413991 bytes
+Python contract 5 2289.960 ms 16 queries 414203 bytes
+Python contract 6 2249.868 ms 16 queries 414205 bytes
+Python same 6 207.868 ms 0 queries 413991 bytes
+Python edit 6 217.046 ms 1 queries 414047 bytes
+Python cold 6 8790.442 ms 128 queries 414047 bytes
+Python cold 7 9114.886 ms 128 queries 414047 bytes
+Python edit 7 252.317 ms 1 queries 414047 bytes
+Python same 7 239.517 ms 0 queries 413991 bytes
+Python contract 7 2594.734 ms 16 queries 414205 bytes
+Python contract 8 2254.127 ms 16 queries 414205 bytes
+Python same 8 214.441 ms 0 queries 413991 bytes
+Python edit 8 230.063 ms 1 queries 414047 bytes
+Python cold 8 8979.436 ms 128 queries 414047 bytes
+Python cold 9 9009.113 ms 128 queries 414047 bytes
+Python edit 9 222.168 ms 1 queries 414047 bytes
+Python same 9 218.059 ms 0 queries 413991 bytes
+Python contract 9 2304.942 ms 16 queries 414205 bytes
+Python contract 10 2242.315 ms 16 queries 414205 bytes
+Python same 10 212.016 ms 0 queries 413991 bytes
+Python edit 10 219.539 ms 1 queries 414047 bytes
+Python cold 10 8949.001 ms 128 queries 414047 bytes
+Python cold 11 9125.231 ms 128 queries 414047 bytes
+Python edit 11 231.624 ms 1 queries 414047 bytes
+Python same 11 215.874 ms 0 queries 413991 bytes
+Python contract 11 2350.679 ms 16 queries 414205 bytes
+Python contract 12 2227.360 ms 16 queries 414205 bytes
+Python same 12 224.625 ms 0 queries 413991 bytes
+Python edit 12 228.164 ms 1 queries 414047 bytes
+Python cold 12 9787.342 ms 128 queries 414047 bytes
+Python cold 13 10141.183 ms 128 queries 414047 bytes
+Python edit 13 249.080 ms 1 queries 414047 bytes
+Python same 13 247.582 ms 0 queries 413991 bytes
+Python contract 13 2551.864 ms 16 queries 414205 bytes
+Python contract 14 2495.218 ms 16 queries 414205 bytes
+Python same 14 220.356 ms 0 queries 413991 bytes
+Python edit 14 232.351 ms 1 queries 414047 bytes
+Python cold 14 9301.041 ms 128 queries 414047 bytes
+Python cold 15 9515.321 ms 128 queries 414047 bytes
+Python edit 15 259.186 ms 1 queries 414047 bytes
+Python same 15 241.542 ms 0 queries 413991 bytes
+Python contract 15 2711.204 ms 16 queries 414205 bytes
+Python contract 16 2784.125 ms 16 queries 414205 bytes
+Python same 16 259.815 ms 0 queries 413991 bytes
+Python edit 16 279.167 ms 1 queries 414047 bytes
+Python cold 16 10632.270 ms 128 queries 414047 bytes
+Python cold 17 10317.236 ms 128 queries 414047 bytes
+Python edit 17 220.439 ms 1 queries 414047 bytes
+Python same 17 242.787 ms 0 queries 413991 bytes
+Python contract 17 2511.655 ms 16 queries 414205 bytes
+Python contract 18 2432.024 ms 16 queries 414205 bytes
+Python same 18 239.026 ms 0 queries 413991 bytes
+Python edit 18 259.774 ms 1 queries 414047 bytes
+Python cold 18 10803.085 ms 128 queries 414047 bytes
+Python cold 19 9923.813 ms 128 queries 414047 bytes
+Python edit 19 257.548 ms 1 queries 414047 bytes
+Python same 19 245.695 ms 0 queries 413991 bytes
+Python contract 19 2611.630 ms 16 queries 414205 bytes
+Python contract 20 2548.975 ms 16 queries 414205 bytes
+Python same 20 247.272 ms 0 queries 413991 bytes
+Python edit 20 258.607 ms 1 queries 414047 bytes
+Python cold 20 9931.743 ms 128 queries 414047 bytes
+PASS Python cold 20 samples 414046 414047 bytes median 9221.286 ms p95 10632.270 ms
+PASS Python edit 20 samples 414046 414047 bytes median 229.114 ms p95 259.774 ms
+PASS Python same 20 samples 413991 413991 bytes median 219.927 ms p95 247.582 ms
+PASS Python contract 20 samples 414203 414205 bytes median 2338.456 ms p95 2711.204 ms
+Rust warmup 10472.161 ms
+Rust warmup 10452.380 ms
+Rust cold 1 9704.429 ms 128 queries 400937 bytes
+Rust edit 1 54.074 ms 1 queries 400937 bytes
+Rust same 1 27.349 ms 0 queries 400877 bytes
+Rust contract 1 2151.853 ms 16 queries 401133 bytes
+Rust contract 2 2131.176 ms 16 queries 401133 bytes
+Rust same 2 25.686 ms 0 queries 400877 bytes
+Rust edit 2 55.027 ms 1 queries 400937 bytes
+Rust cold 2 9192.573 ms 128 queries 400937 bytes
+Rust cold 3 9236.477 ms 128 queries 400938 bytes
+Rust edit 3 53.048 ms 1 queries 400938 bytes
+Rust same 3 24.913 ms 0 queries 400877 bytes
+Rust contract 3 2186.762 ms 16 queries 401133 bytes
+Rust contract 4 2210.486 ms 16 queries 401133 bytes
+Rust same 4 26.454 ms 0 queries 400877 bytes
+Rust edit 4 56.604 ms 1 queries 400938 bytes
+Rust cold 4 10826.802 ms 128 queries 400938 bytes
+Rust cold 5 11465.205 ms 128 queries 400938 bytes
+Rust edit 5 63.659 ms 1 queries 400938 bytes
+Rust same 5 35.214 ms 0 queries 400877 bytes
+Rust contract 5 2456.688 ms 16 queries 401133 bytes
+Rust contract 6 2478.797 ms 16 queries 401135 bytes
+Rust same 6 32.102 ms 0 queries 400877 bytes
+Rust edit 6 61.664 ms 1 queries 400938 bytes
+Rust cold 6 10645.271 ms 128 queries 400938 bytes
+Rust cold 7 10738.963 ms 128 queries 400938 bytes
+Rust edit 7 61.070 ms 1 queries 400938 bytes
+Rust same 7 30.765 ms 0 queries 400877 bytes
+Rust contract 7 2440.525 ms 16 queries 401135 bytes
+Rust contract 8 2467.344 ms 16 queries 401135 bytes
+Rust same 8 29.971 ms 0 queries 400877 bytes
+Rust edit 8 61.091 ms 1 queries 400938 bytes
+Rust cold 8 12026.371 ms 128 queries 400938 bytes
+Rust cold 9 10782.471 ms 128 queries 400938 bytes
+Rust edit 9 62.198 ms 1 queries 400938 bytes
+Rust same 9 30.331 ms 0 queries 400877 bytes
+Rust contract 9 2477.062 ms 16 queries 401135 bytes
+Rust contract 10 2520.540 ms 16 queries 401135 bytes
+Rust same 10 29.280 ms 0 queries 400877 bytes
+Rust edit 10 60.131 ms 1 queries 400938 bytes
+Rust cold 10 10651.496 ms 128 queries 400938 bytes
+Rust cold 11 10694.223 ms 128 queries 400938 bytes
+Rust edit 11 62.463 ms 1 queries 400938 bytes
+Rust same 11 30.511 ms 0 queries 400877 bytes
+Rust contract 11 2429.126 ms 16 queries 401135 bytes
+Rust contract 12 2517.189 ms 16 queries 401135 bytes
+Rust same 12 35.427 ms 0 queries 400877 bytes
+Rust edit 12 75.791 ms 1 queries 400938 bytes
+Rust cold 12 11294.639 ms 128 queries 400938 bytes
+Rust cold 13 10474.378 ms 128 queries 400938 bytes
+Rust edit 13 62.662 ms 1 queries 400938 bytes
+Rust same 13 29.812 ms 0 queries 400877 bytes
+Rust contract 13 2356.559 ms 16 queries 401135 bytes
+Rust contract 14 2463.434 ms 16 queries 401135 bytes
+Rust same 14 32.015 ms 0 queries 400877 bytes
+Rust edit 14 61.779 ms 1 queries 400938 bytes
+Rust cold 14 10731.072 ms 128 queries 400938 bytes
+Rust cold 15 10773.845 ms 128 queries 400938 bytes
+Rust edit 15 63.488 ms 1 queries 400938 bytes
+Rust same 15 31.058 ms 0 queries 400877 bytes
+Rust contract 15 2422.189 ms 16 queries 401135 bytes
+Rust contract 16 2472.915 ms 16 queries 401135 bytes
+Rust same 16 29.865 ms 0 queries 400877 bytes
+Rust edit 16 61.863 ms 1 queries 400938 bytes
+Rust cold 16 11023.440 ms 128 queries 400938 bytes
+Rust cold 17 11589.804 ms 128 queries 400938 bytes
+Rust edit 17 63.627 ms 1 queries 400938 bytes
+Rust same 17 30.337 ms 0 queries 400877 bytes
+Rust contract 17 2550.280 ms 16 queries 401135 bytes
+Rust contract 18 2726.999 ms 16 queries 401135 bytes
+Rust same 18 36.894 ms 0 queries 400877 bytes
+Rust edit 18 96.335 ms 1 queries 400938 bytes
+Rust cold 18 11405.815 ms 128 queries 400938 bytes
+Rust cold 19 13448.660 ms 128 queries 400938 bytes
+Rust edit 19 102.641 ms 1 queries 400938 bytes
+Rust same 19 46.744 ms 0 queries 400877 bytes
+Rust contract 19 3013.240 ms 16 queries 401135 bytes
+Rust contract 20 3141.866 ms 16 queries 401135 bytes
+Rust same 20 56.905 ms 0 queries 400877 bytes
+Rust edit 20 103.558 ms 1 queries 400938 bytes
+Rust cold 20 13789.498 ms 128 queries 400938 bytes
+PASS Rust cold 20 samples 400937 400938 bytes median 10778.158 ms p95 13448.660 ms
+PASS Rust edit 20 samples 400937 400938 bytes median 62.030 ms p95 102.641 ms
+PASS Rust same 20 samples 400877 400877 bytes median 30.424 ms p95 46.744 ms
+PASS Rust contract 20 samples 401133 401135 bytes median 2465.389 ms p95 3013.240 ms
+UTC 2026-12-31T02:04:54Z, exit 0
+
+UTC 2026-12-31T02:04:54Z, Linux AArch64, CPU 7. AID c348deee9e13fd9beaf7b8b6e903f654848c7dad, local tree
+$ python3 -B -u -m verification.proof_edits --serpent ../Serpent --samples 1
+Python warmup 9437.605 ms
+Python warmup 8172.396 ms
+Python cold 1 7403.152 ms 116 queries 345594 bytes
+Python edit 1 236.283 ms 1 queries 345594 bytes
+Python same 1 224.936 ms 0 queries 345539 bytes
+PASS Python cold 1 samples 345594 345594 bytes median 7403.152 ms p95 7403.152 ms
+PASS Python edit 1 samples 345594 345594 bytes median 236.283 ms p95 236.283 ms
+PASS Python same 1 samples 345539 345539 bytes median 224.936 ms p95 224.936 ms
+Rust warmup 8184.971 ms
+Rust warmup 8191.583 ms
+Rust cold 1 8122.042 ms 116 queries 328224 bytes
+Rust edit 1 64.888 ms 1 queries 328224 bytes
+Rust same 1 30.815 ms 0 queries 328164 bytes
+PASS Rust cold 1 samples 328224 328224 bytes median 8122.042 ms p95 8122.042 ms
+PASS Rust edit 1 samples 328224 328224 bytes median 64.888 ms p95 64.888 ms
+PASS Rust same 1 samples 328164 328164 bytes median 30.815 ms p95 30.815 ms
+UTC 2026-12-31T02:05:46Z, exit 0
