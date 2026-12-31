@@ -166,6 +166,15 @@ def generate(module, source: bytes, opt: int, require_closed: bool, *,
         requested, kept = vector.policy(module, require_simd, keep_scalar)
         backend.update(simd=selected,keep_scalar=kept)
     products = emit_bundle(ir, target, opt, **backend)
+    avoided = wasm_host.lookup_tables(products) if wasm_export and opt else 0
+    if avoided:
+        # The host owns all addresses. Discard the entire candidate
+        # and lower the same checked IR exactly once more
+        # with lookup-table formation disabled on all definitions.
+        backend['wasm_no_tables'] = True
+        if 'loop_counts' in backend:
+            backend['loop_counts'] = {}
+        products = emit_bundle(ir, target, opt, **backend)
     obj = products['obj']
     flows = [render(p, module.graphs[name]) for name, p in module.procs.items()]
     files = {
@@ -205,6 +214,8 @@ def generate(module, source: bytes, opt: int, require_closed: bool, *,
         report['object'] = inspect_wasm(obj, simd=selected, inspect_code=inspect_code)
         if wasm_export:
             wasm_host.publish(files, report, backend['wasm_exports'])
+            if avoided:
+                report['wasm']['avoided_lookup_tables'] = avoided
     else:
         references = json.loads((ROOT / 'reviewed.json').read_text(encoding='utf-8'))
         undefined = imports(obj)
@@ -234,7 +245,8 @@ def generate(module, source: bytes, opt: int, require_closed: bool, *,
             from simd_notes import collect
             remarks=collect(ir, target, opt, selected, kept, products,
                             {p.symbol for p in module.procs.values()}, no_builtins=no_builtins,
-                            wasm_exports=backend.get('wasm_exports', ()))
+                            wasm_exports=backend.get('wasm_exports', ()),
+                            wasm_no_tables=backend.get('wasm_no_tables', False))
         report['simd'] = vector.report(module, selected, opt, ir, products['ir'].decode('utf-8'),
                                        decoded, requested, kept, remarks=remarks)
     report['files'] = {name: dict(bytes=len(data), sha256=digest(data))
@@ -270,6 +282,8 @@ def link_notes(report):
     if 'wasm' in report:
         exports = ', '.join(item['name'] for item in report['wasm']['exports'])
         yield f"{profile} module.wasm exports {exports}, memory supplied by env.__linear_memory"
+        if count := report['wasm'].get('avoided_lookup_tables'):
+            yield f"{profile} avoided {count} private lookup table(s), zero bytes reserved in caller memory"
     for item in report['object']['imports']:
         if (item['kind'], item['module'], item['name']) != ('memory', 'env', '__linear_memory'):
             name = json.dumps(f"{item['module']}.{item['name']}")

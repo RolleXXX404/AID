@@ -16,6 +16,8 @@
 
 Команда `python3 -B -m verification.reduced_witnesses` открывает [архивные отчёты](mutations.md#сокращение-проверенного-примера), заново проверяет исходное нарушение и ищет краткую версию тех же входных данных. Вариант `PYTHONPATH=tests python3 -B -m unittest -v test_replay_shrink` использует небольшие локальные примеры.
 
+На локальной поставке Serpent выполните `python3 -B -m verification.serpent_maps ../Serpent --samples 20`. Стенд [экспорта Wasm](wasm-host.md#таблицы-созданные-оптимизатором) проверяет восемь сборок через библиотеку и CLI, все клетки карты и сохранность памяти хоста.
+
 ```bash
 python3 -B verify.py --portable --report build/portable.md
 ```

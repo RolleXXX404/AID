@@ -1,0 +1,104 @@
+UTC 2026-12-31T00:43:29Z, local changes to a3d04a4f2415fec010faf24e24e18273436c94b8, Linux AArch64
+$ PYTHONPATH=tests python3 -B -m unittest -v test_wasm_tables test_wasm_host test_linkage test_simd test_no_builtins
+test_export_without_table_is_unchanged (test_wasm_tables.LookupTables.test_export_without_table_is_unchanged) ... ok
+test_nested_function_and_separate_simd_replay (test_wasm_tables.LookupTables.test_nested_function_and_separate_simd_replay) ... ok
+test_second_candidate_is_fully_checked_and_never_accepted_with_data (test_wasm_tables.LookupTables.test_second_candidate_is_fully_checked_and_never_accepted_with_data) ... ok
+test_selective_export_preserves_the_plain_object_and_raw_ir (test_wasm_tables.LookupTables.test_selective_export_preserves_the_plain_object_and_raw_ir) ... ok
+test_binary_identity_types_and_memory_are_checked_on_actual_bytes (test_wasm_host.HostTests.test_binary_identity_types_and_memory_are_checked_on_actual_bytes) ... ok
+test_exposure_requires_a_public_procedure (test_wasm_host.HostTests.test_exposure_requires_a_public_procedure) ... ok
+test_only_direct_call_relocations_are_accepted_before_linking (test_wasm_host.HostTests.test_only_direct_call_relocations_are_accepted_before_linking) ... ok
+test_relocations_cannot_be_published_as_executable_code (test_wasm_host.HostTests.test_relocations_cannot_be_published_as_executable_code) ... ok
+test_reordered_selection_is_stable (test_wasm_host.HostTests.test_reordered_selection_is_stable) ... ok
+test_selected_symbols_and_signature (test_wasm_host.HostTests.test_selected_symbols_and_signature) ... ok
+test_simd_diagnostic_replay_keeps_exports (test_wasm_host.HostTests.test_simd_diagnostic_replay_keeps_exports) ... ok
+test_cli_target_and_dependencies_before_linking (test_linkage.LinkageTests.test_cli_target_and_dependencies_before_linking) ... ok
+test_closed_rechecks_a_cached_object_and_batch_can_continue (test_linkage.LinkageTests.test_closed_rechecks_a_cached_object_and_batch_can_continue) ... ok
+test_elf_and_wasm_optimized_imports (test_linkage.LinkageTests.test_elf_and_wasm_optimized_imports) ... ok
+test_function_table_memory_and_global (test_linkage.LinkageTests.test_function_table_memory_and_global) ... ok
+test_import_never_reads_past_its_section (test_linkage.LinkageTests.test_import_never_reads_past_its_section) ... ok
+test_cache_key_includes_profile_even_with_identical_input_ir (test_simd.Evidence.test_cache_key_includes_profile_even_with_identical_input_ir) ... ok
+test_cli_profiles_and_required_computation (test_simd.Evidence.test_cli_profiles_and_required_computation) ... ok
+test_neither_ir_alone_nor_register_use_is_sufficient (test_simd.Evidence.test_neither_ir_alone_nor_register_use_is_sufficient) ... ok
+test_proof_or_gate_failure_never_publishes_files (test_simd.Evidence.test_proof_or_gate_failure_never_publishes_files) ... ok
+test_require_named_export_on_every_target (test_simd.Evidence.test_require_named_export_on_every_target) ... ok
+test_scalar_policy_reaches_helpers_and_rejects_bad_names (test_simd.Evidence.test_scalar_policy_reaches_helpers_and_rejects_bad_names) ... ok
+test_selective_fallback_preserves_raw_proof_and_parallel_data_code (test_simd.Evidence.test_selective_fallback_preserves_raw_proof_and_parallel_data_code) ... ok
+test_wasm_evidence_uses_code_and_linking_not_data_or_imports (test_simd.Evidence.test_wasm_evidence_uses_code_and_linking_not_data_or_imports) ... ok
+test_abi_may_change_features_only (test_simd.Profiles.test_abi_may_change_features_only) ... ok
+test_alias_contract_does_not_exclude_shared_input_or_assume_extra_alignment (test_simd.Profiles.test_alias_contract_does_not_exclude_shared_input_or_assume_extra_alignment) ... ok
+test_concurrent_profile_switches_do_not_change_outputs (test_simd.Profiles.test_concurrent_profile_switches_do_not_change_outputs) ... ok
+test_explicit_and_target_local (test_simd.Profiles.test_explicit_and_target_local) ... ok
+test_mixed_module_protects_transitive_helpers (test_simd.Profiles.test_mixed_module_protects_transitive_helpers) ... ok
+test_simd_does_not_bypass_the_graph_verifier (test_simd.Profiles.test_simd_does_not_bypass_the_graph_verifier) ... ok
+test_unprotected_memory_ops_and_explicit_vectors_rejected (test_simd.Profiles.test_unprotected_memory_ops_and_explicit_vectors_rejected) ... ok
+test_batch_and_protected_protocol (test_no_builtins.NoBuiltinsTests.test_batch_and_protected_protocol) ... ok
+test_cli_build_many_and_simd_remark_replay (test_no_builtins.NoBuiltinsTests.test_cli_build_many_and_simd_remark_replay) ... ok
+test_exact_input_proofs_and_logical_interface (test_no_builtins.NoBuiltinsTests.test_exact_input_proofs_and_logical_interface) ... ok
+test_fill_without_library_calls_on_all_targets (test_no_builtins.NoBuiltinsTests.test_fill_without_library_calls_on_all_targets) ... ok
+test_no_cache_reuse_across_flags_or_allowing_a_missing_dependency (test_no_builtins.NoBuiltinsTests.test_no_cache_reuse_across_flags_or_allowing_a_missing_dependency) ... ok
+
+----------------------------------------------------------------------
+Ran 36 tests in 45.055s
+
+OK
+UTC 2026-12-31T00:44:16Z, exit 0
+
+UTC 2026-12-31T00:48:11Z, Linux AArch64, CPU 3, changes to 77fbee466c43e423817caf88954a1004a0c71d3c
+$ python3 -B -u -m verification.serpent_maps ../Serpent
+PASS interpreter tables 426e71adb681c427a2f5da4450966f32d37f3951957ffdc4fa8366feaacf9b70
+tables 0 3619 3619 bytes 0 tables avoided 45bb5869b5f8315d662501974ad5e7904463d2a9dd665c2e3f03b61eda8d5de2
+tables 1 1180 1062 bytes 1 tables avoided 281b1c811a03734ac1b2867a6185c7652ebae0e7a4625bc4588c74e6ff586d98
+tables 2 1145 843 bytes 2 tables avoided ddd4b6a6048965096590c88c50aee33ebb5ddfd1c807824684600a33498fea87
+tables 3 1145 843 bytes 2 tables avoided ddd4b6a6048965096590c88c50aee33ebb5ddfd1c807824684600a33498fea87
+PASS interpreter masks 426e71adb681c427a2f5da4450966f32d37f3951957ffdc4fa8366feaacf9b70
+masks 0 3233 3233 bytes 0 tables avoided 23464456f97d31352d8007c38b6512174ab04858d4043dae4c0aaae23f314d08
+masks 1 957 957 bytes 0 tables avoided b3569c749105fb9a20472591d7bd115dfca908a821d36769b3a02474462885c0
+masks 2 842 842 bytes 0 tables avoided c0bcff7821c5937841390e376e41602c8e90e08ad8aa174bc1137db41e769333
+masks 3 842 842 bytes 0 tables avoided c0bcff7821c5937841390e376e41602c8e90e08ad8aa174bc1137db41e769333
+PASS Node tables 0 2304 results, entire 64 KiB preserved at instantiation and after each call
+PASS Node tables 1 2304 results, entire 64 KiB preserved at instantiation and after each call
+PASS Node tables 2 2304 results, entire 64 KiB preserved at instantiation and after each call
+PASS Node tables 3 2304 results, entire 64 KiB preserved at instantiation and after each call
+PASS Node masks 0 2304 results, entire 64 KiB preserved at instantiation and after each call
+PASS Node masks 1 2304 results, entire 64 KiB preserved at instantiation and after each call
+PASS Node masks 2 2304 results, entire 64 KiB preserved at instantiation and after each call
+PASS Node masks 3 2304 results, entire 64 KiB preserved at instantiation and after each call
+UTC 2026-12-31T00:49:32Z, exit 0
+
+UTC 2026-12-31T00:47:14Z, Linux AArch64, CPU 4, changes to 77fbee466c43e423817caf88954a1004a0c71d3c
+$ python3 -B -u -m verification.serpent_maps ../Serpent --samples 20
+PASS interpreter tables 426e71adb681c427a2f5da4450966f32d37f3951957ffdc4fa8366feaacf9b70
+tables 0 3619 3619 bytes 0 tables avoided 45bb5869b5f8315d662501974ad5e7904463d2a9dd665c2e3f03b61eda8d5de2
+tables 1 1180 1062 bytes 1 tables avoided 281b1c811a03734ac1b2867a6185c7652ebae0e7a4625bc4588c74e6ff586d98
+tables 2 1145 843 bytes 2 tables avoided ddd4b6a6048965096590c88c50aee33ebb5ddfd1c807824684600a33498fea87
+tables 3 1145 843 bytes 2 tables avoided ddd4b6a6048965096590c88c50aee33ebb5ddfd1c807824684600a33498fea87
+O3 tables first 20 median 30.409 p95 31.918 ms 29.643,30.068,30.335,29.488,30.376,31.018,29.358,30.505,31.918,30.169,31.550,30.442,30.347,31.643,33.072,31.912,31.716,31.330,29.649,30.244
+O3 tables selected 20 median 31.531 p95 33.863 ms 31.300,31.876,30.624,31.880,31.479,30.902,31.441,31.896,30.630,31.637,30.649,31.539,33.275,33.647,31.522,36.780,33.863,32.872,31.010,31.124
+O3 tables total 20 median 61.963 p95 65.579 ms 60.943,61.944,60.960,61.368,61.855,61.920,60.799,62.402,62.548,61.806,62.198,61.981,63.622,65.290,64.595,68.692,65.579,64.202,60.659,61.368
+PASS interpreter masks 426e71adb681c427a2f5da4450966f32d37f3951957ffdc4fa8366feaacf9b70
+masks 0 3233 3233 bytes 0 tables avoided 23464456f97d31352d8007c38b6512174ab04858d4043dae4c0aaae23f314d08
+masks 1 957 957 bytes 0 tables avoided b3569c749105fb9a20472591d7bd115dfca908a821d36769b3a02474462885c0
+masks 2 842 842 bytes 0 tables avoided c0bcff7821c5937841390e376e41602c8e90e08ad8aa174bc1137db41e769333
+masks 3 842 842 bytes 0 tables avoided c0bcff7821c5937841390e376e41602c8e90e08ad8aa174bc1137db41e769333
+O3 masks first 20 median 29.026 p95 29.675 ms 29.338,28.390,29.328,28.466,28.757,29.249,29.797,28.704,29.187,28.952,29.428,28.938,28.272,29.282,29.675,28.566,28.968,28.847,29.083,29.254
+O3 masks selected 20 median 29.026 p95 29.675 ms 29.338,28.390,29.328,28.466,28.757,29.249,29.797,28.704,29.187,28.952,29.428,28.938,28.272,29.282,29.675,28.566,28.968,28.847,29.083,29.254
+O3 masks total 20 median 29.026 p95 29.675 ms 29.338,28.390,29.328,28.466,28.757,29.249,29.797,28.704,29.187,28.952,29.428,28.938,28.272,29.282,29.675,28.566,28.968,28.847,29.083,29.254
+PASS Node tables 0 2304 results, entire 64 KiB preserved at instantiation and after each call
+PASS Node tables 1 2304 results, entire 64 KiB preserved at instantiation and after each call
+PASS Node tables 2 2304 results, entire 64 KiB preserved at instantiation and after each call
+PASS Node tables 3 2304 results, entire 64 KiB preserved at instantiation and after each call
+PASS Node masks 0 2304 results, entire 64 KiB preserved at instantiation and after each call
+PASS Node masks 1 2304 results, entire 64 KiB preserved at instantiation and after each call
+PASS Node masks 2 2304 results, entire 64 KiB preserved at instantiation and after each call
+PASS Node masks 3 2304 results, entire 64 KiB preserved at instantiation and after each call
+UTC 2026-12-31T00:47:24Z, exit 0
+
+UTC 2026-12-31T00:49:32Z, Linux AArch64, CPU 3, changes to 77fbee466c43e423817caf88954a1004a0c71d3c
+$ python3 -B -u -m verification.wasm_exports --rust --typescript
+PASS Wasm O0 303 bytes 1 calls linked, ABI, memory guards, FP and i64 0e335d5d4d515e82b81a9708af0de17a54a11a7b14492d987ebe83a61baf1768
+PASS Wasm O1 267 bytes 0 calls linked, ABI, memory guards, FP and i64 e790d0b0ae2ed519b60b5bd3cac0b97dcd7d6ba87970689a4c27a94e61bdc1cb
+PASS Wasm O2 267 bytes 0 calls linked, ABI, memory guards, FP and i64 e790d0b0ae2ed519b60b5bd3cac0b97dcd7d6ba87970689a4c27a94e61bdc1cb
+PASS Wasm O3 267 bytes 0 calls linked, ABI, memory guards, FP and i64 e790d0b0ae2ed519b60b5bd3cac0b97dcd7d6ba87970689a4c27a94e61bdc1cb
+PASS TypeScript client, correct calls and three negative type checks
+PASS multi-target selection, five CLI refusals without partial publication
+UTC 2026-12-31T00:50:06Z, exit 0

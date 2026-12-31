@@ -75,6 +75,25 @@ def _linked_names(reader):
     return names
 
 
+def lookup_tables(products):
+    """A strategy hint for a fresh backend result, never an acceptance test.
+
+    AID emits no data globals in this host profile. Only LLVM's private
+    switch tables paired with DataCount and Data justify another lowering.
+    The selected module still has to pass all ordinary host checks.
+    """
+    count = sum(
+        line.startswith(b'@switch.table.') and b'private unnamed_addr constant [' in line
+        for line in products['ir'].splitlines()
+    )
+    if not count:
+        return 0
+    data = products['obj']
+    require(data[:8] == b'\0asm\1\0\0\0', 'expected a Wasm object')
+    tags = [kind for kind, _ in _WasmReader(data[8:]).sections() if kind]
+    return count if tags == [1, 2, 3, 7, 12, 10, 11] else 0
+
+
 def _relocations(reader, code, ordinal):
     """Only direct calls have a place in this zero-reservation profile."""
     require(reader.uint() == ordinal, 'Wasm relocation has a different target')
@@ -114,6 +133,12 @@ def _sections(data, linked):
                 )
                 relocations = item
             continue
+        if tag in (11, 12):
+            raise ValueError(
+                f'unsupported Wasm host section {tag} (Data or DataCount). '
+                'Exports reserve zero bytes of caller memory. Build without --wasm-export '
+                'to arrange a separate data area with a linker.'
+            )
         require(tag in (1, 2, 3, 7, 10) or (tag == 6 and linked), f'unsupported Wasm host section {tag}')
         require(tag > max(blocks, default=0), 'duplicate or unordered Wasm host sections')
         if tag == 6:

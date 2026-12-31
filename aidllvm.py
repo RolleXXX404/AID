@@ -384,15 +384,17 @@ def emit(ir: str, target: str, kind: str = "asm", opt: int = 2, *,
 
 def emit_bundle(ir: str, target: str, opt: int = 2, *, pic: bool = False,
                 simd: str | None = None, keep_scalar=(), loop_counts=None,
-                no_builtins: bool = False, wasm_exports=()) -> dict[str, bytes]:
+                no_builtins: bool = False, wasm_exports=(), wasm_no_tables=False) -> dict[str, bytes]:
     """Produce all three views of one verified, optimized module."""
     with _target_scope(target):
         return _outputs(ir, target, ("ir", "asm", "obj"), opt, pic, simd, keep_scalar, loop_counts,
-                        no_builtins=no_builtins, wasm_exports=wasm_exports)
+                        no_builtins=no_builtins, wasm_exports=wasm_exports, wasm_no_tables=wasm_no_tables)
 
 
 def _outputs(ir, target, kinds, opt, pic, simd, keep_scalar=(), loop_counts=None, *,
-             trace_passes=False, no_builtins=False, wasm_exports=()):
+             trace_passes=False, no_builtins=False, wasm_exports=(), wasm_no_tables=False):
+    if type(wasm_no_tables) is not bool or (wasm_no_tables and not wasm_exports):
+        raise ValueError('table-free lowering requires a Wasm host export')
     if (type(wasm_exports) is not tuple
             or (wasm_exports and target != 'wasm32')
             or any(type(pair) is not tuple or len(pair) != 2 or any(
@@ -470,11 +472,11 @@ def _outputs(ir, target, kinds, opt, pic, simd, keep_scalar=(), loop_counts=None
         # LLVM 19's Wasm lowering changes the process-wide minimum size of a
         # jump table. Native AID leaves keep direct control flow regardless of
         # which backend ran first. Leave declarations (e.g. intrinsics) alone.
-        if target != "wasm32" or no_builtins:
+        if target != "wasm32" or no_builtins or wasm_no_tables:
             function = lib.LLVMGetFirstFunction(mod)
             while function:
                 if lib.LLVMGetFirstBasicBlock(function):
-                    if target != "wasm32":
+                    if target != "wasm32" or wasm_no_tables:
                         lib.LLVMAddTargetDependentFunctionAttr(function, b"no-jump-tables", b"true")
                     if no_builtins:
                         # A target preference only. Check actual dependencies on the object.
