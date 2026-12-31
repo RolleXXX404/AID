@@ -296,4 +296,4 @@ python3 -B verification/aid_core.py ../aid-core --live --modular --smp 1
 
 Для второй команды нужны [локальная копия AID Core и инструменты](docs/aid-core.md#подготовка). Флаг [`--modular`](docs/live.md#модульный-клиент) выбирает фиксированную раскладку, владение и проверенный опрос CQ при N = 8. Проект находится на стадии прототипа. Испытания на физической плате и DMA остаются открытыми.
 
-[Полный отчёт с AID Core](verification/logs/2026-12-30-composition-full.md) · [Гонка отмены в QEMU](verification/logs/2026-12-30-tested-one-shot.txt) · [Методика SQ/CQ](docs/live.md) · [Все режимы проверки](docs/testing.md) · [Журнал результатов](TESTS.md) · [Знак проекта](docs/brand/)
+[Полный отчёт с AID Core](verification/logs/2026-12-31-model-check-full.md) · [Гонка отмены в QEMU](verification/logs/2026-12-30-tested-one-shot.txt) · [Методика SQ/CQ](docs/live.md) · [Все режимы проверки](docs/testing.md) · [Журнал результатов](TESTS.md) · [Знак проекта](docs/brand/)
