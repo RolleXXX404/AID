@@ -1,0 +1,76 @@
+UTC 2026-12-31T14:59:29Z, local changes to e3d53371d4228ae964b79dbc406be0618483b208, Linux AArch64
+$ PYTHONPATH=tests python3 -B -m unittest -v test_case_domain test_cases test_replay_shrink test_namespaces
+test_cli_replays_only_same_filter_and_diagnostic (test_case_domain.Predicates.test_cli_replays_only_same_filter_and_diagnostic) ... ok
+test_cutoffs_and_bad_inputs_do_not_pass (test_case_domain.Predicates.test_cutoffs_and_bad_inputs_do_not_pass) ... ok
+test_each_reduction_respects_laws_before_comparison (test_case_domain.Predicates.test_each_reduction_respects_laws_before_comparison) ... ok
+test_filters_on_generation_replay_and_reference (test_case_domain.Predicates.test_filters_on_generation_replay_and_reference) ... ok
+test_types_and_ownership (test_case_domain.Predicates.test_types_and_ownership) ... ok
+test_visibility_and_argument_order (test_case_domain.Predicates.test_visibility_and_argument_order) ... ok
+test_workspaces_and_projected_buffers (test_case_domain.Predicates.test_workspaces_and_projected_buffers) ... ok
+test_candidate_word_order_is_strict (test_cases.GeneratedCases.test_candidate_word_order_is_strict) ... ok
+test_cli_witness_is_recomputed_and_typed (test_cases.GeneratedCases.test_cli_witness_is_recomputed_and_typed) ... ok
+test_fixed_size_blocks_are_neutralized_not_shortened (test_cases.GeneratedCases.test_fixed_size_blocks_are_neutralized_not_shortened) ... ok
+test_no_proof_from_a_sample_or_a_budget_cut (test_cases.GeneratedCases.test_no_proof_from_a_sample_or_a_budget_cut) ... ok
+test_resource_dispositions_and_wrap (test_cases.GeneratedCases.test_resource_dispositions_and_wrap) ... ok
+test_rewind_case_reduces_the_same_object_field (test_cases.GeneratedCases.test_rewind_case_reduces_the_same_object_field) ... ok
+test_seed_domains_ranges_and_exact_replay (test_cases.GeneratedCases.test_seed_domains_ranges_and_exact_replay) ... ok
+test_signals_preserve_reachability_and_order (test_cases.GeneratedCases.test_signals_preserve_reachability_and_order) ... ok
+test_signed_float_zero_infinities_and_nan_class (test_cases.GeneratedCases.test_signed_float_zero_infinities_and_nan_class) ... ok
+test_worker_group_and_signal_examples (test_cases.GeneratedCases.test_worker_group_and_signal_examples) ... ok
+test_cli_writes_new_reduction_only (test_replay_shrink.ReducedReports.test_cli_writes_new_reduction_only) ... ok
+test_exact_exit_condition_and_history (test_replay_shrink.ReducedReports.test_exact_exit_condition_and_history) ... ok
+test_precondition_at_the_same_call_and_unrolled_instance (test_replay_shrink.ReducedReports.test_precondition_at_the_same_call_and_unrolled_instance) ... ok
+test_publication_and_reordered_signals (test_replay_shrink.ReducedReports.test_publication_and_reordered_signals) ... ok
+test_reject_stale_archive_equivalence_and_unknown (test_replay_shrink.ReducedReports.test_reject_stale_archive_equivalence_and_unknown) ... ok
+test_two_verified_bodies_and_explicit_budget (test_replay_shrink.ReducedReports.test_two_verified_bodies_and_explicit_budget) ... ok
+test_cli_files_and_protected_paths (test_namespaces.NamespaceTests.test_cli_files_and_protected_paths) ... ok
+test_closed_multifile_build_and_specialization (test_namespaces.NamespaceTests.test_closed_multifile_build_and_specialization) ... ok
+test_distinct_linkage_and_visibility (test_namespaces.NamespaceTests.test_distinct_linkage_and_visibility) ... ok
+test_namespace_matrix (test_namespaces.NamespaceTests.test_namespace_matrix) ... ok
+
+----------------------------------------------------------------------
+Ran 27 tests in 24.559s
+
+OK
+UTC 2026-12-31T14:59:55Z, exit 0
+
+UTC 2026-12-31T14:59:55Z, Linux AArch64, CPU 7, AID e3d53371d4228ae964b79dbc406be0618483b208, local tree
+$ python3 -B -u -m verification.case_corpus
+PASS example difference 2 {'status': 'local', 'attempts': 11, 'accepted': 1}
+PASS two sources difference 2 {'status': 'local', 'attempts': 11, 'accepted': 1}
+PASS input difference 1 {'status': 'local', 'attempts': 11, 'accepted': 1}
+PASS sample sampled 16
+PASS cut unknown 0
+PASS reduction budget difference 1 {'status': 'unknown', 'cutoff': 'shrink_budget', 'attempts': 1, 'accepted': 0}
+PASS completion Python execution and Rust IR, cumulative {'procedures': 1, 'cases': 16, 'observations': 0, 'actions': 16, 'events': 41}
+PASS wire/msg_info Python execution and Rust IR, cumulative {'procedures': 3, 'cases': 48, 'observations': 0, 'actions': 16, 'events': 41}
+PASS contracts/relay Python execution and Rust IR, cumulative {'procedures': 4, 'cases': 64, 'observations': 0, 'actions': 48, 'events': 96}
+PASS contracts/fanout Python execution and Rust IR, cumulative {'procedures': 5, 'cases': 80, 'observations': 0, 'actions': 96, 'events': 177}
+PASS systems/retry Python execution and Rust IR, cumulative {'procedures': 7, 'cases': 112, 'observations': 19, 'actions': 112, 'events': 227}
+PASS systems/values Python execution and Rust IR, cumulative {'procedures': 11, 'cases': 176, 'observations': 19, 'actions': 112, 'events': 229}
+PASS systems/modules Python execution and Rust IR, cumulative {'procedures': 12, 'cases': 192, 'observations': 19, 'actions': 112, 'events': 229}
+PASS systems/when Python execution and Rust IR, cumulative {'procedures': 14, 'cases': 224, 'observations': 19, 'actions': 128, 'events': 254}
+PASS systems/address Python execution and Rust IR, cumulative {'procedures': 16, 'cases': 256, 'observations': 19, 'actions': 144, 'events': 306}
+PASS systems/slices Python execution and Rust IR, cumulative {'procedures': 18, 'cases': 288, 'observations': 19, 'actions': 144, 'events': 378}
+PASS systems/workspace Python execution and Rust IR, cumulative {'procedures': 19, 'cases': 304, 'observations': 19, 'actions': 144, 'events': 898}
+PASS systems/edit_blocks Python execution and Rust IR, cumulative {'procedures': 20, 'cases': 320, 'observations': 19, 'actions': 144, 'events': 906}
+PASS systems/blocks Python execution and Rust IR, cumulative {'procedures': 23, 'cases': 368, 'observations': 19, 'actions': 144, 'events': 939}
+PASS systems/ownership Python execution and Rust IR, cumulative {'procedures': 26, 'cases': 416, 'observations': 19, 'actions': 176, 'events': 1218}
+PASS arithmetic/signed Python execution and Rust IR, cumulative {'procedures': 38, 'cases': 608, 'observations': 19, 'actions': 176, 'events': 1263}
+PASS arithmetic/floating Python execution and Rust IR, cumulative {'procedures': 55, 'cases': 880, 'observations': 19, 'actions': 176, 'events': 1401}
+PASS arithmetic/division Python execution and Rust IR, cumulative {'procedures': 58, 'cases': 928, 'observations': 19, 'actions': 176, 'events': 1477}
+PASS models/rewind Python execution and Rust IR, cumulative {'procedures': 63, 'cases': 1008, 'observations': 19, 'actions': 176, 'events': 1575}
+UTC 2026-12-31T15:00:50Z, exit 0
+
+UTC 2026-12-31T15:01:32Z, Linux AArch64, CPU 7, AID 38fe6bf2fb532408ff04f2a8098489f2aa0b9263, local tree
+$ python3 -B -u -m verification.harbor.admission ../Harbor
+PASS () ranges 0 laws (4, 0) attempts 50 refusals []
+PASS () ranges 10 laws (0, 2) attempts 15 refusals []
+PASS ('fifo',) ranges 0 laws (0, 2) attempts 40 refusals [18]
+PASS ('inventory',) ranges 0 laws (4, 0) attempts 50 refusals [19]
+PASS ('fifo', 'inventory') ranges 0 laws (0, 0) attempts 39 refusals [14, 8]
+PASS ('fifo', 'inventory') ranges 10 laws (0, 0) attempts 14 refusals [0, 3]
+PASS ('inventory', 'fifo') ranges 0 laws (0, 0) attempts 39 refusals [21, 1]
+PASS generation 32 accepted of 1562 [{'procedure': 'fifo', 'arguments': ['s'], 'rejected': 1113, 'rejected_shrinks': 0}, {'procedure': 'inventory', 'arguments': ['s'], 'rejected': 417, 'rejected_shrinks': 0}]
+PASS CLI exact replay, tampered final stock rejected
+UTC 2026-12-31T15:01:49Z, exit 0

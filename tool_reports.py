@@ -24,6 +24,16 @@ def verify_source(raw, rust, sums=()):
     return module
 
 
+def public_procedure(module, name):
+    """Resolve external spellings only. Do not expose private or mangled definitions."""
+    if type(name) is not str or not name:
+        raise ValueError('expected a public procedure name')
+    key = module.resolve(name)
+    if key not in module.exports or not module.visible(key) or module.source_name(key) != name:
+        raise ValueError(f'expected a public procedure {name!r}')
+    return module.exports[key]
+
+
 def parse(raw):
     def pairs(items):
         result = {}

@@ -10,10 +10,11 @@ import re
 import subprocess
 import sys
 
+from case_domain import Admission
 from flow import Compute
 from library.cases import normalize, require, samples, shape, shrink, words
 from mutation_model import observable, trace
-from tool_reports import parse, publish, same, verify_source
+from tool_reports import parse, public_procedure, publish, same, verify_source
 
 
 def _domain(d):
@@ -66,12 +67,7 @@ def signature(proc):
 
 
 def _entry(module, name):
-    key = module.resolve(name)
-    require(
-        key in module.exports and module.visible(key) and module.source_name(key) == name,
-        f'expected a public procedure {name!r}',
-    )
-    return key
+    return public_procedure(module, name).name.s
 
 
 def _sites(module, key):
@@ -166,6 +162,8 @@ def evaluate(
     args=None,
     max_words=1 << 20,
     max_shrinks=256,
+    where=(),
+    max_draws=None,
     rust=False,
     sums=(),
 ):
@@ -179,6 +177,10 @@ def evaluate(
     ranges = dict(ranges or {})
     left = verify_source(raw, rust, sums)
     a = _entry(left, proc)
+    admission = Admission(left, left.exports[a], where)
+    if max_draws is not None:
+        require(type(max_draws) is int and max_draws > 0, 'expected a positive draw limit')
+        require(admission.checks and args is None, '--max-draws needs --where and generated inputs')
     lengths = _sites(left, a)
     peer = None
     if against is not None or reference is not None:
@@ -216,9 +218,14 @@ def evaluate(
         proves_equivalence=False,
     )
     cost = max(1, words(spec), _size(args) if args is not None else 0)
+    limit = count
+    if admission.checks:
+        limit = 1 if args is not None else (max_draws if max_draws is not None else count * 32)
+        report.update(where=admission.rows, max_draws=limit, drawn=0)
     if cost * count > max_words:
         return dict(report, status='unknown', cutoff='input_words', required_words=cost * count)
-    cases = [normalize(spec, args)] if args is not None else samples(spec, seed, count)
+    draws = min(max_words // cost, limit)
+    cases = [normalize(spec, args)] if args is not None else samples(spec, seed, draws)
 
     def compare(data):
         x = trace(left, a, data, store_values=True)
@@ -234,6 +241,10 @@ def evaluate(
 
     generated = []
     for data in cases:
+        if admission.checks:
+            report['drawn'] += 1
+            if not admission.accepts(data, explicit=args is not None):
+                continue
         try:
             failure, initial = compare(data)
         except ValueError as exc:
@@ -243,11 +254,14 @@ def evaluate(
         report['checked'] += 1
         if peer is None:
             generated.append(initial)
-            continue
         if failure is None:
+            if report['checked'] == count:
+                break
             continue
 
         def keep(candidate):
+            if admission.checks and not admission.accepts(candidate, reduction=True):
+                return False
             try:
                 reason, _ = compare(candidate)
             except ValueError as exc:
@@ -257,11 +271,15 @@ def evaluate(
             return same(reason, failure)
 
         reduced, stats = shrink(spec, data, keep, max_shrinks)
+        if admission.checks:
+            require(admission.accepts(reduced), 'reduced input failed the admission predicates')
         final, example = compare(reduced)
         require(same(failure, final), 'reduction changed the reported difference')
         return dict(
             report, status='difference', difference=failure, original=initial, reduced=example, shrink=stats
         )
+    if report['checked'] < count:
+        return dict(report, status='unknown', cutoff='input_words' if draws < limit else 'draws')
     if peer is None:
         return dict(report, status='generated', cases=generated)
     return dict(report, status='sampled')
@@ -286,6 +304,16 @@ def main(argv):
     parser.add_argument('--observe', choices=['effects', 'result', 'trace'], default='effects')
     parser.add_argument('--max-words', type=int, default=1 << 20)
     parser.add_argument('--max-shrinks', type=int, default=256)
+    parser.add_argument(
+        '--where',
+        action='append',
+        default=[],
+        metavar='NAME[(ARGS)]',
+        help='admit only inputs for which this AID predicate returns 0 (repeatable)',
+    )
+    parser.add_argument(
+        '--max-draws', type=int, help='limit candidates before filtering, default 32 times count'
+    )
     parser.add_argument(
         '--rust', action='store_true', help='require equal verified raw IR in both frontends'
     )
@@ -312,6 +340,8 @@ def main(argv):
             observe=opt.observe,
             max_words=opt.max_words,
             max_shrinks=opt.max_shrinks,
+            where=opt.where,
+            max_draws=opt.max_draws,
             ranges=opt.ranges,
             rust=opt.rust,
             sums=opt.require_sumsq,
