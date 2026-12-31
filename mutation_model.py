@@ -769,6 +769,14 @@ def verify_recheck_stamp(archived, current, ob, graph, pin, index):
     if same(current):
         return
     program = ob.program() + pin
+    # Older signed quotient witnesses used the default command. Verify
+    # only a reconstructed historical digest after an actual current SAT.
+    if (solver_bridge.repeated_signed_division(program)
+            and solver_bridge.check_command(program) == solver_bridge.DIVISION_CHECK
+            and not ('(bvudiv ' in program and '(bvmul ' in program)
+            and '; aid: indexed history\n' not in program
+            and same({**current, **_fingerprint(program,index,'(check-sat)')})):
+        return
     if ob.has_indexed_history and not ob.call_count and not ob.proc.requires:
         # Only the contract's selectors may change. The input labels, reads
         # and all symbols used by the pin must have the same definitions.

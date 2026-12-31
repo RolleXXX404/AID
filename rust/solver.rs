@@ -90,6 +90,8 @@ const PRODUCT_JOINS: &str =
 
 const PRODUCT_DEPTH: usize = 16;
 const PRODUCT_OR_COUNT: usize = 32;
+const DIVISION_CHECK: &str =
+    "(check-sat-using (then simplify (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))";
 const CHAIN_CHECK: &str = concat!(
     "(check-sat-using (then simplify solve-eqs elim-uncnstr simplify ",
     "(using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
@@ -99,6 +101,22 @@ fn definitions(program: &str) -> impl Iterator<Item = (&str, &str)> {
     program
         .lines()
         .filter_map(|line| line.strip_prefix("(define-fun ")?.split_once(' '))
+}
+
+// Two definitions of the same signed division or remainder often arise
+// in the checked body and the numerical postcondition. Let QF_BV simplify
+// the common expression before lowering the circuit. No term is assumed.
+fn repeated_signed_division(program: &str) -> bool {
+    if !program.contains("(bvsrem ") && !program.contains("(bvsdiv ") {
+        return false;
+    }
+    let mut seen = BTreeSet::new();
+    definitions(program).any(|(_, body)| {
+        body.strip_prefix("() (_ BitVec ")
+            .and_then(|tail| tail.split_once(") "))
+            .is_some_and(|(_, op)| op.starts_with("(bvsrem ") || op.starts_with("(bvsdiv "))
+            && !seen.insert(body)
+    })
 }
 
 fn symbols(body: &str) -> impl Iterator<Item = &str> {
@@ -245,11 +263,13 @@ pub(crate) fn check_command(program: &str) -> &'static str {
     } else if program.contains("; aid: symbolic product\n") {
         PRODUCT_CHECK
     } else if program.contains("(bvudiv ") && program.contains("(bvmul ") {
-        "(check-sat-using (then simplify (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))"
+        DIVISION_CHECK
     } else if long_product(program) {
         CHAIN_CHECK
     } else if multiplies_difference(program) {
         "(check-sat-using (then simplify solve-eqs simplify qfbv))"
+    } else if repeated_signed_division(program) {
+        DIVISION_CHECK
     } else {
         "(check-sat)"
     }
@@ -660,6 +680,22 @@ fn check(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn signed_checks_preserve_opcode_width_and_operand_order() {
+        let a = "(define-fun A () (_ BitVec 64) (bvsrem x y))\n";
+        for (next, same) in [
+            ("(define-fun B () (_ BitVec 64) (bvsrem x y))\n", true),
+            ("(define-fun B () (_ BitVec 32) (bvsrem x y))\n", false),
+            ("(define-fun B () (_ BitVec 64) (bvsrem y x))\n", false),
+            ("(define-fun B () (_ BitVec 64) (bvsdiv x y))\n", false),
+            ("(define-fun B () (_ BitVec 64) (bvurem x y))\n", false),
+        ] {
+            let script = format!("{a}{next}");
+            assert_eq!(repeated_signed_division(&script), same);
+            assert_eq!(check_command(&script) == DIVISION_CHECK, same);
+        }
+    }
 
     #[test]
     fn a_comment_never_makes_an_independent_claim_vacuous() {

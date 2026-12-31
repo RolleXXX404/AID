@@ -94,6 +94,7 @@ PRODUCT_CHECK = (
     '(check-sat-using (then simplify propagate-values solve-eqs (using-params smt :phase_selection 0)))'
 )
 BOUNDED_CONTEXT = '(check-sat-using (then (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))'
+DIVISION_CHECK = '(check-sat-using (then simplify (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))'
 # Simplify reconverging Boolean paths before bit-blasting word products.
 # This tactic is selected before the first check. It never retries UNKNOWN.
 PRODUCT_JOINS = '(check-sat-using (then (using-params simplify :elim-and true) aig qfbv))'
@@ -113,6 +114,23 @@ def definitions(program):
         if line.startswith('(define-fun '):
             name, _, body = line.removeprefix('(define-fun ').partition(' ')
             yield name, body
+
+
+def repeated_signed_division(program):
+    """Identical full definition bodies, including width and signed opcode.
+
+    Only select a tactic. The operands and every guard remain in the query.
+    """
+    if '(bvsrem ' not in program and '(bvsdiv ' not in program:
+        return False
+    seen = set()
+    for _, body in definitions(program):
+        term = body.removeprefix('() (_ BitVec ').partition(') ')[2]
+        if body.startswith('() (_ BitVec ') and term.startswith(('(bvsrem ', '(bvsdiv ')):
+            if body in seen:
+                return True
+            seen.add(body)
+    return False
 
 
 def long_product(program):
@@ -220,11 +238,13 @@ def check_command(program):
     # Bounded contextual simplification can eliminate common scale factors
     # and equal operands before bit-blasting unsigned division.
     if '(bvudiv ' in program and '(bvmul ' in program:
-        return '(check-sat-using (then simplify (using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))'
+        return DIVISION_CHECK
     if long_product(program):
         return CHAIN_CHECK
     if multiplies_difference(program):
         return '(check-sat-using (then simplify solve-eqs simplify qfbv))'
+    if repeated_signed_division(program):
+        return DIVISION_CHECK
     return '(check-sat)'
 
 
