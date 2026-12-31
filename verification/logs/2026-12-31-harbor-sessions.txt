@@ -1,0 +1,82 @@
+UTC 2026-12-31T15:30:53Z, local changes to 572aade735f8b2a601f3c5998ffe50e1393c863d, Linux AArch64
+$ PYTHONPATH=tests python3 -B -m unittest -v test_finite_session test_finite test_finite_graph test_case_reachable test_case_domain test_cases
+test_cli_fresh_session_and_exact_replay (test_finite_session.Journal.test_cli_fresh_session_and_exact_replay) ... ok
+test_earliest_failure_must_be_last_and_shrinking_is_checked (test_finite_session.Journal.test_earliest_failure_must_be_last_and_shrinking_is_checked) ... ok
+test_multiple_roots_require_explicit_selection (test_finite_session.Journal.test_multiple_roots_require_explicit_selection) ... ok
+test_reject_frame_errors_even_after_the_viewing_position (test_finite_session.Journal.test_reject_frame_errors_even_after_the_viewing_position) ... ok
+test_selected_model_and_readers_are_never_loaded_from_input (test_finite_session.Journal.test_selected_model_and_readers_are_never_loaded_from_input) ... ok
+test_successful_prefix_is_distinct_from_closure (test_finite_session.Journal.test_successful_prefix_is_distinct_from_closure) ... ok
+test_all_failure_classes_and_multiple_starts (test_finite_session.Sequences.test_all_failure_classes_and_multiple_starts) ... ok
+test_explicit_run_checks_every_occurrence_of_each_edge (test_finite_session.Sequences.test_explicit_run_checks_every_occurrence_of_each_edge) ... ok
+test_local_reduction_against_all_single_deletions (test_finite_session.Sequences.test_local_reduction_against_all_single_deletions) ... ok
+test_no_success_from_budget_cut_in_a_trial (test_finite_session.Sequences.test_no_success_from_budget_cut_in_a_trial) ... ok
+test_preserve_last_action_even_when_another_one_can_also_fail (test_finite_session.Sequences.test_preserve_last_action_even_when_another_one_can_also_fail) ... ok
+test_cli_rechecks_claims_and_rejects_modified_file (test_finite.AidModels.test_cli_rechecks_claims_and_rejects_modified_file) ... ok
+test_disabled_writes_and_stale_status (test_finite.AidModels.test_disabled_writes_and_stale_status) ... ok
+test_spec_does_not_hide_state_or_unknown_fields (test_finite.AidModels.test_spec_does_not_hide_state_or_unknown_fields) ... ok
+test_verified_local_steps_can_violate_a_global_law (test_finite.AidModels.test_verified_local_steps_can_violate_a_global_law) ... ok
+test_all_4096_three_state_transition_tables (test_finite.FiniteModels.test_all_4096_three_state_transition_tables) ... ok
+test_budget_is_unknown_and_never_implicit_success (test_finite.FiniteModels.test_budget_is_unknown_and_never_implicit_success) ... ok
+test_hidden_edge_into_seen_state_and_damaged_traces (test_finite.FiniteModels.test_hidden_edge_into_seen_state_and_damaged_traces) ... ok
+test_initial_states_and_shallower_deadlocks_take_priority (test_finite.FiniteModels.test_initial_states_and_shallower_deadlocks_take_priority) ... ok
+test_shape_and_callbacks_must_be_explicit (test_finite.FiniteModels.test_shape_and_callbacks_must_be_explicit) ... ok
+test_fresh_cli_reproduction_detects_changed_graph_or_policy (test_finite_graph.ActionModels.test_fresh_cli_reproduction_detects_changed_graph_or_policy) ... ok
+test_graph_policy_and_unsigned_extremes (test_finite_graph.ActionModels.test_graph_policy_and_unsigned_extremes) ... ok
+test_hidden_and_wrong_domains_and_modes (test_finite_graph.ActionModels.test_hidden_and_wrong_domains_and_modes) ... ok
+test_policy_failure_does_not_change_the_search (test_finite_graph.ActionModels.test_policy_failure_does_not_change_the_search) ... ok
+test_public_tickets_example (test_finite_graph.ActionModels.test_public_tickets_example) ... ok
+test_qualified_visible_enum_and_raw_command (test_finite_graph.ActionModels.test_qualified_visible_enum_and_raw_command) ... ok
+test_exactly_once_even_when_a_successor_was_seen (test_finite_graph.ObserverTests.test_exactly_once_even_when_a_successor_was_seen) ... ok
+test_failed_checks_are_observable_but_no_partial_graph_is_exposed (test_finite_graph.ObserverTests.test_failed_checks_are_observable_but_no_partial_graph_is_exposed) ... ok
+test_graph_against_all_three_vertex_tables (test_finite_graph.ObserverTests.test_graph_against_all_three_vertex_tables) ... ok
+test_no_recursion_on_long_policy_and_unrestricted_graph (test_finite_graph.ObserverTests.test_no_recursion_on_long_policy_and_unrestricted_graph) ... ok
+test_parent_links_and_directed_cycles (test_finite_graph.ObserverTests.test_parent_links_and_directed_cycles) ... ok
+test_policy_against_exhaustive_simulation (test_finite_graph.ObserverTests.test_policy_against_exhaustive_simulation) ... ok
+test_recovery_visits_each_state_once_without_replaying_steps (test_finite_graph.ObserverTests.test_recovery_visits_each_state_once_without_replaying_steps) ... ok
+test_bfs_returns_executable_history_with_same_prefix (test_case_reachable.Reachability.test_bfs_returns_executable_history_with_same_prefix) ... ok
+test_budget_and_invalid_model_never_claim_success (test_case_reachable.Reachability.test_budget_and_invalid_model_never_claim_success) ... ok
+test_cli_rejects_replaced_prefix_or_option_drift (test_case_reachable.Reachability.test_cli_rejects_replaced_prefix_or_option_drift) ... ok
+test_explicit_and_unreachable_admissible_inputs (test_case_reachable.Reachability.test_explicit_and_unreachable_admissible_inputs) ... ok
+test_from_trace_rechecks_law_location_and_full_search (test_case_reachable.Reachability.test_from_trace_rechecks_law_location_and_full_search) ... ok
+test_generated_cases_use_a_compact_parent_table_and_respect_ranges (test_case_reachable.Reachability.test_generated_cases_use_a_compact_parent_table_and_respect_ranges) ... ok
+test_prefix_divergence_is_not_hidden_by_reduction (test_case_reachable.Reachability.test_prefix_divergence_is_not_hidden_by_reduction) ... ok
+test_cli_replays_only_same_filter_and_diagnostic (test_case_domain.Predicates.test_cli_replays_only_same_filter_and_diagnostic) ... ok
+test_cutoffs_and_bad_inputs_do_not_pass (test_case_domain.Predicates.test_cutoffs_and_bad_inputs_do_not_pass) ... ok
+test_each_reduction_respects_laws_before_comparison (test_case_domain.Predicates.test_each_reduction_respects_laws_before_comparison) ... ok
+test_filters_on_generation_replay_and_reference (test_case_domain.Predicates.test_filters_on_generation_replay_and_reference) ... ok
+test_types_and_ownership (test_case_domain.Predicates.test_types_and_ownership) ... ok
+test_visibility_and_argument_order (test_case_domain.Predicates.test_visibility_and_argument_order) ... ok
+test_workspaces_and_projected_buffers (test_case_domain.Predicates.test_workspaces_and_projected_buffers) ... ok
+test_candidate_word_order_is_strict (test_cases.GeneratedCases.test_candidate_word_order_is_strict) ... ok
+test_cli_witness_is_recomputed_and_typed (test_cases.GeneratedCases.test_cli_witness_is_recomputed_and_typed) ... ok
+test_fixed_size_blocks_are_neutralized_not_shortened (test_cases.GeneratedCases.test_fixed_size_blocks_are_neutralized_not_shortened) ... ok
+test_no_proof_from_a_sample_or_a_budget_cut (test_cases.GeneratedCases.test_no_proof_from_a_sample_or_a_budget_cut) ... ok
+test_resource_dispositions_and_wrap (test_cases.GeneratedCases.test_resource_dispositions_and_wrap) ... ok
+test_rewind_case_reduces_the_same_object_field (test_cases.GeneratedCases.test_rewind_case_reduces_the_same_object_field) ... ok
+test_seed_domains_ranges_and_exact_replay (test_cases.GeneratedCases.test_seed_domains_ranges_and_exact_replay) ... ok
+test_signals_preserve_reachability_and_order (test_cases.GeneratedCases.test_signals_preserve_reachability_and_order) ... ok
+test_signed_float_zero_infinities_and_nan_class (test_cases.GeneratedCases.test_signed_float_zero_infinities_and_nan_class) ... ok
+test_worker_group_and_signal_examples (test_cases.GeneratedCases.test_worker_group_and_signal_examples) ... ok
+
+----------------------------------------------------------------------
+Ran 57 tests in 49.751s
+
+OK
+UTC 2026-12-31T15:31:44Z, exit 0
+
+UTC 2026-12-31T15:30:15Z, Linux AArch64, CPU 7, AID 572aade735f8b2a601f3c5998ffe50e1393c863d, local tree
+$ python3 -B -u -m verification.harbor.sessions ../Harbor --out build/harbor-sessions
+PASS operate 22 commands 23 frames executed 0
+PASS operate 69 single-field corruptions refused even with position zero
+PASS gap 6 commands 7 frames violation 1
+PASS gap 21 single-field corruptions refused even with position zero
+PASS gap 38 to 6 steps {'status': 'local', 'attempts': 12, 'accepted': 1, 'step_attempts': 42} replayed [2, 3, 10, 11, 2, 3] one attempt unknown
+PASS blind 10 commands 11 frames violation 2
+PASS blind 33 single-field corruptions refused even with position zero
+PASS blind 42 to 10 steps {'status': 'local', 'attempts': 21, 'accepted': 1, 'step_attempts': 112} replayed [1, 2, 3, 4, 6, 2, 3, 4, 5, 8] one attempt unknown
+UTC 2026-12-31T15:31:00Z, exit 0
+
+UTC 2026-12-31T15:33:13Z, Linux AArch64. AID 572aade735f8b2a601f3c5998ffe50e1393c863d, local tree
+PASS sessions.md 1 executed 4 steps
+PASS sessions.md 2 violation 3 steps
+UTC 2026-12-31T15:33:17Z, exit 0

@@ -93,6 +93,8 @@ spec=examples/models/tickets.json
 
 ## Сохранение и повтор
 
+Чтобы проверить произвольный [журнал одной смены](sessions.md), передайте `--commands` либо `--session`. Для сокращения сохранённого нарушения используется `--shrink N`. Для получения конкретного входа из результатов поиска есть [`cases --model`](cases.md#вход-из-достижимого-состояния).
+
 ```bash
 work="$(mktemp -d)"
 src=examples/models/rewind.aid

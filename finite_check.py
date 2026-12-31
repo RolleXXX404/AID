@@ -133,12 +133,36 @@ def main(argv):
         help='require that selecting this action reaches the goal from every visited state',
     )
     parser.add_argument('--goal', metavar='NAME', help='1 at a policy goal, 0 otherwise (default can_stop)')
+    session = parser.add_mutually_exclusive_group()
+    session.add_argument('--commands', metavar='JSON', help='execute one list of labels or codes')
+    session.add_argument(
+        '--session', type=Path, help='check a command journal, including every saved frame'
+    )
+    parser.add_argument(
+        '--initial', type=int, help='index of the selected initial state in the specification'
+    )
+    parser.add_argument(
+        '--session-format', metavar='FORMAT', help='explicit identifier for an external journal'
+    )
+    parser.add_argument(
+        '--watch',
+        action='append',
+        default=[],
+        metavar='FIELD=PROC',
+        help='record a checked read-only u32 observation per frame',
+    )
+    parser.add_argument(
+        '--shrink', type=int, metavar='N', help='try up to N deletions, replaying from the selected root'
+    )
     for option in ('depth', 'states', 'attempts', 'queue'):
         parser.add_argument('--' + option, type=int)
     parser.add_argument('--rust', action='store_true', help='require identical raw LLVM IR from Rust')
     out = parser.add_mutually_exclusive_group()
     out.add_argument('-o', '--out', type=Path)
     out.add_argument('--replay', type=Path)
+    out.add_argument(
+        '--session-out', type=Path, help='also save the verified, possibly reduced, canonical journal'
+    )
     args = parser.parse_args(argv)
     try:
         changes = {
@@ -146,16 +170,42 @@ def main(argv):
             for k in ('depth', 'states', 'attempts', 'queue')
             if getattr(args, k) is not None
         }
-        result = evaluate(
-            args.source.read_bytes(),
-            args.spec.read_bytes(),
-            rust=args.rust,
-            step=args.step,
-            overrides=changes,
-            graph=args.graph,
-            policy=args.policy,
-            goal=args.goal,
-        )
+        raw = args.source.read_bytes()
+        manifest = args.spec.read_bytes()
+        options = dict(rust=args.rust, step=args.step, overrides=changes)
+        if args.session is not None or args.commands is not None:
+            from finite_session import evaluate as check_session
+
+            require(
+                not args.graph and args.policy is None and args.goal is None,
+                'graph and policy options require a complete model search',
+            )
+            commands = parse(args.commands.encode()) if args.commands is not None else None
+            result = check_session(
+                raw,
+                manifest,
+                **options,
+                commands=commands,
+                initial=args.initial,
+                watch=args.watch,
+                session=args.session.read_bytes() if args.session is not None else None,
+                session_format=args.session_format,
+                shrink=args.shrink,
+            )
+            if args.session_out is not None and result['status'] != 'unknown':
+                publish(result.get('reduced', result['original']), args.session_out)
+        else:
+            require(
+                not args.watch
+                and args.initial is None
+                and args.session_out is None
+                and args.session_format is None
+                and args.shrink is None,
+                'session options need --session or --commands',
+            )
+            result = evaluate(
+                raw, manifest, **options, graph=args.graph, policy=args.policy, goal=args.goal
+            )
         if args.replay:
             # Never take bounds or decisions from the saved report. Reproduce
             # even the order of the search and the declared assumptions.
@@ -164,7 +214,7 @@ def main(argv):
             )
             result['reproduced'] = True
         publish(result, args.out)
-        return {'closed': 0, 'violation': 1, 'unknown': 3}[result['status']]
+        return {'closed': 0, 'executed': 0, 'violation': 1, 'unknown': 3}[result['status']]
     except (ValueError, OSError, RuntimeError, RecursionError, subprocess.SubprocessError) as exc:
         print(exc, file=sys.stderr)
         return 2
