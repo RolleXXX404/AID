@@ -9,26 +9,14 @@ from pathlib import Path
 import subprocess
 import sys
 
-from check import compile_source
 from library.finite import Field, Limits, Model, ModelError, Move, explore, replay
 from model import run
-from tool_reports import parse, publish, same
+from tool_reports import parse, publish, same, verify_source
 
 
 def require(ok, message):
     if not ok:
         raise ModelError(message)
-
-
-def verify_source(raw, rust):
-    module = compile_source(raw.decode('utf-8'))
-    if rust:
-        from verification.frontend import RUST, checked_ir
-
-        require(RUST.is_file(), 'build the Rust frontend with cargo build --release --bin aidc-rs')
-
-        checked_ir(raw.decode('utf-8'), module, True)
-    return module
 
 
 def bind(module, spec):

@@ -43,6 +43,8 @@ proc accept_cqe(c: receipt<u64, 4>,
 
 Чтобы проверить последовательность команд, запустите [конечную модель](docs/finite.md) через `./aid model examples/models/rewind.aid --spec examples/models/rewind.json`. Добавьте `--step refund`, чтобы получить два шага до нарушения правила оплаты.
 
+[Генератор входов](docs/cases.md) сравнивает проверенные процедуры и сокращает найденное различие. Попробуйте `./aid cases examples/models/rewind.aid --proc play --against refund --range action=0..2 --seed 5 --count 32`. В отчёте видны оба состояния и их изменения.
+
 Для этого примера достаточно Python 3.11+. Запустите из корня репозитория.
 
 ```bash

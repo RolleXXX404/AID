@@ -25,7 +25,7 @@ class InconclusiveRustProof(RuntimeError):
     """Preserve E74 without parsing the human diagnostic or retrying the check."""
 
 
-def checked_ir(source, module, rust, *, fuse_guards=True, simd=None, loops=None):
+def checked_ir(source, module, rust, *, fuse_guards=True, simd=None, loops=None,require_sumsq=()):
     loops = module.loop_policy if loops is None else loops
     reference = module.llvm_ir(simd=simd is not None, loops=loops)
     if not rust:
@@ -33,6 +33,8 @@ def checked_ir(source, module, rust, *, fuse_guards=True, simd=None, loops=None)
     if not RUST.is_file():
         raise SystemExit('Run cargo build --offline --locked --release --bin aidc-rs first.')
     options = [] if fuse_guards else ['--no-guard-fusion']
+    for name in require_sumsq:
+        options.extend(['--require-sumsq',name])
     if simd is not None:
         options.append('--simd=' + simd)
     if loops != 'expand':

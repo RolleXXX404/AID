@@ -1,9 +1,27 @@
 """Strict local JSON inputs and new reports for deterministic AID tools."""
 
 import json
+import math
 import os
 from pathlib import Path
 import sys
+
+
+def verify_source(raw, rust, sums=()):
+    from check import compile_source
+    from sumsq import require_sumsq
+
+    text = raw.decode('utf-8')
+    module = compile_source(text)
+    if sums:
+        require_sumsq(module, sums)
+    if rust:
+        from verification.frontend import RUST, checked_ir
+
+        if not RUST.is_file():
+            raise ValueError('build the Rust frontend with cargo build --release --bin aidc-rs')
+        checked_ir(text, module, True, require_sumsq=sums)
+    return module
 
 
 def parse(raw):
@@ -18,7 +36,15 @@ def parse(raw):
     def reject(value):
         raise ValueError(f'not a finite JSON number: {value}')
 
-    return json.loads(raw.decode('utf-8'), object_pairs_hook=pairs, parse_constant=reject)
+    def number(token):
+        x = float(token)
+        if not math.isfinite(x):
+            reject(token)
+        return x
+
+    return json.loads(
+        raw.decode('utf-8'), object_pairs_hook=pairs, parse_constant=reject, parse_float=number
+    )
 
 
 def same(left, right):

@@ -12,6 +12,8 @@
 
 Для [конечных моделей](finite.md) запустите `PYTHONPATH=tests python3 -B -m unittest -v test_finite`. После сборки `aidc-rs` проверку состояний и переходов на четырёх целях выполняет `python3 -B -m verification.finite_models`. Сравнение со специализированным поиском по модели IPC запускается командой `python3 -B -m verification.finite_protocol`.
 
+Для [генерации и сокращения](cases.md) используйте `PYTHONPATH=tests python3 -B -m unittest -v test_cases` и `python3 -B -m verification.case_corpus`. При наличии проверенной внешней поставки `python3 -B -m verification.serpent_cases ../Serpent` находит два различия, повторяет их с обоими фронтендами и сверяет границы целочисленным перебором.
+
 ```bash
 python3 -B verify.py --portable --report build/portable.md
 ```

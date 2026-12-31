@@ -1,0 +1,113 @@
+UTC 2026-12-31T00:29:55Z, Linux AArch64, CPU 4, changes to 80debcaa2228d59c51eb9179a34202f1389fb4ec
+$ python3 -B -u -m verification.case_corpus
+PASS example difference 2 {'status': 'local', 'attempts': 11, 'accepted': 1}
+PASS two sources difference 2 {'status': 'local', 'attempts': 11, 'accepted': 1}
+PASS input difference 1 {'status': 'local', 'attempts': 11, 'accepted': 1}
+PASS sample sampled 16
+PASS cut unknown 0
+PASS reduction budget difference 1 {'status': 'unknown', 'cutoff': 'shrink_budget', 'attempts': 1, 'accepted': 0}
+PASS completion Python execution and Rust IR, cumulative {'procedures': 1, 'cases': 16, 'observations': 0, 'actions': 16, 'events': 41}
+PASS wire/msg_info Python execution and Rust IR, cumulative {'procedures': 3, 'cases': 48, 'observations': 0, 'actions': 16, 'events': 41}
+PASS contracts/relay Python execution and Rust IR, cumulative {'procedures': 4, 'cases': 64, 'observations': 0, 'actions': 48, 'events': 96}
+PASS contracts/fanout Python execution and Rust IR, cumulative {'procedures': 5, 'cases': 80, 'observations': 0, 'actions': 96, 'events': 177}
+PASS systems/retry Python execution and Rust IR, cumulative {'procedures': 7, 'cases': 112, 'observations': 19, 'actions': 112, 'events': 227}
+PASS systems/values Python execution and Rust IR, cumulative {'procedures': 11, 'cases': 176, 'observations': 19, 'actions': 112, 'events': 229}
+PASS systems/modules Python execution and Rust IR, cumulative {'procedures': 12, 'cases': 192, 'observations': 19, 'actions': 112, 'events': 229}
+PASS systems/when Python execution and Rust IR, cumulative {'procedures': 14, 'cases': 224, 'observations': 19, 'actions': 128, 'events': 254}
+PASS systems/address Python execution and Rust IR, cumulative {'procedures': 16, 'cases': 256, 'observations': 19, 'actions': 144, 'events': 306}
+PASS systems/slices Python execution and Rust IR, cumulative {'procedures': 18, 'cases': 288, 'observations': 19, 'actions': 144, 'events': 378}
+PASS systems/workspace Python execution and Rust IR, cumulative {'procedures': 19, 'cases': 304, 'observations': 19, 'actions': 144, 'events': 898}
+PASS systems/edit_blocks Python execution and Rust IR, cumulative {'procedures': 20, 'cases': 320, 'observations': 19, 'actions': 144, 'events': 906}
+PASS systems/blocks Python execution and Rust IR, cumulative {'procedures': 23, 'cases': 368, 'observations': 19, 'actions': 144, 'events': 939}
+PASS systems/ownership Python execution and Rust IR, cumulative {'procedures': 26, 'cases': 416, 'observations': 19, 'actions': 176, 'events': 1218}
+PASS arithmetic/signed Python execution and Rust IR, cumulative {'procedures': 38, 'cases': 608, 'observations': 19, 'actions': 176, 'events': 1263}
+PASS arithmetic/floating Python execution and Rust IR, cumulative {'procedures': 55, 'cases': 880, 'observations': 19, 'actions': 176, 'events': 1401}
+PASS arithmetic/division Python execution and Rust IR, cumulative {'procedures': 58, 'cases': 928, 'observations': 19, 'actions': 176, 'events': 1477}
+PASS models/rewind Python execution and Rust IR, cumulative {'procedures': 63, 'cases': 1008, 'observations': 19, 'actions': 176, 'events': 1575}
+UTC 2026-12-31T00:31:03Z, exit 0
+
+UTC 2026-12-31T00:31:03Z, local changes to 80debcaa2228d59c51eb9179a34202f1389fb4ec, Linux AArch64
+$ PYTHONPATH=tests python3 -B -m unittest -v test_cases test_guide test_finite test_cli test_history test_mutation
+test_candidate_word_order_is_strict (test_cases.GeneratedCases.test_candidate_word_order_is_strict) ... ok
+test_cli_witness_is_recomputed_and_typed (test_cases.GeneratedCases.test_cli_witness_is_recomputed_and_typed) ... ok
+test_fixed_size_blocks_are_neutralized_not_shortened (test_cases.GeneratedCases.test_fixed_size_blocks_are_neutralized_not_shortened) ... ok
+test_no_proof_from_a_sample_or_a_budget_cut (test_cases.GeneratedCases.test_no_proof_from_a_sample_or_a_budget_cut) ... ok
+test_resource_dispositions_and_wrap (test_cases.GeneratedCases.test_resource_dispositions_and_wrap) ... ok
+test_rewind_case_reduces_the_same_object_field (test_cases.GeneratedCases.test_rewind_case_reduces_the_same_object_field) ... ok
+test_seed_domains_ranges_and_exact_replay (test_cases.GeneratedCases.test_seed_domains_ranges_and_exact_replay) ... ok
+test_signals_preserve_reachability_and_order (test_cases.GeneratedCases.test_signals_preserve_reachability_and_order) ... ok
+test_signed_float_zero_infinities_and_nan_class (test_cases.GeneratedCases.test_signed_float_zero_infinities_and_nan_class) ... ok
+test_worker_group_and_signal_examples (test_cases.GeneratedCases.test_worker_group_and_signal_examples) ... ok
+test_aliases_diagnostic_and_search (test_guide.GuideTests.test_aliases_diagnostic_and_search) ... ok
+test_cli_examples_and_stdin_work_outside_checkout (test_guide.GuideTests.test_cli_examples_and_stdin_work_outside_checkout) ... ok
+test_examples_are_real_programs (test_guide.GuideTests.test_examples_are_real_programs) ... ok
+test_cli_rechecks_claims_and_rejects_modified_file (test_finite.AidModels.test_cli_rechecks_claims_and_rejects_modified_file) ... ok
+test_disabled_writes_and_stale_status (test_finite.AidModels.test_disabled_writes_and_stale_status) ... ok
+test_spec_does_not_hide_state_or_unknown_fields (test_finite.AidModels.test_spec_does_not_hide_state_or_unknown_fields) ... ok
+test_verified_local_steps_can_violate_a_global_law (test_finite.AidModels.test_verified_local_steps_can_violate_a_global_law) ... ok
+test_all_4096_three_state_transition_tables (test_finite.FiniteModels.test_all_4096_three_state_transition_tables) ... ok
+test_budget_is_unknown_and_never_implicit_success (test_finite.FiniteModels.test_budget_is_unknown_and_never_implicit_success) ... ok
+test_hidden_edge_into_seen_state_and_damaged_traces (test_finite.FiniteModels.test_hidden_edge_into_seen_state_and_damaged_traces) ... ok
+test_initial_states_and_shallower_deadlocks_take_priority (test_finite.FiniteModels.test_initial_states_and_shallower_deadlocks_take_priority) ... ok
+test_shape_and_callbacks_must_be_explicit (test_finite.FiniteModels.test_shape_and_callbacks_must_be_explicit) ... ok
+test_flow_filter (test_cli.CliTests.test_flow_filter) ... ok
+test_json_is_for_errors (test_cli.CliTests.test_json_is_for_errors) ... ok
+test_no_output_clobber_on_error (test_cli.CliTests.test_no_output_clobber_on_error) ... ok
+test_reject_source_alias (test_cli.CliTests.test_reject_source_alias) ... ok
+test_collection_does_not_create_partial_module (test_cli.CollectDiagnosticTests.test_collection_does_not_create_partial_module) ... ok
+test_deep_input_has_a_structured_diagnostic (test_cli.CollectDiagnosticTests.test_deep_input_has_a_structured_diagnostic) ... ok
+test_json_is_always_a_list_and_the_previous_output_survives (test_cli.CollectDiagnosticTests.test_json_is_always_a_list_and_the_previous_output_survives) ... ok
+test_already_staged (test_cli.DiagnosticTests.test_already_staged) ... ok
+test_false_branch_and_reversed_comparison (test_cli.DiagnosticTests.test_false_branch_and_reversed_comparison) ... ok
+test_incomplete_block_after_let_points_to_opening_statement (test_cli.DiagnosticTests.test_incomplete_block_after_let_points_to_opening_statement) ... ok
+test_missing_token_at_eof (test_cli.DiagnosticTests.test_missing_token_at_eof) ... ok
+test_overflow_path (test_cli.DiagnosticTests.test_overflow_path) ... ok
+test_path_does_not_include_sibling (test_cli.DiagnosticTests.test_path_does_not_include_sibling) ... ok
+test_text_source_and_caret (test_cli.DiagnosticTests.test_text_source_and_caret) ... ok
+test_wrapping_loses_bound (test_cli.DiagnosticTests.test_wrapping_loses_bound) ... ok
+test_exact_spelling_span_and_unique_edit (test_cli.ProtocolDiagnosticTests.test_exact_spelling_span_and_unique_edit) ... ok
+test_help_catalog_and_public_command (test_cli.ProtocolDiagnosticTests.test_help_catalog_and_public_command) ... ok
+test_named_fields_and_order_positions (test_cli.ProtocolDiagnosticTests.test_named_fields_and_order_positions) ... ok
+test_variants_and_nominal_type_notes (test_cli.ProtocolDiagnosticTests.test_variants_and_nominal_type_notes) ... ok
+test_constant_projection_keeps_the_other_arm_and_the_variable_suffix (test_history.HistoryTests.test_constant_projection_keeps_the_other_arm_and_the_variable_suffix) ... ok
+test_dynamic_ranks_on_paths (test_history.HistoryTests.test_dynamic_ranks_on_paths) ... ok
+test_equal_ir_cache_cannot_bypass_a_claim (test_history.HistoryTests.test_equal_ir_cache_cannot_bypass_a_claim) ... ok
+test_examples (test_history.HistoryTests.test_examples) ... ok
+test_explicit_and_implicit_last_index_agree (test_history.HistoryTests.test_explicit_and_implicit_last_index_agree) ... ok
+test_interleaved_signal_histories (test_history.HistoryTests.test_interleaved_signal_histories) ... ok
+test_long_literal_prefix_retains_general_dynamic_selection (test_history.HistoryTests.test_long_literal_prefix_retains_general_dynamic_selection) ... ok
+test_malformed_acquire_flags_fail_closed (test_history.HistoryTests.test_malformed_acquire_flags_fail_closed) ... ok
+test_metadata_specialization_and_no_runtime_checks (test_history.HistoryTests.test_metadata_specialization_and_no_runtime_checks) ... ok
+test_original_gap_and_replay (test_history.HistoryTests.test_original_gap_and_replay) ... ok
+test_precondition_witness_stops_at_the_call (test_history.HistoryTests.test_precondition_witness_stops_at_the_call) ... ok
+test_replay_exact_path_and_signal_order (test_history.HistoryTests.test_replay_exact_path_and_signal_order) ... ok
+test_undefined_index_respects_laziness (test_history.HistoryTests.test_undefined_index_respects_laziness) ... ok
+test_validation_cannot_rely_on_an_old_proof (test_history.HistoryTests.test_validation_cannot_rely_on_an_old_proof) ... ok
+test_acquire_swap_and_proof_order (test_mutation.MutationTests.test_acquire_swap_and_proof_order) ... ok
+test_budgets_and_missing_plan_do_not_succeed (test_mutation.MutationTests.test_budgets_and_missing_plan_do_not_succeed) ... ok
+test_cli_writes_new_files_and_replays (test_mutation.MutationTests.test_cli_writes_new_files_and_replays) ... ok
+test_comments_are_not_mutation_sites (test_mutation.MutationTests.test_comments_are_not_mutation_sites) ... ok
+test_comparison_agrees_with_a_finite_oracle (test_mutation.MutationTests.test_comparison_agrees_with_a_finite_oracle) ... ok
+test_data_writes_and_discarded_inputs (test_mutation.MutationTests.test_data_writes_and_discarded_inputs) ... ok
+test_different_signals_use_the_same_inputs (test_mutation.MutationTests.test_different_signals_use_the_same_inputs) ... ok
+test_equivalent_requires_unsat_and_a_nonempty_domain (test_mutation.MutationTests.test_equivalent_requires_unsat_and_a_nonempty_domain) ... ok
+test_helpers_and_preconditions_are_independent (test_mutation.MutationTests.test_helpers_and_preconditions_are_independent) ... ok
+test_incomplete_frame_scan_is_not_a_changed_plan_result (test_mutation.MutationTests.test_incomplete_frame_scan_is_not_a_changed_plan_result) ... ok
+test_incomplete_solver_cannot_authorize_a_replay (test_mutation.MutationTests.test_incomplete_solver_cannot_authorize_a_replay) ... ok
+test_limitations_must_not_look_like_equivalence (test_mutation.MutationTests.test_limitations_must_not_look_like_equivalence) ... ok
+test_only_body_and_correlated_selections (test_mutation.MutationTests.test_only_body_and_correlated_selections) ... ok
+test_static_rejection_and_contract_failure_are_distinct (test_mutation.MutationTests.test_static_rejection_and_contract_failure_are_distinct) ... ok
+test_witness_tampering_is_rejected (test_mutation.MutationTests.test_witness_tampering_is_rejected) ... ok
+
+----------------------------------------------------------------------
+Ran 70 tests in 54.167s
+
+OK
+UTC 2026-12-31T00:31:59Z, exit 0
+
+UTC 2026-12-31T00:31:59Z, local changes to 80debcaa2228d59c51eb9179a34202f1389fb4ec, Linux AArch64
+$ taskset -c 4 python3 -B -m verification.guide
+PASS aid-debug 411 CLI comparisons 78 diagnostics 29 identical examples 28 claims, embedded help with empty PATH
+PASS aid-release 411 CLI comparisons 78 diagnostics 29 identical examples 28 claims, embedded help with empty PATH
+PASS standalone Python guide, no compiler, external tools or additional files
+UTC 2026-12-31T00:32:17Z, exit 0

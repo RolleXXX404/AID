@@ -263,6 +263,19 @@ proc done(s: loan Counter) -> u32 uses [read(s)] {
     if s.n == 4 { return 1; }
     return 0;
 }
+@cases|Входные данные и сокращение примеров|generate generator shrink seed --seed --range --against генерация сокращение|docs/cases.md|
+Задайте типизированные входы и сравните две проверенные процедуры. У диапазона правая граница не включается. Каждое сокращение повторно проверяется. Совпадение на выборке не доказывает равносильность.
+  aid cases main.aid --proc small --count 16 --seed 7
+  aid cases main.aid --proc small --against wide --range n=0..8
+===
+proc small(n: u32) -> u32 uses [] {
+    if n < 5 { return 1; }
+    return 0;
+}
+proc wide(n: u32) -> u32 uses [] {
+    if n < 8 { return 1; }
+    return 0;
+}
 @mutations|Проверка полноты контракта|verify mutate --mutate replay мутации|docs/mutations.md|
 Сначала проверьте исходную процедуру. Затем меняйте только тело. Различие двух доказанных реализаций показывает, что контракт допускает оба поведения. Сравните их с исходной задачей. UNKNOWN оставляет вопрос открытым.
   aid verify main.aid --mutate --proc choose -o cases.json

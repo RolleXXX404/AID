@@ -1,0 +1,326 @@
+"""Generate typed input cases or find, reduce and replay a concrete difference."""
+
+from __future__ import annotations
+
+import argparse
+from collections import Counter
+from hashlib import sha256
+from pathlib import Path
+import re
+import subprocess
+import sys
+
+from flow import Compute
+from library.cases import normalize, require, samples, shape, shrink, words
+from mutation_model import observable, trace
+from tool_reports import parse, publish, same, verify_source
+
+
+def _domain(d):
+    if d is not None:
+        return (d.name.s, d.kind, d.width, d.member, d.low, d.high, tuple((t.s, k) for t, k in d.variants))
+
+
+def _record(record):
+    if record:
+        return (
+            record.name.s,
+            record.size,
+            record.alignment,
+            record.fixed,
+            tuple((m.name.s, m.width, m.offset, _domain(m.domain)) for m in record.fields),
+        )
+
+
+def signature(proc):
+    return (
+        tuple(
+            (
+                t.s,
+                ty.kind,
+                ty.mode,
+                ty.size,
+                ty.width,
+                ty.block,
+                ty.buffer,
+                _domain(ty.domain),
+                _record(ty.record),
+            )
+            for t, ty in proc.params
+        ),
+        tuple(
+            (
+                g.name.s,
+                g.layout.name.s,
+                g.mode,
+                g.first,
+                g.layout.size,
+                g.layout.alignment,
+                tuple((f.name.s, f.offset) for f in g.layout.fields),
+            )
+            for g in proc.workspaces
+        ),
+        proc.result,
+        _domain(proc.returns),
+    )
+
+
+def _entry(module, name):
+    key = module.resolve(name)
+    require(
+        key in module.exports and module.visible(key) and module.source_name(key) == name,
+        f'expected a public procedure {name!r}',
+    )
+    return key
+
+
+def _sites(module, key):
+    return Counter(
+        op.resource
+        for block in module.graphs[key].blocks
+        for op in block.instructions
+        if isinstance(op, Compute) and op.op == 'acquire'
+    )
+
+
+def _range(value):
+    m = re.fullmatch(
+        r'([A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*)=(-?[0-9]+)\.\.(-?[0-9]+)', value
+    )
+    if not m:
+        raise argparse.ArgumentTypeError('expected NAME=START..STOP')
+    return m[1], (int(m[2]), int(m[3]))
+
+
+def _leaf(value):
+    if type(value) is float:
+        if value == 0:
+            return value.hex()
+        return 'positive' if value > 0 else 'negative'
+    if type(value) is int:
+        return 'positive' if value > 0 else 'negative' if value < 0 else 'zero'
+    if type(value) in (str, bool):
+        return value
+    return type(value).__name__
+
+
+def _first(a, b, path):
+    if type(a) is dict and type(b) is dict:
+        for key in sorted(a.keys() | b.keys()):
+            if key not in a or key not in b:
+                return dict(path=[*path, key], kind='missing', side='right' if key in a else 'left')
+            item = _first(a[key], b[key], [*path, key])
+            if item:
+                return item
+        return None
+    if type(a) is list and type(b) is list:
+        for i, (x, y) in enumerate(zip(a, b)):
+            item = _first(x, y, [*path, i])
+            if item:
+                return item
+        if len(a) != len(b):
+            return dict(path=path, kind='length', shorter='left' if len(a) < len(b) else 'right')
+        return None
+    if type(a) is type(b) and a == b and (type(a) is not float or a.hex() == b.hex()):
+        return None
+    why = dict(path=path, kind='value', left=_leaf(a), right=_leaf(b))
+    if type(a) in (int, float) and type(b) in (int, float):
+        why['order'] = 'less' if a < b else 'greater' if a > b else 'same number'
+    return why
+
+
+def difference(left, right, mode):
+    keys = ['result']
+    if mode != 'result':
+        keys.extend(('actions', 'cursors', 'slots', 'receipts', 'objects', 'acquire_order', 'observations'))
+    if mode == 'trace':
+        keys.append('events')
+        left, right = observable(left), observable(right)
+    for k in keys:
+        item = _first(left.get(k), right.get(k), [k])
+        if item:
+            if k != 'result':
+                item['results'] = [left['result'], right['result']]
+            return item
+    return None
+
+
+def _size(obj):
+    if type(obj) is dict:
+        return sum(_size(v) for v in obj.values())
+    if type(obj) is list:
+        return sum(_size(v) for v in obj)
+    return 1
+
+
+def evaluate(
+    raw,
+    proc,
+    *,
+    reference=None,
+    against=None,
+    observe='effects',
+    seed=0,
+    count=16,
+    ranges=None,
+    args=None,
+    max_words=1 << 20,
+    max_shrinks=256,
+    rust=False,
+    sums=(),
+):
+    require(observe in ('result', 'effects', 'trace'), 'unknown observation policy')
+    require(type(seed) is int and 0 <= seed < 2**64, 'expected an unsigned 64-bit seed')
+    require(type(count) is int and count > 0, 'expected a positive count')
+    require(type(max_words) is int and max_words > 0, 'expected a positive input budget')
+    require(type(max_shrinks) is int and max_shrinks >= 0, 'expected a nonnegative reduction budget')
+    require(args is None or count == 1, 'one explicit input requires count 1')
+    require(isinstance(proc, str) and proc, 'expected a procedure name')
+    ranges = dict(ranges or {})
+    left = verify_source(raw, rust, sums)
+    a = _entry(left, proc)
+    lengths = _sites(left, a)
+    peer = None
+    if against is not None or reference is not None:
+        if against is None:
+            against = proc
+        require(isinstance(against, str) and against, 'expected a reference name')
+        if reference is None:
+            reference = raw
+        right = left if reference == raw else verify_source(reference, rust, sums)
+        b = _entry(right, against)
+        require(
+            signature(left.exports[a]) == signature(right.exports[b]),
+            'expected identical argument names, types, ownership, layouts and return type',
+        )
+        lengths |= _sites(right, b)
+        peer = dict(procedure=against, sha256=sha256(reference).hexdigest())
+    spec = shape(left.exports[a], lengths, ranges)
+    report = dict(
+        format='aid.cases',
+        version=1,
+        procedure=proc,
+        sha256=sha256(raw).hexdigest(),
+        reference=peer,
+        seed=seed,
+        requested=count,
+        ranges=ranges,
+        observe=observe,
+        input='explicit' if args is not None else 'generated',
+        max_words=max_words,
+        max_shrinks=max_shrinks,
+        sumsq=list(sums),
+        checked_frontends=['Python', 'Rust'] if rust else ['Python'],
+        interpreter='Python',
+        checked=0,
+        proves_equivalence=False,
+    )
+    cost = max(1, words(spec), _size(args) if args is not None else 0)
+    if cost * count > max_words:
+        return dict(report, status='unknown', cutoff='input_words', required_words=cost * count)
+    cases = [normalize(spec, args)] if args is not None else samples(spec, seed, count)
+
+    def compare(data):
+        x = trace(left, a, data, store_values=True)
+        if peer is None:
+            return None, dict(args=data, output=x)
+        y = trace(right, b, data, store_values=True)
+        fault = difference(x, y, observe)
+        if fault and fault['path'] == ['result'] and left.exports[a].returns is not None:
+            # Preserve the exact pair of nominal result codes.
+            if left.exports[a].returns.kind in ('error', 'enum'):
+                fault['results'] = [x['result'], y['result']]
+        return fault, dict(args=data, left=x, right=y)
+
+    generated = []
+    for data in cases:
+        try:
+            failure, initial = compare(data)
+        except ValueError as exc:
+            if args is None and str(exc).endswith('missing an acquire observation'):
+                return dict(report, status='unknown', cutoff='observation_capacity')
+            raise
+        report['checked'] += 1
+        if peer is None:
+            generated.append(initial)
+            continue
+        if failure is None:
+            continue
+
+        def keep(candidate):
+            try:
+                reason, _ = compare(candidate)
+            except ValueError as exc:
+                if str(exc).endswith('missing an acquire observation'):
+                    return False
+                raise
+            return same(reason, failure)
+
+        reduced, stats = shrink(spec, data, keep, max_shrinks)
+        final, example = compare(reduced)
+        require(same(failure, final), 'reduction changed the reported difference')
+        return dict(
+            report, status='difference', difference=failure, original=initial, reduced=example, shrink=stats
+        )
+    if peer is None:
+        return dict(report, status='generated', cases=generated)
+    return dict(report, status='sampled')
+
+
+def main(argv):
+    parser = argparse.ArgumentParser(prog='aid cases', description=__doc__, allow_abbrev=False)
+    parser.add_argument('source', type=Path)
+    parser.add_argument('--proc', required=True)
+    parser.add_argument(
+        '--against', help='other public procedure, default is the same name with --reference'
+    )
+    parser.add_argument(
+        '--reference', type=Path, help='other source, default is the same file with --against'
+    )
+    parser.add_argument('--seed', type=int, default=0)
+    parser.add_argument('--count', type=int, help='default 16, one for an explicit input')
+    parser.add_argument('--args', help='test or reduce one AID input as a JSON argument array')
+    parser.add_argument(
+        '--range', dest='ranges', type=_range, action='append', default=[], metavar='NAME=LO..HI'
+    )
+    parser.add_argument('--observe', choices=['effects', 'result', 'trace'], default='effects')
+    parser.add_argument('--max-words', type=int, default=1 << 20)
+    parser.add_argument('--max-shrinks', type=int, default=256)
+    parser.add_argument(
+        '--rust', action='store_true', help='require equal verified raw IR in both frontends'
+    )
+    parser.add_argument('--require-sumsq', action='append', default=[])
+    dest = parser.add_mutually_exclusive_group()
+    dest.add_argument('--replay', type=Path)
+    dest.add_argument('-o', '--out', type=Path)
+    opt = parser.parse_args(argv)
+    try:
+        require(len(dict(opt.ranges)) == len(opt.ranges), 'duplicate scalar range')
+        data = None
+        if opt.args is not None:
+            data = parse(opt.args.encode())
+            require(type(data) is list, 'expected an argument array')
+        count = opt.count if opt.count is not None else (1 if data is not None else 16)
+        result = evaluate(
+            opt.source.read_bytes(),
+            opt.proc,
+            reference=opt.reference.read_bytes() if opt.reference else None,
+            against=opt.against,
+            seed=opt.seed,
+            count=count,
+            args=data,
+            observe=opt.observe,
+            max_words=opt.max_words,
+            max_shrinks=opt.max_shrinks,
+            ranges=opt.ranges,
+            rust=opt.rust,
+            sums=opt.require_sumsq,
+        )
+        if opt.replay:
+            require(same(result, parse(opt.replay.read_bytes())), 'report does not match the repeated run')
+            result['reproduced'] = True
+        publish(result, opt.out)
+        return {'difference': 1, 'unknown': 3, 'generated': 0, 'sampled': 0}[result['status']]
+    except (ValueError, OSError, RuntimeError, RecursionError, subprocess.SubprocessError) as exc:
+        print(exc, file=sys.stderr)
+        return 2
