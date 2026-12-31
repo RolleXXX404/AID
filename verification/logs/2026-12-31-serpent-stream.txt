@@ -1,0 +1,115 @@
+UTC 2026-12-31T01:41:01Z, Linux AArch64, CPU 7. AID fe4a11e6ddc17d6e1a1443612d83bcea286dda8b, local tree
+$ python3 -B -u -m verification.serpent_revisions ../Serpent
+PASS 13 copied and 10 kept, 16 pages. Original and generated bodies with contracts: 2533 4051 bytes
+SHA256 0261b8cae9b997faa390c0fb4ffd8a717239df31de669063207a00d8a3d1ae87 e10ce22dc4382a0916c7d1661f757ad9d9aefd6733020fc1517dc8eb43f48dc7
+Python 1 base 230 claims 240 0 queries new / reused 352826 SMT bytes 10222.917 ms
+Python 1 base repeat 230 claims 0 240 queries new / reused 352826 SMT bytes 226.773 ms
+Python 1 stronger 292 claims 142 161 queries new / reused 424891 SMT bytes 9730.640 ms
+Rechecked archive remember restore turnBack prepared hunt tick
+Python 1 stronger repeat 292 claims 0 303 queries new / reused 424891 SMT bytes 242.151 ms
+Python 1 implementation 292 claims 4 299 queries new / reused 424892 SMT bytes 258.056 ms
+Python 1 contract 292 claims 53 250 queries new / reused 424891 SMT bytes 6649.387 ms
+Python 1 bad-band E24 E24
+Python 1 bad-turn E72 E72
+Python 1 charge-refund E72 E72
+Python 1 echo-shift E88 E88
+Python 1 gold-price E72 E72
+Python 1 skip-last E88 E88
+Python 1 stale-write E72 E72
+Python 1 wrong-axis E73 E73
+Python 1 wrong-delta OK E76
+Python 1 frame-page OK E72
+Python 1 tape-page OK E72
+Python 1 both-pages OK E72
+Python 1 short OK E72
+Python 1 long OK E72
+Python 1 advance-page OK E72
+Python 1 post-restore OK E72
+Python 1 post-restore-portal OK E72
+Python 1 base revert 230 claims 0 240 queries new / reused 352826 SMT bytes 229.281 ms
+Python 1 stronger revert 292 claims 0 303 queries new / reused 424891 SMT bytes 244.559 ms
+Python 1 before {'E24': 1, 'E72': 4, 'E88': 2, 'E73': 1, 'OK': 9} after {'E24': 1, 'E72': 12, 'E88': 2, 'E73': 1, 'E76': 1}
+Rust 1 base 230 claims 240 0 queries new / reused 335451 SMT bytes 10254.423 ms
+Rust 1 base repeat 230 claims 0 240 queries new / reused 335451 SMT bytes 32.906 ms
+Rust 1 stronger 292 claims 142 161 queries new / reused 411777 SMT bytes 9232.378 ms
+Rechecked archive remember restore turnBack prepared hunt tick
+Rust 1 stronger repeat 292 claims 0 303 queries new / reused 411777 SMT bytes 29.816 ms
+Rust 1 implementation 292 claims 4 299 queries new / reused 411778 SMT bytes 65.360 ms
+Rust 1 contract 292 claims 53 250 queries new / reused 411777 SMT bytes 6599.482 ms
+Rust 1 bad-band E24 E24
+Rust 1 bad-turn E72 E72
+Rust 1 charge-refund E72 E72
+Rust 1 echo-shift E88 E88
+Rust 1 gold-price E72 E72
+Rust 1 skip-last E88 E88
+Rust 1 stale-write E72 E72
+Rust 1 wrong-axis E73 E73
+Rust 1 wrong-delta OK E76
+Rust 1 frame-page OK E72
+Rust 1 tape-page OK E72
+Rust 1 both-pages OK E72
+Rust 1 short OK E72
+Rust 1 long OK E72
+Rust 1 advance-page OK E72
+Rust 1 post-restore OK E72
+Rust 1 post-restore-portal OK E72
+Rust 1 base revert 230 claims 0 240 queries new / reused 335451 SMT bytes 27.511 ms
+Rust 1 stronger revert 292 claims 0 303 queries new / reused 411777 SMT bytes 30.558 ms
+Rust 1 before {'E24': 1, 'E72': 4, 'E88': 2, 'E73': 1, 'OK': 9} after {'E24': 1, 'E72': 12, 'E88': 2, 'E73': 1, 'E76': 1}
+PASS group 1 17 comparisons, exact recovery and diagnostic positions in both
+Python 8 base 230 claims 116 0 queries new / reused 345539 SMT bytes 8263.387 ms
+Python 8 base repeat 230 claims 0 116 queries new / reused 345539 SMT bytes 222.988 ms
+Python 8 stronger 292 claims 40 88 queries new / reused 413991 SMT bytes 5116.558 ms
+Rechecked archive remember restore turnBack prepared hunt tick
+Python 8 stronger repeat 292 claims 0 128 queries new / reused 413991 SMT bytes 246.386 ms
+Python 8 implementation 292 claims 1 127 queries new / reused 413992 SMT bytes 256.838 ms
+Python 8 contract 292 claims 16 112 queries new / reused 413991 SMT bytes 2634.665 ms
+Python 8 bad-band E24 E24
+Python 8 bad-turn E72 E72
+Python 8 charge-refund E72 E72
+Python 8 echo-shift E88 E88
+Python 8 gold-price E72 E72
+Python 8 skip-last E88 E88
+Python 8 stale-write E72 E72
+Python 8 wrong-axis E73 E73
+Python 8 wrong-delta OK E76
+Python 8 frame-page OK E72
+Python 8 tape-page OK E72
+Python 8 both-pages OK E72
+Python 8 short OK E72
+Python 8 long OK E72
+Python 8 advance-page OK E72
+Python 8 post-restore OK E72
+Python 8 post-restore-portal OK E72
+Python 8 base revert 230 claims 0 116 queries new / reused 345539 SMT bytes 229.041 ms
+Python 8 stronger revert 292 claims 0 128 queries new / reused 413991 SMT bytes 243.996 ms
+Python 8 before {'E24': 1, 'E72': 4, 'E88': 2, 'E73': 1, 'OK': 9} after {'E24': 1, 'E72': 12, 'E88': 2, 'E73': 1, 'E76': 1}
+Rust 8 base 230 claims 116 0 queries new / reused 328164 SMT bytes 8219.663 ms
+Rust 8 base repeat 230 claims 0 116 queries new / reused 328164 SMT bytes 29.465 ms
+Rust 8 stronger 292 claims 40 88 queries new / reused 400877 SMT bytes 4882.782 ms
+Rechecked archive remember restore turnBack prepared hunt tick
+Rust 8 stronger repeat 292 claims 0 128 queries new / reused 400877 SMT bytes 29.335 ms
+Rust 8 implementation 292 claims 1 127 queries new / reused 400878 SMT bytes 61.439 ms
+Rust 8 contract 292 claims 16 112 queries new / reused 400877 SMT bytes 2390.994 ms
+Rust 8 bad-band E24 E24
+Rust 8 bad-turn E72 E72
+Rust 8 charge-refund E72 E72
+Rust 8 echo-shift E88 E88
+Rust 8 gold-price E72 E72
+Rust 8 skip-last E88 E88
+Rust 8 stale-write E72 E72
+Rust 8 wrong-axis E73 E73
+Rust 8 wrong-delta OK E76
+Rust 8 frame-page OK E72
+Rust 8 tape-page OK E72
+Rust 8 both-pages OK E72
+Rust 8 short OK E72
+Rust 8 long OK E72
+Rust 8 advance-page OK E72
+Rust 8 post-restore OK E72
+Rust 8 post-restore-portal OK E72
+Rust 8 base revert 230 claims 0 116 queries new / reused 328164 SMT bytes 26.297 ms
+Rust 8 stronger revert 292 claims 0 128 queries new / reused 400877 SMT bytes 28.439 ms
+Rust 8 before {'E24': 1, 'E72': 4, 'E88': 2, 'E73': 1, 'OK': 9} after {'E24': 1, 'E72': 12, 'E88': 2, 'E73': 1, 'E76': 1}
+PASS group 8 17 comparisons, exact recovery and diagnostic positions in both
+UTC 2026-12-31T01:46:14Z, exit 0

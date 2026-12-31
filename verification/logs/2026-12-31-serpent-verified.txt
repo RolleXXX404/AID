@@ -1,0 +1,56 @@
+UTC 2026-12-31T01:34:38Z, Linux AArch64, CPU 7. AID fe4a11e6ddc17d6e1a1443612d83bcea286dda8b, local tree
+$ python3 -B -u -m verification.serpent_variant ../Serpent --mode machine --out build/serpent-verified.aid
+PASS 13 copied and 10 kept, 16 pages. Original and generated bodies with contracts: 2533 4051 bytes
+PASS both radius 2 claims 0 call checks
+PASS both archive 8 claims 0 call checks
+PASS both turnBack 23 claims 2 call checks
+PASS both prepared 1 claims 0 call checks
+PASS both hunt 6 claims 2 call checks
+PASS both tick 49 claims 10 call checks
+PASS both 28 definitions, 292 claims. Python 303 queries 424891 SMT bytes e10ce22dc4382a0916c7d1661f757ad9d9aefd6733020fc1517dc8eb43f48dc7
+PASS 216 input hashes 02436381a7a3ef1b528f2d363fb9f3a7985051f2bc18dfd9cc5a8c2af477f9af native aarch64 sources only, original case unchanged
+PASS aarch64 logical ABI, physical target, all earlier public postconditions + 43 new
+PASS O3 aarch64 objects 6776 6776 identical True e6fe00cf092059965d9fb12d3bef3635cc24174c7b695d798b69fac0c914b7b8
+PASS riscv64 logical ABI, physical target, all earlier public postconditions + 43 new
+PASS O3 riscv64 objects 8600 8600 identical True 248ae61b004c559dc615cbf1c0d546486a8176d6a219c4a908c3d412c3e3cfcf
+PASS x86_64 logical ABI, physical target, all earlier public postconditions + 43 new
+PASS O3 x86_64 objects 7576 7576 identical True 9025070f11f823512f37810179b19bf375009091787bb3cc6902851f0d3f1a38
+PASS wasm32 logical ABI, physical target, all earlier public postconditions + 43 new
+PASS O3 wasm32 objects 7309 7309 identical True ebf615644255133647beff7b27a031315f98e13c10e55fab980cd19a7cb53e3d
+{'rooms': [[1, 5, 47, 1500], [2, 6, 45, 3500], [3, 7, 99, 6000], [4, 8, 127, 9000], [5, 9, 159, 12500]], 'portals': 8, 'daily_score': 6500, 'events': Counter({'tick': 679, 'route': 667, 'onward': 5, 'start': 4, 'turnBack': 4, 'echo': 1}), 'wasm32': {'calls': 1360, 'bytes': 65536}, 'aarch64': {'calls': 1360, 'bytes': 65536}, 'riscv64': {'calls': 1360, 'bytes': 65536}, 'native': 'aarch64', 'final_sha256': 'b702231b0497bcb536efa10428cf233c7eaad279f438bdc639e571ce541bb2df'}
+PASS x86_64 user-mode QEMU 1360 calls and complete 65536-byte snapshots b702231b0497bcb536efa10428cf233c7eaad279f438bdc639e571ce541bb2df
+PASS full 1360 calls, including memory after each call, original stream c19dd17242f325a791de84dfe937f1bfc309c020ef35658a5f9cef6b84ac3319
+tests/demo.json {'calls': 482, 'room': 5, 'phase': 3, 'score': 12500, 'tick': 159, 'charges': 2}
+tests/branch.json {'calls': 13, 'room': 1, 'phase': 0, 'score': 0, 'tick': 2, 'charges': 1}
+tests/movie.json {'calls': 78, 'room': 1, 'phase': 2, 'score': 1600, 'tick': 67, 'charges': 1}
+Counter({'moves': 12350, 'paths': 11325, 'red': 925, 'echo_cases': 476, 'unchanged': 346, 'rewinds': 142, 'rounds': 120, 'teleports': 82, 'death_3': 31, 'death_2': 30, 'death_1': 28, 'gold': 12, 'death_4': 8})
+PASS independent game scenarios unchanged
+UTC 2026-12-31T01:36:26Z, exit 0
+
+UTC 2026-12-31T01:36:26Z, Linux AArch64, CPU 7. AID fe4a11e6ddc17d6e1a1443612d83bcea286dda8b, local tree
+$ python3 -B -u -m verification.serpent_variant ../Serpent --mode controls
+PASS 13 copied and 10 kept, 16 pages. Original and generated bodies with contracts: 2533 4051 bytes
+PASS both radius 2 claims 0 call checks
+PASS both archive 8 claims 0 call checks
+PASS both turnBack 23 claims 2 call checks
+PASS both prepared 1 claims 0 call checks
+PASS both hunt 6 claims 2 call checks
+PASS both tick 49 claims 10 call checks
+PASS both 28 definitions, 292 claims. Python 303 queries 424891 SMT bytes e10ce22dc4382a0916c7d1661f757ad9d9aefd6733020fc1517dc8eb43f48dc7
+{"edit":"frame-page","initial":[0,12831],"actions":["right","right"],"depth":2,"states":5,"transitions":6,"attempts":9,"peak":4,"returns":[0,0],"first_difference":{"name":"Clock","offset":56,"words":[9,0]},"sha256":["e4fe1b05960dd5474442f71267062ccd6065f7b711063907dbae4de304e327d7","1ad67920b56d1361b4f2cfb121e34f50d257aa1470e9da0e7a4e8366ae57d73f"]}
+PASS both frame-page original 230 claims, changed E72 clause 10 at 732 21
+{"edit":"tape-page","initial":[0,12831],"actions":["right","right"],"depth":2,"states":5,"transitions":6,"attempts":9,"peak":4,"returns":[0,0],"first_difference":{"name":"Garden","offset":1540,"words":[202,0]},"sha256":["e4fe1b05960dd5474442f71267062ccd6065f7b711063907dbae4de304e327d7","75fb9bdca846a37dc59f4b9281b78dcfb541d68f9149537f0384adeaf33608c0"]}
+PASS both tape-page original 230 claims, changed E72 clause 36 at 758 21
+{"edit":"both-pages","initial":[0,12831],"actions":["right","right"],"depth":2,"states":5,"transitions":6,"attempts":9,"peak":4,"returns":[0,0],"first_difference":{"name":"Clock","offset":56,"words":[9,0]},"sha256":["e4fe1b05960dd5474442f71267062ccd6065f7b711063907dbae4de304e327d7","35e6bf138430a0138288e6c774d328dc41afc05290754327b239d3e07061a0bc"]}
+PASS both both-pages original 230 claims, changed E72 clause 10 at 732 21
+{"edit":"short","initial":[0,12831],"actions":["right"],"depth":1,"states":1,"transitions":1,"attempts":1,"peak":1,"returns":[0,0],"first_difference":{"name":"Clock","offset":864,"words":[147,0]},"sha256":["3caf825cbeadf38e541b6ed60a952c260d5b31871f155b9fa5c625fcde664b69","21ca8b48a786bf123a49be2f43712495b5fea9235058bc3face6a74723816b5d"]}
+PASS both short original 230 claims, changed E72 clause 36 at 758 21
+{"edit":"long","initial":[0,12831],"actions":["right"],"depth":1,"states":1,"transitions":1,"attempts":1,"peak":1,"returns":[0,0],"first_difference":{"name":"Clock","offset":868,"words":[0,384]},"sha256":["3caf825cbeadf38e541b6ed60a952c260d5b31871f155b9fa5c625fcde664b69","4cf6f05abd85a3d87560138e29ea321f8343009c1ab9e3ec3f7ec0fc55e8b075"]}
+PASS both long original 230 claims, changed E72 clause 37 at 759 21
+{"edit":"advance-page","initial":[0,12831],"actions":["right","right"],"depth":2,"states":5,"transitions":6,"attempts":9,"peak":4,"returns":[0,0],"first_difference":{"name":"Garden","offset":1540,"words":[202,201]},"sha256":["e4fe1b05960dd5474442f71267062ccd6065f7b711063907dbae4de304e327d7","64f0aea351e4cb8b0b2ac6d234bfdbe348b8b7bc545fddeee0c6a3a9e69bc4fc"]}
+PASS both advance-page original 230 claims, changed E72 clause 38 at 760 21
+{"edit":"post-restore","initial":[0,12831],"actions":["right","rewind"],"depth":2,"states":8,"transitions":10,"attempts":13,"peak":6,"returns":[1,1],"first_difference":{"name":"Game","offset":88,"words":[174,1]},"sha256":["d2622c4702158b397616a921def006880452ec68daab877c0ca74d4f6e68feab","a1fbbcaeae85eaaecc60b62010fd9749ffa70320bf012eca2a54645a7266b9a9"]}
+PASS both post-restore original 230 claims, changed E72 clause 20 at 522 20
+{"edit":"post-restore-portal","initial":[0,12831],"actions":["right","rewind"],"depth":2,"states":8,"transitions":10,"attempts":13,"peak":6,"returns":[1,1],"first_difference":{"name":"Game","offset":36,"words":[75,1]},"sha256":["d2622c4702158b397616a921def006880452ec68daab877c0ca74d4f6e68feab","a5a255ec44aab09c1b38c604abfaa19bc1926845f72556282f248567424b2537"]}
+PASS both post-restore-portal original 230 claims, changed E72 clause 21 at 523 20
+UTC 2026-12-31T01:41:01Z, exit 0

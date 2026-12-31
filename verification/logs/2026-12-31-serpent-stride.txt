@@ -1,0 +1,39 @@
+UTC 2026-12-31T01:46:21Z, Linux AArch64, CPU 7. AID fd64c2917fd896c354164bda481eccd07ad1bf98, local tree
+$ python3 -B -u -m verification.serpent_stride ../Serpent
+Checking conditional
+PASS both conditional [('occupied', 7), ('place', 7), ('next_cell', 2)]
+PASS {"step":137,"status":"closed","depth":384,"states":147840,"transitions":147456,"attempts":147840,"peak":384,"period":384}
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 conditional O3, one vacancy 147456 found 0 missed, 2304 blocked, object 864 75affc6454135242319c858cb3c284004a9199a0a00bea13380d5f5f2a5d535c
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 conditional O3, one vacancy 147456 found 0 missed, 2304 blocked, object 1048 2d6ba1f71e2674b6ed19191d163eff0600bcab87dbb382e2c89911946ba99ce8
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 conditional O3, one vacancy 147456 found 0 missed, 2304 blocked, object 888 a466717be765b03dc783acafa2c14d9c924db7c9f33dcc4c9a037f7e6b4c9892
+PASS Node Wasm32 C11 guest, zero imports
+PASS wasm32 conditional O3, one vacancy 147456 found 0 missed, 2304 blocked, object 495 b90ce0d53e27346edb4f82cdd94d203b8184e566f37fb20a62e26c5bfc17c354
+Checking modulo
+PASS both modulo [('occupied', 7), ('place', 7), ('next_cell', 2)]
+PASS {"step":137,"status":"closed","depth":384,"states":147840,"transitions":147456,"attempts":147840,"peak":384,"period":384}
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 modulo O3, one vacancy 147456 found 0 missed, 2304 blocked, object 912 7b612d716eaef34885e69416359e7a4388701b9783af96bde87f0489f10fae04
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 modulo O3, one vacancy 147456 found 0 missed, 2304 blocked, object 1376 ab4eec2e18ca9cdf21630e39b5ca22bb9dfb98c26029448ba40c813a8de821b8
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 modulo O3, one vacancy 147456 found 0 missed, 2304 blocked, object 904 fe6ccbbe9f9af1526961635c982380d6e83254d14d9a3d6e9b7b3232ea6cb4c9
+PASS Node Wasm32 C11 guest, zero imports
+PASS wasm32 modulo O3, one vacancy 147456 found 0 missed, 2304 blocked, object 493 a330175487ae1507eddac3143f357ebd1afe857e014a891dfde12f1ca1428899
+Checking short-cycle
+PASS both short-cycle [('occupied', 7), ('place', 7), ('next_cell', 2)]
+PASS {"step":138,"status":"violation","depth":64,"states":24577,"transitions":24193,"attempts":24576,"peak":384,"period":64,"positions":[0,138,276,30,168,306,60,198,336,90,228,366,120,258,12,150,288,42,180,318,72,210,348,102,240,378,132,270,24,162,300,54,192,330,84,222,360,114,252,6,144,282,36,174,312,66,204,342,96,234,372,126,264,18,156,294,48,186,324,78,216,354,108,246,0]}
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 short-cycle O3, one vacancy 24576 found 122880 missed, 2304 blocked, object 864 830c259d1e055ae1a48b543abe8b5d3ae0b84981b001f5de40217d26e62ca718
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 short-cycle O3, one vacancy 24576 found 122880 missed, 2304 blocked, object 1048 752803787c1f635e29f44111eb50257be005de331b59ed9c8e3dde7be85c171f
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 short-cycle O3, one vacancy 24576 found 122880 missed, 2304 blocked, object 888 3c001966a6da281415dcd27506a6eb3c47dbaf22a35140a9ea21f4449180f51e
+PASS Node Wasm32 C11 guest, zero imports
+PASS wasm32 short-cycle O3, one vacancy 24576 found 122880 missed, 2304 blocked, object 495 d415bfd0a2ada77ab58d3faab946ba7434fad7c839c763d2e3ff932b02278d44
+UTC 2026-12-31T01:46:50Z, exit 0
