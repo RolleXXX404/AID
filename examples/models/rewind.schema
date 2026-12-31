@@ -1,0 +1,10 @@
+record Player {
+    position: u32;
+    score: i64;
+    credits: u32;
+}
+
+record Frame {
+    score: i64;
+    position: u32;
+}

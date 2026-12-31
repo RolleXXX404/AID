@@ -141,6 +141,21 @@ proc step(s: edit State) -> u32 uses [read(s), write(s)]
     s.tick += 1;
     return 0;
 }
+@frames|Кадры и восстановление записи|frame snapshot restore --keep снимок кадр откат|docs/frames.md|
+В Frame перечислите сохраняемые поля. В --keep укажите каждое поле, которое при откате должно остаться текущим. Генератор проверяет процедуры и их совместное применение до вывода текста. В примере ниже восстановление позиции сохраняет остаток кредитов.
+  python3 -m library.frames examples/models/rewind.schema --state Player --frame Frame --pages 16 --keep credits --example
+===
+record Player { x: u32; credits: u32; }
+record Frame { x: u32; }
+proc restore(s: edit Player, pages: loan buffer<Frame,16>, i: u32) -> u32
+    uses [read(s), write(s), read(pages)]
+    ensures [s.credits == old(s.credits),
+             i < 16 => result == 0 && s.x == pages[i].x,
+             i >= 16 => result == 1 && unwritten(s)] {
+    guard i < 16 else return 1;
+    s.x = pages[i].x;
+    return 0;
+}
 @address|Типизированные адреса|raw offset_checked distance_checked адрес|docs/systems.md|E58
 Имена адресных пространств различаются. Расстояние вычисляется для двух адресов одного типа. Для беззнакового слова представления используйте raw. При выходе за диапазон offset_checked или distance_checked выполняет явную ветвь отказа.
 ===

@@ -1,0 +1,132 @@
+UTC 2026-12-31T01:03:48Z, changes to da635e219cf31d603cacc9c16a09cfd1f55d69d4, local Linux AArch64
+$ cargo build --locked --offline --bin aidc-rs --example check_corpus
+   Compiling aidc v0.1.0 (<checkout>)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 9.33s
+$ cargo build --locked --offline --release --bin aidc-rs --example check_corpus
+   Compiling aidc v0.1.0 (<checkout>)
+    Finished `release` profile [optimized] target(s) in 1m 15s
+$ cargo clippy --offline --locked --all-targets --all-features -- -D warnings
+    Checking aidc v0.1.0 (<checkout>)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 5.55s
+$ cargo test --offline --locked --all-features guide::tests
+   Compiling aidc v0.1.0 (<checkout>)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 20.41s
+     Running unittests rust/lib.rs (target/debug/build/aidc/1baa4b769d296b1e/out/aidc-1baa4b769d296b1e)
+
+running 2 tests
+test guide::tests::embedded_examples_and_diagnostic_coverage ... ok
+test guide::tests::unknown_and_ambiguous_examples_do_not_print_source ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 41 filtered out; finished in 0.66s
+
+     Running unittests rust/main.rs (target/debug/build/aidc/68604a76d57e3fdf/out/aidc_rs-68604a76d57e3fdf)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/frontend.rs (target/debug/build/aidc/dbbb5f4720be0a74/out/frontend-dbbb5f4720be0a74)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 67 filtered out; finished in 0.00s
+
+     Running tests/one_shot.rs (target/debug/build/aidc/8a342ab2c7bb1c30/out/one_shot-8a342ab2c7bb1c30)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 7 filtered out; finished in 0.00s
+
+UTC 2026-12-31T01:05:40Z, exit 0
+
+UTC 2026-12-31T01:05:40Z, local changes to da635e219cf31d603cacc9c16a09cfd1f55d69d4, Linux AArch64
+$ taskset -c 7 python3 -B -m verification.guide
+PASS aid-debug 420 CLI comparisons 78 diagnostics 30 identical examples 31 claims, embedded help with empty PATH
+PASS aid-release 420 CLI comparisons 78 diagnostics 30 identical examples 31 claims, embedded help with empty PATH
+PASS standalone Python guide, no compiler, external tools or additional files
+UTC 2026-12-31T01:05:54Z, exit 0
+
+UTC 2026-12-31T01:05:44Z, Linux AArch64. Local changes to da635e219cf31d603cacc9c16a09cfd1f55d69d4
+$ python3 -B -m library.frames examples/models/rewind.schema      --state Player --frame Frame --pages 2 --keep credits      --rust --example -o "$dir/round.aid"
+PASS Python and Rust
+$ ./aid prove "$dir/round.aid"
+PASS [('save_page', 5), ('load_page', 4), ('frame_round_trip', 7)]
+$ ./aid run "$dir/round.aid" --proc frame_round_trip      --args '[{"position":12,"score":-7,"credits":1},[{"score":0,"position":1},{"score":8,"position":2}],1]'
+PASS {'s': {'position': 12, 'score': -7, 'credits': 1}, 'frames': [{'score': 0, 'position': 1}, {'score': -7, 'position': 12}]}
+$ ./aid guide frames
+PASS offline guide links to chapter
+$ python3 -B -m library.frames examples/models/rewind.schema      --state Player --frame Frame --pages 65536 --keep credits      --rust --example -o "$dir/max.aid"
+PASS Python and Rust
+UTC 2026-12-31T01:05:50Z, exit 0
+
+UTC 2026-12-31T01:05:33Z, local changes to da635e219cf31d603cacc9c16a09cfd1f55d69d4, Linux AArch64
+$ PYTHONPATH=tests python3 -B -m unittest -v test_frames test_guide test_buffers test_edit_blocks
+test_cli_writes_only_after_checks_and_never_replaces (test_frames.Projection.test_cli_writes_only_after_checks_and_never_replaces) ... ok
+test_edited_bodies_are_reproved (test_frames.Projection.test_edited_bodies_are_reproved) ... ok
+test_load_uses_present_credit_and_past_position (test_frames.Projection.test_load_uses_present_credit_and_past_position) ... ok
+test_nominal_fields_float_nan_and_signed_zero (test_frames.Projection.test_nominal_fields_float_nan_and_signed_zero) ... ok
+test_policy_must_be_exhaustive_and_disjoint (test_frames.Projection.test_policy_must_be_exhaustive_and_disjoint) ... ok
+test_round_trip_visits_only_the_selected_page (test_frames.Projection.test_round_trip_visits_only_the_selected_page) ... ok
+test_same_width_does_not_make_two_domains_interchangeable (test_frames.Projection.test_same_width_does_not_make_two_domains_interchangeable) ... ok
+test_unrelated_code_invalid_names_and_invalid_sizes (test_frames.Projection.test_unrelated_code_invalid_names_and_invalid_sizes) ... ok
+test_aliases_diagnostic_and_search (test_guide.GuideTests.test_aliases_diagnostic_and_search) ... ok
+test_cli_examples_and_stdin_work_outside_checkout (test_guide.GuideTests.test_cli_examples_and_stdin_work_outside_checkout) ... ok
+test_examples_are_real_programs (test_guide.GuideTests.test_examples_are_real_programs) ... ok
+test_buffer_abi_and_physical_extent (test_buffers.BufferTests.test_buffer_abi_and_physical_extent) ... ok
+test_decisions (test_buffers.BufferTests.test_decisions) ... ok
+test_definitions_and_missing_guarantees (test_buffers.BufferTests.test_definitions_and_missing_guarantees) ... ok
+test_no_dense_fallback_in_independent_mode (test_buffers.BufferTests.test_no_dense_fallback_in_independent_mode) ... ok
+test_no_dense_memory_or_quantifiers (test_buffers.BufferTests.test_no_dense_memory_or_quantifiers) ... ok
+test_probe_aliases_written_index (test_buffers.BufferTests.test_probe_aliases_written_index) ... ok
+test_replay_wrong_page_in_both_precisions (test_buffers.BufferTests.test_replay_wrong_page_in_both_precisions) ... ok
+test_structural_budget_never_accepts_an_incomplete_formula (test_buffers.BufferTests.test_structural_budget_never_accepts_an_incomplete_formula) ... ok
+test_summary_without_contents_forgets_only_its_destination (test_buffers.BufferTests.test_summary_without_contents_forgets_only_its_destination) ... ok
+test_decisions (test_edit_blocks.EditBlocks.test_decisions) ... ok
+test_dynamic_prefix_and_unchanged_input (test_edit_blocks.EditBlocks.test_dynamic_prefix_and_unchanged_input) ... ok
+test_independent_graph_rejects_bad_offsets_and_types (test_edit_blocks.EditBlocks.test_independent_graph_rejects_bad_offsets_and_types) ... ok
+test_observer_preserves_field_even_when_values_are_local (test_edit_blocks.EditBlocks.test_observer_preserves_field_even_when_values_are_local) ... ok
+test_offsets_alignment_and_abi (test_edit_blocks.EditBlocks.test_offsets_alignment_and_abi) ... ok
+test_row_aliases_and_negation (test_edit_blocks.EditBlocks.test_row_aliases_and_negation) ... ok
+test_wrong_word_detected_in_the_last_row (test_edit_blocks.EditBlocks.test_wrong_word_detected_in_the_last_row) ... ok
+
+----------------------------------------------------------------------
+Ran 27 tests in 19.755s
+
+OK
+UTC 2026-12-31T01:05:55Z, exit 0
+
+UTC 2026-12-31T01:06:10Z, Linux AArch64, CPU 7. AID da635e219cf31d603cacc9c16a09cfd1f55d69d4, local tree
+$ python3 -B -u -m verification.serpent_frames ../Serpent
+PASS 13 copied and 10 kept, 16 pages. Original and generated bodies with contracts: 2533 4051 bytes
+PASS both wrong-page E72 80 28
+PASS both source-field E72 80 28
+PASS both other-page E72 93 9
+PASS both load-same-slot E72 138 17
+PASS both refund E72 136 19
+PASS both reset-phase E72 130 17
+aarch64 230 claims 352826 SMT bytes 240 queries
+aarch64 246 claims 376574 SMT bytes 256 queries
+PASS aarch64 0 identical 14312 b0d6b53c9d24b2cd5c2e4fd54380412b95df9724db5b6698fd5bd4b39efe2400
+PASS aarch64 1 identical 6008 e53f3df087da1754634fc8525324613e06fcc79f6a6d4e94b5befe5cbab8225b
+PASS aarch64 2 identical 5904 61a8b485707b4f6dd1401582e4546ffec82844bfa3cc99a00d50d9eac7abd54a
+PASS aarch64 3 identical 6776 e6fe00cf092059965d9fb12d3bef3635cc24174c7b695d798b69fac0c914b7b8
+riscv64 230 claims 352826 SMT bytes 240 queries
+riscv64 246 claims 376574 SMT bytes 256 queries
+PASS riscv64 0 identical 18592 6073fbc775e9a5d997d922910dd59d0c3a33e8f837ee09c8ef0fa07e5a16f408
+PASS riscv64 1 identical 7496 ec9b8f4b19a804519ed9abaec79d4d0c9d525cfe161384e5741dd4da5e52a074
+PASS riscv64 2 identical 7912 9346f6d0d856cac7d823ee0982d89f476b7477ff014f3df87b6538c2cf8a770f
+PASS riscv64 3 identical 8600 248ae61b004c559dc615cbf1c0d546486a8176d6a219c4a908c3d412c3e3cfcf
+x86_64 230 claims 352826 SMT bytes 240 queries
+x86_64 246 claims 376574 SMT bytes 256 queries
+PASS x86_64 0 identical 12624 d106f5c50dc89d8fe34e40f0f337b233fe106f65b5a52af50a41a345fc0756dd
+PASS x86_64 1 identical 7080 dd72a3619d1843e10876b2efb36a71420e6a63584187b57f9b4bd6b5bdb29e6c
+PASS x86_64 2 identical 6920 f4a17aae8c4b99205e82dfe140c08ea6201ccc0bf83dc98ec18993c8c96bbe37
+PASS x86_64 3 identical 7576 9025070f11f823512f37810179b19bf375009091787bb3cc6902851f0d3f1a38
+wasm32 230 claims 352826 SMT bytes 240 queries
+wasm32 246 claims 376574 SMT bytes 256 queries
+PASS wasm32 0 identical 17562 c961103a4ed1dd5978232af63b503e9aeb2433398ae79b2b34305a109131bf68
+PASS wasm32 1 identical 7388 f3ffb5145f67c93674dae9bdacc04f80ed5a9e6daf208817e9b063ce6ed58940
+PASS wasm32 2 identical 6695 f39b4cbce6985819095b45994b437f9ee404e919a467540cdd08c2175deb864e
+PASS wasm32 3 identical 7309 ebf615644255133647beff7b27a031315f98e13c10e55fab980cd19a7cb53e3d
+PASS Rust 246 claims, including preserved fields and untouched pages
+UTC 2026-12-31T01:07:58Z, exit 0
