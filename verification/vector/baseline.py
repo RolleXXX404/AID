@@ -2,7 +2,9 @@
 
 from collections import Counter
 from hashlib import sha256
+import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
@@ -12,6 +14,27 @@ BEFORE = 'ce5a84e4b21b3e92ba6319cb18455b60785814a9'
 AFTER = '27e934af11ba664fde0285f24e61864ee2245574'
 BEFORE_LOOPS = '3c68d58d9d686e1d5ed18629b5e73e54a1386dc8'
 BEFORE_ADVICE = 'e69ea0f9d01b689867df58dee1f27207d4ca778a'
+
+
+def local_git(*args):
+    return subprocess.check_output(
+        ['git', '--no-replace-objects', *args],
+        cwd=ROOT,
+        timeout=60,
+        env=dict(os.environ, GIT_NO_LAZY_FETCH='1', GIT_ALLOW_PROTOCOL='file', GIT_TERMINAL_PROMPT='0'),
+    )
+
+
+def check_snapshots(before, after):
+    for rev in (before, after):
+        if not re.fullmatch('[0-9a-f]{40}', rev):
+            raise SystemExit('specify two complete trusted local commit IDs')
+        try:
+            kind = local_git('cat-file', '-t', rev)
+        except subprocess.CalledProcessError as exc:
+            raise SystemExit(f'local commit is unavailable: {rev}') from exc
+        if kind != b'commit\n':
+            raise SystemExit(f'expected a commit: {rev}')
 
 
 def collect(out, include_simd=False):
@@ -27,6 +50,11 @@ def collect(out, include_simd=False):
     if not paths:
         raise ValueError('no baseline examples')
     original = {}
+    dependencies = {
+        Path('examples/modules/main.aid'): Path('examples/modules/math.aid'),
+        Path('examples/arithmetic/rounding.aid'): Path('library/fixed.aid'),
+        Path('examples/arithmetic/precision.aid'): Path('library/precision/f32.aid'),
+    }
     for path in paths:
         candidate = path
         if path.read_bytes() != (reference / path).read_bytes():
@@ -43,12 +71,9 @@ def collect(out, include_simd=False):
         counts = Counter()
         for path in paths:
             text = original[path].read_text(encoding='utf-8')
-            if path == Path('examples/modules/main.aid'):
-                text = path.with_name('math.aid').read_text(encoding='utf-8') + '\n' + text
-            elif path == Path('examples/arithmetic/rounding.aid'):
-                dependency = Path('library/fixed.aid')
+            if dependency := dependencies.get(path):
                 if dependency.read_bytes() != (reference / dependency).read_bytes():
-                    raise ValueError('baseline fixed arithmetic library changed')
+                    raise ValueError(f'baseline dependency changed: {dependency}')
                 text = dependency.read_text(encoding='utf-8') + '\n' + text
             try:
                 module, proofs = compile_with_proofs(text, target)
@@ -69,7 +94,7 @@ def collect(out, include_simd=False):
                     or ([c.conditions for c in claims] != [c.conditions for c in proofs])
                 ):
                     raise ValueError('retry migration changed code or lost obligations')
-                print(target, 'also checked current retry contract families',flush=True)
+                print(target, 'also checked current retry contract families', flush=True)
             (directory / 'raw.ll').write_bytes(ir.encode())
             (directory / 'abi.json').write_bytes(interface(module).encode())
             for proof in proofs:
@@ -101,9 +126,7 @@ def compare(work, after=AFTER, *, loops=False, before=None):
         print(side, revision, flush=True)
         source = work / (side + '-source')
         source.mkdir()
-        archive = subprocess.check_output(
-            ['git', '--no-replace-objects', 'archive', revision], cwd=ROOT, timeout=60
-        )
+        archive = local_git('archive', revision)
         subprocess.run(['tar', '-xf', '-'], cwd=source, input=archive, check=True, timeout=60)
         subprocess.run(
             [
@@ -131,14 +154,18 @@ def compare(work, after=AFTER, *, loops=False, before=None):
 if __name__ == '__main__':
     if len(sys.argv) == 3 and sys.argv[1] in ('--collect', '--collect-all'):
         collect(Path(sys.argv[2]), sys.argv[1] == '--collect-all')
+    elif len(sys.argv) == 4 and sys.argv[1] == '--snapshots':
+        before, after = sys.argv[2:]
+        check_snapshots(before, after)
+        with TemporaryDirectory(prefix='aid-vector-baseline-') as tmp:
+            compare(Path(tmp), after, loops=True, before=before)
     else:
         if sys.argv[1:] not in ([], ['--head'], ['--loops'], ['--advice']):
-            raise SystemExit('usage: python3 -m verification.vector.baseline [--head | --loops | --advice]')
-        after = (
-            subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True, timeout=30).strip()
-            if sys.argv[1:]
-            else AFTER
-        )
+            raise SystemExit(
+                'usage: python3 -m verification.vector.baseline '
+                '[--head | --loops | --advice | --snapshots BEFORE AFTER]'
+            )
+        after = local_git('rev-parse', 'HEAD').decode('ascii').strip() if sys.argv[1:] else AFTER
         with TemporaryDirectory(prefix='aid-vector-baseline-') as tmp:
             advice = sys.argv[1:] == ['--advice']
             compare(
