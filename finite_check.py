@@ -3,205 +3,115 @@
 from __future__ import annotations
 
 import argparse
-from dataclasses import asdict, replace
+from dataclasses import asdict
 from hashlib import sha256
 from pathlib import Path
 import subprocess
 import sys
 
-from library.finite import Field, Limits, Model, ModelError, Move, explore, replay
-from model import run
+from finite_abi import bind_spec, load_spec, require
+from library.finite import explore, replay
+from library.finite_graph import collect
 from tool_reports import parse, publish, same, verify_source
 
 
-def require(ok, message):
-    if not ok:
-        raise ModelError(message)
-
-
 def bind(module, spec):
-    mandatory = {
-        'format',
-        'version',
-        'step',
-        'fields',
-        'initial',
-        'actions',
-        'invariants',
-        'edges',
-        'limits',
-        'assumptions',
-    }
-    require(
-        type(spec) is dict and mandatory <= spec.keys() <= mandatory | {'can_stop'}, 'incorrect model keys'
+    """Keep the original two-value API for callers that need only the model."""
+    bound = bind_spec(module, spec)
+    return bound.model, bound.limits
+
+
+def _graph(bound, graph):
+    ids = {s: i for i, s in enumerate(graph.visits)}
+    cycle = graph.cycle()
+    data = dict(
+        initial=[ids[s] for s in bound.model.initial],
+        states=[bound.obj(s) for s in ids],
+        depths=[visit.depth for visit in graph.visits.values()],
+        edges=[
+            dict(source=ids[s], action=a, target=ids[t])
+            for s, row in graph.outgoing.items()
+            for a, t in row.items()
+        ],
+        cycle=None if cycle is None else dict(states=[ids[s] for s in cycle.states], actions=cycle.actions),
     )
-    require(
-        spec['format'] == 'aid.model' and type(spec['version']) is int and spec['version'] == 1,
-        'unsupported model',
+    if graph.recovery and graph.recovery.distances is not None:
+        data['policy_steps'] = [graph.recovery.distances[s] for s in ids]
+    return data
+
+
+def _policy(bound, selector, goal, graph):
+    recovery = graph.recovery
+
+    def path(route):
+        return dict(states=[bound.obj(s) for s in route.states], actions=route.actions)
+
+    witness = recovery.witness
+    start = witness.states[0]
+    data = dict(
+        selector=selector,
+        goal=goal,
+        status=recovery.status,
+        prefix=path(graph.path(start)),
+        witness=path(witness),
     )
-    for key in ('invariants', 'edges', 'assumptions'):
-        items = spec[key]
-        require(
-            type(items) is list
-            and all(type(x) is str and x.strip() for x in items)
-            and len(set(items)) == len(items),
-            f'invalid {key}',
+    if recovery.distances is not None:
+        hist = recovery.histogram()
+        data.update(
+            histogram={str(n): v for n, v in hist.items()}, min_steps=min(hist), max_steps=max(hist)
         )
-    require(
-        type(spec['limits']) is dict and set(spec['limits']) == {'depth', 'states', 'attempts', 'queue'},
-        'expected explicit depth, states, attempts and queue',
-    )
-    limits = Limits(**spec['limits'])
-
-    def lookup(name, n):
-        require(type(name) is str and name, 'expected a public procedure name')
-        key = module.resolve(name)
-        require(
-            key in module.exports and module.visible(key) and module.source_name(key) == name,
-            f'expected a public procedure {name!r}',
+    elif recovery.status == 'unavailable':
+        data['unavailable'] = dict(
+            action=recovery.unavailable, code=bound.reader(selector, command=True)(start)
         )
-        p = module.exports[key]
-        require(
-            not p.internal
-            and not p.fp
-            and not p.workspaces
-            and len(p.params) == n
-            and p.result == 32
-            and p.returns is None,
-            f'wrong signature for {name}',
-        )
-        return p
-
-    step = lookup(spec['step'], 2)
-    (param, mutable), (_, command) = step.params
-    record = mutable.record
-    require(
-        record
-        and mutable.kind == 'view'
-        and mutable.mode == 'edit'
-        and not mutable.block
-        and not mutable.buffer,
-        'first argument of step must be an edit record',
-    )
-    require(command.kind == 'int' and command.domain is None and command.width == 32, 'action must be u32')
-    names = tuple(f.name.s for f in record.fields)
-    bounds = spec['fields']
-    require(type(bounds) is dict and set(bounds) == set(names), 'declare the domain of every record field')
-    fields = []
-    for f in record.fields:
-        pair = bounds[f.name.s]
-        require(type(pair) is list and len(pair) == 2, 'expected [start,stop] for each field')
-        field = Field(f.name.s, *pair)
-        require(
-            f.domain is None and f.width in (32, 64) and 0 <= field.start < field.stop <= 1 << f.width,
-            f'field {f.name.s} must fit its unsigned type',
-        )
-        fields.append(field)
-
-    def predicate(name, edge=False):
-        proc = lookup(name, 3 if edge else 1)
-        for i, (_, ty) in enumerate(proc.params):
-            if i == 1:
-                require(ty == command, 'middle argument of edge law must be a u32 action')
-            else:
-                require(
-                    ty.kind == 'view'
-                    and ty.mode == 'loan'
-                    and not ty.block
-                    and not ty.buffer
-                    and ty.record == record,
-                    f'{name} must borrow the same record',
-                )
-        return name
-
-    invariants = tuple(predicate(x) for x in spec['invariants'])
-    edges = tuple(predicate(x, True) for x in spec['edges'])
-    stop = predicate(spec['can_stop']) if 'can_stop' in spec else None
-    require(
-        type(spec['initial']) is list
-        and all(type(s) is dict and set(s) == set(names) for s in spec['initial']),
-        'expected complete initial records',
-    )
-    actions = spec['actions']
-    require(
-        type(actions) is dict
-        and all(type(v) is int and 0 <= v < 2**32 for v in actions.values())
-        and len(set(actions.values())) == len(actions),
-        'expected distinct u32 action codes',
-    )
-    actions = actions.copy()
-    transition_name = spec['step']
-
-    def values(state):
-        return tuple(state[name] for name in names)
-
-    def obj(state):
-        return dict(zip(names, state, strict=True))
-
-    def advance(state, label):
-        out = run(module, transition_name, [obj(state), actions[label]])
-        target = values(out['objects'][param.s])
-        if out['result'] == 0:
-            return target
-        if out['result'] != 1:
-            return Move(target, f'invalid status {out["result"]}')
-        if target != state or any(e[0] == 'store' for e in out['events']):
-            return Move(target, 'disabled action wrote state')
-        return None
-
-    def laws(names, args):
-        for name in names:
-            status = run(module, name, args)['result']
-            if status != 0:
-                return f'{name}={status}'
-        return None
-
-    def invariant(state):
-        return laws(invariants, [obj(state)])
-
-    def edge(state, label, target):
-        return laws(edges, [obj(state), actions[label], obj(target)])
-
-    def can_stop(state):
-        if stop is None:
-            return False
-        value = run(module, stop, [obj(state)])['result']
-        require(value in (0, 1), 'can_stop must return 0 or 1')
-        return value == 1
-
-    initial = tuple(values(s) for s in spec['initial'])
-    return Model(tuple(fields), initial, tuple(actions), advance, invariant, edge, can_stop), limits
+    return data
 
 
-def evaluate(raw, manifest, *, rust=False, step=None, overrides=None):
-    spec = parse(manifest)
-    require(type(spec) is dict, 'expected a model object')
-    if step is not None:
-        require('step' in spec, 'missing step')
-        spec['step'] = step
-    model, limits = bind(verify_source(raw, rust), spec)
-    if overrides:
-        limits = replace(limits, **overrides)
-    result = explore(model, limits)
-    report = asdict(result)
-    if result.trace:
-        # The report can contain a violation only after fresh execution
-        # of every action and the same final failed law.
-        replay(model, result.trace)
-        names = tuple(f.name for f in model.fields)
-        report['trace']['states'] = [dict(zip(names, v, strict=True)) for v in result.trace.states]
-    return dict(
+def metadata(raw, manifest, rust, bound):
+    report = dict(
         format='aid.model.result',
         version=1,
         source_sha256=sha256(raw).hexdigest(),
         spec_sha256=sha256(manifest).hexdigest(),
-        step=spec['step'],
-        assumptions=spec['assumptions'],
-        actions=spec['actions'],
+        step=bound.name,
+        assumptions=list(bound.assumptions),
+        actions=dict(bound.actions),
         interpreter='Python',
         checked_frontends=['Python', 'Rust'] if rust else ['Python'],
-        **report,
     )
+    if bound.domain:
+        report['action_enum'] = bound.module.source_name(bound.domain.name.s)
+    return report
+
+
+def evaluate(raw, manifest, *, rust=False, step=None, overrides=None, graph=False, policy=None, goal=None):
+    require(type(graph) is bool, 'expected boolean graph flag')
+    require(policy is not None or goal is None, '--goal requires --policy')
+    bound = load_spec(verify_source(raw, rust), manifest, step=step, overrides=overrides)
+    goal = bound.can_stop if goal is None else goal
+    choice = None if policy is None else bound.policy(policy, goal)
+    index = None
+    if graph or choice is not None:
+        result, index = collect(bound.model, bound.limits, edges=graph, policy=choice)
+    else:
+        result = explore(bound.model, bound.limits)
+    report = asdict(result)
+    if result.trace:
+        # Even with observers installed, the primary counterexample must
+        # replay against the original model and its exact failed law.
+        replay(bound.model, result.trace)
+        report['trace']['states'] = [bound.obj(v) for v in result.trace.states]
+    if graph:
+        report['graph'] = _graph(bound, index) if index is not None else None
+    if choice is not None:
+        report['model_status'] = result.status
+        if index is not None:
+            report['policy'] = _policy(bound, policy, goal, index)
+            if index.recovery.status != 'terminates':
+                report['status'] = 'violation'
+        else:
+            report['policy'] = dict(selector=policy, goal=goal, status='unchecked')
+    return {**metadata(raw, manifest, rust, bound), **report}
 
 
 def main(argv):
@@ -209,6 +119,15 @@ def main(argv):
     parser.add_argument('source', type=Path)
     parser.add_argument('--spec', type=Path, required=True)
     parser.add_argument('--step', help='use another checked transition')
+    parser.add_argument(
+        '--graph', action='store_true', help='include visited states and labelled edges on closure'
+    )
+    parser.add_argument(
+        '--policy',
+        metavar='NAME',
+        help='require that selecting this action reaches the goal from every visited state',
+    )
+    parser.add_argument('--goal', metavar='NAME', help='1 at a policy goal, 0 otherwise (default can_stop)')
     for option in ('depth', 'states', 'attempts', 'queue'):
         parser.add_argument('--' + option, type=int)
     parser.add_argument('--rust', action='store_true', help='require identical raw LLVM IR from Rust')
@@ -228,6 +147,9 @@ def main(argv):
             rust=args.rust,
             step=args.step,
             overrides=changes,
+            graph=args.graph,
+            policy=args.policy,
+            goal=args.goal,
         )
         if args.replay:
             # Never take bounds or decisions from the saved report. Reproduce

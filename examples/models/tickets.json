@@ -1,0 +1,13 @@
+{
+  "format": "aid.model",
+  "version": 1,
+  "step": "deliver",
+  "fields": {"head": [1,4], "delayed": [0,3], "paid": [0,3]},
+  "initial": [{"head": 1, "delayed": 0, "paid": 0}],
+  "actions": "Command",
+  "invariants": ["order", "account"],
+  "edges": [],
+  "can_stop": "done",
+  "limits": {"depth": 12, "states": 27, "attempts": 108, "queue": 27},
+  "assumptions": ["Два номера без повторного использования.", "Команда выполняется за один атомарный переход."]
+}

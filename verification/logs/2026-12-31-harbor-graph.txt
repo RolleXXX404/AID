@@ -1,0 +1,237 @@
+UTC 2026-12-31T15:14:08Z, local changes to 1dd6d981dc27a5c0e912aac6a93abcfdfe0a7cdd, Linux AArch64
+$ PYTHONPATH=tests python3 -B -m unittest -v test_finite_graph test_finite
+test_fresh_cli_reproduction_detects_changed_graph_or_policy (test_finite_graph.ActionModels.test_fresh_cli_reproduction_detects_changed_graph_or_policy) ... ok
+test_graph_policy_and_unsigned_extremes (test_finite_graph.ActionModels.test_graph_policy_and_unsigned_extremes) ... ok
+test_hidden_and_wrong_domains_and_modes (test_finite_graph.ActionModels.test_hidden_and_wrong_domains_and_modes) ... ok
+test_policy_failure_does_not_change_the_search (test_finite_graph.ActionModels.test_policy_failure_does_not_change_the_search) ... ok
+test_public_tickets_example (test_finite_graph.ActionModels.test_public_tickets_example) ... ok
+test_qualified_visible_enum_and_raw_command (test_finite_graph.ActionModels.test_qualified_visible_enum_and_raw_command) ... ok
+test_exactly_once_even_when_a_successor_was_seen (test_finite_graph.ObserverTests.test_exactly_once_even_when_a_successor_was_seen) ... ok
+test_failed_checks_are_observable_but_no_partial_graph_is_exposed (test_finite_graph.ObserverTests.test_failed_checks_are_observable_but_no_partial_graph_is_exposed) ... ok
+test_graph_against_all_three_vertex_tables (test_finite_graph.ObserverTests.test_graph_against_all_three_vertex_tables) ... ok
+test_no_recursion_on_long_policy_and_unrestricted_graph (test_finite_graph.ObserverTests.test_no_recursion_on_long_policy_and_unrestricted_graph) ... ok
+test_parent_links_and_directed_cycles (test_finite_graph.ObserverTests.test_parent_links_and_directed_cycles) ... ok
+test_policy_against_exhaustive_simulation (test_finite_graph.ObserverTests.test_policy_against_exhaustive_simulation) ... ok
+test_recovery_visits_each_state_once_without_replaying_steps (test_finite_graph.ObserverTests.test_recovery_visits_each_state_once_without_replaying_steps) ... ok
+test_cli_rechecks_claims_and_rejects_modified_file (test_finite.AidModels.test_cli_rechecks_claims_and_rejects_modified_file) ... ok
+test_disabled_writes_and_stale_status (test_finite.AidModels.test_disabled_writes_and_stale_status) ... ok
+test_spec_does_not_hide_state_or_unknown_fields (test_finite.AidModels.test_spec_does_not_hide_state_or_unknown_fields) ... ok
+test_verified_local_steps_can_violate_a_global_law (test_finite.AidModels.test_verified_local_steps_can_violate_a_global_law) ... ok
+test_all_4096_three_state_transition_tables (test_finite.FiniteModels.test_all_4096_three_state_transition_tables) ... ok
+test_budget_is_unknown_and_never_implicit_success (test_finite.FiniteModels.test_budget_is_unknown_and_never_implicit_success) ... ok
+test_hidden_edge_into_seen_state_and_damaged_traces (test_finite.FiniteModels.test_hidden_edge_into_seen_state_and_damaged_traces) ... ok
+test_initial_states_and_shallower_deadlocks_take_priority (test_finite.FiniteModels.test_initial_states_and_shallower_deadlocks_take_priority) ... ok
+test_shape_and_callbacks_must_be_explicit (test_finite.FiniteModels.test_shape_and_callbacks_must_be_explicit) ... ok
+
+----------------------------------------------------------------------
+Ran 22 tests in 8.580s
+
+OK
+UTC 2026-12-31T15:14:17Z, exit 0
+
+UTC 2026-12-31T15:09:38Z, Linux AArch64, CPU 7, AID 1dd6d981dc27a5c0e912aac6a93abcfdfe0a7cdd, local tree
+$ python3 -B -u -m verification.finite_models
+play 0 unknown 0 1 0 1 1
+play 1 unknown 1 2 1 3 1
+play 2 unknown 2 4 3 6 2
+play 3 unknown 3 7 6 11 3
+play 7 unknown 7 20 24 38 4
+play 8 closed 8 21 26 42 4
+play 9 closed 8 21 26 42 4
+play 12 closed 8 21 26 42 4
+refund 0 unknown 0 1 0 1 1
+refund 1 unknown 1 2 1 3 1
+refund 2 violation 2 3 3 4 1
+refund 3 violation 2 3 3 4 1
+refund 7 violation 2 3 3 4 1
+refund 8 violation 2 3 3 4 1
+refund 9 violation 2 3 3 4 1
+refund 12 violation 2 3 3 4 1
+PASS interpreter 600 cases including two disabled codes, 20 violated payment laws
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 O0 600 cases 1736 60e7f86fef7f8e080118f50d725acdfac2349e046280615462e7db15e4987389
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 O1 600 cases 936 ff0fe014f78f442e1dec6729518164709adfb27c7bbe1529e9c6fa2ec439db24
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 O2 600 cases 936 ff0fe014f78f442e1dec6729518164709adfb27c7bbe1529e9c6fa2ec439db24
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 O3 600 cases 944 2d6809b6ddeeeed47c2fa0842add3dc3bec6577317a0a91445e83c1305d8b60f
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 O0 600 cases 2320 fedfad0d249e9984a2582bc113a752383b9f5a36dc0384d01d4bb2cc954102b7
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 O1 600 cases 1072 aabd2dc19b1b82eb792090063c8bcfb1695189a783ae040dd404b770556befc2
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 O2 600 cases 1072 aabd2dc19b1b82eb792090063c8bcfb1695189a783ae040dd404b770556befc2
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 O3 600 cases 1072 aabd2dc19b1b82eb792090063c8bcfb1695189a783ae040dd404b770556befc2
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 O0 600 cases 1472 79e8619da19dd296a15b348be24671bfacfaf899fd3fa720adad27bf65e2244e
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 O1 600 cases 824 abd4cab063b609c7e871e7403a6766b47a7373e95425cb396aa4a697bc253a2d
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 O2 600 cases 824 abd4cab063b609c7e871e7403a6766b47a7373e95425cb396aa4a697bc253a2d
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 O3 600 cases 824 abd4cab063b609c7e871e7403a6766b47a7373e95425cb396aa4a697bc253a2d
+PASS Node Wasm32 C11 guest, zero imports
+PASS wasm32 O0 600 cases 1028 a2e97512a1e88a3e1416f94ca097728ccb7e643fb02054bf5e4be6edf79b981e
+PASS Node Wasm32 C11 guest, zero imports
+PASS wasm32 O1 600 cases 588 021441b983ad3eed527fe033dbd640dec93a425bb7ee4d5601d6a10760f94450
+PASS Node Wasm32 C11 guest, zero imports
+PASS wasm32 O2 600 cases 557 317b403f9b5bce9be7ef10c5a4437c93b0b3c65ba81025a452cebb173a715b87
+PASS Node Wasm32 C11 guest, zero imports
+PASS wasm32 O3 600 cases 557 317b403f9b5bce9be7ef10c5a4437c93b0b3c65ba81025a452cebb173a715b87
+UTC 2026-12-31T15:09:51Z, exit 0
+
+UTC 2026-12-31T15:09:51Z, Linux AArch64, CPU 7, AID 1dd6d981dc27a5c0e912aac6a93abcfdfe0a7cdd, local tree
+$ python3 -B -u -m verification.finite_protocol
+Limits {'depth': 32, 'states': 50000, 'attempts': 800000, 'queue': 50000} two slots, two participants, three requests, explicit polling steps
+{"scenario":"fresh","status":"closed","depth":24,"max_transition_depth":25,"states":2464,"transitions":6916,"attempts":39424,"queue_peak":208}
+{"scenario":"drained","status":"closed","depth":24,"max_transition_depth":25,"states":744,"transitions":1737,"attempts":11904,"queue_peak":68}
+{"scenario":"slot-tag","status":"violation","depth":9,"max_transition_depth":9,"states":293,"transitions":615,"attempts":2979,"queue_peak":110,"reason":"stale_ack","trace":[{"actor":"client","op":"WAIT","data":{"req":1,"slot":0,"sqe":[29,0,1,0,0,0,0,0]},"after":{"posted":1,"taken":0,"phase":"idle","poll":null,"pending":0,"queue":[],"attempted":false,"cancelled":0,"withdraw":[],"sent":0,"peer":null,"bits":0,"used":0,"drained":0,"cq":[],"owned":1,"ack":0,"skipped":0,"released":0,"discarded":0}},{"actor":"client","op":"WAIT","data":{"req":2,"slot":1,"sqe":[29,1,2,0,0,0,0,0]},"after":{"posted":2,"taken":0,"phase":"idle","poll":null,"pending":0,"queue":[],"attempted":false,"cancelled":0,"withdraw":[],"sent":0,"peer":null,"bits":0,"used":0,"drained":0,"cq":[],"owned":3,"ack":0,"skipped":0,"released":0,"discarded":0}},{"actor":"poll","op":"take","data":{"req":1},"after":{"posted":2,"taken":1,"phase":"taken","poll":null,"pending":0,"queue":[],"attempted":false,"cancelled":0,"withdraw":[],"sent":0,"peer":null,"bits":0,"used":0,"drained":0,"cq":[],"owned":3,"ack":0,"skipped":0,"released":0,"discarded":0}},{"actor":"client","op":"WAIT","data":{"req":3,"slot":0,"sqe":[29,0,3,0,0,0,0,0]},"after":{"posted":3,"taken":1,"phase":"taken","poll":null,"pending":0,"queue":[],"attempted":false,"cancelled":0,"withdraw":[],"sent":0,"peer":null,"bits":0,"used":0,"drained":0,"cq":[],"owned":7,"ack":0,"skipped":0,"released":0,"discarded":0}},{"actor":"poll","op":"add","data":{"req":1},"after":{"posted":3,"taken":1,"phase":"added","poll":null,"pending":1,"queue":[],"attempted":false,"cancelled":0,"withdraw":[],"sent":0,"peer":null,"bits":0,"used":0,"drained":0,"cq":[],"owned":7,"ack":0,"skipped":0,"released":0,"discarded":0}},{"actor":"poll","op":"enqueue","data":{"req":1},"after":{"posted":3,"taken":1,"phase":"check","poll":null,"pending":1,"queue":[1],"attempted":false,"cancelled":0,"withdraw":[],"sent":0,"peer":null,"bits":0,"used":0,"drained":0,"cq":[],"owned":7,"ack":0,"skipped":0,"released":0,"discarded":0}},{"actor":"peer","op":"SIGNAL","data":{"for":1,"handle":1,"mask":1},"after":{"posted":3,"taken":1,"phase":"check","poll":null,"pending":1,"queue":[],"attempted":false,"cancelled":0,"withdraw":[],"sent":1,"peer":[1,1],"bits":0,"used":0,"drained":0,"cq":[],"owned":7,"ack":0,"skipped":0,"released":0,"discarded":0}},{"actor":"peer","op":"deliver","data":{"req":1,"sources":[1],"gone":false},"after":{"posted":3,"taken":1,"phase":"check","poll":null,"pending":0,"queue":[],"attempted":false,"cancelled":0,"withdraw":[],"sent":1,"peer":null,"bits":0,"used":1,"drained":0,"cq":[[1,0,1]],"owned":7,"ack":0,"skipped":0,"released":0,"discarded":0}},{"actor":"client","op":"ACK","data":{"cqe":[0,0,1,0],"probes":[{"candidate":3,"expected":[0,0,1,0],"result":0}],"accepted_as":3},"after":{"posted":3,"taken":1,"phase":"check","poll":null,"pending":0,"queue":[],"attempted":false,"cancelled":0,"withdraw":[],"sent":1,"peer":null,"bits":0,"used":1,"drained":0,"cq":[],"owned":3,"ack":4,"skipped":0,"released":0,"discarded":0}}]}
+{"scenario":"shared-notify","status":"closed","depth":26,"max_transition_depth":27,"states":1699,"transitions":4450,"attempts":27184,"queue_peak":126}
+{"scenario":"unsafe-shared","status":"violation","depth":20,"max_transition_depth":20,"states":874,"transitions":2051,"attempts":13194,"queue_peak":88,"reason":"stale_signal","trace":[{"actor":"client","op":"WAIT","data":{"req":1,"slot":0,"sqe":[29,4294967296,1,0,0,0,0,0]},"after":{"posted":1,"taken":0,"phase":"idle","poll":null,"pending":0,"queue":[],"attempted":false,"cancelled":0,"withdraw":[],"sent":0,"peer":null,"bits":0,"used":0,"drained":0,"cq":[],"owned":1,"ack":0,"skipped":0,"released":0,"discarded":0}},{"actor":"client","op":"WAIT","data":{"req":2,"slot":1,"sqe":[29,4294967297,2,0,0,0,0,0]},"after":{"posted":2,"taken":0,"phase":"idle","poll":null,"pending":0,"queue":[],"attempted":false,"cancelled":0,"withdraw":[],"sent":0,"peer":null,"bits":0,"used":0,"drained":0,"cq":[],"owned":3,"ack":0,"skipped":0,"released":0,"discarded":0}},{"actor":"poll","op":"take","data":{"req":1},"after":{"posted":2,"taken":1,"phase":"taken","poll":null,"pending":0,"queue":[],"attempted":false,"cancelled":0,"withdraw":[],"sent":0,"peer":null,"bits":0,"used":0,"drained":0,"cq":[],"owned":3,"ack":0,"skipped":0,"released":0,"discarded":0}},{"actor":"poll","op":"add","data":{"req":1},"after":{"posted":2,"taken":1,"phase":"added","poll":null,"pending":1,"queue":[],"attempted":false,"cancelled":0,"withdraw":[],"sent":0,"peer":null,"bits":0,"used":0,"drained":0,"cq":[],"owned":3,"ack":0,"skipped":0,"released":0,"discarded":0}},{"actor":"client","op":"CANCEL","data":{"tag":4294967296,"count":1,"removed":[1]},"after":{"posted":2,"taken":1,"phase":"added","poll":null,"pending":0,"queue":[],"attempted":true,"cancelled":1,"withdraw":[1],"sent":0,"peer":null,"bits":0,"used":0,"drained":0,"cq":[[1,-11,0]],"owned":3,"ack":0,"skipped":0,"released":0,"discarded":0}},{"actor":"client","op":"withdraw","data":{"req":1},"after":{"posted":2,"taken":1,"phase":"added","poll":null,"pending":0,"queue":[],"attempted":true,"cancelled":1,"withdraw":[],"sent":0,"peer":null,"bits":0,"used":0,"drained":0,"cq":[[1,-11,0]],"owned":3,"ack":0,"skipped":0,"released":0,"discarded":0}},{"actor":"client","op":"ACK","data":{"cqe":[4294967296,4294967285,0,0],"probes":[{"candidate":1,"expected":[4294967296,4294967285,0,0],"result":0}],"accepted_as":1},"after":{"posted":2,"taken":1,"phase":"added","poll":null,"pending":0,"queue":[],"attempted":true,"cancelled":1,"withdraw":[],"sent":0,"peer":null,"bits":0,"used":0,"drained":0,"cq":[],"owned":2,"ack":1,"skipped":0,"released":0,"discarded":0}},{"actor":"client","op":"WAIT","data":{"req":3,"slot":0,"sqe":[29,8589934592,1,0,0,0,0,0]},"after":{"posted":3,"taken":1,"phase":"added","poll":null,"pending":0,"queue":[],"attempted":true,"cancelled":1,"withdraw":[],"sent":0,"peer":null,"bits":0,"used":0,"drained":0,"cq":[],"owned":6,"ack":1,"skipped":0,"released":0,"discarded":0}},{"actor":"poll","op":"enqueue","data":{"req":1},"after":{"posted":3,"taken":1,"phase":"check","poll":null,"pending":0,"queue":[1],"attempted":true,"cancelled":1,"withdraw":[],"sent":0,"peer":null,"bits":0,"used":0,"drained":0,"cq":[],"owned":6,"ack":1,"skipped":0,"released":0,"discarded":0}},{"actor":"poll","op":"recheck","data":{"req":1,"active":false,"withdraw":true},"after":{"posted":3,"taken":1,"phase":"idle","poll":null,"pending":0,"queue":[],"attempted":true,"cancelled":1,"withdraw":[],"sent":0,"peer":null,"bits":0,"used":0,"drained":0,"cq":[],"owned":6,"ack":1,"skipped":0,"released":0,"discarded":0}},{"actor":"poll","op":"take","data":{"req":2},"after":{"posted":3,"taken":2,"phase":"taken","poll":null,"pending":0,"queue":[],"attempted":true,"cancelled":1,"withdraw":[],"sent":0,"peer":null,"bits":0,"used":0,"drained":0,"cq":[],"owned":6,"ack":1,"skipped":0,"released":0,"discarded":0}},{"actor":"poll","op":"add","data":{"req":2},"after":{"posted":3,"taken":2,"phase":"added","poll":null,"pending":2,"queue":[],"attempted":true,"cancelled":1,"withdraw":[],"sent":0,"peer":null,"bits":0,"used":0,"drained":0,"cq":[],"owned":6,"ack":1,"skipped":0,"released":0,"discarded":0}},{"actor":"poll","op":"enqueue","data":{"req":2},"after":{"posted":3,"taken":2,"phase":"check","poll":null,"pending":2,"queue":[2],"attempted":true,"cancelled":1,"withdraw":[],"sent":0,"peer":null,"bits":0,"used":0,"drained":0,"cq":[],"owned":6,"ack":1,"skipped":0,"released":0,"discarded":0}},{"actor":"poll","op":"recheck","data":{"req":2,"active":true,"withdraw":false},"after":{"posted":3,"taken":2,"phase":"idle","poll":null,"pending":2,"queue":[2],"attempted":true,"cancelled":1,"withdraw":[],"sent":0,"peer":null,"bits":0,"used":0,"drained":0,"cq":[],"owned":6,"ack":1,"skipped":0,"released":0,"discarded":0}},{"actor":"poll","op":"take","data":{"req":3},"after":{"posted":3,"taken":3,"phase":"taken","poll":null,"pending":2,"queue":[2],"attempted":true,"cancelled":1,"withdraw":[],"sent":0,"peer":null,"bits":0,"used":0,"drained":0,"cq":[],"owned":6,"ack":1,"skipped":0,"released":0,"discarded":0}},{"actor":"poll","op":"add","data":{"req":3},"after":{"posted":3,"taken":3,"phase":"added","poll":null,"pending":6,"queue":[2],"attempted":true,"cancelled":1,"withdraw":[],"sent":0,"peer":null,"bits":0,"used":0,"drained":0,"cq":[],"owned":6,"ack":1,"skipped":0,"released":0,"discarded":0}},{"actor":"poll","op":"enqueue","data":{"req":3},"after":{"posted":3,"taken":3,"phase":"check","poll":null,"pending":6,"queue":[2,3],"attempted":true,"cancelled":1,"withdraw":[],"sent":0,"peer":null,"bits":0,"used":0,"drained":0,"cq":[],"owned":6,"ack":1,"skipped":0,"released":0,"discarded":0}},{"actor":"peer","op":"SIGNAL","data":{"for":1,"handle":1,"mask":1},"after":{"posted":3,"taken":3,"phase":"check","poll":null,"pending":6,"queue":[2],"attempted":true,"cancelled":1,"withdraw":[],"sent":1,"peer":[3,1],"bits":0,"used":0,"drained":0,"cq":[],"owned":6,"ack":1,"skipped":0,"released":0,"discarded":0}},{"actor":"peer","op":"deliver","data":{"req":3,"sources":[1],"gone":false},"after":{"posted":3,"taken":3,"phase":"check","poll":null,"pending":2,"queue":[2],"attempted":true,"cancelled":1,"withdraw":[],"sent":1,"peer":null,"bits":0,"used":1,"drained":0,"cq":[[3,0,1]],"owned":6,"ack":1,"skipped":0,"released":0,"discarded":0}},{"actor":"client","op":"ACK","data":{"cqe":[8589934592,0,1,0],"probes":[{"candidate":3,"expected":[8589934592,0,1,0],"result":0}],"accepted_as":3},"after":{"posted":3,"taken":3,"phase":"check","poll":null,"pending":2,"queue":[2],"attempted":true,"cancelled":1,"withdraw":[],"sent":1,"peer":null,"bits":0,"used":1,"drained":0,"cq":[],"owned":2,"ack":5,"skipped":0,"released":0,"discarded":0}}]}
+{"scenario":"duplicate","status":"violation","depth":7,"max_transition_depth":7,"states":145,"transitions":281,"attempts":1320,"queue_peak":62,"reason":"double_completion","trace":[{"actor":"client","op":"WAIT","data":{"req":1,"slot":0,"sqe":[29,4294967296,1,0,0,0,0,0]},"after":{"posted":1,"taken":0,"phase":"idle","poll":null,"pending":0,"queue":[],"attempted":false,"cancelled":0,"withdraw":[],"sent":0,"peer":null,"bits":0,"used":0,"drained":0,"cq":[],"owned":1,"ack":0,"skipped":0,"released":0,"discarded":0}},{"actor":"poll","op":"take","data":{"req":1},"after":{"posted":1,"taken":1,"phase":"taken","poll":null,"pending":0,"queue":[],"attempted":false,"cancelled":0,"withdraw":[],"sent":0,"peer":null,"bits":0,"used":0,"drained":0,"cq":[],"owned":1,"ack":0,"skipped":0,"released":0,"discarded":0}},{"actor":"poll","op":"add","data":{"req":1},"after":{"posted":1,"taken":1,"phase":"added","poll":null,"pending":1,"queue":[],"attempted":false,"cancelled":0,"withdraw":[],"sent":0,"peer":null,"bits":0,"used":0,"drained":0,"cq":[],"owned":1,"ack":0,"skipped":0,"released":0,"discarded":0}},{"actor":"client","op":"CANCEL","data":{"tag":4294967296,"count":1,"removed":[1]},"after":{"posted":1,"taken":1,"phase":"added","poll":null,"pending":0,"queue":[],"attempted":true,"cancelled":1,"withdraw":[1],"sent":0,"peer":null,"bits":0,"used":0,"drained":0,"cq":[[1,-11,0]],"owned":1,"ack":0,"skipped":0,"released":0,"discarded":0}},{"actor":"poll","op":"enqueue","data":{"req":1},"after":{"posted":1,"taken":1,"phase":"check","poll":null,"pending":0,"queue":[1],"attempted":true,"cancelled":1,"withdraw":[1],"sent":0,"peer":null,"bits":0,"used":0,"drained":0,"cq":[[1,-11,0]],"owned":1,"ack":0,"skipped":0,"released":0,"discarded":0}},{"actor":"peer","op":"SIGNAL","data":{"for":1,"handle":1,"mask":1},"after":{"posted":1,"taken":1,"phase":"check","poll":null,"pending":0,"queue":[],"attempted":true,"cancelled":1,"withdraw":[1],"sent":1,"peer":[1,1],"bits":0,"used":0,"drained":0,"cq":[[1,-11,0]],"owned":1,"ack":0,"skipped":0,"released":0,"discarded":0}},{"actor":"peer","op":"deliver","data":{"req":1,"sources":[1],"gone":true},"after":{"posted":1,"taken":1,"phase":"check","poll":null,"pending":0,"queue":[],"attempted":true,"cancelled":1,"withdraw":[1],"sent":1,"peer":null,"bits":0,"used":1,"drained":0,"cq":[[1,-11,0],[1,0,1]],"owned":1,"ack":0,"skipped":0,"released":0,"discarded":0}}]}
+{"scenario":"abandon","status":"violation","depth":4,"max_transition_depth":4,"states":25,"transitions":40,"attempts":195,"queue_peak":13,"reason":"lost_ownership","trace":[{"actor":"client","op":"WAIT","data":{"req":1,"slot":0,"sqe":[29,4294967296,1,0,0,0,0,0]},"after":{"posted":1,"taken":0,"phase":"idle","poll":null,"pending":0,"queue":[],"attempted":false,"cancelled":0,"withdraw":[],"sent":0,"peer":null,"bits":0,"used":0,"drained":0,"cq":[],"owned":1,"ack":0,"skipped":0,"released":0,"discarded":0}},{"actor":"poll","op":"take","data":{"req":1},"after":{"posted":1,"taken":1,"phase":"taken","poll":null,"pending":0,"queue":[],"attempted":false,"cancelled":0,"withdraw":[],"sent":0,"peer":null,"bits":0,"used":0,"drained":0,"cq":[],"owned":1,"ack":0,"skipped":0,"released":0,"discarded":0}},{"actor":"poll","op":"add","data":{"req":1},"after":{"posted":1,"taken":1,"phase":"added","poll":null,"pending":1,"queue":[],"attempted":false,"cancelled":0,"withdraw":[],"sent":0,"peer":null,"bits":0,"used":0,"drained":0,"cq":[],"owned":1,"ack":0,"skipped":0,"released":0,"discarded":0}},{"actor":"client","op":"CANCEL","data":{"tag":4294967296,"count":1,"removed":[1]},"after":{"posted":1,"taken":1,"phase":"added","poll":null,"pending":0,"queue":[],"attempted":true,"cancelled":1,"withdraw":[1],"sent":0,"peer":null,"bits":0,"used":0,"drained":0,"cq":[[1,-11,0]],"owned":0,"ack":0,"skipped":0,"released":0,"discarded":0}}]}
+{"scenario":"no-recheck","status":"violation","depth":7,"max_transition_depth":7,"states":136,"transitions":268,"attempts":1259,"queue_peak":57,"reason":"orphan_waiter","trace":[{"actor":"client","op":"WAIT","data":{"req":1,"slot":0,"sqe":[29,4294967296,1,0,0,0,0,0]},"after":{"posted":1,"taken":0,"phase":"idle","poll":null,"pending":0,"queue":[],"attempted":false,"cancelled":0,"withdraw":[],"sent":0,"peer":null,"bits":0,"used":0,"drained":0,"cq":[],"owned":1,"ack":0,"skipped":0,"released":0,"discarded":0}},{"actor":"poll","op":"take","data":{"req":1},"after":{"posted":1,"taken":1,"phase":"taken","poll":null,"pending":0,"queue":[],"attempted":false,"cancelled":0,"withdraw":[],"sent":0,"peer":null,"bits":0,"used":0,"drained":0,"cq":[],"owned":1,"ack":0,"skipped":0,"released":0,"discarded":0}},{"actor":"poll","op":"add","data":{"req":1},"after":{"posted":1,"taken":1,"phase":"added","poll":null,"pending":1,"queue":[],"attempted":false,"cancelled":0,"withdraw":[],"sent":0,"peer":null,"bits":0,"used":0,"drained":0,"cq":[],"owned":1,"ack":0,"skipped":0,"released":0,"discarded":0}},{"actor":"client","op":"CANCEL","data":{"tag":4294967296,"count":1,"removed":[1]},"after":{"posted":1,"taken":1,"phase":"added","poll":null,"pending":0,"queue":[],"attempted":true,"cancelled":1,"withdraw":[1],"sent":0,"peer":null,"bits":0,"used":0,"drained":0,"cq":[[1,-11,0]],"owned":1,"ack":0,"skipped":0,"released":0,"discarded":0}},{"actor":"client","op":"withdraw","data":{"req":1},"after":{"posted":1,"taken":1,"phase":"added","poll":null,"pending":0,"queue":[],"attempted":true,"cancelled":1,"withdraw":[],"sent":0,"peer":null,"bits":0,"used":0,"drained":0,"cq":[[1,-11,0]],"owned":1,"ack":0,"skipped":0,"released":0,"discarded":0}},{"actor":"poll","op":"enqueue","data":{"req":1},"after":{"posted":1,"taken":1,"phase":"check","poll":null,"pending":0,"queue":[1],"attempted":true,"cancelled":1,"withdraw":[],"sent":0,"peer":null,"bits":0,"used":0,"drained":0,"cq":[[1,-11,0]],"owned":1,"ack":0,"skipped":0,"released":0,"discarded":0}},{"actor":"poll","op":"recheck","data":{"req":1,"active":false,"withdraw":false},"after":{"posted":1,"taken":1,"phase":"idle","poll":null,"pending":0,"queue":[1],"attempted":true,"cancelled":1,"withdraw":[],"sent":0,"peer":null,"bits":0,"used":0,"drained":0,"cq":[[1,-11,0]],"owned":1,"ack":0,"skipped":0,"released":0,"discarded":0}}]}
+{"scenario":"cycle","status":"violation","depth":15,"max_transition_depth":15,"states":27,"transitions":37,"attempts":432,"queue_peak":3,"reason":"deadlock","trace":[{"actor":"client","op":"WAIT","data":{"req":1,"slot":0,"sqe":[29,4294967296,1,0,0,0,0,0]},"after":{"posted":1,"taken":0,"phase":"idle","poll":null,"pending":0,"queue":[],"attempted":false,"cancelled":0,"withdraw":[],"sent":0,"peer":null,"bits":0,"used":0,"drained":0,"cq":[],"owned":1,"ack":0,"skipped":0,"released":0,"discarded":0}},{"actor":"client","op":"WAIT","data":{"req":2,"slot":1,"sqe":[29,4294967297,2,0,0,0,0,0]},"after":{"posted":2,"taken":0,"phase":"idle","poll":null,"pending":0,"queue":[],"attempted":false,"cancelled":0,"withdraw":[],"sent":0,"peer":null,"bits":0,"used":0,"drained":0,"cq":[],"owned":3,"ack":0,"skipped":0,"released":0,"discarded":0}},{"actor":"poll","op":"take","data":{"req":1},"after":{"posted":2,"taken":1,"phase":"taken","poll":null,"pending":0,"queue":[],"attempted":false,"cancelled":0,"withdraw":[],"sent":0,"peer":null,"bits":0,"used":0,"drained":0,"cq":[],"owned":3,"ack":0,"skipped":0,"released":0,"discarded":0}},{"actor":"client","op":"WAIT","data":{"req":3,"slot":0,"sqe":[29,8589934592,3,0,0,0,0,0]},"after":{"posted":3,"taken":1,"phase":"taken","poll":null,"pending":0,"queue":[],"attempted":false,"cancelled":0,"withdraw":[],"sent":0,"peer":null,"bits":0,"used":0,"drained":0,"cq":[],"owned":7,"ack":0,"skipped":0,"released":0,"discarded":0}},{"actor":"poll","op":"add","data":{"req":1},"after":{"posted":3,"taken":1,"phase":"added","poll":null,"pending":1,"queue":[],"attempted":false,"cancelled":0,"withdraw":[],"sent":0,"peer":null,"bits":0,"used":0,"drained":0,"cq":[],"owned":7,"ack":0,"skipped":0,"released":0,"discarded":0}},{"actor":"poll","op":"enqueue","data":{"req":1},"after":{"posted":3,"taken":1,"phase":"check","poll":null,"pending":1,"queue":[1],"attempted":false,"cancelled":0,"withdraw":[],"sent":0,"peer":null,"bits":0,"used":0,"drained":0,"cq":[],"owned":7,"ack":0,"skipped":0,"released":0,"discarded":0}},{"actor":"poll","op":"recheck","data":{"req":1,"active":true,"withdraw":false},"after":{"posted":3,"taken":1,"phase":"idle","poll":null,"pending":1,"queue":[1],"attempted":false,"cancelled":0,"withdraw":[],"sent":0,"peer":null,"bits":0,"used":0,"drained":0,"cq":[],"owned":7,"ack":0,"skipped":0,"released":0,"discarded":0}},{"actor":"poll","op":"take","data":{"req":2},"after":{"posted":3,"taken":2,"phase":"taken","poll":null,"pending":1,"queue":[1],"attempted":false,"cancelled":0,"withdraw":[],"sent":0,"peer":null,"bits":0,"used":0,"drained":0,"cq":[],"owned":7,"ack":0,"skipped":0,"released":0,"discarded":0}},{"actor":"poll","op":"add","data":{"req":2},"after":{"posted":3,"taken":2,"phase":"added","poll":null,"pending":3,"queue":[1],"attempted":false,"cancelled":0,"withdraw":[],"sent":0,"peer":null,"bits":0,"used":0,"drained":0,"cq":[],"owned":7,"ack":0,"skipped":0,"released":0,"discarded":0}},{"actor":"poll","op":"enqueue","data":{"req":2},"after":{"posted":3,"taken":2,"phase":"check","poll":null,"pending":3,"queue":[1,2],"attempted":false,"cancelled":0,"withdraw":[],"sent":0,"peer":null,"bits":0,"used":0,"drained":0,"cq":[],"owned":7,"ack":0,"skipped":0,"released":0,"discarded":0}},{"actor":"poll","op":"recheck","data":{"req":2,"active":true,"withdraw":false},"after":{"posted":3,"taken":2,"phase":"idle","poll":null,"pending":3,"queue":[1,2],"attempted":false,"cancelled":0,"withdraw":[],"sent":0,"peer":null,"bits":0,"used":0,"drained":0,"cq":[],"owned":7,"ack":0,"skipped":0,"released":0,"discarded":0}},{"actor":"poll","op":"take","data":{"req":3},"after":{"posted":3,"taken":3,"phase":"taken","poll":null,"pending":3,"queue":[1,2],"attempted":false,"cancelled":0,"withdraw":[],"sent":0,"peer":null,"bits":0,"used":0,"drained":0,"cq":[],"owned":7,"ack":0,"skipped":0,"released":0,"discarded":0}},{"actor":"poll","op":"add","data":{"req":3},"after":{"posted":3,"taken":3,"phase":"added","poll":null,"pending":7,"queue":[1,2],"attempted":false,"cancelled":0,"withdraw":[],"sent":0,"peer":null,"bits":0,"used":0,"drained":0,"cq":[],"owned":7,"ack":0,"skipped":0,"released":0,"discarded":0}},{"actor":"poll","op":"enqueue","data":{"req":3},"after":{"posted":3,"taken":3,"phase":"check","poll":null,"pending":7,"queue":[1,2,3],"attempted":false,"cancelled":0,"withdraw":[],"sent":0,"peer":null,"bits":0,"used":0,"drained":0,"cq":[],"owned":7,"ack":0,"skipped":0,"released":0,"discarded":0}},{"actor":"poll","op":"recheck","data":{"req":3,"active":true,"withdraw":false},"after":{"posted":3,"taken":3,"phase":"idle","poll":null,"pending":7,"queue":[1,2,3],"attempted":false,"cancelled":0,"withdraw":[],"sent":0,"peer":null,"bits":0,"used":0,"drained":0,"cq":[],"owned":7,"ack":0,"skipped":0,"released":0,"discarded":0}}]}
+PASS same closed graphs and fault classes, shortest lengths and fresh transition replays
+UTC 2026-12-31T15:09:54Z, exit 0
+
+UTC 2026-12-31T15:10:57Z, Linux AArch64, CPU 7, AID 1dd6d981dc27a5c0e912aac6a93abcfdfe0a7cdd, local tree
+$ python3 -B -u -m verification.harbor.graph ../Harbor --out build/harbor-model
+PASS one traversal {'inventory': 319, 'fifo': 319, 'possible': 319, 'done': 320, 'pilot': 318, 'operate': 3828, 'conservation': 1028, 'progress': 1028}
+PASS 4801 predicted output rows 679832c460c74161c15f2e872563a9b7f6290e134a52b5ccc04796caf6715253 cycle {'states': [237, 257, 280, 289, 258, 237], 'actions': ('Claim', 'Lift', 'Send', 'PowerOff', 'Boot')} histogram {'0': 1, '1': 15, '2': 36, '3': 15, '4': 14, '5': 28, '6': 46, '7': 37, '8': 15, '9': 24, '10': 31, '11': 29, '12': 15, '13': 7, '14': 4, '15': 2}
+PASS restart cycle ('PowerOff', 'Boot')
+PASS missing unavailable ()
+PASS gap violation no complete graph or recovery
+PASS blind violation no complete graph or recovery
+PASS operate unknown no complete graph or recovery
+PASS aarch64 named choices and conservation law: same IR, assembly, object O0-O3
+PASS riscv64 named choices and conservation law: same IR, assembly, object O0-O3
+PASS x86_64 named choices and conservation law: same IR, assembly, object O0-O3
+PASS wasm32 named choices and conservation law: same IR, assembly, object O0-O3
+PASS CLI exact graph and policy replay
+UTC 2026-12-31T15:11:17Z, exit 0
+
+UTC 2026-12-31T15:12:09Z, Linux AArch64, CPU 7, AID 1dd6d981dc27a5c0e912aac6a93abcfdfe0a7cdd, local tree
+$ python3 -B -u -m verification.harbor.measure ../Harbor --samples 20
+warmup plain 877.225 ms
+warmup states 869.024 ms
+warmup policy 912.498 ms
+warmup graph 880.812 ms
+warmup both 903.586 ms
+plain 1 870.567 ms
+states 1 869.875 ms
+policy 1 907.683 ms
+graph 1 875.859 ms
+both 1 906.403 ms
+states 2 868.807 ms
+policy 2 905.439 ms
+graph 2 877.202 ms
+both 2 907.855 ms
+plain 2 869.009 ms
+policy 3 905.347 ms
+graph 3 878.035 ms
+both 3 905.884 ms
+plain 3 870.751 ms
+states 3 871.185 ms
+graph 4 876.464 ms
+both 4 905.445 ms
+plain 4 879.537 ms
+states 4 878.508 ms
+policy 4 915.748 ms
+both 5 911.193 ms
+plain 5 868.447 ms
+states 5 867.331 ms
+policy 5 905.176 ms
+graph 5 869.317 ms
+both 6 913.268 ms
+graph 6 869.873 ms
+policy 6 911.038 ms
+states 6 873.939 ms
+plain 6 871.043 ms
+plain 7 872.741 ms
+both 7 920.152 ms
+graph 7 870.157 ms
+policy 7 911.824 ms
+states 7 871.877 ms
+states 8 872.052 ms
+plain 8 873.578 ms
+both 8 908.522 ms
+graph 8 872.350 ms
+policy 8 908.954 ms
+policy 9 919.397 ms
+states 9 894.216 ms
+plain 9 887.580 ms
+both 9 911.977 ms
+graph 9 870.355 ms
+graph 10 878.874 ms
+policy 10 907.078 ms
+states 10 869.433 ms
+plain 10 874.785 ms
+both 10 909.636 ms
+plain 11 884.986 ms
+states 11 882.260 ms
+policy 11 913.153 ms
+graph 11 877.235 ms
+both 11 904.639 ms
+states 12 871.649 ms
+policy 12 908.927 ms
+graph 12 874.483 ms
+both 12 907.117 ms
+plain 12 875.934 ms
+policy 13 928.671 ms
+graph 13 905.313 ms
+both 13 931.024 ms
+plain 13 869.364 ms
+states 13 866.699 ms
+graph 14 873.692 ms
+both 14 903.475 ms
+plain 14 870.433 ms
+states 14 869.772 ms
+policy 14 909.530 ms
+both 15 912.910 ms
+plain 15 865.557 ms
+states 15 872.151 ms
+policy 15 903.635 ms
+graph 15 868.467 ms
+both 16 915.011 ms
+graph 16 876.180 ms
+policy 16 913.417 ms
+states 16 873.109 ms
+plain 16 878.633 ms
+plain 17 870.676 ms
+both 17 911.438 ms
+graph 17 875.126 ms
+policy 17 941.577 ms
+states 17 905.069 ms
+states 18 896.079 ms
+plain 18 870.924 ms
+both 18 910.302 ms
+graph 18 869.696 ms
+policy 18 912.601 ms
+policy 19 909.371 ms
+states 19 871.114 ms
+plain 19 876.874 ms
+both 19 914.264 ms
+graph 19 871.795 ms
+graph 20 876.283 ms
+policy 20 907.094 ms
+states 20 867.064 ms
+plain 20 864.602 ms
+both 20 909.779 ms
+PASS plain 20 samples median 870.983 ms p95 884.986 ms
+PASS states 20 samples median 871.763 ms p95 896.079 ms
+PASS policy 20 samples median 909.450 ms p95 928.671 ms
+PASS graph 20 samples median 874.805 ms p95 878.874 ms
+PASS both 20 samples median 910.041 ms p95 920.152 ms
+PASS plain Python traced heap peak 657568 bytes
+PASS states Python traced heap peak 700840 bytes
+PASS policy Python traced heap peak 751576 bytes
+PASS graph Python traced heap peak 846984 bytes
+PASS both Python traced heap peak 869404 bytes
+UTC 2026-12-31T15:14:41Z, exit 0

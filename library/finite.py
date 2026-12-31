@@ -133,6 +133,23 @@ class Failure:
 
 
 @dataclass(frozen=True)
+class StateVisit:
+    state: State
+    depth: int
+    parent: tuple[State, str] | None
+    failure: Failure | None
+
+
+@dataclass(frozen=True)
+class EdgeVisit:
+    source: State
+    action: str
+    target: State
+    depth: int
+    failure: Failure | None
+
+
+@dataclass(frozen=True)
 class Trace:
     states: tuple[State, ...]
     actions: tuple[str, ...]
@@ -190,14 +207,27 @@ def _trace(parents, state, failure, last=None):
     return Trace(tuple(states), tuple(actions), failure)
 
 
-def explore(model: Model, limits: Limits) -> Result:
+def explore(
+    model: Model,
+    limits: Limits,
+    *,
+    on_state: Callable[[StateVisit], None] | None = None,
+    on_edge: Callable[[EdgeVisit], None] | None = None,
+) -> Result:
     """Breadth-first search. A cutoff never certifies closure.
 
     First probe for deadlocks in *every* state of the current level. Only
     then report violations one edge deeper. Remember the first enabled
     transition, so even that edge is evaluated just once per state.
+
+    Optional observers see the checked prefix, including a failed law. Emit
+    an edge before inserting its target, even on a revisit. A probe that
+    only determines whether a depth boundary is open is not a transition.
+    Callbacks cannot change the verdict by returning a value. Exceptions
+    abort the traversal. Only a closed result certifies a complete stream.
     """
     _check(isinstance(limits, Limits) and isinstance(model, Model), 'expected a model and limits')
+    _check(all(f is None or callable(f) for f in (on_state, on_edge)), 'expected callable observers')
     parents = {}
     pending = deque()
     depth = transitions = attempts = peak = edge_depth = 0
@@ -216,22 +246,25 @@ def explore(model: Model, limits: Limits) -> Result:
             trace,
         )
 
-    def insert(state, source):
+    def insert(state, source, distance):
         nonlocal peak
         if len(parents) >= limits.states:
-            return 'states'
+            return result('unknown', cutoff='states')
         if len(pending) >= limits.queue:
-            return 'queue'
+            return result('unknown', cutoff='queue')
         parents[state] = source
         pending.append(state)
         peak = max(peak, len(pending))
+        fault = _law('invariant', model.invariant(state))
+        if on_state is not None:
+            on_state(StateVisit(state, distance, source, fault))
+        if fault is not None:
+            return result('violation', trace=_trace(parents, state, fault))
         return None
 
     for state in model.initial:
-        if reason := insert(state, None):
-            return result('unknown', cutoff=reason)
-        if fault := _law('invariant', model.invariant(state)):
-            return result('violation', trace=_trace(parents, state, fault))
+        if (stopped := insert(state, None, 0)) is not None:
+            return stopped
 
     while pending:
         first = []
@@ -272,13 +305,14 @@ def explore(model: Model, limits: Limits) -> Result:
                 target = move.state
                 # Check an incoming edge even if its destination was seen
                 # earlier, including self-loops and edges back to a root.
-                if fault := _edge(model, state, action, move):
+                fault = _edge(model, state, action, move)
+                if on_edge is not None:
+                    on_edge(EdgeVisit(state, action, target, edge_depth, fault))
+                if fault is not None:
                     return result('violation', trace=_trace(parents, state, fault, (action, target)))
                 if target not in parents:
-                    if reason := insert(target, (state, action)):
-                        return result('unknown', cutoff=reason)
-                    if fault := _law('invariant', model.invariant(target)):
-                        return result('violation', trace=_trace(parents, target, fault))
+                    if (stopped := insert(target, (state, action), edge_depth)) is not None:
+                        return stopped
         if pending:
             depth += 1
     return result('closed')
