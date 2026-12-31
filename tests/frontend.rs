@@ -1107,6 +1107,34 @@ fn effectful_calls_prove_memory_versions_before_llvm() {
 }
 
 #[test]
+fn pre_loop_addresses_survive_induction_only_with_a_stable_origin() {
+    let src = include_str!("../examples/systems/page_capture.aid");
+    let checked = compile(src, Target::Aarch64).unwrap();
+    assert_eq!(checked.invariant_checks("place"), Some(4));
+    assert_eq!(checked.call_obligations("capture"), Some((0, 2)));
+    error(&src.replace("let k = base + i;", "let k = i;"), "E88");
+    error(
+        &src.replace("let page = tick & 15;", "let page = tick & 14;"),
+        "E72",
+    );
+    error(
+        &src.replace("let page = tick & 15;", "let page = tick & 31;"),
+        "E76",
+    );
+    error(
+        &src.replace("pages[k] = src[i];", "pages[k] = src[i]; pages[0] = 8;"),
+        "E88",
+    );
+    error(
+        &src.replace(
+            "pages[k] = src[i];",
+            "pages[k] = src[i]; if page > 0 {pages[0] = 8;}",
+        ),
+        "E72",
+    );
+}
+
+#[test]
 fn coordinate_requirements_are_checked_before_using_the_reduction() {
     let src = include_str!("../examples/arithmetic/components.aid");
     let checked = compile(src, Target::Aarch64).unwrap();

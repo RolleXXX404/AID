@@ -1,0 +1,46 @@
+// Save an active row prefix in a ring. The pre-loop base is an immutable u32.
+const WIDTH: u32 = 384;
+const PAGES: u32 = 16;
+const TOTAL: u32 = WIDTH * PAGES;
+
+internal proc place(src: loan buffer<u32,WIDTH>, pages: edit buffer<u32,TOTAL>,
+                    page: u32, n: u32) -> u32
+    uses [read(src), read(pages), write(pages)]
+    requires [page < PAGES, n <= WIDTH]
+    ensures [
+        result == 0,
+        n == 0 => unwritten(pages),
+        all j in 0..n limit WIDTH {
+            pages[page * WIDTH + j] == src[j]
+        },
+        all k in 0..TOTAL limit TOTAL {
+            (k < page * WIDTH || k >= page * WIDTH + n) => pages[k] == old(pages[k])
+        }
+    ] {
+    let base = page * WIDTH;
+    for i in 0..n limit WIDTH
+        invariant [i <= n, all j in 0..i { pages[base + j] == src[j] }] {
+        let k = base + i;
+        pages[k] = src[i];
+    }
+    return 0;
+}
+
+proc capture(src: loan buffer<u32,WIDTH>, pages: edit buffer<u32,TOTAL>,
+             tick: u32, n: u32) -> u32
+    uses [read(src), read(pages), write(pages)]
+    ensures [
+        n > WIDTH => result == 1 && unwritten(pages),
+        n <= WIDTH => result == 0,
+        n == 0 => unwritten(pages),
+        result == 0 => all j in 0..n limit WIDTH {
+            pages[(tick & 15) * WIDTH + j] == src[j]
+        },
+        result == 0 => all k in 0..TOTAL limit TOTAL {
+            (k < (tick & 15) * WIDTH || k >= (tick & 15) * WIDTH + n) => pages[k] == old(pages[k])
+        }
+    ] {
+    guard n <= WIDTH else return 1;
+    let page = tick & 15;
+    return place(&src, &mut pages, page, n);
+}

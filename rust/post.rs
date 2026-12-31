@@ -6,22 +6,24 @@ use crate::numeric::{self, Widths, floating, signed};
 mod float;
 mod memory;
 use crate::{MAX_DEPTH, Result, solver};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 
-/// Origin of a contiguous prefix. Only direct u32 inputs and constants
-/// are stable across the entire traversal, including nested branches.
+/// A pre-loop word is identified by its binding, not by whether its SMT
+/// expression happens to equal that of another binding on the current path.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-enum Origin {
+enum Origin<'s> {
     Fixed(u32),
     Parameter(usize),
+    Captured(&'s str),
 }
 
-impl Origin {
-    fn term(self) -> String {
+impl Origin<'_> {
+    fn term(self, state: &State<'_>) -> String {
         match self {
             Self::Fixed(n) => bv(u64::from(n), 64),
             Self::Parameter(i) => format!("((_ zero_extend 32) p{i})"),
+            Self::Captured(name) => format!("((_ zero_extend 32) {})", state.names[name]),
         }
     }
 }
@@ -1146,7 +1148,7 @@ impl<'a, 's> Proof<'a, 's> {
         }
     }
 
-    fn shifted_origin(&self, id: Id, index: &str) -> Option<Origin> {
+    fn shifted_origin(&self, id: Id, index: &str, stable: &BTreeSet<&str>) -> Option<Origin<'s>> {
         let expr = &self.program.exprs[id];
         let Expr::Binary(x, y) = expr.kind else {
             return None;
@@ -1168,9 +1170,12 @@ impl<'a, 's> Proof<'a, 's> {
         match offset.kind {
             Expr::Literal(n) | Expr::Constant(n, _) => u32::try_from(n).ok().map(Origin::Fixed),
             Expr::Name => {
-                let &(i, ty) = self.params.get(offset.at.text)?;
-                (ty.kind == Kind::Int && ty.width == 32 && ty.domain.is_none())
-                    .then_some(Origin::Parameter(i))
+                let name = offset.at.text;
+                if let Some(&(i, ty)) = self.params.get(name) {
+                    return (ty.kind == Kind::Int && ty.width == 32 && ty.domain.is_none())
+                        .then_some(Origin::Parameter(i));
+                }
+                stable.contains(name).then_some(Origin::Captured(name))
             }
             _ => None,
         }
@@ -1183,9 +1188,10 @@ impl<'a, 's> Proof<'a, 's> {
         body: &Block<'s>,
         index: &str,
         chunks: bool,
-    ) -> BTreeMap<&'s str, Option<(Origin, u32)>> {
+        stable: &BTreeSet<&str>,
+    ) -> BTreeMap<&'s str, Option<(Origin<'s>, u32)>> {
         let mut pending = vec![(body, 0)];
-        let mut targets = std::collections::BTreeSet::new();
+        let mut targets = BTreeSet::new();
         // A child inherits exactly the immutable let bindings preceding it.
         // Pop later definitions before visiting an earlier sibling, even
         // when both siblings use the same local spelling.
@@ -1219,7 +1225,7 @@ impl<'a, 's> Proof<'a, 's> {
                             name,
                             ..
                         } = &stmt.kind
-                            && let Some(base) = self.shifted_origin(*id, index)
+                            && let Some(base) = self.shifted_origin(*id, index, stable)
                         {
                             locals.push(name.text);
                             offsets.insert(name.text, base);
@@ -1410,7 +1416,18 @@ impl<'a, 's> Proof<'a, 's> {
             );
             inner.names.insert(name, value);
         }
-        let footprint = self.footprint(body, index.text, contract.is_none());
+        // Use the entry values, before introducing the induction counter
+        // or havocing mutable locals. Never re-evaluate the initializer.
+        let mut stable = BTreeSet::new();
+        if let Some(plan) = contract {
+            let types = &self.widths.heads[&plan.clauses[0]];
+            for &name in state.names.keys() {
+                if !state.mutable.contains_key(name) && types.get(name) == Some(&plain(32)) {
+                    stable.insert(name);
+                }
+            }
+        }
+        let footprint = self.footprint(body, index.text, contract.is_none(), &stable);
         for (i, &(param, ty)) in self.proc.params.iter().enumerate() {
             let name = param.text;
             if *count == 0 || (*count == 1 && contract.is_none()) || !footprint.contains_key(name) {
@@ -1426,7 +1443,7 @@ impl<'a, 's> Proof<'a, 's> {
             if ty.buffer {
                 let span = footprint[name].map(|(origin, size)| {
                     (
-                        origin.term(),
+                        origin.term(state),
                         format!(
                             "(bvmul ((_ zero_extend 32) {k}) {})",
                             bv(u64::from(size), 64)

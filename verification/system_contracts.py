@@ -57,6 +57,7 @@ from test_record_facts import cases as record_facts
 from test_sum_limits import cases as sum_limits
 from test_static_prefix import cases as static_members
 from test_components import cases as components, EXAMPLE as COMPONENTS
+from test_page_capture import cases as page_cases
 
 EXAMPLES = ROOT / 'examples/systems'
 
@@ -146,6 +147,7 @@ def cases():
     yield from sum_limits()
     yield from static_members()
     yield from components()
+    yield from page_cases()
     for path in sorted(EXAMPLES.glob('*.aid')):
         yield path.read_text(encoding='ascii'), 'OK'
     address = (EXAMPLES / 'address.aid').read_text(encoding='ascii')

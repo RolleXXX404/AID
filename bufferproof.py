@@ -211,7 +211,7 @@ def walk_footprints(proc, graph):
     fixed = fixed_bindings(proc)
     definitions = {}
 
-    def frame(row, index):
+    def frame(row, index, fixed_origins):
         if row == index:
             return Prefix()
         binding = definitions.get(row)
@@ -224,7 +224,7 @@ def walk_footprints(proc, graph):
         # A checked loop limit is an identity on the bound.
         while (definition := definitions.get(base)) and definition.op == 'limit':
             base = definition.args[0]
-        if base.width == 32 and base.domain is None and (type(base.key) is int or base in params):
+        if base.width == 32 and base.domain is None and (type(base.key) is int or base in fixed_origins):
             return Prefix(base.key)
         return None
 
@@ -247,26 +247,30 @@ def walk_footprints(proc, graph):
                             and part.offset == mul.result
                         ):
                             binding = part
-                opened[block.label] = binding, inst.result, set()
+                # The verified header may capture a u32 computed before the
+                # loop. Match its SSA identity, never an expression evaluated
+                # in the body or a mutable value carried across the backedge.
+                origins = params.union(ref for _, ref in inst.captures)
+                opened[block.label] = binding, inst.result, origins, set()
             elif opened:
                 if isinstance(inst, Slice):
-                    for label, (candidate, index, edits) in opened.items():
+                    for label, (candidate, index, origins, edits) in opened.items():
                         if candidate and candidate.name == inst.name and candidate is not inst:
-                            opened[label] = None, index, edits
+                            opened[label] = None, index, origins, edits
                 elif isinstance(inst, Write):
-                    for _, _, edits in opened.values():
+                    for _, _, _, edits in opened.values():
                         edits.add((inst.resource, inst.row))
                 elif isinstance(inst, Compute) and inst.op == 'call':
                     for arg in inst.args:
                         if isinstance(arg, LoanRef) and arg.mutable:
-                            for _, _, edits in opened.values():
+                            for _, _, _, edits in opened.values():
                                 edits.add((arg.resource, None))
         if isinstance(block.end, (Repeat, Step)):
-            candidate, index, edits = opened.pop(block.end.header)
+            candidate, index, origins, edits = opened.pop(block.end.header)
             affected = {}
             for name, row in edits:
                 root = roots[name]
-                region = frame(row, index) if name == root else None
+                region = frame(row, index, origins) if name == root else None
                 if affected.setdefault(root, region) != region:
                     affected[root] = None
             if candidate and (candidate.name, None) in edits:
