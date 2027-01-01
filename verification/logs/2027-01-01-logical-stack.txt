@@ -1,0 +1,15 @@
+rustc 1.100.1 (20ddd0171 2026-11-25) aarch64-unknown-linux-gnu -> x86_64-unknown-linux-musl debug, default thread stack
+Maximum debug CFA offset from rsp, bytes {'program_value': 4064, 'walk': 2912}
+running 10 tests
+test deeply_nested_contracts_and_constants_are_diagnostics ... ok
+test floating_profile_and_deep_arithmetic ... ok
+test nested_and_checked_joins_have_real_predecessors ... ok
+test nested_block_and_expression_budgets_are_independent ... ok
+test nested_boolean_conditions_share_both_depth_budgets ... ok
+test nested_input_limits_are_diagnostics ... ok
+test nested_signed_blocks_and_arithmetic_keep_both_depth_budgets ... ok
+test nested_slice_failures_and_expressions_keep_both_depth_budgets ... ok
+test nested_traversals_share_both_depth_budgets_with_slice_failures ... ok
+test proof_walk_keeps_the_full_block_and_expression_budgets_on_either_edge ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 64 filtered out; finished in 5.30s

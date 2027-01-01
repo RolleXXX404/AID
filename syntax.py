@@ -318,7 +318,8 @@ class Procedure:
 OPS = {'==': 1, '!=': 1, '<': 1, '>': 1, '<=': 1, '>=': 1, '|': 2, '^': 3,
        '&': 4, '<<': 5, '>>': 5, '+': 6, '-': 6, '+%': 6, '-%': 6, '*': 7, '*%': 7, '/': 7, '%': 7}
 WRAPPING = {'+%': '+', '-%': '-', '*%': '*'}
-POST_OPS = {**OPS, '=>': -2, '||': -1, '&&': 0}
+OPS.update({'||': -1, '&&': 0})
+POST_OPS = {**OPS, '=>': -2}
 OUTCOMES = {'published': 'publish', 'cancelled': 'cancel', 'consumed': 'consume', 'retained': 'retain'}
 CHECKED = {'add_checked', 'sub_checked', 'mul_checked','offset_checked','distance_checked'}
 BOOLEAN = {'true': 1, 'false': 0}
@@ -444,11 +445,7 @@ class Parser:
             if self.expanded_tokens>131072:
                 t.fail('E81','loop expansion exceeds 131072 tokens')
         if t.s == '<eof>' or (expected is not None and t.s != expected):
-            hint = None
-            if not self.in_post and t.s in ('&&', '||'):
-                hint = ('Use separate when arms for alternatives or nested if statements for successive tests. '
-                        'The && and || operators are available in contracts.')
-            t.fail('E02', f"expected {expected or 'token'}, got {t.s}", hint=hint)
+            t.fail('E02', f"expected {expected or 'token'}, got {t.s}")
         self.cur = next(self.stream)
         if self.groups and project and self.cur.s == '.' and (group := self.groups.get(t.s)):
             self.take('.')
@@ -1559,7 +1556,7 @@ class Parser:
         child = depth + 1
         ops = POST_OPS if self.in_post else OPS
         if prec is None:
-            prec = -2 if self.in_post else 1
+            prec = -2 if self.in_post else -1
         t = self.cur
         if self.in_post and not self.expanding_family and self.family_start():
             n = self.prefix(child)
@@ -1773,7 +1770,20 @@ class Parser:
                     ty.fail('E93','is expects a value class, enum or error domain')
                 n=Node(op,'!is' if op.s=='!' else 'is',(n,domain))
                 continue
-            n = Node(op, op.s, (n, self.expr(ops[op.s] + int(op.s != '=>'), depth=child)))
+            if op.s in ('&&', '||') and self.cur.s in (
+                ';', ')', ']', ',', '{', '}', '->', 'else', '&&', '||', '<eof>'
+            ):
+                op.fail('E02', f'missing operand after {op.s}',
+                        hint=f'Add a boolean expression after {op.s}, for example ready != 0.')
+            right = self.expr(ops[op.s] + int(op.s != '=>'), depth=child, condition=condition)
+            if not self.in_post and op.s in ('&&', '||'):
+                # The RHS is the selected arm. Retain the original token so
+                # control positions can branch on each operand directly.
+                short = int(op.s == '||')
+                flag = Node(op, 'const', (Constant(op, 1, short),))
+                n = Node(op, 'select', (n, flag, right) if short else (n, right, flag))
+            else:
+                n = Node(op, op.s, (n, right))
         return n
 
 
@@ -1803,6 +1813,9 @@ def constant_value(node, width, domain=None, *, depth=0):
             t.fail('E12', 'constant width mismatch')
         return value.value
     if width == 1:
+        if op == 'select' and t.s in ('&&', '||'):
+            a, b, c = (constant_value(x, 1, depth=depth + 1) for x in args)
+            return b if a else c
         if op == '!':
             return 1 - constant_value(args[0], 1, depth=depth + 1)
         if op in ('==', '!='):

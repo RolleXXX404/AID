@@ -250,7 +250,9 @@ class Layout:
     before: Mapping[int, Point]
     after: Mapping[int, Point]
     attempts: Mapping[tuple[int, int], Point]
-    tests: Mapping[tuple[int, int], tuple[Point, Ref]]
+    # A short-circuit test already entered its stop block at this point.
+    # Its second component is the label for the retry edge.
+    tests: Mapping[tuple[int, int], tuple[Point, Ref | str]]
     failures: Mapping[int, tuple[Point, str]]
     literals: Mapping[int, tuple[Ref, str | ShiftedIndex]]
     stores: Mapping[int, str | ShiftedIndex]
@@ -706,6 +708,13 @@ class LoopEmitter(Emitter):
                 self.emit(begin.position + 1, tested.position)
                 values = {n: self.ref(tested.names[n]) for n in entry.names}
                 incoming.append((self.current, values))
+                if isinstance(cond, str):
+                    self.jump(done)
+                    self.mark(self.label(cond))
+                    self.pending = self.staged.pop(cond)
+                    if i + 1 == end:
+                        self.jump(last)
+                    continue
                 target = last if i + 1 == end else self.new_label()
                 self.branch(self.ref(cond), target, done)
                 if i + 1 < end:

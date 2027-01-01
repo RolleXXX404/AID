@@ -505,13 +505,50 @@ fn contracts_reject_invalid_types_before_solving() {
 }
 
 #[test]
-fn logical_connectives_in_executable_tests_have_a_specific_hint() {
+fn executable_logical_connectives_require_a_boolean_right_operand() {
     for op in ["&&", "||"] {
         let text =
             format!("proc f(a:u32,b:u32)->u32 uses[]{{if a==0 {op} b==0 {{return 1;}}return 0;}}");
-        let err = compile(&text, Target::Aarch64).err().unwrap();
+        let ir = compile(&text, Target::Aarch64).unwrap().llvm_ir();
+        assert_eq!(ir.matches("br i1").count(), 2);
+        error(&text.replace(" b==0 ", " b "), "E12");
+        let err = compile(&text.replace(" b==0 ", " "), Target::Aarch64)
+            .err()
+            .unwrap();
         assert_eq!(err.code, "E02");
-        assert!(err.json("branch.aid").contains("separate when arms"));
+        assert!(err.json("branch.aid").contains("boolean expression"));
+    }
+}
+
+#[test]
+fn logical_chains_keep_the_existing_expression_depth_limit() {
+    for operator in ["&&", "||"] {
+        let source = |n: usize| {
+            let chain = format!("b {operator} ").repeat(n);
+            format!("proc f(b:bool)->bool uses[] {{if {chain}b {{return true;}}return false;}}")
+        };
+        let ir = compile(&source(127), Target::Aarch64).unwrap().llvm_ir();
+        assert_eq!(ir.matches("br i1").count(), 128);
+        error(&source(128), "E90");
+    }
+}
+
+#[test]
+fn nested_boolean_conditions_share_both_depth_budgets() {
+    let depth = 127;
+    for (open, close, op) in [
+        ("if b {", "}return b;", " && b"),
+        ("if b {return b;} else {", "}", " || b"),
+        ("guard !b else {", "}return b;", " && b"),
+    ] {
+        let text = format!(
+            "proc check_flag(b:bool)->bool uses[] ensures [result==b] {{{}return b{};{}}}",
+            open.repeat(depth),
+            op.repeat(depth),
+            close.repeat(depth),
+        );
+        let ir = compile(&text, Target::Aarch64).unwrap().llvm_ir();
+        assert_eq!(ir.matches("br i1").count(), depth * 2);
     }
 }
 

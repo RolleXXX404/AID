@@ -94,6 +94,8 @@ def main(args):
              *(['--cross'] if args.cross else []), timeout=600)
         step('-m', 'verification.loops.schedule', *frontend, timeout=300)
         step('-m', 'verification.loops.history', *frontend, timeout=300)
+        if args.rust:
+            step('-m', 'verification.arithmetic.logic', timeout=180)
         step('-m', 'verification.loops.checks', *frontend,
              *(['--cross'] if args.cross else []), timeout=600)
         step('verification/objects.py')

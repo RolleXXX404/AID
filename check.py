@@ -369,6 +369,12 @@ def literal(node):
     return None
 
 
+def logical_test(node):
+    while node.op == '!':
+        node = node.args[0]
+    return node.op == 'select' and node.t.s in ('&&', '||')
+
+
 def contract_cells(proc, clauses):
     """Bounds from positive conjuncts about the current, not the old, snapshot."""
     if not proc.effectful:
@@ -822,6 +828,55 @@ class Checker:
             self.trace.literal(n, v.ref)
         return v
 
+    def decision(self, env, condition, at, attempt=None):
+        """Return two pending labels with their facts. Consume the incoming state.
+
+        For && only a true left operand enters the right expression. For ||
+        only a false one does. Join the other two exits before checking the
+        continuation, so a long condition never duplicates its body.
+        """
+        if not logical_test(condition):
+            test = self.value(env, condition, 1)
+            if attempt is not None and self.trace is not None:
+                self.trace.test(self, *attempt, env, test.ref)
+            yes, no = self.labels()
+            self.terminate(Branch(at, test.ref, yes, no))
+            other = env.fork()
+            narrow(other, condition, False)
+            narrow(env, condition, True)
+            return (yes, env), (no, other)
+
+        if self.value_depth >= MAX_DEPTH:
+            condition.t.fail('E90', 'expression nesting limit exceeded')
+        self.value_depth += 1
+        try:
+            self.widths[id(condition)] = 1
+            if condition.op == '!':
+                no, yes = self.decision(env, condition.args[0], at)
+            else:
+                first, a, b = condition.args
+                conjunction = condition.t.s == '&&'
+                left = self.decision(env, first, condition.t)
+                self.current, active = left[0 if conjunction else 1]
+                right = self.decision(active, a if conjunction else b, condition.t)
+                skipped = 1 if conjunction else 0
+                edges = dict((left[skipped], right[skipped]))
+                self.label += 1
+                join = f'b{self.label}'
+                for label in edges:
+                    self.current = label
+                    self.terminate(Jump(condition.t, join))
+                shared = join, self.merge(env, edges, condition.t)
+                yes, no = (right[0], shared) if conjunction else (shared, right[1])
+            if attempt is not None and self.trace is not None:
+                # The test already branched. A compact retry will redirect
+                # the two pending blocks without re-evaluating the condition.
+                self.current = no[0]
+                self.trace.test(self, *attempt, env, yes[0])
+            return yes, no
+        finally:
+            self.value_depth -= 1
+
     def choice(self,env,n,expected):
         if n.op=='choice':
             binder,subject,annotation,tree=n.args
@@ -835,14 +890,12 @@ class Checker:
                 del env.names[binder.s]
             return result
         condition,yes,no=n.args
-        test=self.value(env,condition,1)
-        labels=self.labels()
-        self.terminate(Branch(n.t,test.ref,*labels))
+        if n.t.s in ('&&', '||'):
+            expected = 1
+        edges = self.decision(env.fork(), condition, n.t)
         paths=[]
-        for i,branch in enumerate((yes,no)):
-            self.current=labels[i]
-            path=env.fork()
-            narrow(path,condition,i==0)
+        for i, branch in enumerate((yes, no)):
+            self.current, path = edges[i]
             v=self.value(path,branch,expected)
             expected=v.ref.domain or v.w
             paths.append((self.current,path,v))
@@ -1416,14 +1469,8 @@ class Checker:
             step = self.block(current, body, st.t, fallthrough=True)
             if step is None:
                 test.fail('E34', 'unreachable retry condition')
-            value = self.value(step, condition, 1)
-            if self.trace is not None:
-                self.trace.test(self, st, len(paths), step, value.ref)
-            again, stop = self.labels()
-            self.terminate(Branch(test, value.ref, again, stop))
-            for truth, label in ((False, stop), (True, again)):
-                edge = step.fork()
-                narrow(edge, condition, truth)
+            yes, no = self.decision(step, condition, test, (st, len(paths)))
+            for truth, (label, edge) in ((False, no), (True, yes)):
                 edge.names = {key: edge.names[key] for key in env.names}
                 edge.mutable = env.mutable.copy()
                 self.current = label
@@ -1438,12 +1485,10 @@ class Checker:
         self.current = join
         return self.merge(env, paths, st.t)
 
-    def conditional(self, env, st, labels, can_continue):
+    def conditional(self, env, st, edges, can_continue):
         paths = {}
         join = None
-        for truth, label, arm in zip((True, False), labels, st.args[1:], strict=True):
-            path = env.fork()
-            narrow(path, st.args[0], truth)
+        for (label, path), arm in zip(edges, st.args[1:], strict=True):
             self.current = label
             live = self.block(path, arm, st.t, fallthrough=can_continue)
             if live is not None:
@@ -1713,18 +1758,14 @@ class Checker:
                 self.instructions.append(Stage(st.t, root, i, val.ref,slot.s if self.p.aliases else None))
                 env.pending[key] = st.t, val.ref
             elif op in ('guard', 'if'):
-                cond = self.value(env, args[0], 1)
-                yes, no = self.labels()
-                self.terminate(Branch(st.t, cond.ref, yes, no))
                 if op == 'guard':
-                    other = env.fork()
-                    narrow(other, args[0], False)
-                    narrow(env, args[0], True)
+                    (yes, env), (no, other) = self.decision(env, args[0], st.t)
                     self.current = no
                     self.block(other, args[1], st.t)
                     self.current = yes
                 else:
-                    live = self.conditional(env, st, (yes, no), fallthrough or position + 1 < len(body))
+                    edges = self.decision(env.fork(), args[0], st.t)
+                    live = self.conditional(env, st, edges, fallthrough or position + 1 < len(body))
                     if live is None:
                         done = True
                     else:

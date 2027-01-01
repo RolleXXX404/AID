@@ -386,6 +386,35 @@ impl<'s> Writer<'_, 's> {
             .unwrap_or_else(|| format!("%p{}", self.resources[root].0))
     }
 
+    fn decision(&mut self, state: &State<'s>, id: Id) -> (usize, usize) {
+        let nodes = &self.module.program.exprs;
+        if !logical_test(nodes, id) {
+            let flag = self.value(state, id);
+            return self.branch(&flag);
+        }
+        if let Expr::Not(inner) = nodes[id].kind {
+            let (yes, no) = self.decision(state, inner);
+            return (no, yes);
+        }
+        let Expr::Select(first, a, b) = nodes[id].kind else {
+            unreachable!("expected a logical selection")
+        };
+        let and = nodes[id].at.text == "&&";
+        let (yes, no) = self.decision(state, first);
+        self.mark(if and { yes } else { no });
+        let (success, failure) = self.decision(state, if and { a } else { b });
+        let join = self.label();
+        self.mark(if and { no } else { yes });
+        self.jump(join);
+        self.mark(if and { failure } else { success });
+        self.jump(join);
+        if and {
+            (success, join)
+        } else {
+            (join, failure)
+        }
+    }
+
     fn value(&mut self, state: &State<'s>, id: Id) -> String {
         let node = &self.module.program.exprs[id];
         let w = self.module.widths[id];
@@ -410,8 +439,7 @@ impl<'s> Writer<'_, 's> {
                 self.value(&local, *tree)
             }
             Expr::Select(test, left, right) => {
-                let value = self.value(state, *test);
-                let (yes, no) = self.branch(&value);
+                let (yes, no) = self.decision(state, *test);
                 self.mark(yes);
                 let a = self.value(state, *left);
                 let l = self.current;
@@ -881,8 +909,7 @@ impl<'s> Writer<'_, 's> {
         let mut incoming = Vec::with_capacity(attempts.len());
         for step in attempts {
             let after = self.block(current.clone(), &step.body)?;
-            let condition = self.value(&after, step.condition);
-            let (again, stop) = self.branch(&condition);
+            let (again, stop) = self.decision(&after, step.condition);
             self.mark(stop);
             self.lines.push(format!("  br label %b{join}"));
             current.staged.clone_from(&after.staged);
@@ -1000,15 +1027,13 @@ impl<'s> Writer<'_, 's> {
                     state.scalars.insert(name.text, result);
                 }
                 Stmt::Guard(cond, failure) => {
-                    let condition = self.value(&state, *cond);
-                    let (yes, no) = self.branch(&condition);
+                    let (yes, no) = self.decision(&state, *cond);
                     self.mark(no);
                     self.block(state.clone(), failure);
                     self.mark(yes);
                 }
                 Stmt::If(cond, success, failure) => {
-                    let condition = self.value(&state, *cond);
-                    let (yes, no) = self.branch(&condition);
+                    let (yes, no) = self.decision(&state, *cond);
                     let mut join = None;
                     let mut incoming = Vec::new();
                     for (label, arm) in [(yes, success), (no, failure)] {

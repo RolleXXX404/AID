@@ -2,7 +2,7 @@
 use super::{Attempt, Induction, State, Statement, Stmt, Writer};
 use crate::{
     CodegenOptions,
-    ast::{Expr, Kind, Program},
+    ast::{Expr, Kind, Program, logical_test},
 };
 use std::str::FromStr;
 
@@ -404,12 +404,12 @@ impl<'s> Writer<'_, 's> {
             .map(Plan::regular)
     }
 
-    fn label(&mut self) -> usize {
+    pub(super) fn label(&mut self) -> usize {
         self.labels += 1;
         self.labels
     }
 
-    fn jump(&mut self, to: usize) {
+    pub(super) fn jump(&mut self, to: usize) {
         self.lines.push(format!("  br label %b{to}"));
     }
 
@@ -708,10 +708,21 @@ impl<'s> Writer<'_, 's> {
     ) -> Option<()> {
         for (i, step) in steps.iter().enumerate() {
             let after = self.block(state.clone(), &step.body)?;
-            let condition = self.value(&after, step.condition);
             for key in state.mutable.keys() {
                 state.scalars.insert(key, after.scalars[key].clone());
             }
+            if logical_test(&self.module.program.exprs, step.condition) {
+                let (again, stop) = self.decision(&after, step.condition);
+                self.mark(stop);
+                incoming.push((stop, state.clone()));
+                self.jump(done);
+                self.mark(again);
+                if i + 1 == steps.len() {
+                    self.jump(last);
+                }
+                continue;
+            }
+            let condition = self.value(&after, step.condition);
             incoming.push((self.current, state.clone()));
             let target = if i + 1 == steps.len() {
                 last

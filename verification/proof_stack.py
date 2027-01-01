@@ -98,6 +98,7 @@ def run(root, out, env, measure, *, control=False):
         for expected in [
             REGRESSION,
             BOUNDARY,
+            'nested_boolean_conditions_share_both_depth_budgets',
             'nested_slice_failures_and_expressions_keep_both_depth_budgets',
         ]:
             require(f'test {expected} ... ok' in p.stdout, 'missing required regression')

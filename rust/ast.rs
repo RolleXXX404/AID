@@ -145,6 +145,15 @@ pub struct Expression<'s> {
     pub induction: Option<IndexUse<'s>>,
 }
 
+/// A control expression can branch without first producing a boolean phi.
+/// Other uses retain the ordinary lazy selection and its scalar result.
+pub fn logical_test(nodes: &[Expression<'_>], mut id: Id) -> bool {
+    while let Expr::Not(inner) = nodes[id].kind {
+        id = inner;
+    }
+    matches!(nodes[id].kind, Expr::Select(..)) && matches!(nodes[id].at.text, "&&" | "||")
+}
+
 pub struct Binding<'s> {
     pub name: Token<'s>,
     pub hint: Option<Type>,

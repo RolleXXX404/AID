@@ -1235,6 +1235,54 @@ impl<'s> Checker<'_, 's> {
         self.typed(state, id, expected, None, depth)
     }
 
+    /// Reuse both successor slots across a chain. Returning whole States
+    /// here would keep multiple copies live in every recursive debug frame.
+    fn decision(
+        &mut self,
+        yes: &mut State<'s>,
+        no: &mut State<'s>,
+        id: Id,
+        depth: usize,
+    ) -> Result<()> {
+        if !logical_test(self.nodes, id) {
+            self.value(yes, id, Some(1), depth)?;
+            no.clone_from(yes);
+            refine(self.nodes, no, id, false);
+            refine(self.nodes, yes, id, true);
+            return Ok(());
+        }
+        let expr = &self.nodes[id];
+        if depth >= MAX_DEPTH {
+            return Err(expr.at.error("E90", "expression nesting limit exceeded"));
+        }
+        self.widths.record(id, 1, None);
+        if let Expr::Not(inner) = expr.kind {
+            self.decision(yes, no, inner, depth + 1)?;
+            std::mem::swap(yes, no);
+            return Ok(());
+        }
+        let Expr::Select(first, a, b) = expr.kind else {
+            unreachable!("expected a logical selection")
+        };
+        let conjunction = expr.at.text == "&&";
+        // The proof encoder uses the typed literal on the skipped arm.
+        self.widths.record(if conjunction { b } else { a }, 1, None);
+        self.decision(yes, no, first, depth + 1)?;
+        let mut extra = State::default();
+        if conjunction {
+            self.decision(yes, &mut extra, a, depth + 1)?;
+            self.join_outcome(no, extra, expr.at)
+        } else {
+            std::mem::swap(no, &mut extra);
+            self.decision(&mut extra, no, b, depth + 1)?;
+            self.join_outcome(yes, extra, expr.at)
+        }
+    }
+
+    fn join_outcome(&self, path: &mut State<'s>, other: State<'s>, at: Token<'s>) -> Result<()> {
+        path.join(&[path.clone(), other], at, self)
+    }
+
     fn choice_value(
         &mut self,
         state: &mut State<'s>,
@@ -1264,10 +1312,14 @@ impl<'s> Checker<'_, 's> {
                 result
             }
             Expr::Select(condition, left, right) => {
-                self.value(state, *condition, Some(1), depth + 1)?;
-                let (mut yes, mut no) = (state.clone(), state.clone());
-                refine(self.nodes, &mut yes, *condition, true);
-                refine(self.nodes, &mut no, *condition, false);
+                let mut yes = state.clone();
+                let mut no = State::default();
+                self.decision(&mut yes, &mut no, *condition, depth + 1)?;
+                let (expected, domain) = if matches!(expr.at.text, "&&" | "||") {
+                    (Some(1), None)
+                } else {
+                    (expected, domain)
+                };
                 let a = self.typed(&mut yes, *left, expected, domain, depth + 1)?;
                 let b = self.typed(&mut no, *right, Some(a.w), a.domain, depth + 1)?;
                 for (key, value) in &mut state.observed {
@@ -2269,11 +2321,9 @@ impl<'s> Checker<'_, 's> {
             let mut end = self
                 .block(current, &step.body, at, true)?
                 .ok_or_else(|| step.test.error("E34", "unreachable retry condition"))?;
-            self.value(&mut end, step.condition, Some(1), 0)?;
-            let mut stop = end.clone();
-            refine(self.nodes, &mut stop, step.condition, false);
+            let mut stop = State::default();
+            self.decision(&mut end, &mut stop, step.condition, 0)?;
             exits.push(stop);
-            refine(self.nodes, &mut end, step.condition, true);
             current = state.clone();
             current.join(&[end], step.test, self)?;
         }
@@ -2337,13 +2387,13 @@ impl<'s> Checker<'_, 's> {
         let Stmt::If(cond, yes, no) = &stmt.kind else {
             unreachable!("wrong block kind")
         };
-        self.value(state, *cond, Some(1), 0)?;
+        let mut positive = state.clone();
+        let mut negative = State::default();
+        self.decision(&mut positive, &mut negative, *cond, 0)?;
         let mut live = Vec::new();
 
-        for (truth, branch) in [(true, yes), (false, no)] {
-            let mut path = state.clone();
-            refine(self.nodes, &mut path, *cond, truth);
-            if let Some(output) = self.block(path, branch, at, can_continue)? {
+        for (path, branch) in [(&mut positive, yes), (&mut negative, no)] {
+            if let Some(output) = self.block(std::mem::take(path), branch, at, can_continue)? {
                 live.push(output);
             }
         }
@@ -2602,11 +2652,9 @@ impl<'s> Checker<'_, 's> {
         let Stmt::Guard(cond, failure) = &stmt.kind else {
             unreachable!()
         };
-        self.value(state, *cond, Some(1), 0)?;
-        let mut other = state.clone();
-        refine(self.nodes, &mut other, *cond, false);
+        let mut other = State::default();
+        self.decision(state, &mut other, *cond, 0)?;
         self.block(other, failure, stmt.at, false)?;
-        refine(self.nodes, state, *cond, true);
         Ok(())
     }
 

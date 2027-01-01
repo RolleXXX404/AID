@@ -1,0 +1,30 @@
+proc wait_both(a: signal<u32>, b: signal<u32>) -> u32
+    uses [acquire(a), acquire(b)]
+    ensures [
+        reads(a) in 1..=4,
+        reads(b) <= reads(a),
+        reads(b) != 0 => before(a, 0, b, 0),
+        result == 0 => reads(a) == 4,
+        result == 1 => observed(a, reads(a)-1) != 0
+            && observed(b, reads(b)-1) != 0
+            && before(a, reads(a)-1, b, reads(b)-1)
+    ] {
+    do limit 4 {} when acquire(a) == 0 || acquire(b) == 0
+        exhausted return 0;
+    return 1;
+}
+
+proc wait_either(a: signal<u32>, b: signal<u32>) -> u32
+    uses [acquire(a), acquire(b)]
+    ensures [
+        reads(a) in 1..=4,
+        reads(b) <= reads(a),
+        reads(a) - reads(b) <= 1,
+        result == 0 => reads(a) == 4 && reads(b) == 4,
+        result == 1 => observed(a, reads(a)-1) != 0
+            || observed(b, reads(b)-1) != 0
+    ] {
+    do limit 4 {} when acquire(a) == 0 && acquire(b) == 0
+        exhausted return 0;
+    return 1;
+}

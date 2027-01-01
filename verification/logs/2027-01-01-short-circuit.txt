@@ -1,0 +1,13 @@
+PASS debug: 480 cases, 480 identical IR, 0 identical codes and positions (0 error codes)
+PASS release: 480 cases, 480 identical IR, 0 identical codes and positions (0 error codes)
+PASS 3840 truth table rows and exact event sequences
+PASS wait_both: 241 distinct observed histories
+PASS wait_either: 17 distinct observed histories
+PASS AArch64 expand O1-O3
+PASS AArch64 auto O1-O3
+PASS AArch64 keep O1-O3
+PASS AArch64 2 O1-O3
+PASS AArch64 4 O1-O3
+PASS AArch64 8 O1-O3
+PASS AArch64 16 O1-O3
+PASS 42 symbols, 8 distinct, 5418 trace comparisons, 16 negative controls

@@ -153,6 +153,12 @@ impl<'s> Parser<'s> {
         }
         if ty.width == 1 {
             return match expr.kind {
+                Expr::Select(test, yes, no) if matches!(t.text, "&&" | "||") => {
+                    let cond = self.eval(test, ty, depth + 1)?;
+                    let a = self.eval(yes, ty, depth + 1)?;
+                    let b = self.eval(no, ty, depth + 1)?;
+                    Ok(if cond == 1 { a } else { b })
+                }
                 Expr::Not(x) => Ok(1 - self.eval(x, ty, depth + 1)?),
                 Expr::Binary(x, y) if matches!(t.text, "==" | "!=") => {
                     let a = self.eval(x, ty, depth + 1)?;

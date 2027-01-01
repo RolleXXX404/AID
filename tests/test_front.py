@@ -33,7 +33,10 @@ def cases():
     yield program.replace('guard x >= 0.0 else return 1;', ''), 'E72'
     yield program.replace('guard i < 4', 'guard i <= 4'), 'E24'
     for op in ('&&', '||'):
-        yield f'proc f(a:u32,b:u32)->u32 uses[]{{if a==0 {op} b==0 {{return 1;}}return 0;}}', 'E02'
+        src = f'proc f(a:u32,b:u32)->u32 uses[]{{if a==0 {op} b==0 {{return 1;}}return 0;}}'
+        yield src, 'OK'
+        yield src.replace(' b==0 ', ' '), 'E02'
+        yield src.replace(' b==0 ', ' b '), 'E12'
 
 
 class FrontTests(unittest.TestCase):
@@ -45,7 +48,7 @@ class FrontTests(unittest.TestCase):
                 self.assertEqual(ex.code, expected, str(ex))
                 if expected == 'E02':
                     data = json.loads(diagnostic('branch.aid', text, ex, 'json'))
-                    self.assertIn('separate when arms', data['help'])
+                    self.assertIn('boolean expression', data['help'])
                     self.assertEqual(text[data['column'] - 1 : data['end_column'] - 1], ex.token.s)
             else:
                 self.assertEqual(expected, 'OK')
@@ -69,8 +72,15 @@ class FrontTests(unittest.TestCase):
 
     def test_when_preserves_nan_comparisons_and_ties(self):
         m = compile_source(METHOD)
+        logical = compile_source(
+            METHOD.replace(
+                'mode==2 -> 2;\n        x<=a -> 2;\n        x>=b -> 2;',
+                'mode==2 || x<=a || x>=b -> 2;',
+            )
+        )
         values = (-2.0, -0.0, 2.0, float('nan'))
         for mode, (x, a, b) in product((0, 1, 2), product(values, repeat=3)):
             inputs = ['nan' if v != v else v for v in (x, a, b)]
             actual = run(m, 'choose', [mode, *inputs])['result']
             self.assertEqual(actual, 2 if mode == 2 or x <= a or x >= b else mode)
+            self.assertEqual(run(logical, 'choose', [mode, *inputs])['result'], actual)

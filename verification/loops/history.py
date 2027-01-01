@@ -100,7 +100,7 @@ def trace(program, name, observations, seen):
     if name == 'poll_count':
         registers[1] = SECOND
         sources[FIRST] = ('s', 0, 64)
-    elif name in ('route', 'nested_poll'):
+    elif name in ('route', 'nested_poll', 'wait_both', 'wait_either'):
         registers[1] = SECOND
         names = ('ready', 'path') if name == 'route' else ('a', 'b')
         sources = {FIRST: (names[0], 0, 32), SECOND: (names[1], 1, 32)}
@@ -139,6 +139,13 @@ def trace(program, name, observations, seen):
             return read('w0'), events
         if op == 'mov':
             write(args[0], read(args[1]))
+        elif op == 'eor':
+            dest, a, b = args
+            write(dest, read(a) ^ read(b))
+        elif op == 'cset':
+            dest, cond = args
+            require(zero is not None and cond in ('eq', 'ne'), 'unknown cset condition')
+            write(dest, int(zero == (cond == 'eq')))
         elif op == 'ldar':
             reg, operand = args
             require(operand.startswith('[x') and operand.endswith(']'), 'bad acquire address')

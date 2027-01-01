@@ -110,8 +110,13 @@ class Body:
                     self.intervals.setdefault(self.offset(node.t), set()).add(node.args[1:])
                 elif node.op == '!':
                     self.negations.add(self.offset(node.t))
-                elif node.op in ('guard', 'if', 'select') and node.args[0].op == 'name':
-                    self.flags.add(self.offset(node.args[0].t))
+                elif node.op in ('guard', 'if', 'select'):
+                    if node.args[0].op == 'name':
+                        self.flags.add(self.offset(node.args[0].t))
+                    if node.op == 'select' and node.t.s in ('&&', '||'):
+                        right = node.args[1] if node.t.s == '&&' else node.args[2]
+                        if right.op == 'name':
+                            self.flags.add(self.offset(right.t))
                 elif node.op == 'retry':
                     self.flags.update(self.offset(test.t) for _, _, test in node.args[0] if test.op == 'name')
                 pending.append(node.args)
@@ -258,6 +263,8 @@ class Body:
             if offset in self.negations:
                 # Whitespace keeps e.g. return!flag from becoming returnflag.
                 yield one('invert', i, i, ' ')
+            elif op in ('&&', '||'):
+                yield one('invert', i, i, '||' if op == '&&' else '&&')
             elif offset in self.flags:
                 yield one('invert', i, i, '!' + op)
             elif op in INVERT:

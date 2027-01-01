@@ -219,15 +219,9 @@ impl<'s> Parser<'s> {
 
     fn expect(&mut self, text: &str) -> Result<()> {
         if self.current.text != text {
-            let mut err = self
+            let err = self
                 .current
                 .error("E02", format!("expected {text}, got {}", self.current.text));
-            if !self.in_post && matches!(self.current.text, "&&" | "||") {
-                err.hint = Some(concat!(
-                    "Use separate when arms for alternatives or nested if statements for successive tests. ",
-                    "The && and || operators are available in contracts."
-                ).into());
-            }
             return Err(err);
         }
         self.take()?;
@@ -1306,7 +1300,7 @@ impl<'s> Parser<'s> {
             let member = self.name()?;
             left = self.push(member, Expr::Unbox(left));
         }
-        while precedence(self.current.text) >= min.max(if self.in_post { 1 } else { 4 })
+        while precedence(self.current.text) >= min.max(if self.in_post { 1 } else { 2 })
             || (min <= 4
                 && (allow_interval || self.current.line == at.line)
                 && matches!(self.current.text, "is" | "!" | "in"))
@@ -1345,8 +1339,36 @@ impl<'s> Parser<'s> {
                 left = self.push(op, Expr::Is(left, id, op.text == "!"));
                 continue;
             }
-            let right = self.expr(precedence(op.text) + u8::from(op.text != "=>"), depth + 1)?;
-            left = self.push(op, Expr::Binary(left, right));
+            if matches!(op.text, "&&" | "||")
+                && matches!(
+                    self.current.text,
+                    ";" | ")" | "]" | "," | "{" | "}" | "->" | "else" | "&&" | "||" | "<eof>"
+                )
+            {
+                let mut err = op.error("E02", format!("missing operand after {}", op.text));
+                err.hint = Some(format!(
+                    "Add a boolean expression after {}, for example ready != 0.",
+                    op.text
+                ));
+                return Err(err);
+            }
+            let right = self.parse_expr(
+                precedence(op.text) + u8::from(op.text != "=>"),
+                depth + 1,
+                allow_interval,
+            )?;
+            let kind = if !self.in_post && matches!(op.text, "&&" | "||") {
+                let short = op.text == "||";
+                let flag = self.push(op, Expr::Constant(u64::from(short), Type::scalar(1, None)));
+                if short {
+                    Expr::Select(left, flag, right)
+                } else {
+                    Expr::Select(left, right, flag)
+                }
+            } else {
+                Expr::Binary(left, right)
+            };
+            left = self.push(op, kind);
         }
         Ok(left)
     }
