@@ -717,6 +717,32 @@ fn nested_signed_blocks_and_arithmetic_keep_both_depth_budgets() {
 }
 
 #[test]
+fn proof_walk_keeps_the_full_block_and_expression_budgets_on_either_edge() {
+    // Both independent budgets end at 127. Do not rely on a larger test
+    // thread stack or leave out the postcondition on the deeply nested path.
+    for (open, close) in [
+        ("if x==0 {", "}return x;"),
+        ("if x==0 {return x;} else {", "}"),
+        ("guard x!=0 else {", "}return x;"),
+    ] {
+        let nested = |blocks: usize, ops: usize| {
+            format!(
+                "proc edge(x:i32)->i32 uses[] ensures [result==x] {{{}return {}x;{}}}",
+                open.repeat(blocks),
+                "x | ".repeat(ops),
+                close.repeat(blocks),
+            )
+        };
+        let src = nested(127, 127);
+        let module = compile(&src, Target::X86_64).unwrap();
+        assert_eq!(module.llvm_ir().matches("or i32").count(), 127);
+        assert_eq!(module.postconditions_smt2().unwrap().len(), 1);
+        error(&nested(128, 127), "E90");
+        error(&nested(127, 128), "E90");
+    }
+}
+
+#[test]
 fn floating_profile_and_deep_arithmetic() {
     let fp = "proc f(x:float)->f32 uses[fp]{return x*0.25+1.0;}";
     let normal = compile(fp, Target::Aarch64).unwrap().llvm_ir();

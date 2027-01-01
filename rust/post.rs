@@ -595,16 +595,14 @@ impl<'a, 's> Proof<'a, 's> {
             .map_or_else(|| self.params[name].1, |entry| entry.1)
     }
 
-    fn begin_region(&mut self, part: &Slice<'s>, mut state: State<'s>) -> Result<State<'s>> {
+    fn begin_region(&mut self, part: &Slice<'s>, state: &mut State<'s>) -> Result<()> {
         let (parent, view) = self.proc.slices[part.name.text];
         let w = self.widths[part.offset];
-        let mut start = self.program_value(&mut state, part.offset);
+        let mut start = self.program_value(state, part.offset);
         if let Some(failure) = &part.failure {
             let maximum = self.view_type(parent).count - view.count;
             let success = self.define(1, format!("(bvule {start} {})", bv(maximum.into(), w)));
-            let (yes, no) = self.split(state, &success);
-            self.walk(no, failure)?;
-            state = yes;
+            self.guard_failure(state, &success, failure)?;
         }
         let mut fixed = match self.program.exprs[part.offset].kind {
             Expr::Literal(k) | Expr::Constant(k, _) => Some(k),
@@ -631,7 +629,7 @@ impl<'a, 's> Proof<'a, 's> {
                 fixed,
             },
         );
-        Ok(state)
+        Ok(())
     }
 
     fn positions(&self, root: &'s str, index: u64) -> Vec<(u64, String)> {
@@ -798,6 +796,60 @@ impl<'a, 's> Proof<'a, 's> {
         result
     }
 
+    fn select_value(&mut self, state: &mut State<'s>, test: Id, left: Id, right: Id) -> String {
+        let cond = self.program_value(state, test);
+        let (mut yes, mut no) = self.split(state.clone(), &cond);
+        let a = self.program_value(&mut yes, left);
+        let b = self.program_value(&mut no, right);
+        self.merge_cursors(state, &yes, &no, &cond);
+        if !self.smt.contains("; aid: scalar joins\n") {
+            self.smt.push_str("; aid: scalar joins\n");
+        }
+        format!("(ite {cond} {a} {b})")
+    }
+
+    fn call_value(&mut self, state: &mut State<'s>, at: Token<'s>, args: &[Id]) -> String {
+        let f = self
+            .program
+            .procs
+            .iter()
+            .find(|p| p.name.text == at.text)
+            .expect("checked function");
+        let mut actual = Vec::new();
+        for (&id, (_, ty)) in args.iter().zip(&f.params) {
+            actual.push(
+                if let Expr::Reference(token, _) = self.program.exprs[id].kind {
+                    if ty.buffer {
+                        let root = self.proc.root(token.text);
+                        Argument::Buffer(root, self.buffers.version(root))
+                    } else if !f.contract_reads
+                        && self.regions.contains_key(self.proc.root(token.text))
+                        && self.params[self.backing(self.proc.root(token.text))]
+                            .1
+                            .buffer
+                    {
+                        Argument::Loan(Vec::new())
+                    } else if ty.block
+                        && self
+                            .params
+                            .get(self.proc.root(token.text))
+                            .is_some_and(|p| !p.1.writable())
+                    {
+                        Argument::Block(self.proc.root(token.text))
+                    } else {
+                        let cells = (0..ty.cells(&self.program.records))
+                            .map(|i| self.read_cell(state, token.text, i))
+                            .collect();
+                        Argument::Loan(cells)
+                    }
+                } else {
+                    Argument::Word(self.program_value(state, id))
+                },
+            );
+        }
+        self.finish_call(state, at, f, args, actual)
+    }
+
     fn program_value(&mut self, state: &mut State<'s>, id: Id) -> String {
         let x = &self.program.exprs[id];
         let w = self.widths[id];
@@ -826,17 +878,7 @@ impl<'a, 's> Proof<'a, 's> {
                 }
                 return result;
             }
-            Expr::Select(test, left, right) => {
-                let cond = self.program_value(state, *test);
-                let (mut yes, mut no) = self.split(state.clone(), &cond);
-                let a = self.program_value(&mut yes, *left);
-                let b = self.program_value(&mut no, *right);
-                self.merge_cursors(state, &yes, &no, &cond);
-                if !self.smt.contains("; aid: scalar joins\n") {
-                    self.smt.push_str("; aid: scalar joins\n");
-                }
-                format!("(ite {cond} {a} {b})")
-            }
+            Expr::Select(test, left, right) => self.select_value(state, *test, *left, *right),
             Expr::Join(and, left, right) => {
                 let op = if *and { "and" } else { "or" };
                 let a = self.program_value(state, *left);
@@ -862,47 +904,7 @@ impl<'a, 's> Proof<'a, 's> {
                     test
                 }
             }
-            Expr::Call(args) => {
-                let f = self
-                    .program
-                    .procs
-                    .iter()
-                    .find(|p| p.name.text == x.at.text)
-                    .expect("checked function");
-                let mut actual = Vec::new();
-                for (&id, (_, ty)) in args.iter().zip(&f.params) {
-                    actual.push(
-                        if let Expr::Reference(token, _) = self.program.exprs[id].kind {
-                            if ty.buffer {
-                                let root = self.proc.root(token.text);
-                                Argument::Buffer(root, self.buffers.version(root))
-                            } else if !f.contract_reads
-                                && self.regions.contains_key(self.proc.root(token.text))
-                                && self.params[self.backing(self.proc.root(token.text))]
-                                    .1
-                                    .buffer
-                            {
-                                Argument::Loan(Vec::new())
-                            } else if ty.block
-                                && self
-                                    .params
-                                    .get(self.proc.root(token.text))
-                                    .is_some_and(|p| !p.1.writable())
-                            {
-                                Argument::Block(self.proc.root(token.text))
-                            } else {
-                                let cells = (0..ty.cells(&self.program.records))
-                                    .map(|i| self.read_cell(state, token.text, i))
-                                    .collect();
-                                Argument::Loan(cells)
-                            }
-                        } else {
-                            Argument::Word(self.program_value(state, id))
-                        },
-                    );
-                }
-                return self.finish_call(state, x.at, f, args, actual);
-            }
+            Expr::Call(args) => return self.call_value(state, x.at, args),
             Expr::Name => return state.names[x.at.text].clone(),
             Expr::Floating(inner) => {
                 let arg = self.program_value(state, *inner);
@@ -1028,11 +1030,22 @@ impl<'a, 's> Proof<'a, 's> {
         self.define(w, term)
     }
 
-    fn split(&mut self, mut state: State<'s>, cond: &str) -> (State<'s>, State<'s>) {
+    fn split_off(&mut self, state: &mut State<'s>, cond: &str) -> State<'s> {
         let mut other = state.clone();
         other.on = self.define(1, format!("(and {} (not {cond}))", state.on));
         state.on = self.define(1, format!("(and {} {cond})", state.on));
+        other
+    }
+
+    fn split(&mut self, mut state: State<'s>, cond: &str) -> (State<'s>, State<'s>) {
+        let other = self.split_off(&mut state, cond);
         (state, other)
+    }
+
+    fn guard_failure(&mut self, state: &mut State<'s>, cond: &str, body: &Block<'s>) -> Result<()> {
+        let failure = self.split_off(state, cond);
+        self.walk(failure, body)?;
+        Ok(())
     }
 
     fn merge_cursors(&mut self, state: &mut State<'s>, a: &State<'s>, b: &State<'s>, cond: &str) {
@@ -1538,44 +1551,74 @@ impl<'a, 's> Proof<'a, 's> {
         Ok(true)
     }
 
-    fn fallible_arm(&mut self, mut state: State<'s>, stmt: &Statement<'s>) -> Result<State<'s>> {
+    fn fallible_arm(&mut self, state: &mut State<'s>, stmt: &Statement<'s>) -> Result<()> {
         let (Stmt::Fit { name, failure, .. } | Stmt::Checked { name, failure, .. }) = &stmt.kind
         else {
             unreachable!()
         };
-        let (width, guard, result) = self.fallible_terms(&mut state, stmt);
+        let (width, guard, result) = self.fallible_terms(state, stmt);
         let condition = self.define(1, guard);
-        let (mut yes, no) = self.split(state, &condition);
-        self.walk(no, failure)?;
-        yes.names.insert(name.text, self.define(width, result));
-        Ok(yes)
+        self.guard_failure(state, &condition, failure)?;
+        state.names.insert(name.text, self.define(width, result));
+        Ok(())
     }
 
+    fn store(
+        &mut self,
+        state: &mut State<'s>,
+        name: Token<'s>,
+        index: u64,
+        value: Id,
+        address: &StoreIndex<'s>,
+    ) {
+        let v = self.program_value(state, value);
+        let root = self.proc.root(name.text);
+        let backing = self.backing(root);
+        let paths = self.store_paths.entry(backing).or_default();
+        if paths.last() != Some(&state.on) {
+            paths.push(state.on.clone());
+        }
+        if let StoreIndex::BufferRow(id) = address {
+            let row = self.program_value(state, *id);
+            self.buffer_store(
+                root,
+                index,
+                v,
+                state.on.clone(),
+                Some((row, self.widths[*id])),
+            );
+        } else {
+            self.write_cell(state, root, index, v);
+        }
+    }
+
+    fn record_exit(&mut self, mut state: State<'s>, stmt: &Statement<'s>, id: Id) {
+        let result = self.program_value(&mut state, id);
+        let actions = match &stmt.kind {
+            Stmt::Finish { actions, .. } => actions
+                .iter()
+                .map(|(op, r)| (op.text, self.proc.root(r.text)))
+                .collect(),
+            _ => vec![],
+        };
+        self.exits.push(Exit {
+            at: stmt.at,
+            path: state,
+            result,
+            literal_status: self.literal_status(id),
+            actions,
+        });
+    }
+
+    // Blocks and expressions have separate depth budgets. Keep transient
+    // branch states and terminal data out of each recursive dispatch frame.
     fn walk(&mut self, mut state: State<'s>, body: &Block<'s>) -> Result<Option<State<'s>>> {
         for stmt in body {
             match &stmt.kind {
                 Stmt::Move(..) | Stmt::Drop(..) => {}
-                Stmt::Slice(part) => state = self.begin_region(part, state)?,
+                Stmt::Slice(part) => self.begin_region(part, &mut state)?,
                 Stmt::Store(name, index, value, address) => {
-                    let v = self.program_value(&mut state, *value);
-                    let root = self.proc.root(name.text);
-                    let backing = self.backing(root);
-                    let paths = self.store_paths.entry(backing).or_default();
-                    if paths.last() != Some(&state.on) {
-                        paths.push(state.on.clone());
-                    }
-                    if let StoreIndex::BufferRow(id) = address {
-                        let row = self.program_value(&mut state, *id);
-                        self.buffer_store(
-                            root,
-                            *index,
-                            v,
-                            state.on.clone(),
-                            Some((row, self.widths[*id])),
-                        );
-                    } else {
-                        self.write_cell(&mut state, root, *index, v);
-                    }
+                    self.store(&mut state, *name, *index, *value, address)
                 }
                 Stmt::Limit(..) => {}
                 Stmt::Walk { .. } => self.traversal(&mut state, stmt)?,
@@ -1609,17 +1652,13 @@ impl<'a, 's> Proof<'a, 's> {
                     let v = self.program_value(&mut state, *value);
                     state.staged.insert((self.proc.root(slot.text), *index), v);
                 }
-                Stmt::Fit { .. } | Stmt::Checked { .. } => {
-                    state = self.fallible_arm(state, stmt)?
-                }
+                Stmt::Fit { .. } | Stmt::Checked { .. } => self.fallible_arm(&mut state, stmt)?,
                 Stmt::Retry {
                     attempts, failure, ..
                 } => self.retry_states(&mut state, attempts, failure)?,
                 Stmt::Guard(test, failure) => {
                     let cond = self.program_value(&mut state, *test);
-                    let (yes, no) = self.split(state, &cond);
-                    self.walk(no, failure)?;
-                    state = yes;
+                    self.guard_failure(&mut state, &cond, failure)?;
                 }
                 Stmt::If(test, yes, no) => {
                     if !self.conditional(&mut state, *test, yes, no)? {
@@ -1627,21 +1666,7 @@ impl<'a, 's> Proof<'a, 's> {
                     }
                 }
                 Stmt::Return(id) | Stmt::Finish { result: id, .. } => {
-                    let result = self.program_value(&mut state, *id);
-                    let actions = match &stmt.kind {
-                        Stmt::Finish { actions, .. } => actions
-                            .iter()
-                            .map(|(op, r)| (op.text, self.proc.root(r.text)))
-                            .collect(),
-                        _ => vec![],
-                    };
-                    self.exits.push(Exit {
-                        at: stmt.at,
-                        path: state,
-                        result,
-                        literal_status: self.literal_status(*id),
-                        actions,
-                    });
+                    self.record_exit(state, stmt, *id);
                     return Ok(None);
                 }
             }
