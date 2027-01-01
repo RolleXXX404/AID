@@ -14,6 +14,33 @@ from verification.rust_frontend import Corpus
 
 SOURCE = (ROOT / 'examples/systems/short_circuit.aid').read_text(encoding='ascii')
 LAST = (1 << 32) - 1
+IDENTITIES = ('b && b', 'b || b', 'true && b', 'b && true', 'false || b', 'b || false')
+POLL = """proc f(s:signal<u32>)->u32 uses[acquire(s)]
+    ensures[reads(s)>0,reads(s)<=4,observed(s,reads(s)-1)>6=>result==7]{
+    let mut b=false;
+    let mut n:u32=0;
+    do {n=acquire(s); b=n>6;} when @ limit 4 exhausted return 7;
+    return n+1;
+}"""
+
+
+def retry_identities():
+    """A forwarded local flag must not add edges to a retained retry latch."""
+    count = 0
+    for target in ('aarch64', 'riscv64', 'x86_64'):
+        source = POLL.replace('@', 'b')
+        plain = compile_source(source, target)
+        expected = {p: checked_ir(source, plain, True, loops=p) for p in POLICIES}
+        for expr in IDENTITIES:
+            src = POLL.replace('@', expr)
+            module = compile_source(src, target)
+            for mode in POLICIES:
+                require(
+                    checked_ir(src, module, True, loops=mode) == expected[mode],
+                    f'unexpected retry code for {target}, {mode}, {expr}',
+                )
+                count += 1
+    print(f'PASS {count} retry identities against a single flag, all loop policies', flush=True)
 
 
 def histories(both):
@@ -141,3 +168,4 @@ def expressions():
 if __name__ == '__main__':
     expressions()
     machine()
+    retry_identities()

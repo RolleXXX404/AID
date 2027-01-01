@@ -81,7 +81,8 @@ def process(stack, directory):
     return task
 
 
-def measure(before, after, source, n):
+def measure(before, after, source, n, *, expected=None):
+    """Require common IR or one preverified digest per implementation."""
     payload = json.dumps(source) + '\n'
     values = [[], []]
     digest = None
@@ -91,13 +92,16 @@ def measure(before, after, source, n):
             task.stdin.write(payload)
             task.stdin.flush()
             ns, raw = json.loads(task.stdout.readline())
-            if digest is not None and digest != raw:
+            if expected is not None:
+                if raw != expected[side]:
+                    raise ValueError('worker did not produce the independently checked IR')
+            elif digest is not None and digest != raw:
                 raise ValueError('verification changed the emitted module')
             digest = raw
             if i >= 2:
                 values[side].append(ns / 1e6)
     return dict(
-        raw_sha256=digest,
+        raw_sha256=expected if expected is not None else digest,
         median_ms=[round(median(v), 3) for v in values],
         p95_ms=[round(sorted(v)[ceil(0.95 * n) - 1], 3) for v in values],
         median_ratio=round(median(a / b for a, b in zip(*values, strict=True)), 3),

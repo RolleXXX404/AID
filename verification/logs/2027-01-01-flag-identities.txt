@@ -1,0 +1,22 @@
+Python 3.13.5, control 76d1e74ace659c05af4b1de71ad4f8c5fa64d684, 40 pairs after two warmup pairs
+alias-32 aarch64 IR bytes 4270 -> 218, O0 object bytes 2160 -> 848
+alias-32 riscv64 IR bytes 4286 -> 234, O0 object bytes 2520 -> 1096
+alias-32 x86_64 IR bytes 4270 -> 218, O0 object bytes 1816 -> 784
+alias-32 wasm32 IR bytes 4270 -> 218, O0 object bytes 1623 -> 241
+alias-128 aarch64 IR bytes 17510 -> 218, O0 object bytes 6000 -> 848
+alias-128 riscv64 IR bytes 17526 -> 234, O0 object bytes 6832 -> 1096
+alias-128 x86_64 IR bytes 17510 -> 218, O0 object bytes 4968 -> 784
+alias-128 wasm32 IR bytes 17510 -> 218, O0 object bytes 6615 -> 241
+alias-512 aarch64 IR bytes 72885 -> 218, O0 object bytes 21368 -> 848
+alias-512 riscv64 IR bytes 72901 -> 234, O0 object bytes 39096 -> 1096
+alias-512 x86_64 IR bytes 72885 -> 218, O0 object bytes 23016 -> 784
+alias-512 wasm32 IR bytes 72885 -> 218, O0 object bytes 26584 -> 241
+PASS 12 Python/Rust matches against a direct lookup, 36 unchanged O1-O3 object/assembly pairs
+Milliseconds for the Python frontend. Columns are control and candidate. Ratio is control/candidate.
+alias-32 {"raw_sha256": ["5ed101fb9e81e34a3f52019a6ebe9d0b99edec23253086d4e5f7d2580f6d5f77", "6be47b825bb5e693714be976b3b9f4b49e8b5f8d061ad6588b240fdc43aa9fa6"], "median_ms": [9.976, 3.439], "p95_ms": [10.181, 3.497], "median_ratio": 2.893}
+alias-128 {"raw_sha256": ["5fb603fe2731dd6bb7a26172d9b2bd503a074211ae7c869cd5e16e21caccd5c5", "6be47b825bb5e693714be976b3b9f4b49e8b5f8d061ad6588b240fdc43aa9fa6"], "median_ms": [35.212, 10.747], "p95_ms": [36.202, 10.954], "median_ratio": 3.272}
+alias-512 {"raw_sha256": ["4909fd49900fbd0eb9aac2de01a4fe4bad07df52b83225da14f592a17773e601", "6be47b825bb5e693714be976b3b9f4b49e8b5f8d061ad6588b240fdc43aa9fa6"], "median_ms": [141.404, 39.142], "p95_ms": [143.623, 39.668], "median_ratio": 3.615}
+flags {"raw_sha256": "3c00b4f5d96256f2c8290ad1922a8ca51bf25b43b0bbea0ebcbc303762914e54", "median_ms": [80.909, 79.843], "p95_ms": [83.682, 81.416], "median_ratio": 1.012}
+flags-plain {"raw_sha256": "3c00b4f5d96256f2c8290ad1922a8ca51bf25b43b0bbea0ebcbc303762914e54", "median_ms": [2.672, 2.61], "p95_ms": [2.811, 2.725], "median_ratio": 1.017}
+short_circuit {"raw_sha256": "4bb0b1bad447a9716cd5a378553336b5862d137336db2c04181210a3d7a05ec2", "median_ms": [95.251, 95.765], "p95_ms": [97.2, 98.16], "median_ratio": 0.995}
+short_circuit-plain {"raw_sha256": "4bb0b1bad447a9716cd5a378553336b5862d137336db2c04181210a3d7a05ec2", "median_ms": [4.202, 4.115], "p95_ms": [4.307, 4.219], "median_ratio": 1.013}

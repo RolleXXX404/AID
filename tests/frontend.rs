@@ -538,13 +538,19 @@ fn executable_logical_connectives_require_a_boolean_right_operand() {
 #[test]
 fn logical_chains_keep_the_existing_expression_depth_limit() {
     for operator in ["&&", "||"] {
-        let source = |n: usize| {
-            let chain = format!("b {operator} ").repeat(n);
-            format!("proc f(b:bool)->bool uses[] {{if {chain}b {{return true;}}return false;}}")
+        let source = |n: usize, first: &str| {
+            let chain = format!(" {operator} b").repeat(n);
+            format!(
+                "proc f(a:bool,b:bool)->bool uses[] {{if {first}{chain} {{return true;}}return false;}}"
+            )
         };
-        let ir = compile(&source(127), Target::Aarch64).unwrap().llvm_ir();
-        assert_eq!(ir.matches("br i1").count(), 128);
-        error(&source(128), "E90");
+        for (first, branches) in [("a", 128), ("b", 127)] {
+            let ir = compile(&source(127, first), Target::Aarch64)
+                .unwrap()
+                .llvm_ir();
+            assert_eq!(ir.matches("br i1").count(), branches);
+            error(&source(128, first), "E90");
+        }
     }
 }
 
@@ -556,14 +562,18 @@ fn nested_boolean_conditions_share_both_depth_budgets() {
         ("if b {return b;} else {", "}", " || b"),
         ("guard !b else {", "}return b;", " && b"),
     ] {
-        let text = format!(
-            "proc check_flag(b:bool)->bool uses[] ensures [result==b] {{{}return b{};{}}}",
-            open.repeat(depth),
-            op.repeat(depth),
-            close.repeat(depth),
-        );
-        let ir = compile(&text, Target::Aarch64).unwrap().llvm_ir();
-        assert_eq!(ir.matches("br i1").count(), depth * 2);
+        // Keep the full branch count with two names and check the one saved
+        // branch when the innermost operator uses exactly the same flag.
+        for (first, branches) in [("a", depth * 2), ("b", depth * 2 - 1)] {
+            let text = format!(
+                "proc check_flag(b:bool)->bool uses[] ensures [result==b] {{let a=b;{}return {first}{};{}}}",
+                open.repeat(depth),
+                op.repeat(depth),
+                close.repeat(depth),
+            );
+            let ir = compile(&text, Target::Aarch64).unwrap().llvm_ir();
+            assert_eq!(ir.matches("br i1").count(), branches);
+        }
     }
 }
 

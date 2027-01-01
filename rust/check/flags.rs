@@ -2,7 +2,7 @@
 //! memory locations, or a request to repeat an observation.
 
 use super::{MAX_DEPTH, State, comparison, floating, literal};
-use crate::ast::{Expr, Expression, Id};
+use crate::ast::{Expr, Expression, Id, single_flag};
 use std::collections::BTreeSet;
 use std::rc::Rc;
 
@@ -107,6 +107,10 @@ impl<'s> State<'s> {
                     }
                 }
                 Expr::Select(left, yes, no) if matches!(node.at.text, "&&" | "||") => {
+                    if let Some(flag) = single_flag(nodes, id) {
+                        todo.push((flag, truth));
+                        continue;
+                    }
                     // True conjunction and false disjunction require both tests.
                     let and = node.at.text == "&&";
                     let right = if and { yes } else { no };

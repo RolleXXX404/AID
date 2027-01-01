@@ -398,7 +398,23 @@ def literal(node):
 def logical_test(node):
     while node.op == '!':
         node = node.args[0]
-    return node.op == 'select' and node.t.s in ('&&', '||')
+    return node.op == 'select' and node.t.s in ('&&', '||') and single_flag(node) is None
+
+
+def single_flag(node):
+    """Identical local references or a neutral literal. Never fold two reads."""
+    if node.op != 'select' or node.t.s not in ('&&', '||'):
+        return None
+    left, yes, no = node.args
+    conjunction = node.t.s == '&&'
+    right = yes if conjunction else no
+    if left.op == right.op == 'name' and left.t.s == right.t.s:
+        return left
+    for flag, other in ((left, right), (right, left)):
+        if (flag.op == 'name' and other.op == 'const'
+                and other.args[0].width == 1 and other.args[0].value == conjunction):
+            return flag
+    return None
 
 
 def compared_flag(expr, truth):
@@ -450,6 +466,9 @@ def flag_evidence(env, rhs):
             elif pair := compared_flag(expr, truth):
                 pending.append(pair)
             elif expr.op == 'select' and expr.t.s in ('&&', '||'):
+                if flag := single_flag(expr):
+                    pending.append((flag, truth))
+                    continue
                 left, yes, no = expr.args
                 conjunction = expr.t.s == '&&'
                 right = yes if conjunction else no
@@ -669,6 +688,9 @@ def narrow(env, cond, truth, uses=None):
         narrow(env, *pair, uses)
         return
     if cond.op == 'select' and cond.t.s in ('&&', '||'):
+        if flag := single_flag(cond):
+            narrow(env, flag, truth, uses)
+            return
         # A surrounding ==/!= materialized this condition as a value.
         # Project the existing tests without executing either operand again.
         for test in flag_evidence(env, cond)[truth] or ():
@@ -1034,6 +1056,11 @@ class Checker:
             return result
         condition,yes,no=n.args
         if n.t.s in ('&&', '||'):
+            if flag := single_flag(n):
+                value = self.value(env, flag, 1)
+                for child in n.args:
+                    self.widths[id(child)] = 1
+                return value
             expected = 1
         edges = self.decision(env.fork(), condition, n.t)
         paths=[]

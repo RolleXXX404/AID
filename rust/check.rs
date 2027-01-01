@@ -631,6 +631,9 @@ fn refine<'s>(nodes: &[Expression<'s>], state: &mut State<'s>, cond: Id, truth: 
             return;
         }
         Expr::Select(..) if matches!(expr.at.text, "&&" | "||") => {
+            if let Some(flag) = single_flag(nodes, cond) {
+                return refine(nodes, state, flag, truth);
+            }
             // A comparison with true/false consumed a materialized condition.
             if let Some(facts) = state.consequences(nodes, cond, truth) {
                 for fact in facts {
@@ -1339,6 +1342,13 @@ impl<'s> Checker<'_, 's> {
                 result
             }
             Expr::Select(condition, left, right) => {
+                if let Some(flag) = single_flag(self.nodes, id) {
+                    let value = self.value(state, flag, Some(1), depth + 1)?;
+                    for child in [*condition, *left, *right] {
+                        self.widths.record(child, 1, None);
+                    }
+                    return Ok(value);
+                }
                 let mut yes = state.clone();
                 let mut no = State::default();
                 self.decision(&mut yes, &mut no, *condition, depth + 1)?;

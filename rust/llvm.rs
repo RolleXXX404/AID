@@ -439,6 +439,9 @@ impl<'s> Writer<'_, 's> {
                 self.value(&local, *tree)
             }
             Expr::Select(test, left, right) => {
+                if let Some(flag) = single_flag(&self.module.program.exprs, id) {
+                    return self.value(state, flag);
+                }
                 let (yes, no) = self.decision(state, *test);
                 self.mark(yes);
                 let a = self.value(state, *left);

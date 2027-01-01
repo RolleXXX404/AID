@@ -151,7 +151,29 @@ pub fn logical_test(nodes: &[Expression<'_>], mut id: Id) -> bool {
     while let Expr::Not(inner) = nodes[id].kind {
         id = inner;
     }
-    matches!(nodes[id].kind, Expr::Select(..)) && matches!(nodes[id].at.text, "&&" | "||")
+    matches!(nodes[id].kind, Expr::Select(..))
+        && matches!(nodes[id].at.text, "&&" | "||")
+        && single_flag(nodes, id).is_none()
+}
+
+/// One reference to an existing scalar can serve for both operands.
+/// A name is still checked as bool. Calls and memory reads are never names.
+pub fn single_flag(nodes: &[Expression<'_>], id: Id) -> Option<Id> {
+    let node = &nodes[id];
+    let Expr::Select(left, yes, no) = node.kind else {
+        return None;
+    };
+    let (right, neutral) = match node.at.text {
+        "&&" => (yes, 1),
+        "||" => (no, 0),
+        _ => return None,
+    };
+    match (&nodes[left].kind, &nodes[right].kind) {
+        (Expr::Name, Expr::Name) if nodes[left].at.text == nodes[right].at.text => Some(left),
+        (Expr::Name, Expr::Constant(v, ty)) if ty.width == 1 && *v == neutral => Some(left),
+        (Expr::Constant(v, ty), Expr::Name) if ty.width == 1 && *v == neutral => Some(right),
+        _ => None,
+    }
 }
 
 pub struct Binding<'s> {
