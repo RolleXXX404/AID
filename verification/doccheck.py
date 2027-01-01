@@ -286,8 +286,8 @@ def check_guides():
     indexed = compile_source(lookup)
     require([run(indexed,'lookup',[k, [10,11,12,13]])['result'] for k in range(5)] == [10,9,12,13,9],
             'when range or list drift')
-    flags, threshold, saved, captured = examples(
-        'boolean.md', 'proc toggle(', 'proc above(', 'proc fetch(', 'proc fetch_ready('
+    flags, threshold, saved, captured, selection = examples(
+        'boolean.md', 'proc toggle(', 'proc above(', 'proc fetch(', 'proc fetch_ready(', 'proc selected('
     )
     toggler, above = compile_source(flags), compile_source(threshold)
     for bit in (True, False):
@@ -298,11 +298,15 @@ def check_guides():
     require([run(fetch,'fetch',[i,[5,6,7,8]])['result'] for i in (0,3,4)] == [5,8,9],
             'saved boolean bound drift')
     ready = compile_source(captured)
+    selected = compile_source(selection)
     table = [5, 6, 7, 8]
     for i in (0, 1, 2, 3, 4, 2**32-1):
         trial = run(ready, 'fetch_ready', [dict(reads=[i]), table])
         require(trial['result'] == (table[i] if i < 4 else 9)
                 and trial['events'].count(['acquire', 's']) == 1, 'when capture or read history drift')
+        result = run(selected, 'selected', [i, table])
+        require(result['result'] == (table[i] if i in (1, 3) else 9)
+                and len(result['events']) == int(i in (1, 3)), 'when flag or guarded lookup drift')
     print('PASS systems guides: layout, function, loop, casts and lazy when')
     lib,app=examples('modules.md','module math {','use math::LIMIT;')
     for name,fragment in [('math',lib),('main',app)]:

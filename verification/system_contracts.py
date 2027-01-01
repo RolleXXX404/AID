@@ -67,6 +67,7 @@ from test_logic import cases as logic_cases
 from test_saved_flags import cases as saved_flag_cases
 from test_condition_flags import cases as condition_flag_cases
 from test_flag_identity import cases as identity_cases
+from test_when_flags import cases as when_flag_cases
 from test_specialize_flags import cases as specialized_flag_cases
 
 EXAMPLES = ROOT / 'examples/systems'
@@ -167,6 +168,7 @@ def cases():
     yield from saved_flag_cases()
     yield from condition_flag_cases()
     yield from identity_cases()
+    yield from when_flag_cases()
     yield from specialized_flag_cases()
     for path in sorted(EXAMPLES.glob('*.aid')):
         yield path.read_text(encoding='ascii'), 'OK'

@@ -73,6 +73,8 @@ def frontend_rows(log):
         'records': 'Типизированные записи',
         'arithmetic.logic': 'Короткое замыкание',
         'arithmetic.saved_flags': 'Сохранённые условия',
+        'arithmetic.when_flags': 'Результаты when',
+        'arithmetic.when_state': 'Изменения после when',
     }
     labels = {
         'PASS retry edges:': 'Факты на рёбрах повторов',
@@ -88,9 +90,13 @@ def frontend_rows(log):
             suite = m[1] or m[2]
             current = suites.get(suite, suite)
         if suite == 'arithmetic.saved_flags' and (m := re.match(
-            r'^(u32|u64|i32|i64|mixed|typed): \d+ executions,', line
+            r'^(u32|u64|i32|i64|mixed|typed|captures): \d+ executions,', line
         )):
-            part = {'mixed': 'смешанные типы', 'typed': 'логические операнды'}.get(m[1], m[1])
+            part = {
+                'mixed': 'смешанные типы',
+                'typed': 'логические операнды',
+                'captures': 'захват условия',
+            }.get(m[1], m[1])
             current = f'{suites[suite]} · {part}'
         for marker, name in labels.items():
             if line.startswith(marker):

@@ -43,11 +43,12 @@ case "$1" in
         python3 -B -u -m verification.arithmetic.interval_edges
         python3 -B -u -m verification.arithmetic.branch_edges
         python3 -B -u -m verification.arithmetic.saved_flags
+        python3 -B -u -m verification.arithmetic.when_flags
         PYTHONPATH=tests python3 -B -m unittest -v test_reviewed.ReviewTests.test_all_reviews_are_accounted_for
         PYTHONPATH=tests python3 -B -m unittest -v \
             test_guide test_intervals test_interval_fusion test_cell_evidence test_join_evidence \
             test_computed_guards test_pattern_facts test_boolean test_logic test_saved_flags test_condition_flags test_front \
-            test_corpus_batches test_report test_specialize_flags test_flag_identity test_wasm_host \
+            test_corpus_batches test_report test_specialize_flags test_flag_identity test_when_flags test_wasm_host \
             test_finite test_finite_graph test_finite_session \
             test_cases test_case_domain test_case_reachable test_case_session
         python3 -B -u verification/doccheck.py

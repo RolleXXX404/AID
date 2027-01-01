@@ -630,11 +630,11 @@ fn refine<'s>(nodes: &[Expression<'s>], state: &mut State<'s>, cond: Id, truth: 
             state.dead |= v != u64::from(truth);
             return;
         }
-        Expr::Select(..) if matches!(expr.at.text, "&&" | "||") => {
+        Expr::Choice(..) | Expr::Select(..) => {
             if let Some(flag) = single_flag(nodes, cond) {
                 return refine(nodes, state, flag, truth);
             }
-            // A comparison with true/false consumed a materialized condition.
+            // A when or comparison with true/false consumed a materialized condition.
             if let Some(facts) = state.consequences(nodes, cond, truth) {
                 for fact in facts {
                     refine(nodes, state, fact.condition, fact.truth);

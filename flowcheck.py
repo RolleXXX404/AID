@@ -492,7 +492,7 @@ def pattern_origin(frame, ref, producers):
     return ref
 
 
-def refine_alternatives(frame, root, truth, producers):
+def refine_alternatives(frame, root, truth, producers, uses=None):
     """Recover a union only from tests on the exact same SSA operand."""
     pending = [root.result]
     seen = set()
@@ -525,6 +525,8 @@ def refine_alternatives(frame, root, truth, producers):
     if word is None or fm.real(word.domain):
         return
     word = pattern_origin(frame, word, producers)
+    if uses is not None and (root.result, word) not in uses:
+        return
     lo, hi = frame.bounds(word)
     if word not in frame.scalars:
         # A checked nominal view can refer to an underlying integer SSA word.
@@ -1446,7 +1448,12 @@ class Verifier:
             candidates = [(edge, r) for edge, r in pairs if type(r.key) is str or r.key == truth]
             if not candidates:
                 self.implications[target, truth] = ()
-            if len(candidates) != 1:
+                continue
+            if len(candidates) > 1:
+                if all(r == candidates[0][1] for _, r in candidates):
+                    # The exact same SSA value is selected on every possible
+                    # incoming edge. This tells us nothing about the selector.
+                    self.implications[target, truth] = [(candidates[0][1], truth)]
                 continue
             edge, ref = candidates[0]
             tests = [(ref, truth)]
@@ -1460,6 +1467,9 @@ class Verifier:
     def refine_saved(self, path, producer, truth, uses):
         """Use an already validated word, never re-read a memory cell."""
         if producer is None:
+            return
+        if producer.op == 'either':
+            refine_alternatives(path, producer, truth, self.producers, uses)
             return
         mask = None
         if producer.op in ('is', '!is', 'in', '!in'):
@@ -1482,6 +1492,7 @@ class Verifier:
                 mask = masked
         else:
             return
+        subject = pattern_origin(path, subject, self.producers)
         if (producer.result, subject) not in uses:
             return
         origin = self.producers.get(subject)
@@ -1600,7 +1611,7 @@ class Verifier:
                 frame.bounds(word)
                 source = self.producers.get(predicate)
                 require(source is not None and
-                        (source.op in COMPARISONS or source.op in ('in', '!in', 'is', '!is')),
+                        (source.op in COMPARISONS or source.op in ('in', '!in', 'is', '!is', 'either')),
                         'unknown predicate definition')
             header = self.walks[self.current][0] if self.current in self.walks else None
             inductive = header is not None and bool(header.invariants)

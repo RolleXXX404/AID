@@ -45,7 +45,12 @@ impl<'s> State<'s> {
         condition: Id,
         truth: bool,
     ) -> Option<Fact<'s>> {
-        let node = &nodes[condition];
+        // The entire list remains the fact. patterns::refine rechecks that
+        // all alternatives use the same definition before projecting it.
+        let mut node = &nodes[condition];
+        while let Expr::Either(left, _) = node.kind {
+            node = &nodes[left];
+        }
         let operand = match &node.kind {
             Expr::Interval(span) => span.value,
             Expr::Is(x, ..) => *x,
@@ -89,15 +94,39 @@ impl<'s> State<'s> {
         id: Id,
         positive: bool,
     ) -> Option<Vec<Fact<'s>>> {
-        let mut todo = vec![(id, positive)];
+        let mut todo = vec![(id, positive, None::<usize>)];
+        // A binder is visible only in its tree, not in its own subject.
+        // The parent link also separates identical names in sibling choices.
+        let mut bindings: Vec<(&str, Id, Option<usize>)> = Vec::new();
+        let mut expanded = BTreeSet::new();
         let mut seen = BTreeSet::new();
         let mut result = Vec::new();
-        while let Some((id, truth)) = todo.pop() {
+        'walk: while let Some((id, truth, scope)) = todo.pop() {
             let node = &nodes[id];
             match node.kind {
-                Expr::Not(x) => todo.push((x, !truth)),
+                Expr::Not(x) => todo.push((x, !truth, scope)),
                 Expr::Constant(v, ty) if ty.width == 1 && v != u64::from(truth) => return None,
+                Expr::Choice(ref binding, tree) => {
+                    let nested = if let Some(b) = binding {
+                        bindings.push((b.name.text, b.subject, scope));
+                        Some(bindings.len() - 1)
+                    } else {
+                        scope
+                    };
+                    todo.push((tree, truth, nested));
+                }
                 Expr::Name => {
+                    let mut frame = scope;
+                    while let Some(index) = frame {
+                        let (name, value, parent) = bindings[index];
+                        if name == node.at.text {
+                            if expanded.insert((value, truth)) {
+                                todo.push((value, truth, parent));
+                            }
+                            continue 'walk;
+                        }
+                        frame = parent;
+                    }
                     if let Some(prior) = self.saved.get(node.at.text) {
                         for fact in prior.outcomes[usize::from(truth)].as_ref()?.iter() {
                             if seen.insert((fact.condition, fact.truth)) {
@@ -108,15 +137,15 @@ impl<'s> State<'s> {
                 }
                 Expr::Select(left, yes, no) if matches!(node.at.text, "&&" | "||") => {
                     if let Some(flag) = single_flag(nodes, id) {
-                        todo.push((flag, truth));
+                        todo.push((flag, truth, scope));
                         continue;
                     }
                     // True conjunction and false disjunction require both tests.
                     let and = node.at.text == "&&";
                     let right = if and { yes } else { no };
                     if and == truth {
-                        todo.push((right, truth));
-                        todo.push((left, truth));
+                        todo.push((right, truth, scope));
+                        todo.push((left, truth, scope));
                     } else {
                         // Only the other side can produce the requested outcome.
                         for (value, other) in [(left, right), (right, left)] {
@@ -124,15 +153,38 @@ impl<'s> State<'s> {
                                 && ty.width == 1
                                 && v != u64::from(truth)
                             {
-                                todo.push((other, truth));
+                                todo.push((other, truth, scope));
                                 break;
                             }
                         }
                     }
                 }
+                Expr::Select(condition, yes, no) => {
+                    if matches!(nodes[yes].kind, Expr::Name)
+                        && matches!(nodes[no].kind, Expr::Name)
+                        && nodes[yes].at.text == nodes[no].at.text
+                    {
+                        todo.push((yes, truth, scope));
+                        continue;
+                    }
+                    let incompatible = |branch: Id| {
+                        matches!(
+                            nodes[branch].kind,
+                            Expr::Constant(v, ty) if ty.width == 1 && v != u64::from(truth)
+                        )
+                    };
+                    match (incompatible(yes), incompatible(no)) {
+                        (true, true) => return None,
+                        (false, false) => {}
+                        (_, take_yes) => {
+                            todo.push((if take_yes { yes } else { no }, truth, scope));
+                            todo.push((condition, take_yes, scope));
+                        }
+                    }
+                }
                 _ => {
-                    if let Some(pair) = compared(nodes, id, truth) {
-                        todo.push(pair);
+                    if let Some((next, bit)) = compared(nodes, id, truth) {
+                        todo.push((next, bit, scope));
                     } else if let Some(fact) = self.scalar_fact(nodes, id, truth)
                         && seen.insert((id, truth))
                     {

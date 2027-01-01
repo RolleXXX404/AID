@@ -24,11 +24,20 @@ i32: 70470 executions, {}
 PASS release: 3888 cases, 435 identical IR, 3453 identical codes and positions (2 error codes)
 typed: 138278 executions, {}
 PASS debug: 12000 cases, 1411 identical IR, 10589 identical codes and positions (3 error codes)
+captures: 40000 executions, {}
+PASS release: 10000 cases, 5000 identical IR, 5000 identical codes and positions (1 error codes)
+$ python3 -B -m verification.arithmetic.when_flags
+PASS debug: 6000 cases, 3600 identical IR, 2400 identical codes and positions (1 error codes)
+$ python3 -B -m verification.arithmetic.when_state
+PASS release: 12000 cases, 1312 identical IR, 10688 identical codes and positions (3 error codes)
 """
         text=render(log, ['--rust'], TIME, 0, 0, TOOLS)
         self.assertIn('| Короткое замыкание | debug | 480 |', text)
         self.assertIn('| Сохранённые условия · i32 | release | 3888 |', text)
         self.assertIn('| Сохранённые условия · логические операнды | debug | 12000 |', text)
+        self.assertIn('| Сохранённые условия · захват условия | release | 10000 |', text)
+        self.assertIn('| Результаты when | debug | 6000 |', text)
+        self.assertIn('| Изменения после when | release | 12000 |', text)
         self.assertNotIn('| wasm |', text)
 
     def test_history_evidence_keeps_corpus_names_and_source_pairs(self):

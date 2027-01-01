@@ -427,10 +427,14 @@ def compared_flag(expr, truth):
 
 
 def saved_test(env, expr, truth):
-    if expr.op in ('in', '!in', 'is', '!is'):
-        subject = expr.args[0]
-    elif expr.op in CMP:
-        left, right = expr.args
+    # The complete alternative list is validated again when applying the fact.
+    leaf = expr
+    while leaf.op == 'either':
+        leaf = leaf.args[0]
+    if leaf.op in ('in', '!in', 'is', '!is'):
+        subject = leaf.args[0]
+    elif leaf.op in CMP:
+        left, right = leaf.args
         if literal(left) is not None:
             left, right = right, left
         if literal(right) is None:
@@ -443,59 +447,91 @@ def saved_test(env, expr, truth):
             subject = a if literal(b) is not None else b if literal(a) is not None else left
     else:
         return None
+    subject = pattern_origin(subject)
     if subject.op != 'name':
         return None
-    value = env.names[subject.t.s]
-    if value.w != 1 and not fm.real(value.ref.domain):
+    value = env.names.get(subject.t.s)
+    if value and value.w != 1 and not fm.real(value.ref.domain):
         return SavedTest(subject.t.s, value.ref, expr, env.predicates[id(expr)], truth)
     return None
 
 
-def flag_evidence(env, rhs):
-    """Keep only forced outcomes. Sharing a flag must not expand an alias tree."""
-    def collect(outcome):
-        pending = [(rhs, outcome)]
-        found = {}
-        while pending:
-            expr, truth = pending.pop()
-            if expr.op == '!':
-                pending.append((expr.args[0], not truth))
-            elif expr.op == 'const' and expr.args[0].width == 1:
-                if expr.args[0].value != truth:
-                    return None
-            elif pair := compared_flag(expr, truth):
-                pending.append(pair)
-            elif expr.op == 'select' and expr.t.s in ('&&', '||'):
-                if flag := single_flag(expr):
-                    pending.append((flag, truth))
-                    continue
-                left, yes, no = expr.args
-                conjunction = expr.t.s == '&&'
-                right = yes if conjunction else no
-                if truth == conjunction:
-                    pending.extend(((right, truth), (left, truth)))
-                else:
-                    # x || false and x && true force x on either outcome.
-                    for constant, other in ((left, right), (right, left)):
-                        if (constant.op == 'const' and constant.args[0].width == 1
-                                and constant.args[0].value != truth):
-                            pending.append((other, truth))
-                            break
-            elif expr.op == 'name':
-                inherited = env.names[expr.t.s].evidence[truth]
-                if inherited is None:
-                    return None
-                for test in inherited:
-                    if (word := env.names.get(test.subject)) and word.ref == test.version:
-                        found[id(test.condition), test.truth] = test
-            elif test := saved_test(env, expr, truth):
-                found[id(expr), truth] = test
-            if len(found) > MAX_DEPTH:
-                # Conservative: never truncate and present a partial proof as complete.
-                return ()
-        return tuple(found.values())
+def incompatible_literal(expr, truth):
+    return expr.op == 'const' and expr.args[0].width == 1 and expr.args[0].value != truth
 
-    return collect(False), collect(True)
+
+def flag_outcome(env, rhs, outcome):
+    """Project one forced outcome. A lexical when alias is not a second read."""
+    pending = [(rhs, outcome, {})]
+    expanded = set()
+    found = {}
+    while pending:
+        expr, truth, scope = pending.pop()
+        if expr.op == '!':
+            pending.append((expr.args[0], not truth, scope))
+        elif incompatible_literal(expr, truth):
+            return None
+        elif pair := compared_flag(expr, truth):
+            pending.append((*pair, scope))
+        elif expr.op == 'choice':
+            binder, subject, _, tree = expr.args
+            if binder:
+                scope = {**scope, binder.s: (subject, scope)}
+            pending.append((tree, truth, scope))
+        elif expr.op == 'select' and expr.t.s in ('&&', '||'):
+            if flag := single_flag(expr):
+                pending.append((flag, truth, scope))
+                continue
+            left, yes, no = expr.args
+            conjunction = expr.t.s == '&&'
+            right = yes if conjunction else no
+            if truth == conjunction:
+                pending.extend(((right, truth, scope), (left, truth, scope)))
+            else:
+                for constant, other in ((left, right), (right, left)):
+                    if incompatible_literal(constant, truth):
+                        pending.append((other, truth, scope))
+                        break
+        elif expr.op == 'select':
+            condition, yes, no = expr.args
+            # Identical local results carry their original facts. The
+            # selector still executes, even if it reads a signal.
+            if yes.op == no.op == 'name' and yes.t.s == no.t.s:
+                pending.append((yes, truth, scope))
+                continue
+            # A when result can identify an arm only if the other arm cannot
+            # produce this bit. Both its condition and selected result matter.
+            reject_yes = incompatible_literal(yes, truth)
+            reject_no = incompatible_literal(no, truth)
+            if reject_yes and reject_no:
+                return None
+            if reject_yes or reject_no:
+                pending.append((no if reject_yes else yes, truth, scope))
+                pending.append((condition, not reject_yes, scope))
+        elif expr.op == 'name':
+            if expr.t.s in scope:
+                subject, outer = scope[expr.t.s]
+                key = id(subject), truth
+                if key not in expanded:
+                    expanded.add(key)
+                    pending.append((subject, truth, outer))
+                continue
+            inherited = env.names[expr.t.s].evidence[truth]
+            if inherited is None:
+                return None
+            for test in inherited:
+                if (word := env.names.get(test.subject)) and word.ref == test.version:
+                    found[id(test.condition), test.truth] = test
+        elif test := saved_test(env, expr, truth):
+            found[id(expr), truth] = test
+        if len(found) > MAX_DEPTH:
+            # Never present a partial projection as the complete set.
+            return ()
+    return tuple(found.values())
+
+
+def flag_evidence(env, rhs):
+    return flag_outcome(env, rhs, False), flag_outcome(env, rhs, True)
 
 
 def contract_cells(proc, clauses):
@@ -687,13 +723,13 @@ def narrow(env, cond, truth, uses=None):
     if pair := compared_flag(cond, truth):
         narrow(env, *pair, uses)
         return
-    if cond.op == 'select' and cond.t.s in ('&&', '||'):
+    if cond.op == 'choice' or (cond.op == 'select' and cond.t.s in ('&&', '||')):
         if flag := single_flag(cond):
             narrow(env, flag, truth, uses)
             return
-        # A surrounding ==/!= materialized this condition as a value.
+        # A when or a surrounding ==/!= materialized this condition as a value.
         # Project the existing tests without executing either operand again.
-        for test in flag_evidence(env, cond)[truth] or ():
+        for test in flag_outcome(env, cond, truth) or ():
             if uses is not None:
                 uses[test.predicate, test.version] = None
             narrow(env, test.condition, test.truth)
@@ -982,7 +1018,7 @@ class Checker:
         if expected is not None and v.w != width:
             n.t.fail('E12', f'type mismatch: expected {width} bits, got {v.w}')
         self.widths[id(n)] = v.w
-        if v.w == 1 and (n.op in CMP or n.op in ('in', '!in', 'is', '!is')):
+        if v.w == 1 and (n.op in CMP or n.op in ('in', '!in', 'is', '!is', 'either')):
             env.predicates[id(n)] = v.ref
         if sm.signed(v.ref.domain) or fm.real(v.ref.domain):
             self.numbers[id(n)] = v.ref.domain

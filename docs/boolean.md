@@ -95,6 +95,31 @@ proc fetch_ready(s: signal<u32>, table: loan view<u32,4>) -> u32
 
 Внутреннее представление ветви сохраняет для таких случаев пары ссылок SSA на результат проверки и исходное слово. Ссылки продлевают доступность слова в проверяющем. Перед уточнением границ проверяющий самостоятельно проходит определения флага и входы `phi`, восстанавливает операцию, её аргументы и требуемый исход. В список ссылок нельзя передать границу или утверждение об истинности. Если проверку или исходное слово подменить, вывод факта теряется. Данные не попадают в LLVM IR.
 
+### Флаг как результат when
+
+Результат выбора можно сохранить и проверить позже. Здесь `enabled` может стать истинным только для номеров 1 и 3. После `guard` исходный номер подходит для таблицы из четырёх слов.
+
+```aid
+proc selected(n: u32, table: loan view<u32,4>) -> u32
+    uses [read(table)]
+    ensures [n == 1 => result == table[1],
+             n == 3 => result == table[3],
+             n != 1 && n != 3 => result == 9] {
+    let enabled = when (n) {
+        1, 3 -> true
+        else -> false
+    };
+    guard enabled else return 9;
+    return table[n];
+}
+```
+
+Для запрошенного исхода проверяющий может исключить ветвь с противоположной логической константой. У `when (b) { true -> n < 4; false -> false; }` истинный результат требует и `b`, и `n < 4`. В другую сторону вывод не работает. Ложь возможна уже при выключенном `b`. Это же правило действует для вложенных выборов, списков меток, диапазонов и проверок типа.
+
+Если обе ветви возвращают один сохранённый флаг, сохраняются его собственные гарантии. Нельзя вывести, какая ветвь выбрана. Селектор `when (acquire(s))` читает сигнал один раз, даже если на обоих выходах написано одно и то же имя.
+
+Анализ остаётся консервативным. Например, у `when (b) { true -> n < 4; false -> n == 3; }` два разных предиката могут дать `true`. Общую границу из произвольных выражений в разных ветвях компилятор пока не выводит. Если нужен один и тот же диапазон для списка меток, сгруппируйте их в одной ветви. Для нового значения переменной или независимого чтения нужна новая проверка.
+
 ### Повтор одного флага
 
 Если `b` — одно уже вычисленное логическое значение, компилятор распознаёт шесть тождеств.
@@ -138,9 +163,12 @@ PYTHONPATH=tests python3 -B -m unittest -v test_logic
 PYTHONPATH=tests python3 -B -m unittest -v test_saved_flags
 PYTHONPATH=tests python3 -B -m unittest -v test_condition_flags
 PYTHONPATH=tests python3 -B -m unittest -v test_flag_identity
+PYTHONPATH=tests python3 -B -m unittest -v test_when_flags
 python3 -B -m verification.arithmetic.logic
 python3 -B -m verification.arithmetic.saved_flags
 python3 -B -m verification.arithmetic.saved_flags --stress
+python3 -B -m verification.arithmetic.when_flags
+python3 -B -m verification.arithmetic.when_state
 python3 -B -m verification.arithmetic.flag_identity --pairs 40
 python3 -B -m verification.arithmetic.boolean --cross
 python3 -B -m verification.loops.flags --cross

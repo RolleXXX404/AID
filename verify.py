@@ -97,6 +97,7 @@ def main(args):
         if args.rust:
             step('-m', 'verification.arithmetic.logic', timeout=180)
             step('-m', 'verification.arithmetic.saved_flags', timeout=300)
+            step('-m', 'verification.arithmetic.when_flags', timeout=180)
         step('-m', 'verification.loops.checks', *frontend,
              *(['--cross'] if args.cross else []), timeout=600)
         step('verification/objects.py')

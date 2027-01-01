@@ -1,0 +1,9 @@
+$ python3 -B -m verification.arithmetic.when_flags
+PASS when flags: 6000 programs, 50400 lookup checks, {'OK': 3600, 'E24': 2400}
+PASS debug: 6000 cases, 3600 identical IR, 2400 identical codes and positions (1 error codes)
+PASS release: 6000 cases, 3600 identical IR, 2400 identical codes and positions (1 error codes)
+
+$ python3 -B -m verification.arithmetic.when_state
+PASS when state: 12000 programs, 128576 executions, {'E24': 3697, 'E17': 2029, 'E16': 4962, 'OK': 1312}
+PASS debug: 12000 cases, 1312 identical IR, 10688 identical codes and positions (3 error codes)
+PASS release: 12000 cases, 1312 identical IR, 10688 identical codes and positions (3 error codes)
