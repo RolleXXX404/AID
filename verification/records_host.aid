@@ -1,0 +1,26 @@
+enum Command: u32 { Hold=0; Submit=7; Last=4294967295; }
+error Status: u64 { Ok=0; Limit=18446744073709551615; }
+value class Lane(u32) in 1..5;
+address Handle: u64;
+
+struct Packet layout(size=64, align=32) {
+    number: u64 at 0,
+    op: Command at 12,
+    lane: Lane at 16,
+    delta: i32 at 20,
+    base: i64 at 32,
+    status: Status at 48,
+}
+record Pair { small: u32; big: u64; tail: u32; }
+record FloatPair { scale: f32; sample: f64; }
+record Key { handle: Handle; }
+
+proc visit(p: edit Packet) -> u64 uses [read(p),write(p)] {
+    let v = p.number;
+    p.number = v +% 1;
+    return v;
+}
+
+proc sample(p: loan FloatPair) -> double uses [fp,read(p)] {
+    return p.sample;
+}

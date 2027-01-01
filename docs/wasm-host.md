@@ -43,6 +43,53 @@ JS
 
 Слова `i64` и `u64` пересекают границу JavaScript как `bigint`. Для беззнакового результата используйте `BigInt.asUintN(64, value)`. Для `u32` подходит `value >>> 0`. Указатели Wasm32, остальные слова, `float` и `double` передаются как `number`. Значения номинальных кодов и широких целых в метаданных представлены строками. Типы TypeScript не проверяют размещение и владение памятью во время исполнения. Используйте `module.wasm` и объявления из одного проверенного комплекта.
 
+## Доступ к записи из JavaScript и TypeScript
+
+[Библиотека хоста](../library/wasm_records.mjs) использует метаданные `abi` из выпущенного `module.mjs`. Имена, размеры и смещения полей не нужно повторять вручную. Вызов `recordAt` связывает одну запись с участком уже выделенной памяти. `enumCodes` возвращает неизменяемую таблицу вариантов перечисления или кода ошибки.
+
+Из корня проекта соберите [пример двух заявок](../examples/models/tickets.aid) и верните запоздалый ответ. Входные ключи специально указаны в другом порядке.
+
+```bash
+out="$(mktemp -d)/tickets"
+./aid build examples/models/tickets.aid --target wasm32 -O3 \
+    --wasm-export deliver --wasm-export account -o "$out"
+node --input-type=module - "$out" <<'JS'
+import {readFileSync} from "node:fs"
+import {pathToFileURL} from "node:url"
+import {recordAt, enumCodes} from "./library/wasm_records.mjs"
+
+const path = process.argv[2]
+const {abi, instantiate} = await import(pathToFileURL(path + "/module.mjs"))
+const memory = new WebAssembly.Memory({initial: 1})
+const api = instantiate(new WebAssembly.Module(readFileSync(path + "/module.wasm")), memory)
+const mailbox = recordAt(abi, memory, "Mailbox", 64)
+const op = enumCodes(abi, "Command")
+mailbox.write({paid: 0, delayed: 0, head: 1})
+for (const command of [op.Delay, op.Complete, op.Deliver]) {
+  if (api.deliver(mailbox.ptr, command) !== 0) throw Error("command refused")
+}
+console.log(mailbox.read(), api.account(mailbox.ptr))
+JS
+```
+
+Ожидается `{ head: 2, delayed: 0, paid: 1 } 0`. Отложенный ответ первой заявки снят. Вторая остаётся открытой. Нулевой результат `account` подтверждает баланс.
+
+- `recordAt(abi, memory, name, ptr)` проверяет версию описания Wasm, вид памяти, форму полей и промежутков, размер, выравнивание и доступный диапазон. Используется точное имя из `abi.records`. После `memory.grow()` существующая привязка получает новое представление буфера.
+- `write(row)` требует полную запись с собственными полями данных, без дополнительных ключей и геттеров. Все значения проверяются в буфере хоста до копирования записи в гостевую память. Байты заполнения записываются нулями. Ошибочные данные не оставляют частично обновлённую запись. Гарантия предполагает обычные объекты JavaScript и действительную память под контролем вызывающего кода.
+- `read()` возвращает новый объект и проверяет допустимость номинальных кодов. Для `u32` и `i32` используется целое `number`, для `u64` и `i64` — только `bigint`. Учитываются границы классов значений. Адресные поля не поддерживаются. Для `f32` требуется уже представимое значение, для явного округления вызовите `Math.fround`. У `f64` используется `number`. Если нужны точные биты NaN, работайте с целочисленным видом памяти.
+- [Объявления TypeScript](../library/wasm_records.d.mts) выводят имена полей и числовые типы из `typeof abi`, включая буквальные коды вариантов. Для самостоятельного типа записи используйте `RecordValue<typeof abi, "Mailbox">`. Типы не подменяют проверку данных на границе браузера.
+- Вспомогательные объекты и буфер записи создаются в хосте по явному вызову библиотеки. В код гостя ничего не добавляется. Хост отвечает за совместимость модулей и исключительный доступ к изменяемым участкам, в том числе при нескольких привязках к одной памяти.
+
+[Проверка](../verification/records_host.py) исполняет O0–O3 в Node.js. Для отдельного контроля одновременно меняются порядок всех полей и числовые коды всех команд двух заявок. Сравнение охватывает все семь состояний, четыре команды и два варианта перехода. Оба намеренно устаревших способа обращения дают неправильное состояние.
+
+```bash
+cargo build --offline --locked --release --bin aidc-rs
+python3 -B -m verification.records_host
+python3 -B -m verification.records_host --typescript
+```
+
+Последняя команда дополнительно требует `tsc` в `PATH`. В [журнале](../verification/logs/2027-01-01-harbor-records.txt) сохранены результаты этого режима.
+
 ## Проверка выпуска
 
 [Бэкенд](../aidllvm.py) прикрепляет к определениям функций атрибуты `wasm-export-name` через API LLVM. Исходный `raw.ll` остаётся доступен для независимой сверки Python и Rust. Отдельно проверяется и повтор генерации с `--explain-simd`.

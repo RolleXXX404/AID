@@ -84,6 +84,8 @@ python3 -B -m verification.arithmetic.echo ../Echo
 
 ## Модули Wasm для хоста
 
+Для [записей и перечислений из ABI](wasm-host.md#доступ-к-записи-из-javascript-и-typescript) запустите `python3 -B -m verification.records_host`. Этот опыт входит в полный режим `--rust` и в CI языка. Флаг `--typescript` у отдельного стенда добавляет сверку объявлений с помощью `tsc`.
+
 В `--cross` входит [проверка явных экспортов](wasm-host.md#повторение). Нужны Node и `wasm-ld`. С флагом `--typescript` стенд дополнительно проверяет сгенерированные сигнатуры компилятором `tsc`.
 
 ```bash

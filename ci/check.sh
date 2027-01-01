@@ -34,6 +34,7 @@ case "$1" in
         python3 -B -u verification/system_contracts.py --rust
         python3 -B -u verification/retry_contracts.py --rust
         python3 -B -u -m verification.guide
+        python3 -B -u -m verification.records_host
         python3 -B -u -m verification.arithmetic.interval_edges
         PYTHONPATH=tests python3 -B -m unittest -v \
             test_guide test_intervals test_interval_fusion test_cell_evidence \

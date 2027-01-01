@@ -88,6 +88,8 @@ def main(args):
         step('verification/native.py', *frontend)
         step('verification/records.py', *frontend, timeout=180)
         step('verification/wasm.py', *frontend)
+        if args.rust:
+            step('-m', 'verification.records_host', timeout=180)
         step('-m', 'verification.vector.checks', *frontend,
              *(['--cross'] if args.cross else []), timeout=600)
         step('-m', 'verification.loops.schedule', *frontend, timeout=300)
