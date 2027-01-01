@@ -189,6 +189,9 @@ class Branch:
     condition: Ref
     yes: str
     no: str
+    # Optional proof consumers (predicate definition, scalar definition).
+    # They request liveness and projection, never assert a truth value or bound.
+    proof_uses: tuple[tuple[Ref, Ref], ...] = ()
 
 
 @dataclass(frozen=True, slots=True)

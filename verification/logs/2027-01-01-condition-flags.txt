@@ -1,0 +1,47 @@
+$ python3 -B -m verification.arithmetic.saved_flags
+u32: 40866 executions, {'E17': 885, 'E16': 1770, 'OK': 417}
+PASS debug: 3072 cases, 417 identical IR, 2655 identical codes and positions (2 error codes)
+PASS release: 3072 cases, 417 identical IR, 2655 identical codes and positions (2 error codes)
+u64: 40866 executions, {'E17': 885, 'E16': 1770, 'OK': 417}
+PASS debug: 3072 cases, 417 identical IR, 2655 identical codes and positions (2 error codes)
+PASS release: 3072 cases, 417 identical IR, 2655 identical codes and positions (2 error codes)
+i32: 75006 executions, {'E17': 1105, 'E16': 2320, 'OK': 463}
+PASS debug: 3888 cases, 463 identical IR, 3425 identical codes and positions (2 error codes)
+PASS release: 3888 cases, 463 identical IR, 3425 identical codes and positions (2 error codes)
+i64: 75006 executions, {'E17': 1105, 'E16': 2320, 'OK': 463}
+PASS debug: 3888 cases, 463 identical IR, 3425 identical codes and positions (2 error codes)
+PASS release: 3888 cases, 463 identical IR, 3425 identical codes and positions (2 error codes)
+mixed: 26166 executions, {'E24': 1786, 'E16': 877, 'E12': 2391, 'E17': 505, 'OK': 267, 'E10': 174}
+PASS debug: 6000 cases, 267 identical IR, 5733 identical codes and positions (5 error codes)
+PASS release: 6000 cases, 267 identical IR, 5733 identical codes and positions (5 error codes)
+typed: 139258 executions, {'E16': 4132, 'E24': 5025, 'OK': 1421, 'E17': 1422}
+PASS debug: 12000 cases, 1421 identical IR, 10579 identical codes and positions (3 error codes)
+PASS release: 12000 cases, 1421 identical IR, 10579 identical codes and positions (3 error codes)
+captures: 40000 executions, {'OK': 5000, 'E24': 5000}
+PASS debug: 10000 cases, 5000 identical IR, 5000 identical codes and positions (1 error codes)
+PASS release: 10000 cases, 5000 identical IR, 5000 identical codes and positions (1 error codes)
+
+$ python3 -B -m verification.arithmetic.saved_flags --stress
+mixed: 80948 executions, {'E17': 1498, 'E24': 5523, 'E12': 6999, 'E16': 2697, 'OK': 826, 'E10': 457}
+PASS debug: 18000 cases, 826 identical IR, 17174 identical codes and positions (5 error codes)
+PASS release: 18000 cases, 826 identical IR, 17174 identical codes and positions (5 error codes)
+typed: 398664 executions, {'E17': 4150, 'E24': 15213, 'OK': 4068, 'E16': 12569}
+PASS debug: 36000 cases, 4068 identical IR, 31932 identical codes and positions (3 error codes)
+PASS release: 36000 cases, 4068 identical IR, 31932 identical codes and positions (3 error codes)
+
+$ python3 -B -m verification.proof_stack --measure
+rustc 1.100.1 (20ddd0171 2026-11-25) aarch64-unknown-linux-gnu -> x86_64-unknown-linux-musl debug, default thread stack
+Maximum debug CFA offset from rsp, bytes {'program_value': 4064, 'walk': 2912}
+running 10 tests
+test deeply_nested_contracts_and_constants_are_diagnostics ... ok
+test floating_profile_and_deep_arithmetic ... ok
+test nested_and_checked_joins_have_real_predecessors ... ok
+test nested_block_and_expression_budgets_are_independent ... ok
+test nested_boolean_conditions_share_both_depth_budgets ... ok
+test nested_input_limits_are_diagnostics ... ok
+test nested_signed_blocks_and_arithmetic_keep_both_depth_budgets ... ok
+test nested_slice_failures_and_expressions_keep_both_depth_budgets ... ok
+test nested_traversals_share_both_depth_budgets_with_slice_failures ... ok
+test proof_walk_keeps_the_full_block_and_expression_budgets_on_either_edge ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 64 filtered out; finished in 7.83s

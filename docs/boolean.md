@@ -73,6 +73,28 @@ proc fetch(index: u32, table: loan view<u32, 4>) -> u32 uses [read(table)] {
 
 [Проверка графа](../flowcheck.py) восстанавливает следствия из определений и фактических рёбер. Если результат `phi` возможен только на одном входе, можно восстановить условия, обязательные для этого входа. Одноимённый параметр, подставленный вместо настоящего операнда, такого доказательства не даёт. [Rust](../rust/check/flags.rs) следит за заменами скаляров, областью действия и совпадением определений на входах.
 
+### Условие внутри when
+
+Временная привязка в `when` сохраняет проверку так же, как явный `let`. В этом примере событие чтения сигнала возникает ровно один раз. В ветви `true` индекс уже ограничен.
+
+```aid
+proc fetch_ready(s: signal<u32>, table: loan view<u32,4>) -> u32
+    uses [acquire(s), read(table)]
+    ensures [reads(s) == 1, observed(s,0) >= 4 => result == 9] {
+    let n = acquire(s);
+    return when (n < 4) {
+        true -> table[n]
+        false -> 9
+    };
+}
+```
+
+Для того же слова подходят `when (val safe = n < 4)`, `guard (n < 4 && enabled) == true else return 9;` и `let safe = false || n < 4;`. Условие с `|| enabled` допускает выход за пределы при включённом флаге. Подмена `table[n]` на `table[acquire(s)]` также даёт `E24`.
+
+После последнего обычного чтения скаляр ещё может быть нужен для доказательства. Например, у `let impossible = n != 0 && n == 0;` нет истинного исхода. После `guard d > 0 || impossible else return 7;` можно безопасно вычислить `1 / d`, даже если далее `n` нигде не используется.
+
+Внутреннее представление ветви сохраняет для таких случаев пары ссылок SSA на результат проверки и исходное слово. Ссылки продлевают доступность слова в проверяющем. Перед уточнением границ проверяющий самостоятельно проходит определения флага и входы `phi`, восстанавливает операцию, её аргументы и требуемый исход. В список ссылок нельзя передать границу или утверждение об истинности. Если проверку или исходное слово подменить, вывод факта теряется. Данные не попадают в LLVM IR.
+
 ### Стоимость повторного использования флагов
 
 При повторном использовании одной версии флага проход по CFG повторно использует список установленных операций. Ключ состоит из ссылки SSA и требуемого исхода. Для каждого пути заново проверяются доступность исходного слова и его текущие границы. Пределы из чужой ветви в кеш не попадают. Кеш живёт только во время одного обхода процедуры.
@@ -99,8 +121,10 @@ cargo build --offline --locked --release --example check_corpus --bin aidc-rs
 PYTHONPATH=tests python3 -B -m unittest -v test_boolean
 PYTHONPATH=tests python3 -B -m unittest -v test_logic
 PYTHONPATH=tests python3 -B -m unittest -v test_saved_flags
+PYTHONPATH=tests python3 -B -m unittest -v test_condition_flags
 python3 -B -m verification.arithmetic.logic
 python3 -B -m verification.arithmetic.saved_flags
+python3 -B -m verification.arithmetic.saved_flags --stress
 python3 -B -m verification.arithmetic.boolean --cross
 python3 -B -m verification.loops.flags --cross
 python3 -B -m verification.wasm_exports --rust --typescript

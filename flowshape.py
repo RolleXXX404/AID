@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 from types import MappingProxyType
-from syntax import NUMBERS
+from syntax import MAX_DEPTH, NUMBERS
 
 from flow import (
     Block,
@@ -436,6 +436,12 @@ class Representation:
         elif kind is Branch:
             self.reference(end.condition)
             require(type(end.yes) is str and type(end.no) is str, 'invalid branch targets')
+            require(pairs(end.proof_uses) and len(end.proof_uses) <= 2 * MAX_DEPTH, 'invalid predicate uses')
+            for predicate, word in end.proof_uses:
+                self.reference(predicate)
+                self.reference(word)
+                require(predicate.width == 1 and type(predicate.key) is str and integer(word.width)
+                        and type(word.key) is str, 'expected a predicate and its scalar definition')
         elif kind is Checked:
             require(
                 name(end.op) and type(end.failure) is str and type(end.success) is str,

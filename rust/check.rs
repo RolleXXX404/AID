@@ -630,6 +630,15 @@ fn refine<'s>(nodes: &[Expression<'s>], state: &mut State<'s>, cond: Id, truth: 
             state.dead |= v != u64::from(truth);
             return;
         }
+        Expr::Select(..) if matches!(expr.at.text, "&&" | "||") => {
+            // A comparison with true/false consumed a materialized condition.
+            if let Some(facts) = state.consequences(nodes, cond, truth) {
+                for fact in facts {
+                    refine(nodes, state, fact.condition, fact.truth);
+                }
+            }
+            return;
+        }
         Expr::Name => {
             if let Some(value) = state.scalars.get_mut(expr.at.text)
                 && value.w == 1
@@ -1317,11 +1326,15 @@ impl<'s> Checker<'_, 's> {
                         b.hint.and_then(|t| t.domain),
                         depth + 1,
                     )?;
+                    if value.w == 1 {
+                        state.update_flag(self.nodes, b.name.text, b.subject, value.w);
+                    }
                     state.scalars.insert(b.name.text, value);
                 }
                 let result = self.typed(state, *tree, expected, domain, depth + 1)?;
                 if let Some(b) = binding {
                     state.scalars.remove(b.name.text);
+                    state.saved.remove(b.name.text);
                 }
                 result
             }

@@ -1,5 +1,6 @@
 """Reproducible cross-checks for saved predicates and their scalar versions."""
 
+from argparse import ArgumentParser
 from itertools import product
 from random import Random
 
@@ -148,13 +149,13 @@ def mixed(rng, typed, count):
         )
 
 
-def branches():
-    rng = Random(513301)
+def branches(seed=513301, scale=1):
+    rng = Random(seed)
     probes = (0, 1, 2, 3, 4, 8, 2**32 - 1)
     for typed, count in ((False, 6000), (True, 12000)):
         calls = 0
         corpus = Corpus()
-        for src in mixed(rng, typed, count):
+        for src in mixed(rng, typed, count * scale):
             try:
                 module = corpus.record(src)
             except AidError as ex:
@@ -169,6 +170,64 @@ def branches():
         check(corpus, 'typed' if typed else 'mixed', calls)
 
 
+def captures():
+    """Run a bound and its unsafe inverse through the same materialized conditions."""
+    header = 'proc f(n:u32,b:bool,t:loan view<u32,4>)->u32 uses[read(t)]{'
+    forms = (
+        'return when(@){true->t[n];false->9;};',
+        'return when(val ok=@){false->9;true->t[n];};',
+        'guard (@)==true else return 9;return t[n];',
+        'if false!=(@){return t[n];}return 9;',
+        'let keep=@;guard keep else return 9;return t[n];',
+    )
+    wrappers = (
+        '!(@)',
+        '(true && (@))',
+        '((@) && true)',
+        '(false || (@))',
+        '((@) || false)',
+        '(true != (@))',
+        '((@)==false)',
+        '((@)!=false)',
+    )
+    table = [17, 77, 12, 0]
+    calls = 0
+    corpus = Corpus()
+    for relation, path in product(('n<4', 'n>=4'), product(range(10), repeat=3)):
+        text, negative, gated = relation, False, False
+        for index in path:
+            if index < len(wrappers):
+                template = wrappers[index]
+                negative ^= index in (0, 5, 6)
+            else:
+                # The gate may suppress a valid access. With b=true it is
+                # transparent, so the inverse still has a witness at n=4.
+                gated = True
+                gate = ('(!b || (@))', '((@) || !b)') if negative else ('(b && (@))', '((@) && b)')
+                template = gate[index - len(wrappers)]
+            text = template.replace('@', text)
+        if negative:
+            text = f'!({text})'
+        for form in forms:
+            src = header + form.replace('@', text) + '}'
+            try:
+                module = corpus.record(src)
+            except AidError as ex:
+                require(relation == 'n>=4' and ex.code == 'E24', f'unexpected refusal {ex} on {src}')
+                continue
+            require(relation == 'n<4', f'missing bounds failure for n=4, b=true: {src}')
+            for n, b in product((0, 3, 4, 2**32 - 1), (False, True)):
+                outcome = run(module, 'f', [n, b, table])
+                active = n < 4 and (b or not gated)
+                require(
+                    outcome['result'] == (table[n] if active else 9)
+                    and len(outcome['events']) == int(active),
+                    f'wrong lookup for {(n, b)}: {src}',
+                )
+                calls += 1
+    check(corpus, 'captures', calls)
+
+
 def check(corpus, label, calls):
     print(f'{label}: {calls} executions, {dict(corpus.codes)}', flush=True)
     for profile in ('debug', 'release'):
@@ -176,5 +235,11 @@ def check(corpus, label, calls):
 
 
 if __name__ == '__main__':
-    arithmetic()
-    branches()
+    parser = ArgumentParser(description=__doc__)
+    parser.add_argument('--stress', action='store_true', help='run the separate 54000-program liveness check')
+    if parser.parse_args().stress:
+        branches(132701, 3)
+    else:
+        arithmetic()
+        branches()
+        captures()

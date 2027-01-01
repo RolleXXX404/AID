@@ -83,7 +83,7 @@ impl<'s> State<'s> {
         })
     }
 
-    fn consequences(
+    pub(super) fn consequences(
         &self,
         nodes: &[Expression<'s>],
         id: Id,
@@ -106,11 +106,24 @@ impl<'s> State<'s> {
                         }
                     }
                 }
-                Expr::Select(left, yes, no) => {
+                Expr::Select(left, yes, no) if matches!(node.at.text, "&&" | "||") => {
                     // True conjunction and false disjunction require both tests.
-                    if matches!((node.at.text, truth), ("&&", true) | ("||", false)) {
-                        todo.push((if truth { yes } else { no }, truth));
+                    let and = node.at.text == "&&";
+                    let right = if and { yes } else { no };
+                    if and == truth {
+                        todo.push((right, truth));
                         todo.push((left, truth));
+                    } else {
+                        // Only the other side can produce the requested outcome.
+                        for (value, other) in [(left, right), (right, left)] {
+                            if let Expr::Constant(v, ty) = nodes[value].kind
+                                && ty.width == 1
+                                && v != u64::from(truth)
+                            {
+                                todo.push((other, truth));
+                                break;
+                            }
+                        }
                     }
                 }
                 _ => {

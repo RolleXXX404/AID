@@ -66,6 +66,7 @@ class SavedTest:
     subject: str
     version: Ref
     condition: Node
+    predicate: Ref
     truth: bool
 
 
@@ -183,6 +184,9 @@ class State:
     divisions: frozenset[tuple[Ref, Ref]] = frozenset()
     ordered: frozenset[tuple[Ref, Ref, bool]] = frozenset()
     sums: SumLimits = field(default_factory=SumLimits)
+    # Shared between forks of a single lowering. Save the concrete result in
+    # SavedTest before an unrolled iteration can evaluate the same node again.
+    predicates: dict[int, Ref] = field(default_factory=dict)
 
     def fork(self):
         return State(
@@ -198,6 +202,7 @@ class State:
             self.divisions,
             self.ordered,
             self.sums.fork(),
+            self.predicates,
         )
 
     def remember_order(self, left, right, op):
@@ -426,7 +431,7 @@ def saved_test(env, expr, truth):
         return None
     value = env.names[subject.t.s]
     if value.w != 1 and not fm.real(value.ref.domain):
-        return SavedTest(subject.t.s, value.ref, expr, truth)
+        return SavedTest(subject.t.s, value.ref, expr, env.predicates[id(expr)], truth)
     return None
 
 
@@ -445,9 +450,18 @@ def flag_evidence(env, rhs):
             elif pair := compared_flag(expr, truth):
                 pending.append(pair)
             elif expr.op == 'select' and expr.t.s in ('&&', '||'):
-                if truth == (expr.t.s == '&&'):
-                    left, yes, no = expr.args
-                    pending.extend(((yes if truth else no, truth), (left, truth)))
+                left, yes, no = expr.args
+                conjunction = expr.t.s == '&&'
+                right = yes if conjunction else no
+                if truth == conjunction:
+                    pending.extend(((right, truth), (left, truth)))
+                else:
+                    # x || false and x && true force x on either outcome.
+                    for constant, other in ((left, right), (right, left)):
+                        if (constant.op == 'const' and constant.args[0].width == 1
+                                and constant.args[0].value != truth):
+                            pending.append((other, truth))
+                            break
             elif expr.op == 'name':
                 inherited = env.names[expr.t.s].evidence[truth]
                 if inherited is None:
@@ -625,13 +639,13 @@ def narrow_alternatives(env, condition, truth):
         env.dead = True
 
 
-def narrow(env, cond, truth):
+def narrow(env, cond, truth, uses=None):
     # Refine the value currently bound to this name on one edge. Impossible
     # edges are still type checked and retain all linear obligations.
     edge = 'true' if truth else 'false'
     env.path.append(Note(cond.t, f'{edge} branch of this condition'))
     if cond.op == '!':
-        narrow(env, cond.args[0], not truth)
+        narrow(env, cond.args[0], not truth, uses)
         return
     if cond.op == 'const' and cond.args[0].width == 1:
         env.dead |= cond.args[0].value != truth
@@ -647,10 +661,20 @@ def narrow(env, cond, truth):
             # each forced test, including when another test contradicts it.
             for test in value.evidence[truth] or ():
                 if (source := env.names.get(test.subject)) and source.ref == test.version:
+                    if uses is not None:
+                        uses[test.predicate, test.version] = None
                     narrow(env, test.condition, test.truth)
         return
     if pair := compared_flag(cond, truth):
-        narrow(env, *pair)
+        narrow(env, *pair, uses)
+        return
+    if cond.op == 'select' and cond.t.s in ('&&', '||'):
+        # A surrounding ==/!= materialized this condition as a value.
+        # Project the existing tests without executing either operand again.
+        for test in flag_evidence(env, cond)[truth] or ():
+            if uses is not None:
+                uses[test.predicate, test.version] = None
+            narrow(env, test.condition, test.truth)
         return
     if cond.op == 'either':
         narrow_alternatives(env, cond, truth)
@@ -880,6 +904,10 @@ class Checker:
         width = domain.width if domain else expected
         if self.value_depth >= MAX_DEPTH:
             n.t.fail('E90', 'expression nesting limit exceeded')
+        if not self.value_depth and env.predicates:
+            # Saved conditions already own their SSA references. Only the
+            # current expression needs a temporary node-to-definition map.
+            env.predicates.clear()
         self.value_depth += 1
         try:
             if n.op in ('choice', 'select'):
@@ -932,6 +960,8 @@ class Checker:
         if expected is not None and v.w != width:
             n.t.fail('E12', f'type mismatch: expected {width} bits, got {v.w}')
         self.widths[id(n)] = v.w
+        if v.w == 1 and (n.op in CMP or n.op in ('in', '!in', 'is', '!is')):
+            env.predicates[id(n)] = v.ref
         if sm.signed(v.ref.domain) or fm.real(v.ref.domain):
             self.numbers[id(n)] = v.ref.domain
         if self.trace is not None and n.op == 'lit' and n.loop is not None:
@@ -950,10 +980,11 @@ class Checker:
             if attempt is not None and self.trace is not None:
                 self.trace.test(self, *attempt, env, test.ref)
             yes, no = self.labels()
-            self.terminate(Branch(at, test.ref, yes, no))
+            uses = {}
             other = env.fork()
-            narrow(other, condition, False)
-            narrow(env, condition, True)
+            narrow(other, condition, False, uses)
+            narrow(env, condition, True, uses)
+            self.terminate(Branch(at, test.ref, yes, no, tuple(uses)))
             return (yes, env), (no, other)
 
         if self.value_depth >= MAX_DEPTH:
@@ -994,6 +1025,8 @@ class Checker:
                 self.check_name(env,binder)
                 v=self.value(env,subject,annotation)
                 bound=self.operation(binder,'bind',v.w,[v.ref],domain=v.ref.domain)
+                if v.w == 1:
+                    v = replace(v, evidence=flag_evidence(env, subject))
                 env.names[binder.s]=replace(v,ref=bound)
             result=self.value(env,tree,expected)
             if binder:

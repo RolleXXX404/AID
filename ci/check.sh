@@ -46,7 +46,7 @@ case "$1" in
         PYTHONPATH=tests python3 -B -m unittest -v test_reviewed.ReviewTests.test_all_reviews_are_accounted_for
         PYTHONPATH=tests python3 -B -m unittest -v \
             test_guide test_intervals test_interval_fusion test_cell_evidence test_join_evidence \
-            test_computed_guards test_pattern_facts test_boolean test_logic test_saved_flags test_front \
+            test_computed_guards test_pattern_facts test_boolean test_logic test_saved_flags test_condition_flags test_front \
             test_corpus_batches test_report test_specialize_flags test_wasm_host \
             test_finite test_finite_graph test_finite_session \
             test_cases test_case_domain test_case_reachable test_case_session

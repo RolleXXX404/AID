@@ -222,6 +222,15 @@ class TestPath:
                     edge = edge.parent
         return prefix
 
+    @staticmethod
+    def contradicted(end, prefix):
+        """Only explicit literal tests below the split can exclude an edge."""
+        while end is not prefix:
+            if type(end.condition.key) is int and end.condition.key != end.truth:
+                return True
+            end = end.parent
+        return False
+
 
 @dataclass
 class Frame:
@@ -817,6 +826,8 @@ def last_scalar_uses(graph: Graph) -> dict[str, int] | None:
                 touch(value, i)
         elif isinstance(end, Branch):
             touch(end.condition, i)
+            for _, word in end.proof_uses:
+                touch(word, i)
         elif isinstance(end, Checked):
             touch(end.left, i)
             touch(end.right, i)
@@ -991,14 +1002,26 @@ class Verifier:
                 'incompatible staged fields at join')
         common = set(first.scalars).intersection(*(f.scalars for f in frames[1:]))
         merged = Frame({}, {}, set.intersection(*(f.observed for f in frames)))
+        possible = [f for f in frames if not f.dead]
         if self.track_flags:
-            merged.trail = TestPath.common(frames)
+            # A shortcut may end in another shortcut before the final phi.
+            # Retain dominators on all literal-compatible paths to that join.
+            # The phi itself still needs the original prefix, so its unique
+            # remaining input can justify the tests between the two prefixes.
+            prefix = TestPath.common(frames)
+            excluded = ()
+            if len(possible) < len(frames):
+                excluded = {label for label, edge in edges.items()
+                            if edge.dead and TestPath.contradicted(edge.trail, prefix)}
+            merged.trail = prefix
+            if excluded and len(excluded) < len(edges):
+                merged.trail = TestPath.common([f for label, f in edges.items() if label not in excluded])
         require(all(first.rights.compatible(f.rights) for f in frames[1:]), 'ownership mismatch at join')
         merged.rights=first.rights.fork()
-        merged.dead = all(frame.dead for frame in frames)
+        merged.dead = not possible
         for ref in common:
             merged.scalars[ref] = merged.inherit(ref, [(f, ref) for f in frames])
-        possible = [f for f in frames if not f.dead] or frames
+        possible = possible or frames
         merged.divisions = frozenset.intersection(*(f.divisions for f in possible))
         merged.ordered = frozenset.intersection(*(f.ordered for f in possible))
         merged.fitted = frozenset.intersection(*(f.fitted for f in possible))
@@ -1040,7 +1063,9 @@ class Verifier:
                     pairs.append((edges[label], ref))
                 self.define(merged, phi.result, merged.inherit(phi.result, pairs))
                 if phi.result.width == 1:
-                    self.boolean_phi(phi.result, pairs, merged.trail)
+                    if excluded:
+                        pairs = [(edges[label], ref) for label, ref in phi.incoming if label not in excluded]
+                    self.boolean_phi(phi.result, pairs, prefix)
                 count+=1
                 continue
             if not isinstance(phi, Phi):
@@ -1432,7 +1457,7 @@ class Verifier:
             # Popped in execution order by branch_facts.
             self.implications[target, truth] = tests
 
-    def refine_saved(self, path, producer, truth):
+    def refine_saved(self, path, producer, truth, uses):
         """Use an already validated word, never re-read a memory cell."""
         if producer is None:
             return
@@ -1456,6 +1481,8 @@ class Verifier:
                 subject = b if type(a.key) is int else a
                 mask = masked
         else:
+            return
+        if (producer.result, subject) not in uses:
             return
         origin = self.producers.get(subject)
         if (subject.width not in INTEGERS or type(subject.key) is not str
@@ -1535,7 +1562,7 @@ class Verifier:
                 tests.append((producer, truth))
         return tuple(tests)
 
-    def branch_facts(self, path, tested, truth):
+    def branch_facts(self, path, tested, truth, uses):
         while True:
             lo, hi = path.bounds(tested)
             if not lo <= int(truth) <= hi:
@@ -1546,9 +1573,12 @@ class Verifier:
             if source := self.boolean_source(path, producer, truth):
                 tested, truth = source
                 continue
-            if producer and producer.op == 'bind':
-                for test, bit in self.saved_implications(tested, truth):
-                    self.refine_saved(path, test, bit)
+            if (producer and producer.op == 'bind') or (tested, truth) in self.implications:
+                # The requested pair is only a filter. The independent graph
+                # walk must establish the actual predicate, subject and bit.
+                if uses:
+                    for test, bit in self.saved_implications(tested, truth):
+                        self.refine_saved(path, test, bit, uses)
                 return
             refine(path, producer, truth, self.producers)
             path.remember(producer)
@@ -1562,6 +1592,16 @@ class Verifier:
         elif isinstance(end, Branch):
             frame.bounds(end.condition)
             require(end.condition.width == 1, 'branch requires bool')
+            uses = end.proof_uses
+            if len(uses) > 1:
+                uses = frozenset(uses)
+                require(len(uses) == len(end.proof_uses), 'repeated predicate use')
+            for predicate, word in uses:
+                frame.bounds(word)
+                source = self.producers.get(predicate)
+                require(source is not None and
+                        (source.op in COMPARISONS or source.op in ('in', '!in', 'is', '!is')),
+                        'unknown predicate definition')
             header = self.walks[self.current][0] if self.current in self.walks else None
             inductive = header is not None and bool(header.invariants)
             for label, truth in ((end.yes, True), (end.no, False)):
@@ -1569,7 +1609,7 @@ class Verifier:
                 if self.track_flags:
                     depth = frame.trail.depth + 1 if frame.trail else 1
                     path.trail = TestPath(frame.trail, depth, end.condition, truth)
-                self.branch_facts(path, end.condition, truth)
+                self.branch_facts(path, end.condition, truth, uses)
                 if inductive:
                     if truth:
                         path.sums.copy(header.result, header.count, below=True)
