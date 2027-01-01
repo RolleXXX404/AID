@@ -5,7 +5,7 @@ and must account for the exact value staged on each live edge.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 import re
 from typing import TYPE_CHECKING
 import signedmath as sm
@@ -297,11 +297,26 @@ class Frame:
     def snapshot(self, ref):
         return Cell(ref, self.bounds(ref), self.bits.get(ref, (0, 0)), self.casts.get(ref), self.excluded.get(ref, 0))
 
-    def remember(self):
+    def remember(self, comparison=None):
         # A condition on a definition from before a store, transfer or end of
         # borrow cannot update the facts of a newly read cell.
+        if not self.cells:
+            return
+        pair = (
+            comparison is not None
+            and comparison.op in COMPARISONS
+            and all(type(ref.key) is str for ref in comparison.args)
+        )
         for key, cell in self.cells.items():
-            if cell.last is not None:
+            if cell.last is None:
+                continue
+            if pair and cell.last in comparison.args:
+                # The projection of a two-word comparison belongs to the
+                # evaluated SSA operands. Both source checkers project it
+                # onto scalar bindings only. Preserve the prior cell facts
+                # but do not publish the projection on later fresh loads.
+                self.cells[key] = replace(cell, last=None)
+            else:
                 self.cells[key] = self.snapshot(cell.last)
 
     def bounds(self, ref):
@@ -1276,7 +1291,7 @@ class Verifier:
                     refs.update((name,ref) for name,_,ref in header.carried)
                     refs[header.index.s] = header.result
                     refine_inputs(path,refs,header.invariants)
-                path.remember()
+                path.remember(producer)
                 self.edge(label, path)
         elif isinstance(end, Checked):
             frame.bounds(end.left)
