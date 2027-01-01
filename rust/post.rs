@@ -38,10 +38,24 @@ struct Cursor {
     last: String,
 }
 
+#[derive(Clone)]
+struct MemoryCell {
+    term: String,
+    // An ordinary write always removes the provenance of the previous
+    // version, even if the new value happens to be the same SMT term.
+    branch: Option<(usize, bool)>,
+}
+
+impl MemoryCell {
+    fn written(term: String) -> Self {
+        Self { term, branch: None }
+    }
+}
+
 #[derive(Clone, Default)]
 struct State<'s> {
     cursors: BTreeMap<&'s str, Cursor>,
-    memory: BTreeMap<(&'s str, u64), String>,
+    memory: BTreeMap<(&'s str, u64), MemoryCell>,
     mutable: BTreeMap<&'s str, Type>,
     on: String,
     names: BTreeMap<&'s str, String>,
@@ -192,6 +206,13 @@ fn fixed_prefix(reads: &[Acquisition<'_>], name: &str, width: u8) -> Vec<usize> 
     positions
 }
 
+struct RecordDifference<'s> {
+    fields: (&'s str, u64, u64),
+    old: bool,
+    high: String,
+    low: String,
+}
+
 struct Proof<'a, 's> {
     pending: Vec<Call<'s>>,
     arguments: BTreeMap<String, (usize, String)>,
@@ -215,7 +236,7 @@ struct Proof<'a, 's> {
     invariants: Vec<InvariantCheck<'s>>,
     fp_counters: Vec<(String, String)>,
     loop_names: Option<BTreeMap<String, Symbol>>,
-    loop_memory: BTreeMap<(&'s str, u64), String>,
+    loop_memory: BTreeMap<(&'s str, u64), MemoryCell>,
     prefix_root: Option<Id>,
     ordinal_name: Option<&'s str>,
     selected_member: Option<String>,
@@ -223,6 +244,7 @@ struct Proof<'a, 's> {
     // Scoped to the right-hand side of a lazy FP postcondition.
     status_filters: Vec<(u64, bool)>,
     quotients: BTreeMap<String, (u8, String, String)>,
+    differences: BTreeMap<Id, RecordDifference<'s>>,
     fp_equalities: Vec<String>,
     zero_cases: Option<[String; 2]>,
     points: Option<float::Pointwise>,
@@ -564,6 +586,99 @@ impl<'a, 's> Proof<'a, 's> {
         writeln!(self.smt, "(define-fun {key} () {} {text})", sort(w)).unwrap();
         key
     }
+
+    // Choose a solver encoding, without asserting any equality. The guard
+    // in the term itself checks the two subtractions and actual endpoints.
+    fn opposite_updates(&self, (name, high, low): (&str, u64, u64)) -> bool {
+        if !self.bindings.is_empty() || self.loop_names.is_some() {
+            return false;
+        }
+        let mut found = false;
+        for exit in &self.exits {
+            let memory = &exit.path.memory;
+            let (Some(a), Some(b)) = (memory.get(&(name, high)), memory.get(&(name, low))) else {
+                continue;
+            };
+            let (Some((first, side)), Some((second, other))) = (a.branch, b.branch) else {
+                return false;
+            };
+            if first != second || side == other {
+                return false;
+            }
+            found = true;
+        }
+        found
+    }
+
+    fn integer_term(
+        &mut self,
+        id: Id,
+        left: &Symbol,
+        right: &Symbol,
+        width: u8,
+        mut term: String,
+    ) -> String {
+        let expr = &self.program.exprs[id];
+        let op = expr.at.text;
+        let is_signed = signed(left.ty.domain);
+        let Expr::Binary(x, y) = expr.kind else {
+            unreachable!("expected a binary integer operation")
+        };
+        // Keep ordinary scalar comparisons intact. A propositional match
+        // between a body and its contract should stay cheap for the solver.
+        if op == "-" {
+            let member = |key: Id| {
+                let nodes = &self.program.exprs;
+                let (index, old) = match nodes[key].kind {
+                    Expr::Old(before) => (before, true),
+                    _ => (key, false),
+                };
+                let Expr::Member(field) = nodes[index].kind else {
+                    return None;
+                };
+                Some((nodes[index].at.text, field, old))
+            };
+            if let (Some((name, high, old)), Some((other, low, previous))) = (member(x), member(y))
+                && name == other
+                && high != low
+                && old == previous
+            {
+                self.differences.insert(
+                    id,
+                    RecordDifference {
+                        fields: (name, high, low),
+                        old,
+                        high: left.raw.clone(),
+                        low: right.raw.clone(),
+                    },
+                );
+            }
+        } else if matches!(op, "<" | "<=" | ">" | ">=")
+            && let Some(lhs) = self.differences.get(&x)
+            && let Some(rhs) = self.differences.get(&y)
+            && lhs.fields == rhs.fields
+            && lhs.old != rhs.old
+            && self.opposite_updates(lhs.fields)
+        {
+            let (a, b, c, d) = (&lhs.high, &lhs.low, &rhs.high, &rhs.low);
+            let compare = if is_signed { signed_apply } else { apply };
+            let check = if is_signed { signed_valid } else { valid };
+            let first = check("-", a, b, left.ty.width);
+            let second = check("-", c, d, right.ty.width);
+            // A common minuend reverses the order of the subtrahends.
+            // Overflow and unrelated endpoints keep the original comparison.
+            let reverse = compare(op, d, b);
+            let forward = compare(op, a, c);
+            term = format!(
+                "(ite (and {first} {second}) (ite (= {a} {c}) {reverse} (ite (= {b} {d}) {forward} {term})) {term})"
+            );
+        }
+        if is_signed {
+            self.define(width, term)
+        } else {
+            self.address_expression(width, term)
+        }
+    }
     fn variable(&mut self, key: String, ty: Type, display: String) -> String {
         if !self.input.contains_key(&key) {
             self.input.insert(key.clone(), display);
@@ -664,7 +779,7 @@ impl<'a, 's> Proof<'a, 's> {
         state
             .memory
             .get(&(root, index))
-            .cloned()
+            .map(|cell| cell.term.clone())
             .unwrap_or_else(|| self.cell(root, index))
     }
 
@@ -696,7 +811,9 @@ impl<'a, 's> Proof<'a, 's> {
             return;
         }
         if root == base {
-            state.memory.insert((root, index), value);
+            state
+                .memory
+                .insert((root, index), MemoryCell::written(value));
             return;
         }
         let width = self
@@ -710,7 +827,7 @@ impl<'a, 's> Proof<'a, 's> {
                 let old = self.original_cell(state, base, i);
                 self.define(width, format!("(ite {test} {value} {old})"))
             };
-            state.memory.insert((base, i), term);
+            state.memory.insert((base, i), MemoryCell::written(term));
         }
     }
 
@@ -1074,6 +1191,7 @@ impl<'a, 's> Proof<'a, 's> {
     fn merge(&mut self, state: &mut State<'s>, a: State<'s>, b: State<'s>, cond: &str) {
         self.merge_cursors(state, &a, &b, cond);
         state.on = self.define(1, format!("(or {} {})", a.on, b.on));
+        let join = self.serial;
         let cells: std::collections::BTreeSet<_> =
             a.memory.keys().chain(b.memory.keys()).copied().collect();
         for key in cells {
@@ -1085,7 +1203,18 @@ impl<'a, 's> Proof<'a, 's> {
             } else {
                 self.define(ty.width, format!("(ite {cond} {x} {y})"))
             };
-            state.memory.insert(key, v);
+            let owner = self.params[key.0].1;
+            let branch = if owner.record.is_some() && !owner.block {
+                match (a.memory.get(&key), b.memory.get(&key)) {
+                    (Some(_), None) => Some((join, true)),
+                    (None, Some(_)) => Some((join, false)),
+                    (Some(l), Some(r)) if l.term == r.term && l.branch == r.branch => l.branch,
+                    _ => None,
+                }
+            } else {
+                None
+            };
+            state.memory.insert(key, MemoryCell { term: v, branch });
         }
         for (&key, &ty) in &state.mutable {
             let (v, other) = (&a.names[key], &b.names[key]);
@@ -1506,7 +1635,7 @@ impl<'a, 's> Proof<'a, 's> {
                     ty.cell_label(&self.program.records, name, j as usize),
                 );
                 let value = self.define(field.width, format!("(ite {guard} {fresh} {before})"));
-                inner.memory.insert((name, j), value);
+                inner.memory.insert((name, j), MemoryCell::written(value));
             }
         }
         if contract.is_some() {
@@ -1724,7 +1853,7 @@ impl<'a, 's> Proof<'a, 's> {
                 .path
                 .memory
                 .get(&(name, idx))
-                .cloned()
+                .map(|cell| cell.term.clone())
                 .unwrap_or_else(|| self.cell(name, idx));
             let status = self.exits[i].literal_status;
             if status.is_none_or(|code| {
@@ -1875,7 +2004,7 @@ impl<'a, 's> Proof<'a, 's> {
             let value = self
                 .loop_memory
                 .get(&(name, idx))
-                .cloned()
+                .map(|cell| cell.term.clone())
                 .unwrap_or_else(|| self.cell(name, idx));
             return Ok(Symbol::new(value, field));
         }
@@ -1891,7 +2020,7 @@ impl<'a, 's> Proof<'a, 's> {
                     .path
                     .memory
                     .get(&(name, idx))
-                    .cloned()
+                    .map(|cell| cell.term.clone())
                     .unwrap_or_else(|| self.cell(name, idx));
                 raw = format!("(ite {} {v} {raw})", self.exits[i].path.on);
             }
@@ -2211,7 +2340,7 @@ impl<'a, 's> Proof<'a, 's> {
                     let term = signed_apply(at.text, &a.raw, &b.raw);
                     let guard = signed_valid(at.text, &a.raw, &b.raw, a.ty.width);
                     return Ok(Symbol {
-                        raw: self.define(ty.width, term),
+                        raw: self.integer_term(id, &a, &b, ty.width, term),
                         ty,
                         defined: format!("(and {} {} {guard})", a.defined, b.defined),
                     });
@@ -2245,7 +2374,7 @@ impl<'a, 's> Proof<'a, 's> {
                     )
                 });
                 Symbol {
-                    raw: self.address_expression(width, formula),
+                    raw: self.integer_term(id, &a, &b, width, formula),
                     ty: plain(width),
                     defined: format!("(and {} {} {safe})", a.defined, b.defined),
                 }
@@ -2510,6 +2639,7 @@ impl<'a, 's> Proof<'a, 's> {
         if depth == 0 {
             self.prefix_root = self.prefix_conclusion(id);
             self.selected_member = None;
+            self.differences.clear();
         }
         let expr = &self.program.exprs[id];
         let at = expr.at;
@@ -2968,6 +3098,7 @@ impl<'a, 's> Proof<'a, 's> {
             members: BTreeMap::new(),
             status_filters: Vec::new(),
             quotients: BTreeMap::new(),
+            differences: BTreeMap::new(),
             fp_equalities: Vec::new(),
             zero_cases: None,
             points: (proc.fp && !proc.projections.is_empty()).then(float::Pointwise::default),

@@ -137,6 +137,31 @@ def defined(op, a, b, w, domain=None):
     return 'true'
 
 
+def record_difference(expr):
+    """Two distinct fields of one record, either both current or both at entry."""
+    high, low = expr.args
+    old = high.op == 'old'
+    if old != (low.op == 'old'):
+        return None
+    if old:
+        high, low = high.args[0], low.args[0]
+    if high.op == low.op == 'member' and high.t.s == low.t.s and high.args != low.args:
+        return (high.t.s, high.args[0], low.args[0]), old
+    return None
+
+
+def difference_order(op, original, left, right, width, domain):
+    """Cancel one equal endpoint only for two exactly representable differences."""
+    a, b = left
+    c, d = right
+    exact = both(defined('-', a, b, width, domain), defined('-', c, d, width, domain))
+    # a-b < a-d iff d < b. A common subtrahend preserves the order.
+    # Keep the original value even on overflow, in addition to the ordinary
+    # validity obligations of the two operands at the call site.
+    return (f'(ite {exact} (ite (= {a} {c}) {binary(op, d, b, domain)} '
+            f'(ite (= {b} {d}) {binary(op, a, c, domain)} {original})) {original})')
+
+
 def bits(value, w, start, length):
     return f'(bvand (bvlshr {value} {word(start, w)}) {word((1 << length) - 1, w)})'
 
@@ -354,6 +379,8 @@ class Obligations:
         # definedness obligations, result and counterexample site stay global.
         self.memory_paths = None
         self.quotients = {}
+        self.differences = {}
+        self.conditional_fields = {}
         self.fp_equalities = []
         self.zero_cases = None
         self.points = floatproof.Pointwise() if proc.fp and proc.workspaces else None
@@ -966,6 +993,17 @@ class Obligations:
                                  for _,path,row in incoming]
                         w=ty.element(i).width
                         fields[name,i]=self.share(choose(choices,word(0,w)),w)
+                        if ty.record and not ty.block:
+                            # A nested read-only choice materializes a fresh
+                            # ite. Follow its origin, not its temporary name.
+                            previous = self.conditional_fields.get(choices[0][1])
+                            if previous and all(self.conditional_fields.get(term) == previous
+                                                for _, term in choices):
+                                self.conditional_fields[fields[name, i]] = previous
+                            elif len(incoming) == 2:
+                                first = (name, i) in incoming[0][2]
+                                if first != ((name, i) in incoming[1][2]):
+                                    self.conditional_fields[fields[name, i]] = block.label, first
             for inst in block.instructions:
                 if isinstance(inst, (Compute, Store)) and inst.resource in self.regions:
                     self.region_events[id(inst)] = self.regions[inst.resource][:2]
@@ -1188,6 +1226,7 @@ class Obligations:
         if not self.expression_depth:
             self.prefix_root = prefix_conclusion(expr)
             self.selected_member = None
+            self.differences.clear()
         if self.expression_depth >= MAX_DEPTH:
             expr.t.fail('E90', 'contract nesting limit exceeded')
         self.expression_depth += 1
@@ -1448,8 +1487,8 @@ class Obligations:
         if sm.signed(a.domain):
             w = 1 if op in RELATIONS else a.width
             valid = both(a.valid, b.valid, defined(op, a.term, b.term, a.width, a.domain))
-            return Value(self.share(binary(op, a.term, b.term, a.domain), w), w,
-                         None if w == 1 else a.domain, valid)
+            term = self.integer_term(expr, a, b, w)
+            return Value(term, w, None if w == 1 else a.domain, valid)
         if (a.width == 1 or a.domain) and op not in ('==', '!='):
             t.fail('E71', 'expected integer operands or nominal equality')
         # A checked product of two expressions creates a double-width
@@ -1464,7 +1503,41 @@ class Obligations:
                     return projected
         w = 1 if op in RELATIONS else a.width
         valid = both(a.valid, b.valid, defined(op, a.term, b.term, a.width))
-        return Value(self.address_expression(binary(op, a.term, b.term), w), w, valid=valid)
+        return Value(self.integer_term(expr, a, b, w), w, valid=valid)
+
+    def opposite_updates(self, fields):
+        """Only select the rewrite for a join updating opposite endpoints.
+
+        This is a cost filter. The formula still checks the actual values.
+        A later write to either endpoint must not reuse an earlier join.
+        """
+        if self.bindings is not None or self.loop_fields is not None or not self.conditional_fields:
+            return False
+        name, high, low = fields
+        found = False
+        for _, _, row in self.exits:
+            if (name, high) not in row or (name, low) not in row:
+                continue
+            a = self.conditional_fields.get(row[name, high])
+            b = self.conditional_fields.get(row[name, low])
+            if a is None or b is None or a[0] != b[0] or a[1] == b[1]:
+                return False
+            found = True
+        return found
+
+    def integer_term(self, expr, a, b, width):
+        op = expr.op
+        formula = binary(op, a.term, b.term, a.domain)
+        if op == '-' and (fields := record_difference(expr)):
+            self.differences[id(expr)] = fields, (a.term, b.term)
+        elif op in ('<', '<=', '>', '>=') and self.differences:
+            left, right = (self.differences.get(id(n)) for n in expr.args)
+            if left and right:
+                (x, x_old), lhs = left
+                (y, y_old), rhs = right
+                if x == y and x_old != y_old and self.opposite_updates(x):
+                    formula = difference_order(op, formula, lhs, rhs, a.width, a.domain)
+        return self.share(formula, width) if sm.signed(a.domain) else self.address_expression(formula, width)
 
     def result_product(self, a, b):
         """Pull the zero case out of a product with a single possible result word."""

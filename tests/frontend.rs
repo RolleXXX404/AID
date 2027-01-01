@@ -18,6 +18,53 @@ fn error(src: &str, code: &str) {
 }
 
 #[test]
+fn checked_widths_cancel_only_with_defined_subtractions() {
+    for ty in ["i32", "i64", "u32", "u64"] {
+        let src = format!(
+            "record Window {{hi:{ty};lo:{ty};}}
+             proc inside(w:edit Window,mid:{ty},lower:bool)->bool uses[read(w),write(w)]
+             ensures [result => w.hi-w.lo < old(w.hi)-old(w.lo)] {{
+                 guard w.lo>=0 && w.lo<mid && mid<w.hi && w.hi<=9 else return false;
+                 if lower {{w.lo=mid;}} else {{w.hi=mid;}}
+                 return true;
+             }}"
+        );
+        let m = compile(&src, Target::Aarch64).unwrap();
+        let scripts = m.postconditions_smt2().unwrap();
+        assert!(scripts[0].1.contains(" m0_0) (bv"));
+        assert!(scripts[0].1.contains(" m0_1) (bv"));
+        error(&src.replace("mid<w.hi", "mid<=w.hi"), "E72");
+        let unguarded = src.replace("return false", "return true");
+        error(&unguarded, "E72");
+    }
+}
+
+#[test]
+fn comparison_strategy_tracks_field_writes_even_when_values_match() {
+    let src = "record Window { hi:i64; lo:i64; }
+        proc order(w:edit Window, mid:i64, upper:bool)->bool uses[read(w),write(w)]
+        ensures [true || w.hi-w.lo < old(w.hi)-old(w.lo)] {
+            if upper {w.hi=mid;} else {w.lo=mid;}
+            return true;
+        }";
+    for (edit, preserved) in [
+        ("if upper {if upper {} else {}} else {}", true),
+        ("if upper {let k=w.hi;}", true),
+        ("w.hi=w.hi;", false),
+        ("let k=w.hi; w.hi=mid; w.hi=k;", false),
+        ("if upper {w.lo=w.lo;}", false),
+        ("if upper {if upper {w.hi=w.hi;}} else {}", false),
+    ] {
+        let changed = src.replace("return true;", &format!("{edit} return true;"));
+        let m = compile(&changed, Target::Aarch64).unwrap();
+        let scripts = m.postconditions_smt2().unwrap();
+        for field in [" m0_0) (bvslt ", " m0_1) (bvslt "] {
+            assert_eq!(scripts[0].1.contains(field), preserved, "{edit} {field}");
+        }
+    }
+}
+
+#[test]
 fn interval_tests_preserve_one_observation_and_project_both_edges() {
     let quick = "proc f(s:signal<u32>)->u32 uses[acquire(s)]
         ensures[reads(s)==1,observed(s,0) in 4..=9=>result==3,

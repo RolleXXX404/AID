@@ -1,0 +1,117 @@
+Horizon — сужение окна. Linux AArch64, CPU 7, Z3 4.13.3, 5 000 мс на запрос.
+Контроль 2aea752. У E74 указан объём сохранённого префикса без двух строк диагностики.
+py-1 E74 9792 bytes 6 queries
+rs-1 8 UNSAT 9552 bytes 9c343aacd25089c9c4478f268066578bb07350039548e01bf979aa2698324557
+py-8 E74 9592 bytes 1 queries
+rs-8 E74 9250 bytes 1 queries
+
+Четыре замера по готовым формулам. Сверены SHA-256 формул после последних правок.
+96f633b5672e87d2bb13bb05bcc28b3f53d6e042054ac10513cf54ea086eb86b 1 py 10190 bytes 8 queries median 1791.886 ms p95 1842.558 ms samples 1806.642,1788.445,1764.654,1842.558,1941.068,1788.419,1793.947,1833.423,1789.825,1774.971,1767.334,1768.447,1815.952,1805.091,1752.874,1794.222,1796.455,1763.530,1761.065,1824.559
+1a931c50f19dcffccc5c3de660a0f343947c8ac903704ef1658b7fd28f00293c 1 rs 9848 bytes 8 queries median 2787.213 ms p95 2884.341 ms samples 2561.911,2682.289,2666.250,2515.129,2516.233,2782.304,2803.547,2804.059,2841.672,2855.926,2758.071,2788.916,2898.404,2819.932,2785.817,2797.758,2780.983,2884.341,2783.564,2788.610
+1de6b18518eda144c6f6c78e521fe8170ae6adeb31a05d1398950fb7f1567ffc 8 py 9888 bytes 1 queries median 491.842 ms p95 497.067 ms samples 482.662,483.376,491.371,483.703,487.880,491.002,487.027,488.998,493.821,486.449,488.383,496.119,510.706,493.676,496.581,496.343,497.067,492.313,495.782,492.331
+836c3431640adc99411742ce6d7cba06cad11e9c5ecf0fc530871b939b034652 8 rs 9546 bytes 1 queries median 345.173 ms p95 503.560 ms samples 348.556,346.092,341.618,338.132,344.392,342.438,339.070,348.720,341.446,564.247,503.560,361.041,342.615,346.844,342.121,345.194,338.975,345.152,357.480,345.838
+
+Парный опыт с группой 1. Два разогрева, затем 20 пар в чередующемся порядке.
+Столбцы содержат номер пары, версию (0 контроль, 1 новая), время в мс и число unsat.
+input 9552 9c343aacd25089c9c4478f268066578bb07350039548e01bf979aa2698324557
+input 9848 1a931c50f19dcffccc5c3de660a0f343947c8ac903704ef1658b7fd28f00293c
+0 0 3950.255 8
+0 1 2797.113 8
+1 1 2871.547 8
+1 0 4035.022 8
+2 0 4378.74 8
+2 1 2786.366 8
+3 1 2926.989 8
+3 0 4025.792 8
+4 0 3985.662 8
+4 1 2852.671 8
+5 1 2864.832 8
+5 0 4051.652 8
+6 0 3924.462 8
+6 1 2804.924 8
+7 1 2795.711 8
+7 0 3916.947 8
+8 0 3934.498 8
+8 1 2936.035 8
+9 1 3027.005 8
+9 0 4019.104 8
+10 0 3994.435 8
+10 1 2860.232 8
+11 1 2850.829 8
+11 0 4026.288 8
+12 0 4031.356 8
+12 1 2841.886 8
+13 1 2826.252 8
+13 0 3941.329 8
+14 0 3932.043 8
+14 1 2982.224 8
+15 1 2889.164 8
+15 0 4020.81 8
+16 0 4076.756 8
+16 1 2880.262 8
+17 1 2833.427 8
+17 0 3922.21 8
+18 0 4023.558 8
+18 1 2882.836 8
+19 1 2827.168 8
+19 0 3941.086 8
+20 0 4033.783 8
+20 1 2808.593 8
+21 1 2982.545 8
+21 0 3968.402 8
+0 20 median 4006.769 p95 4076.756
+1 20 median 2856.452 p95 2982.545
+paired 1.3961
+
+Контрпримеры и проверка удаления контрактов после последней правки.
+PASS Python group=1 low E72 condition 6 replayed {'at': 437157901, 'kind': 1, 'w.low': 0, 'w.high': 2548962839}
+PASS Rust group=1 low E72 condition 6 replayed {'at': -7966506750, 'kind': 1, 'w.high': 88822248, 'w.low': -8501112344}
+PASS Python group=1 high E72 condition 6 replayed {'at': 6039929344, 'kind': 2, 'w.low': 4966055936, 'w.high': 8387917005}
+PASS Rust group=1 high E72 condition 6 replayed {'at': 1909612808, 'kind': 2, 'w.high': 3221225472, 'w.low': 1073741824}
+PASS Python group=8 low E72 condition 6 replayed {'at': 437157901, 'kind': 1, 'w.low': 0, 'w.high': 2548962839}
+PASS Rust group=8 low E72 condition 6 replayed {'at': -7966506750, 'kind': 1, 'w.high': 88822248, 'w.low': -8501112344}
+PASS Python group=8 high E72 condition 6 replayed {'at': 6039929344, 'kind': 2, 'w.low': 4966055936, 'w.high': 8387917005}
+PASS Rust group=8 high E72 condition 6 replayed {'at': 1909612808, 'kind': 2, 'w.high': 3221225472, 'w.low': 1073741824}
+PASS aarch64 exact frontend IR and O0-O3 IR, assembly and object after erasure
+PASS riscv64 exact frontend IR and O0-O3 IR, assembly and object after erasure
+PASS x86_64 exact frontend IR and O0-O3 IR, assembly and object after erasure
+PASS wasm32 exact frontend IR and O0-O3 IR, assembly and object after erasure
+
+Сверка с 2aea752 на 48 контрольных программах.
+PASS 32 scalar comparisons and 16 full replacements: identical old/current Python IR and proof, identical Rust proof
+
+Независимая проверка сравнения в QF_BV. Три части области на реализацию, тип и отношение.
+PASS 12 paired record version checks
+PASS Python i32 <, 1855 bytes, 3 UNSAT and 3 controls SAT, ms [477.306, 159.116, 40.894]
+PASS Rust i32 <, 1740 bytes, 3 UNSAT and 3 controls SAT, ms [478.915, 168.487, 55.633]
+PASS Python i32 >, 1855 bytes, 3 UNSAT and 3 controls SAT, ms [315.941, 150.919, 47.154]
+PASS Rust i32 >, 1740 bytes, 3 UNSAT and 3 controls SAT, ms [322.082, 122.814, 35.759]
+PASS Python i32 <=, 1855 bytes, 3 UNSAT and 3 controls SAT, ms [691.267, 163.206, 56.085]
+PASS Rust i32 <=, 1740 bytes, 3 UNSAT and 3 controls SAT, ms [684.821, 171.498, 41.498]
+PASS Python i32 >=, 1855 bytes, 3 UNSAT and 3 controls SAT, ms [303.416, 159.357, 60.167]
+PASS Rust i32 >=, 1740 bytes, 3 UNSAT and 3 controls SAT, ms [294.897, 151.551, 39.919]
+PASS Python i64 <, 1855 bytes, 3 UNSAT and 3 controls SAT, ms [1535.985, 542.574, 37.479]
+PASS Rust i64 <, 1740 bytes, 3 UNSAT and 3 controls SAT, ms [1554.92, 547.348, 40.469]
+PASS Python i64 >, 1855 bytes, 3 UNSAT and 3 controls SAT, ms [1315.663, 415.439, 58.738]
+PASS Rust i64 >, 1740 bytes, 3 UNSAT and 3 controls SAT, ms [1330.687, 404.417, 38.458]
+PASS Python i64 <=, 1855 bytes, 3 UNSAT and 3 controls SAT, ms [743.608, 763.449, 159.754]
+PASS Rust i64 <=, 1740 bytes, 3 UNSAT and 3 controls SAT, ms [1624.474, 372.882, 34.616]
+PASS Python i64 >=, 1855 bytes, 3 UNSAT and 3 controls SAT, ms [1102.304, 481.864, 56.447]
+PASS Rust i64 >=, 1740 bytes, 3 UNSAT and 3 controls SAT, ms [1436.063, 275.685, 38.191]
+PASS Python u32 <, 1535 bytes, 3 UNSAT and 3 controls SAT, ms [798.372, 1445.099, 60.834]
+PASS Rust u32 <, 1420 bytes, 3 UNSAT and 3 controls SAT, ms [767.253, 489.917, 26.007]
+PASS Python u32 >, 1535 bytes, 3 UNSAT and 3 controls SAT, ms [761.481, 349.029, 37.002]
+PASS Rust u32 >, 1420 bytes, 3 UNSAT and 3 controls SAT, ms [707.05, 309.246, 36.157]
+PASS Python u32 <=, 1535 bytes, 3 UNSAT and 3 controls SAT, ms [991.621, 428.921, 78.104]
+PASS Rust u32 <=, 1420 bytes, 3 UNSAT and 3 controls SAT, ms [1272.952, 401.009, 24.363]
+PASS Python u32 >=, 1535 bytes, 3 UNSAT and 3 controls SAT, ms [334.139, 129.721, 25.446]
+PASS Rust u32 >=, 1420 bytes, 3 UNSAT and 3 controls SAT, ms [552.904, 202.724, 36.753]
+PASS Python u64 <, 1535 bytes, 3 UNSAT and 3 controls SAT, ms [3030.3, 2021.429, 70.391]
+PASS Rust u64 <, 1420 bytes, 3 UNSAT and 3 controls SAT, ms [2222.82, 1556.264, 43.891]
+PASS Python u64 >, 1535 bytes, 3 UNSAT and 3 controls SAT, ms [3853.414, 4214.857, 27.883]
+PASS Rust u64 >, 1420 bytes, 3 UNSAT and 3 controls SAT, ms [3237.985, 2933.432, 38.412]
+PASS Python u64 <=, 1535 bytes, 3 UNSAT and 3 controls SAT, ms [3287.789, 1059.838, 34.957]
+PASS Rust u64 <=, 1420 bytes, 3 UNSAT and 3 controls SAT, ms [3294.26, 1058.227, 34.513]
+PASS Python u64 >=, 1535 bytes, 3 UNSAT and 3 controls SAT, ms [2659.259, 942.083, 36.341]
+PASS Rust u64 >=, 1420 bytes, 3 UNSAT and 3 controls SAT, ms [2549.024, 752.889, 36.189]
+PASS 96 UNSAT, 96 SAT controls, 5000 ms per query
