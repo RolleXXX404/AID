@@ -1,0 +1,13 @@
+PASS case 2505, condition 3, old 1 / 0, Python 0, Rust CLI 0, Rust adapter 0
+PASS case 2510, condition 3, old 3 / 0, Python 0, Rust CLI 2, Rust adapter 0
+PASS case 2515, condition 3, old 15 / 1, Python 3, Rust CLI 4, Rust adapter 0
+PASS case 2520, condition 3, old 32 / 15, Python 63, Rust CLI 23, Rust adapter 3
+PASS case 2525, condition 3, old 255 / 0, Python 63, Rust CLI 16, Rust adapter 6
+PASS case 2530, condition 3, old 575 / 67, Python 42, Rust CLI 131, Rust adapter 42
+PASS case 2535, condition 3, old 4095 / 0, Python 3587, Rust CLI 9173, Rust adapter 3587
+PASS case 2540, condition 3, old 24576 / 20255, Python 63, Rust CLI 65535, Rust adapter 63
+PASS case 2575, condition 4, old 1667 / 4716, Python 1024, Rust CLI 31744, Rust adapter 0
+PASS case 2593, condition 4, old 486 / 351, Python 497, Rust CLI 206, Rust adapter 1015
+PASS case 2745, condition 4, old 3 / 8, Python 1, Rust CLI 14, Rust adapter 7
+PASS case 2865, condition 4, old 0 / 130, Python 310, Rust CLI 240, Rust adapter 54
+PASS 36 pinned SAT models, matching width 1 and 8 within each current frontend and backend

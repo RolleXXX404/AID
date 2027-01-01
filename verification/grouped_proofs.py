@@ -21,6 +21,7 @@ import solver_bridge
 from syntax import AidError
 from test_claim_strategy import EVENT, chain, failures, leading_call, plans, replay_failure, spread
 from test_proof_groups import assertions, family, helper, negative_cases
+from test_symbolic_witness import AMBIGUOUS
 from test_nan_contract import MOVE
 import unknown_profile
 from verification.frontend import OUT
@@ -182,6 +183,69 @@ def strategies(binary, env):
     )
 
 
+def symbolic_witnesses(binary, env):
+    examples = []
+    for width in range(1, 9):
+        error = rust(binary, AMBIGUOUS, environment=env, code=1, width=width)
+        require(error['code'] == 'E72', 'symbolic violation disappeared')
+        witness = error['counterexample']
+        require(
+            witness['condition'] == 3
+            and witness['cause'] == 'false'
+            and witness['family']['binder'] == 'j'
+            and 1 <= witness['family']['index'] < 8,
+            'incorrect symbolic member',
+        )
+        examples.append(witness)
+    require(all(row == examples[0] for row in examples), 'grouping changed the isolated witness')
+    print(
+        f'PASS {binary.parent.name} {"adapter" if env else "CLI"}: symbolic member stable at widths 1..8',
+        flush=True,
+    )
+
+
+def unconfirmed_member(binary, folder):
+    # Forward every request except the isolated model lookup to the real adapter.
+    runner = folder / 'python3'
+    attempts = folder / 'model-attempts'
+    runner.write_text(f"""#!{sys.executable}
+import os,subprocess,sys
+data=sys.stdin.buffer.read()
+task=data.splitlines()[0]
+with open({str(attempts)!r},'ab') as log: log.write(task+b'\\n')
+if task==b'replay 2':
+ print(os.environ['AID_TEST_MODEL'])
+else:
+ sys.exit(subprocess.run([{sys.executable!r}, *sys.argv[1:]],input=data).returncode)
+""")
+    runner.chmod(0o700)
+    for mode in ('unknown 2 timeout', 'unsat', 'infeasible', 'sat 2'):
+        dump = folder / f'{binary.parent.name}-{mode}.smt2'
+        out = folder / 'unexpected.ll'
+        attempts.write_text('')
+        env = dict(os.environ, PATH=str(folder), AID_TEST_MODEL=mode)
+        error = rust(binary, AMBIGUOUS, '--dump-unknown', dump, '-o', out, code=1, environment=env)
+        require(
+            error['code'] == 'E74' and 'counterexample' not in error and not out.exists(),
+            'unconfirmed symbolic member used as proof or counterexample',
+        )
+        require(
+            attempts.read_text().splitlines() == ['group 8 0 3', '3', 'replay 2'],
+            'unexpected solver attempts during member diagnosis',
+        )
+        if mode.startswith('unknown'):
+            info = error['proof']
+            require(
+                info['refinement'] and info['query'] == 1 and info['condition'] == 3,
+                'wrong symbolic witness diagnostic',
+            )
+            _, _, _, members = unknown_profile.context(dump.read_bytes())
+            require(members == [2], 'exported the wrong symbolic witness request')
+        else:
+            require(not dump.exists(), 'spurious UNKNOWN dump')
+    print(f'PASS {binary.parent.name}: unconfirmed symbolic members stop with E74', flush=True)
+
+
 def unknown(binary, folder):
     # This local test double changes only the requested status. Real Z3
     # supplies the SAT response for the failing group.
@@ -331,7 +395,7 @@ def full_corpus():
 
     baseline, grouped = Corpus(), Corpus()
     errors = 0
-    for source, expected in cases():
+    for number, (source, expected) in enumerate(cases(), 1):
         failures = []
         for size, corpus in ((1, baseline), (8, grouped)):
             with group_claims(size):
@@ -346,7 +410,10 @@ def full_corpus():
                     require(expected == 'OK', f'missing {expected}')
         require(baseline.cases[-1] == grouped.cases[-1], 'grouping changed IR or a source location')
         if failures:
-            require(len(failures) == 2 and failures[0] == failures[1], 'first failure changed')
+            require(
+                len(failures) == 2 and failures[0] == failures[1],
+                f'case {number}: first failure changed {failures}',
+            )
             errors += 1
     print(
         f'PASS Python separate vs grouped: {len(grouped.cases)} cases, {errors} unchanged violation locations',
@@ -371,6 +438,10 @@ def main():
             parity(binary, dict(os.environ, PATH=str(fallback)))
             strategies(binary, None)
             strategies(binary, dict(os.environ, PATH=str(fallback)))
+            symbolic_witnesses(binary, None)
+            symbolic_witnesses(binary, dict(os.environ, PATH=str(fallback)))
+            with TemporaryDirectory() as isolated:
+                unconfirmed_member(binary, Path(isolated))
             unknown(binary, root)
         objects()
     if args.corpus:

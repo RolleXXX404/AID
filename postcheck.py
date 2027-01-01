@@ -1708,6 +1708,25 @@ class Obligations:
             error.unproved_queries = solver_bridge.grouped_queries(program, prefix, command=details['strategy'])
         return error
 
+    def validate_witness(self, at, names, failure):
+        if type(failure) is not tuple or len(failure) != 2:
+            at.fail('E74', 'invalid counterexample')
+        index, values = failure
+        if (
+            type(index) is not int or not 0 <= index < self.count
+            or not isinstance(values, dict) or values.keys() != set(names)
+            or type(values['site']) is not int or not 0 <= values['site'] < len(self.exits)
+            or values[f'd{index}'] not in (0, 1)
+        ):
+            at.fail('E74', 'invalid counterexample')
+        if values['coverage'] != 1:
+            at.fail('E74', 'expected exactly one reachable exit per input')
+        if index in self.members and (
+            values[self.members[index]] not in (0, 1)
+            or type(values.get('ordinal')) is not int or not 0 <= values['ordinal'] < 2**32
+        ):
+            at.fail('E74', 'invalid symbolic family witness')
+
     def check(self) -> VerifiedPostconditions:
         count = self.count
         at = (
@@ -1732,6 +1751,7 @@ class Obligations:
             *(f'd{i}' for i in range(count)),
         ]
         refinement = None
+        isolated = False
         try:
             session = _active_session.get()
             if session is None:
@@ -1739,6 +1759,8 @@ class Obligations:
             else:
                 failure = session.check(self, program, count, names)
             if self.windows and failure is not None:
+                if type(failure) is not tuple or len(failure) != 2:
+                    raise solver_bridge.SolverError('invalid failed group')
                 group, values = failure
                 if type(group) is not int or not 0 <= group < len(self.windows):
                     raise solver_bridge.SolverError('invalid failed group')
@@ -1748,15 +1770,41 @@ class Obligations:
                         raise solver_bridge.SolverError('missing singleton witness')
                     failure = start, values
                 else:
+                    if values is not None:
+                        raise solver_bridge.SolverError('unexpected model for a composite group')
                     # A SAT conjunction identifies no particular false member.
                     # Check just this range in a new context, in source order.
                     refinement = start, stop
                     failure = solver_bridge.solve_span(program, start, stop, names)
-                    if failure is None or not start <= failure[0] < stop:
+                    if (
+                        type(failure) is not tuple or len(failure) != 2
+                        or type(failure[0]) is not int or not start <= failure[0] < stop
+                    ):
                         raise solver_bridge.SolverError(
                             'group failure not confirmed by an individual claim'
                         )
+            if failure is not None:
+                self.validate_witness(at, names, failure)
+                index = failure[0]
+                # An ordinal is chosen by the solver, unlike a statically
+                # expanded index. Earlier queries can bias that choice. Obtain
+                # the model of the already rejected member in a fresh context
+                # unless it was the first ungrouped check in that context.
+                first = refinement[0] if refinement else 0
+                grouped = self.windows and refinement is None
+                if index in self.members and (grouped or index != first):
+                    isolated = True
+                    refinement = index, index + 1
+                    witness = solver_bridge.replay_claim(program, index, names)
+                    if witness is None:
+                        raise solver_bridge.SolverError('symbolic violation not confirmed')
+                    self.validate_witness(at, names, witness)
+                    if witness[0] != index:
+                        raise solver_bridge.SolverError('different failed claim during witness replay')
+                    failure = witness
         except solver_bridge.Infeasible:
+            if isolated:
+                at.fail('E74', 'entry became infeasible during witness replay')
             if refinement:
                 at.fail('E74', 'entry became infeasible during group diagnosis')
             at.fail('E75', 'no input satisfies the function requirements')
@@ -1783,15 +1831,6 @@ class Obligations:
                 len(self.invariants),
             )
         index, values = failure
-        if (
-            not 0 <= index < count
-            or not 0 <= values.get('site', -1) < len(self.exits)
-            or values.keys() != set(names)
-            or values[f'd{index}'] not in (0, 1)
-        ):
-            at.fail('E74', 'invalid counterexample')
-        if values['coverage'] != 1:
-            at.fail('E74', 'expected exactly one reachable exit per input')
         limit = len(self.reads)
         if index < len(self.calls):
             limit = self.call_reads[self.calls[index][4][0]]

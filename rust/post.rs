@@ -3343,6 +3343,13 @@ pub fn verify<'s>(
         Err(solver::Failure::Unknown { index, reason }) => {
             return Err(proof.unknown(index, reason, groups.as_ref(), refinement.as_ref()));
         }
+        Err(solver::Failure::WitnessUnknown {
+            claim,
+            index,
+            reason,
+        }) => {
+            return Err(proof.unknown(index, reason, None, Some(&(claim..claim + 1))));
+        }
         Err(solver::Failure::Error(message)) => return Err(origin.error("E74", message)),
     };
     if let Some((index, model)) = result {
@@ -3372,6 +3379,9 @@ pub fn verify<'s>(
         }
         if model["site"] >= proof.exits.len() as u64 {
             return Err(at.error("E74", "invalid exit in counterexample"));
+        }
+        if proof.members.get(&index).is_some_and(|key| model[key] > 1) {
+            return Err(at.error("E74", "invalid symbolic family witness"));
         }
         let cause = match model[&format!("d{index}")] {
             0 => "undefined",

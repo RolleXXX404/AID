@@ -23,6 +23,11 @@ pub(crate) enum Failure {
         index: Option<usize>,
         reason: Option<String>,
     },
+    WitnessUnknown {
+        claim: usize,
+        index: Option<usize>,
+        reason: Option<String>,
+    },
     Error(String),
 }
 
@@ -44,6 +49,13 @@ impl std::fmt::Display for Failure {
             Self::Infeasible => f.write_str("unsatisfiable precondition"),
             Self::Unknown { index: Some(n), .. } => write!(f, "unknown on claim {}", n + 1),
             Self::Unknown { index: None, .. } => f.write_str("unknown on entry feasibility"),
+            Self::WitnessUnknown { claim, .. } => {
+                write!(
+                    f,
+                    "unknown while confirming the witness of claim {}",
+                    claim + 1
+                )
+            }
             Self::Error(text) => f.write_str(text),
         }
     }
@@ -513,10 +525,49 @@ fn model(program: &str, names: &[String], out: &str, entry: bool) -> Result<Valu
     Ok(values)
 }
 
+fn symbolic_member(names: &[String], index: usize) -> bool {
+    names.iter().any(|key| key == "ordinal") && names.contains(&format!("member{index}"))
+}
+
 // No unsafe FFI in the Rust compiler. A standalone z3 executable is sufficient.
 // On machines with only libz3, the same small C API adapter as in aidc.py runs
 // in isolated Python. It receives SMT-LIB, not AID source.
 fn bridge(
+    program: &str,
+    indices: Range<usize>,
+    names: &[String],
+    groups: Option<&Groups>,
+) -> Scheduled {
+    let first = indices.start;
+    let result = bridge_once(program, indices, names, groups)?;
+    if let Some(Hit::Member(claim, words)) = &result
+        && (groups.is_some() || *claim != first)
+        && symbolic_member(names, *claim)
+    {
+        // As with the executable solver, ask for a symbolic member in
+        // isolation. Do this only after locating an individual SAT claim.
+        let claim = *claim;
+        if words.get("coverage") != Some(&1)
+            || !matches!(words.get(&format!("d{claim}")), Some(0 | 1))
+            || !matches!(words.get(&format!("member{claim}")), Some(0 | 1))
+        {
+            return Err("invalid initial symbolic witness".into());
+        }
+        return match bridge_once(program, claim..claim + 1, names, None) {
+            Ok(Some(Hit::Member(i, values))) if i == claim => Ok(Some(Hit::Member(i, values))),
+            Err(Failure::Unknown { index, reason }) => Err(Failure::WitnessUnknown {
+                claim,
+                index,
+                reason,
+            }),
+            Err(err @ Failure::Error(_)) => Err(err),
+            _ => Err("symbolic violation not confirmed".into()),
+        };
+    }
+    Ok(result)
+}
+
+fn bridge_once(
     program: &str,
     indices: Range<usize>,
     names: &[String],
@@ -719,14 +770,20 @@ fn check(
         {
             return Ok(Some(Hit::Group(plan.spans[index].clone())));
         }
-        let check = plan_command(program, groups);
+        let member = groups.map_or(index, |g| g.spans[index].start);
+        // The native model request already has a fresh solver. A singleton
+        // at the tail of a group must use the standalone command as well.
+        let check = if symbolic_member(names, member) {
+            check_command(program)
+        } else {
+            plan_command(program, groups)
+        };
         let term = selector(index, groups);
         let query = format!(
             "{program}(assert (not {term}))\n{check}\n(get-value ({}))\n",
             names.join(" ")
         );
         let out = invoke("z3", &args, &query).map_err(|e| format!("model unavailable: {e}"))?;
-        let member = groups.map_or(index, |g| g.spans[index].start);
         return Ok(Some(Hit::Member(
             member,
             model(program, names, &out, entry)?,

@@ -388,6 +388,8 @@ python3 -B aidc.py replay frame-run/FrameGate.json --case buffer --rust
 
 После сборки `aidc-rs` и `check_corpus` в debug и release запустите `python3 -B verification/grouped_proofs.py --corpus`. Стенд сверяет отдельные и групповые ответы, имитирует `UNKNOWN` и проверяет точный контекст диагностики Rust. Для Python используются `test_proof_groups`, `test_claim_strategy`, `test_proof_profile` и `test_unknown_export`. Доступны [изолированные процессы на Mosaic](proof-groups.md#повторение) и [парная проверка сценариев из Ark, Strata и Tide](proof-groups.md#измерения-на-локальных-программах).
 
+При наличии в локальной истории ревизии `45cc579` команда `python3 -B -m verification.symbolic_witnesses` воспроизводит расхождения [индексов символического диапазона](symbolic-all.md#как-выбирается-индекс-контрпримера). Проверки без старого архива доступны через `PYTHONPATH=tests python3 -B -m unittest -q test_symbolic_witness`.
+
 ## Проверка передачи данных
 
 Для [контроля на двух процедурах](handoff.md#запуск-без-внешнего-проекта) запустите `PYTHONPATH=tests python3 -B -m unittest -v test_handoff test_handoff_plan test_handoff_adapter`. Команда `python3 -B aidc.py handoff verification/lab/Handoff.aid --plan verification/lab/Handoff.json --rust` добавляет независимый компилятор.

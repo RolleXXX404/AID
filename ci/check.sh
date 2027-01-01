@@ -51,7 +51,7 @@ case "$1" in
             test_computed_guards test_pattern_facts test_boolean test_logic test_saved_flags test_condition_flags \
             test_flag_cells test_flag_joins test_front \
             test_case_compat test_proof_groups test_claim_strategy test_proof_profile test_unknown_profile \
-            test_mutation_archive \
+            test_mutation_archive test_symbolic_witness \
             test_corpus_batches test_report test_core_revisions test_specialize_flags test_flag_identity test_when_flags test_wasm_host \
             test_finite test_finite_graph test_finite_session \
             test_cases test_case_domain test_case_reachable test_case_session test_truth_table test_difference_order
