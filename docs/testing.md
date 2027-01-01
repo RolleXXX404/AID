@@ -587,8 +587,8 @@ python3 -B verification/research/ipc_model.py ../aid-core-current --rust \
 cargo test --offline --locked --test one_shot
 python3 -B verification/research/test_protocol_guest.py -v
 python3 -B verification/research/protocol_guest.py ../aid-core-current --rust --smp 1 2 4 8 12 --uefi
-python3 -B verification/research/protocol_totals.py verification/logs/2026-12-29-notification-one-shot.txt
-python3 -B verification/guest_totals.py verification/logs/2026-12-29-one-shot-full.md
+python3 -B verification/research/protocol_totals.py verification/logs/2027-01-01-harbor-guests.txt
+python3 -B verification/guest_totals.py verification/logs/2027-01-01-harbor-final-full.md
 ```
 
 Это дополнительные гостевые программы. В стандартной матрице эти обмены не участвуют.
