@@ -1,0 +1,42 @@
+AID Language b878f0d2ed90ca7fa5653e80bc48e86bc981f370, Linux AArch64.
+
+$ python3 -B verification/reproducible.py
+PASS msg_info.aid aarch64 O0: 12 identical files in both builds
+PASS msg_info.aid aarch64 O2: 12 identical files in both builds
+PASS msg_info.aid riscv64 O0: 12 identical files in both builds
+PASS msg_info.aid riscv64 O2: 12 identical files in both builds
+PASS msg_info.aid x86_64 O0: 12 identical files in both builds
+PASS msg_info.aid x86_64 O2: 12 identical files in both builds
+PASS msg_info.aid wasm32 O0: 9 identical files in both builds
+PASS msg_info.aid wasm32 O2: 9 identical files in both builds
+
+$ python3 -B verification/reproducible.py --protocol
+PASS bounds.aid aarch64 O2: 13 identical files in both builds
+PASS cq.aid aarch64 O2: 13 identical files in both builds
+PASS fanout.aid aarch64 O2: 13 identical files in both builds
+PASS relay.aid aarch64 O2: 13 identical files in both builds
+PASS sq.aid aarch64 O2: 13 identical files in both builds
+PASS submission.aid aarch64 O2: 13 identical files in both builds
+PASS ack.aid aarch64 O2: 13 identical files in both builds
+PASS observe.aid aarch64 O2: 14 identical files in both builds
+PASS retry.aid aarch64 O2: 14 identical files in both builds
+PASS bounds.aid riscv64 O2: 13 identical files in both builds
+PASS cq.aid riscv64 O2: 13 identical files in both builds
+PASS fanout.aid riscv64 O2: 13 identical files in both builds
+PASS relay.aid riscv64 O2: 13 identical files in both builds
+PASS sq.aid riscv64 O2: 13 identical files in both builds
+PASS submission.aid riscv64 O2: 13 identical files in both builds
+PASS ack.aid riscv64 O2: 13 identical files in both builds
+PASS observe.aid riscv64 O2: 14 identical files in both builds
+PASS retry.aid riscv64 O2: 14 identical files in both builds
+PASS bounds.aid x86_64 O2: 13 identical files in both builds
+PASS cq.aid x86_64 O2: 13 identical files in both builds
+PASS fanout.aid x86_64 O2: 13 identical files in both builds
+PASS relay.aid x86_64 O2: 13 identical files in both builds
+PASS sq.aid x86_64 O2: 13 identical files in both builds
+PASS submission.aid x86_64 O2: 13 identical files in both builds
+PASS ack.aid x86_64 O2: 13 identical files in both builds
+PASS observe.aid x86_64 O2: 14 identical files in both builds
+PASS retry.aid x86_64 O2: 14 identical files in both builds
+PASS bounds.aid wasm32 O2: 10 identical files in both builds
+PASS protocol_wasm.aid wasm32 O2: 10 identical files in both builds
