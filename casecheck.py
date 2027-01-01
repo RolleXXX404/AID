@@ -167,6 +167,10 @@ def evaluate(
     model=None,
     enabled_only=False,
     trace_report=None,
+    session=None,
+    session_format=None,
+    initial=None,
+    watch=(),
     rust=False,
     sums=(),
 ):
@@ -177,6 +181,18 @@ def evaluate(
     require(type(max_shrinks) is int and max_shrinks >= 0, 'expected a nonnegative reduction budget')
     require(type(enabled_only) is bool, 'expected a boolean enabled_only flag')
     require(not enabled_only or model is not None, '--enabled-only requires --model')
+    require(type(watch) in (tuple, list), 'expected watch bindings')
+    if session is not None:
+        require(
+            model is not None and args is None and trace_report is None,
+            '--from-session requires --model without --args or --from-trace',
+        )
+        require(count is None, 'the session specifies the number of inputs')
+    else:
+        require(
+            session_format is None and initial is None and not watch,
+            '--session-format, --initial and --watch require --from-session',
+        )
     require(
         trace_report is None or model is not None and args is None,
         '--from-trace requires --model without --args',
@@ -242,12 +258,36 @@ def evaluate(
     )
     cost = max(1, words(spec), _size(args) if args is not None else 0)
     reachable = None
+    journal = None
     if admission.checks:
         report['where'] = admission.rows
     if model is not None:
         from case_reachable import Reachable
 
-        if trace_report is not None:
+        if session is not None:
+            from case_session import Journal
+
+            sources = [('left', left, raw, proc)]
+            if peer is not None:
+                sources.append(('right', right, reference, against))
+            journal = Journal.read(
+                session,
+                model,
+                sources,
+                rust=rust,
+                initial=initial,
+                watch=watch,
+                session_format=session_format,
+            )
+            report.update(
+                input='model_session',
+                session=journal.report,
+                requested=journal.report['requested'],
+                drawn=0,
+            )
+            if journal.report['status'] == 'unknown':
+                return dict(report, status='unknown', cutoff='session_' + journal.report['cutoff'])
+        elif trace_report is not None:
             report.update(input='model_trace', trace_sha256=sha256(trace_report).hexdigest())
         elif args is None:
             report['input'] = 'model'
@@ -255,7 +295,10 @@ def evaluate(
         report.update(model=reachable.report, drawn=0)
         if reachable.graph is None:
             return dict(report, status='unknown', cutoff='model_' + reachable.report['status'])
-        cases = [normalize(spec, args)] if args is not None else reachable.inputs(spec)
+        if journal is not None:
+            cases = journal.inputs(spec)
+        else:
+            cases = [normalize(spec, args)] if args is not None else reachable.inputs(spec)
     else:
         limit = count
         if admission.checks:
@@ -279,37 +322,52 @@ def evaluate(
         return fault, dict(args=data, left=x, right=y)
 
     generated = []
-    for data in cases:
+    for number, data in enumerate(cases, 1):
         if reachable is not None:
             if (report['drawn'] + 1) * cost > max_words:
                 return dict(report, status='unknown', cutoff='input_words')
+            if journal is not None and reachable.state(data) not in reachable.ids:
+                return dict(report, status='unknown', cutoff='session_unreachable_state', at=number)
             reachable.accepts(data, explicit=True)
         if admission.checks or reachable is not None:
             report['drawn'] += 1
-        if admission.checks and not admission.accepts(data, explicit=args is not None):
+        if admission.checks and not admission.accepts(
+            data, explicit=args is not None or journal is not None
+        ):
             continue
         try:
-            failure, initial = compare(data)
+            failure, original = compare(data)
         except ValueError as exc:
             if args is None and str(exc).endswith('missing an acquire observation'):
                 return dict(report, status='unknown', cutoff='observation_capacity')
             raise
         report['checked'] += 1
+        if journal is not None:
+            journal.record(number, original, left.exports[a].params[0][0].s)
         if peer is None:
             if reachable is not None:
-                initial['position'] = reachable.position(data)
-            generated.append(initial)
+                original['position'] = reachable.position(data)
+            generated.append(original)
         if failure is None:
             if report['checked'] == count:
                 break
             continue
 
         depth = None
+        route = None
         if reachable is not None:
-            initial['prefix'] = reachable.prefix(data, right, b)
-            depth = initial['prefix']['depth']
+            if journal is not None:
+                route = journal.common_route(number, reachable)
+            original['prefix'] = reachable.prefix(data, right, b, via=route)
+            depth = original['prefix']['depth']
             report['model']['rejected_shrinks'] = 0
             report['model']['divergent_prefixes'] = 0
+
+        def prefix(candidate):
+            path = reachable.prefix(candidate, right, b)
+            if not path['same_states'] and route is not None and candidate[0] == data[0]:
+                return reachable.prefix(candidate, right, b, via=route)
+            return path
 
         def keep(candidate):
             if reachable is not None and not reachable.accepts(candidate, max_depth=depth):
@@ -325,9 +383,9 @@ def evaluate(
                 raise
             if not same(reason, failure):
                 return False
-            if reachable is not None and initial['prefix']['same_states']:
+            if reachable is not None and original['prefix']['same_states']:
                 # Do not lose a common run while replacing the last input.
-                if not reachable.prefix(candidate, right, b)['same_states']:
+                if not prefix(candidate)['same_states']:
                     report['model']['divergent_prefixes'] += 1
                     return False
             return True
@@ -342,13 +400,18 @@ def evaluate(
         final, example = compare(reduced)
         require(same(failure, final), 'reduction changed the reported difference')
         if reachable is not None:
-            example['prefix'] = reachable.prefix(reduced, right, b)
+            example['prefix'] = prefix(reduced)
             require(
-                not initial['prefix']['same_states'] or example['prefix']['same_states'],
+                not original['prefix']['same_states'] or example['prefix']['same_states'],
                 'lost the common prefix during reduction',
             )
         return dict(
-            report, status='difference', difference=failure, original=initial, reduced=example, shrink=stats
+            report,
+            status='difference',
+            difference=failure,
+            original=original,
+            reduced=example,
+            shrink=stats,
         )
     if reachable is not None:
         if report['checked'] == 0:
@@ -363,6 +426,8 @@ def evaluate(
 
 
 def main(argv):
+    from finite_session import journal_options
+
     parser = argparse.ArgumentParser(prog='aid cases', description=__doc__, allow_abbrev=False)
     parser.add_argument('source', type=Path)
     parser.add_argument('--proc', required=True)
@@ -381,6 +446,10 @@ def main(argv):
     explicit.add_argument(
         '--from-trace', type=Path, help='verify a failing model report and use the last command'
     )
+    explicit.add_argument(
+        '--from-session', type=Path, help='verify a complete command journal and test its inputs in order'
+    )
+    journal_options(parser)
     parser.add_argument(
         '--model', type=Path, metavar='SPEC', help='admit only reachable inputs of this finite model'
     )
@@ -433,6 +502,10 @@ def main(argv):
             model=opt.model.read_bytes() if opt.model is not None else None,
             enabled_only=opt.enabled_only,
             trace_report=opt.from_trace.read_bytes() if opt.from_trace is not None else None,
+            session=opt.from_session.read_bytes() if opt.from_session is not None else None,
+            session_format=opt.session_format,
+            initial=opt.initial,
+            watch=opt.watch,
             ranges=opt.ranges,
             rust=opt.rust,
             sums=opt.require_sumsq,

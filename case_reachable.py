@@ -107,14 +107,15 @@ class Reachable:
                 s = parent[0]
         return sorted(used.values(), key=lambda row: row['id'])
 
-    def prefix(self, data, peer, key):
+    def prefix(self, data, peer, key, *, via=None):
         """Certify the selected input with a fresh prefix replay, separately from shrinking.
 
         The model guarantees left reachability. If the other implementation
         diverged earlier, say so instead of claiming a common trajectory.
         """
         state = self.state(data)
-        route = self.graph.path(state)
+        route = via if via is not None else self.graph.path(state)
+        require(route.states[-1] == state, 'prefix does not lead to the selected state')
         model = self.bound.model
         same_states = True
         commands = []
@@ -139,8 +140,13 @@ class Reachable:
             route.states[0] in model.initial and model.invariant(route.states[0]) is None,
             'wrong initial state for witness',
         )
+        position = self.position(data)
+        if via is not None:
+            position['model_depth'] = position['depth']
+            position['depth'] = len(commands)
+            position['source'] = 'session'
         return dict(
-            **self.position(data),
+            **position,
             states=[self.bound.obj(s) for s in route.states],
             actions=route.actions,
             codes=commands,

@@ -120,6 +120,8 @@ def search(bound, raw, manifest, rust, *, graph=False, policy=None, goal=None):
 
 
 def main(argv):
+    from finite_session import journal_options
+
     parser = argparse.ArgumentParser(prog='aid model', description=__doc__, allow_abbrev=False)
     parser.add_argument('source', type=Path)
     parser.add_argument('--spec', type=Path, required=True)
@@ -138,19 +140,7 @@ def main(argv):
     session.add_argument(
         '--session', type=Path, help='check a command journal, including every saved frame'
     )
-    parser.add_argument(
-        '--initial', type=int, help='index of the selected initial state in the specification'
-    )
-    parser.add_argument(
-        '--session-format', metavar='FORMAT', help='explicit identifier for an external journal'
-    )
-    parser.add_argument(
-        '--watch',
-        action='append',
-        default=[],
-        metavar='FIELD=PROC',
-        help='record a checked read-only u32 observation per frame',
-    )
+    journal_options(parser)
     parser.add_argument(
         '--shrink', type=int, metavar='N', help='try up to N deletions, replaying from the selected root'
     )
@@ -192,8 +182,6 @@ def main(argv):
                 session_format=args.session_format,
                 shrink=args.shrink,
             )
-            if args.session_out is not None and result['status'] != 'unknown':
-                publish(result.get('reduced', result['original']), args.session_out)
         else:
             require(
                 not args.watch
@@ -213,6 +201,12 @@ def main(argv):
                 same(result, parse(args.replay.read_bytes())), 'report does not match the repeated search'
             )
             result['reproduced'] = True
+        if args.session_out is not None and result['status'] != 'unknown':
+            require(
+                args.out is None or args.out.resolve() != args.session_out.resolve(),
+                'session and report need distinct output paths',
+            )
+            publish(result.get('reduced', result['original']), args.session_out)
         publish(result, args.out)
         return {'closed': 0, 'executed': 0, 'violation': 1, 'unknown': 3}[result['status']]
     except (ValueError, OSError, RuntimeError, RecursionError, subprocess.SubprocessError) as exc:

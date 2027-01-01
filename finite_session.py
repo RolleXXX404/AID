@@ -15,6 +15,22 @@ from tool_reports import parse, same, verify_source
 FORMAT = 'aid.session'
 
 
+def journal_options(parser):
+    parser.add_argument(
+        '--initial', type=int, help='index of the selected initial state in the specification'
+    )
+    parser.add_argument(
+        '--session-format', metavar='FORMAT', help='explicit identifier for an external journal'
+    )
+    parser.add_argument(
+        '--watch',
+        action='append',
+        default=[],
+        metavar='FIELD=PROC',
+        help='record a checked read-only u32 observation per frame',
+    )
+
+
 def _readers(bound, watch):
     readers = {}
     names = {}
@@ -100,6 +116,35 @@ def evaluate(
     rust=False,
 ):
     """Only explicit CLI choices determine which procedures run and with which limits."""
+    bound = load_spec(verify_source(raw, rust), manifest, step=step, overrides=overrides)
+    return run_bound(
+        bound,
+        raw,
+        manifest,
+        commands=commands,
+        session=session,
+        session_format=session_format,
+        initial=initial,
+        watch=watch,
+        shrink=shrink,
+        rust=rust,
+    )
+
+
+def run_bound(
+    bound,
+    raw,
+    manifest,
+    *,
+    commands=None,
+    session=None,
+    session_format=None,
+    initial=None,
+    watch=(),
+    shrink=None,
+    rust=False,
+):
+    """Run on a model already checked by the model or cases frontend."""
     require((commands is None) != (session is None), 'expected commands or a session')
     require(
         session_format is None
@@ -113,7 +158,6 @@ def evaluate(
     require(
         shrink is None or type(shrink) is int and shrink >= 0, 'expected a nonnegative reduction budget'
     )
-    bound = load_spec(verify_source(raw, rust), manifest, step=step, overrides=overrides)
     if initial is None:
         require(len(bound.model.initial) == 1, 'select a model root with --initial')
         initial = 0
