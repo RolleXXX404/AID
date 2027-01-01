@@ -1,0 +1,25 @@
+UTC 2027-01-01T07:55:47Z, Linux AArch64, changes to 50c51fd9a5b0ee997e0c51457aa5cedb588bb42c
+$ cmp LICENSE /usr/share/common-licenses/Apache-2.0
+cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30  LICENSE
+$ cargo metadata --format-version 1 --offline --locked --no-deps
+PASS aidc 0.1.0 Apache-2.0 https://github.com/RolleXXX404/AID publishing disabled
+$ cargo check --offline --locked --all-features --all-targets
+    Checking aidc v0.1.0 (<checkout>)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 5.21s
+$ python3 -B verification/doccheck.py
+PASS wasm32 O2 ipc_extra, bits 16..31: 65536 cases; invalid=57826, short=30, extended=7680
+PASS matrix guide: same formula and fixture, isolated from the default grammar
+PASS README examples: consume, retain, retry, exhaustion, E38, E91 and SVG assets
+PASS internal procedure guide: mutable call, 64 input and output words
+PASS checked subranges, success and full u64 refusal before a load
+PASS all families: 64 buffer words, count, exhaustion, success and changed tag
+PASS protocol guides: clamp proof, forward, dispatch declarations, relay and fanout releases
+PASS systems guides: layout, function, loop, casts and lazy when
+PASS module and ownership guides: two files, borrow, drop, snapshots and overflow
+PASS do-when-exhausted guide: first, last and exhausted traces
+PASS history guide: unchanged sample IR and inverted ready=[0] witness
+PASS contextual examples: guards, loops, Mosaic, Ark, Scope, Vesper and matrix fusion
+PASS 2964 local documentation links, wire, CFG, flow and JSON examples
+PASS 6 procedures, E32, assembly excerpt, 15 chapters, HTML anchors, JS syntax
+Embedded Wasm SHA-256: d1200e7f5423425f7dc22c366408aa4d702afb20790f6e946d72448abe8cfc2c
+UTC 2027-01-01T07:55:57Z, exit 0

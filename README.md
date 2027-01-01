@@ -3,6 +3,10 @@
 </p>
 
 <p align="center">
+  <a href="LICENSE"><img alt="Apache License 2.0" src="https://img.shields.io/badge/license-Apache_2.0-176957"></a>
+</p>
+
+<p align="center">
   <a href="docs/start.md"><strong>Начать</strong></a> ·
   <a href="docs/protocol.md">Протоколы</a> ·
   <a href="docs/systems.md">Системный код</a> ·
@@ -299,3 +303,9 @@ python3 -B verification/aid_core.py ../aid-core --live --modular --smp 1
 Для второй команды нужны [локальная копия AID Core и инструменты](docs/aid-core.md#подготовка). Флаг [`--modular`](docs/live.md#модульный-клиент) выбирает фиксированную раскладку, владение и проверенный опрос CQ при N = 8. Проект находится на стадии прототипа. Испытания на физической плате и DMA остаются открытыми.
 
 [Полный отчёт с AID Core](verification/logs/2026-12-31-serpent-final-full.md) · [Гонка отмены в QEMU](verification/logs/2026-12-31-serpent-guests.txt) · [Методика SQ/CQ](docs/live.md) · [Все режимы проверки](docs/testing.md) · [Журнал результатов](TESTS.md) · [Знак проекта](docs/brand/)
+
+## Лицензия и связь
+
+Собственные материалы AID Language распространяются по [Apache License 2.0](LICENSE). Авторство указано в [NOTICE](NOTICE). [AID Core](https://github.com/RolleXXX404/aid-core), LLVM, Z3, инструменты сборки и локальные проекты участников распространяются отдельно на своих условиях.
+
+[Предложить изменение](https://github.com/RolleXXX404/AID/issues/new/choose) · [Сообщить о проблеме безопасности](SECURITY.md)

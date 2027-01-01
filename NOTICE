@@ -1,0 +1,8 @@
+AID Language
+Copyright 2026-2027 RolleXXX404
+
+https://github.com/RolleXXX404/AID
+
+Адаптеры верификации предназначены для взаимодействия с AID Core
+(https://github.com/RolleXXX404/aid-core). Ядро распространяется
+отдельно. Для запуска опытов с ним нужна локальная копия.
