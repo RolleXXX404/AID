@@ -43,7 +43,7 @@ def compare_trace(files, module, report):
     policy = report['policy']
     graph = report['graph']
     states = graph['states']
-    columns = list(parse(files['src/port.json'])['fields'])
+    columns = [field.name.s for field in module.records['Pier'].fields]
     require(
         len(states) == 319 and len(graph['edges']) == 1028 and report['attempts'] == 3828, 'wrong graph'
     )
@@ -103,6 +103,7 @@ def compare_trace(files, module, report):
         policy['histogram'],
         flush=True,
     )
+    return bytes(output)
 
 
 def controls(files, raw, manifest):

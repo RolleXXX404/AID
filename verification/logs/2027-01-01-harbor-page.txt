@@ -1,0 +1,81 @@
+UTC 2027-01-01T08:36:06Z, Linux AArch64, CPU 6,7, AID 298e909e154e806777c6a06cb7e848cb65e870b7, local tree
+$ python3 -B -u -m verification.harbor.standalone ../Harbor --out "$out/harbor-checked"
+PASS 168 inputs bd55d862643325e930c38252d2232a3ee55e7c2a19c34f1e3ed55d5c3ef700d2 native aarch64 no imported objects
+PASS Op from the source, reversed field keys, 28 named SPSC codes, public journal verifier
+OK: available, operate, gap, blind, inventory, fifo, conservation, done, pilot, possible, progress
+OK: available, operate, gap, blind, inventory, fifo, conservation, done, pilot, possible, progress
+OK: forward
+OK: forward
+note: wasm32 O3 module.wasm exports available, operate, gap, blind, inventory, fifo, conservation, done, pilot, possible, progress, memory supplied by env.__linear_memory
+OK: $work/harbor/integrated/build/run.rfNnTEJU/wasm32/report.json
+7b9d6852fc19ac9079877006b857c1930c7a5133eab8af6a3ff37700a2a59fbe  raw.ll
+c33ecba5f2ebbdf80dab33b3e0dd2de20c48ad6c30c7013e3c822a6e06cad29d  module.o
+OK: $work/harbor/integrated/build/run.rfNnTEJU/gate/report.json
+7f9bad021429464ef72c353eb9be7ff68ecd0c8af9944bf075e523bc9a380b54  raw.ll
+92abd32364a235d98b779777eb491609a652ce6d1853eb25a550b2b6fec3048a  module.o
+OK: $work/harbor/integrated/build/run.rfNnTEJU/gate-aarch64/report.json
+7f9bad021429464ef72c353eb9be7ff68ecd0c8af9944bf075e523bc9a380b54  raw.ll
+b59cdfdf40597eb76afe2631d776abacef68319e74c365c50ebd4a3aed855a7c  module.o
+OK: $work/harbor/integrated/build/run.rfNnTEJU/gate-riscv64/report.json
+036545cc9f911e29b2a246894a26005510b38ff692bfc32966290459fde3d64c  raw.ll
+1d92284e9b38022994c7e02352510451306e1fece75f34702f34bf89919d8ba0  module.o
+OK: $work/harbor/integrated/build/run.rfNnTEJU/x86_64/report.json
+7b9d6852fc19ac9079877006b857c1930c7a5133eab8af6a3ff37700a2a59fbe  raw.ll
+c32954e6a44e515779fb24bb4fc6dae9ed32386259200296af2e2bcaf19ce21c  module.o
+OK: $work/harbor/integrated/build/run.rfNnTEJU/aarch64/report.json
+7b9d6852fc19ac9079877006b857c1930c7a5133eab8af6a3ff37700a2a59fbe  raw.ll
+f5625eb309efc8ae55b50dd443478c14e1dbe219c569f1478b2cbad4bc74155c  module.o
+OK: $work/harbor/integrated/build/run.rfNnTEJU/riscv64/report.json
+3bccec720b271759ee0e74e50488d00b9fd433d8ae074ef1d6b6fb53eba9e84f  raw.ll
+d4d377563630bfc6cd978f13a772ffaac908db38a096bf9226f939920a7c78c4  module.o
+python incremental [(27, 0), (None, None), (0, 27)]
+rust incremental [(27, 0), (None, None), (0, 27)]
+operate closed reproduced
+gap violation reproduced
+blind violation reproduced
+effects difference reproduced
+ranges difference reproduced
+pinned difference reproduced
+closure 319 weak 385 reduced {'head': 1, 'tail': 1, 'phase': 0, 'stamp': 0, 'left': 2, 'right': 0, 'amber': 0, 'mint': 0, 'blue': 0}
+port 13 27
+gate 1 13
+PASS three-thread trial {'rounds': 4096, 'accepted': 114688, 'busy': 57344, 'capacity': 16, 'initial_cursor': 4294967288, 'final_cursor': 114680}
+PASS 4801 predicted output rows 679832c460c74161c15f2e872563a9b7f6290e134a52b5ccc04796caf6715253 cycle {'states': [237, 257, 280, 289, 258, 237], 'actions': ['Claim', 'Lift', 'Send', 'PowerOff', 'Boot']} histogram {'0': 1, '1': 15, '2': 36, '3': 15, '4': 14, '5': 28, '6': 46, '7': 37, '8': 15, '9': 24, '10': 31, '11': 29, '12': 15, '13': 7, '14': 4, '15': 2}
+PASS inputs 230448 64af44172c59bae26b0fba157603b7a9a2906ed6598d177cf5c802791c5e7caf
+PASS outputs 230448 679832c460c74161c15f2e872563a9b7f6290e134a52b5ccc04796caf6715253
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS QEMU user riscv64 3 CPU profiles
+PASS QEMU user x86_64 1 CPU profiles
+PASS Node 4801 rows, ABI names and memory growth, 679832c460c74161c15f2e872563a9b7f6290e134a52b5ccc04796caf6715253
+PASS single graph supplies the 4801 inputs and pilot histogram. Same O3 object on every target.
+PASS offline application 301296 c4a4b0130e6ab04ebfa5bf70074287486769577d1e8e5f9d8e86032c00000f64
+1440 ok
+1280 ok
+1024 ok
+820 ok
+390 ok
+320 ok
+PASS canonical operate 22 matched archived commands and frames, first difference 14
+PASS canonical gap 6 matched archived commands and frames, first difference 2
+PASS canonical blind 10 matched archived commands and frames, first difference 10
+PASS browser controls and exact CLI replay without the private Python adapter
+UTC 2027-01-01T08:39:20Z, exit 0
+
+UTC 2027-01-01T08:39:46Z, Linux AArch64, CPU 7, two independent local builds
+$ cmp PATH_A/Harbor.html PATH_B/Harbor.html
+c4a4b0130e6ab04ebfa5bf70074287486769577d1e8e5f9d8e86032c00000f64  Harbor.html
+13959b632daadeb2f9a52f8548ef815eb58b2ac37e44e98cb0003785895e661e  src/port.aid
+758326a5e02c95be939a78400ed3a8bf38c95de77378c8be734fb4ba784a419e  src/gate.aid
+9daeb682409ebe3bed594bb2c68c4da4ac196a51a624c2e808435f822da98efa  src/port.json
+64af44172c59bae26b0fba157603b7a9a2906ed6598d177cf5c802791c5e7caf  reports/inputs.bin
+679832c460c74161c15f2e872563a9b7f6290e134a52b5ccc04796caf6715253  reports/outputs.bin
+921d0f91bd0cf8cf390f26214d8a5f2e03be2de38a9ca6f7a12145d37353a78d  reports/session-gap.json
+0bdec69e07febef2ce42badb28e8b553839db26ac4003795904a166ef8e6a2ac  reports/session-blind.json
+ef158fc2faf6eb5a4b0e8985c476285a1ba42fe31e709e4f7fb9971f65e876a5  reports/session-operate.json
+35dabac1bd952aac31ce13a242f097352ba957a839aca8f07247d5dcc662ec5e  reports/cases-session-operate.json
+7b703af1fc55cea7d747c0d02425c02c1323deb6d412c70b88ed2b3e59ad0483  reports/cases-session-gap.json
+4e6b657615cbfd86c5cc34cd008ca3b5e953877183b586a11db7b579c3a49d48  reports/cases-session-blind.json
+PASS all 168 original inputs unchanged
+PASS {'chromium': '159.0.8154.58', 'viewports': [[1440, 900], [1280, 800], [1024, 768], [820, 850], [390, 844], [320, 620]], 'offline': True, 'network_requests': [], 'page_errors': [], 'real_timer': True, 'export_checked': True}
+UTC 2027-01-01T08:39:49Z, exit 0
