@@ -25,6 +25,11 @@ case "$1" in
         cargo -V
         z3 -version
         node --version
+        linker=$(command -v wasm-ld || command -v wasm-ld-19) || {
+            echo 'Install wasm-ld or wasm-ld-19 for the Wasm host checks.' >&2
+            exit 1
+        }
+        "$linker" --version
         python3 -B -c 'import platform, solver_bridge, aidllvm; print("Python",platform.python_version(),"libz3",solver_bridge.version(),"LLVM",aidllvm.version())'
         cargo fmt --all -- --check
         cargo clippy --locked --offline --all-targets --all-features -- -D warnings

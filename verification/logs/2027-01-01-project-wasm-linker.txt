@@ -1,0 +1,21 @@
+UTC 2027-01-01T08:47:19Z, Linux AArch64, changes to d41cec54641ac26cc9661fa184cbea3770ec8349
+$ actionlint .github/workflows/ci.yml && bash -n ci/check.sh
+CONTROL only compiler prerequisites without a Wasm linker
+rustc 1.100.1 (20ddd0171 2026-11-25)
+cargo 1.100.1 (3acc79c0c 2026-11-05)
+Z3 version 4.13.3 - 64 bit
+v22.24.0
+Install wasm-ld or wasm-ld-19 for the Wasm host checks.
+Only the versioned linker is available
+Debian LLD 19.1.7
+$ python3 -B -u -m verification.records_host
+PASS 56 transitions on each ABI, all tags and offsets changed, two stale controls detected
+PASS Wasm host layout, scalar limits, memory growth, 27 rejected writes preserved bytes, 22 bad layouts rejected
+PASS O0 276 Wasm bytes b4efb228edad87d13c20f9037f40a5c6b42c35428c46b3304b612126812042fe
+PASS Wasm host layout, scalar limits, memory growth, 27 rejected writes preserved bytes, 22 bad layouts rejected
+PASS O1 248 Wasm bytes 448228c105cf08b94c9c88c00c93f007bc0d699b8dccc983dcfd538631ca3088
+PASS Wasm host layout, scalar limits, memory growth, 27 rejected writes preserved bytes, 22 bad layouts rejected
+PASS O2 248 Wasm bytes 448228c105cf08b94c9c88c00c93f007bc0d699b8dccc983dcfd538631ca3088
+PASS Wasm host layout, scalar limits, memory growth, 27 rejected writes preserved bytes, 22 bad layouts rejected
+PASS O3 248 Wasm bytes 448228c105cf08b94c9c88c00c93f007bc0d699b8dccc983dcfd538631ca3088
+UTC 2027-01-01T08:47:26Z, exit 0

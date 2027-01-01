@@ -1,0 +1,112 @@
+UTC 2027-01-01T08:41:23Z, Linux AArch64, CPU 7, clean AID 7876bce1e14d98f93e16e8a4f763f383d8099c3b, no remotes. Rerunning the last two CI steps after external termination.
+$ PYTHONPATH=tests python3 -B -m unittest -v test_guide test_intervals test_interval_fusion test_cell_evidence test_finite test_finite_graph test_finite_session test_cases test_case_domain test_case_reachable test_case_session
+test_aliases_diagnostic_and_search (test_guide.GuideTests.test_aliases_diagnostic_and_search) ... ok
+test_cli_examples_and_stdin_work_outside_checkout (test_guide.GuideTests.test_cli_examples_and_stdin_work_outside_checkout) ... ok
+test_examples_are_real_programs (test_guide.GuideTests.test_examples_are_real_programs) ... ok
+test_journal_commands_are_a_reproducible_pair (test_guide.GuideTests.test_journal_commands_are_a_reproducible_pair) ... ok
+test_loans_include_effectful_read_and_a_complete_caller (test_guide.GuideTests.test_loans_include_effectful_read_and_a_complete_caller) ... ok
+test_model_and_interval_navigation (test_guide.GuideTests.test_model_and_interval_navigation) ... ok
+test_cfg_verifies_actual_word_and_both_limits (test_intervals.Intervals.test_cfg_verifies_actual_word_and_both_limits) ... ok
+test_decisions (test_intervals.Intervals.test_decisions) ... ok
+test_harbor_index_and_signed_endpoints (test_intervals.Intervals.test_harbor_index_and_signed_endpoints) ... ok
+test_mutations_change_only_executable_tests (test_intervals.Intervals.test_mutations_change_only_executable_tests) ... ok
+test_nonzero_and_overflow_exclusions_are_attached_to_the_return_version (test_intervals.Intervals.test_nonzero_and_overflow_exclusions_are_attached_to_the_return_version) ... ok
+test_retry_history_and_definedness (test_intervals.Intervals.test_retry_history_and_definedness) ... ok
+test_signal_and_volatile_receipt_are_read_once (test_intervals.Intervals.test_signal_and_volatile_receipt_are_read_once) ... ok
+test_contract_guards_and_retained_loops (test_interval_fusion.IntervalFusion.test_contract_guards_and_retained_loops) ... ok
+test_exact_operands_and_edge_structure (test_interval_fusion.IntervalFusion.test_exact_operands_and_edge_structure) ... ok
+test_exact_power_and_alias (test_interval_fusion.IntervalFusion.test_exact_power_and_alias) ... ok
+test_unmatched_and_effectful (test_interval_fusion.IntervalFusion.test_unmatched_and_effectful) ... ok
+test_decisions (test_cell_evidence.CellEvidence.test_decisions) ... ok
+test_proof_and_reached_variant (test_cell_evidence.CellEvidence.test_proof_and_reached_variant) ... ok
+test_widened_or_reversed_guard_still_needs_an_arithmetic_proof (test_cell_evidence.CellEvidence.test_widened_or_reversed_guard_still_needs_an_arithmetic_proof) ... ok
+test_cli_rechecks_claims_and_rejects_modified_file (test_finite.AidModels.test_cli_rechecks_claims_and_rejects_modified_file) ... ok
+test_disabled_writes_and_stale_status (test_finite.AidModels.test_disabled_writes_and_stale_status) ... ok
+test_spec_does_not_hide_state_or_unknown_fields (test_finite.AidModels.test_spec_does_not_hide_state_or_unknown_fields) ... ok
+test_verified_local_steps_can_violate_a_global_law (test_finite.AidModels.test_verified_local_steps_can_violate_a_global_law) ... ok
+test_all_4096_three_state_transition_tables (test_finite.FiniteModels.test_all_4096_three_state_transition_tables) ... ok
+test_budget_is_unknown_and_never_implicit_success (test_finite.FiniteModels.test_budget_is_unknown_and_never_implicit_success) ... ok
+test_hidden_edge_into_seen_state_and_damaged_traces (test_finite.FiniteModels.test_hidden_edge_into_seen_state_and_damaged_traces) ... ok
+test_initial_states_and_shallower_deadlocks_take_priority (test_finite.FiniteModels.test_initial_states_and_shallower_deadlocks_take_priority) ... ok
+test_shape_and_callbacks_must_be_explicit (test_finite.FiniteModels.test_shape_and_callbacks_must_be_explicit) ... ok
+test_fresh_cli_reproduction_detects_changed_graph_or_policy (test_finite_graph.ActionModels.test_fresh_cli_reproduction_detects_changed_graph_or_policy) ... ok
+test_graph_policy_and_unsigned_extremes (test_finite_graph.ActionModels.test_graph_policy_and_unsigned_extremes) ... ok
+test_hidden_and_wrong_domains_and_modes (test_finite_graph.ActionModels.test_hidden_and_wrong_domains_and_modes) ... ok
+test_policy_failure_does_not_change_the_search (test_finite_graph.ActionModels.test_policy_failure_does_not_change_the_search) ... ok
+test_public_tickets_example (test_finite_graph.ActionModels.test_public_tickets_example) ... ok
+test_qualified_visible_enum_and_raw_command (test_finite_graph.ActionModels.test_qualified_visible_enum_and_raw_command) ... ok
+test_exactly_once_even_when_a_successor_was_seen (test_finite_graph.ObserverTests.test_exactly_once_even_when_a_successor_was_seen) ... ok
+test_failed_checks_are_observable_but_no_partial_graph_is_exposed (test_finite_graph.ObserverTests.test_failed_checks_are_observable_but_no_partial_graph_is_exposed) ... ok
+test_graph_against_all_three_vertex_tables (test_finite_graph.ObserverTests.test_graph_against_all_three_vertex_tables) ... ok
+test_no_recursion_on_long_policy_and_unrestricted_graph (test_finite_graph.ObserverTests.test_no_recursion_on_long_policy_and_unrestricted_graph) ... ok
+test_parent_links_and_directed_cycles (test_finite_graph.ObserverTests.test_parent_links_and_directed_cycles) ... ok
+test_policy_against_exhaustive_simulation (test_finite_graph.ObserverTests.test_policy_against_exhaustive_simulation) ... ok
+test_recovery_visits_each_state_once_without_replaying_steps (test_finite_graph.ObserverTests.test_recovery_visits_each_state_once_without_replaying_steps) ... ok
+test_cli_fresh_session_and_exact_replay (test_finite_session.Journal.test_cli_fresh_session_and_exact_replay) ... ok
+test_earliest_failure_must_be_last_and_shrinking_is_checked (test_finite_session.Journal.test_earliest_failure_must_be_last_and_shrinking_is_checked) ... ok
+test_multiple_roots_require_explicit_selection (test_finite_session.Journal.test_multiple_roots_require_explicit_selection) ... ok
+test_reject_frame_errors_even_after_the_viewing_position (test_finite_session.Journal.test_reject_frame_errors_even_after_the_viewing_position) ... ok
+test_selected_model_and_readers_are_never_loaded_from_input (test_finite_session.Journal.test_selected_model_and_readers_are_never_loaded_from_input) ... ok
+test_successful_prefix_is_distinct_from_closure (test_finite_session.Journal.test_successful_prefix_is_distinct_from_closure) ... ok
+test_all_failure_classes_and_multiple_starts (test_finite_session.Sequences.test_all_failure_classes_and_multiple_starts) ... ok
+test_explicit_run_checks_every_occurrence_of_each_edge (test_finite_session.Sequences.test_explicit_run_checks_every_occurrence_of_each_edge) ... ok
+test_local_reduction_against_all_single_deletions (test_finite_session.Sequences.test_local_reduction_against_all_single_deletions) ... ok
+test_no_success_from_budget_cut_in_a_trial (test_finite_session.Sequences.test_no_success_from_budget_cut_in_a_trial) ... ok
+test_preserve_last_action_even_when_another_one_can_also_fail (test_finite_session.Sequences.test_preserve_last_action_even_when_another_one_can_also_fail) ... ok
+test_candidate_word_order_is_strict (test_cases.GeneratedCases.test_candidate_word_order_is_strict) ... ok
+test_cli_witness_is_recomputed_and_typed (test_cases.GeneratedCases.test_cli_witness_is_recomputed_and_typed) ... ok
+test_fixed_size_blocks_are_neutralized_not_shortened (test_cases.GeneratedCases.test_fixed_size_blocks_are_neutralized_not_shortened) ... ok
+test_no_proof_from_a_sample_or_a_budget_cut (test_cases.GeneratedCases.test_no_proof_from_a_sample_or_a_budget_cut) ... ok
+test_resource_dispositions_and_wrap (test_cases.GeneratedCases.test_resource_dispositions_and_wrap) ... ok
+test_rewind_case_reduces_the_same_object_field (test_cases.GeneratedCases.test_rewind_case_reduces_the_same_object_field) ... ok
+test_seed_domains_ranges_and_exact_replay (test_cases.GeneratedCases.test_seed_domains_ranges_and_exact_replay) ... ok
+test_signals_preserve_reachability_and_order (test_cases.GeneratedCases.test_signals_preserve_reachability_and_order) ... ok
+test_signed_float_zero_infinities_and_nan_class (test_cases.GeneratedCases.test_signed_float_zero_infinities_and_nan_class) ... ok
+test_worker_group_and_signal_examples (test_cases.GeneratedCases.test_worker_group_and_signal_examples) ... ok
+test_cli_replays_only_same_filter_and_diagnostic (test_case_domain.Predicates.test_cli_replays_only_same_filter_and_diagnostic) ... ok
+test_cutoffs_and_bad_inputs_do_not_pass (test_case_domain.Predicates.test_cutoffs_and_bad_inputs_do_not_pass) ... ok
+test_each_reduction_respects_laws_before_comparison (test_case_domain.Predicates.test_each_reduction_respects_laws_before_comparison) ... ok
+test_filters_on_generation_replay_and_reference (test_case_domain.Predicates.test_filters_on_generation_replay_and_reference) ... ok
+test_types_and_ownership (test_case_domain.Predicates.test_types_and_ownership) ... ok
+test_visibility_and_argument_order (test_case_domain.Predicates.test_visibility_and_argument_order) ... ok
+test_workspaces_and_projected_buffers (test_case_domain.Predicates.test_workspaces_and_projected_buffers) ... ok
+test_bfs_returns_executable_history_with_same_prefix (test_case_reachable.Reachability.test_bfs_returns_executable_history_with_same_prefix) ... ok
+test_budget_and_invalid_model_never_claim_success (test_case_reachable.Reachability.test_budget_and_invalid_model_never_claim_success) ... ok
+test_cli_rejects_replaced_prefix_or_option_drift (test_case_reachable.Reachability.test_cli_rejects_replaced_prefix_or_option_drift) ... ok
+test_explicit_and_unreachable_admissible_inputs (test_case_reachable.Reachability.test_explicit_and_unreachable_admissible_inputs) ... ok
+test_from_trace_rechecks_law_location_and_full_search (test_case_reachable.Reachability.test_from_trace_rechecks_law_location_and_full_search) ... ok
+test_generated_cases_use_a_compact_parent_table_and_respect_ranges (test_case_reachable.Reachability.test_generated_cases_use_a_compact_parent_table_and_respect_ranges) ... ok
+test_prefix_divergence_is_not_hidden_by_reduction (test_case_reachable.Reachability.test_prefix_divergence_is_not_hidden_by_reduction) ... ok
+test_both_sources_are_bound_even_with_the_same_public_name (test_case_session.SessionInputs.test_both_sources_are_bound_even_with_the_same_public_name) ... ok
+test_cli_replays_the_same_session_and_rejects_stale_output (test_case_session.SessionInputs.test_cli_replays_the_same_session_and_rejects_stale_output) ... ok
+test_cuts_do_not_authorize_samples_or_skips (test_case_session.SessionInputs.test_cuts_do_not_authorize_samples_or_skips) ... ok
+test_event_order_including_zero_and_repeated_states (test_case_session.SessionInputs.test_event_order_including_zero_and_repeated_states) ... ok
+test_explicit_root_is_required (test_case_session.SessionInputs.test_explicit_root_is_required) ... ok
+test_keep_a_shared_path_when_the_shortest_path_diverges (test_case_session.SessionInputs.test_keep_a_shared_path_when_the_shortest_path_diverges) ... ok
+test_lost_reachability_after_reference_divergence (test_case_session.SessionInputs.test_lost_reachability_after_reference_divergence) ... ok
+test_missing_evidence_and_conflicting_inputs (test_case_session.SessionInputs.test_missing_evidence_and_conflicting_inputs) ... ok
+test_no_trust_in_a_suffix_even_after_an_earlier_difference (test_case_session.SessionInputs.test_no_trust_in_a_suffix_even_after_an_earlier_difference) ... ok
+test_violation_is_valid_input_when_the_other_program_owns_the_journal (test_case_session.SessionInputs.test_violation_is_valid_input_when_the_other_program_owns_the_journal) ... ok
+
+----------------------------------------------------------------------
+Ran 87 tests in 67.460s
+
+OK
+$ python3 -B -u verification/doccheck.py
+PASS matrix guide: same formula and fixture, isolated from the default grammar
+PASS README examples: consume, retain, retry, exhaustion, E38, E91 and SVG assets
+PASS internal procedure guide: mutable call, 64 input and output words
+PASS checked subranges, success and full u64 refusal before a load
+PASS all families: 64 buffer words, count, exhaustion, success and changed tag
+PASS protocol guides: clamp proof, forward, dispatch declarations, relay and fanout releases
+PASS systems guides: layout, function, loop, casts and lazy when
+PASS module and ownership guides: two files, borrow, drop, snapshots and overflow
+PASS do-when-exhausted guide: first, last and exhausted traces
+PASS history guide: unchanged sample IR and inverted ready=[0] witness
+PASS contextual examples: guards, loops, Mosaic, Ark, Scope, Vesper and matrix fusion
+PASS 2989 local documentation links, wire, CFG, flow and JSON examples
+PASS wasm32 O2 ipc_extra, bits 16..31: 65536 cases; invalid=57826, short=30, extended=7680
+PASS 6 procedures, E32, assembly excerpt, 15 chapters, HTML anchors, JS syntax
+Embedded Wasm SHA-256: d1200e7f5423425f7dc22c366408aa4d702afb20790f6e946d72448abe8cfc2c
+PASS SHA256SUMS: 1494 tracked files, Git index and working tree
+UTC 2027-01-01T08:42:44Z, exit 0
