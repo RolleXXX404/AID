@@ -40,6 +40,14 @@ def depth_cases():
 
 
 class LimitsTests(TestCase):
+    def test_long_pattern_points_to_the_subject(self):
+        labels = ', '.join(map(str, range(126)))
+        source = 'proc f(x:u32)->u32 uses[]{return when (x) {' + labels + ' -> 1; else -> 2;};}'
+        with self.assertRaises(AidError) as failed:
+            compile_source(source)
+        err = failed.exception
+        self.assertEqual((err.code, err.token.line, err.token.col), ('E90', 1, source.index('(x)') + 2))
+
     def test_depths_and_diagnostics(self):
         for source, expected in depth_cases():
             with self.subTest(source=source[:54], length=len(source)):

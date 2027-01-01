@@ -30,7 +30,9 @@ class Patterns:
         self.depth = depth
         self.subject = Node(binder, 'name') if binder else None
         if stable:
-            self.subject = CapturedName(binder, 'name', (stable,))
+            # The definition stays at "when". A use in a pattern points
+            # to the explicit subject for source diagnostics.
+            self.subject = CapturedName(replace(stable.t, s=binder.s), 'name', (stable,))
         self.domain = None
         self.seen = []
         self.types = set()
