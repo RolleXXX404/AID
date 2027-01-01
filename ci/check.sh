@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# The same entry points run locally and in the language-only GitHub workflow.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+export CARGO_NET_OFFLINE=true PYTHONDONTWRITEBYTECODE=1
+if [[ $# != 1 ]]; then
+    echo "Usage: bash ci/check.sh source|portable|msrv|compiler" >&2
+    exit 2
+fi
+case "$1" in
+    source)
+        bash -n ci/check.sh
+        python3 -B tools/manifest.py
+        python3 -B -m unittest discover -s tests -p test_manifest.py -v
+        ;;
+    portable)
+        python3 -B -u verify.py --portable
+        ;;
+    msrv)
+        rustc -V
+        cargo check --offline --locked --all-targets --all-features
+        ;;
+    compiler)
+        rustc -V
+        cargo -V
+        z3 -version
+        node --version
+        python3 -B -c 'import platform, solver_bridge, aidllvm; print("Python",platform.python_version(),"libz3",solver_bridge.version(),"LLVM",aidllvm.version())'
+        cargo fmt --all -- --check
+        cargo clippy --locked --offline --all-targets --all-features -- -D warnings
+        cargo test --locked --offline --all-features -- --test-threads=1
+        # Builds both check_corpus profiles and the independent release CLI.
+        python3 -B -u verification/rust_frontend.py
+        python3 -B -u verification/system_contracts.py --rust
+        python3 -B -u verification/retry_contracts.py --rust
+        python3 -B -u -m verification.guide
+        python3 -B -u -m verification.arithmetic.interval_edges
+        PYTHONPATH=tests python3 -B -m unittest -v \
+            test_guide test_intervals test_interval_fusion test_cell_evidence \
+            test_finite test_finite_graph test_finite_session \
+            test_cases test_case_domain test_case_reachable test_case_session
+        python3 -B -u verification/doccheck.py
+        ;;
+    *)
+        echo "Unknown CI profile: $1" >&2
+        exit 2
+        ;;
+esac

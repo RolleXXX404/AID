@@ -1,0 +1,19 @@
+UTC 2027-01-01T08:09:36Z, Linux AArch64, changes to 8cd5fbdf6095b51ba99ed030887a979cb24e49d1
+$ actionlint .github/workflows/ci.yml && bash -n ci/check.sh
+v1.7.12
+installed by building from source
+built with go1.27.1 compiler for linux/arm64
+$ python3 -B -m unittest discover -s tests -p test_manifest.py -v
+test_disallow_ambiguous_names_and_unmerged_paths (test_manifest.Manifest.test_disallow_ambiguous_names_and_unmerged_paths) ... ok
+test_missing_extra_duplicate_and_outdated_rows (test_manifest.Manifest.test_missing_extra_duplicate_and_outdated_rows) ... ok
+test_no_following_or_replacing_symlinks (test_manifest.Manifest.test_no_following_or_replacing_symlinks) ... ok
+test_partial_stage_utf8_binary_and_exact_format (test_manifest.Manifest.test_partial_stage_utf8_binary_and_exact_format) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 11.047s
+
+OK
+$ RUSTUP_TOOLCHAIN=1.88.0 bash ci/check.sh msrv
+rustc 1.88.0 (6b00bc388 2025-06-23)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.10s
+UTC 2027-01-01T08:09:48Z, exit 0

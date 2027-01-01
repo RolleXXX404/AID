@@ -3,11 +3,13 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/RolleXXX404/AID/actions/workflows/ci.yml"><img alt="CI · main" src="https://github.com/RolleXXX404/AID/actions/workflows/ci.yml/badge.svg?branch=main"></a>
   <a href="LICENSE"><img alt="Apache License 2.0" src="https://img.shields.io/badge/license-Apache_2.0-176957"></a>
 </p>
 
 <p align="center">
   <a href="docs/start.md"><strong>Начать</strong></a> ·
+  <a href="docs/ci.md">CI</a> ·
   <a href="docs/protocol.md">Протоколы</a> ·
   <a href="docs/systems.md">Системный код</a> ·
   <a href="AID-Language-0.1.md">Ядро 0.1</a> ·
