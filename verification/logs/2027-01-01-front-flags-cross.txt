@@ -1,0 +1,74 @@
+Front checkpoint SHA256 e89a2b6e7e06c84dd20bb6d01f53c4789fe982934f5bca1df90a424e4026ed2e
+Function order face face_direct face_flag face_choice face_bad
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 f32 O0 173880 face inputs, 5 versions, function bytes [2596, 2564, 2584, 2600, 2528], identical pairs []
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 f32 O1 173880 face inputs, 5 versions, function bytes [1564, 1564, 1564, 1564, 1556], identical pairs ['face_direct=face_flag']
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 f32 O2 173880 face inputs, 5 versions, function bytes [1564, 1564, 1564, 1564, 1556], identical pairs ['face_direct=face_flag']
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 f32 O3 173880 face inputs, 5 versions, function bytes [1564, 1564, 1564, 1564, 1556], identical pairs ['face_direct=face_flag']
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 f64 O0 173880 face inputs, 5 versions, function bytes [2596, 2564, 2584, 2600, 2528], identical pairs []
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 f64 O1 173880 face inputs, 5 versions, function bytes [1560, 1560, 1560, 1560, 1552], identical pairs ['face_direct=face_flag']
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 f64 O2 173880 face inputs, 5 versions, function bytes [1560, 1560, 1560, 1560, 1552], identical pairs ['face_direct=face_flag']
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 f64 O3 173880 face inputs, 5 versions, function bytes [1560, 1560, 1560, 1560, 1552], identical pairs ['face_direct=face_flag']
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 f32 O0 173880 face inputs, 5 versions, function bytes [2920, 2888, 2908, 2924, 2844], identical pairs []
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 f32 O1 173880 face inputs, 5 versions, function bytes [1840, 1840, 1840, 1840, 1832], identical pairs ['face_direct=face_flag']
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 f32 O2 173880 face inputs, 5 versions, function bytes [1840, 1840, 1840, 1840, 1832], identical pairs ['face_direct=face_flag']
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 f32 O3 173880 face inputs, 5 versions, function bytes [1872, 1872, 1872, 1872, 1864], identical pairs ['face_direct=face_flag']
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 f64 O0 173880 face inputs, 5 versions, function bytes [2800, 2768, 2788, 2804, 2724], identical pairs []
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 f64 O1 173880 face inputs, 5 versions, function bytes [1840, 1840, 1840, 1840, 1832], identical pairs ['face_direct=face_flag']
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 f64 O2 173880 face inputs, 5 versions, function bytes [1840, 1840, 1840, 1840, 1832], identical pairs ['face_direct=face_flag']
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 f64 O3 173880 face inputs, 5 versions, function bytes [1872, 1872, 1872, 1872, 1864], identical pairs ['face_direct=face_flag']
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 f32 O0 173880 face inputs, 5 versions, function bytes [4274, 4184, 4264, 4283, 4161], identical pairs []
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 f32 O1 173880 face inputs, 5 versions, function bytes [2529, 2529, 2529, 2588, 2544], identical pairs ['face_direct=face_flag']
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 f32 O2 173880 face inputs, 5 versions, function bytes [2537, 2537, 2537, 2501, 2680], identical pairs ['face_direct=face_flag']
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 f32 O3 173880 face inputs, 5 versions, function bytes [2577, 2577, 2577, 2547, 2720], identical pairs ['face_direct=face_flag']
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 f64 O0 173880 face inputs, 5 versions, function bytes [4414, 4363, 4377, 4396, 4325], identical pairs []
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 f64 O1 173880 face inputs, 5 versions, function bytes [2799, 2799, 2799, 2881, 2812], identical pairs ['face_direct=face_flag']
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 f64 O2 173880 face inputs, 5 versions, function bytes [3109, 3109, 3109, 3105, 3051], identical pairs ['face_direct=face_flag']
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 f64 O3 173880 face inputs, 5 versions, function bytes [3109, 3109, 3109, 3105, 3051], identical pairs ['face_direct=face_flag']
+PASS Node Wasm32 C11 guest, zero imports
+PASS wasm32 f32 O0 173880 face inputs, 5 versions, identical pairs []
+PASS Node Wasm32 C11 guest, zero imports
+PASS wasm32 f32 O1 173880 face inputs, 5 versions, identical pairs ['face_direct=face_flag']
+PASS Node Wasm32 C11 guest, zero imports
+PASS wasm32 f32 O2 173880 face inputs, 5 versions, identical pairs ['face_direct=face_flag']
+PASS Node Wasm32 C11 guest, zero imports
+PASS wasm32 f32 O3 173880 face inputs, 5 versions, identical pairs ['face_direct=face_flag']
+PASS Node Wasm32 C11 guest, zero imports
+PASS wasm32 f64 O0 173880 face inputs, 5 versions, identical pairs []
+PASS Node Wasm32 C11 guest, zero imports
+PASS wasm32 f64 O1 173880 face inputs, 5 versions, identical pairs ['face_direct=face_flag']
+PASS Node Wasm32 C11 guest, zero imports
+PASS wasm32 f64 O2 173880 face inputs, 5 versions, identical pairs ['face_direct=face_flag']
+PASS Node Wasm32 C11 guest, zero imports
+PASS wasm32 f64 O3 173880 face inputs, 5 versions, identical pairs ['face_direct=face_flag']

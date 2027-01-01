@@ -1,0 +1,44 @@
+Front checkpoint SHA256 e89a2b6e7e06c84dd20bb6d01f53c4789fe982934f5bca1df90a424e4026ed2e
+Function order face face_direct face_flag face_choice face_bad
+PASS host aarch64 C11 caller
+PASS aarch64 f32 O0 173880 face inputs, 5 versions, function bytes [2596, 2564, 2584, 2600, 2528], identical pairs []
+PASS host aarch64 C11 caller
+PASS aarch64 f32 O1 173880 face inputs, 5 versions, function bytes [1564, 1564, 1564, 1564, 1556], identical pairs ['face_direct=face_flag']
+PASS host aarch64 C11 caller
+PASS aarch64 f32 O2 173880 face inputs, 5 versions, function bytes [1564, 1564, 1564, 1564, 1556], identical pairs ['face_direct=face_flag']
+PASS host aarch64 C11 caller
+PASS aarch64 f32 O3 173880 face inputs, 5 versions, function bytes [1564, 1564, 1564, 1564, 1556], identical pairs ['face_direct=face_flag']
+f32 negative control changed 57137/57960 mode-2 faces
+f32 mode 0 face ns/face median 47.671 p95 49.131 paired ratio 1.0000
+f32 mode 0 face_direct ns/face median 47.792 p95 49.649 paired ratio 0.9981
+f32 mode 0 face_flag ns/face median 47.643 p95 48.467 paired ratio 1.0054
+f32 mode 0 face_choice ns/face median 47.682 p95 48.672 paired ratio 1.0032
+f32 mode 1 face ns/face median 137.046 p95 139.044 paired ratio 1.0000
+f32 mode 1 face_direct ns/face median 136.704 p95 138.281 paired ratio 1.0028
+f32 mode 1 face_flag ns/face median 136.751 p95 138.256 paired ratio 1.0023
+f32 mode 1 face_choice ns/face median 136.344 p95 138.307 paired ratio 1.0052
+f32 mode 2 face ns/face median 128.338 p95 130.163 paired ratio 1.0000
+f32 mode 2 face_direct ns/face median 128.649 p95 130.125 paired ratio 0.9980
+f32 mode 2 face_flag ns/face median 127.918 p95 129.659 paired ratio 1.0031
+f32 mode 2 face_choice ns/face median 128.001 p95 129.983 paired ratio 1.0031
+PASS host aarch64 C11 caller
+PASS aarch64 f64 O0 173880 face inputs, 5 versions, function bytes [2596, 2564, 2584, 2600, 2528], identical pairs []
+PASS host aarch64 C11 caller
+PASS aarch64 f64 O1 173880 face inputs, 5 versions, function bytes [1560, 1560, 1560, 1560, 1552], identical pairs ['face_direct=face_flag']
+PASS host aarch64 C11 caller
+PASS aarch64 f64 O2 173880 face inputs, 5 versions, function bytes [1560, 1560, 1560, 1560, 1552], identical pairs ['face_direct=face_flag']
+PASS host aarch64 C11 caller
+PASS aarch64 f64 O3 173880 face inputs, 5 versions, function bytes [1560, 1560, 1560, 1560, 1552], identical pairs ['face_direct=face_flag']
+f64 negative control changed 57137/57960 mode-2 faces
+f64 mode 0 face ns/face median 55.984 p95 57.989 paired ratio 1.0000
+f64 mode 0 face_direct ns/face median 55.834 p95 57.547 paired ratio 0.9989
+f64 mode 0 face_flag ns/face median 55.809 p95 57.594 paired ratio 1.0005
+f64 mode 0 face_choice ns/face median 55.718 p95 57.656 paired ratio 1.0056
+f64 mode 1 face ns/face median 135.228 p95 136.221 paired ratio 1.0000
+f64 mode 1 face_direct ns/face median 135.082 p95 136.246 paired ratio 1.0015
+f64 mode 1 face_flag ns/face median 135.340 p95 136.651 paired ratio 0.9994
+f64 mode 1 face_choice ns/face median 135.038 p95 136.549 paired ratio 1.0013
+f64 mode 2 face ns/face median 123.339 p95 125.258 paired ratio 1.0000
+f64 mode 2 face_direct ns/face median 123.906 p95 125.799 paired ratio 0.9955
+f64 mode 2 face_flag ns/face median 123.570 p95 124.635 paired ratio 0.9981
+f64 mode 2 face_choice ns/face median 123.703 p95 125.123 paired ratio 0.9977
