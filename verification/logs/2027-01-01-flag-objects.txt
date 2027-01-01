@@ -1,0 +1,41 @@
+Rust 76d1e74ace659c05af4b1de71ad4f8c5fa64d684 -> 8ab922e8c3ff5e8fd66a228e39317266d6a58828
+$ python3 -B -m verification.arithmetic.flag_objects --cross
+Selection 513301 {'both_rejected': 16308, 'same_ir': 1426, 'changed_ir': 262, 'new_admission': 4}
+Selection 132701 {'both_rejected': 49101, 'same_ir': 4096, 'changed_ir': 795, 'new_admission': 5, 'new_refusal': 3}
+PASS model: 1057 procedures, 103586 results
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 O0 calls per profile 207172
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 O1 calls per profile 207172
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 O2 calls per profile 207172
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 O3 calls per profile 207172
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 O0 calls per profile 207172
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 O1 calls per profile 207172
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 O2 calls per profile 207172
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 O3 calls per profile 207172
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 O0 calls per profile 207172
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 O1 calls per profile 207172
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 O2 calls per profile 207172
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 O3 calls per profile 207172
+PASS Node Wasm32 C11 guest, zero imports
+PASS wasm32 O0 calls per profile 207172
+PASS Node Wasm32 C11 guest, zero imports
+PASS wasm32 O1 calls per profile 207172
+PASS Node Wasm32 C11 guest, zero imports
+PASS wasm32 O2 calls per profile 207172
+PASS Node Wasm32 C11 guest, zero imports
+PASS wasm32 O3 calls per profile 207172
