@@ -18,13 +18,12 @@ from aidllvm import emit
 from audit import closed
 from check import compile_source
 from verification.doccheck import snippets
+from verification.core_revisions import NOTIFICATION_REVISION as NOTIFICATION_REVISION, PINS, REVISION, local_object
 from verification.frontend import checked_ir
 from verification.el0 import MATRIX, run_matrix
 from verification.live import prepare
 from verification.native import native_target
 
-REVISION = '029271e23f08f4e0363bcae946bce5f2f9e3bf10'
-NOTIFICATION_REVISION = '23f58dc7bab433789ab8364e723eaa1bc5b9d025'
 CONTRACTS = {
     'access8': {
         name: (32, [('signal', 32, 1), ('int', 32, 1)])
@@ -68,19 +67,12 @@ CONTRACTS['systems/observe'] = {'observe_cq': CONTRACTS['memory']['distance']}
 
 def snapshot(repository: Path, work: Path, *, revision: str = REVISION) -> Path:
     """Only materialize the pinned Git object. Never edit or build in the caller's checkout."""
-    if revision not in (REVISION, NOTIFICATION_REVISION):
+    if revision not in PINS.values():
         raise ValueError('unsupported local aid-core revision')
     core = work / 'aid-core'
     core.mkdir()
     archive = work / 'source.tar'
-    git = ['git', '--no-replace-objects', '-C', repository.resolve()]
-    env = dict(os.environ, GIT_ALLOW_PROTOCOL='file', GIT_NO_LAZY_FETCH='1', GIT_TERMINAL_PROMPT='0')
-    try:
-        subprocess.run([*git, 'archive', '--format=tar', f'--output={archive.resolve()}', revision],
-                       env=env, check=True, timeout=90)
-    except subprocess.CalledProcessError:
-        raise SystemExit(f'Cannot export aid-core {revision} from {repository}. '
-                         'Check the repository path and fetch the pinned commit.') from None
+    local_object(repository, revision, archive=archive)
     subprocess.run(['tar', '-xf', archive, '-C', core], check=True, timeout=90)
     archive.unlink()
     print(f'aid-core {revision} (Git archive)', flush=True)
@@ -180,7 +172,9 @@ def compare_host(core: Path, work: Path, *, rust=False, queue_repeat=1):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('repository', type=Path, help='local Git checkout containing ' + REVISION)
+    parser.add_argument('repository', type=Path, help='local Git checkout containing the selected object')
+    parser.add_argument('--revision', choices=PINS, default=REVISION[:7],
+                        help='local AID Core snapshot, default %(default)s')
     parser.add_argument('--rust', action='store_true', help='use the checked Rust front end')
     parser.add_argument('--queue-repeat', type=int, default=1,
                         help='repeat the SQ/CQ test per optimization level')
@@ -203,7 +197,10 @@ def main():
         parser.error('--queue-repeat must be positive')
     with tempfile.TemporaryDirectory(prefix='aid-abi-') as tmp:
         work = Path(tmp)
-        core = snapshot(args.repository, work)
+        try:
+            core = snapshot(args.repository, work, revision=PINS[args.revision])
+        except ValueError as error:
+            parser.error(str(error))
         compare_host(core, work, rust=args.rust, queue_repeat=args.queue_repeat)
         if args.qemu or args.uefi:
             obj = build_object(work, 'ipc', 'aarch64', 2, rust=args.rust)

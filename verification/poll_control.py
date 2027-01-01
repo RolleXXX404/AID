@@ -6,13 +6,12 @@ from pathlib import Path
 import tempfile
 
 from verification.aid_core import (
-    NOTIFICATION_REVISION,
-    REVISION,
     build_object,
     cargo_env,
     example_module,
     snapshot,
 )
+from verification.core_revisions import PINS, REVISION
 from verification.el0 import DIRECT, MARKER, aidctl, check_report, check_stock, install_probe, source_stamp
 from verification.ipc_elf import check_elf, extract_init
 from verification.live import check_log, prepare
@@ -83,8 +82,7 @@ def compare(repository: Path, folder: Path, pairs: int, *, stock_only=False, rev
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('repository', type=Path)
-    revisions = {rev[:7]: rev for rev in (REVISION, NOTIFICATION_REVISION)}
-    parser.add_argument('--revision', choices=revisions, default=REVISION[:7])
+    parser.add_argument('--revision', choices=PINS, default=REVISION[:7])
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument('--pairs', type=int, default=3)
     modes.add_argument('--stock-only', type=int, metavar='BOOTS', help='run the original init in isolation')
@@ -94,7 +92,7 @@ def main():
     if count < 1:
         parser.error('expected at least one boot per image')
     with tempfile.TemporaryDirectory(prefix='aid-poll-') as folder:
-        compare(args.repository, Path(folder), count, stock_only=stock, revision=revisions[args.revision])
+        compare(args.repository, Path(folder), count, stock_only=stock, revision=PINS[args.revision])
 
 
 if __name__ == '__main__':

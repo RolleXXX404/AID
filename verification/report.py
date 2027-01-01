@@ -54,9 +54,9 @@ def metadata(args):
     return revision, dirty, tools
 
 
-def normalize(text, core):
+def normalize(text, core, alias='../aid-core'):
     if core and core.resolve().parent != core.resolve():
-        text = text.replace(str(core.resolve()), '../aid-core')
+        text = text.replace(str(core.resolve()), alias)
     text = text.replace(str(ROOT), '<project>')
     text = text.replace(str(Path.home()), '<home>')
     tmp = re.escape(tempfile.gettempdir())
@@ -194,6 +194,10 @@ def render(log, args, start, duration, status, environment):
             lines.extend(['', f'При N = 8 выполнено {calls} вызовов `observe_cq`. '
                           f'Готовых ответов — {ready}, исчерпаний четырёх попыток — {exhausted}.'])
     if status:
+        poll = re.findall(r'^@poll ok_bits=(\d+) sq_advanced=(\d+) missing=([a-z_,]+)$', log, re.M)
+        for flags, distance, missing in dict.fromkeys(poll):
+            lines += ['', f'Опрос SQ завершился ошибкой. Маска `ok_bits={flags}`, '
+                      f'продвижение `sq_advanced={distance}`, невыполненные проверки `{missing}`.']
         steps = re.findall(r'^(?:\$ (.+)|Running tests/ .*?)$', log, re.M)
         if not steps and 'Checking LLVM library' in log:
             lines += ['', 'Последний этап — загрузка LLVM.']
@@ -208,12 +212,19 @@ def render(log, args, start, duration, status, environment):
 
 def capture(args):
     """Run the same suite without --report, keeping the console output live."""
+    from verification.core_revisions import PINS, REVISION, report_path
+
     flags = [f'--{key}' for key in ('portable', 'rust', 'cross', 'qemu', 'uefi', 'live', 'specialized', 'modular')
              if getattr(args, key, False)]
     portable = flags.copy()
+    selection = getattr(args, 'aid_core_revision', None)
+    alias = report_path(selection)
     if args.aid_core:
         flags += ['--aid-core', str(args.aid_core.resolve())]
-        portable += ['--aid-core', '../aid-core']
+        portable += ['--aid-core', alias]
+        if selection:
+            flags += ['--aid-core-revision', selection]
+            portable += ['--aid-core-revision', selection]
     if args.report.exists() or args.report.is_symlink():
         raise FileExistsError(args.report)
     env = metadata(args)
@@ -234,7 +245,15 @@ def capture(args):
                 proc.terminate()
                 status = 130
                 lines.append('Interrupted by user\n')
-        text = normalize(''.join(lines), args.aid_core)
+        text = normalize(''.join(lines), args.aid_core, alias)
+        if args.aid_core and status == 0:
+            expected = PINS[selection] if selection else REVISION
+            actual = re.findall(r'^aid-core ([0-9a-f]{40}) \(Git archive\)$', text, re.M)
+            if actual != [expected]:
+                status = 1
+                reason = f'STOP: expected one AID Core archive at {expected}, found {actual}'
+                text += '\n' + reason + '\n'
+                print(reason, flush=True)
         file.write(render(text, portable, start, time.monotonic() - clock, status, env))
     print(f'Report: {args.report}', flush=True)
     return status

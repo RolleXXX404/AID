@@ -1,0 +1,21 @@
+aid-core 029271e23f08f4e0363bcae946bce5f2f9e3bf10 (Git archive)
+$ cargo aidctl build --release --level a0
+stock init 3ff3794fe25f809472dd8ed5d47d04f5a2bf42ed661dfd33c7e6312d18a4661d core 34cfbafaedfe08fff92a339a190be5bc4529cf214112fde8d90ffe3205fe241e
+run 1 stock
+$ cargo aidctl run --release --cpu cortex-a53 --level a0 --smp 4 --timeout 300
+PASS stock init=610
+run 2 stock
+$ cargo aidctl run --release --cpu cortex-a53 --level a0 --smp 4 --timeout 300
+PASS stock init=610
+run 3 stock
+$ cargo aidctl run --release --cpu cortex-a53 --level a0 --smp 4 --timeout 300
+PASS stock init=610
+run 4 stock
+$ cargo aidctl run --release --cpu cortex-a53 --level a0 --smp 4 --timeout 300
+PASS stock init=610
+run 5 stock
+$ cargo aidctl run --release --cpu cortex-a53 --level a0 --smp 4 --timeout 300
+PASS stock init=610
+run 6 stock
+$ cargo aidctl run --release --cpu cortex-a53 --level a0 --smp 4 --timeout 300
+PASS stock init=610

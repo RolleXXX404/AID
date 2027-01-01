@@ -1,0 +1,25 @@
+aid-core 029271e23f08f4e0363bcae946bce5f2f9e3bf10 (Git archive)
+$ cargo aidctl build --release --level a0
+stock init 3ff3794fe25f809472dd8ed5d47d04f5a2bf42ed661dfd33c7e6312d18a4661d core 34cfbafaedfe08fff92a339a190be5bc4529cf214112fde8d90ffe3205fe241e
+aid-core 029271e23f08f4e0363bcae946bce5f2f9e3bf10 (Git archive)
+PASS modular live SQ/CQ: 14 ring and 9 observation postconditions, fixed 64/32-byte records, reviewed AArch64 code and exact CQ distance and acquire count
+$ cargo aidctl build --release --level a0
+live init 4feb654b17731a4749256060bd531f91f485ddbda00cfcd6ca6a42b32d5b1d62 core 34cfbafaedfe08fff92a339a190be5bc4529cf214112fde8d90ffe3205fe241e
+pair 1 stock
+$ cargo aidctl run --release --cpu cortex-a53 --level a0 --smp 4 --timeout 300
+PASS stock init=610
+pair 1 live
+$ cargo aidctl run --release --cpu cortex-a53 --level a0 --smp 4 --timeout 300
+PASS live init=620 sq=5179 cq=5179 wake=1
+pair 2 live
+$ cargo aidctl run --release --cpu cortex-a53 --level a0 --smp 4 --timeout 300
+PASS live init=620 sq=5179 cq=5179 wake=8
+pair 2 stock
+$ cargo aidctl run --release --cpu cortex-a53 --level a0 --smp 4 --timeout 300
+PASS stock init=610
+pair 3 stock
+$ cargo aidctl run --release --cpu cortex-a53 --level a0 --smp 4 --timeout 300
+PASS stock init=610
+pair 3 live
+$ cargo aidctl run --release --cpu cortex-a53 --level a0 --smp 4 --timeout 300
+PASS live init=620 sq=5179 cq=5179 wake=1

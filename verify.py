@@ -8,6 +8,7 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 import unittest
+from verification.core_revisions import PINS, REVISION, local_object
 
 ROOT = Path(__file__).resolve().parent
 PORTABLE = ('core', 'wire', 'queue', 'flow', 'joins', 'receipt', 'multiple', 'records', 'system_layout', 'fusion', 'specialize',
@@ -43,6 +44,12 @@ def unit_tests(portable):
 
 
 def main(args):
+    if args.aid_core:
+        revision = PINS[args.aid_core_revision] if args.aid_core_revision else REVISION
+        try:
+            local_object(args.aid_core, revision)
+        except ValueError as error:
+            sys.exit(f'STOP: {error}')
     print(platform.system(), platform.machine(), 'Python', platform.python_version(), flush=True)
     if args.portable:
         print('Portable checks: frontend, IR, source model, diagnostics and slot protocols', flush=True)
@@ -124,7 +131,8 @@ def main(args):
                 options.append('--modular')
             if args.uefi:
                 options.append('--uefi')
-            step('verification/aid_core.py', str(args.aid_core.resolve()), *options, *frontend,
+            pin = ['--revision', args.aid_core_revision] if args.aid_core_revision else []
+            step('verification/aid_core.py', str(args.aid_core.resolve()), *pin, *options, *frontend,
                  timeout=None if options else 600)
     print('\nPASS: complete experiment')
 
@@ -133,6 +141,8 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--portable', action='store_true', help='frontend checks without LLVM or Z3')
     parser.add_argument('--aid-core', type=Path, help='also compare against a local aid-core Git checkout')
+    parser.add_argument('--aid-core-revision', choices=PINS,
+                        help='local AID Core snapshot, default ' + REVISION[:7])
     parser.add_argument('--qemu', action='store_true', help='also boot the AArch64 EL0 probe in AID Core')
     parser.add_argument('--live', action='store_true', help='test mapped AID SQ/CQ in local QEMU EL0')
     parser.add_argument('--specialized', action='store_true', help='use fixed offsets for N=8 in --live')
@@ -142,6 +152,8 @@ if __name__ == '__main__':
     parser.add_argument('--cross', action='store_true', help='also run ELF tests with QEMU user-mode')
     parser.add_argument('--report', type=Path, help='save output and environment in a new Markdown file')
     options = parser.parse_args()
+    if options.aid_core_revision and not options.aid_core:
+        parser.error('--aid-core-revision requires --aid-core PATH')
     if options.specialized and not options.live:
         parser.error('--specialized requires --live')
     if options.modular and not options.live:
