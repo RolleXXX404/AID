@@ -42,7 +42,7 @@ case "$1" in
         python3 -B -u -m verification.records_host
         python3 -B -u -m verification.arithmetic.interval_edges
         PYTHONPATH=tests python3 -B -m unittest -v \
-            test_guide test_intervals test_interval_fusion test_cell_evidence \
+            test_guide test_intervals test_interval_fusion test_cell_evidence test_join_evidence \
             test_finite test_finite_graph test_finite_session \
             test_cases test_case_domain test_case_reachable test_case_session
         python3 -B -u verification/doccheck.py

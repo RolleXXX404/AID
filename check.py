@@ -80,15 +80,26 @@ class Value:
     def interval(self):
         return f'{self.lo}..{self.hi}'
 
+    def division_exclusions(self):
+        # A hull can fill the gap between a negative and a positive arm.
+        # Preserve evidence supplied by the interval as well as by !=.
+        holes = self.excluded
+        if sm.signed(self.ref.domain):
+            if not self.lo <= 0 <= self.hi:
+                holes |= sm.ZERO
+            if not self.lo <= -1 <= self.hi:
+                holes |= sm.NEG_ONE
+        return holes
+
     @staticmethod
     def joined(values, ref, origin):
         first = values[0]
         zeros, ones, cast = first.zeros, first.ones, first.cast
-        excluded = first.excluded
+        excluded = first.division_exclusions()
         for value in values[1:]:
             zeros &= value.zeros
             ones &= value.ones
-            excluded &= value.excluded
+            excluded &= value.division_exclusions()
             if cast != value.cast:
                 cast = None
         return Value(ref, min(v.lo for v in values), max(v.hi for v in values), origin, cast, zeros, ones, excluded)
@@ -773,11 +784,12 @@ class Checker:
                 join=f'b{self.label}'
             self.terminate(Jump(n.t,join))
         self.current=join
-        a,b=paths[0][2],paths[1][2]
+        a = paths[0][2]
         env.observed=paths[0][1].observed & paths[1][1].observed
         ref=self.fresh(a.w,a.ref.domain)
         self.instructions.append(ScalarPhi(n.t,'$when',ref,tuple((p,v.ref) for p,_,v in paths)))
-        return Value(ref,min(a.lo,b.lo),max(a.hi,b.hi))
+        live = [value for _, path, value in paths if not path.dead]
+        return Value.joined(live or [value for _, _, value in paths], ref, None)
 
     def compute(self, env, n, expected):
         t, op, args = n.t, n.op, n.args

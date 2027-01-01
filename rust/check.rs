@@ -45,13 +45,28 @@ impl Range {
         }
     }
 
+    fn division_exclusions(self) -> u8 {
+        let mut holes = self.excluded;
+        if signed(self.domain) {
+            let zero = numeric::sign(self.w);
+            let span = self.lo..=self.hi;
+            if !span.contains(&zero) {
+                holes |= integers::ZERO;
+            }
+            if !span.contains(&(zero - 1)) {
+                holes |= integers::MINUS_ONE;
+            }
+        }
+        holes
+    }
+
     fn union(mut self, other: Self) -> Self {
         if self.cast != other.cast {
             self.cast = None;
         }
         self.zeros &= other.zeros;
         self.ones &= other.ones;
-        self.excluded &= other.excluded;
+        self.excluded = self.division_exclusions() & other.division_exclusions();
         self.lo = self.lo.min(other.lo);
         self.hi = self.hi.max(other.hi);
         self
@@ -606,6 +621,18 @@ fn refine<'s>(nodes: &[Expression<'s>], state: &mut State<'s>, cond: Id, truth: 
                     value.hi = value.hi.min(last);
                 }
             } else {
+                // If both sides remain possible their hull is unchanged.
+                match (value.lo < first, value.hi > last) {
+                    (false, false) => {
+                        // Still check the arm, without granting new facts
+                        // about a divisor from an empty intersection.
+                        state.dead = true;
+                        return;
+                    }
+                    (false, true) => value.lo = value.lo.max(last + 1),
+                    (true, false) => value.hi = value.hi.min(first - 1),
+                    (true, true) => {}
+                }
                 if signed(value.domain) {
                     if span.first <= 0 && span.last >= 0 {
                         value.excluded |= integers::ZERO;
@@ -613,13 +640,6 @@ fn refine<'s>(nodes: &[Expression<'s>], state: &mut State<'s>, cond: Id, truth: 
                     if span.first <= -1 && span.last >= -1 {
                         value.excluded |= integers::MINUS_ONE;
                     }
-                }
-                // If both sides remain possible their hull is unchanged.
-                match (value.lo < first, value.hi > last) {
-                    (false, false) => state.dead = true,
-                    (false, true) => value.lo = value.lo.max(last + 1),
-                    (true, false) => value.hi = value.hi.min(first - 1),
-                    (true, true) => {}
                 }
             }
         }
@@ -694,14 +714,6 @@ fn refine<'s>(nodes: &[Expression<'s>], state: &mut State<'s>, cond: Id, truth: 
         } else {
             value
         };
-        if op == "!=" {
-            if raw == 0 {
-                range.excluded |= integers::ZERO;
-            }
-            if raw == mask(range.w) {
-                range.excluded |= integers::MINUS_ONE;
-            }
-        }
         i128::from(raw ^ numeric::sign(range.w))
     } else {
         i128::from(value)
@@ -724,6 +736,14 @@ fn refine<'s>(nodes: &[Expression<'s>], state: &mut State<'s>, cond: Id, truth: 
     if lo <= hi {
         range.lo = lo as u64;
         range.hi = hi as u64;
+        if op == "!=" && signed(range.domain) {
+            let zero = i128::from(numeric::sign(range.w));
+            if k == zero {
+                range.excluded |= integers::ZERO;
+            } else if k == zero - 1 {
+                range.excluded |= integers::MINUS_ONE;
+            }
+        }
     } else {
         state.dead = true;
     }
@@ -1216,11 +1236,10 @@ impl<'s> Checker<'_, 's> {
                 for (key, value) in &mut state.observed {
                     *value = yes.observed[key] & no.observed[key];
                 }
-                Range {
-                    lo: a.lo.min(b.lo),
-                    hi: a.hi.max(b.hi),
-                    domain: a.domain,
-                    ..Range::full(a.w)
+                match (yes.dead, no.dead) {
+                    (false, true) => a,
+                    (true, false) => b,
+                    _ => a.union(b),
                 }
             }
             Expr::Join(_, left, right) => {

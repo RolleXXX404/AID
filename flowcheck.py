@@ -294,8 +294,22 @@ class Frame:
                 self.excluded[value] = cell.excluded
         self.cells[key] = self.snapshot(value)
 
+    def division_exclusions(self, ref, bounds):
+        # A signed operand can rule out a bad divisor by either its current
+        # bounds or an earlier test. Check each predecessor before widening.
+        holes = self.excluded.get(ref, 0)
+        if sm.signed(ref.domain):
+            low, high = bounds
+            if high < 0 or low > 0:
+                holes |= sm.ZERO
+            if high < -1 or low >= 0:
+                holes |= sm.NEG_ONE
+        return holes
+
     def snapshot(self, ref):
-        return Cell(ref, self.bounds(ref), self.bits.get(ref, (0, 0)), self.casts.get(ref), self.excluded.get(ref, 0))
+        bounds = self.bounds(ref)
+        return Cell(ref, bounds, self.bits.get(ref, (0, 0)), self.casts.get(ref),
+                    self.division_exclusions(ref, bounds))
 
     def remember(self, comparison=None):
         # A condition on a definition from before a store, transfer or end of
@@ -349,8 +363,12 @@ class Frame:
             self.casts[target] = candidates[0]
         zeros = ones = (1 << target.width) - 1
         excluded = sm.ZERO | sm.NEG_ONE
+        # Start with the two opposite extrema for the incoming hull.
+        high, low = full(target.width, target.domain)
         for frame, ref in selected:
-            excluded &= frame.excluded.get(ref, 0)
+            bounds = frame.bounds(ref)
+            low, high = min(low, bounds[0]), max(high, bounds[1])
+            excluded &= frame.division_exclusions(ref, bounds)
             z, o = frame.bits.get(ref, (0, 0))
             zeros &= z
             ones &= o
@@ -358,10 +376,7 @@ class Frame:
             self.bits[target] = zeros, ones
         if excluded:
             self.excluded[target] = excluded
-        return (
-            min(frame.bounds(ref)[0] for frame, ref in selected),
-            max(frame.bounds(ref)[1] for frame, ref in selected),
-        )
+        return low, high
 
 
 def refine_bits(frame, producer, op, k):
@@ -507,8 +522,6 @@ def refine(frame, comparison, truth, producers=None):
         return
     old = frame.bounds(var)
     k = bound.key
-    if sm.signed(var.domain) and op == '!=' and k in (0, -1):
-        frame.excluded[var] = frame.excluded.get(var, 0) | (sm.ZERO if k == 0 else sm.NEG_ONE)
     if producers is not None:
         refine_bits(frame, producers.get(var), op, k)
     candidates = {
@@ -522,6 +535,8 @@ def refine(frame, comparison, truth, producers=None):
     low, high = candidates[op]
     clipped = max(low, old[0]), min(high, old[1])
     if clipped[0] <= clipped[1]:
+        if sm.signed(var.domain) and op == '!=' and k in (0, -1):
+            frame.excluded[var] = frame.excluded.get(var, 0) | (sm.ZERO if k == 0 else sm.NEG_ONE)
         # A proven nominal view can share a raw SSA word. Do not fabricate
         # a new definition when intersecting the view's bounds.
         if var in frame.scalars:
