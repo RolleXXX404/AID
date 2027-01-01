@@ -61,12 +61,11 @@ def table(dest, folder):
         for label in ('inputs', 'outputs'):
             data = (dest / 'reports' / (label + '.bin')).read_bytes()
             require(len(data) == 4801 * 48, 'wrong number of rows')
-            if label == 'outputs':
-                require(
-                    sha256(data).hexdigest()
-                    == '679832c460c74161c15f2e872563a9b7f6290e134a52b5ccc04796caf6715253',
-                    'unexpected output stream',
-                )
+            expected = {
+                'inputs': '64af44172c59bae26b0fba157603b7a9a2906ed6598d177cf5c802791c5e7caf',
+                'outputs': '679832c460c74161c15f2e872563a9b7f6290e134a52b5ccc04796caf6715253',
+            }
+            require(sha256(data).hexdigest() == expected[label], f'unexpected {label} stream')
             print('PASS', label, len(data), sha256(data).hexdigest(), flush=True)
             print('static const uint32_t ' + label + '[] = {', file=out)
             for row in struct.iter_unpack('<12I', data):
