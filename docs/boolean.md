@@ -140,6 +140,35 @@ proc selected(n: u32, table: loan view<u32,4>) -> u32
 
 Анализ остаётся консервативным. Например, у `when (b) { true -> n < 4; false -> n == 3; }` два разных предиката могут дать `true`. Общую границу из произвольных выражений в разных ветвях компилятор пока не выводит. Если нужен один и тот же диапазон для списка меток, сгруппируйте их в одной ветви. Для нового значения переменной или независимого чтения нужна новая проверка.
 
+### Общая проверка на разных путях
+
+Если два флага используют одну сохранённую проверку индекса, выбор между ними может сохранить её гарантию. Здесь `enabled` может быть истинным только при `safe`, какой бы канал ни выбрали.
+
+```aid
+proc select_channel(i: u32, use_main: bool, primary: bool, backup: bool,
+                    table: loan view<u32,4>) -> u32 uses [read(table)] {
+    let safe = i < 4;
+    let first = safe && primary;
+    let second = backup && safe;
+    let enabled = when (use_main) {
+        true -> first;
+        false -> second;
+    };
+    guard enabled else return 9;
+    return table[i];
+}
+```
+
+Это же свойство сохраняется у `let enabled = first || second;` и `let enabled = (safe && primary) || (backup && safe);`. Для изменяемой привязки подходит `let mut enabled = second; if use_main { enabled = first; }`. Сохраняется также отрицательный исход общей проверки, например в `!((!safe || p) && (q || !safe))`.
+
+Проверяющий сопоставляет конкретное вычисление, проверенное слово и знак условия. Он не пытается доказать эквивалентность произвольных выражений. Два независимо написанных теста могут потребовать явного общего `let`. При замене `second` на `backup` доказательства индекса уже нет. После присваивания индексу, включая `i = i`, прежний флаг его не подтверждает. Результат нового `acquire` требует собственной проверки.
+
+При слиянии присваиваний нужны сведения с каждого входа. Присваивание `false` в отдельной ветви не сообщает ничего об индексе. Если только одна ветвь может дать истинный результат, выразите это прямо через `when` с ветвью `else -> false;`.
+
+В [примере с сигналами](../examples/systems/checked_choice.aid) одна и та же граница защищает основной и резервный каналы. При неверном индексе процедура не читает ни одного из них. Когда основной канал готов, резервный не читается. Десять постусловий проверяют число наблюдений, их локальный порядок и возвращаемый элемент. Факт о порядке относится к данному вызову процедуры.
+
+В [графе управления](../flowcheck.py) список используемых определений общий для двух рёбер, а запрошенные проверки разделены по выходам. Верификатор восстанавливает следствия из операндов, предшественников и условий на путях. Запрос не может добавить недоказанный факт. Разбор вложенных альтернатив ограничен. После выбора двух вариантов проверяющий прослеживает обязательные логические операнды до сохранённых флагов, без рекурсивного перебора сочетаний. По-прежнему действует предел в 128 отложенных фактов для одного исхода.
+
 ### Повтор одного флага
 
 Если `b` — одно уже вычисленное логическое значение, компилятор распознаёт шесть тождеств.
@@ -185,12 +214,16 @@ PYTHONPATH=tests python3 -B -m unittest -v test_condition_flags
 PYTHONPATH=tests python3 -B -m unittest -v test_flag_identity
 PYTHONPATH=tests python3 -B -m unittest -v test_when_flags
 PYTHONPATH=tests python3 -B -m unittest -v test_flag_cells
+PYTHONPATH=tests python3 -B -m unittest -v test_flag_joins
 python3 -B -m verification.arithmetic.logic
 python3 -B -m verification.arithmetic.saved_flags
 python3 -B -m verification.arithmetic.saved_flags --stress
 python3 -B -m verification.arithmetic.when_flags
 python3 -B -m verification.arithmetic.when_state
 python3 -B -m verification.arithmetic.flag_cells --seeds 32
+python3 -B -m verification.arithmetic.flag_joins --compare
+python3 -B -m verification.arithmetic.flag_joins --stress
+python3 -B -m verification.arithmetic.flag_choice --cross
 python3 -B -m verification.arithmetic.flag_identity --pairs 40
 python3 -B -m verification.arithmetic.boolean --cross
 python3 -B -m verification.loops.flags --cross

@@ -251,6 +251,12 @@ class TestPath:
             end = end.parent
         return False
 
+    @staticmethod
+    def suffix(end, prefix):
+        while end is not prefix:
+            yield end.condition, end.truth
+            end = end.parent
+
 
 @dataclass
 class Frame:
@@ -1036,8 +1042,19 @@ class Verifier:
                 excluded_edges = {label for label, edge in edges.items()
                                   if edge.dead and TestPath.contradicted(edge.trail, prefix)}
             merged.trail = prefix
+            eligible = frames
             if excluded_edges and len(excluded_edges) < len(edges):
-                merged.trail = TestPath.common([f for label, f in edges.items() if label not in excluded_edges])
+                eligible = [f for label, f in edges.items() if label not in excluded_edges]
+                merged.trail = TestPath.common(eligible)
+            if self.requested_tests and len(eligible) > 1:
+                # Short-circuit paths can reconverge before the enclosing
+                # value phi. Their last branches may differ while proving
+                # the very same earlier predicate, e.g. (left || right) && b.
+                base = merged.trail
+                paths = (TestPath.suffix(edge.trail, base) for edge in eligible)
+                for test, bit in self.common_tests(paths):
+                    depth = merged.trail.depth + 1 if merged.trail else 1
+                    merged.trail = TestPath(merged.trail, depth, test, bit)
         require(all(first.rights.compatible(f.rights) for f in frames[1:]), 'ownership mismatch at join')
         merged.rights=first.rights.fork()
         merged.dead = not possible
@@ -1444,11 +1461,7 @@ class Verifier:
             self.edge(end.target, frame)
 
     def boolean_phi(self, target, pairs, prefix):
-        """A result can select a predecessor only if all others contradict it.
-
-        The emitted label, phi name and source spelling carry no authority.
-        Only actual literal operands and dominators establish the implication.
-        """
+        """Recover implications from operands and dominators of actual edges."""
         for truth in (False, True):
             candidates = [(edge, r) for edge, r in pairs if type(r.key) is str or r.key == truth]
             if not candidates:
@@ -1459,15 +1472,40 @@ class Verifier:
                     # The exact same SSA value is selected on every possible
                     # incoming edge. This tells us nothing about the selector.
                     self.implications[target, truth] = [(candidates[0][1], truth)]
+                elif self.requested_tests:
+                    self.shared_phi(target, candidates, prefix, truth)
                 continue
             edge, ref = candidates[0]
             tests = [(ref, truth)]
-            link = edge.trail
-            while link is not prefix:
-                tests.append((link.condition, link.truth))
-                link = link.parent
+            tests.extend(TestPath.suffix(edge.trail, prefix))
             # Popped in execution order by branch_facts.
             self.implications[target, truth] = tests
+
+    def shared_phi(self, target, candidates, prefix, truth):
+        """A test must be necessary on every path that can return this bit.
+
+        For a short-circuit result the operand on one edge is a literal.
+        The test selecting that edge still constrains the result. Compare
+        producer identities and required polarities, never inferred ranges.
+        """
+        paths = (TestPath.suffix(edge.trail, prefix) if type(ref.key) is int else ((ref, truth),)
+                 for edge, ref in candidates)
+        if shared := self.common_tests(paths):
+            self.implications[target, truth] = shared
+
+    def common_tests(self, paths):
+        """Only identical proven producers with the same bit on every path."""
+        common = None
+        for operands in paths:
+            row = {}
+            for operand, bit in operands:
+                for test, value in self.saved_implications(operand, bit):
+                    if test.result in self.requested_tests:
+                        row[test.result, value] = None
+            common = row if common is None else {key: None for key in common if key in row}
+            if not common:
+                return ()
+        return tuple(common) if common and len(common) <= MAX_DEPTH else ()
 
     def refine_saved(self, path, producer, truth, uses):
         """Use an already validated word, never re-read a memory cell."""
@@ -1547,21 +1585,24 @@ class Verifier:
             key = pending.pop()
             if key in seen:
                 continue
-            seen.add(key)
-            tested, truth = key
-            if type(tested.key) is int:
-                if tested.key != truth:
-                    return None
-                continue
             if key in self.resolved_flags:
                 cached = self.resolved_flags[key]
                 if cached is None:
                     return None
+                # The cached producer can be this very test (not an alias).
+                # Mark the key only after importing that producer.
                 for test, bit in cached:
                     identity = test.result, bit
                     if identity not in seen:
                         tests.append((test, bit))
                         seen.add(identity)
+                seen.add(key)
+                continue
+            seen.add(key)
+            tested, truth = key
+            if type(tested.key) is int:
+                if tested.key != truth:
+                    return None
                 continue
             if key in self.implications:
                 required = self.implications[key]
@@ -1578,7 +1619,7 @@ class Verifier:
                 tests.append((producer, truth))
         return tuple(tests)
 
-    def branch_facts(self, path, tested, truth, uses):
+    def branch_facts(self, path, tested, truth, uses, requests):
         while True:
             lo, hi = path.bounds(tested)
             if not lo <= int(truth) <= hi:
@@ -1592,9 +1633,12 @@ class Verifier:
             if (producer and producer.op == 'bind') or (tested, truth) in self.implications:
                 # The requested pair is only a filter. The independent graph
                 # walk must establish the actual predicate, subject and bit.
-                if uses:
-                    for test, bit in self.saved_implications(tested, truth):
-                        self.refine_saved(path, test, bit, uses)
+                if requests:
+                    proved = {(test.result, bit): test for test, bit in self.saved_implications(tested, truth)}
+                    for index, bit in requests:
+                        pair = uses[index]
+                        if test := proved.get((pair[0], bit)):
+                            self.refine_saved(path, test, bit, (pair,))
                 return
             refine(path, producer, truth, self.producers)
             path.remember(producer)
@@ -1610,8 +1654,7 @@ class Verifier:
             require(end.condition.width == 1, 'branch requires bool')
             uses = end.proof_uses
             if len(uses) > 1:
-                uses = frozenset(uses)
-                require(len(uses) == len(end.proof_uses), 'repeated predicate use')
+                require(len(set(uses)) == len(uses), 'repeated predicate use')
             for predicate, word in uses:
                 frame.bounds(word)
                 source = self.producers.get(predicate)
@@ -1625,7 +1668,8 @@ class Verifier:
                 if self.track_flags:
                     depth = frame.trail.depth + 1 if frame.trail else 1
                     path.trail = TestPath(frame.trail, depth, end.condition, truth)
-                self.branch_facts(path, end.condition, truth, uses)
+                requests = end.proof_edges[truth] if uses else ()
+                self.branch_facts(path, end.condition, truth, uses, requests)
                 if inductive:
                     if truth:
                         path.sums.copy(header.result, header.count, below=True)
@@ -1722,6 +1766,11 @@ class Verifier:
             isinstance(op, ScalarPhi) and op.result.width == 1
             for block in graph.blocks for op in block.instructions
         )
+        # A request can filter the work, never establish a producer or bit.
+        self.requested_tests = {
+            predicate for block in graph.blocks if isinstance(block.end, Branch)
+            for predicate, _ in block.end.proof_uses
+        } if self.track_flags else set()
         self.last_use = last_scalar_uses(graph)
         for position, block in enumerate(graph.blocks):
             self.position = position

@@ -15,7 +15,6 @@ pub(super) struct Fact<'s> {
 
 #[derive(Clone)]
 pub(super) struct Test<'s> {
-    definition: Id,
     // None is an outcome prohibited by a forced literal. No scalar
     // projection can be inherited through this outcome, including aliases.
     pub(super) outcomes: [Option<Rc<Vec<Fact<'s>>>>; 2],
@@ -94,6 +93,16 @@ impl<'s> State<'s> {
         id: Id,
         positive: bool,
     ) -> Option<Vec<Fact<'s>>> {
+        self.project_flags(nodes, id, positive, false)
+    }
+
+    fn project_flags(
+        &self,
+        nodes: &[Expression<'s>],
+        id: Id,
+        positive: bool,
+        aliases_only: bool,
+    ) -> Option<Vec<Fact<'s>>> {
         let mut todo = vec![(id, positive, None::<usize>)];
         // A binder is visible only in its tree, not in its own subject.
         // The parent link also separates identical names in sibling choices.
@@ -103,10 +112,14 @@ impl<'s> State<'s> {
         let mut result = Vec::new();
         'walk: while let Some((id, truth, scope)) = todo.pop() {
             let node = &nodes[id];
+            let mut alternatives = None;
             match node.kind {
                 Expr::Not(x) => todo.push((x, !truth, scope)),
                 Expr::Constant(v, ty) if ty.width == 1 && v != u64::from(truth) => return None,
                 Expr::Choice(ref binding, tree) => {
+                    if aliases_only {
+                        continue;
+                    }
                     let nested = if let Some(b) = binding {
                         bindings.push((b.name.text, b.subject, scope));
                         Some(bindings.len() - 1)
@@ -154,12 +167,16 @@ impl<'s> State<'s> {
                                 && v != u64::from(truth)
                             {
                                 todo.push((other, truth, scope));
-                                break;
+                                continue 'walk;
                             }
                         }
+                        alternatives = Some((left, right));
                     }
                 }
                 Expr::Select(condition, yes, no) => {
+                    if aliases_only {
+                        continue;
+                    }
                     if matches!(nodes[yes].kind, Expr::Name)
                         && matches!(nodes[no].kind, Expr::Name)
                         && nodes[yes].at.text == nodes[no].at.text
@@ -175,7 +192,7 @@ impl<'s> State<'s> {
                     };
                     match (incompatible(yes), incompatible(no)) {
                         (true, true) => return None,
-                        (false, false) => {}
+                        (false, false) => alternatives = Some((yes, no)),
                         (_, take_yes) => {
                             todo.push((if take_yes { yes } else { no }, truth, scope));
                             todo.push((condition, take_yes, scope));
@@ -185,10 +202,36 @@ impl<'s> State<'s> {
                 _ => {
                     if let Some((next, bit)) = compared(nodes, id, truth) {
                         todo.push((next, bit, scope));
-                    } else if let Some(fact) = self.scalar_fact(nodes, id, truth)
+                    } else if !aliases_only
+                        && let Some(fact) = self.scalar_fact(nodes, id, truth)
                         && seen.insert((id, truth))
                     {
                         result.push(fact);
+                    }
+                }
+            }
+            if !aliases_only
+                && !self.saved.is_empty()
+                && let Some((a, b)) = alternatives
+            {
+                // One additional walk through forced logical operands.
+                // It cannot expand another alternative or a lexical binder.
+                let bit = usize::from(truth);
+                let row = |index: Id| match nodes[index].kind {
+                    Expr::Name => self.saved.get(nodes[index].at.text)?.outcomes[bit].clone(),
+                    Expr::Select(..) | Expr::Not(_) | Expr::Binary(..) => {
+                        self.project_flags(nodes, index, truth, true).map(Rc::new)
+                    }
+                    _ => None,
+                };
+                let Some(first) = row(a) else { continue };
+                if first.is_empty() {
+                    continue;
+                }
+                let Some(second) = row(b) else { continue };
+                for fact in first.iter() {
+                    if second.contains(fact) && seen.insert((fact.condition, fact.truth)) {
+                        result.push(*fact);
                     }
                 }
             }
@@ -199,7 +242,16 @@ impl<'s> State<'s> {
         Some(result)
     }
 
+    fn new_definition(&mut self, changed: &str) {
+        if let Some(version) = self.mutable.get_mut(changed) {
+            // Separate this definition from every outstanding path. No
+            // allocation is needed when no other path can observe the old one.
+            Rc::make_mut(version);
+        }
+    }
+
     pub(super) fn forget_flag(&mut self, changed: &str) {
+        self.new_definition(changed);
         self.saved.remove(changed);
         if !self.saved.is_empty() {
             self.saved
@@ -218,6 +270,7 @@ impl<'s> State<'s> {
             self.forget_flag(name);
             return;
         }
+        self.new_definition(name);
         let rules = [false, true].map(|truth| self.consequences(nodes, rhs, truth));
         self.saved.remove(name);
         if rules
@@ -227,7 +280,6 @@ impl<'s> State<'s> {
             self.saved.insert(
                 name,
                 Test {
-                    definition: rhs,
                     outcomes: rules.map(|row| row.map(Rc::new)),
                 },
             );
@@ -235,31 +287,52 @@ impl<'s> State<'s> {
     }
 
     pub(super) fn join_flags(&mut self, incoming: &[Self]) {
+        // Even a predecessor which cannot supply a particular flag bit
+        // contributes to the definition of its subject on the continuation.
+        // A joined scalar is a new definition when the inputs differ.
+        for (name, version) in &mut self.mutable {
+            let first = &incoming[0].mutable[name];
+            if incoming[1..]
+                .iter()
+                .all(|arm| Rc::ptr_eq(first, &arm.mutable[name]))
+            {
+                version.clone_from(first);
+            } else {
+                *version = Rc::new(());
+            }
+        }
         self.saved.clone_from(&incoming[0].saved);
         self.saved.retain(|&name, test| {
-            if !self.scalars.contains_key(name)
-                || !test.keep(|fact| self.scalars.contains_key(fact.subject))
-            {
+            if !self.scalars.contains_key(name) {
                 return false;
             }
+            let unchanged = self
+                .mutable
+                .get(name)
+                .is_none_or(|v| Rc::ptr_eq(v, &incoming[0].mutable[name]));
             for arm in &incoming[1..] {
                 let Some(other) = arm.saved.get(name) else {
                     return false;
                 };
-                if test.definition != other.definition {
-                    return false;
-                }
                 for (ours, theirs) in test.outcomes.iter_mut().zip(&other.outcomes) {
-                    match (ours, theirs) {
+                    match (&mut *ours, theirs) {
                         (Some(a), Some(b)) if !Rc::ptr_eq(a, b) => {
                             Rc::make_mut(a).retain(|fact| b.contains(fact));
                         }
-                        (None, Some(_)) | (Some(_), None) => return false,
-                        _ => {}
+                        (Some(_), Some(_)) => {}
+                        (None, None) if unchanged => {}
+                        // Different assignments need a fact on every input.
+                        // A missing projection cannot justify skipping an arm.
+                        _ => *ours = Some(Rc::default()),
                     }
                 }
             }
-            test.has_evidence()
+            test.keep(|fact| {
+                self.scalars.contains_key(fact.subject)
+                    && self.mutable.get(fact.subject).is_none_or(|version| {
+                        Rc::ptr_eq(version, &incoming[0].mutable[fact.subject])
+                    })
+            })
         });
     }
 }

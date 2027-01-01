@@ -65,6 +65,31 @@ fn comparison_strategy_tracks_field_writes_even_when_values_match() {
 }
 
 #[test]
+fn joined_flags_reuse_one_checked_version_and_forget_a_written_subject() {
+    let head = "proc f(x:u32, b:bool, p:bool, q:bool, t:loan view<u32,4>)->u32 uses[read(t)]{
+        let mut i=x; let safe=i<4; let primary=safe && p; let backup=q && safe;";
+    let source = |body: &str| format!("{head}{body} guard ok else return 9; return t[i];}}");
+    for body in [
+        "let ok=when(b){true->primary;else->backup;};",
+        "let ok=(safe && p) || (q && safe);",
+        "let mut ok=primary; if b{ok=backup;}",
+    ] {
+        let ir = compile(&source(body), Target::Aarch64).unwrap().llvm_ir();
+        assert_eq!(ir.matches("icmp ult i32").count(), 1);
+        error(&source(&format!("{body} if b{{i=i;}}")), "E24");
+    }
+    for body in [
+        "let ok=primary || q;",
+        "let ok=primary || (!safe && q);",
+        "let mut ok=primary; if b{i=8;ok=backup;}",
+        "let mut ok=primary; if b{ok=false;}",
+        "let mut ok=primary; if b{ok=!safe;}",
+    ] {
+        error(&source(body), "E24");
+    }
+}
+
+#[test]
 fn interval_tests_preserve_one_observation_and_project_both_edges() {
     let quick = "proc f(s:signal<u32>)->u32 uses[acquire(s)]
         ensures[reads(s)==1,observed(s,0) in 4..=9=>result==3,

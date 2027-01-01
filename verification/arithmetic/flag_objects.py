@@ -26,9 +26,9 @@ INPUTS = (0, 1, 2, 3, 4, 8, 2**32 - 1)
 HEADER = 'proc f(x:u32,y:u32,b:bool,t:view<u32,4>)->u32 uses[read(t)]{'
 
 
-def baseline(folder):
+def baseline(folder, *, revision=BASE):
     archive = subprocess.check_output(
-        ['git', '--no-replace-objects', 'archive', BASE], cwd=ROOT, timeout=120
+        ['git', '--no-replace-objects', 'archive', revision], cwd=ROOT, timeout=120
     )
     subprocess.run(['tar', '-x', '-f', '-'], cwd=folder, input=archive, check=True, timeout=120)
     subprocess.run(

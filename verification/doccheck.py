@@ -286,9 +286,9 @@ def check_guides():
     indexed = compile_source(lookup)
     require([run(indexed,'lookup',[k, [10,11,12,13]])['result'] for k in range(5)] == [10,9,12,13,9],
             'when range or list drift')
-    flags, threshold, saved, division, captured, selection = examples(
+    flags, threshold, saved, division, captured, selection, channel = examples(
         'boolean.md', 'proc toggle(', 'proc above(', 'proc fetch(', 'proc quotient(',
-        'proc fetch_ready(', 'proc selected('
+        'proc fetch_ready(', 'proc selected(', 'proc select_channel('
     )
     toggler, above = compile_source(flags), compile_source(threshold)
     for bit in (True, False):
@@ -299,6 +299,16 @@ def check_guides():
     for divisor, expected in ((2, [-3, -1]), (0, [7, 7]), (-1, [7, 7])):
         results = [run(quotient, 'quotient', [-7, [divisor], bit])['result'] for bit in (True, False)]
         require(results == expected, 'boolean join changed checked division')
+    channels = compile_source(channel)
+    for primary in (False, True):
+        for backup in (False, True):
+            for main in (False, True):
+                for i in (0, 3, 4):
+                    take = i < 4 and (primary if main else backup)
+                    args = [i, main, primary, backup, [10, 11, 12, 13]]
+                    out = run(channels, 'select_channel', args)
+                    require(out['result'] == (10 + i if take else 9) and len(out['events']) == int(take),
+                            'channel selection or read count changed')
     fetch = compile_source(saved)
     require([run(fetch,'fetch',[i,[5,6,7,8]])['result'] for i in (0,3,4)] == [5,8,9],
             'saved boolean bound drift')

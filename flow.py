@@ -192,6 +192,9 @@ class Branch:
     # Optional proof consumers (predicate definition, scalar definition).
     # They request liveness and projection, never assert a truth value or bound.
     proof_uses: tuple[tuple[Ref, Ref], ...] = ()
+    # Ordered requests on the false and true edges: (index in proof_uses,
+    # polarity of the predicate). The verifier must derive each polarity.
+    proof_edges: tuple[tuple[tuple[int, bool], ...], ...] = ()
 
 
 @dataclass(frozen=True, slots=True)

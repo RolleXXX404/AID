@@ -150,7 +150,9 @@ struct State<'s> {
     compared: Option<Compared>,
     dead: bool,
     rights: crate::ownership::Rights<'s>,
-    mutable: BTreeSet<&'s str>,
+    // Branches share the identity of each mutable scalar until a write.
+    // This is checker state only. It also distinguishes a self-assignment.
+    mutable: BTreeMap<&'s str, Rc<()>>,
     scalars: BTreeMap<&'s str, Range>,
     saved: BTreeMap<&'s str, flags::Test<'s>>,
     // Only immutable bindings in this scope can provide an annotation hint.
@@ -182,7 +184,7 @@ impl<'s> State<'s> {
         }
         let (x, y) = (nodes[size].at.text, nodes[base].at.text);
         for key in [x, y] {
-            if self.mutable.contains(key)
+            if self.mutable.contains_key(key)
                 || !self
                     .scalars
                     .get(key)
@@ -217,8 +219,8 @@ impl<'s> State<'s> {
         if !matches!(a.kind, Expr::Name)
             || !matches!(b.kind, Expr::Name)
             || x == y
-            || self.mutable.contains(x)
-            || self.mutable.contains(y)
+            || self.mutable.contains_key(x)
+            || self.mutable.contains_key(y)
         {
             return;
         }
@@ -2139,7 +2141,7 @@ impl<'s> Checker<'_, 's> {
                 }
             }
             Stmt::Assign(name, id) => {
-                if !state.mutable.contains(name.text) {
+                if !state.mutable.contains_key(name.text) {
                     return Err(at.error("E82", format!("{} is not mutable", name.text)));
                 }
                 let old = state.scalars[name.text];
@@ -2179,7 +2181,7 @@ impl<'s> Checker<'_, 's> {
                     state.sums.insert(name.text, Rc::clone(row));
                 }
                 if *mutable {
-                    state.mutable.insert(name.text);
+                    state.mutable.insert(name.text, Rc::new(()));
                     self.widths
                         .bind_mutable(*value, Type::scalar(range.w, range.domain));
                 } else if annotation.is_none()
@@ -2506,8 +2508,8 @@ impl<'s> Checker<'_, 's> {
                 let pair = (self.nodes[*left].at.text, self.nodes[*right].at.text);
                 if matches!(self.nodes[*left].kind, Expr::Name)
                     && matches!(self.nodes[*right].kind, Expr::Name)
-                    && !state.mutable.contains(pair.0)
-                    && !state.mutable.contains(pair.1)
+                    && !state.mutable.contains_key(pair.0)
+                    && !state.mutable.contains_key(pair.1)
                 {
                     state.pairs.insert((pair.0, pair.1, Relation::Division));
                 }
@@ -2645,7 +2647,7 @@ impl<'s> Checker<'_, 's> {
         let mut inner = state.clone();
         inner.cells.clear();
         inner.compared = None;
-        for name in &state.mutable {
+        for name in state.mutable.keys() {
             let old = state.scalars[name];
             inner.forget_flag(name);
             inner.scalars.insert(

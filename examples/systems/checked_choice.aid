@@ -1,0 +1,26 @@
+proc read_enabled(index: signal<u32>, primary: signal<u32>, backup: signal<u32>,
+                  table: loan view<u32,4>) -> u32
+    uses [acquire(index), acquire(primary), acquire(backup), read(table)]
+    ensures [
+        reads(index) == 1,
+        observed(index,0) >= 4 =>
+            reads(primary) == 0 && reads(backup) == 0 && result == 9,
+        observed(index,0) < 4 =>
+            reads(primary) == 1 && before(index,0,primary,0),
+        reads(primary) > 0 && observed(primary,0) != 0 =>
+            reads(backup) == 0,
+        reads(primary) > 0 && observed(primary,0) == 0 =>
+            reads(backup) == 1 && before(primary,0,backup,0),
+        reads(backup) > 0 && observed(backup,0) == 0 => result == 9,
+        all j in 0..4 {
+            observed(index,0) == j &&
+                (observed(primary,0) != 0 || observed(backup,0) != 0) =>
+                result == table[j]
+        }
+    ] {
+    let i = acquire(index);
+    let safe = i < 4;
+    let enabled = (safe && acquire(primary) != 0) || (safe && acquire(backup) != 0);
+    guard enabled else return 9;
+    return table[i];
+}

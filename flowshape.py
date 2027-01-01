@@ -442,6 +442,19 @@ class Representation:
                 self.reference(word)
                 require(predicate.width == 1 and type(predicate.key) is str and integer(word.width)
                         and type(word.key) is str, 'expected a predicate and its scalar definition')
+            count = len(end.proof_uses)
+            require(type(end.proof_edges) is tuple and len(end.proof_edges) == (2 if count else 0),
+                    'invalid predicate edges')
+            if count:
+                used = set()
+                for row in end.proof_edges:
+                    require(pairs(row) and len(row) <= MAX_DEPTH, 'invalid edge requests')
+                    for index, bit in row:
+                        require(type(index) is int and 0 <= index < count and type(bit) is bool,
+                                'invalid edge request')
+                        used.add(index)
+                    require(len(set(row)) == len(row), 'repeated edge request')
+                require(len(used) == count, 'unused predicate reference')
         elif kind is Checked:
             require(
                 name(end.op) and type(end.failure) is str and type(end.success) is str,

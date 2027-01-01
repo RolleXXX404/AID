@@ -1,0 +1,13 @@
+Python 3.13.5, control full frontend from 9812a1789dd4b5402c19706bc784cb6db2072c12, 40 pairs after two warmup pairs
+Columns: control, candidate. Ratio: control/candidate within each pair.
+alias-32 {"raw_sha256": "6be47b825bb5e693714be976b3b9f4b49e8b5f8d061ad6588b240fdc43aa9fa6", "median_ms": [4.92, 4.921], "p95_ms": [5.011, 5.046], "median_ratio": 0.991}
+alias-128 {"raw_sha256": "6be47b825bb5e693714be976b3b9f4b49e8b5f8d061ad6588b240fdc43aa9fa6", "median_ms": [15.49, 15.716], "p95_ms": [15.878, 16.08], "median_ratio": 0.988}
+alias-512 {"raw_sha256": "6be47b825bb5e693714be976b3b9f4b49e8b5f8d061ad6588b240fdc43aa9fa6", "median_ms": [50.555, 51.139], "p95_ms": [56.426, 56.989], "median_ratio": 0.993}
+flags {"raw_sha256": "3c00b4f5d96256f2c8290ad1922a8ca51bf25b43b0bbea0ebcbc303762914e54", "median_ms": [94.07, 94.652], "p95_ms": [97.643, 97.026], "median_ratio": 0.999}
+flags-plain {"raw_sha256": "3c00b4f5d96256f2c8290ad1922a8ca51bf25b43b0bbea0ebcbc303762914e54", "median_ms": [3.305, 3.287], "p95_ms": [3.572, 3.542], "median_ratio": 1.018}
+short_circuit {"raw_sha256": "4bb0b1bad447a9716cd5a378553336b5862d137336db2c04181210a3d7a05ec2", "median_ms": [115.523, 115.498], "p95_ms": [116.562, 117.921], "median_ratio": 0.999}
+short_circuit-plain {"raw_sha256": "4bb0b1bad447a9716cd5a378553336b5862d137336db2c04181210a3d7a05ec2", "median_ms": [5.211, 5.148], "p95_ms": [5.661, 5.298], "median_ratio": 1.021}
+branches-32 {"raw_sha256": "001e800d16540fba8ef94e46818a62a984a8705ab8b41e3bd84630c13cf3b19b", "median_ms": [14.498, 14.68], "p95_ms": [14.713, 15.006], "median_ratio": 0.982}
+arms-32 {"raw_sha256": "813e82be97442a713ae82ba130a5c344c349047a15b4b819d9c1aafd84095e32", "median_ms": [18.164, 18.326], "p95_ms": [18.551, 19.514], "median_ratio": 0.983}
+branches-128 {"raw_sha256": "408f036a9822028254395467cacd6aa4b2d191169c4a65d65411b86d239e7678", "median_ms": [52.401, 53.157], "p95_ms": [56.113, 55.745], "median_ratio": 0.986}
+arms-128 {"raw_sha256": "2474cb5768b18f57ae0704671e5a3cac1e39b4210a8e76e8faf33e8120c22de5", "median_ms": [57.903, 58.552], "p95_ms": [58.982, 59.395], "median_ratio": 0.993}

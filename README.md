@@ -80,6 +80,8 @@ python3 -B aidc.py run examples/completion.aid --proc accept_cqe \
 ./aid guide truth --example | ./aid cases - --proc both --truth-table
 ```
 
+В [примере двух каналов](examples/systems/checked_choice.aid) одна проверка индекса защищает обе ветви. Компилятор [сохраняет общую границу](docs/boolean.md#общая-проверка-на-разных-путях) и доказывает, что резервный сигнал читается только при недоступности основного.
+
 В [профиле `uses [fp]`](docs/floating.md) доступны `float` (`f32`) и `double` (`f64`). Проверяются типы, вызовы и постусловия с учётом NaN, бесконечностей и округления. В [примере фильтра](examples/arithmetic/floating.aid) запись разрешена после проверки конечности значения.
 
 С помощью [`use f32 as Real` или `use f64 as Real`](docs/floating.md#выбор-точности-при-сборке) один исходник можно собрать в двух точностях. Поля с явно заданным типом сохраняют свою ширину.

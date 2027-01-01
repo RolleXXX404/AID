@@ -1,0 +1,117 @@
+Проверки общих предикатов, Linux AArch64. Контроль 9812a1789dd4b5402c19706bc784cb6db2072c12.
+Сначала целевой корпус. Он не включён в сумму по генераторам.
+flag_joins 171 Counter({'E24': 73, 'OK': 65, 'E91': 23, 'E16': 5, 'E17': 3, 'E72': 2})
+PASS debug: 171 cases, 65 identical IR, 106 identical codes and positions (5 error codes)
+PASS release: 171 cases, 65 identical IR, 106 identical codes and positions (5 error codes)
+
+Генераторы. У каждой строки PASS debug есть соответствующая строка PASS release.
+
+flag_joins
+PASS 7056 programs {'E24': 6817, 'OK': 239}, 11472 calls, 2896 reads
+PASS debug: 7056 cases, 239 identical IR, 6817 identical codes and positions (1 error codes)
+PASS release: 7056 cases, 239 identical IR, 6817 identical codes and positions (1 error codes)
+PASS release: 7056 cases, 139 identical IR, 6917 identical codes and positions (1 error codes)
+PASS previous {'E24': 6917, 'OK': 139}, 100 E24 -> OK, all other decisions unchanged
+
+flag_joins --stress
+PASS nested seed 170044, {'OK': 2465, 'E16': 6146, 'E24': 6846, 'E17': 2543}, 177480 calls
+PASS debug: 18000 cases, 2465 identical IR, 15535 identical codes and positions (3 error codes)
+PASS release: 18000 cases, 2465 identical IR, 15535 identical codes and positions (3 error codes)
+PASS nested seed 990751, {'E24': 6876, 'E16': 6247, 'E17': 2519, 'OK': 2358}, 169776 calls
+PASS debug: 18000 cases, 2358 identical IR, 15642 identical codes and positions (3 error codes)
+PASS release: 18000 cases, 2358 identical IR, 15642 identical codes and positions (3 error codes)
+
+when_flags
+PASS when flags: 6000 programs, 50400 lookup checks, {'OK': 3600, 'E24': 2400}
+PASS debug: 6000 cases, 3600 identical IR, 2400 identical codes and positions (1 error codes)
+PASS release: 6000 cases, 3600 identical IR, 2400 identical codes and positions (1 error codes)
+
+when_state
+PASS when state: 12000 programs, 128576 executions, {'E24': 3697, 'E17': 2029, 'E16': 4962, 'OK': 1312}
+PASS debug: 12000 cases, 1312 identical IR, 10688 identical codes and positions (3 error codes)
+PASS release: 12000 cases, 1312 identical IR, 10688 identical codes and positions (3 error codes)
+
+saved_flags
+u32: 40866 executions, {'E17': 885, 'E16': 1770, 'OK': 417}
+PASS debug: 3072 cases, 417 identical IR, 2655 identical codes and positions (2 error codes)
+PASS release: 3072 cases, 417 identical IR, 2655 identical codes and positions (2 error codes)
+u64: 40866 executions, {'E17': 885, 'E16': 1770, 'OK': 417}
+PASS debug: 3072 cases, 417 identical IR, 2655 identical codes and positions (2 error codes)
+PASS release: 3072 cases, 417 identical IR, 2655 identical codes and positions (2 error codes)
+i32: 75006 executions, {'E17': 1105, 'E16': 2320, 'OK': 463}
+PASS debug: 3888 cases, 463 identical IR, 3425 identical codes and positions (2 error codes)
+PASS release: 3888 cases, 463 identical IR, 3425 identical codes and positions (2 error codes)
+i64: 75006 executions, {'E17': 1105, 'E16': 2320, 'OK': 463}
+PASS debug: 3888 cases, 463 identical IR, 3425 identical codes and positions (2 error codes)
+PASS release: 3888 cases, 463 identical IR, 3425 identical codes and positions (2 error codes)
+mixed: 26264 executions, {'E24': 1786, 'E16': 876, 'E12': 2391, 'E17': 505, 'OK': 268, 'E10': 174}
+PASS debug: 6000 cases, 268 identical IR, 5732 identical codes and positions (5 error codes)
+PASS release: 6000 cases, 268 identical IR, 5732 identical codes and positions (5 error codes)
+typed: 139944 executions, {'E16': 4128, 'E24': 5018, 'OK': 1428, 'E17': 1426}
+PASS debug: 12000 cases, 1428 identical IR, 10572 identical codes and positions (3 error codes)
+PASS release: 12000 cases, 1428 identical IR, 10572 identical codes and positions (3 error codes)
+captures: 40000 executions, {'OK': 5000, 'E24': 5000}
+PASS debug: 10000 cases, 5000 identical IR, 5000 identical codes and positions (1 error codes)
+PASS release: 10000 cases, 5000 identical IR, 5000 identical codes and positions (1 error codes)
+
+saved_flags --stress
+mixed: 81340 executions, {'E17': 1500, 'E24': 5518, 'E12': 6999, 'E16': 2696, 'OK': 830, 'E10': 457}
+PASS debug: 18000 cases, 830 identical IR, 17170 identical codes and positions (5 error codes)
+PASS release: 18000 cases, 830 identical IR, 17170 identical codes and positions (5 error codes)
+typed: 399742 executions, {'E17': 4159, 'E24': 15196, 'OK': 4079, 'E16': 12566}
+PASS debug: 36000 cases, 4079 identical IR, 31921 identical codes and positions (3 error codes)
+PASS release: 36000 cases, 4079 identical IR, 31921 identical codes and positions (3 error codes)
+Суммы по генераторам 156976 23339 133637 исполнений 1456738
+
+Различия Python до и после на двух поднаборах saved_flags.
+seed 513301 18000 программ, изменились {('E16', 'OK'): 1, ('E24', 'OK'): 3, ('E24', 'E17'): 3}
+seed 132701 54000 программ, изменились {('E16', 'OK'): 5, ('E24', 'OK'): 5, ('E24', 'E17'): 5, ('E17', 'OK'): 3}
+
+Проверка машинного кода read_enabled. Сначала общий флаг, затем явные ранние выходы.
+PASS wasm32 E07 in Python and Rust
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 O0 per profile 2 x 250 calls, three acquire sites per function, object bytes 992 / 928, equal object=False assembly=False
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 O1 per profile 2 x 250 calls, three acquire sites per function, object bytes 592 / 592, equal object=False assembly=False
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 O2 per profile 2 x 250 calls, three acquire sites per function, object bytes 592 / 592, equal object=False assembly=False
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 O3 per profile 2 x 250 calls, three acquire sites per function, object bytes 592 / 592, equal object=False assembly=False
+PASS QEMU user riscv64 3 CPU profiles
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 O0 per profile 2 x 250 calls, three acquire sites per function, object bytes 1248 / 1176, equal object=False assembly=False
+PASS QEMU user riscv64 3 CPU profiles
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 O1 per profile 2 x 250 calls, three acquire sites per function, object bytes 768 / 768, equal object=False assembly=False
+PASS QEMU user riscv64 3 CPU profiles
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 O2 per profile 2 x 250 calls, three acquire sites per function, object bytes 768 / 768, equal object=False assembly=False
+PASS QEMU user riscv64 3 CPU profiles
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 O3 per profile 2 x 250 calls, three acquire sites per function, object bytes 768 / 768, equal object=False assembly=False
+PASS QEMU user x86_64 1 CPU profiles
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 O0 per profile 2 x 250 calls, three acquire sites per function, object bytes 904 / 848, equal object=False assembly=False
+PASS QEMU user x86_64 1 CPU profiles
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 O1 per profile 2 x 250 calls, three acquire sites per function, object bytes 552 / 552, equal object=False assembly=False
+PASS QEMU user x86_64 1 CPU profiles
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 O2 per profile 2 x 250 calls, three acquire sites per function, object bytes 552 / 552, equal object=False assembly=False
+PASS QEMU user x86_64 1 CPU profiles
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 O3 per profile 2 x 250 calls, three acquire sites per function, object bytes 552 / 552, equal object=False assembly=False
+
+Хост, 2 000 вызовов. QEMU user, 10 000 вызовов. Запусков на плате не было.

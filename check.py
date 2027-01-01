@@ -77,6 +77,23 @@ Evidence = tuple[Outcome, Outcome]
 NO_EVIDENCE: Evidence = ((), ())
 
 
+def common_outcome(left, right):
+    """Keep only identical evaluated predicates on the same scalar version."""
+    # A stored flag with no proof for this bit contributes no common
+    # fact. Only a literal in the selection itself can force one arm.
+    if not left or not right:
+        return ()
+    if left is right:
+        return left
+    if len(left) == len(right) == 1:
+        x, y = left[0], right[0]
+        if x is y or (x.truth == y.truth and x.predicate == y.predicate and x.version == y.version):
+            return left
+        return ()
+    keys = {(t.predicate, t.version, t.truth) for t in right}
+    return tuple(t for t in left if (t.predicate, t.version, t.truth) in keys)
+
+
 @dataclass(frozen=True, slots=True)
 class Value:
     ref: Ref
@@ -460,13 +477,14 @@ def incompatible_literal(expr, truth):
     return expr.op == 'const' and expr.args[0].width == 1 and expr.args[0].value != truth
 
 
-def flag_outcome(env, rhs, outcome):
+def flag_outcome(env, rhs, outcome, *, aliases_only=False):
     """Project one forced outcome. A lexical when alias is not a second read."""
     pending = [(rhs, outcome, {})]
     expanded = set()
     found = {}
     while pending:
         expr, truth, scope = pending.pop()
+        inherited = ()
         if expr.op == '!':
             pending.append((expr.args[0], not truth, scope))
         elif incompatible_literal(expr, truth):
@@ -474,6 +492,8 @@ def flag_outcome(env, rhs, outcome):
         elif pair := compared_flag(expr, truth):
             pending.append((*pair, scope))
         elif expr.op == 'choice':
+            if aliases_only:
+                continue
             binder, subject, _, tree = expr.args
             if binder:
                 scope = {**scope, binder.s: (subject, scope)}
@@ -492,7 +512,12 @@ def flag_outcome(env, rhs, outcome):
                     if incompatible_literal(constant, truth):
                         pending.append((other, truth, scope))
                         break
+                else:
+                    if not aliases_only:
+                        inherited = common_flags(env, left, right, truth)
         elif expr.op == 'select':
+            if aliases_only:
+                continue
             condition, yes, no = expr.args
             # Identical local results carry their original facts. The
             # selector still executes, even if it reads a signal.
@@ -508,6 +533,8 @@ def flag_outcome(env, rhs, outcome):
             if reject_yes or reject_no:
                 pending.append((no if reject_yes else yes, truth, scope))
                 pending.append((condition, not reject_yes, scope))
+            elif not aliases_only:
+                inherited = common_flags(env, yes, no, truth)
         elif expr.op == 'name':
             if expr.t.s in scope:
                 subject, outer = scope[expr.t.s]
@@ -516,18 +543,36 @@ def flag_outcome(env, rhs, outcome):
                     expanded.add(key)
                     pending.append((subject, truth, outer))
                 continue
-            inherited = env.names[expr.t.s].evidence[truth]
-            if inherited is None:
-                return None
-            for test in inherited:
-                if (word := env.names.get(test.subject)) and word.ref == test.version:
-                    found[id(test.condition), test.truth] = test
-        elif test := saved_test(env, expr, truth):
+            # A lexical when binder is local to the outer projection.
+            if word := env.names.get(expr.t.s):
+                inherited = word.evidence[truth]
+        elif not aliases_only and (test := saved_test(env, expr, truth)):
             found[id(expr), truth] = test
+        if inherited is None:
+            return None
+        for test in inherited:
+            if (word := env.names.get(test.subject)) and word.ref == test.version:
+                found[id(test.condition), test.truth] = test
         if len(found) > MAX_DEPTH:
             # Never present a partial projection as the complete set.
             return ()
     return tuple(found.values())
+
+
+def alias_outcome(env, expr, truth):
+    # One extra walk down forced operands. It cannot start another search
+    # for alternatives, introduce a fresh predicate or follow a local binder.
+    if expr.op == 'name':
+        value = env.names.get(expr.t.s)
+        return value.evidence[truth] if value else ()
+    if expr.op not in ('select', '!', '==', '!='):
+        return ()
+    return flag_outcome(env, expr, truth, aliases_only=True)
+
+
+def common_flags(env, left, right, truth):
+    first = alias_outcome(env, left, truth)
+    return common_outcome(first, alias_outcome(env, right, truth)) if first else ()
 
 
 def flag_evidence(env, rhs):
@@ -717,7 +762,7 @@ def narrow(env, cond, truth, uses=None):
             for test in value.evidence[truth] or ():
                 if (source := env.names.get(test.subject)) and source.ref == test.version:
                     if uses is not None:
-                        uses[test.predicate, test.version] = None
+                        uses[test.predicate, test.version, test.truth] = None
                     narrow(env, test.condition, test.truth)
         return
     if pair := compared_flag(cond, truth):
@@ -731,7 +776,7 @@ def narrow(env, cond, truth, uses=None):
         # Project the existing tests without executing either operand again.
         for test in flag_outcome(env, cond, truth) or ():
             if uses is not None:
-                uses[test.predicate, test.version] = None
+                uses[test.predicate, test.version, test.truth] = None
             narrow(env, test.condition, test.truth)
         return
     if cond.op == 'either':
@@ -1038,11 +1083,22 @@ class Checker:
             if attempt is not None and self.trace is not None:
                 self.trace.test(self, *attempt, env, test.ref)
             yes, no = self.labels()
-            uses = {}
+            negative, positive = {}, {}
             other = env.fork()
-            narrow(other, condition, False, uses)
-            narrow(env, condition, True, uses)
-            self.terminate(Branch(at, test.ref, yes, no, tuple(uses)))
+            narrow(other, condition, False, negative)
+            narrow(env, condition, True, positive)
+            if negative or positive:
+                # Liveness is shared, but each edge must consume only its own
+                # tests in source order. The CFG can infer a stronger outcome
+                # than the source checker, especially on contradictory paths.
+                uses = {}
+                edges = tuple(
+                    tuple((uses.setdefault((pred, word), len(uses)), bit) for pred, word, bit in row)
+                    for row in (negative, positive)
+                )
+                self.terminate(Branch(at, test.ref, yes, no, tuple(uses), edges))
+            else:
+                self.terminate(Branch(at, test.ref, yes, no))
             return (yes, env), (no, other)
 
         if self.value_depth >= MAX_DEPTH:
@@ -1656,7 +1712,20 @@ class Checker:
                 ref = self.fresh(old.w, old.ref.domain)
                 incoming = tuple((label, path.names[key].ref) for label, path in paths.items())
                 self.instructions.append(ScalarPhi(token, key, ref, incoming))
-            result.names[key] = Value.joined(values, ref, origin)
+            joined = Value.joined(values, ref, origin)
+            if old.w == 1 and ref != a.ref:
+                # The CFG verifier sees every incoming definition, including
+                # edges that only the source interval analysis found dead.
+                negative, positive = left.names[key].evidence
+                for path in others:
+                    row = path.names[key].evidence
+                    negative = common_outcome(negative, row[0])
+                    positive = common_outcome(positive, row[1])
+                    if not negative and not positive:
+                        break
+                if negative or positive:
+                    joined = replace(joined, evidence=(negative, positive))
+            result.names[key] = joined
         for i in sorted(left.pending.keys() - base.pending.keys()):
             inputs = tuple((label, path.pending[i][1]) for label, path in paths.items())
             ref = inputs[0][1]
