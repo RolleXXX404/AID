@@ -75,6 +75,20 @@ def cases():
 
 
 class PatternFacts(unittest.TestCase):
+    def test_numeric_selector_keeps_and_checks_the_actual_capture(self):
+        src = LOOKUP.replace('x:u32', 'x:u32,y:u32').replace('in 0..4', '2')
+        m = compile_source(src)
+        graph = m.graphs['f']
+        entry = graph.blocks[0]
+        capture, test = entry.instructions
+        self.assertEqual((capture.op, test.op), ('bind', '=='))
+        self.assertEqual(test.args[0], capture.result)
+        self.assertEqual(capture.args, (Ref('p0', 32),))
+        bad = replace(capture, args=(Ref('p1', 32),))
+        blocks = (replace(entry, instructions=(bad, test)), *graph.blocks[1:])
+        with self.assertRaises(InvalidGraph):
+            verify_graph(m.procs['f'], replace(graph, blocks=blocks), m.target)
+
     def test_decisions(self):
         for source, code in cases():
             with self.subTest(source=source):

@@ -7,6 +7,7 @@ from types import MappingProxyType
 import signedmath as sm
 import floatmath as fm
 from syntax import F32, F64, INTEGER_TARGETS, OPS, has_fp_type
+from choices import original as pattern_origin
 import casts
 from ownership import Rights
 from flow import Store, Change, LoanRef, Slice, Walk, Repeat, Step, SumLimits
@@ -217,7 +218,7 @@ class State:
 
     def place(self, node):
         if node.op == 'name':
-            return self.names, node.t.s
+            return self.names, pattern_origin(node).t.s
         if node.op == 'member':
             return self.cells, (node.t.s, node.args[0])
         if node.op == 'row_field' and (index := literal(node.args[0])) is not None:
@@ -506,6 +507,7 @@ def narrow_alternatives(env, condition, truth):
                 return
         else:
             return
+        subject = pattern_origin(subject)
         if subject.op != 'name' or name is not None and subject.t.s != name:
             return
         name = subject.t.s

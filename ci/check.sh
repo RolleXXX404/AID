@@ -42,6 +42,7 @@ case "$1" in
         python3 -B -u -m verification.records_host
         python3 -B -u -m verification.arithmetic.interval_edges
         python3 -B -u -m verification.arithmetic.branch_edges
+        PYTHONPATH=tests python3 -B -m unittest -v test_reviewed.ReviewTests.test_all_reviews_are_accounted_for
         PYTHONPATH=tests python3 -B -m unittest -v \
             test_guide test_intervals test_interval_fusion test_cell_evidence test_join_evidence \
             test_computed_guards test_pattern_facts test_boolean test_logic test_front \

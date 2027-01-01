@@ -442,6 +442,21 @@ def refine_interval(frame, ref, first, last, inside):
             frame.excluded[ref] = bits
 
 
+def pattern_origin(frame, ref, producers):
+    """Recover the operand from a verified bind, never from a name alone."""
+    origin = producers.get(ref) if producers else None
+    if origin and origin.op == 'bind' and origin.token.s.startswith('$when'):
+        source, = origin.args
+        definition = producers.get(source)
+        if definition and definition.op not in ('bind', 'limit', 'to_int'):
+            return ref
+        if source in frame.scalars:
+            return source
+        if source.domain and frame.casts.get(Ref(source.key, source.width)) == source.domain:
+            return source
+    return ref
+
+
 def refine_alternatives(frame, root, truth, producers):
     """Recover a union only from tests on the exact same SSA operand."""
     pending = [root.result]
@@ -474,6 +489,7 @@ def refine_alternatives(frame, root, truth, producers):
         intervals.append((start.key, end.key))
     if word is None or fm.real(word.domain):
         return
+    word = pattern_origin(frame, word, producers)
     lo, hi = frame.bounds(word)
     if word not in frame.scalars:
         # A checked nominal view can refer to an underlying integer SSA word.
@@ -510,6 +526,7 @@ def refine(frame, comparison, truth, producers=None):
         return
     if comparison is not None and comparison.op in ('in', '!in'):
         subject, lo, hi = comparison.args
+        subject = pattern_origin(frame, subject, producers)
         refine_interval(frame, subject, lo.key, hi.key, truth == (comparison.op == 'in'))
         return
     if comparison is not None and comparison.op in casts.TESTS:
@@ -544,6 +561,8 @@ def refine(frame, comparison, truth, producers=None):
         op = op.translate(str.maketrans('<>', '><'))
     if type(var.key) is int:
         return
+    if type(bound.key) is int:
+        var = pattern_origin(frame, var, producers)
     if not truth:
         op = {'==': '!=', '!=': '==', '>': '<=', '<=': '>', '>=': '<', '<': '>='}[op]
     if type(bound.key) is not int:
@@ -785,7 +804,8 @@ def last_scalar_uses(graph: Graph) -> dict[str, int] | None:
                 for _, start, _ in inst.carried:
                     touch(start, i)
             elif isinstance(inst, Compute):
-                until = max(i, last.get(inst.result.key, i)) if inst.op in predicates else i
+                capture = inst.op == 'bind' and inst.token.s.startswith('$when')
+                until = max(i, last.get(inst.result.key, i)) if inst.op in predicates or capture else i
                 for operand in inst.args:
                     touch(operand, until)
             elif isinstance(inst, (Phi, ScalarPhi)):

@@ -14,13 +14,23 @@ class RangePattern(Node):
     __slots__ = ()
 
 
+class CapturedName(Node):
+    """Read the hidden binding and refine the source name it captured."""
+
+    __slots__ = ()
+
+
+def original(node):
+    return node.args[0] if isinstance(node, CapturedName) else node
+
+
 class Patterns:
     def __init__(self, parser, binder, stable, depth):
         self.p = parser
         self.depth = depth
-        # A plain local already names the evaluated word. Any computed
-        # subject has one binding, explicit or hidden, throughout the tests.
-        self.subject = stable or (Node(binder, 'name') if binder else None)
+        self.subject = Node(binder, 'name') if binder else None
+        if stable:
+            self.subject = CapturedName(binder, 'name', (stable,))
         self.domain = None
         self.seen = []
         self.types = set()
@@ -61,7 +71,7 @@ class Patterns:
             if self.domain or self.boolean or (ty.s, negative) in self.types:
                 ty.fail('E92', 'mixed or repeated type pattern')
             self.types.add((ty.s, negative))
-            return Node(token, '!is' if negative else 'is', (self.subject, d))
+            return Node(token, '!is' if negative else 'is', (original(self.subject), d))
         if token.s == 'in':
             p.take()
             lo, hi = p.interval_bounds(token)
