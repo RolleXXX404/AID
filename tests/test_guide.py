@@ -2,6 +2,7 @@
 
 import json
 from pathlib import Path
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -10,7 +11,9 @@ import unittest
 from aidguide import catalog, render
 from check import compile_with_proofs
 from diagnostics import HELP
+from model import run
 from sumsq import require_sumsq
+from syntax import AidError
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -66,6 +69,60 @@ class GuideTests(unittest.TestCase):
         ):
             with self.assertRaises(ValueError):
                 render(query)
+
+    def test_loans_include_effectful_read_and_a_complete_caller(self):
+        source = render(['loan', '--example'])
+        module, _ = compile_with_proofs(source)
+        self.assertIn('return read_sample(&s);', source)
+        self.assertEqual(run(module, 'get', [dict(value=71)])['result'], 71)
+        for i in (0, 1):
+            position = source.index('uses [read(s)]', source.index('proc get') if i else 0)
+            wrong = source[:position] + source[position:].replace('uses [read(s)]', 'uses []', 1)
+            with self.assertRaisesRegex(AidError, 'E21'):
+                compile_with_proofs(wrong)
+
+    def test_model_and_interval_navigation(self):
+        for key, name in (
+            ('in', 'intervals'),
+            ('!in', 'intervals'),
+            ('--policy', 'model'),
+            ('--from-session', 'sessions'),
+            ('--session', 'sessions'),
+            ('--where', 'cases'),
+            ('--from-trace', 'cases'),
+        ):
+            self.assertEqual(render([key]), render([name]))
+        m, _ = compile_with_proofs(render(['in', '--example']))
+        for n in range(6):
+            r = run(m, 'ticket', [n, [10, 20, 30, 40]])
+            self.assertEqual(r['result'], n * 10 if 1 <= n <= 4 else 0)
+        m, _ = compile_with_proofs(render(['sessions', '--example']))
+        for n, op, rc, value in [(0, 0, 0, 0), (3, 7, 0, 4), (4, 7, 1, 4)]:
+            row = run(m, 'change', [dict(count=n), op])
+            self.assertEqual(row['result'], rc)
+            self.assertEqual(run(m, 'observe', [row['objects']['s']])['result'], value)
+
+    def test_journal_commands_are_a_reproducible_pair(self):
+        body = json.loads(render(['sessions', '--json']))['topics'][0]['text']
+        commands = [shlex.split(line) for line in body.splitlines() if line.startswith('  aid ')]
+        self.assertEqual([cmd[:2] for cmd in commands], [['aid', 'model'], ['aid', 'cases']])
+        with tempfile.TemporaryDirectory() as work:
+            for status, command in enumerate(commands):
+                args = [str(ROOT / a) if a.startswith('examples/') else a for a in command]
+                p = subprocess.run(
+                    [sys.executable, '-B', ROOT / args[0], *args[1:]],
+                    cwd=work,
+                    capture_output=True,
+                    timeout=60,
+                )
+                self.assertEqual(p.returncode, status, p.stderr)
+                self.assertFalse(p.stderr)
+                report = json.loads(p.stdout)
+                if status:
+                    self.assertEqual((report['checked'], report['session']['steps']), (3, 4))
+                    self.assertEqual(report['difference']['path'], ['objects', 's', 'head'])
+                else:
+                    self.assertEqual((report['status'], report['can_stop']), ('executed', True))
 
     def test_cli_examples_and_stdin_work_outside_checkout(self):
         with tempfile.TemporaryDirectory() as work:
