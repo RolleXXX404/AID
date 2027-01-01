@@ -180,7 +180,7 @@ class State:
         )
 
     def remember_order(self, left, right, op):
-        if (left.op != 'name' or right.op != 'name'
+        if (left.op != 'name' or right.op != 'name' or left.t.s == right.t.s
                 or left.t.s in self.mutable or right.t.s in self.mutable):
             return
         x, y = self.names.get(left.t.s), self.names.get(right.t.s)
@@ -452,6 +452,11 @@ def masked_edge(env, subject, op, k):
 
 def narrow_pair(env, cond, op, left, right):
     """Intersect stable names with proven outer bounds from one evaluation."""
+    if left.ref == right.ref:
+        # A self-comparison gives no new numerical bounds. Check an
+        # impossible arm under its original facts, in either operand order.
+        env.dead |= op in ('<', '>', '!=')
+        return
     for node, value, other, relation in (
         (cond.args[0], left, right, op),
         (cond.args[1], right, left, op.translate(str.maketrans('<>', '><'))),

@@ -6,7 +6,7 @@ from typing import get_type_hints
 import unittest
 
 from check import State, Value, compile_source, compile_with_proofs
-from flow import Compute, Graph
+from flow import Compute, Graph, Ref
 from flowcheck import InvalidGraph, verify_graph
 from model import run
 from syntax import AidError, Node
@@ -19,9 +19,42 @@ SIZE = """proc f(n:u32, bytes:u32)->u32 uses[] {
 INDEX = 'proc f(a:view<u32,4>,x:u32,n:u32)->u32 uses[read(a)]{guard n<=4 else return 0;guard x<n else return 0;return a[x];}'
 FAMILY = 'const TRIES:u32=4;proc f()->u32 uses[] ensures [all i in 0..TRIES-1 {i<3}] {return 1;}'
 RETRY = 'proc f(s:signal<u32>,n:u32)->u32 uses[acquire(s)]{guard n<=7 else return 0;let mut x:u32=0;do limit 3{x=acquire(s);}when x>=n exhausted return 0;return x+1;}'
+SAME = """proc f(x:u32, y:u32)->u32 uses[] {
+    let d:u32 = when { x!=x -> 4294967295; else -> 1; };
+    return d+1;
+}"""
+SAVED = """proc f(s:signal<u32>)->u32 uses[acquire(s)] {
+    let n=acquire(s);
+    let d:u32=when {n!=n -> 4294967295; else -> 1;};
+    return d+1;
+}"""
+
+
+def self_comparisons():
+    for ty in ('u32', 'u64', 'i32', 'i64'):
+        start = f'proc f(x:{ty})->{ty} uses[]{{'
+        for cond in ('x<x', 'x>x', 'x!=x'):
+            for expr in ('x+1', 'x-1'):
+                yield start + f'guard {cond} else return 0;return {expr};}}', 'E16'
+            yield start + f'let mut d:{ty}=1;if {cond}{{d=x;}}return d+1;}}', 'OK'
+        for cond in ('x>=x', 'x<=x', 'x==x'):
+            yield start + f'if {cond}{{return 0;}}return x+1;}}', 'E16'
+            yield start + f'let mut d=x;if {cond}{{d=1;}}return d+1;}}', 'OK'
+    yield SAME, 'OK'
+    yield SAME.replace('x!=x', 'x!=y'), 'E16'
+    yield SAVED, 'OK'
+    yield SAVED.replace('n!=n', 'n!=acquire(s)'), 'E16'
+    yield SAVED.replace('let n=acquire(s);', '').replace('n!=n', 'acquire(s)!=acquire(s)'), 'E16'
+    for ty in ('float', 'double'):
+        yield SAME.replace('x:u32', 'x:' + ty).replace('uses[]', 'uses[fp]'), 'E16'
+    yield (
+        'proc f(x:u32,q:slot<u32,1>)->u32 uses[publish(q) on 0]{if x!=x {publish q->0;} cancel q->1;}',
+        'E32',
+    )
 
 
 def computed_cases():
+    yield from self_comparisons()
     for src in [SIZE, INDEX, RETRY, FAMILY]:
         yield src, 'OK'
     for old, new, status in [
@@ -79,6 +112,21 @@ def computed_cases():
 
 
 class ComputedTests(unittest.TestCase):
+    def test_self_comparison_depends_on_definition(self):
+        m = compile_source(SAME)
+        graph = m.graphs['f']
+        self.assertEqual(run(m, 'f', [1, 0])['result'], 2)
+        entry = graph.blocks[0]
+        (test,) = entry.instructions
+        self.assertEqual(test.args[0], test.args[1])
+        different = replace(test, args=(test.args[0], Ref('p1', 32)))
+        blocks = (replace(entry, instructions=(different,)), *graph.blocks[1:])
+        with self.assertRaisesRegex(InvalidGraph, 'outside 32 bits'):
+            verify_graph(m.procs['f'], replace(graph, blocks=blocks), m.target)
+        m = compile_source(SAVED)
+        self.assertEqual(m.ir.count('load atomic i32'), 1)
+        self.assertEqual(run(m, 'f', [dict(reads=[0, 1])])['events'], [['acquire', 's']])
+
     def test_comparison_type_can_be_resolved_by_tools(self):
         self.assertEqual(get_type_hints(State)['comparison'], tuple[Node, Value, Value] | None)
 

@@ -213,6 +213,7 @@ impl<'s> State<'s> {
         let y = b.at.text;
         if !matches!(a.kind, Expr::Name)
             || !matches!(b.kind, Expr::Name)
+            || x == y
             || self.mutable.contains(x)
             || self.mutable.contains(y)
         {
@@ -568,6 +569,16 @@ fn refine_pair(
     truth: bool,
     facts: Compared,
 ) {
+    // Both names refer to the current binding. Never use textual equality
+    // of two computations, which could be independent observations.
+    let [a, b] = ids;
+    if matches!(nodes[a].kind, Expr::Name)
+        && matches!(nodes[b].kind, Expr::Name)
+        && nodes[a].at.text == nodes[b].at.text
+    {
+        state.dead |= matches!(op, "!=" | "<" | ">") == truth;
+        return;
+    }
     for (i, id) in ids.into_iter().enumerate() {
         if !matches!(nodes[id].kind, Expr::Name) {
             continue;

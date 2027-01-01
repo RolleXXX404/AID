@@ -486,6 +486,11 @@ def refine(frame, comparison, truth, producers=None):
         # definitions actually compared on this edge. Never consult the AST.
         if var.domain != bound.domain or var.domain is not None and not sm.signed(var.domain):
             return
+        if var == bound:
+            # One integer definition cannot differ from itself. Never
+            # overwrite its bounds with one of two contradictory projections.
+            frame.dead |= op not in ('==', '<=', '>=')
+            return
         (a, b), (c, d) = frame.bounds(var), frame.bounds(bound)
         if op in ('>', '>='):
             var, bound = bound, var
