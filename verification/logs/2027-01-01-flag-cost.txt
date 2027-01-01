@@ -1,0 +1,19 @@
+2027-01-01 UTC, Linux AArch64, CPU 6, Python 3.13.5, libz3 4.13.3
+20 paired runs, including synthetic chains. The first run preceded the additional plain control option.
+$ taskset -c 6 python3 -B -m verification.arithmetic.flag_cost --pairs 20
+Python 3.13.5, control flowcheck.py from 49e9cc91db5d7fb16dfa7c892c42cc6d966a1983, 20 pairs after two warmup pairs
+Columns: control, candidate. Ratio: control/candidate within each pair.
+alias-32 {"raw_sha256": "5ed101fb9e81e34a3f52019a6ebe9d0b99edec23253086d4e5f7d2580f6d5f77", "median_ms": [8.722, 7.87], "p95_ms": [8.872, 8.039], "median_ratio": 1.102}
+alias-128 {"raw_sha256": "5fb603fe2731dd6bb7a26172d9b2bd503a074211ae7c869cd5e16e21caccd5c5", "median_ms": [43.581, 27.59], "p95_ms": [44.033, 28.409], "median_ratio": 1.573}
+alias-512 {"raw_sha256": "4909fd49900fbd0eb9aac2de01a4fe4bad07df52b83225da14f592a17773e601", "median_ms": [373.906, 110.101], "p95_ms": [378.019, 110.956], "median_ratio": 3.393}
+flags {"raw_sha256": "3c00b4f5d96256f2c8290ad1922a8ca51bf25b43b0bbea0ebcbc303762914e54", "median_ms": [63.127, 63.444], "p95_ms": [70.016, 65.934], "median_ratio": 0.998}
+short_circuit {"raw_sha256": "4bb0b1bad447a9716cd5a378553336b5862d137336db2c04181210a3d7a05ec2", "median_ms": [77.444, 78.926], "p95_ms": [105.247, 174.632], "median_ratio": 0.985}
+
+80 paired runs on the representative programs, with contracts and without.
+$ taskset -c 6 python3 -B -m verification.arithmetic.flag_cost --pairs 80 --examples-only
+Python 3.13.5, control flowcheck.py from 49e9cc91db5d7fb16dfa7c892c42cc6d966a1983, 80 pairs after two warmup pairs
+Columns: control, candidate. Ratio: control/candidate within each pair.
+flags {"raw_sha256": "3c00b4f5d96256f2c8290ad1922a8ca51bf25b43b0bbea0ebcbc303762914e54", "median_ms": [76.65, 76.13], "p95_ms": [118.825, 103.88], "median_ratio": 1.036}
+flags-plain {"raw_sha256": "3c00b4f5d96256f2c8290ad1922a8ca51bf25b43b0bbea0ebcbc303762914e54", "median_ms": [2.361, 2.346], "p95_ms": [2.818, 2.756], "median_ratio": 1.0}
+short_circuit {"raw_sha256": "4bb0b1bad447a9716cd5a378553336b5862d137336db2c04181210a3d7a05ec2", "median_ms": [85.086, 84.557], "p95_ms": [107.462, 105.436], "median_ratio": 1.005}
+short_circuit-plain {"raw_sha256": "4bb0b1bad447a9716cd5a378553336b5862d137336db2c04181210a3d7a05ec2", "median_ms": [3.456, 3.446], "p95_ms": [3.762, 3.762], "median_ratio": 1.002}

@@ -6,7 +6,7 @@ import unittest
 
 from check import compile_source
 from flow import Compute, Ref, ScalarPhi
-from flowcheck import InvalidGraph, verify_graph
+from flowcheck import InvalidGraph, Verifier, verify_graph
 from model import run
 from syntax import AidError
 
@@ -259,3 +259,43 @@ class SavedFlags(unittest.TestCase):
         m = compile_source(src)
         self.assertEqual(m.ir.count('icmp ult'), 1)
         self.assertEqual(run(m, 'f', [3, [11, 22, 33, 44]])['result'], 44)
+
+    def test_graph_cache_retains_polarity_and_checks_each_path_again(self):
+        src = """proc f(n:u32,b:bool,t:view<u32,4>)->u32 uses[read(t)]{
+            let ok=n<4;
+            if b {
+                guard n<2 else return 9;
+                guard ok else return 9;
+                return t[n];
+            }
+            if !ok {return n-4;}
+            return t[n];
+        }"""
+        m = compile_source(src)
+
+        class Count(Verifier):
+            def __init__(self):
+                super().__init__(m.procs['f'], m.target)
+                self.resolutions = []
+
+            def resolve_flag(self, key):
+                self.resolutions.append(key)
+                return super().resolve_flag(key)
+
+        verifier = Count()
+        verifier.verify(m.graphs['f'])
+        self.assertEqual(len(verifier.resolutions), 2)
+        self.assertEqual({bit for _, bit in verifier.resolutions}, {False, True})
+        self.assertFalse(Count().resolved_flags)
+        for n, b in product((0, 1, 2, 3, 4, 10), (False, True)):
+            expected = 9 if b and n >= 2 else 50 + n if n < 4 else n - 4
+            self.assertEqual(run(m, 'f', [n, b, [50, 51, 52, 53]])['result'], expected)
+        # A cached interval from the first arm would incorrectly certify this index.
+        bad = src.replace('view<u32,4>', 'view<u32,2>')
+        with self.assertRaisesRegex(AidError, 'E24'):
+            compile_source(bad)
+        proc = m.procs['f']
+        token, table = proc.params[-1]
+        params = (*proc.params[:-1], (token, replace(table, size=2)))
+        with self.assertRaisesRegex(InvalidGraph, 'unproven index'):
+            verify_graph(replace(proc, params=params), m.graphs['f'], m.target)

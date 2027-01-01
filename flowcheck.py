@@ -16,7 +16,7 @@ from syntax import has_fp_type
 from flow import Branch, Change, Checked, Compute, Finish, Graph, Jump, LoanRef, Phi, ScalarPhi, Ref, Slice, Stage, Store
 from flowshape import InvalidGraph, Representation, require
 from flow import Walk, Repeat, Step, SumLimits
-from syntax import MAX_STEPS, MAX_WALK
+from syntax import MAX_DEPTH, MAX_STEPS, MAX_WALK
 from ownership import Rights
 from syntax import MAX_CALL_DEPTH, MAX_CALLS, AidError, Domain, Procedure, Token
 
@@ -874,6 +874,7 @@ class Verifier:
         self.keys = set()
         self.producers = {}
         self.implications = {}
+        self.resolved_flags = {}
         entry = Frame({}, {}, set())
         self.incoming = {'entry': {'': entry}}
         self.joins = set()
@@ -1480,13 +1481,23 @@ class Verifier:
             if type(x.key) is int:
                 x, y = y, x
             if type(y.key) is int:
-                word = pattern_origin(frame, x, self.producers)
+                word = pattern_origin(frame, x, self.producers) if frame is not None else x
                 return word, truth ^ (producer.op == '!=') ^ (y.key == 0)
         return None
 
-    def saved_implications(self, frame, flag, outcome):
-        """Resolve an SSA DAG once. A contradictory literal cancels the set."""
-        pending = [(flag, outcome)]
+    def saved_implications(self, flag, outcome):
+        """Cache producer identities for this graph only, never path bounds."""
+        key = flag, outcome
+        if key in self.resolved_flags:
+            return self.resolved_flags[key] or ()
+        tests = self.resolve_flag(key)
+        if tests is None or len(tests) <= MAX_DEPTH:
+            self.resolved_flags[key] = tests
+        return tests or ()
+
+    def resolve_flag(self, root):
+        """A contradictory literal cancels the whole set, even through an alias."""
+        pending = [root]
         seen = set()
         tests = []
         while pending:
@@ -1497,22 +1508,32 @@ class Verifier:
             tested, truth = key
             if type(tested.key) is int:
                 if tested.key != truth:
-                    return ()
+                    return None
+                continue
+            if key in self.resolved_flags:
+                cached = self.resolved_flags[key]
+                if cached is None:
+                    return None
+                for test, bit in cached:
+                    identity = test.result, bit
+                    if identity not in seen:
+                        tests.append((test, bit))
+                        seen.add(identity)
                 continue
             if key in self.implications:
                 required = self.implications[key]
                 if not required:
-                    return ()
+                    return None
                 pending.extend(required)
                 continue
             producer = self.producers.get(tested)
             if producer and producer.op == 'bind':
                 pending.append((producer.args[0], truth))
-            elif source := self.boolean_source(frame, producer, truth):
+            elif source := self.boolean_source(None, producer, truth):
                 pending.append(source)
             elif producer:
                 tests.append((producer, truth))
-        return tests
+        return tuple(tests)
 
     def branch_facts(self, path, tested, truth):
         while True:
@@ -1526,7 +1547,7 @@ class Verifier:
                 tested, truth = source
                 continue
             if producer and producer.op == 'bind':
-                for test, bit in self.saved_implications(path, tested, truth):
+                for test, bit in self.saved_implications(tested, truth):
                     self.refine_saved(path, test, bit)
                 return
             refine(path, producer, truth, self.producers)
