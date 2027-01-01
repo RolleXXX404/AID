@@ -36,7 +36,7 @@ impl<'s> Parser<'s> {
                     n
                 }
             }
-            Expr::Constant(n, t) if t.domain.is_none() => n,
+            Expr::Constant(n, t) if t.unsigned() => n,
             _ => return Err(len.at.error("E04", "slice length must be a constant")),
         };
         if !(1..=64).contains(&count) || count > u64::from(ty.count) {

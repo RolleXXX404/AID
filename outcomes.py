@@ -13,7 +13,7 @@ import subprocess
 from time import monotonic_ns
 
 from flow import Compute, Finish
-from mutation_model import Inconclusive, arguments, trace
+from mutation_model import Inconclusive, arguments, matches_model, trace
 from mutation_sites import Body, digest
 from semantic_verify import checked
 import solver_bridge
@@ -30,6 +30,11 @@ def alternatives(terms):
 
 def candidates(proc, graph, codes):
     domain = proc.returns
+    if proc.result == 1:
+        values = list(codes or (False, True))
+        if not values or any(type(v) is not bool for v in values):
+            raise ValueError('expected true or false for a boolean return')
+        return sorted(set(values))
     if real(domain):
         raise ValueError('outcomes requires an integer return code')
     if codes:
@@ -91,7 +96,7 @@ class Search:
             out['observations'] != observed
             or out['acquire_order'] != expected.get('acquire_order', [])
             or out['actions'] != expected['actions']
-            or out['result'] != int(expected['result'])
+            or not matches_model(out['result'], expected['result'], self.proc.returns)
             or not predicate(out)
         ):
             raise Inconclusive('the probe model did not reproduce the requested behavior')
@@ -214,7 +219,7 @@ def analyze(source, module, name, *, codes=(), signals=(), rust=False, budget_ms
     )
 
     def term(n):
-        return f'{result} == {n}'
+        return f'{result} == {str(n).lower()}'
 
     # Even an automatically discovered set is checked for missing results.
     try:

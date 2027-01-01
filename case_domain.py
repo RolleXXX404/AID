@@ -81,7 +81,7 @@ def bind(module, proc, where):
         require(call is not None, 'expected --where NAME or NAME(arg,...)')
         name, arguments = call.groups()
         predicate = public_procedure(module, name)
-        require(predicate.result == 32 and predicate.returns is None, f'{name} must return u32')
+        require(predicate.result in (1, 32) and predicate.returns is None, f'{name} must return bool or u32')
         formal = tuple(parameters(predicate))
         if arguments is None:
             labels = tuple(k for k, _ in formal)
@@ -114,8 +114,9 @@ class Admission:
     def accepts(self, data, *, reduction=False, explicit=False):
         for check, row in zip(self.checks, self.rows, strict=True):
             status = check.evaluate(self.module, data)
-            if status != 0:
-                require(not explicit, f'explicit input rejected by {check.name}={status}')
+            rejected = not status if type(status) is bool else status != 0
+            if rejected:
+                require(not explicit, f'explicit input rejected by {check.name}={str(status).lower()}')
                 row['rejected_shrinks' if reduction else 'rejected'] += 1
                 return False
         return True

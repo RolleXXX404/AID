@@ -6,7 +6,7 @@ from hashlib import sha256
 from types import MappingProxyType
 import signedmath as sm
 import floatmath as fm
-from syntax import F32, F64, INTEGER_TARGETS, has_fp_type
+from syntax import F32, F64, INTEGER_TARGETS, OPS, has_fp_type
 import casts
 from ownership import Rights
 from flow import Store, Change, LoanRef, Slice, Walk, Repeat, Step, SumLimits
@@ -533,6 +533,20 @@ def narrow(env, cond, truth):
     # edges are still type checked and retain all linear obligations.
     edge = 'true' if truth else 'false'
     env.path.append(Note(cond.t, f'{edge} branch of this condition'))
+    if cond.op == '!':
+        narrow(env, cond.args[0], not truth)
+        return
+    if cond.op == 'const' and cond.args[0].width == 1:
+        env.dead |= cond.args[0].value != truth
+        return
+    if cond.op == 'name':
+        value = env.names.get(cond.t.s)
+        if value and value.w == 1:
+            if value.lo <= int(truth) <= value.hi:
+                env.names[cond.t.s] = replace(value, lo=int(truth), hi=int(truth))
+            else:
+                env.dead = True
+        return
     if cond.op == 'either':
         narrow_alternatives(env, cond, truth)
         return
@@ -830,8 +844,6 @@ class Checker:
             path=env.fork()
             narrow(path,condition,i==0)
             v=self.value(path,branch,expected)
-            if v.w==1:
-                n.t.fail('E92','when expression requires scalar word results')
             expected=v.ref.domain or v.w
             paths.append((self.current,path,v))
             if not i:
@@ -848,6 +860,9 @@ class Checker:
 
     def compute(self, env, n, expected):
         t, op, args = n.t, n.op, n.args
+        if op == '!':
+            x = self.value(env, args[0], 1)
+            return Value(self.operation(t, op, 1, [x.ref]), 1 - x.hi, 1 - x.lo)
         if op in ('in', '!in'):
             subject, lo, hi = args
             x = self.value(env, subject)
@@ -1088,8 +1103,8 @@ class Checker:
             return top(self.operation(t, op, a.w, [a.ref, b.ref], domain=a.ref.domain))
         if a.ref.domain and not sm.signed(a.ref.domain) and op not in ('==', '!='):
             t.fail('E55', 'only equality is defined for nominal codes, use code() for integers')
-        if a.w == 1:
-            t.fail('E12', 'integer operand required')
+        if a.w == 1 and op not in ('==', '!='):
+            t.fail('E12', 'boolean operands only support equality and logical operators')
         if op in CMP:
             # Carry bounds with the branch, never re-evaluate either side.
             if (a.ref.domain is None or sm.signed(a.ref.domain)) and all(x.op not in ('lit', 'const') for x in args):
@@ -1632,6 +1647,8 @@ class Checker:
                 if name.s not in env.mutable:
                     name.fail('E82',f'{name.s} is not mutable')
                 old=env.names[name.s]
+                if old.w == 1 and OPS.get(rhs.op, 0) > 1:
+                    name.fail('E82', 'a bool cannot receive an arithmetic or bitwise update')
                 val=self.statement_value(env,rhs,old.ref.domain or old.w)
                 ref=self.operation(name,'bind',val.w,[val.ref],domain=val.ref.domain)
                 env.names[name.s]=replace(val,ref=ref,origin=Note(name,'assigned here'))
@@ -1640,8 +1657,6 @@ class Checker:
                 self.check_name(env, name)
                 val = self.statement_value(env, rhs, annotation)
                 if op=='var':
-                    if val.w==1:
-                        name.fail('E82','mutable bindings need a word type')
                     env.mutable.add(name.s)
                 ref = self.operation(name, 'bind', val.w, [val.ref], domain=val.ref.domain)
                 if op == 'let' and rhs.op == 'name':

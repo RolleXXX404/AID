@@ -208,6 +208,7 @@ struct Proof<'a, 's> {
     params: BTreeMap<&'s str, (usize, Type)>,
     input: BTreeMap<String, String>,
     signed_names: BTreeMap<String, u8>,
+    boolean_names: BTreeSet<String>,
     float_names: BTreeMap<String, u8>,
     exits: Vec<Exit<'s>>,
     steps: Vec<String>,
@@ -247,6 +248,13 @@ fn sort(width: u8) -> String {
     }
 }
 fn bv(value: u64, width: u8) -> String {
+    if width == 1 {
+        return match value {
+            0 => "false".into(),
+            1 => "true".into(),
+            _ => unreachable!("checked bool literal"),
+        };
+    }
     format!("(_ bv{value} {width})")
 }
 
@@ -560,7 +568,9 @@ impl<'a, 's> Proof<'a, 's> {
         if !self.input.contains_key(&key) {
             self.input.insert(key.clone(), display);
             writeln!(self.smt, "(declare-const {key} {})", sort(ty.width)).unwrap();
-            if signed(ty.domain) {
+            if ty.width == 1 {
+                self.boolean_names.insert(key.clone());
+            } else if signed(ty.domain) {
                 self.signed_names.insert(key.clone(), ty.width);
             } else if floating(ty.domain) {
                 self.float_names.insert(key.clone(), ty.width);
@@ -1018,11 +1028,8 @@ impl<'a, 's> Proof<'a, 's> {
                     apply(x.at.text, &a, &b)
                 }
             }
-            Expr::Prefix(_)
-            | Expr::Not(_)
-            | Expr::Outcome(_)
-            | Expr::History(..)
-            | Expr::Before(..) => {
+            Expr::Not(id) => format!("(not {})", self.program_value(state, *id)),
+            Expr::Prefix(_) | Expr::Outcome(_) | Expr::History(..) | Expr::Before(..) => {
                 unreachable!("ghost instruction in executable code")
             }
         };
@@ -1907,7 +1914,7 @@ impl<'a, 's> Proof<'a, 's> {
                 return Err(base.error("E24", "negative record index"));
             }
             Expr::Literal(k) => k,
-            Expr::Constant(k, t) if t.domain.is_none() => k,
+            Expr::Constant(k, t) if t.unsigned() => k,
             _ => return Err(sub.at.error("E70", "expected a constant record index")),
         };
         if row >= u64::from(ty.count) {
@@ -2022,7 +2029,7 @@ impl<'a, 's> Proof<'a, 's> {
                                 return Err(inner.at.error("E24", "negative index"));
                             }
                             Expr::Literal(k) => k,
-                            Expr::Constant(k, ty) if ty.domain.is_none() => k,
+                            Expr::Constant(k, ty) if ty.unsigned() => k,
                             _ => {
                                 return Err(sub
                                     .at
@@ -2052,7 +2059,7 @@ impl<'a, 's> Proof<'a, 's> {
                         return Err(at.error("E24", "negative index"));
                     }
                     Expr::Literal(k) => k,
-                    Expr::Constant(k, ty) if ty.domain.is_none() => k,
+                    Expr::Constant(k, ty) if ty.unsigned() => k,
                     _ => return Err(sub.at.error("E70", "expected a constant record index")),
                 };
                 self.access(at, idx, false)?
@@ -2209,7 +2216,7 @@ impl<'a, 's> Proof<'a, 's> {
                         defined: format!("(and {} {} {guard})", a.defined, b.defined),
                     });
                 }
-                if a.ty.width == 1 || (a.ty.domain.is_some() && !matches!(at.text, "==" | "!=")) {
+                if (a.ty.width == 1 || a.ty.domain.is_some()) && !matches!(at.text, "==" | "!=") {
                     return Err(at.error("E71", "expected integer operands or nominal equality"));
                 }
                 // Record the shape of the obligation, not a solver outcome.
@@ -2871,7 +2878,9 @@ impl<'a, 's> Proof<'a, 's> {
                 if !function.requires.is_empty() {
                     let key = format!("arg{}_{i}", call_id + 1);
                     writeln!(self.smt, "(define-fun {key} () {} {term})", sort(ty.width)).unwrap();
-                    if signed(ty.domain) {
+                    if ty.width == 1 {
+                        self.boolean_names.insert(key.clone());
+                    } else if signed(ty.domain) {
                         self.signed_names.insert(key.clone(), ty.width);
                     } else if floating(ty.domain) {
                         self.float_names.insert(key.clone(), ty.width);
@@ -2938,6 +2947,7 @@ impl<'a, 's> Proof<'a, 's> {
             block_loans: BTreeMap::new(),
             arguments: BTreeMap::new(),
             signed_names: BTreeMap::new(),
+            boolean_names: BTreeSet::new(),
             float_names: BTreeMap::new(),
             obligations: Vec::new(),
             bindings: BTreeMap::new(),
@@ -3241,6 +3251,7 @@ pub fn verify<'s>(
         let model = proof.shorten(at, index, limit, &names, model)?;
         let render = |key: &String| match proof.signed_names.get(key) {
             Some(&w) => numeric::value(model[key], w).to_string(),
+            None if proof.boolean_names.contains(key) => (model[key] == 1).to_string(),
             None if proof.float_names.contains_key(key) => format!(
                 "0x{:0width$x}",
                 model[key],
@@ -3309,7 +3320,9 @@ pub fn verify<'s>(
             );
         }
         let ret = model["ret"];
-        let result = if signed(proc.returns) {
+        let result = if proc.result == 1 {
+            (ret == 1).to_string()
+        } else if signed(proc.returns) {
             numeric::value(ret, proc.result).to_string()
         } else if floating(proc.returns) {
             format!("0x{ret:0width$x}", width = usize::from(proc.result / 4))

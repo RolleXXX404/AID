@@ -49,6 +49,8 @@ pub(crate) fn reserved(s: &str) -> bool {
             | "bits"
             | "u32"
             | "u64"
+            | "true"
+            | "false"
             | "add_checked"
             | "sub_checked"
             | "mul_checked"
@@ -1196,7 +1198,7 @@ impl<'s> Parser<'s> {
     }
 
     fn expr(&mut self, min: u8, depth: usize) -> Result<Id> {
-        self.parse_expr(min, depth, self.in_post)
+        self.parse_expr(min, depth, true)
     }
 
     fn condition(&mut self, depth: usize) -> Result<Id> {
@@ -1245,14 +1247,21 @@ impl<'s> Parser<'s> {
             "all" if self.in_post && !self.expanding_family && self.family_start()? => {
                 self.prefix(depth + 1)?
             }
-            "!" if self.in_post => {
+            "true" | "false" => {
+                self.take()?;
+                self.push(
+                    at,
+                    Expr::Constant(u64::from(at.text == "true"), Type::scalar(1, None)),
+                )
+            }
+            "!" => {
                 self.take()?;
                 let inner = self.expr(11, depth + 1)?;
                 self.push(at, Expr::Not(inner))
             }
             "(" => {
                 self.take()?;
-                let inner = self.parse_expr(1, depth + 1, allow_interval)?;
+                let inner = self.expr(1, depth + 1)?;
                 self.expect(")")?;
                 inner
             }
@@ -1299,12 +1308,12 @@ impl<'s> Parser<'s> {
         }
         while precedence(self.current.text) >= min.max(if self.in_post { 1 } else { 4 })
             || (min <= 4
-                && (matches!(self.current.text, "is" | "!")
-                    || (allow_interval && self.current.text == "in")))
+                && (allow_interval || self.current.line == at.line)
+                && matches!(self.current.text, "is" | "!" | "in"))
         {
             let op = self.take()?;
             // Leave an 'in' starting a new when arm to the pattern parser.
-            if op.text == "in" || (allow_interval && op.text == "!" && self.current.text == "in") {
+            if op.text == "in" || (op.text == "!" && self.current.text == "in") {
                 let negative = op.text == "!";
                 if negative {
                     self.expect("in")?;

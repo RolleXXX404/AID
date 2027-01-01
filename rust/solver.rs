@@ -397,6 +397,8 @@ fn word_sizes<'a>(program: &str, names: &'a [String]) -> Result<BTreeMap<&'a str
             32
         } else if sort.starts_with("(_ BitVec 64)") {
             64
+        } else if sort == "Bool)" || sort.starts_with("Bool ") {
+            1
         } else {
             return Err("expected unsigned model word".into());
         };
@@ -433,20 +435,24 @@ fn model(program: &str, names: &[String], out: &str, entry: bool) -> Result<Valu
         let mut fields = pair.split_ascii_whitespace();
         let key = fields.next().ok_or("missing witness name")?;
         let width = sizes.remove(key).ok_or("extra or duplicate model item")?;
-        let hex = fields
-            .next()
-            .and_then(|v| v.strip_prefix("#x"))
-            .ok_or("invalid witness")?;
-        if fields.next().is_some()
-            || hex.len() != width / 4
-            || !hex.bytes().all(|b| b.is_ascii_hexdigit())
-        {
-            return Err("incorrectly sized or malformed model word".into());
+        let token = fields.next().ok_or("missing witness value")?;
+        if fields.next().is_some() {
+            return Err("unexpected extra witness field".into());
         }
-        values.insert(
-            key.to_owned(),
-            u64::from_str_radix(hex, 16).map_err(|_| "invalid model word")?,
-        );
+        let value = if width == 1 {
+            match token {
+                "false" => 0,
+                "true" => 1,
+                _ => return Err("expected boolean witness".into()),
+            }
+        } else {
+            let hex = token.strip_prefix("#x").ok_or("invalid witness")?;
+            if hex.len() != width / 4 || !hex.bytes().all(|b| b.is_ascii_hexdigit()) {
+                return Err("incorrectly sized or malformed model word".into());
+            }
+            u64::from_str_radix(hex, 16).map_err(|_| "invalid model word")?
+        };
+        values.insert(key.to_owned(), value);
         pairs = tail.trim_start();
     }
     if !sizes.is_empty() {
@@ -551,7 +557,7 @@ fn bridge_answer(
             return Err("invalid decimal witness".into());
         }
         let word: u64 = value.parse().map_err(|_| "invalid value")?;
-        if width == 32 && word > u64::from(u32::MAX) {
+        if width < 64 && word >= (1u64 << width) {
             return Err("model value exceeds word width".into());
         }
         values.insert(name.to_owned(), word);
@@ -932,6 +938,22 @@ mod tests {
                 Err(Failure::Error(_))
             ));
         }
+    }
+
+    #[test]
+    fn bool_witness_keeps_its_sort_and_bridge_width() {
+        let query = "(declare-const x Bool)\n(define-fun ret () Bool (not x))\n";
+        let fields = ["x".to_owned(), "ret".to_owned()];
+        let good = "sat\n((x true) (ret false))";
+        let values = model(query, &fields, good, false).unwrap();
+        assert_eq!((values["x"], values["ret"]), (1, 0));
+        for bad in ["#x00000001", "True", "true false", "truex", "0", ""] {
+            assert!(model(query, &fields, &good.replace("true", bad), false).is_err());
+        }
+        assert!(model(QUERY, &fields, good, false).is_err());
+        let bridge = |reply| bridge_answer(query, 0..1, &fields, reply);
+        assert_eq!(bridge("sat 0 ret=0 x=1").unwrap().unwrap().1, values);
+        assert!(bridge("sat 0 ret=2 x=1").is_err());
     }
 
     #[test]

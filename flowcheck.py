@@ -26,6 +26,7 @@ if TYPE_CHECKING:
 SSA_NAME = re.compile('t[1-9][0-9]*')
 BLOCK_NAME = re.compile('b[1-9][0-9]*')
 INTEGERS = (32, 64)
+SCALARS = (1, *INTEGERS)
 COMPARISONS = {'==', '!=', '<', '>', '<=', '>='}
 
 
@@ -337,7 +338,7 @@ class Frame:
         require(isinstance(ref, Ref), 'scalar reference required')
         if type(ref.key) is int:
             lo, hi = full(ref.width, ref.domain)
-            require(ref.width in INTEGERS and lo <= ref.key <= hi, 'invalid constant')
+            require(ref.width in SCALARS and lo <= ref.key <= hi, 'invalid constant')
             require(
                 not ref.domain or (ref.domain.width == ref.width and ref.domain.label(ref.key)),
                 'invalid enum literal',
@@ -762,7 +763,7 @@ def last_scalar_uses(graph: Graph) -> dict[str, int] | None:
         if type(ref) is Ref and type(ref.key) is str and last.get(ref.key, -1) < until:
             last[ref.key] = until
 
-    predicates = COMPARISONS | {'is', '!is', 'in', '!in', 'either', 'bounded_pow2', '&', 'bits'}
+    predicates = COMPARISONS | {'!', 'is', '!is', 'in', '!in', 'either', 'bounded_pow2', '&', 'bits'}
     for i in range(len(graph.blocks) - 1, -1, -1):
         block = graph.blocks[i]
         end = block.end
@@ -975,7 +976,7 @@ class Verifier:
         locals_seen=set()
         for phi in block.instructions:
             if isinstance(phi,ScalarPhi):
-                require(phi.name not in locals_seen and phi.result.width in INTEGERS,
+                require(phi.name not in locals_seen and phi.result.width in SCALARS,
                         'invalid scalar phi')
                 locals_seen.add(phi.name)
                 require(len(phi.incoming)==len(edges) and {k for k,_ in phi.incoming}==edges.keys(),
@@ -1071,6 +1072,11 @@ class Verifier:
             self.shape.domain(inst.tested, args[0].width)
             return 0,1
         require(inst.tested is None,'unexpected membership domain')
+        if op == '!' or op in ('==', '!=') and args and args[0].width == 1:
+            require(len(args) == (1 if op == '!' else 2) and inst.resource is None
+                    and all(v.width == 1 and v.domain is None for v in (*args, inst.result)),
+                    'invalid boolean operation')
+            return (1 - bounds[0][1], 1 - bounds[0][0]) if op == '!' else (0, 1)
         if op in ('in', '!in'):
             require(
                 len(args) == 3 and w == 1 and inst.result.domain is None and inst.resource is None,
@@ -1329,7 +1335,7 @@ class Verifier:
         saved = {}
         for name, old, target in inst.carried:
             frame.bounds(old)
-            require(name not in saved and name not in captured and old.width in INTEGERS and
+            require(name not in saved and name not in captured and old.width in SCALARS and
                     (old.width, old.domain) == (target.width, target.domain), 'wrong carried type')
             saved[name] = target
         self.walks[self.current] = (inst, self.budget, self.steps, frame.rights.fork())
@@ -1360,12 +1366,25 @@ class Verifier:
         elif isinstance(end, Branch):
             frame.bounds(end.condition)
             require(end.condition.width == 1, 'branch requires bool')
-            producer = self.producers.get(end.condition)
+            tested = end.condition
+            producer = self.producers.get(tested)
+            negated = False
+            while producer is not None and producer.op == '!':
+                negated = not negated
+                tested, = producer.args
+                producer = self.producers.get(tested)
             header = self.walks[self.current][0] if self.current in self.walks else None
             inductive = header is not None and bool(header.invariants)
             for label, truth in ((end.yes, True), (end.no, False)):
                 path = frame.fork()
-                refine(path, producer, truth, self.producers)
+                expected = int(truth != negated)
+                lo, hi = path.bounds(tested)
+                if lo <= expected <= hi:
+                    if type(tested.key) is str:
+                        path.scalars[tested] = expected, expected
+                else:
+                    path.dead = True
+                refine(path, producer, truth != negated, self.producers)
                 if inductive:
                     if truth:
                         path.sums.copy(header.result, header.count, below=True)

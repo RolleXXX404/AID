@@ -7,7 +7,7 @@ E06 Choose a procedure name outside the runtime namespace.
 E07 Use a native target for slots, receipts or atomic signals.
 E10 Use an unsigned literal that fits the declared width.
 E11 Give each declaration a distinct name in its scope.
-E12 Match the integer widths of both operands and the declared destination.
+E12 Match operand types and widths. Use true or false for bool, and compare integer flags explicitly.
 E13 Use a visible scalar. Read a field or cell to obtain a value from a resource.
 E14 Use a nonempty bit range contained in the input word.
 E15 Bound the shift count below the word width on every path.

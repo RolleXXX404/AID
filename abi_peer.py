@@ -27,7 +27,7 @@ def projected(data):
     if (
         data['format'] != 'aid.module'
         or type(data['version']) is not int
-        or data['version'] not in (1, 2, 3, 4, 5, 6, 7)
+        or data['version'] not in (1, 2, 3, 4, 5, 6, 7, 8)
     ):
         raise ValueError('unsupported AID ABI document')
     physical = data['target']
@@ -46,11 +46,19 @@ def projected(data):
     blocks = any('record' in p and 'count' in p for d in declarations for p in d['parameters'])
     buffers = any(p.get('kind') == 'buffer' for d in declarations for p in d['parameters'])
     grouped = bool(data.get('workspaces'))
-    if grouped != (data['version']==7) or (not grouped and any(d.get('workspaces') for d in declarations)):
+    boolean = any(c.get('type') == 'bool' for c in data.get('constants', [])) or any(
+        d['result']['type'] == 'bool' or any(a.get('type') == 'bool' for a in d['arguments'])
+        for d in declarations
+    )
+    if boolean != (data['version'] == 8):
+        raise ValueError('invalid ABI version for bool')
+    if (not boolean and grouped != (data['version'] == 7)) or (
+        not grouped and any(d.get('workspaces') for d in declarations)
+    ):
         raise ValueError('invalid ABI version for workspaces')
-    if not grouped and (buffers != (data['version'] == 6) or not buffers and blocks != (data['version'] == 5)):
+    if not (grouped or boolean) and (buffers != (data['version'] == 6) or not buffers and blocks != (data['version'] == 5)):
         raise ValueError('invalid ABI version for record blocks')
-    if data['version'] == 4 or ((blocks or buffers or grouped) and any(d.get('fp') for d in declarations)):
+    if data['version'] == 4 or ((blocks or buffers or grouped or boolean) and any(d.get('fp') for d in declarations)):
         neon = target == 'aarch64' and physical.get('features') == target_info(target, simd='neon')['features']
         features = fp_features(target, simd=neon)
         expected = features.split(',') if features else []
@@ -64,8 +72,10 @@ def projected(data):
         if arg['type'] == 'pointer':
             return arg
         fp = arg['type'] in ('f32', 'f64') and data['version'] >= 4
-        if (not fp and arg['type'] not in ('u32', 'u64', 'i32', 'i64')) or arg['extension'] != (
-                None if fp else extension(int(arg['type'][1:]), target)):
+        if not fp and arg['type'] not in ('u32', 'u64', 'i32', 'i64', 'bool'):
+            raise ValueError(f'invalid scalar type for {target}')
+        width = 1 if arg['type'] == 'bool' else int(arg['type'][1:])
+        if arg['extension'] != (None if fp else extension(width, target)):
             raise ValueError(f'invalid scalar extension for {target}')
         return {key: value for key, value in arg.items() if key != 'extension'}
 

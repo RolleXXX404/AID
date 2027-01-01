@@ -31,7 +31,7 @@ pub fn valid_source(w: u8, d: Option<usize>) -> bool {
 
 pub fn type_check(at: Token<'_>, annotation: Option<Type>) -> Result<Type> {
     annotation
-        .filter(|t| t.domain.is_none() || signed(t.domain))
+        .filter(|t| t.width != 1 && (t.domain.is_none() || signed(t.domain)))
         .ok_or_else(|| at.error("E19", "fit needs an explicit integer result type"))
 }
 

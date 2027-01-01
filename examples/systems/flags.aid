@@ -1,0 +1,32 @@
+const ON: bool = true;
+const OFF: boolean = !ON;
+
+fn invert(x: bool) -> bool
+    ensures [result == !x] = !x;
+
+proc toggle(x: boolean) -> bool uses []
+    ensures [result != x] {
+    return invert(x);
+}
+
+proc same(a: bool, b: boolean) -> bool uses []
+    ensures [result == (a == b)] {
+    return when (a) {
+        ON -> b;
+        OFF -> !b;
+    };
+}
+
+proc classify(n: u32) -> bool uses []
+    ensures [result == (n in 0..4)] {
+    let fits: boolean = n in 0..4;
+    return fits;
+}
+
+proc choose(b: bool, x: u32, y: u32) -> u32 uses []
+    ensures [b => result == x, !b => result == y] {
+    return when (b) {
+        true -> x;
+        false -> y;
+    };
+}

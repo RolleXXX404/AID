@@ -51,14 +51,14 @@ class Unknown(SolverError):
         super().__init__(f'unknown on {where}' + (f' ({reason})' if reason else ''))
 
 
-# These are the two word headers emitted by the compilers. Only inspect the
+# These are the scalar headers emitted by the compilers. Only inspect the
 # header of each line, never try to parse a term or an external SMT dialect.
 _WORD = re.compile(
     r'^\((?:declare-const ([a-z][a-z0-9_]*)|define-fun ([a-z][a-z0-9_]*) \(\)) '
-    r'\(_ BitVec (32|64)\)',
+    r'(?:\(_ BitVec (32|64)\)|Bool(?=[) ]))',
     re.MULTILINE,
 )
-_ITEM = re.compile(r'\s*\(\s*([a-z][a-z0-9_]*)\s+#x([0-9a-fA-F]+)\s*\)')
+_ITEM = re.compile(r'\s*\(\s*([a-z][a-z0-9_]*)\s+(?:#x([0-9a-fA-F]+)|(true|false))\s*\)')
 
 
 def decode_model(program, names, model):
@@ -70,7 +70,7 @@ def decode_model(program, names, model):
         if key in expected:
             if key in widths:
                 raise SolverError('duplicate counterexample declaration')
-            widths[key] = int(match[3]) // 4
+            widths[key] = int(match[3] or 1)
     if not names or len(expected) != len(names) or widths.keys() != expected:
         raise SolverError('invalid counterexample declarations')
     if not (model.startswith('(') and model.endswith(')')):
@@ -78,10 +78,10 @@ def decode_model(program, names, model):
     values = {}
     cursor = 1
     while match := _ITEM.match(model, cursor):
-        key, digits = match.groups()
-        if key in values or widths.get(key) != len(digits):
+        key, digits, truth = match.groups()
+        if key in values or widths.get(key) != (1 if truth else 4 * len(digits)):
             raise SolverError('unexpected, repeated or incorrectly sized counterexample value')
-        values[key] = int(digits, 16)
+        values[key] = int(truth == 'true') if truth else int(digits, 16)
         cursor = match.end()
     if model[cursor:-1].strip() or cursor >= len(model) or values.keys() != expected:
         raise SolverError('incomplete or malformed counterexample')

@@ -64,6 +64,8 @@ RELATIONS = {'==', '!=', '<', '>', '<=', '>='}
 def word(k, width):
     if not 0 <= k < 1 << width:
         raise ValueError('out-of-range SMT literal')
+    if width == 1:
+        return 'true' if k else 'false'
     return f'(_ bv{k} {width})'
 
 
@@ -335,6 +337,7 @@ class Obligations:
             self.lines.append('; aid: scalar joins')
         self.inputs = {}
         self.signed_names = {}
+        self.boolean_names = {'ret'} if proc.result == 1 else set()
         self.float_names = {'ret':proc.result} if fm.real(proc.returns) else {}
         self.exits = []
         self.walks = {}
@@ -501,6 +504,8 @@ class Obligations:
                         self.define(f'{key}_{j}',ty.element(j).width,term)
                     continue
                 self.argument_keys[key] = (self.call_count, name.s)
+                if ty.width == 1:
+                    self.boolean_names.add(key)
                 if sm.signed(ty.domain):
                     self.signed_names[key] = ty.width
                 if fm.real(ty.domain):
@@ -558,7 +563,7 @@ class Obligations:
         return result
 
     def flag(self, name, test):
-        # The model interface intentionally exports unsigned words only.
+        # Protocol metadata stays word-sized even for a boolean return.
         self.define(name, 32, f'(ite {test} #x00000001 #x00000000)')
 
     def define(self, name, width, expr):
@@ -583,7 +588,9 @@ class Obligations:
         if name not in self.inputs:
             self.inputs[name] = label
             self.lines.append(f'(declare-const {name} {sort(ty.width)})')
-            if sm.signed(ty.domain):
+            if ty.width == 1:
+                self.boolean_names.add(name)
+            elif sm.signed(ty.domain):
                 self.signed_names[name] = ty.width
             elif fm.real(ty.domain):
                 self.float_names[name] = ty.width
@@ -656,6 +663,10 @@ class Obligations:
 
     def decode_word(self, name, value):
         """Translate solver words only at the boundary with the source model."""
+        if name in self.boolean_names:
+            if type(value) is not int or value not in (0, 1):
+                raise ValueError('invalid boolean model value')
+            return 'true' if value else 'false'
         if name in self.float_names:
             return f'0x{value:0{self.float_names[name]//4}x}'
         if name == 'ret' and sm.signed(self.proc.returns):
@@ -665,6 +676,10 @@ class Obligations:
         return value
 
     def encode_word(self, name, value, width):
+        if width == 1:
+            if type(value) is not bool:
+                raise ValueError('invalid boolean witness')
+            return word(int(value), width)
         if name in self.float_names:
             return word(fm.pack(value,width),width)
         if name in self.signed_names or (name == 'ret' and sm.signed(self.proc.returns)):
@@ -810,6 +825,8 @@ class Obligations:
             return interval_term(values[0], arg.width, arg.domain, lo.key, hi.key, op == '!in')
         if op == 'either':
             return f'(or {values[0]} {values[1]})'
+        if op == '!':
+            return f'(not {values[0]})'
         if op in ('is','!is'):
             typed=membership(inst.tested,values[0])
             return typed if op=='is' else f'(not {typed})'
@@ -1041,7 +1058,7 @@ class Obligations:
         sub = expr.args[0]
         column = expr.args[1] if expr.op=='row_field' else 0
         field = ty.element(column)
-        if sub.op=='lit' or sub.op=='const' and not sub.args[0].domain:
+        if sub.op=='lit' or sub.op=='const' and sub.args[0].unsigned:
             k = sub.args[0] if sub.op=='lit' else sub.args[0].value
             if not 0 <= k < ty.size:
                 expr.t.fail('E24','postcondition index outside buffer')
@@ -1088,7 +1105,7 @@ class Obligations:
             sub = expr.args[0]
             if sub.op == 'lit':
                 index = sub.args[0]
-            elif sub.op == 'const' and not sub.args[0].domain:
+            elif sub.op == 'const' and sub.args[0].unsigned:
                 index = sub.args[0].value
             else:
                 sub.t.fail('E70', 'postcondition index must be an integer constant')
@@ -1433,7 +1450,7 @@ class Obligations:
             valid = both(a.valid, b.valid, defined(op, a.term, b.term, a.width, a.domain))
             return Value(self.share(binary(op, a.term, b.term, a.domain), w), w,
                          None if w == 1 else a.domain, valid)
-        if a.width == 1 or (a.domain and op not in ('==', '!=')):
+        if (a.width == 1 or a.domain) and op not in ('==', '!='):
             t.fail('E71', 'expected integer operands or nominal equality')
         # A checked product of two expressions creates a double-width
         # definedness test. Select the solver strategy before any query.
@@ -1704,7 +1721,7 @@ class Obligations:
         if index < len(self.calls):
             limit = self.call_reads[self.calls[index][4][0]]
         values = self.shorten(at, program, names, index, values, limit)
-        if self.float_names or self.signed_names or sm.signed(self.proc.returns):
+        if self.boolean_names or self.float_names or self.signed_names or sm.signed(self.proc.returns):
             values = {key: self.decode_word(key, value) for key, value in values.items()}
         _, end, _ = self.exits[values['site']]
         example = {}

@@ -56,7 +56,8 @@ class Emitter:
             else:
                 self.resources[name.s] = (ty, '%' + key)
                 has_slot |= ty.kind == 'slot'
-        ext = 'signext ' if extension(self.proc.result, self.target) else ''
+        extend = extension(self.proc.result, self.target)
+        ext = f'{extend} ' if extend else ''
         attr = ' "no-builtins"' if has_slot else ''
         if self.protected:
             attr = ' noimplicitfloat' + attr
@@ -92,6 +93,8 @@ class Emitter:
 
     def compute(self, inst: Compute):
         op, args, w = inst.op, inst.args, inst.result.width
+        if op == '!':
+            return self.fresh(f'xor i1 {self.ref(args[0])}, true')
         if op in ('in', '!in'):
             arg, lo, hi = args
             if lo.key == hi.key:
@@ -111,8 +114,11 @@ class Emitter:
             def value_type(arg,ret=False):
                 if real(arg.domain):
                     return fp.name(arg.width)
-                sign=bool(extension(arg.width,self.target))
-                return ('signext ' if ret and sign else '')+f'i{arg.width}'+(' signext' if sign and not ret else '')
+                ext = extension(arg.width, self.target)
+                ty = f'i{arg.width}'
+                if not ext:
+                    return ty
+                return f'{ext} {ty}' if ret else f'{ty} {ext}'
             actual=', '.join(f'ptr {self.resources[a.resource][1]}' if isinstance(a,LoanRef)
                              else f'{value_type(a)} {self.ref(a)}' for a in args)
             return self.fresh(f'call {value_type(inst.result,True)} @aid.fn.{inst.resource}({actual})')

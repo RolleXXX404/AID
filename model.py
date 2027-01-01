@@ -37,6 +37,10 @@ def valid(x, width):
 
 
 def scalar(value, ty, *, output_row=False):
+    if ty.width == 1:
+        if type(value) is not bool:
+            raise ValueError('expected bool (true or false)')
+        return value
     if fm.real(ty.domain):
         return fm.unpack(fm.pack(value, ty.width), ty.width)
     if sm.signed(ty.domain):
@@ -125,7 +129,7 @@ class _Activation:
         exclusive = {key for group in p.workspaces if not p.internal and group.mode=='edit'
                      for key,_ in group.projects()}
         for (param, ty), arg in zip(p.params, args, strict=True):
-            if type(arg) not in (int, str):
+            if type(arg) not in (int, str, bool):
                 mutable = True
             if ty.kind in ('slot', 'receipt', 'view') and isinstance(arg, (dict, list)):
                 # Check the objects supplied by the caller before copying.
@@ -279,7 +283,9 @@ class _Activation:
         if op == 'lit':
             return a[0]
         if op == 'const':
-            return a[0].value
+            return bool(a[0].value) if a[0].width == 1 else a[0].value
+        if op == '!':
+            return not (yield from self.expr(a[0]))
         if op in ('in', '!in'):
             value = yield from self.expr(a[0])
             return (a[1] <= value <= a[2]) == (op == 'in')

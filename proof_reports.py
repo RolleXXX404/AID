@@ -113,6 +113,8 @@ def save(path, data):
 
 
 def code(text):
+    if text in ('true', 'false'):
+        return text == 'true'
     return int(text, 16 if text.lstrip('-').lower().startswith('0x') else 10)
 
 
@@ -127,7 +129,7 @@ def summary(report):
             print(report['reason'])
         return
     for item in [*report['results'], report['other']]:
-        label = str(item.get('code', 'other'))
+        label = str(item.get('code', 'other')).lower()
         if item.get('label'):
             label += f' ({item["label"]})'
         bounds = []
@@ -160,7 +162,7 @@ def main(argv):
             type=code,
             action='append',
             default=[],
-            help='select a numeric return value, repeatable',
+            help='select a numeric return value or true/false, repeatable',
         )
         parser.add_argument(
             '--signal', action='append', default=[], help='select signal(s) for read bounds, default all'

@@ -47,7 +47,12 @@ impl<'s> Parser<'s> {
                     }
                     v
                 }
-                Expr::Constant(v, ty) if ty.domain.is_none() => v,
+                Expr::Constant(_, ty) if ty.width == 1 => {
+                    return Err(self.exprs[end]
+                        .at
+                        .error("E55", "a boolean constant is not a loop bound"));
+                }
+                Expr::Constant(v, ty) if ty.unsigned() => v,
                 _ => return Err(at.error("E80", "dynamic upper bound requires limit N")),
             }
         };

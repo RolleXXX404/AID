@@ -102,6 +102,7 @@ def main(args):
             step('-m', 'verification.loops.wasm_masks', *frontend, timeout=300)
             step('-m', 'verification.wasm_exports', *frontend, timeout=180)
             if args.rust:
+                step('-m', 'verification.arithmetic.boolean', '--cross', timeout=180)
                 step('-m', 'verification.arithmetic.angles', timeout=300)
                 step('-m', 'verification.blocks', timeout=300)
                 step('-m', 'verification.block_scale', '--samples', '1', timeout=90)

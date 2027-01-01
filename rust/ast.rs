@@ -35,6 +35,10 @@ pub enum Mode {
 }
 
 impl Type {
+    pub fn unsigned(self) -> bool {
+        self.domain.is_none() && matches!(self.width, 32 | 64)
+    }
+
     pub fn writable(self) -> bool {
         self.kind == Kind::View && matches!(self.mode, Mode::Own | Mode::Edit)
     }

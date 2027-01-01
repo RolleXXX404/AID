@@ -25,14 +25,19 @@ class Patterns:
         self.seen = []
         self.types = set()
         self.numeric = False
+        self.boolean = False
 
-    def add(self, token, lo, hi, domain=None):
-        if domain:
-            if self.numeric or self.types or (self.domain and self.domain != domain):
+    def add(self, token, lo, hi, domain=None, *, boolean=False):
+        if boolean:
+            if self.domain or self.numeric or self.types:
+                token.fail('E92', 'cannot mix boolean and other patterns')
+            self.boolean = True
+        elif domain:
+            if self.boolean or self.numeric or self.types or (self.domain and self.domain != domain):
                 token.fail('E92', 'cannot mix nominal and numeric patterns')
             self.domain = domain
         else:
-            if self.domain:
+            if self.domain or self.boolean:
                 token.fail('E92', 'cannot mix nominal and numeric patterns')
             self.numeric = True
         if hi < lo:
@@ -53,7 +58,7 @@ class Patterns:
             d = p.domains.get(ty.s)
             if not d or d.address:
                 ty.fail('E93', 'is expects a value class, enum or error domain')
-            if self.domain or (ty.s, negative) in self.types:
+            if self.domain or self.boolean or (ty.s, negative) in self.types:
                 ty.fail('E92', 'mixed or repeated type pattern')
             self.types.add((ty.s, negative))
             return Node(token, '!is' if negative else 'is', (self.subject, d))
@@ -68,7 +73,8 @@ class Patterns:
             self.add(token, value, value)
         elif item.op == 'const':
             (c,) = item.args
-            self.add(token, c.value, c.value, None if c.domain and c.domain.kind == 'signed' else c.domain)
+            self.add(token, c.value, c.value, None if c.domain and c.domain.kind == 'signed' else c.domain,
+                     boolean=c.width == 1)
         else:
             token.fail('E92', 'expected a literal, constant, range, variant or type test')
         return Node(token, '==', (self.subject, item))
@@ -86,6 +92,8 @@ class Patterns:
         return test
 
     def exhaustive(self):
+        if self.boolean:
+            return {a for a, _, _ in self.seen} == {0, 1}
         d = self.domain
         return (
             d and d.kind in ('enum', 'error') and {a for a, _, _ in self.seen} == {v for _, v in d.variants}
@@ -125,7 +133,7 @@ def choice(p, at, expression, depth):
             test = patterns.tests()
         p.take('->')
         if expression:
-            value = p.expr(depth=depth + 1)
+            value = p.expr(depth=depth + 1, condition=False)
             if p.cur.s in (',', ';'):
                 p.take()
             elif p.cur.s != '}' and p.cur.line <= start.line:
@@ -158,7 +166,8 @@ def choice(p, at, expression, depth):
             tail = (Node(start, 'guard', (test, tail)), *arm)
         else:
             tail = (Node(start, 'if', (test, arm, tail)),)
+    hint = 1 if patterns.boolean else patterns.domain
     if expression:
-        return Node(at, 'choice', (binder, subject, patterns.domain, tail))
-    body = (Node(at, 'let', (binder, subject, patterns.domain)),) if binder else ()
+        return Node(at, 'choice', (binder, subject, hint, tail))
+    body = (Node(at, 'let', (binder, subject, hint)),) if binder else ()
     return Node(at, 'scope', (None, body + tail, False))

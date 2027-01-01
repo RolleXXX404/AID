@@ -28,6 +28,7 @@ def select(module, requested):
 
 
 _PHYSICAL = {
+    'bool': 'i32',
     'pointer': 'i32',
     'i32': 'i32',
     'u32': 'i32',
@@ -258,10 +259,15 @@ def _bindings(report, abi):
         host['exports'].append(
             dict(**entry, arguments=params, returns=proc['result'], effects=proc['effects'])
         )
+        def ts_type(t, logical):
+            if logical['type'] == 'bool':
+                return '0 | 1'
+            return 'bigint' if t == 'i64' else 'number'
+
         arguments = ', '.join(
-            f'p{i}: ' + ('bigint' if t == 'i64' else 'number') for i, t in enumerate(entry['parameters'])
+            f'p{i}: ' + ts_type(t, params[i]) for i, t in enumerate(entry['parameters'])
         )
-        result = 'bigint' if entry['result'] == 'i64' else 'number'
+        result = ts_type(entry['result'], proc['result'])
         types.append(f'  readonly {json.dumps(entry["name"])}: ({arguments}) => {result};')
     payload = json.dumps(host, sort_keys=True, separators=(',', ':'), ensure_ascii=True)
     types.extend(

@@ -467,7 +467,7 @@ def main(argv):
         action='append',
         default=[],
         metavar='NAME[(ARGS)]',
-        help='admit only inputs for which this AID predicate returns 0 (repeatable)',
+        help='admit inputs when this AID predicate returns true (bool) or 0 (u32), repeatable',
     )
     parser.add_argument(
         '--max-draws', type=int, help='limit candidates before filtering, default 32 times count'

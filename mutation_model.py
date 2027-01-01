@@ -44,10 +44,20 @@ class DifferentCallArguments(WitnessMismatch):
 
 
 def default_word(ty):
+    if ty.width == 1:
+        return False
     d = ty.domain
     if not d or d.address or sm.signed(d) or fm.real(d):
         return 0
     return d.low if d.value_class else d.variants[0][1]
+
+
+def boolean_word(value):
+    if type(value) is bool:
+        return value
+    if value in ('true', 'false'):
+        return value == 'true'
+    raise Inconclusive('expected a boolean witness')
 
 
 def arguments(proc, scalars, streams):
@@ -56,6 +66,8 @@ def arguments(proc, scalars, streams):
         raise Inconclusive('concrete buffer replay exceeds 1048576 words')
     def scalar(key,ty):
         value=scalars.get(key,default_word(ty))
+        if ty.width == 1:
+            return boolean_word(value)
         return value if fm.real(ty.domain) else int(value)
 
     args = []
@@ -155,6 +167,8 @@ def same_value(left,right):
 
 
 def matches_model(actual, expected, domain):
+    if type(actual) is bool:
+        return actual is boolean_word(expected)
     if not fm.real(domain):
         return actual == int(expected)
     bits = fm.pack(actual,domain.width)
@@ -277,7 +291,9 @@ class CompletedCall:
         argv = []
         for key,arg in zip(self.operands, inst.args, strict=True):
             bits=model[key]
-            if fm.real(arg.domain):
+            if arg.width == 1:
+                bits=bool(bits)
+            elif fm.real(arg.domain):
                 bits=f'0x{bits:0{arg.width//4}x}'
             elif sm.signed(arg.domain):
                 bits=sm.wrap(bits,arg.width)
@@ -287,6 +303,8 @@ class CompletedCall:
         except (ValueError, AssertionError, IndexError, KeyError) as error:
             raise Inconclusive('cannot interpret a completed helper') from error
         status = model[self.result]
+        if inst.result.width == 1:
+            status = bool(status)
         if sm.signed(inst.result.domain):
             status = sm.wrap(status, inst.result.width)
         if not matches_model(answer['result'],status,inst.result.domain) or any(e[0] in MEMORY for e in answer['events']):
@@ -296,8 +314,9 @@ class CompletedCall:
             callee=module.source_name(inst.resource),
             line=inst.token.line,
             column=inst.token.col,
-            arguments={t.s: str(v) for (t, _), v in zip(params, argv, strict=True)},
-            result=str(answer['result']),
+            arguments={t.s: str(v).lower() if ty.width == 1 else str(v)
+                       for (t, ty), v in zip(params, argv, strict=True)},
+            result=str(answer['result']).lower() if inst.result.width == 1 else str(answer['result']),
         )
 
 
@@ -720,7 +739,11 @@ def confirm_violation(source, module, name, error, args, *, archived=None):
                 raise Inconclusive('invalid symbolic family member')
             terms.append(f'(= ordinal {word(pos,32)})')
     if error.code == 'E72':
-        expected = example['result'] if fm.real(proc.returns) else int(example['result'])
+        expected = example['result']
+        if proc.result == 1:
+            expected = boolean_word(expected)
+        elif not fm.real(proc.returns):
+            expected = int(expected)
         terms.append(f'(= ret {ob.encode_word("ret", expected, proc.result)})')
     pin = f'(assert {both(*terms)})\n'
     program = ob.program() + pin

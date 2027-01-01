@@ -11,7 +11,7 @@ from postcheck import word
 from signedmath import signed
 
 VIEW = re.compile(r'([A-Za-z_][A-Za-z0-9_]*)(?:\[([0-9]+(?:,[0-9]+)*)\])?')
-BOUND = re.compile(r'([^<!= >]+)\s*(==|!=|<=|>=|<|>)\s*(-?(?:0[xX][0-9a-fA-F]+|[0-9]+))')
+BOUND = re.compile(r'([^<!= >]+)\s*(==|!=|<=|>=|<|>)\s*(true|false|-?(?:0[xX][0-9a-fA-F]+|[0-9]+))')
 TESTS = {
     '==': ('=', operator.eq),
     '!=': ('distinct', operator.ne),
@@ -128,7 +128,12 @@ def policy(proc, secret, local=(), public=(), assume=()):
         pos, ty = params[key]
         if ty.kind not in ('int', 'view') or ty.writable or ty.record or (ty.domain and not signed(ty.domain)):
             raise ValueError('--assume expects an integer scalar or read-only word view')
-        value = int(m[3], 16 if m[3].lstrip('-').lower().startswith('0x') else 10)
+        if ty.width == 1:
+            if m[2] not in ('==', '!=') or m[3] not in ('true', 'false'):
+                raise ValueError('a bool assumption requires == or != and true or false')
+            value = m[3] == 'true'
+        else:
+            value = int(m[3], 16 if m[3].lstrip('-').lower().startswith('0x') else 10)
         if not (ty.domain.accepts(value) if signed(ty.domain) else 0 <= value < 1 << ty.width):
             raise ValueError('assumption constant exceeds the input width')
         bounds.extend(

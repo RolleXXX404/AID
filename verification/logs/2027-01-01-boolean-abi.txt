@@ -1,0 +1,40 @@
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS native Rust aarch64 O0
+PASS flags aarch64 O0: 327680 calls per client, 1272 object bytes
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS native Rust aarch64 O1
+PASS flags aarch64 O1: 327680 calls per client, 688 object bytes
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS native Rust aarch64 O2
+PASS flags aarch64 O2: 327680 calls per client, 688 object bytes
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS native Rust aarch64 O3
+PASS flags aarch64 O3: 327680 calls per client, 688 object bytes
+PASS QEMU user riscv64 3 CPU profiles
+PASS flags riscv64 O0: 327680 calls per client, 1680 object bytes
+PASS QEMU user riscv64 3 CPU profiles
+PASS flags riscv64 O1: 327680 calls per client, 840 object bytes
+PASS QEMU user riscv64 3 CPU profiles
+PASS flags riscv64 O2: 327680 calls per client, 840 object bytes
+PASS QEMU user riscv64 3 CPU profiles
+PASS flags riscv64 O3: 327680 calls per client, 840 object bytes
+PASS QEMU user x86_64 1 CPU profiles
+PASS flags x86_64 O0: 327680 calls per client, 1216 object bytes
+PASS QEMU user x86_64 1 CPU profiles
+PASS flags x86_64 O1: 327680 calls per client, 664 object bytes
+PASS QEMU user x86_64 1 CPU profiles
+PASS flags x86_64 O2: 327680 calls per client, 664 object bytes
+PASS QEMU user x86_64 1 CPU profiles
+PASS flags x86_64 O3: 327680 calls per client, 664 object bytes
+PASS Node Wasm32 C11 guest, zero imports
+PASS flags wasm32 O0: 327680 calls per client, 517 object bytes
+PASS Node Wasm32 C11 guest, zero imports
+PASS flags wasm32 O1: 327680 calls per client, 259 object bytes
+PASS Node Wasm32 C11 guest, zero imports
+PASS flags wasm32 O2: 327680 calls per client, 259 object bytes
+PASS Node Wasm32 C11 guest, zero imports
+PASS flags wasm32 O3: 327680 calls per client, 259 object bytes

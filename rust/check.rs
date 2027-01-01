@@ -621,6 +621,28 @@ fn refine_pair(
 
 fn refine<'s>(nodes: &[Expression<'s>], state: &mut State<'s>, cond: Id, truth: bool) {
     let expr = &nodes[cond];
+    match expr.kind {
+        Expr::Not(id) => return refine(nodes, state, id, !truth),
+        Expr::Constant(v, ty) if ty.width == 1 => {
+            state.dead |= v != u64::from(truth);
+            return;
+        }
+        Expr::Name => {
+            if let Some(value) = state.scalars.get_mut(expr.at.text)
+                && value.w == 1
+            {
+                let expected = u64::from(truth);
+                if (value.lo..=value.hi).contains(&expected) {
+                    value.lo = expected;
+                    value.hi = expected;
+                } else {
+                    state.dead = true;
+                }
+            }
+            return;
+        }
+        _ => {}
+    }
     if matches!(expr.kind, Expr::Either(..)) {
         patterns::refine(nodes, state, cond, truth);
         return;
@@ -769,8 +791,11 @@ fn binary(at: Token<'_>, a: Range, b: Range) -> Result<Range> {
     if signed(a.domain) {
         return a.signed_binary(at, b);
     }
-    if a.w == 1 {
-        return Err(at.error("E12", "integer operand required"));
+    if a.w == 1 && !matches!(at.text, "==" | "!=") {
+        return Err(at.error(
+            "E12",
+            "boolean operands only support equality and logical operators",
+        ));
     }
     let w = a.w;
     let overflow = || at.error("E16", format!("possible overflow in {} for u{w}", at.text));
@@ -1219,7 +1244,6 @@ impl<'s> Checker<'_, 's> {
         depth: usize,
     ) -> Result<Range> {
         let expr = &self.nodes[id];
-        let at = expr.at;
         Ok(match &expr.kind {
             Expr::Choice(binding, tree) => {
                 if let Some(b) = binding {
@@ -1245,9 +1269,6 @@ impl<'s> Checker<'_, 's> {
                 refine(self.nodes, &mut yes, *condition, true);
                 refine(self.nodes, &mut no, *condition, false);
                 let a = self.typed(&mut yes, *left, expected, domain, depth + 1)?;
-                if a.w == 1 {
-                    return Err(at.error("E92", "when expression requires scalar word results"));
-                }
                 let b = self.typed(&mut no, *right, Some(a.w), a.domain, depth + 1)?;
                 for (key, value) in &mut state.observed {
                     *value = yes.observed[key] & no.observed[key];
@@ -1448,9 +1469,16 @@ impl<'s> Checker<'_, 's> {
         let expr = &self.nodes[id];
         let at = expr.at;
         Ok(match &expr.kind {
+            Expr::Not(arg) => {
+                let x = self.value(state, *arg, Some(1), depth + 1)?;
+                Range {
+                    lo: 1 - x.hi,
+                    hi: 1 - x.lo,
+                    ..Range::full(1)
+                }
+            }
             Expr::Prefix(_)
             | Expr::Outcome(_)
-            | Expr::Not(_)
             | Expr::Old(_)
             | Expr::History(..)
             | Expr::Before(_) => {
@@ -1995,6 +2023,17 @@ impl<'s> Checker<'_, 's> {
                     return Err(at.error("E82", format!("{} is not mutable", name.text)));
                 }
                 let old = state.scalars[name.text];
+                let rhs = &self.nodes[*id];
+                if old.w == 1
+                    && matches!(rhs.kind, Expr::Binary(..))
+                    && !comparison(rhs.at.text)
+                    && !matches!(rhs.at.text, "&&" | "||")
+                {
+                    return Err(name.error(
+                        "E82",
+                        "a bool cannot receive an arithmetic or bitwise update",
+                    ));
+                }
                 let r = self.typed(state, *id, Some(old.w), old.domain, 0)?;
                 state.scalars.insert(name.text, r);
             }
@@ -2019,9 +2058,6 @@ impl<'s> Checker<'_, 's> {
                     state.sums.insert(name.text, Rc::clone(row));
                 }
                 if *mutable {
-                    if range.w == 1 {
-                        return Err(name.error("E82", "mutable bindings need a word type"));
-                    }
                     state.mutable.insert(name.text);
                     self.widths
                         .bind_mutable(*value, Type::scalar(range.w, range.domain));

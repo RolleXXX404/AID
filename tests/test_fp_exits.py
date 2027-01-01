@@ -87,7 +87,11 @@ def cases():
         for op, cond in (('==', '!' + nan), ('!=', nan)):
             relation = f'((a/b){op}(a/b))'
             yield prefix + f'{relation} => {cond}, {cond} => {relation}' + ']{return 0;}', 'OK'
-            yield prefix + f'{relation} == ({cond})' + ']{return 0;}', 'E71'
+            # With first-class bool, both predicates have the same type.
+            # Verify equivalence, reject its inverse, and still reject 1 as a bool.
+            yield prefix + f'{relation} == ({cond})' + ']{return 0;}', 'OK'
+            yield prefix + f'{relation} != ({cond})' + ']{return 0;}', 'E72'
+            yield prefix + f'{relation} == 1' + ']{return 0;}', 'E71'
         yield prefix + '(a/b)==(a/b)]{return 0;}', 'E72'
         yield prefix + '(1.0/2.0)==(2.0/1.0)]{return 0;}', 'E72'
         yield prefix + '(0.0/0.0)!=(0.0/0.0)]{return 0;}', 'OK'

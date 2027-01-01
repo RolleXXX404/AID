@@ -25,14 +25,20 @@ CALLING_CONVENTION = {
 
 
 def extension(width, target):
+    if width == 1:
+        return None if target == 'aarch64' else 'zeroext'
     return 'signext' if width == 32 and target == 'riscv64' else None
 
 
 def word_type(width, domain):
+    if width == 1:
+        return 'bool'
     return domain.name.s if signed(domain) or real(domain) else f'u{width}'
 
 
 def c_type(width, domain):
+    if width == 1:
+        return '_Bool'
     if real(domain):
         return fp_name(width)
     if signed(domain):
@@ -41,6 +47,8 @@ def c_type(width, domain):
 
 
 def rust_type(width, domain):
+    if width == 1:
+        return 'bool'
     if signed(domain) or real(domain):
         return domain.name.s
     return 'Aid_' + domain.name.s if domain else f'u{width}'
@@ -75,8 +83,8 @@ class Argument:
         ty = 'ptr' if self.indirect else f'i{self.width}'
         if exclusive_views and self.role in ('edit', 'own'):
             ty += ' noalias'
-        if not self.indirect and extension(self.width, target):
-            ty += ' signext'
+        if not self.indirect and (ext := extension(self.width, target)):
+            ty += ' ' + ext
         return f'{ty} %{self.name}'
 
     def descriptor(self, target):
@@ -177,6 +185,8 @@ def describe(module, *, simd=None):
                 item['record'] = ty.record.name.s
                 if ty.block:
                     item['count'] = ty.size
+            elif ty.width == 1:
+                item['type'] = 'bool'
             elif signed(ty.domain) or real(ty.domain):
                 item['type'] = ty.domain.name.s
                 if ty.kind == 'view':
@@ -193,7 +203,8 @@ def describe(module, *, simd=None):
             item = dict(effect=op.s, parameter=name.s)
             if code is not None:
                 # A u64 success code must survive JSON clients that use IEEE 754 numbers.
-                item.update(success=str(code), ordering='release')
+                success = str(bool(code)).lower() if proc.result == 1 else str(code)
+                item.update(success=success, ordering='release')
                 if proc.returns and not signed(proc.returns):
                     item['variant'] = proc.returns.label(code)
             if op.s == 'acquire':
@@ -274,8 +285,9 @@ def describe(module, *, simd=None):
     if any(p.loops or p.retries for p in module.procs.values()):
         data['version']=3
     if module.constants:
-        data['constants'] = [dict(name=c.name.s, type=c.domain.name.s if c.domain else f'u{c.width}',
-                                  value=str(c.value)) for c in module.constants.values()]
+        data['constants'] = [dict(name=c.name.s, type=c.domain.name.s if c.domain else word_type(c.width, None),
+                                  value=str(bool(c.value)).lower() if c.width == 1 else str(c.value))
+                             for c in module.constants.values()]
         for const, item in zip(module.constants.values(), data['constants'], strict=True):
             if real(const.domain):
                 item.update(value=repr(unpack(const.value,const.width)),bits=f'0x{const.value:0{const.width//4}x}')
@@ -319,6 +331,10 @@ def describe(module, *, simd=None):
     if groups := module.workspaces:
         data['version'] = 7
         data['workspaces'] = [workspace_descriptor(layout) for layout in groups.values()]
+    if any(c.width == 1 for c in module.constants.values()) or any(
+        p.result == 1 or any(ty.width == 1 for _, ty in p.params) for p in module.procs.values()
+    ):
+        data['version'] = 8
     return data
 
 
@@ -459,7 +475,9 @@ def c_types(module):
     for c in module.constants.values():
         if not module.visible(c.name.s):continue
         key = unique(f'Aid_const_{c.name.s}')
-        if real(c.domain):
+        if c.width == 1:
+            yield f'#define {key} ((_Bool){c.value})'
+        elif real(c.domain):
             suffix = 'f' if c.width == 32 else ''
             yield f'#define {key} ({unpack(c.value,c.width).hex()}{suffix})'
         elif signed(c.domain):
@@ -606,6 +624,8 @@ def rust_declarations(module):
         if not module.visible(c.name.s):continue
         ty = rust_type(c.width, c.domain)
         value = f'{ty}({c.value})' if c.domain and not signed(c.domain) else str(c.value)
+        if c.width == 1:
+            value = str(bool(c.value)).lower()
         if real(c.domain):
             value = f'{ty}::from_bits({c.value})'
         lines += ['#[allow(non_upper_case_globals)]', f'pub const Aid_const_{c.name.s}: {ty} = {value};']

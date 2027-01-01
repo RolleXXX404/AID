@@ -166,6 +166,10 @@ class Constant:
     value: int
     domain: Domain | None = None
 
+    @property
+    def unsigned(self):
+        return self.domain is None and self.width in (32, 64)
+
 
 @dataclass(frozen=True, slots=True)
 class Member:
@@ -245,6 +249,8 @@ class Type:
             element = self.record.name.s if self.record else self.domain.name.s if self.domain else f'u{self.width}'
             return f'buffer<{element},{self.size}>'
         if self.kind == 'int':
+            if self.width == 1:
+                return 'bool'
             return self.domain.name.s if self.domain else f'u{self.width}'
         if self.record:
             if self.block:
@@ -315,7 +321,8 @@ WRAPPING = {'+%': '+', '-%': '-', '*%': '*'}
 POST_OPS = {**OPS, '=>': -2, '||': -1, '&&': 0}
 OUTCOMES = {'published': 'publish', 'cancelled': 'cancel', 'consumed': 'consume', 'retained': 'retain'}
 CHECKED = {'add_checked', 'sub_checked', 'mul_checked','offset_checked','distance_checked'}
-KEYS = set('proc uses on guard else if let return stage publish cancel view slot signal read acquire bits u32 u64'.split()) | CHECKED
+BOOLEAN = {'true': 1, 'false': 0}
+KEYS = set('proc uses on guard else if let return stage publish cancel view slot signal read acquire bits u32 u64'.split()) | CHECKED | set(BOOLEAN)
 # Consume horizontal whitespace together with the next token. An explicit
 # invalid-character branch keeps finditer from searching past a lexical error.
 # The end branch consumes trailing spaces in one match, even on a long line.
@@ -476,6 +483,9 @@ class Parser:
         if self.cur.s in NUMBERS:
             domain = NUMBERS[self.take().s]
             return domain.width, domain
+        if self.cur.s in ('bool', 'boolean'):
+            self.take()
+            return 1, None
         return self.width(), None
 
     def nat(self, *, store=False):
@@ -487,7 +497,7 @@ class Parser:
         const = self.constants.get(token.s)
         if const is None:
             return number(token)
-        if const.domain:
+        if not const.unsigned:
             token.fail('E55', 'integer constant required')
         return const.value
 
@@ -654,6 +664,8 @@ class Parser:
             names[key.s] = key
             self.take(':')
             w, domain = self.scalar()
+            if w == 1:
+                key.fail('E04', 'bool is a scalar, use an explicit word for stored flags')
             size = w // 8
             align = max(align, size)
             if layout:
@@ -790,11 +802,15 @@ class Parser:
         if t.s in ('publish', 'consume'):
             self.take('on')
             tag = self.take()
-            if tag.s in self.domains:
+            if tag.s in BOOLEAN:
+                const = Constant(tag, 1, BOOLEAN[tag.s])
+            elif tag.s in self.domains:
                 const = self.variant(tag)
             elif tag.s in self.constants:
                 const = self.constants[tag.s]
             else:
+                if self.result == 1:
+                    tag.fail('E12', 'a boolean success status must be true or false')
                 if self.returns and not sm.signed(self.returns) and tag.s[0].isdigit():
                     tag.fail('E55', f'expected a member of {self.returns.name.s}')
                 code = -number(self.take()) if tag.s == '-' and sm.signed(self.returns) else number(tag)
@@ -1115,7 +1131,9 @@ class Parser:
             stop=end.args[0]
             if end.loop is not None:
                 self.static_indices.add(end.loop)
-        elif end.op=='const' and not end.args[0].domain:
+        elif end.op == 'const' and end.args[0].width == 1:
+            end.t.fail('E55', 'a boolean constant is not a loop bound')
+        elif end.op=='const' and end.args[0].unsigned:
             stop=end.args[0].value
         else:
             token.fail('E80','dynamic upper bound requires limit N')
@@ -1288,7 +1306,7 @@ class Parser:
             token.fail('E94', 'slice needs an array or a block of records')
         if length.op == 'lit' and not length.loop:
             count, = length.args
-        elif length.op == 'const' and not length.args[0].domain:
+        elif length.op == 'const' and length.args[0].unsigned:
             count = length.args[0].value
         else:
             length.t.fail('E04', 'slice length must be a constant')
@@ -1395,7 +1413,7 @@ class Parser:
                     value.t.fail('E82', 'bind a checked result before using it as a mutable local')
                 if len(value.args) != 1:
                     value.t.fail('E02', 'fit needs one operand')
-                if not annotation or (isinstance(annotation, Domain) and not sm.signed(annotation)):
+                if not annotation or annotation == 1 or (isinstance(annotation, Domain) and not sm.signed(annotation)):
                     value.t.fail('E19', 'fit needs an explicit integer result type')
                 key = annotation.name.s if isinstance(annotation, Domain) else f'u{annotation}'
                 self.take('else')
@@ -1535,7 +1553,7 @@ class Parser:
             op.fail('E45', f'missing values for {layout.s}: {", ".join(sorted(pending))}')
         return Node(op, 'pack', (wire, tuple(values)))
 
-    def expr(self, prec=None, *, depth=0, condition=False):
+    def expr(self, prec=None, *, depth=0, condition=True):
         if depth >= MAX_DEPTH:
             self.cur.fail('E90', 'expression nesting limit exceeded')
         child = depth + 1
@@ -1563,12 +1581,15 @@ class Parser:
                 n = Node(t, 'lit', (-number(self.take()),))
             else:
                 n = Node(t, 'neg', (self.expr(8, depth=child),))
-        elif t.s == '!' and self.in_post:
+        elif t.s in BOOLEAN:
+            self.take()
+            n = Node(t, 'const', (Constant(t, 1, BOOLEAN[t.s]),))
+        elif t.s == '!':
             self.take()
             n = Node(t, '!', (self.expr(8, depth=child),))
         elif t.s == '(':
             self.take()
-            n = self.expr(depth=child, condition=condition)
+            n = self.expr(depth=child)
             self.take(')')
         elif t.s[0].isdigit():
             n = Node(t, 'real', (self.take().s,)) if decimal(t) else Node(t, 'lit', (number(self.take()),))
@@ -1732,12 +1753,12 @@ class Parser:
             n=Node(field,'unbox',(n,))
         # A following 'in' can also begin the next when pattern. Do not
         # consume such a token at the end of an ordinary arm expression.
-        interval = condition or self.in_post
         while ops.get(self.cur.s, -3) >= prec or (
-            prec <= 1 and (self.cur.s in ('is', '!') or interval and self.cur.s == 'in')
+            prec <= 1 and self.cur.s in ('is', '!', 'in')
+            and (condition or self.cur.line == t.line)
         ):
             op = self.take()
-            if op.s == 'in' or (interval and op.s == '!' and self.cur.s == 'in'):
+            if op.s == 'in' or (op.s == '!' and self.cur.s == 'in'):
                 if op.s == '!':
                     self.take('in')
                 lo, hi = self.interval_bounds(op)
@@ -1781,6 +1802,13 @@ def constant_value(node, width, domain=None, *, depth=0):
         if value.width != width:
             t.fail('E12', 'constant width mismatch')
         return value.value
+    if width == 1:
+        if op == '!':
+            return 1 - constant_value(args[0], 1, depth=depth + 1)
+        if op in ('==', '!='):
+            a, b = (constant_value(x, 1, depth=depth + 1) for x in args)
+            return int((a == b) == (op == '=='))
+        t.fail('E53', 'expected a boolean constant')
     if fm.real(domain):
         if op in ('lit', 'real'):
             try:

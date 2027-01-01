@@ -73,6 +73,10 @@ def integer(width):
     return type(width) is int and width in (32, 64)
 
 
+def scalar(width):
+    return type(width) is int and width in (1, 32, 64)
+
+
 def check_domain(domain, width):
     if domain is None:
         return
@@ -199,7 +203,7 @@ class Representation:
         require(
             type(ty) is Type
             and type(ty.kind) is str
-            and integer(ty.width)
+            and (scalar(ty.width) if ty.kind == 'int' else integer(ty.width))
             and type(ty.size) is int
             and type(ty.buffer) is bool
             and 1 <= ty.size <= (0x7fff_ffff // 4 if ty.buffer else 64)
@@ -289,7 +293,7 @@ class Representation:
             and proc.name.s not in ('memset', 'memcpy', 'memmove', 'memcmp', 'bzero', 'bcopy', 'bcmp'),
             'reserved runtime symbol',
         )
-        require(type(proc.internal) is bool and integer(proc.result), 'invalid procedure result')
+        require(type(proc.internal) is bool and scalar(proc.result), 'invalid procedure result')
         require(type(proc.effectful) is bool and (not proc.effectful or proc.internal),
                 'invalid internal procedure mode')
         require(type(proc.fp) is bool, 'invalid FP profile')

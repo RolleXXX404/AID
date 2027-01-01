@@ -27,8 +27,11 @@ class Word:
     hi: int
     precision: int = 0
     variants: tuple[tuple[str, int], ...] = ()
+    boolean: bool = False
 
     def accepts(self, n):
+        if self.boolean:
+            return type(n) is bool
         return type(n) is int and self.lo <= n <= self.hi and (not self.variants or n in self.codes)
 
     @cached_property
@@ -37,6 +40,8 @@ class Word:
 
     @cached_property
     def edges(self):
+        if self.boolean:
+            return False, True
         if self.precision:
             w = self.precision
             sign = 1 << (w - 1)
@@ -106,6 +111,8 @@ class Word:
         return value
 
     def draw(self, case, rng):
+        if self.boolean:
+            return bool(max(case, 0)) if case < 2 else bool(rng.getrandbits(1))
         if case < 0:
             return self.encode(self.edges[0])
         if case < 3 or (self.precision and case < len(self.edges)):
@@ -119,6 +126,10 @@ class Word:
         return self.encode(pick)
 
     def smaller(self, value):
+        if self.boolean:
+            if value:
+                yield False
+            return
         if self.precision:
             n = int(value, 16)
             for x in self.edges:
@@ -172,6 +183,9 @@ class Endpoint:
 
 
 def word(ty, bounds=None):
+    if ty.width == 1:
+        require(bounds is None, 'integer ranges do not apply to bool')
+        return Word(0, 1, boolean=True)
     domain = ty.domain
     lo, hi = 0, (1 << ty.width) - 1
     variants = ()
@@ -340,7 +354,10 @@ def reductions(spec, value):
     # words. The check callback, not these proposals, decides equivalence
     # of the failure signatures.
     parts = spec.items() if isinstance(spec, dict) else enumerate(spec)
-    fields = [(k, w) for k, w in parts if isinstance(w, Word) and not w.precision and not w.variants]
+    fields = [
+        (k, w) for k, w in parts
+        if isinstance(w, Word) and not w.boolean and not w.precision and not w.variants
+    ]
     for (i, word_a), (j, word_b) in combinations(fields, 2):
         if word_a != word_b:
             continue

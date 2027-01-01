@@ -7,7 +7,7 @@ from hashlib import sha256
 import re
 
 from choices import RangePattern
-from syntax import IDENT, Node, body_open, lex, number
+from syntax import IDENT, Node, body_open, decimal, lex, number
 
 INVERT = {'==': '!=', '!=': '==', '<': '>=', '>=': '<', '>': '<=', '<=': '>'}
 BOUNDARY = {'<': '<=', '<=': '<', '>': '>=', '>=': '>'}
@@ -84,7 +84,7 @@ class Body:
         self.constant_values = {
             (t.line, t.col): c.value
             for t in linked
-            if (c := module.constants.get(t.s)) is not None and not c.domain
+            if (c := module.constants.get(t.s)) is not None and c.unsigned
         }
         self.names = {t.s for t in tokens}
         self.params = {t.s: ty for t, ty in self.proc.params}
@@ -100,16 +100,23 @@ class Body:
         # A token spelled 'in' can also bind a loop index or start a
         # when pattern. Only the parsed one-operand predicates are sites.
         self.intervals = {}
-        if 'in' in self.words:
-            pending = [self.proc.body]
-            while pending:
-                node = pending.pop()
-                if isinstance(node, Node):
-                    if node.op in ('in', '!in') and not isinstance(node, RangePattern):
-                        self.intervals.setdefault(self.offset(node.t), set()).add(node.args[1:])
-                    pending.append(node.args)
-                elif isinstance(node, tuple):
-                    pending.extend(node)
+        self.negations = set()
+        self.flags = set()
+        pending = [self.proc.body]
+        while pending:
+            node = pending.pop()
+            if isinstance(node, Node):
+                if node.op in ('in', '!in') and not isinstance(node, RangePattern):
+                    self.intervals.setdefault(self.offset(node.t), set()).add(node.args[1:])
+                elif node.op == '!':
+                    self.negations.add(self.offset(node.t))
+                elif node.op in ('guard', 'if', 'select') and node.args[0].op == 'name':
+                    self.flags.add(self.offset(node.args[0].t))
+                elif node.op == 'retry':
+                    self.flags.update(self.offset(test.t) for _, _, test in node.args[0] if test.op == 'name')
+                pending.append(node.args)
+            elif isinstance(node, tuple):
+                pending.extend(node)
         self.variants = []
         if self.proc.returns and self.proc.returns.kind in ('error', 'enum'):
             self.variants = [t.s for t, _ in self.proc.returns.variants]
@@ -201,7 +208,9 @@ class Body:
     def integer_operand(self, i):
         arg = self.tokens[i]
         if arg.s[0].isdigit():
-            return i, number(arg)
+            # A floating threshold still has an invertible comparison.
+            # Integer +/- 1 edits apply only to an integer token.
+            return i, None if decimal(arg) else number(arg)
         end = i
         while end + 2 < len(self.words) and self.words[end + 1] == '::':
             end += 2
@@ -245,7 +254,13 @@ class Body:
         for i, op in enumerate(w):
             prev = w[i - 1] if i else '{'
             following = w[i + 1] if i + 1 < len(w) else ''
-            if op in INVERT:
+            offset = self.offset(self.tokens[i])
+            if offset in self.negations:
+                # Whitespace keeps e.g. return!flag from becoming returnflag.
+                yield one('invert', i, i, ' ')
+            elif offset in self.flags:
+                yield one('invert', i, i, '!' + op)
+            elif op in INVERT:
                 yield one('invert', i, i, INVERT[op])
             elif op == 'is' or (
                 op == 'in' and self.offset(self.tokens[i - int(prev == '!')]) in self.intervals

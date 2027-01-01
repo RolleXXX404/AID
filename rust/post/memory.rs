@@ -321,7 +321,7 @@ impl<'s> Proof<'_, 's> {
                 return Err(base.error("E24", "negative buffer index"));
             }
             Expr::Literal(k) => Some(k),
-            Expr::Constant(k, t) if t.domain.is_none() => Some(k),
+            Expr::Constant(k, t) if t.unsigned() => Some(k),
             _ => None,
         };
         let (addr, defined) = if let Some(k) = constant {

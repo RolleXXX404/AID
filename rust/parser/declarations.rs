@@ -37,6 +37,9 @@ impl<'s> Parser<'s> {
         {
             self.take()?;
             Ok(Type::scalar(self.definitions[id].width, Some(id)))
+        } else if matches!(self.current.text, "bool" | "boolean") {
+            self.take()?;
+            Ok(Type::scalar(1, None))
         } else {
             Ok(Type::scalar(self.width()?, None))
         }
@@ -50,7 +53,7 @@ impl<'s> Parser<'s> {
             }
             Ok(i)
         } else if let Some(&(value, ty)) = self.constants.get(t.text) {
-            if ty.domain.is_some() {
+            if !ty.unsigned() {
                 return Err(t.error("E55", "integer constant required"));
             }
             Ok(value)
@@ -147,6 +150,17 @@ impl<'s> Parser<'s> {
                 return Err(t.error("E12", "constant width mismatch"));
             }
             return Ok(v);
+        }
+        if ty.width == 1 {
+            return match expr.kind {
+                Expr::Not(x) => Ok(1 - self.eval(x, ty, depth + 1)?),
+                Expr::Binary(x, y) if matches!(t.text, "==" | "!=") => {
+                    let a = self.eval(x, ty, depth + 1)?;
+                    let b = self.eval(y, ty, depth + 1)?;
+                    Ok(u64::from((a == b) == (t.text == "==")))
+                }
+                _ => Err(t.error("E53", "expected a boolean constant")),
+            };
         }
         if numeric::floating(ty.domain) {
             let bad = || t.error("E10", "floating literal out of range");
@@ -417,6 +431,12 @@ impl<'s> Parser<'s> {
             }
             self.expect(":")?;
             let ty = self.scalar()?;
+            if ty.width == 1 {
+                return Err(key.error(
+                    "E04",
+                    "bool is a scalar, use an explicit word for stored flags",
+                ));
+            }
             alignment = alignment.max(ty.width / 8);
             let size = usize::from(ty.width / 8);
             let next = if let Some((at, total, align)) = layout {
@@ -542,11 +562,16 @@ impl<'s> Parser<'s> {
 
     pub(super) fn status(&mut self) -> Result<u64> {
         let tag = self.take()?;
-        let (value, ty) = if self.domains.contains_key(tag.text) {
+        let (value, ty) = if matches!(tag.text, "true" | "false") {
+            (u64::from(tag.text == "true"), Type::scalar(1, None))
+        } else if self.domains.contains_key(tag.text) {
             self.variant(tag)?
         } else if let Some(&entry) = self.constants.get(tag.text) {
             entry
         } else {
+            if self.result.width == 1 {
+                return Err(tag.error("E12", "a boolean success status must be true or false"));
+            }
             if numeric::signed(self.result.domain) {
                 let n = if tag.text == "-" {
                     self.take()?.number()?

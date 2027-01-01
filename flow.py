@@ -242,6 +242,8 @@ def render(proc, graph: Graph) -> str:
             key = proc.params[int(key[1:])][0].s if key.startswith('p') else '%' + key
         if ref.domain and type(key) is int:
             return ref.domain.label(key) or f'{key}:{ref.domain.name.s}'
+        if ref.width == 1 and type(key) is int:
+            return 'true' if key else 'false'
         ty = ref.domain.name.s if ref.domain else scalar(ref.width)
         return f'{key}:{ty}'
 
@@ -327,9 +329,17 @@ def render(proc, graph: Graph) -> str:
         raise TypeError('unknown instruction')
 
     params = ', '.join(param(t, ty) for t, ty in proc.params)
-    effects = ', '.join(f'{op.s}({name.s})' + (f' on {proc.returns.label(code) if proc.returns else code}' if code is not None else '')
-                        for op, name, code in proc.effects)
-    result = proc.returns.name.s if proc.returns else f'u{proc.result}'
+    def effect(op, name, code):
+        text = f'{op.s}({name.s})'
+        if code is None:
+            return text
+        label = proc.returns.label(code) if proc.returns else code
+        if proc.result == 1:
+            label = 'true' if code else 'false'
+        return f'{text} on {label}'
+
+    effects = ', '.join(effect(*row) for row in proc.effects)
+    result = proc.returns.name.s if proc.returns else scalar(proc.result)
     kind='internal proc' if proc.effectful else 'fn' if proc.internal else 'proc'
     if proc.fp:
         effects = 'fp' + (', ' + effects if effects else '')

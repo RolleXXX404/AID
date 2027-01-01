@@ -196,6 +196,8 @@ impl<'s> Writer<'_, 's> {
                 let fp = numeric::floating(ty.domain);
                 let ext = if signext && ty.width == 32 && !fp {
                     " signext"
+                } else if ty.width == 1 && self.module.target != Target::Aarch64 {
+                    " zeroext"
                 } else {
                     ""
                 };
@@ -228,6 +230,8 @@ impl<'s> Writer<'_, 's> {
         let fp_result = numeric::floating(proc.returns);
         let ext = if signext && proc.result == 32 && !fp_result {
             "signext "
+        } else if proc.result == 1 && self.module.target != Target::Aarch64 {
+            "zeroext "
         } else {
             ""
         };
@@ -440,6 +444,8 @@ impl<'s> Writer<'_, 's> {
                 let rv = self.module.target == Target::Riscv64;
                 let result = if rv && w == 32 && !self.module.widths.fp(id) {
                     "signext "
+                } else if w == 1 && self.module.target != Target::Aarch64 {
+                    "zeroext "
                 } else {
                     ""
                 };
@@ -452,6 +458,8 @@ impl<'s> Writer<'_, 's> {
                     let ty = self.module.widths[arg];
                     let ext = if rv && ty == 32 && !self.module.widths.fp(arg) {
                         " signext"
+                    } else if ty == 1 && self.module.target != Target::Aarch64 {
+                        " zeroext"
                     } else {
                         ""
                     };
@@ -468,7 +476,11 @@ impl<'s> Writer<'_, 's> {
                     values.join(", ")
                 ))
             }
-            Expr::Outcome(_) | Expr::Not(_) => unreachable!("postcondition in executable code"),
+            Expr::Outcome(_) => unreachable!("postcondition in executable code"),
+            Expr::Not(inner) => {
+                let value = self.value(state, *inner);
+                self.fresh(format!("xor i1 {value}, true"))
+            }
             Expr::Name => state.scalars[node.at.text].clone(),
             Expr::Floating(inner) => self.floating(state, id, *inner),
             Expr::Decimal(digits) => float::literal(

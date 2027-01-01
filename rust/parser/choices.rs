@@ -12,17 +12,34 @@ struct Patterns<'s> {
     spans: Vec<(i128, i128, Token<'s>)>,
     tests: BTreeSet<(usize, bool)>,
     numeric: bool,
+    boolean: bool,
 }
 
 impl<'s> Patterns<'s> {
-    fn add(&mut self, t: Token<'s>, low: i128, high: i128, domain: Option<usize>) -> Result<()> {
-        if let Some(d) = domain {
-            if self.numeric || !self.tests.is_empty() || self.domain.is_some_and(|s| s != d) {
+    fn add(
+        &mut self,
+        t: Token<'s>,
+        low: i128,
+        high: i128,
+        domain: Option<usize>,
+        boolean: bool,
+    ) -> Result<()> {
+        if boolean {
+            if self.numeric || !self.tests.is_empty() || self.domain.is_some() {
+                return Err(t.error("E92", "cannot mix boolean and other patterns"));
+            }
+            self.boolean = true;
+        } else if let Some(d) = domain {
+            if self.boolean
+                || self.numeric
+                || !self.tests.is_empty()
+                || self.domain.is_some_and(|s| s != d)
+            {
                 return Err(t.error("E92", "cannot mix nominal and numeric patterns"));
             }
             self.domain = domain;
         } else {
-            if self.domain.is_some() {
+            if self.domain.is_some() || self.boolean {
                 return Err(t.error("E92", "cannot mix nominal and numeric patterns"));
             }
             self.numeric = true;
@@ -84,14 +101,17 @@ impl<'s> Parser<'s> {
                 .get(ty.text)
                 .filter(|&&id| !self.definitions[id].address)
                 .ok_or_else(|| ty.error("E93", "expected a value class, enum or error domain"))?;
-            if patterns.domain.is_some() || !patterns.tests.insert((domain, negative)) {
+            if patterns.domain.is_some()
+                || patterns.boolean
+                || !patterns.tests.insert((domain, negative))
+            {
                 return Err(ty.error("E92", "mixed or repeated type pattern"));
             }
             return Ok(self.push(t, Expr::Is(subject, domain, negative)));
         }
         if self.accept("in")? {
             let (lo, hi) = self.interval_bounds(t)?;
-            patterns.add(t, lo, hi, None)?;
+            patterns.add(t, lo, hi, None, false)?;
             return Ok(self.push(
                 t,
                 Expr::Interval(Box::new(Interval {
@@ -110,13 +130,15 @@ impl<'s> Parser<'s> {
                 } else {
                     i128::from(v)
                 };
-                patterns.add(t, n, n, None)?;
+                patterns.add(t, n, n, None, false)?;
             }
             Expr::Constant(v, ty) if numeric::signed(ty.domain) => {
                 let n = numeric::value(v, ty.width);
-                patterns.add(t, n, n, None)?;
+                patterns.add(t, n, n, None, false)?;
             }
-            Expr::Constant(v, ty) => patterns.add(t, v.into(), v.into(), ty.domain)?,
+            Expr::Constant(v, ty) => {
+                patterns.add(t, v.into(), v.into(), ty.domain, ty.width == 1)?
+            }
             _ => return Err(t.error("E92", "expected constant, variant, range or type pattern")),
         }
         Ok(self.push(Token { text: "==", ..t }, Expr::Binary(subject, item)))
@@ -186,7 +208,7 @@ impl<'s> Parser<'s> {
             };
             self.expect("->")?;
             let arm = if expression {
-                let v = self.expr(1, depth + 1)?;
+                let v = self.parse_expr(1, depth + 1, false)?;
                 if matches!(self.current.text, "," | ";") {
                     self.take()?;
                 } else if self.current.text != "}" && self.current.line <= start.line {
@@ -205,7 +227,10 @@ impl<'s> Parser<'s> {
             arms.push((start, condition, arm));
         }
         self.when_depth -= 1;
-        let exhaustive = if let (Some(b), Some(d)) = (&mut binding, patterns.domain) {
+        let exhaustive = if patterns.boolean {
+            binding.as_mut().expect("boolean subject").hint = Some(Type::scalar(1, None));
+            patterns.spans.len() == 2
+        } else if let (Some(b), Some(d)) = (&mut binding, patterns.domain) {
             let def = &self.definitions[d];
             b.hint = Some(Type::scalar(def.width, Some(d)));
             def.value.is_none() && !def.address && def.variants.len() == patterns.spans.len()
