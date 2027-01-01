@@ -7,6 +7,7 @@ use crate::ast::*;
 use crate::lexer::Token;
 use crate::numeric::{self, Widths, floating, signed};
 use crate::{MAX_DEPTH, Result, Target};
+mod flags;
 mod integers;
 mod patterns;
 
@@ -151,6 +152,7 @@ struct State<'s> {
     rights: crate::ownership::Rights<'s>,
     mutable: BTreeSet<&'s str>,
     scalars: BTreeMap<&'s str, Range>,
+    saved: BTreeMap<&'s str, flags::Test<'s>>,
     // Only immutable bindings in this scope can provide an annotation hint.
     decimal_choices: BTreeMap<&'s str, Token<'s>>,
     cells: BTreeMap<(&'s str, u64), Range>,
@@ -290,6 +292,7 @@ impl<'s> State<'s> {
             return Err(err);
         }
         self.pending.clone_from(&first.pending);
+        self.join_flags(incoming);
         for (name, bits) in &mut self.observed {
             *bits = incoming.iter().fold(u64::MAX, |a, b| a & b.observed[name]);
         }
@@ -638,10 +641,21 @@ fn refine<'s>(nodes: &[Expression<'s>], state: &mut State<'s>, cond: Id, truth: 
                 } else {
                     state.dead = true;
                 }
+                if let Some(test) = state.saved.get(expr.at.text)
+                    && let Some(row) = &test.outcomes[usize::from(truth)]
+                {
+                    let facts = Rc::clone(row);
+                    for fact in facts.iter() {
+                        refine(nodes, state, fact.condition, fact.truth);
+                    }
+                }
             }
             return;
         }
         _ => {}
+    }
+    if let Some((id, bit)) = flags::compared(nodes, cond, truth) {
+        return refine(nodes, state, id, bit);
     }
     if matches!(expr.kind, Expr::Either(..)) {
         patterns::refine(nodes, state, cond, truth);
@@ -2087,6 +2101,7 @@ impl<'s> Checker<'_, 's> {
                     ));
                 }
                 let r = self.typed(state, *id, Some(old.w), old.domain, 0)?;
+                state.update_flag(self.nodes, name.text, *id, r.w);
                 state.scalars.insert(name.text, r);
             }
             Stmt::Let {
@@ -2118,6 +2133,9 @@ impl<'s> Checker<'_, 's> {
                     && self.decimal_arms(*value)
                 {
                     state.decimal_choices.insert(name.text, *name);
+                }
+                if range.w == 1 {
+                    state.update_flag(self.nodes, name.text, *value, range.w);
                 }
                 state.scalars.insert(name.text, range);
             }
@@ -2575,6 +2593,7 @@ impl<'s> Checker<'_, 's> {
         inner.compared = None;
         for name in &state.mutable {
             let old = state.scalars[name];
+            inner.forget_flag(name);
             inner.scalars.insert(
                 name,
                 Range {

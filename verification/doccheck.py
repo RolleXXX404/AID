@@ -286,12 +286,15 @@ def check_guides():
     indexed = compile_source(lookup)
     require([run(indexed,'lookup',[k, [10,11,12,13]])['result'] for k in range(5)] == [10,9,12,13,9],
             'when range or list drift')
-    flags, threshold = examples('boolean.md', 'proc toggle(', 'proc above(')
+    flags, threshold, saved = examples('boolean.md', 'proc toggle(', 'proc above(', 'proc fetch(')
     toggler, above = compile_source(flags), compile_source(threshold)
     for bit in (True, False):
         require(run(toggler, 'toggle', [bit])['result'] is not bit, 'boolean result drift')
     for n, d in ((10, 0), (12, 4), (7, 4)):
         require(run(above, 'above', [n,d])['result'] is (d != 0 and n // d > 2), 'boolean guard drift')
+    fetch = compile_source(saved)
+    require([run(fetch,'fetch',[i,[5,6,7,8]])['result'] for i in (0,3,4)] == [5,8,9],
+            'saved boolean bound drift')
     print('PASS systems guides: layout, function, loop, casts and lazy when')
     lib,app=examples('modules.md','module math {','use math::LIMIT;')
     for name,fragment in [('math',lib),('main',app)]:

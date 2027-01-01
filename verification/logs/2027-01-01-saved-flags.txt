@@ -1,0 +1,82 @@
+u32: 37926 executions, {'E17': 895, 'E16': 1790, 'OK': 387}
+Checked debug cases 1..1024 of 3072
+Checked debug cases 1025..2048 of 3072
+Checked debug cases 2049..3072 of 3072
+PASS debug: 3072 cases, 387 identical IR, 2685 identical codes and positions (2 error codes)
+Checked release cases 1..1024 of 3072
+Checked release cases 1025..2048 of 3072
+Checked release cases 2049..3072 of 3072
+PASS release: 3072 cases, 387 identical IR, 2685 identical codes and positions (2 error codes)
+u64: 37926 executions, {'E17': 895, 'E16': 1790, 'OK': 387}
+Checked debug cases 1..1024 of 3072
+Checked debug cases 1025..2048 of 3072
+Checked debug cases 2049..3072 of 3072
+PASS debug: 3072 cases, 387 identical IR, 2685 identical codes and positions (2 error codes)
+Checked release cases 1..1024 of 3072
+Checked release cases 1025..2048 of 3072
+Checked release cases 2049..3072 of 3072
+PASS release: 3072 cases, 387 identical IR, 2685 identical codes and positions (2 error codes)
+i32: 70470 executions, {'E17': 1117, 'E16': 2336, 'OK': 435}
+Checked debug cases 1..1024 of 3888
+Checked debug cases 1025..2048 of 3888
+Checked debug cases 2049..3072 of 3888
+Checked debug cases 3073..3888 of 3888
+PASS debug: 3888 cases, 435 identical IR, 3453 identical codes and positions (2 error codes)
+Checked release cases 1..1024 of 3888
+Checked release cases 1025..2048 of 3888
+Checked release cases 2049..3072 of 3888
+Checked release cases 3073..3888 of 3888
+PASS release: 3888 cases, 435 identical IR, 3453 identical codes and positions (2 error codes)
+i64: 70470 executions, {'E17': 1117, 'E16': 2336, 'OK': 435}
+Checked debug cases 1..1024 of 3888
+Checked debug cases 1025..2048 of 3888
+Checked debug cases 2049..3072 of 3888
+Checked debug cases 3073..3888 of 3888
+PASS debug: 3888 cases, 435 identical IR, 3453 identical codes and positions (2 error codes)
+Checked release cases 1..1024 of 3888
+Checked release cases 1025..2048 of 3888
+Checked release cases 2049..3072 of 3888
+Checked release cases 3073..3888 of 3888
+PASS release: 3888 cases, 435 identical IR, 3453 identical codes and positions (2 error codes)
+mixed: 25970 executions, {'E24': 1786, 'E16': 879, 'E12': 2391, 'E17': 505, 'OK': 265, 'E10': 174}
+Checked debug cases 1..1024 of 6000
+Checked debug cases 1025..2048 of 6000
+Checked debug cases 2049..3072 of 6000
+Checked debug cases 3073..4096 of 6000
+Checked debug cases 4097..5120 of 6000
+Checked debug cases 5121..6000 of 6000
+PASS debug: 6000 cases, 265 identical IR, 5735 identical codes and positions (5 error codes)
+Checked release cases 1..1024 of 6000
+Checked release cases 1025..2048 of 6000
+Checked release cases 2049..3072 of 6000
+Checked release cases 3073..4096 of 6000
+Checked release cases 4097..5120 of 6000
+Checked release cases 5121..6000 of 6000
+PASS release: 6000 cases, 265 identical IR, 5735 identical codes and positions (5 error codes)
+typed: 138278 executions, {'E16': 4139, 'E24': 5030, 'OK': 1411, 'E17': 1420}
+Checked debug cases 1..1024 of 12000
+Checked debug cases 1025..2048 of 12000
+Checked debug cases 2049..3072 of 12000
+Checked debug cases 3073..4096 of 12000
+Checked debug cases 4097..5120 of 12000
+Checked debug cases 5121..6144 of 12000
+Checked debug cases 6145..7168 of 12000
+Checked debug cases 7169..8192 of 12000
+Checked debug cases 8193..9216 of 12000
+Checked debug cases 9217..10240 of 12000
+Checked debug cases 10241..11264 of 12000
+Checked debug cases 11265..12000 of 12000
+PASS debug: 12000 cases, 1411 identical IR, 10589 identical codes and positions (3 error codes)
+Checked release cases 1..1024 of 12000
+Checked release cases 1025..2048 of 12000
+Checked release cases 2049..3072 of 12000
+Checked release cases 3073..4096 of 12000
+Checked release cases 4097..5120 of 12000
+Checked release cases 5121..6144 of 12000
+Checked release cases 6145..7168 of 12000
+Checked release cases 7169..8192 of 12000
+Checked release cases 8193..9216 of 12000
+Checked release cases 9217..10240 of 12000
+Checked release cases 10241..11264 of 12000
+Checked release cases 11265..12000 of 12000
+PASS release: 12000 cases, 1411 identical IR, 10589 identical codes and positions (3 error codes)

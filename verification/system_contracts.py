@@ -64,6 +64,7 @@ from test_join_evidence import cases as join_evidence_cases
 from test_pattern_facts import cases as pattern_facts
 from test_boolean import cases as boolean_cases
 from test_logic import cases as logic_cases
+from test_saved_flags import cases as saved_flag_cases
 
 EXAMPLES = ROOT / 'examples/systems'
 
@@ -160,6 +161,7 @@ def cases():
     yield from pattern_facts()
     yield from boolean_cases()
     yield from logic_cases()
+    yield from saved_flag_cases()
     for path in sorted(EXAMPLES.glob('*.aid')):
         yield path.read_text(encoding='ascii'), 'OK'
     address = (EXAMPLES / 'address.aid').read_text(encoding='ascii')

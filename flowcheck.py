@@ -199,6 +199,30 @@ class Cell:
     excluded: int
 
 
+@dataclass(frozen=True, slots=True, eq=False)
+class TestPath:
+    """Persistent chain of dominating choices, shared by both successors."""
+
+    parent: TestPath | None
+    depth: int
+    condition: Ref
+    truth: bool
+
+    @staticmethod
+    def common(frames):
+        prefix = frames[0].trail
+        for frame in frames[1:]:
+            edge = frame.trail
+            while prefix is not edge:
+                if prefix is None or edge is None:
+                    return None
+                if prefix.depth > edge.depth:
+                    prefix = prefix.parent
+                else:
+                    edge = edge.parent
+        return prefix
+
+
 @dataclass
 class Frame:
     scalars: dict[Ref, tuple[int, int]]
@@ -214,6 +238,7 @@ class Frame:
     ordered: frozenset[tuple[Ref, Ref, bool]] = frozenset()
     fitted: frozenset[tuple[Ref, str]] = frozenset()
     sums: SumLimits = field(default_factory=SumLimits)
+    trail: TestPath | None = None
 
     def fork(self):
         return Frame(
@@ -230,6 +255,7 @@ class Frame:
             self.ordered,
             self.fitted,
             self.sums.fork(),
+            self.trail,
         )
 
     def difference(self, left, right):
@@ -805,7 +831,8 @@ def last_scalar_uses(graph: Graph) -> dict[str, int] | None:
                     touch(start, i)
             elif isinstance(inst, Compute):
                 capture = inst.op == 'bind' and inst.token.s.startswith('$when')
-                until = max(i, last.get(inst.result.key, i)) if inst.op in predicates or capture else i
+                predicate = capture or inst.op in predicates or (inst.op == 'bind' and inst.result.width == 1)
+                until = max(i, last.get(inst.result.key, i)) if predicate else i
                 for operand in inst.args:
                     touch(operand, until)
             elif isinstance(inst, (Phi, ScalarPhi)):
@@ -846,6 +873,7 @@ class Verifier:
         self.effects = {}
         self.keys = set()
         self.producers = {}
+        self.implications = {}
         entry = Frame({}, {}, set())
         self.incoming = {'entry': {'': entry}}
         self.joins = set()
@@ -962,6 +990,8 @@ class Verifier:
                 'incompatible staged fields at join')
         common = set(first.scalars).intersection(*(f.scalars for f in frames[1:]))
         merged = Frame({}, {}, set.intersection(*(f.observed for f in frames)))
+        if self.track_flags:
+            merged.trail = TestPath.common(frames)
         require(all(first.rights.compatible(f.rights) for f in frames[1:]), 'ownership mismatch at join')
         merged.rights=first.rights.fork()
         merged.dead = all(frame.dead for frame in frames)
@@ -1008,6 +1038,8 @@ class Verifier:
                     edges[label].bounds(ref)
                     pairs.append((edges[label], ref))
                 self.define(merged, phi.result, merged.inherit(phi.result, pairs))
+                if phi.result.width == 1:
+                    self.boolean_phi(phi.result, pairs, merged.trail)
                 count+=1
                 continue
             if not isinstance(phi, Phi):
@@ -1378,6 +1410,129 @@ class Verifier:
         if isinstance(end,Repeat):
             self.edge(end.target, frame)
 
+    def boolean_phi(self, target, pairs, prefix):
+        """A result can select a predecessor only if all others contradict it.
+
+        The emitted label, phi name and source spelling carry no authority.
+        Only actual literal operands and dominators establish the implication.
+        """
+        for truth in (False, True):
+            candidates = [(edge, r) for edge, r in pairs if type(r.key) is str or r.key == truth]
+            if not candidates:
+                self.implications[target, truth] = ()
+            if len(candidates) != 1:
+                continue
+            edge, ref = candidates[0]
+            tests = [(ref, truth)]
+            link = edge.trail
+            while link is not prefix:
+                tests.append((link.condition, link.truth))
+                link = link.parent
+            # Popped in execution order by branch_facts.
+            self.implications[target, truth] = tests
+
+    def refine_saved(self, path, producer, truth):
+        """Use an already validated word, never re-read a memory cell."""
+        if producer is None:
+            return
+        mask = None
+        if producer.op in ('is', '!is', 'in', '!in'):
+            subject = producer.args[0]
+        elif producer.op in COMPARISONS:
+            subject, k = producer.args
+            op = producer.op
+            if type(k.key) is not int:
+                subject, k = k, subject
+                op = op.translate(str.maketrans('<>', '><'))
+            if type(k.key) is not int:
+                return
+            masked = self.producers.get(subject)
+            if masked and masked.op == 'bits':
+                subject, = masked.args
+                mask = masked
+            elif masked and masked.op == '&':
+                a, b = masked.args
+                subject = b if type(a.key) is int else a
+                mask = masked
+        else:
+            return
+        origin = self.producers.get(subject)
+        if (subject.width not in INTEGERS or type(subject.key) is not str
+                or origin and origin.op not in ('bind', 'limit', 'to_int')):
+            return
+        if subject not in path.scalars:
+            raw = Ref(subject.key, subject.width)
+            if not subject.domain or path.casts.get(raw) != subject.domain:
+                return  # the tested definition has no remaining consumer
+        if mask is not None:
+            if not truth:
+                op = {'==':'!=', '!=':'==', '<':'>=', '>':'<=', '<=':'>', '>=':'<'}[op]
+            refine_bits(path, mask, op, k.key)
+        else:
+            refine(path, producer, truth, self.producers)
+
+    def boolean_source(self, frame, producer, truth):
+        """Resolve one logical negation or comparison against a boolean literal."""
+        if producer and producer.op == '!':
+            return producer.args[0], not truth
+        if producer and producer.op in ('==', '!=') and producer.args[0].width == 1:
+            x, y = producer.args
+            if type(x.key) is int:
+                x, y = y, x
+            if type(y.key) is int:
+                word = pattern_origin(frame, x, self.producers)
+                return word, truth ^ (producer.op == '!=') ^ (y.key == 0)
+        return None
+
+    def saved_implications(self, frame, flag, outcome):
+        """Resolve an SSA DAG once. A contradictory literal cancels the set."""
+        pending = [(flag, outcome)]
+        seen = set()
+        tests = []
+        while pending:
+            key = pending.pop()
+            if key in seen:
+                continue
+            seen.add(key)
+            tested, truth = key
+            if type(tested.key) is int:
+                if tested.key != truth:
+                    return ()
+                continue
+            if key in self.implications:
+                required = self.implications[key]
+                if not required:
+                    return ()
+                pending.extend(required)
+                continue
+            producer = self.producers.get(tested)
+            if producer and producer.op == 'bind':
+                pending.append((producer.args[0], truth))
+            elif source := self.boolean_source(frame, producer, truth):
+                pending.append(source)
+            elif producer:
+                tests.append((producer, truth))
+        return tests
+
+    def branch_facts(self, path, tested, truth):
+        while True:
+            lo, hi = path.bounds(tested)
+            if not lo <= int(truth) <= hi:
+                path.dead = True
+            elif type(tested.key) is str:
+                path.scalars[tested] = int(truth), int(truth)
+            producer = self.producers.get(tested)
+            if source := self.boolean_source(path, producer, truth):
+                tested, truth = source
+                continue
+            if producer and producer.op == 'bind':
+                for test, bit in self.saved_implications(path, tested, truth):
+                    self.refine_saved(path, test, bit)
+                return
+            refine(path, producer, truth, self.producers)
+            path.remember(producer)
+            return
+
     def verify_end(self, frame, end):
         if isinstance(end, (Repeat, Step)):
             self.close_walk(frame, end)
@@ -1386,25 +1541,14 @@ class Verifier:
         elif isinstance(end, Branch):
             frame.bounds(end.condition)
             require(end.condition.width == 1, 'branch requires bool')
-            tested = end.condition
-            producer = self.producers.get(tested)
-            negated = False
-            while producer is not None and producer.op == '!':
-                negated = not negated
-                tested, = producer.args
-                producer = self.producers.get(tested)
             header = self.walks[self.current][0] if self.current in self.walks else None
             inductive = header is not None and bool(header.invariants)
             for label, truth in ((end.yes, True), (end.no, False)):
                 path = frame.fork()
-                expected = int(truth != negated)
-                lo, hi = path.bounds(tested)
-                if lo <= expected <= hi:
-                    if type(tested.key) is str:
-                        path.scalars[tested] = expected, expected
-                else:
-                    path.dead = True
-                refine(path, producer, truth != negated, self.producers)
+                if self.track_flags:
+                    depth = frame.trail.depth + 1 if frame.trail else 1
+                    path.trail = TestPath(frame.trail, depth, end.condition, truth)
+                self.branch_facts(path, end.condition, truth)
                 if inductive:
                     if truth:
                         path.sums.copy(header.result, header.count, below=True)
@@ -1414,7 +1558,6 @@ class Verifier:
                     refs.update((name,ref) for name,_,ref in header.carried)
                     refs[header.index.s] = header.result
                     refine_inputs(path,refs,header.invariants)
-                path.remember(producer)
                 self.edge(label, path)
         elif isinstance(end, Checked):
             frame.bounds(end.left)
@@ -1498,6 +1641,10 @@ class Verifier:
 
     def verify(self, graph: Graph):
         self.shape.graph(graph)
+        self.track_flags = any(
+            isinstance(op, ScalarPhi) and op.result.width == 1
+            for block in graph.blocks for op in block.instructions
+        )
         self.last_use = last_scalar_uses(graph)
         for position, block in enumerate(graph.blocks):
             self.position = position

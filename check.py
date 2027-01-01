@@ -60,6 +60,23 @@ def decimal_arms(rhs):
 
 
 @dataclass(frozen=True, slots=True)
+class SavedTest:
+    """A predicate of one scalar definition. Never a recipe for a memory load."""
+
+    subject: str
+    version: Ref
+    condition: Node
+    truth: bool
+
+
+# None means that a required boolean literal rules the outcome out.
+# An empty tuple means the outcome carries no scalar predicates.
+Outcome = tuple[SavedTest, ...] | None
+Evidence = tuple[Outcome, Outcome]
+NO_EVIDENCE: Evidence = ((), ())
+
+
+@dataclass(frozen=True, slots=True)
 class Value:
     ref: Ref
     lo: int
@@ -72,6 +89,7 @@ class Value:
     ones: int = 0
     # A signed interval may contain a hole at 0 or -1 after an inequality.
     excluded: int = 0
+    evidence: Evidence = NO_EVIDENCE
 
     @property
     def w(self):
@@ -103,7 +121,9 @@ class Value:
             excluded &= value.division_exclusions()
             if cast != value.cast:
                 cast = None
-        return Value(ref, min(v.lo for v in values), max(v.hi for v in values), origin, cast, zeros, ones, excluded)
+        evidence = first.evidence if first.ref == ref else NO_EVIDENCE
+        return Value(ref, min(v.lo for v in values), max(v.hi for v in values), origin, cast,
+                     zeros, ones, excluded, evidence)
 
 
 def top(ref):
@@ -376,6 +396,75 @@ def logical_test(node):
     return node.op == 'select' and node.t.s in ('&&', '||')
 
 
+def compared_flag(expr, truth):
+    if expr.op in ('==', '!='):
+        left, right = expr.args
+        for arg, const in ((left, right), (right, left)):
+            if const.op == 'const' and const.args[0].width == 1:
+                return pattern_origin(arg), truth ^ (expr.op == '!=') ^ (const.args[0].value == 0)
+    return None
+
+
+def saved_test(env, expr, truth):
+    if expr.op in ('in', '!in', 'is', '!is'):
+        subject = expr.args[0]
+    elif expr.op in CMP:
+        left, right = expr.args
+        if literal(left) is not None:
+            left, right = right, left
+        if literal(right) is None:
+            return None
+        subject = left
+        if left.op in ('bits', 'field'):
+            subject = left.args[0]
+        elif left.op == '&':
+            a, b = left.args
+            subject = a if literal(b) is not None else b if literal(a) is not None else left
+    else:
+        return None
+    if subject.op != 'name':
+        return None
+    value = env.names[subject.t.s]
+    if value.w != 1 and not fm.real(value.ref.domain):
+        return SavedTest(subject.t.s, value.ref, expr, truth)
+    return None
+
+
+def flag_evidence(env, rhs):
+    """Keep only forced outcomes. Sharing a flag must not expand an alias tree."""
+    def collect(outcome):
+        pending = [(rhs, outcome)]
+        found = {}
+        while pending:
+            expr, truth = pending.pop()
+            if expr.op == '!':
+                pending.append((expr.args[0], not truth))
+            elif expr.op == 'const' and expr.args[0].width == 1:
+                if expr.args[0].value != truth:
+                    return None
+            elif pair := compared_flag(expr, truth):
+                pending.append(pair)
+            elif expr.op == 'select' and expr.t.s in ('&&', '||'):
+                if truth == (expr.t.s == '&&'):
+                    left, yes, no = expr.args
+                    pending.extend(((yes if truth else no, truth), (left, truth)))
+            elif expr.op == 'name':
+                inherited = env.names[expr.t.s].evidence[truth]
+                if inherited is None:
+                    return None
+                for test in inherited:
+                    if (word := env.names.get(test.subject)) and word.ref == test.version:
+                        found[id(test.condition), test.truth] = test
+            elif test := saved_test(env, expr, truth):
+                found[id(expr), truth] = test
+            if len(found) > MAX_DEPTH:
+                # Conservative: never truncate and present a partial proof as complete.
+                return ()
+        return tuple(found.values())
+
+    return collect(False), collect(True)
+
+
 def contract_cells(proc, clauses):
     """Bounds from positive conjuncts about the current, not the old, snapshot."""
     if not proc.effectful:
@@ -554,6 +643,14 @@ def narrow(env, cond, truth):
                 env.names[cond.t.s] = replace(value, lo=int(truth), hi=int(truth))
             else:
                 env.dead = True
+            # As with the spelled-out condition, the arm is checked under
+            # each forced test, including when another test contradicts it.
+            for test in value.evidence[truth] or ():
+                if (source := env.names.get(test.subject)) and source.ref == test.version:
+                    narrow(env, test.condition, test.truth)
+        return
+    if pair := compared_flag(cond, truth):
+        narrow(env, *pair)
         return
     if cond.op == 'either':
         narrow_alternatives(env, cond, truth)
@@ -1697,12 +1794,16 @@ class Checker:
                 if old.w == 1 and OPS.get(rhs.op, 0) > 1:
                     name.fail('E82', 'a bool cannot receive an arithmetic or bitwise update')
                 val=self.statement_value(env,rhs,old.ref.domain or old.w)
+                if val.w == 1:
+                    val = replace(val, evidence=flag_evidence(env, rhs))
                 ref=self.operation(name,'bind',val.w,[val.ref],domain=val.ref.domain)
                 env.names[name.s]=replace(val,ref=ref,origin=Note(name,'assigned here'))
             elif op in ('let','var'):
                 name, rhs, annotation = args
                 self.check_name(env, name)
                 val = self.statement_value(env, rhs, annotation)
+                if val.w == 1:
+                    val = replace(val, evidence=flag_evidence(env, rhs))
                 if op=='var':
                     env.mutable.add(name.s)
                 ref = self.operation(name, 'bind', val.w, [val.ref], domain=val.ref.domain)
