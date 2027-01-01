@@ -3,7 +3,7 @@
 //! and LLVM values stay in their ordinary two's-complement representation.
 
 use crate::Result;
-use crate::ast::{Domain, Id, Type, mask};
+use crate::ast::{Domain, Id, Interval, Type, mask};
 use crate::lexer::Token;
 use std::collections::BTreeMap;
 
@@ -24,6 +24,24 @@ pub fn builtin(name: &str) -> Option<usize> {
 
 pub fn signed(domain: Option<usize>) -> bool {
     matches!(domain, Some(I32 | I64))
+}
+
+impl Interval {
+    /// Bounds in the order used by the source checker. Addition is wide
+    /// enough for either extreme, including i64::MIN and u64::MAX.
+    pub fn ordered(self, w: u8, domain: Option<usize>) -> Option<(u64, u64)> {
+        if !matches!(w, 32 | 64) || (domain.is_some() && !signed(domain)) {
+            return None;
+        }
+        let bias = if signed(domain) {
+            i128::from(sign(w))
+        } else {
+            0
+        };
+        let a = self.first + bias;
+        let b = self.last + bias;
+        (0 <= a && a <= b && b <= i128::from(mask(w))).then_some((a as u64, b as u64))
+    }
 }
 pub fn floating(domain: Option<usize>) -> bool {
     matches!(domain, Some(F32 | F64))

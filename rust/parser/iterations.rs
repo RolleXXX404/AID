@@ -307,7 +307,7 @@ impl<'s> Parser<'s> {
             let body = self.block(depth)?;
             let test = self.current;
             self.expect("when")?;
-            let condition = self.expr(1, 0)?;
+            let condition = self.condition(0)?;
             attempts.push(Attempt {
                 body,
                 test,

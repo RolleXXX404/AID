@@ -19,6 +19,8 @@ const FIRST: Lane = Lane(0);
 
 ## Smart casts
 
+Если нужен числовой предел без уточнения типа, используйте [диапазон в условии](intervals.md). Например, после `guard n in 1..5 else return 0;` для `u32` известно, что `n - 1` помещается в индекс от 0 до 3.
+
 ```aid
 value class Lane(val index: u32) in 0..4;
 proc get(a: view<u64,4>, n: u32) -> u64 uses [read(a)] {

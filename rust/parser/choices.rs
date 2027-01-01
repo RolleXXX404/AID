@@ -48,6 +48,29 @@ enum Arm<'s> {
 }
 
 impl<'s> Parser<'s> {
+    pub(super) fn interval_bounds(&mut self, at: Token<'s>) -> Result<(i128, i128)> {
+        let endpoint = |p: &mut Self| -> Result<i128> {
+            let negative = p.accept("-")?;
+            let n = if let Some(&(value, ty)) = p.constants.get(p.current.text)
+                && numeric::signed(ty.domain)
+            {
+                p.take()?;
+                numeric::value(value, ty.width)
+            } else {
+                i128::from(p.nat()?)
+            };
+            Ok(if negative { -n } else { n })
+        };
+        let a = endpoint(self)?;
+        self.expect("..")?;
+        let inclusive = self.accept("=")?;
+        let b = endpoint(self)? - i128::from(!inclusive);
+        if b < a {
+            return Err(at.error("E92", "empty integer interval"));
+        }
+        Ok((a, b))
+    }
+
     fn pattern(
         &mut self,
         patterns: &mut Patterns<'s>,
@@ -73,15 +96,7 @@ impl<'s> Parser<'s> {
             return Ok(self.push(t, Expr::Is(stable, domain, negative)));
         }
         if self.accept("in")? {
-            let bound = |p: &mut Self| -> Result<i128> {
-                let negative = p.accept("-")?;
-                let n = i128::from(p.nat()?);
-                Ok(if negative { -n } else { n })
-            };
-            let lo = bound(self)?;
-            self.expect("..")?;
-            let inclusive = self.accept("=")?;
-            let hi = bound(self)? - i128::from(!inclusive);
+            let (lo, hi) = self.interval_bounds(t)?;
             patterns.add(t, lo, hi, None)?;
             let endpoint = |v: i128| if v < 0 { Token { text: "-", ..t } } else { t };
             let a = self.push(endpoint(lo), Expr::Literal(lo.unsigned_abs() as u64));
@@ -171,7 +186,7 @@ impl<'s> Parser<'s> {
                 }
                 Some(test)
             } else {
-                Some(self.expr(1, depth + 1)?)
+                Some(self.condition(depth + 1)?)
             };
             self.expect("->")?;
             let arm = if expression {

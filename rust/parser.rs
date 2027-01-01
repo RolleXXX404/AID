@@ -855,12 +855,12 @@ impl<'s> Parser<'s> {
                 return Ok(binding);
             }
             "guard" => {
-                let condition = self.expr(1, 0)?;
+                let condition = self.condition(0)?;
                 self.expect("else")?;
                 Stmt::Guard(condition, self.failure(depth)?)
             }
             "if" => {
-                let condition = self.expr(1, 0)?;
+                let condition = self.condition(0)?;
                 let yes = self.block(depth)?;
                 let no = if self.accept("else")? {
                     if self.current.text == "if" {
@@ -1196,6 +1196,14 @@ impl<'s> Parser<'s> {
     }
 
     fn expr(&mut self, min: u8, depth: usize) -> Result<Id> {
+        self.parse_expr(min, depth, self.in_post)
+    }
+
+    fn condition(&mut self, depth: usize) -> Result<Id> {
+        self.parse_expr(1, depth, true)
+    }
+
+    fn parse_expr(&mut self, min: u8, depth: usize, allow_interval: bool) -> Result<Id> {
         if depth >= MAX_DEPTH {
             return Err(self
                 .current
@@ -1244,7 +1252,7 @@ impl<'s> Parser<'s> {
             }
             "(" => {
                 self.take()?;
-                let inner = self.expr(1, depth + 1)?;
+                let inner = self.parse_expr(1, depth + 1, allow_interval)?;
                 self.expect(")")?;
                 inner
             }
@@ -1290,9 +1298,29 @@ impl<'s> Parser<'s> {
             left = self.push(member, Expr::Unbox(left));
         }
         while precedence(self.current.text) >= min.max(if self.in_post { 1 } else { 4 })
-            || (min <= 4 && matches!(self.current.text, "is" | "!"))
+            || (min <= 4
+                && (matches!(self.current.text, "is" | "!")
+                    || (allow_interval && self.current.text == "in")))
         {
             let op = self.take()?;
+            // Leave an 'in' starting a new when arm to the pattern parser.
+            if op.text == "in" || (allow_interval && op.text == "!" && self.current.text == "in") {
+                let negative = op.text == "!";
+                if negative {
+                    self.expect("in")?;
+                }
+                let (first, last) = self.interval_bounds(op)?;
+                left = self.push(
+                    op,
+                    Expr::Interval(Box::new(Interval {
+                        value: left,
+                        first,
+                        last,
+                        negative,
+                    })),
+                );
+                continue;
+            }
             if matches!(op.text, "is" | "!") {
                 if op.text == "!" {
                     self.expect("is")?;

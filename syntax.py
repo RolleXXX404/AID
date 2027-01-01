@@ -147,6 +147,13 @@ def has_fp_type(ty):
     return fm.real(ty.domain) or bool(ty.record and any(fm.real(f.domain) for f in ty.record.fields))
 
 
+def interval_fits(width, domain, lo, hi):
+    if width not in (32, 64) or domain and not sm.signed(domain):
+        return False
+    low, high = sm.bounds(width) if domain else (0, (1 << width) - 1)
+    return low <= lo <= hi <= high
+
+
 def decimal(token):
     text = token.s
     return not text.startswith('0x') and ('.' in text or 'e' in text or 'E' in text)
@@ -483,6 +490,31 @@ class Parser:
         if const.domain:
             token.fail('E55', 'integer constant required')
         return const.value
+
+    def interval_bounds(self, at):
+        """Parse mathematical endpoints. The tested word supplies their width."""
+
+        def endpoint():
+            negated = self.cur.s == '-'
+            if negated:
+                self.take()
+            const = self.constants.get(self.cur.s)
+            if const is not None and sm.signed(const.domain):
+                self.take()
+                n = const.value
+            else:
+                n = self.nat()
+            return -n if negated else n
+
+        lo = endpoint()
+        self.take('..')
+        closed = self.cur.s == '='
+        if closed:
+            self.take()
+        hi = endpoint() - int(not closed)
+        if hi < lo:
+            at.fail('E92', 'empty integer interval')
+        return lo, hi
 
     def static_subscript(self):
         name = self.cur.s if self.cur.s in self.indices else None
@@ -1213,7 +1245,7 @@ class Parser:
             self.stream, saved = tee(saved)
             step = self.block(depth)
             test = self.take('when')
-            condition = self.expr()
+            condition = self.expr(condition=True)
             attempts.append((step, test, condition))
             if len(attempts) == 1:
                 if self.cur.s == 'limit' and limit is None:
@@ -1380,11 +1412,11 @@ class Parser:
                 return Node(value.t, 'checked', (name, *value.args, self.failure(depth), annotation))
             args = (name, value, annotation)
         elif op == 'guard':
-            cond = self.expr()
+            cond = self.expr(condition=True)
             self.take('else')
             return Node(t, op, (cond, self.failure(depth)))
         elif op == 'if':
-            cond = self.expr()
+            cond = self.expr(condition=True)
             yes = self.block(depth)
             no=()
             if self.cur.s=='else':
@@ -1503,7 +1535,7 @@ class Parser:
             op.fail('E45', f'missing values for {layout.s}: {", ".join(sorted(pending))}')
         return Node(op, 'pack', (wire, tuple(values)))
 
-    def expr(self, prec=None, *, depth=0):
+    def expr(self, prec=None, *, depth=0, condition=False):
         if depth >= MAX_DEPTH:
             self.cur.fail('E90', 'expression nesting limit exceeded')
         child = depth + 1
@@ -1536,7 +1568,7 @@ class Parser:
             n = Node(t, '!', (self.expr(8, depth=child),))
         elif t.s == '(':
             self.take()
-            n = self.expr(depth=child)
+            n = self.expr(depth=child, condition=condition)
             self.take(')')
         elif t.s[0].isdigit():
             n = Node(t, 'real', (self.take().s,)) if decimal(t) else Node(t, 'lit', (number(self.take()),))
@@ -1698,8 +1730,19 @@ class Parser:
             self.take()
             field=self.name()
             n=Node(field,'unbox',(n,))
-        while ops.get(self.cur.s, -3) >= prec or (prec<=1 and self.cur.s in ('is','!')):
+        # A following 'in' can also begin the next when pattern. Do not
+        # consume such a token at the end of an ordinary arm expression.
+        interval = condition or self.in_post
+        while ops.get(self.cur.s, -3) >= prec or (
+            prec <= 1 and (self.cur.s in ('is', '!') or interval and self.cur.s == 'in')
+        ):
             op = self.take()
+            if op.s == 'in' or (interval and op.s == '!' and self.cur.s == 'in'):
+                if op.s == '!':
+                    self.take('in')
+                lo, hi = self.interval_bounds(op)
+                n = Node(op, '!in' if op.s == '!' else 'in', (n, lo, hi))
+                continue
             if op.s in ('is','!'):
                 if op.s=='!':
                     self.take('is')

@@ -491,6 +491,23 @@ impl<'s> Writer<'_, 's> {
             Expr::Code(inner) | Expr::Wrap(inner, _) | Expr::Unbox(inner) => {
                 self.value(state, *inner)
             }
+            Expr::Interval(span) => {
+                let x = self.value(state, span.value);
+                let bits = self.module.widths[span.value];
+                let low = span.first;
+                if low == span.last {
+                    let op = if span.negative { "ne" } else { "eq" };
+                    self.fresh(format!("icmp {op} i{bits} {x}, {low}"))
+                } else {
+                    let delta = if low == 0 {
+                        x
+                    } else {
+                        self.fresh(format!("sub i{bits} {x}, {low}"))
+                    };
+                    let op = if span.negative { "ugt" } else { "ule" };
+                    self.fresh(format!("icmp {op} i{bits} {delta}, {}", span.last - low))
+                }
+            }
             Expr::Is(inner, domain, negative) => {
                 let value = self.value(state, *inner);
                 self.membership(value, *domain, *negative)

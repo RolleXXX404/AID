@@ -147,6 +147,16 @@ pub struct Binding<'s> {
     pub subject: Id,
 }
 
+/// One evaluation and two mathematical endpoints. The inclusive end is
+/// computed before fitting either endpoint to the operand's word width.
+#[derive(Clone, Copy)]
+pub struct Interval {
+    pub value: Id,
+    pub first: i128,
+    pub last: i128,
+    pub negative: bool,
+}
+
 pub enum Expr<'s> {
     Prefix(Box<Prefix<'s>>),
     Reference(Token<'s>, bool),
@@ -154,6 +164,7 @@ pub enum Expr<'s> {
     Choice(Option<Box<Binding<'s>>>, Id),
     Select(Id, Id, Id),
     Join(bool, Id, Id),
+    Interval(Box<Interval>),
     Is(Id, usize, bool),
     Wrap(Id, usize),
     Unbox(Id),

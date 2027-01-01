@@ -15,7 +15,7 @@ import floatmath as fm
 import floatproof
 import casts
 import bufferproof
-from syntax import INTEGER_TARGETS
+from syntax import INTEGER_TARGETS, interval_fits
 
 from flow import Branch, Checked, Compute, Finish, Jump, Phi, ScalarPhi, Stage
 import solver_bridge
@@ -65,6 +65,14 @@ def word(k, width):
     if not 0 <= k < 1 << width:
         raise ValueError('out-of-range SMT literal')
     return f'(_ bv{k} {width})'
+
+
+def interval_term(value, width, domain, low, high, negative):
+    sign = 's' if sm.signed(domain) else 'u'
+    a = word(low % (1 << width), width)
+    b = word(high % (1 << width), width)
+    term = f'(and (bv{sign}le {a} {value}) (bv{sign}le {value} {b}))'
+    return f'(not {term})' if negative else term
 
 
 def sort(width):
@@ -192,6 +200,8 @@ def render_clause(expr, proc, substitutions=None):
             return f'before({args[0].s}, {show(args[1])}, {args[2].s}, {show(args[3])})'
         if op=='old':
             return f'old({show(args[0])})'
+        if op in ('in', '!in'):
+            return f'({show(args[0])} {op} {args[1]}..={args[2]})'
         if op in ('is','!is'):
             return f'({show(args[0])} {op} {args[1].name.s})'
         if op=='wrap':
@@ -795,6 +805,9 @@ class Obligations:
         op, name = inst.op, inst.resource
         values = [self.ref(a) for a in inst.args]
         w = inst.result.width
+        if op in ('in', '!in'):
+            arg, lo, hi = inst.args
+            return interval_term(values[0], arg.width, arg.domain, lo.key, hi.key, op == '!in')
         if op in ('both', 'either'):
             keyword = 'and' if op == 'both' else 'or'
             return f'({keyword} {values[0]} {values[1]})'
@@ -1276,6 +1289,13 @@ class Obligations:
                 t.fail('E71', 'unary minus requires a signed operand')
             valid = both(x.valid, f'(distinct {x.term} {word(1 << (x.width-1), x.width)})')
             return Value(self.share(f'(bvneg {x.term})', x.width), x.width, x.domain, valid)
+        if op in ('in', '!in'):
+            arg, lo, hi = args
+            value = self.expression(arg)
+            if not interval_fits(value.width, value.domain, lo, hi):
+                t.fail('E71', 'range needs an integer and representable endpoints')
+            test = interval_term(value.term, value.width, value.domain, lo, hi, op == '!in')
+            return Value(self.share(test, 1), 1, valid=value.valid)
         if op in ('wrap','is','!is'):
             arg,d=args
             x=self.expression(arg,(d.width,None))

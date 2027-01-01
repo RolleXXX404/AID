@@ -249,6 +249,18 @@ fn sort(width: u8) -> String {
 fn bv(value: u64, width: u8) -> String {
     format!("(_ bv{value} {width})")
 }
+
+fn interval_term(span: &Interval, value: &str, w: u8, signed: bool) -> String {
+    let first = bv(span.first as u64 & mask(w), w);
+    let last = bv(span.last as u64 & mask(w), w);
+    let kind = if signed { "s" } else { "u" };
+    let inside = format!("(and (bv{kind}ge {value} {first}) (bv{kind}le {value} {last}))");
+    if span.negative {
+        format!("(not {inside})")
+    } else {
+        inside
+    }
+}
 fn plain(width: u8) -> Type {
     Type::scalar(width, None)
 }
@@ -830,6 +842,15 @@ impl<'a, 's> Proof<'a, 's> {
                 let a = self.program_value(state, *left);
                 let b = self.program_value(state, *right);
                 format!("({op} {a} {b})")
+            }
+            Expr::Interval(span) => {
+                let raw = self.program_value(state, span.value);
+                interval_term(
+                    span,
+                    &raw,
+                    self.widths[span.value],
+                    self.widths.signed(span.value),
+                )
             }
             Expr::Wrap(inner, _) | Expr::Unbox(inner) => return self.program_value(state, *inner),
             Expr::Is(inner, domain, negative) => {
@@ -2467,6 +2488,20 @@ impl<'a, 's> Proof<'a, 's> {
         let next = depth + 1;
         let value = match &expr.kind {
             Expr::Prefix(rule) => self.check_prefix(id, rule, next)?,
+            Expr::Interval(span) => {
+                let x = self.contract(span.value, None, next)?;
+                if span.ordered(x.ty.width, x.ty.domain).is_none() {
+                    return Err(
+                        at.error("E71", "range needs an integer and representable endpoints")
+                    );
+                }
+                let test = interval_term(span, &x.raw, x.ty.width, signed(x.ty.domain));
+                Symbol {
+                    raw: self.define(1, test),
+                    ty: bool_ty(),
+                    defined: x.defined,
+                }
+            }
             Expr::Floating(inner) => self.fp_contract(at, *inner, expected, next)?,
             Expr::Fits(..)
             | Expr::Convert(..)

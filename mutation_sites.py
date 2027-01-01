@@ -96,6 +96,19 @@ class Body:
             elif w in (']', ')', '}'):
                 self.pairs[stack.pop()] = i
         self.contracts = self.invariant_spans()
+        # A token spelled 'in' can also bind a loop index or start a
+        # when pattern. Only the parsed one-operand predicates are sites.
+        self.intervals = {}
+        if 'in' in self.words:
+            pending = [self.proc.body]
+            while pending:
+                node = pending.pop()
+                if isinstance(node, Node):
+                    if node.op in ('in', '!in'):
+                        self.intervals.setdefault(self.offset(node.t), set()).add(node.args[1:])
+                    pending.append(node.args)
+                elif isinstance(node, tuple):
+                    pending.extend(node)
         self.variants = []
         if self.proc.returns and self.proc.returns.kind in ('error', 'enum'):
             self.variants = [t.s for t, _ in self.proc.returns.variants]
@@ -233,9 +246,11 @@ class Body:
             following = w[i + 1] if i + 1 < len(w) else ''
             if op in INVERT:
                 yield one('invert', i, i, INVERT[op])
-            elif op == 'is':
+            elif op == 'is' or (
+                op == 'in' and self.offset(self.tokens[i - int(prev == '!')]) in self.intervals
+            ):
                 start = i - int(prev == '!')
-                alternate = 'is' if prev == '!' else '!is'
+                alternate = op if prev == '!' else '!' + op
                 if (
                     prev == '!'
                     and start > 0
@@ -244,6 +259,26 @@ class Body:
                 ):
                     alternate = ' ' + alternate
                 yield one('invert', start, i, alternate)
+                if op == 'in':
+                    # Preserve a qualified constant's declaration. Do not
+                    # substitute an expanded index whose value varies here.
+                    left = i + 1
+                    lower, _ = self.integer_operand(left + int(w[left] == '-'))
+                    dots = lower + 1
+                    closed = w[dots + 1] == '='
+                    yield one('boundary', dots, dots + int(closed), '..' if closed else '..=')
+                    right = dots + 1 + int(closed)
+                    upper, _ = self.integer_operand(right + int(w[right] == '-'))
+                    bounds = self.intervals[self.offset(self.tokens[start])]
+                    for j, k, values in (
+                        (left, lower, {a for a, _ in bounds}),
+                        (right, upper, {b + int(not closed) for _, b in bounds}),
+                    ):
+                        if len(values) == 1:
+                            value = next(iter(values))
+                            for alt in (value - 1, value + 1):
+                                if -(1 << 63) <= alt < 1 << 64:
+                                    yield one('boundary', j, k, str(alt))
             if op in BOUNDARY:
                 yield one('boundary', i, i, BOUNDARY[op])
             if (op in INVERT or op == 'limit') and following:

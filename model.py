@@ -281,6 +281,9 @@ class _Activation:
             return a[0]
         if op == 'const':
             return a[0].value
+        if op in ('in', '!in'):
+            value = yield from self.expr(a[0])
+            return (a[1] <= value <= a[2]) == (op == 'in')
         if op in ('is', '!is'):
             value = yield from self.expr(a[0])
             return a[1].accepts(value) == (op == 'is')

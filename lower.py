@@ -92,6 +92,19 @@ class Emitter:
 
     def compute(self, inst: Compute):
         op, args, w = inst.op, inst.args, inst.result.width
+        if op in ('in', '!in'):
+            arg, lo, hi = args
+            if lo.key == hi.key:
+                pred = 'eq' if op == 'in' else 'ne'
+                return self.fresh(f'icmp {pred} {self.typed(arg)}, {lo.key}')
+            # The modular displacement is unsigned, even on a signed
+            # interval spanning zero. No nsw/nuw or host-width arithmetic.
+            value = self.typed(arg)
+            if lo.key:
+                shifted = self.fresh(f'sub {value}, {lo.key}')
+                value = f'i{arg.width} {shifted}'
+            pred = 'ule' if op == 'in' else 'ugt'
+            return self.fresh(f'icmp {pred} {value}, {hi.key - lo.key}')
         if op in ('both','either'):
             keyword='and' if op=='both' else 'or'
             return self.fresh(f'{keyword} i1 {self.ref(args[0])}, {self.ref(args[1])}')

@@ -594,6 +594,37 @@ fn refine_pair(
 
 fn refine<'s>(nodes: &[Expression<'s>], state: &mut State<'s>, cond: Id, truth: bool) {
     let expr = &nodes[cond];
+    if let Expr::Interval(span) = &expr.kind {
+        if let Some(value) = state.place(nodes, span.value)
+            && let Some((first, last)) = span.ordered(value.w, value.domain)
+        {
+            if truth != span.negative {
+                if last < value.lo || first > value.hi {
+                    state.dead = true;
+                } else {
+                    value.lo = value.lo.max(first);
+                    value.hi = value.hi.min(last);
+                }
+            } else {
+                if signed(value.domain) {
+                    if span.first <= 0 && span.last >= 0 {
+                        value.excluded |= integers::ZERO;
+                    }
+                    if span.first <= -1 && span.last >= -1 {
+                        value.excluded |= integers::MINUS_ONE;
+                    }
+                }
+                // If both sides remain possible their hull is unchanged.
+                match (value.lo < first, value.hi > last) {
+                    (false, false) => state.dead = true,
+                    (false, true) => value.lo = value.lo.max(last + 1),
+                    (true, false) => value.hi = value.hi.min(first - 1),
+                    (true, true) => {}
+                }
+            }
+        }
+        return;
+    }
     if let Expr::Is(inner, domain, negative) = expr.kind {
         if let Some(scalar) = state.place(nodes, inner)
             && scalar.domain.is_none()
@@ -756,7 +787,12 @@ fn function_range<'s>(nodes: &[Expression<'s>], proc: &Procedure<'s>) -> Range {
     pending.reverse();
     while let Some(id) = pending.pop() {
         let node = &nodes[id];
-        if let Expr::Binary(a, b) = node.kind {
+        if let Expr::Interval(span) = &node.kind
+            && matches!(nodes[span.value].kind, Expr::Name)
+            && nodes[span.value].at.text == "result"
+        {
+            refine(nodes, &mut state, id, true);
+        } else if let Expr::Binary(a, b) = node.kind {
             if node.at.text == "&&" {
                 pending.extend([b, a]);
             } else if [a, b]
@@ -848,27 +884,34 @@ impl<'s> Checker<'_, 's> {
         pending.reverse();
         while let Some(id) = pending.pop() {
             let test = &self.nodes[id];
-            let Expr::Binary(a, b) = test.kind else {
-                continue;
-            };
-            if test.at.text == "&&" {
-                pending.extend([b, a]);
-                continue;
-            }
-            if !comparison(test.at.text) {
-                continue;
-            }
-            let (place, bound) = if literal(&self.nodes[a]).is_some() {
-                (b, a)
+            let (place, k) = if let Expr::Interval(span) = &test.kind {
+                if span.first < 0 {
+                    continue;
+                }
+                (span.value, span.last as u64)
+            } else if let Expr::Binary(a, b) = test.kind {
+                if test.at.text == "&&" {
+                    pending.extend([b, a]);
+                    continue;
+                }
+                if !comparison(test.at.text) {
+                    continue;
+                }
+                let (place, bound) = if literal(&self.nodes[a]).is_some() {
+                    (b, a)
+                } else {
+                    (a, b)
+                };
+                let Some(k) = literal(&self.nodes[bound]) else {
+                    continue;
+                };
+                if self.nodes[bound].at.text == "-" {
+                    continue;
+                }
+                (place, k)
             } else {
-                (a, b)
-            };
-            let Some(k) = literal(&self.nodes[bound]) else {
                 continue;
             };
-            if self.nodes[bound].at.text == "-" {
-                continue;
-            }
             let access = &self.nodes[place];
             let name = access.at.text;
             let Some((_, ty)) = proc
@@ -1063,7 +1106,7 @@ impl<'s> Checker<'_, 's> {
         pending.reverse();
         while let Some(id) = pending.pop() {
             let node = &self.nodes[id];
-            if matches!(node.kind, Expr::Is(..)) {
+            if matches!(node.kind, Expr::Is(..) | Expr::Interval(..)) {
                 refine(self.nodes, &mut state, id, true);
             } else if let Expr::Binary(a, b) = node.kind {
                 if node.at.text == "&&" {
@@ -1802,6 +1845,19 @@ impl<'s> Checker<'_, 's> {
             Expr::Choice(..) | Expr::Select(..) | Expr::Join(..) => {
                 self.choice_value(state, id, expected, domain, depth)?
             }
+            Expr::Interval(span) => {
+                let x = self.value(state, span.value, None, depth + 1)?;
+                if x.w == 1 || floating(x.domain) {
+                    return Err(at.error("E12", "range membership requires an integer"));
+                }
+                if x.domain.is_some() && !signed(x.domain) {
+                    return Err(at.error("E55", "use the underlying integer for range membership"));
+                }
+                if span.ordered(x.w, x.domain).is_none() {
+                    return Err(at.error("E10", "range endpoint outside the tested integer type"));
+                }
+                Range::full(1)
+            }
             Expr::Is(..) | Expr::Wrap(..) | Expr::Unbox(..) => self.conversion(state, id, depth)?,
             Expr::Reference(..) | Expr::Call(..) => self.call_value(state, id, depth)?,
             Expr::Literal(..)
@@ -2318,6 +2374,12 @@ impl<'s> Checker<'_, 's> {
         let mut pending: Vec<_> = clauses.iter().copied().rev().collect();
         while let Some(id) = pending.pop() {
             let expr = &self.nodes[id];
+            if let Expr::Interval(span) = &expr.kind
+                && matches!(self.nodes[span.value].kind, Expr::Name)
+            {
+                refine(self.nodes, state, id, true);
+                continue;
+            }
             let Expr::Binary(a, b) = expr.kind else {
                 continue;
             };

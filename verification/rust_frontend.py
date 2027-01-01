@@ -142,7 +142,7 @@ class Corpus:
                 print(f'Checked {binary.parent.parent.name} cases {start+1}..{end} of {count}',flush=True)
         print(f'PASS {binary.parent.parent.name}: {len(self.cases)} cases, '
               f'{self.codes["OK"]} identical IR, {len(self.cases) - self.codes["OK"]} '
-              f'identical codes and positions ({len(self.codes) - 1} error codes)', flush=True)
+              f'identical codes and positions ({len(self.codes.keys() - {"OK"})} error codes)', flush=True)
         return accepted
 
 

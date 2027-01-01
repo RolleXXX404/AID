@@ -16,7 +16,22 @@ from aidopt import fuse_guards as optimize_prefix
 from flowcheck import InvalidGraph, charge_call, verify_graph, verify_guard_fusion
 from flowcheck import charge_steps, charge_walk
 from lower import emit_ir
-from syntax import MAX_DEPTH, I64, AidError, Constant, Domain, Node, Note, Parser, Procedure, Record, Token, Wire, normalize_source
+from syntax import (
+    MAX_DEPTH,
+    I64,
+    AidError,
+    Constant,
+    Domain,
+    Node,
+    Note,
+    Parser,
+    Procedure,
+    Record,
+    Token,
+    Wire,
+    interval_fits,
+    normalize_source,
+)
 
 
 class DefaultChoice(Note):
@@ -355,12 +370,17 @@ def contract_cells(proc, clauses):
         if clause.op == '&&':
             pending.extend(reversed(clause.args))
             continue
-        if clause.op not in CMP:
+        if clause.op in ('in', '!in'):
+            subject, low, k = clause.args
+            if low < 0:
+                continue
+        elif clause.op in CMP:
+            subject, limit = clause.args
+            if literal(subject) is not None:
+                subject, limit = limit, subject
+            k = literal(limit)
+        else:
             continue
-        subject, limit = clause.args
-        if literal(subject) is not None:
-            subject, limit = limit, subject
-        k = literal(limit)
         if k is None or subject.op not in ('index', 'member', 'row_field'):
             continue
         ty = types.get(subject.t.s)
@@ -450,6 +470,35 @@ def narrow(env, cond, truth):
     # edges are still type checked and retain all linear obligations.
     edge = 'true' if truth else 'false'
     env.path.append(Note(cond.t, f'{edge} branch of this condition'))
+    if cond.op in ('in', '!in'):
+        arg, first, last = cond.args
+        table, key = env.place(arg)
+        if key not in table:
+            return
+        old = table[key]
+        if not interval_fits(old.w, old.ref.domain, first, last):
+            return
+        lo, hi, excluded = old.lo, old.hi, old.excluded
+        if truth == (cond.op == 'in'):
+            lo, hi = max(lo, first), min(hi, last)
+        else:
+            # Keep the hull of the complement. In particular a hole in
+            # the middle cannot move either endpoint.
+            if first <= lo:
+                lo = max(lo, last + 1)
+            if last >= hi:
+                hi = min(hi, first - 1)
+            if sm.signed(old.ref.domain):
+                if first <= 0 <= last:
+                    excluded |= sm.ZERO
+                if first <= -1 <= last:
+                    excluded |= sm.NEG_ONE
+        if lo > hi:
+            env.dead = True
+        else:
+            table[key] = replace(old, lo=lo, hi=hi, excluded=excluded)
+            env.path[-1] = Note(cond.t, f'{edge} branch gives {arg.t.s} range {lo}..{hi}')
+        return
     if cond.op in ('is', '!is'):
         arg, domain = cond.args
         table, key = env.place(arg)
@@ -626,7 +675,7 @@ class Checker:
             cond = pending.pop()
             if cond.op == '&&':
                 pending.extend(reversed(cond.args))
-            elif cond.op in ('is', '!is'):
+            elif cond.op in ('is', '!is') or cond.op in ('in', '!in') and cond.args[0].op == 'name':
                 narrow(env, cond, True)
             elif cond.op in CMP and any(n.op == 'name' and n.t.s in env.names for n in cond.args):
                 narrow(env, cond, True)
@@ -732,6 +781,17 @@ class Checker:
 
     def compute(self, env, n, expected):
         t, op, args = n.t, n.op, n.args
+        if op in ('in', '!in'):
+            subject, lo, hi = args
+            x = self.value(env, subject)
+            d = x.ref.domain
+            if x.w == 1 or fm.real(d):
+                t.fail('E12', 'range membership requires an integer')
+            if d and not sm.signed(d):
+                t.fail('E55', 'use the underlying integer for range membership')
+            if not interval_fits(x.w, d, lo, hi):
+                t.fail('E10', 'range endpoint outside the tested integer type')
+            return top(self.operation(t, op, 1, [x.ref, Ref(lo, x.w, d), Ref(hi, x.w, d)]))
         if op in ('both','either'):
             values=[self.value(env,arg,1).ref for arg in args]
             return top(self.operation(t,op,1,values))
@@ -806,7 +866,12 @@ class Checker:
             self.budget = charge_call(t, self.budget, callee.budget)
             self.steps = charge_steps(t, self.steps + callee.steps)
             ref=self.operation(t,op,fn.result,actual,resource=t.s,domain=fn.returns)
-            return Value(ref, *callee.bounds, Note(fn.name, 'result range follows from the verified signature'))
+            return Value(
+                ref,
+                *callee.bounds,
+                Note(fn.name, 'result range follows from the verified signature'),
+                excluded=callee.result_excluded,
+            )
         if op == 'const':
             c, = args
             return Value(Ref(c.value, c.width, c.domain), c.value, c.value,
@@ -1354,6 +1419,8 @@ class Checker:
             clause = pending.pop()
             if clause.op == '&&':
                 pending.extend(reversed(clause.args))
+            elif clause.op in ('in', '!in') and clause.args[0].op == 'name':
+                narrow(env, clause, True)
             elif clause.op in CMP:
                 a, b = clause.args
                 if all(n.op == 'name' and n.t.s in env.names for n in (a,b)):

@@ -18,6 +18,47 @@ fn error(src: &str, code: &str) {
 }
 
 #[test]
+fn interval_tests_preserve_one_observation_and_project_both_edges() {
+    let quick = "proc f(s:signal<u32>)->u32 uses[acquire(s)]
+        ensures[reads(s)==1,observed(s,0) in 4..=9=>result==3,
+                 observed(s,0) !in 4..=9=>result==0]{
+        guard acquire(s) in 4..10 else return 0;return 3;}";
+    let m = compile(quick, Target::Aarch64).unwrap();
+    assert_eq!(m.llvm_ir().matches("load atomic").count(), 1);
+    assert!(m.llvm_ir().contains("icmp ule i32"));
+    error(&quick.replace("in 4..10", "in 4..=10"), "E72");
+    let retry = "proc r(n:u32,a:loan view<u32,4>)->u32 uses[read(a)]{
+        do limit 2 {} when n in 0..4 exhausted return a[n];return n-4;}";
+    compile(retry, Target::Aarch64).unwrap();
+    error(&retry.replace("0..4", "0..5"), "E24");
+    error(&retry.replace("n-4", "n-5"), "E16");
+}
+
+#[test]
+fn checked_range_calls_cannot_lend_facts_to_a_new_version() {
+    let s = include_str!("../examples/systems/interval.aid");
+    for target in [
+        Target::Aarch64,
+        Target::Riscv64,
+        Target::X86_64,
+        Target::Wasm32,
+    ] {
+        compile(s, target).unwrap();
+    }
+    error(
+        &s.replace("guard s.head in 1..5", "guard s.head in 1..6"),
+        "E76",
+    );
+    let div = "fn d(x:i64)->i64 ensures [result !in -1..=0] {
+        guard x !in -1..=0 else return 1;return x;}
+        proc f(n:i64,x:i64)->i64 uses[]{let mut k=d(x);return n/k;}";
+    compile(div, Target::X86_64).unwrap();
+    error(&div.replace("return n/k", "k=x;return n/k"), "E17");
+    error(&div.replace("result !in -1..=0", "result!=0"), "E16");
+    error(&div.replace("result !in -1..=0", "result!= -1"), "E17");
+}
+
+#[test]
 fn library_line_endings_match_the_cli_for_comments_and_diagnostics() {
     for ending in ["\n", "\r\n", "\r"] {
         let decoder = format!("// проверка\n{IPC}").replace('\n', ending);

@@ -58,6 +58,7 @@ from test_sum_limits import cases as sum_limits
 from test_static_prefix import cases as static_members
 from test_components import cases as components, EXAMPLE as COMPONENTS
 from test_page_capture import cases as page_cases
+from test_intervals import controls as interval_cases
 
 EXAMPLES = ROOT / 'examples/systems'
 
@@ -148,6 +149,7 @@ def cases():
     yield from static_members()
     yield from components()
     yield from page_cases()
+    yield from interval_cases()
     for path in sorted(EXAMPLES.glob('*.aid')):
         yield path.read_text(encoding='ascii'), 'OK'
     address = (EXAMPLES / 'address.aid').read_text(encoding='ascii')

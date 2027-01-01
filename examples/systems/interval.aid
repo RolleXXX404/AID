@@ -1,0 +1,24 @@
+// Word bounds guard the field before converting a one-based ticket to an offset.
+const CAPACITY: u32 = 4;
+record Cursor { head: u32; flags: u32; }
+
+fn offset(position: u32) -> u32
+    requires [position in 1..=CAPACITY]
+    ensures [result in 0..CAPACITY, result == position - 1]
+    = position - 1;
+
+proc lookup(s: loan Cursor, data: loan buffer<u32,CAPACITY>) -> u32
+    uses [read(s), read(data)]
+    ensures [
+        s.head !in 1..5 => result == 0,
+        s.head in 1..5 => result == data[s.head - 1]
+    ] {
+    guard s.head in 1..5 else return 0;
+    return data[offset(s.head)];
+}
+
+proc translate(n: i32) -> i32 uses []
+    ensures [n in -4..4 => result == n + 4, n !in -4..4 => result == -1] {
+    if n in -4..4 { return n + 4; }
+    return -1;
+}

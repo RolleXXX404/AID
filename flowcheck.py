@@ -168,9 +168,25 @@ class VerifiedGraph:
     graph: Graph
     target: str
     budget: tuple[int, int]
-    bounds: tuple[int, int]
     proof: VerifiedPostconditions | None
     steps: int = 0
+    bounds: tuple[int, int] = field(init=False)
+    result_excluded: int = field(init=False)
+
+    def __post_init__(self):
+        # A caller cannot supply independent bounds or forge exclusion
+        # bits by replacing a field. Derive both from the same contract.
+        fn = self.procedure
+        if fn.internal and fn.ensures:
+            require(
+                self.proof is not None and self.proof.procedure == fn.name.s,
+                'missing proof of the result contract',
+            )
+            bounds, excluded = function_bounds(fn, with_exclusions=True)
+        else:
+            bounds, excluded = full(fn.result, fn.returns), 0
+        object.__setattr__(self, 'bounds', bounds)
+        object.__setattr__(self, 'result_excluded', excluded)
 
 
 @dataclass(frozen=True, slots=True)
@@ -371,8 +387,36 @@ def refine_bits(frame, producer, op, k):
     frame.scalars[left] = limits
 
 
+def refine_interval(frame, ref, first, last, inside):
+    """Intersect the actual SSA word with one interval or its two outer pieces."""
+    if type(ref.key) is not str or ref.width not in INTEGERS or ref.domain and not sm.signed(ref.domain):
+        return
+    floor, ceiling = full(ref.width, ref.domain)
+    if not floor <= first <= last <= ceiling:
+        return  # Invalid contracts are diagnosed by the contract type checker.
+    low, high = frame.bounds(ref)
+    pieces = ((first, last),) if inside else ((floor, first - 1), (last + 1, ceiling))
+    possible = [(max(a, low), min(b, high)) for a, b in pieces if max(a, low) <= min(b, high)]
+    if not possible:
+        frame.dead = True
+        return
+    frame.scalars[ref] = possible[0][0], possible[-1][1]
+    if not inside and sm.signed(ref.domain):
+        bits = frame.excluded.get(ref, 0)
+        if first <= 0 <= last:
+            bits |= sm.ZERO
+        if first <= -1 <= last:
+            bits |= sm.NEG_ONE
+        if bits:
+            frame.excluded[ref] = bits
+
+
 def refine(frame, comparison, truth, producers=None):
     """Apply a comparison to its edge using independent interval intersection."""
+    if comparison is not None and comparison.op in ('in', '!in'):
+        subject, lo, hi = comparison.args
+        refine_interval(frame, subject, lo.key, hi.key, truth == (comparison.op == 'in'))
+        return
     if comparison is not None and comparison.op in casts.TESTS:
         if truth:
             frame.fitted |= {(comparison.args[0], comparison.op[5:])}
@@ -473,26 +517,35 @@ def refine(frame, comparison, truth, producers=None):
         frame.dead = True
 
 
-def function_bounds(fn):
-    """Only direct conjuncts of a previously proved result contract give intervals."""
-    ref=Ref('return',fn.result,fn.returns)
-    frame=Frame({ref:full(fn.result,fn.returns)}, {},set())
-    clauses=list(reversed(fn.ensures))
+def function_bounds(fn, *, with_exclusions=False):
+    """Only direct conjuncts of a proved result contract restrict a call result."""
+    ref = Ref('return', fn.result, fn.returns)
+    frame = Frame({ref: full(fn.result, fn.returns)}, {}, set())
+    clauses = list(reversed(fn.ensures))
     while clauses:
-        clause=clauses.pop()
-        if clause.op=='&&':
+        clause = clauses.pop()
+        if clause.op == '&&':
             clauses.extend(reversed(clause.args))
+            continue
+        if clause.op in ('in', '!in'):
+            value, lo, hi = clause.args
+            if value.op == 'result':
+                refine_interval(frame, ref, lo, hi, clause.op == 'in')
             continue
         if clause.op not in COMPARISONS:
             continue
-        args=[]
+        args = []
         for node in clause.args:
-            if node.op=='result':args.append(ref)
-            elif node.op=='lit':args.append(Ref(node.args[0],fn.result))
-            elif node.op=='const':args.append(Ref(node.args[0].value,fn.result,fn.returns))
-        if len(args)==2 and ref in args:
-            refine(frame,Compute(clause.t,clause.op,Ref('comparison',1),tuple(args)),True)
-    return frame.bounds(ref)
+            if node.op == 'result':
+                args.append(ref)
+            elif node.op == 'lit':
+                args.append(Ref(node.args[0], fn.result))
+            elif node.op == 'const':
+                args.append(Ref(node.args[0].value, fn.result, fn.returns))
+        if len(args) == 2 and ref in args:
+            refine(frame, Compute(clause.t, clause.op, Ref('comparison', 1), tuple(args)), True)
+    bounds = frame.bounds(ref)
+    return (bounds, frame.excluded.get(ref, 0)) if with_exclusions else bounds
 
 
 def refine_inputs(entry, inputs, requires):
@@ -507,6 +560,10 @@ def refine_inputs(entry, inputs, requires):
         clause = pending.pop()
         if clause.op == '&&':
             pending.extend(reversed(clause.args))
+        elif clause.op in ('in', '!in'):
+            value, lo, hi = clause.args
+            if value.op == 'name' and value.t.s in inputs:
+                refine_interval(entry, inputs[value.t.s], lo, hi, clause.op == 'in')
         elif clause.op == 'is':
             arg, domain = clause.args
             if arg.op == 'name' and arg.t.s in inputs:
@@ -549,11 +606,17 @@ def refine_edits(frame, proc, clauses, actuals=None):
         if predicate.op == '&&':
             pending.extend(reversed(predicate.args))
             continue
-        if predicate.op not in COMPARISONS:
+        interval = predicate.op in ('in', '!in')
+        if interval:
+            load, first, k = predicate.args
+            if first < 0:
+                continue
+        elif predicate.op in COMPARISONS:
+            left, right = predicate.args
+            reverse = constant(left) is not None
+            load, k = (right, constant(left)) if reverse else (left, constant(right))
+        else:
             continue
-        left, right = predicate.args
-        reverse = constant(left) is not None
-        load, k = (right, constant(left)) if reverse else (left, constant(right))
         if k is None or load.t.s not in places:
             continue
         actual, ty = places[load.t.s]
@@ -573,9 +636,14 @@ def refine_edits(frame, proc, clauses, actuals=None):
         item = Ref('cell', field.width)
         initial = frame.cells[key].bounds if key in frame.cells else full(field.width)
         temp = Frame({item: initial}, {}, set())
-        operands = item, Ref(k, field.width)
-        test = Compute(predicate.t, predicate.op, Ref('test', 1), operands[::-1] if reverse else operands)
-        refine(temp, test, True)
+        if interval:
+            refine_interval(temp, item, first, k, predicate.op == 'in')
+        else:
+            operands = item, Ref(k, field.width)
+            test = Compute(
+                predicate.t, predicate.op, Ref('test', 1), operands[::-1] if reverse else operands
+            )
+            refine(temp, test, True)
         frame.cells[key] = Cell(None, temp.bounds(item), (0, 0), None, 0)
 
 
@@ -595,7 +663,7 @@ def last_scalar_uses(graph: Graph) -> dict[str, int] | None:
         if type(ref) is Ref and type(ref.key) is str and last.get(ref.key, -1) < until:
             last[ref.key] = until
 
-    predicates = COMPARISONS | {'is', '!is', 'bounded_pow2', '&', 'bits'}
+    predicates = COMPARISONS | {'is', '!is', 'in', '!in', 'bounded_pow2', '&', 'bits'}
     for i in range(len(graph.blocks) - 1, -1, -1):
         block = graph.blocks[i]
         end = block.end
@@ -904,6 +972,23 @@ class Verifier:
             self.shape.domain(inst.tested, args[0].width)
             return 0,1
         require(inst.tested is None,'unexpected membership domain')
+        if op in ('in', '!in'):
+            require(
+                len(args) == 3 and w == 1 and inst.result.domain is None and inst.resource is None,
+                'invalid interval test',
+            )
+            subject, lo, hi = args
+            require(
+                subject.width in INTEGERS
+                and (subject.domain is None or sm.signed(subject.domain))
+                and all(
+                    type(x.key) is int and (x.width, x.domain) == (subject.width, subject.domain)
+                    for x in (lo, hi)
+                )
+                and lo.key <= hi.key,
+                'invalid integer endpoints',
+            )
+            return 0, 1
         if op in ('both','either'):
             require(len(args)==2 and all(r.width==1 and not r.domain for r in (*args,inst.result))
                     and not inst.resource,'invalid pattern connective')
@@ -978,6 +1063,11 @@ class Verifier:
             self.called[inst.resource] = fn
             self.budget = charge_call(inst.token, self.budget, callee.budget)
             self.steps = charge_steps(inst.token, self.steps + callee.steps)
+            if callee.result_excluded:
+                require(
+                    sm.signed(fn.returns) and callee.proof is not None, 'unproved signed result exclusions'
+                )
+                frame.excluded[inst.result] = callee.result_excluded
             return callee.bounds
         if args and sm.signed(args[0].domain) and op not in ('bind', 'raw', 'code'):
             return signed_operation(inst, bounds, frame)
@@ -1384,10 +1474,9 @@ def verify_graph(proc: Procedure, graph: Graph, target: str, functions=None) -> 
             from postcheck import Obligations
             proof = Obligations(proc, graph, verifier.called).check()
         # A failed proof must never contribute a return interval or call budget.
-        bounds = function_bounds(proc) if proc.internal and proc.ensures else full(proc.result, proc.returns)
-        return VerifiedGraph(proc, graph, target, verifier.budget, bounds, proof, verifier.steps)
+        return VerifiedGraph(proc, graph, target, verifier.budget, proof, verifier.steps)
     except AidError as exc:
-        if exc.code in ('E94','E95','E96','E97'):
+        if exc.code in ('E94', 'E95', 'E96', 'E97'):
             raise InvalidGraph(f'{proc.name.s}: {exc}') from exc
         raise
     except InvalidGraph as exc:

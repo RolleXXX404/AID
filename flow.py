@@ -291,6 +291,9 @@ def render(proc, graph: Graph) -> str:
         if isinstance(inst, Stage):
             return f'stage {field(inst.slot, inst.index)} = {value(inst.value)}'
         if isinstance(inst, Compute):
+            if inst.op in ('in', '!in'):
+                arg, lo, hi = inst.args
+                return f'{value(inst.result)} = {value(arg)} {inst.op} {lo.key}..={hi.key}'
             if inst.op in ('is','!is'):
                 return f'{value(inst.result)} = {value(inst.args[0])} {inst.op} {inst.tested.name.s}'
             if inst.op=='call':

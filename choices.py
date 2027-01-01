@@ -52,17 +52,7 @@ class Patterns:
             return Node(token, '!is' if negative else 'is', (self.stable, d))
         if token.s == 'in':
             p.take()
-            def bound():
-                if p.cur.s == '-':
-                    p.take()
-                    return -p.nat()
-                return p.nat()
-            lo = bound()
-            p.take('..')
-            inclusive = p.cur.s == '='
-            if inclusive:
-                p.take()
-            hi = bound() - int(not inclusive)
+            lo, hi = p.interval_bounds(token)
             self.add(token, lo, hi)
             start = Node(token, '>=', (self.subject, Node(token, 'lit', (lo,))))
             end = Node(token, '<=', (self.subject, Node(token, 'lit', (hi,))))
@@ -80,7 +70,7 @@ class Patterns:
 
     def tests(self):
         if not self.subject:
-            return self.p.expr(depth=self.depth)
+            return self.p.expr(depth=self.depth, condition=True)
         test = self.pattern()
         while self.p.cur.s == ',':
             join = self.p.take()
