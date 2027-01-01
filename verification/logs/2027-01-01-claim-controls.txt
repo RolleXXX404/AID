@@ -1,0 +1,42 @@
+Сверка определений и утверждений с 099d488 по сохранённым контрольным суммам.
+PASS catalogue 8 Python identical definitions and assertions through check 2
+PASS catalogue 8 Rust identical definitions and assertions through check 2
+PASS catalogue 8 Python identical definitions and assertions through check 2
+PASS catalogue 8 Rust identical definitions and assertions through check 2
+PASS str_advance 8 Python identical definitions and assertions through check 1
+PASS str_advance 8 Rust identical definitions and assertions through check 1
+PASS str_advance 1 Python identical definitions and assertions through check 17
+PASS str_advance 1 Rust identical definitions and assertions through check 17
+PASS str_reserve 8 Python identical definitions and assertions through check 2
+PASS str_reserve 8 Rust identical definitions and assertions through check 2
+PASS prepare 8 Python identical definitions and assertions through check 2
+PASS prepare 8 Rust identical definitions and assertions through check 2
+
+Проверка подмен в телах процедур на локальных входах.
+PASS AID-Ark-1.0/experiments/catalogue.aid Python E72 condition 9, line 19 column 32, replayed ['events', 'objects']
+PASS AID-Ark-1.0/experiments/catalogue.aid Rust E72 condition 9, line 19 column 32, replayed ['events', 'objects']
+PASS AID-Ark-1.0/experiments/zero-fill.aid Python E72 condition 9, line 19 column 32, replayed ['events', 'objects']
+PASS AID-Ark-1.0/experiments/zero-fill.aid Rust E72 condition 9, line 19 column 32, replayed ['events', 'objects']
+PASS AID-Strata/aid/fleet.aid Python E72 condition 8, line 117 column 46, replayed ['events', 'objects']
+PASS AID-Strata/aid/fleet.aid Rust E72 condition 8, line 117 column 46, replayed ['events', 'objects']
+PASS AID-Strata/aid/stream.aid Python E72 condition 8, line 35 column 40, replayed ['result', 'variant']
+PASS AID-Strata/aid/stream.aid Rust E72 condition 8, line 35 column 40, replayed ['result', 'variant']
+PASS Tide/tests/previous/37-prism.aid Python E72 condition 3, line 63 column 21, replayed ['objects']
+PASS Tide/tests/previous/37-prism.aid Rust E72 condition 3, line 63 column 21, replayed ['objects']
+
+Группировка. CLI и встроенный адаптер Z3.
+PASS release native: two FP prefix groups, six rejected stores
+PASS release native: 18 exact failures, E76, history and ordered selectors
+PASS release embedded: two FP prefix groups, six rejected stores
+PASS release embedded: 18 exact failures, E76, history and ordered selectors
+PASS release CLI: 16 plans and 20 exact failures
+PASS release adapter: 16 plans and 20 exact failures
+PASS release: terminal group UNKNOWN, refinement UNKNOWN, contradictory responses
+PASS debug native: two FP prefix groups, six rejected stores
+PASS debug native: 18 exact failures, E76, history and ordered selectors
+PASS debug embedded: two FP prefix groups, six rejected stores
+PASS debug embedded: 18 exact failures, E76, history and ordered selectors
+PASS debug CLI: 16 plans and 20 exact failures
+PASS debug adapter: 16 plans and 20 exact failures
+PASS debug: terminal group UNKNOWN, refinement UNKNOWN, contradictory responses
+PASS 104 identical O0-O3 IR, assembly and object triples

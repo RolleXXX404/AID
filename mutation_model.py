@@ -822,10 +822,12 @@ def verify_recheck_stamp(archived, current, ob, graph, pin, index):
         if (scan.inputs, scan.reads, scan.count) != (ob.inputs, ob.reads, ob.count):
             raise Inconclusive('archived history inputs changed')
         program = scan.program() + pin
-    elif solver_bridge.check_command(program) != solver_bridge.BOUNDED_CONTEXT:
+    elif solver_bridge.check_command(program) not in (
+        solver_bridge.BOUNDED_CONTEXT, solver_bridge.FLAT_CHECK,
+    ):
         raise Inconclusive('recorded violation query did not replay')
     old = '(check-sat)'
     if '; aid: scalar joins\n' in program or '; aid: event order\n' in program:
-        old = '(check-sat-using (then ctx-simplify solve-eqs qfbv))'
+        old = solver_bridge.CONTEXT_CHECK
     if not same({**current, **_fingerprint(program, index, old)}):
         raise Inconclusive('recorded violation query did not replay')

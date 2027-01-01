@@ -96,6 +96,13 @@ const CHAIN_CHECK: &str = concat!(
     "(check-sat-using (then simplify solve-eqs elim-uncnstr simplify ",
     "(using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
 );
+const FLAT_CHECK: &str = "(check-sat-using (then simplify solve-eqs qfbv))";
+const SPLIT_CHECK: &str = concat!(
+    "(check-sat-using (then simplify (using-params simplify :elim-and true) ",
+    "(or-else split-clause skip) simplify solve-eqs qfbv))",
+);
+const DENSE_SELECTS: usize = 512;
+const MIN_CLAIMS: usize = 8;
 
 fn definitions(program: &str) -> impl Iterator<Item = (&str, &str)> {
     program
@@ -259,6 +266,19 @@ pub(crate) fn check_command(program: &str) -> &'static str {
         {
             return BOUNDED_CONTEXT;
         }
+        // Avoid repeated contextual expansion of integer exit selections.
+        if scalar
+            && !program.contains("; aid: event order\n")
+            && !program.contains("(bvmul ")
+            && program
+                .matches("(define-fun claim")
+                .take(MIN_CLAIMS)
+                .count()
+                == MIN_CLAIMS
+            && program.matches("(ite ").take(DENSE_SELECTS).count() == DENSE_SELECTS
+        {
+            return FLAT_CHECK;
+        }
         "(check-sat-using (then ctx-simplify solve-eqs qfbv))"
     } else if program.contains("; aid: symbolic product\n") {
         PRODUCT_CHECK
@@ -310,6 +330,38 @@ impl Groups {
     }
 }
 
+pub(crate) fn plan_command(program: &str, groups: Option<&Groups>) -> &'static str {
+    let basic = check_command(program);
+    let Some(plan) = groups else { return basic };
+    if !program.starts_with("(set-logic QF_BV)") {
+        return basic;
+    }
+    let claims = program.matches("(define-fun claim").count();
+    if claims < MIN_CLAIMS {
+        return basic;
+    }
+    // The complete group and its definedness checks remain one assertion.
+    // split-clause is preprocessing inside one solver request and timeout.
+    if basic == CHAIN_CHECK {
+        return SPLIT_CHECK;
+    }
+    if basic == "(check-sat)" && program.matches("(ite ").count() >= DENSE_SELECTS.max(32 * claims)
+    {
+        return SPLIT_CHECK;
+    }
+    let width = plan.size.min(plan.count - plan.leading);
+    if width >= 6
+        && basic == BOUNDED_CONTEXT
+        && program.contains("; aid: event order\n")
+        && !program.contains("; aid: scalar joins\n")
+        && !large_context(program)
+        && definitions(program).any(|(_, body)| body.matches("(ite ").take(8).count() == 8)
+    {
+        return SPLIT_CHECK;
+    }
+    basic
+}
+
 fn selector(index: usize, groups: Option<&Groups>) -> String {
     let span = groups.map_or(index..index + 1, |g| g.spans[index].clone());
     if span.len() == 1 {
@@ -346,7 +398,7 @@ fn shared_premises(program: &str, stop: usize) -> bool {
 
 pub(crate) fn queries_for(program: &str, indices: Range<usize>, groups: Option<&Groups>) -> String {
     let mut input = program.to_owned();
-    let check = check_command(program);
+    let check = plan_command(program, groups);
     let shared = groups.is_some_and(|g| shared_premises(program, g.count));
     for index in indices {
         let group = groups.map(|g| &g.spans[index]).filter(|s| s.len() > 1);
@@ -667,7 +719,7 @@ fn check(
         {
             return Ok(Some(Hit::Group(plan.spans[index].clone())));
         }
-        let check = check_command(program);
+        let check = plan_command(program, groups);
         let term = selector(index, groups);
         let query = format!(
             "{program}(assert (not {term}))\n{check}\n(get-value ({}))\n",
@@ -757,6 +809,56 @@ mod tests {
         let plan = Groups::new(12, 1, 8).unwrap().unwrap();
         assert_eq!(selector(0, Some(&plan)), "claim0");
         assert_eq!(selector(2, Some(&plan)), "(and claim9 claim10 claim11)");
+    }
+
+    #[test]
+    fn dense_claims_and_group_width_select_a_fixed_plan() {
+        // Cost-filter examples only. Do not send these syntactic shapes to Z3.
+        let shape = |tag: &str, count: usize, selects: usize, arms: usize| {
+            let mut s = format!("(set-logic QF_BV)\n{tag}");
+            s.push_str(&format!(
+                "(define-fun data () Bool {})\n",
+                "(ite p x y) ".repeat(arms)
+            ));
+            s.push_str(&"(define-fun v () Bool (ite p x y))\n".repeat(selects - arms));
+            for i in 0..count {
+                s.push_str(&format!("(define-fun claim{i} () Bool true)\n"));
+            }
+            s
+        };
+        let scalar = "; aid: scalar joins\n";
+        let event = "; aid: event order\n";
+        let eight = Groups::new(8, 0, 8).unwrap();
+        let short = Groups::new(8, 3, 8).unwrap();
+        assert_ne!(check_command(&shape(scalar, 8, 511, 8)), FLAT_CHECK);
+        assert_ne!(check_command(&shape(scalar, 7, 512, 8)), FLAT_CHECK);
+        assert_eq!(check_command(&shape(scalar, 8, 512, 8)), FLAT_CHECK);
+        assert_eq!(plan_command(&shape("", 8, 512, 8), None), "(check-sat)");
+        assert_eq!(
+            plan_command(&shape("", 8, 512, 8), eight.as_ref()),
+            SPLIT_CHECK
+        );
+        assert_eq!(
+            plan_command(&shape(event, 8, 64, 8), short.as_ref()),
+            BOUNDED_CONTEXT
+        );
+        assert_eq!(
+            plan_command(&shape(event, 8, 64, 7), eight.as_ref()),
+            BOUNDED_CONTEXT
+        );
+        assert_eq!(
+            plan_command(&shape(event, 8, 64, 8), eight.as_ref()),
+            SPLIT_CHECK
+        );
+        let many = Groups::new(17, 0, 8).unwrap();
+        assert_eq!(
+            plan_command(&shape("", 17, 543, 8), many.as_ref()),
+            "(check-sat)"
+        );
+        assert_eq!(
+            plan_command(&shape("", 17, 544, 8), many.as_ref()),
+            SPLIT_CHECK
+        );
     }
 
     #[test]

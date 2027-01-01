@@ -386,7 +386,7 @@ python3 -B aidc.py replay frame-run/FrameGate.json --case buffer --rust
 
 ## Группы условий
 
-После сборки `aidc-rs` и `check_corpus` в debug и release запустите `python3 -B verification/grouped_proofs.py --corpus`. Стенд сверяет отдельные и групповые ответы, имитирует `UNKNOWN` и проверяет точный контекст диагностики Rust. Для Python используются `test_proof_groups` и `test_unknown_export`. [Порядок запуска, включая изолированные процессы на Mosaic](proof-groups.md#повторение).
+После сборки `aidc-rs` и `check_corpus` в debug и release запустите `python3 -B verification/grouped_proofs.py --corpus`. Стенд сверяет отдельные и групповые ответы, имитирует `UNKNOWN` и проверяет точный контекст диагностики Rust. Для Python используются `test_proof_groups`, `test_claim_strategy`, `test_proof_profile` и `test_unknown_export`. Доступны [изолированные процессы на Mosaic](proof-groups.md#повторение) и [парная проверка сценариев из Ark, Strata и Tide](proof-groups.md#измерения-на-локальных-программах).
 
 ## Проверка передачи данных
 

@@ -37,6 +37,7 @@ case "$1" in
         # Builds both check_corpus profiles and the independent release CLI.
         python3 -B -u verification/rust_frontend.py
         python3 -B -u verification/system_contracts.py --rust
+        python3 -B -u verification/grouped_proofs.py
         python3 -B -u verification/retry_contracts.py --rust
         python3 -B -u -m verification.guide
         python3 -B -u -m verification.records_host
@@ -49,7 +50,8 @@ case "$1" in
             test_guide test_intervals test_interval_fusion test_cell_evidence test_join_evidence \
             test_computed_guards test_pattern_facts test_boolean test_logic test_saved_flags test_condition_flags \
             test_flag_cells test_flag_joins test_front \
-            test_case_compat \
+            test_case_compat test_proof_groups test_claim_strategy test_proof_profile test_unknown_profile \
+            test_mutation_archive \
             test_corpus_batches test_report test_core_revisions test_specialize_flags test_flag_identity test_when_flags test_wasm_host \
             test_finite test_finite_graph test_finite_session \
             test_cases test_case_domain test_case_reachable test_case_session test_truth_table test_difference_order

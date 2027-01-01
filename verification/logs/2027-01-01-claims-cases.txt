@@ -1,0 +1,7 @@
+Local inputs 138, 349213 bytes, group=8, control=099d488c80329dda924b2f821d4bdfdf41fc5b6c
+Input manifest 3beb773d53d5e609e0e3be521a5007783fd2a5b358c6caf32561c83353cd398d
+UNKNOWN AID-Ark-1.0/experiments/catalogue.aid ['E74 19 32', 'E74 19 32', 'OK', 'OK']
+UNKNOWN AID-Strata/aid/fleet.aid ['E74 110 16', 'E74 110 16', 'OK', 'OK']
+Per-file comparison {'identical_ir': 92, 'unknown': 2, 'same_refusal': 44}
+Python/Rust control {('OK', 'OK'): 92, ('E74', 'E74'): 2, ('E72', 'E72'): 6, ('E55', 'E55'): 1, ('E04', 'E04'): 11, ('E02', 'E02'): 8, ('E80', 'E80'): 4, ('E16', 'E16'): 1, ('E77', 'E77'): 3, ('E78', 'E78'): 1, ('E94', 'E94'): 2, ('E95', 'E95'): 1, ('E32', 'E32'): 1, ('E70', 'E70'): 1, ('E88', 'E88'): 2, ('E85', 'E85'): 2}
+Python/Rust candidate {('OK', 'OK'): 94, ('E72', 'E72'): 6, ('E55', 'E55'): 1, ('E04', 'E04'): 11, ('E02', 'E02'): 8, ('E80', 'E80'): 4, ('E16', 'E16'): 1, ('E77', 'E77'): 3, ('E78', 'E78'): 1, ('E94', 'E94'): 2, ('E95', 'E95'): 1, ('E32', 'E32'): 1, ('E70', 'E70'): 1, ('E88', 'E88'): 2, ('E85', 'E85'): 2}

@@ -102,7 +102,7 @@ class Session:
             version = solver_bridge.version()
         except (AttributeError, OSError) as exc:
             raise solver_bridge.SolverError('cannot identify the solver in this session') from exc
-        strategy = solver_bridge.check_command(program)
+        strategy = solver_bridge.plan_command(program, solver_bridge.widest(query.windows))
         if program != query.program():
             raise solver_bridge.SolverError('mismatched proof context')
         script = query.smt2()
@@ -151,6 +151,7 @@ class Session:
             len(checks) != expected
             or [c['status'] for c in checks]
             != (['sat'] if query.proc.requires else []) + ['unsat'] * physical
+            or any(c.get('command') != strategy for c in checks if 'claim' in c)
             or [c.get('claim') for c in checks]
             != ([None] if query.proc.requires else []) + list(range(1, physical + 1))
         ):

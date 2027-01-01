@@ -103,6 +103,14 @@ CHAIN_CHECK = (
     '(check-sat-using (then simplify solve-eqs elim-uncnstr simplify '
     '(using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))'
 )
+CONTEXT_CHECK = '(check-sat-using (then ctx-simplify solve-eqs qfbv))'
+FLAT_CHECK = '(check-sat-using (then simplify solve-eqs qfbv))'
+SPLIT_CHECK = (
+    '(check-sat-using (then simplify (using-params simplify :elim-and true) '
+    '(or-else split-clause skip) simplify solve-eqs qfbv))'
+)
+_DENSE_SELECTS = 512
+_MIN_CLAIMS = 8
 _SYMBOL = re.compile(r'[A-Za-z0-9_]+')
 _PRODUCT_DEPTH = 16
 _PRODUCT_OR_COUNT = 32
@@ -232,7 +240,17 @@ def check_command(program):
         # path counter exceeds 1024. Bound preprocessing, not the proof.
         if large or ('; aid: event order\n' in program and program.count('(ite ') >= 64):
             return BOUNDED_CONTEXT
-        return '(check-sat-using (then ctx-simplify solve-eqs qfbv))'
+        # Repeated contextual visits to the same exit selections dominate
+        # dense integer record updates. Products and histories keep their
+        # existing strategies. This changes neither claims nor assumptions.
+        if (
+            scalar and '; aid: event order\n' not in program
+            and '(bvmul ' not in program
+            and program.count('(define-fun claim') >= _MIN_CLAIMS
+            and program.count('(ite ') >= _DENSE_SELECTS
+        ):
+            return FLAT_CHECK
+        return CONTEXT_CHECK
     if '; aid: symbolic product\n' in program:
         return PRODUCT_CHECK
     # Bounded contextual simplification can eliminate common scale factors
@@ -246,6 +264,34 @@ def check_command(program):
     if repeated_signed_division(program):
         return DIVISION_CHECK
     return '(check-sat)'
+
+
+def plan_command(program, width):
+    """Choose one tactic before solving, using the widest actual group."""
+    basic = check_command(program)
+    if width <= 1 or not program.startswith('(set-logic QF_BV)'):
+        return basic
+    claims = program.count('(define-fun claim')
+    if claims < _MIN_CLAIMS:
+        return basic
+    # A split is internal to one check on the full refutation. If no clause
+    # can be split, skip is the identity tactic. qfbv still has to decide it.
+    if basic == CHAIN_CHECK:
+        return SPLIT_CHECK
+    if basic == '(check-sat)' and program.count('(ite ') >= max(_DENSE_SELECTS, 32 * claims):
+        return SPLIT_CHECK
+    if (
+        width >= 6 and basic == BOUNDED_CONTEXT
+        and '; aid: event order\n' in program and '; aid: scalar joins\n' not in program
+        and not large_context(program)
+        and any(body.count('(ite ') >= 8 for _, body in definitions(program))
+    ):
+        return SPLIT_CHECK
+    return basic
+
+
+def widest(windows):
+    return max((stop - start for start, stop in windows), default=1) if windows else 1
 
 
 def version():
@@ -320,8 +366,8 @@ def refutation(first, stop, check, shared):
     return f'(not {selector(first, stop, shared=shared)})'
 
 
-def grouped_queries(program, windows):
-    check = check_command(program)
+def grouped_queries(program, windows, *, command=None):
+    check = command if command is not None else plan_command(program, widest(windows))
     shared = shared_premises(program, windows[-1][1])
     return program + ''.join(
         f'(push 1)\n(assert {refutation(a, b, check, shared)})\n{check}\n(pop 1)\n' for a, b in windows
@@ -441,8 +487,9 @@ def _check(program, indices, names, *, mode='default', timings=None, windows=Non
                 raise SolverError('inconclusive entry feasibility check')
         elif initial:
             raise SolverError('unexpected solver output before assertions')
-        # The tactic depends on the program, not on the current assertion.
-        check = strategy(program, mode)
+        # Use the same command for the entire plan, including leading calls
+        # and a short final group. A SAT refinement gets a fresh singleton plan.
+        check = plan_command(program, widest(windows)) if windows else strategy(program, mode)
         shared = windows is not None and shared_premises(program, windows[-1][1])
         for index in indices:
             term = f'(not claim{index})' if windows is None else refutation(*windows[index], check, shared)

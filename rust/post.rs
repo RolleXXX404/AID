@@ -2757,7 +2757,7 @@ impl<'a, 's> Proof<'a, 's> {
             requirements: None,
             call: None,
             callee: None,
-            strategy: solver::check_command(&self.smt),
+            strategy: solver::plan_command(&self.smt, grouped),
             timeout_ms: solver::TIMEOUT_MS,
             reason_unknown: reason,
         };

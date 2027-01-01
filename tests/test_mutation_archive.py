@@ -15,6 +15,31 @@ ORDER = """proc f(a:signal<u32>, b:signal<u32>)->u32 uses[acquire(a),acquire(b)]
 
 
 class ArchiveTests(unittest.TestCase):
+    def test_dense_scalar_join_rechecks_prior_strategy_before_accepting_stamp(self):
+        from test_claim_strategy import spread
+
+        source = spread().replace('ensures[', 'ensures[result==1=>x>0,')
+        plan = dict(
+            format='aid.mutation-plan', version=1, procedure='f',
+            cases=[dict(id='first', operator='invert', change=['guard x!=0 else', 'guard x==0 else'])],
+        )
+        with patch.object(solver_bridge, 'check_command', return_value=solver_bridge.CONTEXT_CHECK):
+            report = analyze(source, plan=plan)
+        self.assertEqual(report['counts']['contract_rejected'], 1)
+        self.assertEqual(report['counts']['UNKNOWN'], 0)
+        original = deepcopy(report)
+        with patch.object(solver_bridge, 'replay_claim', wraps=solver_bridge.replay_claim) as issued:
+            result = replay(report, 'first')
+        self.assertTrue(result['verified'])
+        self.assertEqual(report, original)
+        program = issued.call_args_list[-1].args[0]
+        self.assertEqual(solver_bridge.check_command(program), solver_bridge.FLAT_CHECK)
+        prior = report['mutations'][0]['counterexamples']['python']['recheck']
+        self.assertNotEqual(prior['sha256'], result['current_rechecks']['python']['sha256'])
+        prior['sha256'] = '0' * 64
+        with self.assertRaises(Inconclusive):
+            replay(report, 'first')
+
     def test_pre_indexing_lookup_is_reproduced_only_for_the_recorded_words(self):
         src = """proc f(a:signal<u32>, b:signal<u32>, s:signal<u32>)->u32
           uses[acquire(a),acquire(b),acquire(s)]

@@ -1651,10 +1651,11 @@ class Obligations:
             subject = 'entry feasibility'
         else:
             claim = i + 1
+            width = 1 if refinement is not None else solver_bridge.widest(self.windows)
             details.update(
                 claim=claim,
                 query=(len(prefix) if prefix else claim) + int(bool(proc.requires)),
-                strategy=solver_bridge.check_command(program),
+                strategy=solver_bridge.plan_command(program, width),
             )
             if last is not None and last > claim:
                 first_condition = claim - self.leading
@@ -1703,7 +1704,8 @@ class Obligations:
         # reconstructs only the solver command prefix, without a second solve.
         error.unproved_program = program
         if prefix:
-            error.unproved_queries = solver_bridge.grouped_queries(program, prefix)
+            # A leading singleton prefix need not identify the original plan.
+            error.unproved_queries = solver_bridge.grouped_queries(program, prefix, command=details['strategy'])
         return error
 
     def check(self) -> VerifiedPostconditions:

@@ -17,9 +17,12 @@ from aidllvm import emit_bundle
 from check import compile_with_proofs
 from objectinfo import require
 from postcheck import group_claims
+import solver_bridge
 from syntax import AidError
+from test_claim_strategy import EVENT, chain, failures, leading_call, plans, replay_failure, spread
 from test_proof_groups import assertions, family, helper, negative_cases
 from test_nan_contract import MOVE
+import unknown_profile
 from verification.frontend import OUT
 
 ORDER = """proc watch(a:signal<u32>,b:signal<u32>)->u32 uses[acquire(a),acquire(b)] ensures [
@@ -139,6 +142,46 @@ def parity(binary, env):
     )
 
 
+def strategies(binary, env):
+    results = {}
+    for width in (1, 5, 6, 8):
+        with group_claims(width):
+            for source, count, command in plans(width):
+                _, (proof,) = compile_with_proofs(source)
+                raw = rust(
+                    binary,
+                    source,
+                    '--proc',
+                    'f',
+                    '--format',
+                    'smt2',
+                    action='prove',
+                    environment=env,
+                    width=width,
+                ).decode('ascii')
+                prefix = raw.partition('(push 1)')[0]
+                require(results.setdefault(source, prefix) == prefix, 'different Rust definitions')
+                require(assertions(raw) == assertions(proof.query), 'different selectors')
+                for script in (raw, proof.query):
+                    commands = [s for s in script.splitlines() if s.startswith('(check-sat')]
+                    require(commands == [command] * ((count + width - 1) // width), 'unexpected plan')
+                    require('(set-option :timeout 5000)' in script, 'different request budget')
+            for src, number, cause in failures():
+                error = rust(binary, src, code=1, environment=env, width=width)
+                witness = error.get('counterexample', {})
+                require(
+                    error['code'] == 'E72'
+                    and witness.get('condition') == number
+                    and witness.get('cause') == cause,
+                    'wrong failing member',
+                )
+                replay_failure(src, witness)
+    print(
+        f'PASS {binary.parent.name} {"adapter" if env else "CLI"}: 16 plans and 20 exact failures',
+        flush=True,
+    )
+
+
 def unknown(binary, folder):
     # This local test double changes only the requested status. Real Z3
     # supplies the SAT response for the failing group.
@@ -150,7 +193,10 @@ import os,subprocess,sys
 data=sys.stdin.buffer.read()
 with open({str(folder / 'attempts')!r},"ab") as out:out.write(b"attempt\\n")
 mode=os.environ['AID_TEST_RESULT']
-if mode=="group":
+if mode=="leading":
+ if b"(define-fun claim7 " in data:print("unknown")
+ else:sys.exit(subprocess.run([{entry!r},"-in","-smt2"],input=data).returncode)
+elif mode=="group":
  print("unsat unknown")
 elif b"(and claim" in data:
  sys.exit(subprocess.run([{entry!r},"-in","-smt2"],input=data).returncode)
@@ -215,6 +261,29 @@ else:sys.exit(1)
                 assertions(report) == ['(assert (not claim8))', '(assert (not claim9))'],
                 'wrong refinement context',
             )
+    for mode, text, command, phase, claim in (
+        ('group', chain(True), solver_bridge.SPLIT_CHECK, 'ensures_group', 9),
+        ('refine', chain(True), solver_bridge.CHAIN_CHECK, 'ensures', 10),
+        ('leading', leading_call(), solver_bridge.SPLIT_CHECK, 'call', 1),
+    ):
+        log.write_text('')
+        dump = folder / f'{binary.parent.name}-plan-{mode}.smt2'
+        env = dict(os.environ, PATH=str(folder), AID_TEST_RESULT=mode)
+        err = rust(binary, text, '--dump-unknown', dump, '-o', out, code=1, environment=env)
+        require(err['code'] == 'E74' and not out.exists() and 'counterexample' not in err, 'unsafe UNKNOWN')
+        info = err['proof']
+        require(
+            (info['phase'], info['strategy'], info['claim']) == (phase, command, claim),
+            'wrong plan position',
+        )
+        _, _, saved, _ = unknown_profile.context(dump.read_bytes())
+        require(
+            saved == command and dump.read_text().count(command) == info['query'], 'different plan in dump'
+        )
+        require(
+            len(log.read_text().splitlines()) == (1 if mode == 'group' else 2),
+            'unexpected solver invocation',
+        )
     print(
         f'PASS {binary.parent.name}: terminal group UNKNOWN, refinement UNKNOWN, contradictory responses',
         flush=True,
@@ -224,7 +293,14 @@ else:sys.exit(1)
 def objects():
     pairs = 0
     for target in ('aarch64', 'riscv64', 'x86_64', 'wasm32'):
-        for src in (family(), helper(6), *([ORDER] if target != 'wasm32' else [])):
+        for src in (
+            family(),
+            helper(6),
+            spread(),
+            spread(False),
+            chain(),
+            *([ORDER, EVENT] if target != 'wasm32' else []),
+        ):
             with group_claims(8):
                 selected, proofs = compile_with_proofs(src, target)
                 after = selected.ir
@@ -293,6 +369,8 @@ def main():
             binary = OUT / profile / 'aidc-rs'
             parity(binary, None)
             parity(binary, dict(os.environ, PATH=str(fallback)))
+            strategies(binary, None)
+            strategies(binary, dict(os.environ, PATH=str(fallback)))
             unknown(binary, root)
         objects()
     if args.corpus:
