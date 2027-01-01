@@ -21,7 +21,10 @@
 
 **Пересчёт журналов.** После замеров в [инструмент](verification/guest_totals.py) добавлен явный выбор снимка. Сохранены итоги 38 старых журналов, включая переходы курсоров через ноль. Пройдены 20 тестов пересчёта, отчётов и выбора ревизии. [Как повторить](docs/testing.md#пересчёт-двух-снимков-ядра).
 
+**Итог на `aff9b33`.** В новом чистом клоне прошли 1 150 тестов Python без пропусков за 685,175 с. К прежним 1 146 добавились [четыре теста пересчёта](tests/test_guest_totals.py). Сверены все 60 записей [реестра сборок](reviewed-builds.json), по 20 для AArch64, RV64 и x86‑64. Манифест совпал с индексом Git и рабочей копией. Все [четыре задания CI](https://github.com/RolleXXX404/AID/actions/runs/53202418165) прошли. Между `b878f0d` и `aff9b33` код компиляторов не менялся.
+
 ```bash
+python3 -B -c 'from verify import unit_tests; unit_tests(False)'
 python3 -B verify.py --rust --cross --aid-core ../aid-core --qemu --uefi --live --specialized --modular --report build/full.md
 python3 -B verification/aid_core.py ../aid-core-current --revision 23f58dc --rust --qemu --uefi --live --specialized --modular
 python3 -B verification/guest_totals.py verification/logs/2027-01-01-b878f0d-full.md
