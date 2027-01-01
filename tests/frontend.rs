@@ -348,7 +348,7 @@ fn join_intersects_read_sets_and_excludes_retained_arm() {
 }
 
 #[test]
-fn fuse_only_three_matching_guards() {
+fn fuse_compatible_capacity_checks_only() {
     let source = "proc f(n:u32)->u32 uses[]{
         guard n>=1 else{return 7;}
         guard n<=256 else{return 7;}
@@ -359,16 +359,27 @@ fn fuse_only_three_matching_guards() {
     assert_eq!(ir.matches("br i1").count(), 1);
     assert!(ir.contains("and i32 %v1, 4294967040"));
     assert_eq!(module.llvm_ir_unfused().matches("br i1").count(), 3);
+    let compact = source.replace("n>=1 else{return 7;}\n        guard n<=256", "n in 1..257");
+    let m = compile(&compact, Target::Aarch64).unwrap();
+    assert_eq!(m.llvm_ir_unfused().matches("br i1").count(), 2);
+    assert_eq!(m.llvm_ir().matches("br i1").count(), 1);
+    assert!(m.llvm_ir().contains("and i32 %v1, 4294967040"));
     for other in [
         source.replace("256", "255"),
         source.replace("n>=1", "n>0"),
         source.replacen("return 7;", "return 3;", 1),
         source.replace("n-1)", "n-%1)"),
+        compact.replace("1..257", "2..257"),
+        compact.replace("1..257", "1..=257"),
+        compact.replacen("return 7;", "return 3;", 1),
+        compact.replace("u32", "i32"),
+        compact.replace("n-1)", "n-%1)"),
     ] {
         let module = compile(&other, Target::Aarch64).unwrap();
         assert_eq!(module.llvm_ir(), module.llvm_ir_unfused());
     }
     error(&source.replace("n-1;", "n-2;"), "E16");
+    error(&compact.replace("1..257", "0..257"), "E16");
 }
 
 #[test]

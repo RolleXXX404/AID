@@ -92,10 +92,29 @@ def check_fragments():
     m = compile_source(size)
     for args, expected in [([1, 39], 0), ([1, 40], 2), ([65536, 524320], 131072)]:
         require(run(m, 'payload_words', args)['result'] == expected, 'derived byte bound drift')
-    (guards,) = examples('guards.md', 'guard n >=')
-    m = compile_source('proc f(n:u32)->u32 uses[]{' + guards + 'return n;}')
-    for n in (0, 1, 3, 4, 255, 256, 512):
-        require(run(m, 'f', [n])['result'] == (n if n in (1, 4, 256) else 0), 'capacity example drift')
+    for guards in examples('guards.md', 'guard n >=', 'guard n in'):
+        m = compile_source('proc f(n:u32)->u32 uses[]{' + guards + 'return n;}')
+        require(m.ir.count('br i1') == 1, 'missed capacity optimization')
+        for n in (0, 1, 3, 4, 255, 256, 512):
+            require(run(m, 'f', [n])['result'] == (n if n in (1, 4, 256) else 0), 'capacity example drift')
+    lookup, sample = examples('intervals.md', 'proc lookup(', 'proc sample(')
+    m = compile_source(lookup)
+    values = [11, 22, 33, 44]
+    for n in (0, 1, 3, 4, 5):
+        answer = run(m, 'lookup', [dict(head=n, flags=0), values])
+        require(answer['result'] == (11*n if 1 <= n <= 4 else 0), 'wrong one-based lookup')
+    m = compile_source(sample)
+    for history, expected in (([5, 0, 4], 44), ([0, 5, 6, 9], 7)):
+        answer = run(m, 'sample', [dict(reads=history), values])
+        require(answer['result'] == expected, 'wrong retry interval')
+    (checks,) = examples('harbor.md', 'guard s.head in')
+    m = compile_source('record R { head:u32; tail:u32; } proc f(s:loan R)->u32 uses[read(s)]{'
+                       + checks + 'return 1 + (4 - s.head) + (3 - s.tail);}')
+    for h in range(6):
+        for t in range(5):
+            answer = run(m, 'f', [dict(head=h, tail=t)])
+            require(answer['result'] == (8-h-t if 1 <= h <= 4 and 1 <= t <= 3 else 0),
+                    'wrong Harbor cursor boundaries')
     (ark,) = examples('ark.md', 'reads(ready) == 4')
     negative = (
         'proc f(ready:signal<u32>)->u32 uses[acquire(ready)] ensures ['

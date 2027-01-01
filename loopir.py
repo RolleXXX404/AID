@@ -746,7 +746,9 @@ class LoopEmitter(Emitter):
     def function(self, graph):
         self.header(graph)
         if any(isinstance(i, Compute) and i.op == 'bounded_pow2' for i in graph.blocks[0].instructions):
-            self.labels = 4
+            # Resume the numbering of the retained guard after removing
+            # either one interval or the two ordinary bound checks.
+            self.labels = int(graph.blocks[0].end.yes[1:]) - 1
         self.emit(0, len(self.trace.tape))
         require(not self.staged and not self.extracts, 'unresolved control flow after loop lowering')
         self.lines.append('}')

@@ -1139,8 +1139,9 @@ class Verifier:
             return bounds[0]
         if op == 'bounded_pow2':
             require(len(args) == 2 and w == 1 and args[0].width in INTEGERS
+                    and all(x.domain is None for x in args)
                     and args[0].width == args[1].width and type(args[0].key) is str
-                    and type(args[1].key) is int and args[1].key.bit_count() == 1,
+                    and type(args[1].key) is int and args[1].key > 0 and args[1].key.bit_count() == 1,
                     'invalid bounded power-of-two predicate')
             return 0, 1
         if op == 'bind':
@@ -1487,7 +1488,12 @@ def verify_graph(proc: Procedure, graph: Graph, target: str, functions=None) -> 
 def verify_guard_fusion(proc: Procedure, before: Graph, after: Graph, target: str, functions=None) -> VerifiedGraph:
     """Validate a proposed contraction against the original verified CFG, without the AST matcher."""
     verified = verify_graph(proc, after, target, functions)
-    require(len(before.blocks) >= 7 and len(after.blocks) == len(before.blocks) - 4,
+    require(len(before.blocks) >= 5, 'missing capacity tests')
+    first = before.blocks[0].instructions
+    interval = len(first) == 1 and isinstance(first[0], Compute) and first[0].op == 'in'
+    removed = 2 if interval else 4
+    continuation = removed + 2
+    require(len(before.blocks) > continuation and len(after.blocks) == len(before.blocks) - removed,
             'wrong size after guard fusion')
     entry = after.blocks[0]
     require(len(entry.instructions) == 1 and isinstance(entry.instructions[0], Compute)
@@ -1496,21 +1502,23 @@ def verify_guard_fusion(proc: Procedure, before: Graph, after: Graph, target: st
     n, maximum = test.args
     require(n.key.startswith('p'), 'guard reads a non-parameter')
     zero, one = Ref(0, n.width), Ref(1, n.width)
-    a, b, c = before.blocks[:6:2]
-    stops = before.blocks[1:6:2]
-    require([len(x.instructions) for x in (a, b, c)] == [1, 1, 3], 'extra work in guard')
-    for block, stop, yes in zip((a, b, c), stops, (b, c, before.blocks[6]), strict=True):
+    tests = before.blocks[:continuation:2]
+    stops = before.blocks[1:continuation:2]
+    lengths = [1, 3] if interval else [1, 1, 3]
+    require([len(x.instructions) for x in tests] == lengths, 'extra work in guard')
+    for block, stop, yes in zip(tests, stops, (*tests[1:], before.blocks[continuation]), strict=True):
         require(isinstance(block.end, Branch) and block.end.yes == yes.label
                 and block.end.no == stop.label and all(isinstance(x, Compute) for x in block.instructions)
                 and block.end.condition == block.instructions[-1].result, 'guard edges changed')
         require(not stop.instructions and isinstance(stop.end, Finish) and stop.end.op == 'return'
                 and type(stop.end.result.key) is int
                 and stop.end.result == stops[-1].end.result, 'distinct or effectful refusals')
-    sub, bits, eq = c.instructions
-    expected = [('>=', (n, one)), ('<=', (n, maximum)), ('-', (n, one)),
-                ('&', (n, sub.result)), ('==', (bits.result, zero))]
-    actual = [(i.op, i.args) for block in (a, b, c) for i in block.instructions]
+    final = tests[-1]
+    sub, bits, _ = final.instructions
+    expected = [('in', (n, one, maximum))] if interval else [('>=', (n, one)), ('<=', (n, maximum))]
+    expected.extend([('-', (n, one)), ('&', (n, sub.result)), ('==', (bits.result, zero))])
+    actual = [(i.op, i.args) for block in tests for i in block.instructions]
     require(expected == actual, 'guard operands changed')
-    require(entry.end == c.end and test.result == c.end.condition
-            and after.blocks[1:] == before.blocks[5:], 'changed guard continuation')
+    require(entry.end == final.end and test.result == final.end.condition
+            and after.blocks[1:] == before.blocks[removed + 1:], 'changed guard continuation')
     return verified

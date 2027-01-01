@@ -117,7 +117,7 @@ fn opcode(op: &str) -> &'static str {
 
 // Match the checked tree independently of the Python CFG. No calls, reads,
 // partial arithmetic in the exit arms, or different error codes may disappear.
-fn capacity<'s>(program: &Program<'s>, proc: &Procedure<'s>) -> Option<(&'s str, u8, u64)> {
+fn capacity<'s>(program: &Program<'s>, proc: &Procedure<'s>) -> Option<(&'s str, u8, u64, usize)> {
     if proc.returns.is_some() {
         return None;
     }
@@ -147,28 +147,35 @@ fn capacity<'s>(program: &Program<'s>, proc: &Procedure<'s>) -> Option<(&'s str,
         Some((*test, literal(*id)?))
     };
     let (a, first) = guard(0)?;
-    let (b, second) = guard(1)?;
-    let (c, third) = guard(2)?;
-    let (n, one) = binary(a, ">=")?;
-    let (other, k) = binary(b, "<=")?;
-    let (bits, zero) = binary(c, "==")?;
+    let (argument, maximum, last) = match &expr[a].kind {
+        Expr::Interval(span) if !span.negative && span.first == 1 => {
+            (name(span.value)?, u64::try_from(span.last).ok()?, 1)
+        }
+        _ => {
+            let (n, one) = binary(a, ">=")?;
+            let (b, second) = guard(1)?;
+            let (other, k) = binary(b, "<=")?;
+            let argument = name(n)?;
+            if first != second || literal(one)? != 1 || name(other)? != argument {
+                return None;
+            }
+            (argument, literal(k)?, 2)
+        }
+    };
+    let (test, failure) = guard(last)?;
+    let (bits, zero) = binary(test, "==")?;
     let (value, pred) = binary(bits, "&")?;
     let (base, step) = binary(pred, "-")?;
-    let argument = name(n)?;
-    let maximum = literal(k)?;
-    if first != second
-        || first != third
+    if first != failure
         || !maximum.is_power_of_two()
-        || literal(one)? != 1
         || literal(zero)? != 0
         || literal(step)? != 1
-        || name(other)? != argument
         || name(value)? != argument
         || name(base)? != argument
     {
         return None;
     }
-    Some((argument, program_width(proc, argument)?, maximum))
+    Some((argument, program_width(proc, argument)?, maximum, last))
 }
 
 fn program_width(proc: &Procedure<'_>, name: &str) -> Option<u8> {
@@ -228,7 +235,7 @@ impl<'s> Writer<'_, 's> {
             .then(|| capacity(&self.module.program, proc))
             .flatten();
         let alignment =
-            if self.module.target == Target::Aarch64 && matches!(candidate, Some((_, 32, _))) {
+            if self.module.target == Target::Aarch64 && matches!(candidate, Some((_, 32, ..))) {
                 " align 16"
             } else {
                 ""
@@ -273,7 +280,7 @@ impl<'s> Writer<'_, 's> {
                 }
             }
         }
-        if let Some((name, w, k)) = candidate {
+        if let Some((name, w, k, last)) = candidate {
             let n = &state.scalars[name];
             let prev = self.fresh(format!("sub i{w} {n}, 1"));
             let bits = self.fresh(format!("and i{w} {n}, {prev}"));
@@ -281,15 +288,15 @@ impl<'s> Writer<'_, 's> {
             let high = self.fresh(format!("and i{w} {prev}, {high_mask}"));
             let invalid = self.fresh(format!("or i{w} {bits}, {high}"));
             let test = self.fresh(format!("icmp eq i{w} {invalid}, 0"));
-            // Keep the labels of the original third guard and every later block.
-            self.labels = 4;
+            // Keep the labels of the last guard and every later block.
+            self.labels = 2 * last;
             let (yes, no) = self.branch(&test);
             self.mark(no);
-            if let Stmt::Guard(_, failure) = &proc.body[2].kind {
+            if let Stmt::Guard(_, failure) = &proc.body[last].kind {
                 self.block(state.clone(), failure);
             }
             self.mark(yes);
-            self.block(state, &proc.body[3..]);
+            self.block(state, &proc.body[last + 1..]);
         } else {
             self.block(state, &proc.body);
         }

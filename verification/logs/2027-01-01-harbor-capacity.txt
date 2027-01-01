@@ -1,0 +1,353 @@
+UTC 2027-01-01T07:24:16Z, changes to 5ffd7ad50a191b7a9fda4dc4ad1b5b313d2e05cd, local Linux AArch64
+$ cargo build --locked --offline --bin aidc-rs --example check_corpus
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.24s
+$ cargo build --locked --offline --release --bin aidc-rs --example check_corpus
+    Finished `release` profile [optimized] target(s) in 0.23s
+$ cargo clippy --offline --locked --all-targets --all-features -- -D warnings
+    Checking aidc v0.1.0 (<checkout>)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.86s
+$ cargo test --offline --locked --all-features -- --test-threads=1
+   Compiling aidc v0.1.0 (<checkout>)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 6.38s
+     Running unittests rust/lib.rs (target/debug/build/aidc/1baa4b769d296b1e/out/aidc-1baa4b769d296b1e)
+
+running 43 tests
+test check::shift_ranges::exact_intervals_including_wraps ... ok
+test check::shift_ranges::fixed_bits_move_with_the_value ... ok
+test guide::tests::embedded_examples_and_diagnostic_coverage ... ok
+test guide::tests::unknown_and_ambiguous_examples_do_not_print_source ... ok
+test matrix_experiment::comparison::tests::nominal_axes_and_status_are_not_erasable ... ok
+test matrix_experiment::comparison::tests::one_closed_query_covers_all_outputs_and_guard_order ... ok
+test matrix_experiment::tests::bounded_dot_and_nominal_axes ... ok
+test matrix_experiment::tests::no_partial_results_or_implicit_widening ... ok
+test matrix_experiment::tests::rectangular_transpose_and_multiple_results ... ok
+test parser::workspaces::tests::address_one_group_and_reject_a_different_nominal_layout ... ok
+test parser::workspaces::tests::alignment_and_aggregate_size_are_checked_before_codegen ... ok
+test parser::workspaces::tests::declared_alignment_does_not_change_word_width ... ok
+test post::float::tests::bit_predicates_and_partition_hold_for_arbitrary_ieee_inputs ... ok
+test post::float::tests::compact_predicate_matches_ieee_equality_or_two_nans_for_every_pair ... ok
+test post::float::tests::deferred_obligations_have_the_same_failure_condition ... ok
+test post::float::tests::exponent_classification_includes_subnormals_but_excludes_both_infinities ... ok
+test post::float::tests::unsigned_keys_match_the_four_ordered_ieee_relations ... ok
+test post::tests::chronological_sites_keep_global_positions_and_stop_at_siblings ... ok
+test post::tests::constant_reads_observe_the_latest_store_through_aliases ... ok
+test post::tests::displaced_frame_includes_both_endpoints_and_excludes_neighbours ... ok
+test post::tests::dynamic_index_keeps_every_choice_and_one_observation ... ok
+test post::tests::known_indices_name_exactly_the_selected_word ... ok
+test revisions::tests::cache_bounds_and_all_comparison_components ... ok
+test revisions::tests::never_reuse_after_reordering_acquires_or_changing_a_claim ... ok
+test revisions::tests::recheck_changes_and_never_admit_incomplete_or_failed_revisions ... ok
+test revisions::tests::requested_recurrence_checked_on_every_revision ... ok
+test solver::tests::a_comment_never_makes_an_independent_claim_vacuous ... ok
+test solver::tests::adapter_keeps_the_unknown_claim_and_rejects_an_unrelated_index ... ok
+test solver::tests::contextual_cost_counts_or_without_requiring_any_nested_ite ... ok
+test solver::tests::contextual_cost_counts_repeated_references_without_expanding_the_term ... ok
+test solver::tests::dense_order_bounds_preprocessing_only ... ok
+test solver::tests::dependency_depth_does_not_count_parallel_products_or_repeated_operands ... ok
+test solver::tests::embedded_adapter_cannot_relabel_or_truncate_a_failure ... ok
+test solver::tests::groups_cover_the_exact_sequence_once_and_preserve_calls ... ok
+test solver::tests::indexed_history_uses_the_bitvector_tactic_without_overriding_products ... ok
+test solver::tests::native_model_has_exact_word_sizes_and_structure ... ok
+test solver::tests::product_predicates_with_shared_or_independent_joins ... ok
+test solver::tests::product_strategy_follows_only_exact_aliases ... ok
+test solver::tests::select_product_strategy_before_solving_and_keep_join_priority ... ok
+test solver::tests::signed_checks_preserve_opcode_width_and_operand_order ... ok
+test sumsq::tests::no_repetition_skipped_elements_or_missing_induction ... ok
+test sumsq::tests::preserve_linked_fold_and_multiplication_width ... ok
+test sumsq::tests::require_exact_initial_word_even_for_a_signed_zero ... ok
+
+test result: ok. 43 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.92s
+
+     Running unittests rust/main.rs (target/debug/build/aidc/68604a76d57e3fdf/out/aidc_rs-68604a76d57e3fdf)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/frontend.rs (target/debug/build/aidc/dbbb5f4720be0a74/out/frontend-dbbb5f4720be0a74)
+
+running 71 tests
+test a_drop_before_an_out_of_band_store_widens_the_frame ... ok
+test all_64_fields_are_required ... ok
+test bounded_range_and_mutable_joins ... ok
+test buffer_coordinates_are_global_and_counterexamples_are_sparse ... ok
+test buffer_size_does_not_unroll_the_solver_model ... ok
+test call_limits_precede_proofs_and_survive_discarded_scopes ... ok
+test checked_range_calls_cannot_lend_facts_to_a_new_version ... ok
+test cli_preserves_existing_files_on_failure ... ok
+test compact_loops_keep_every_proof_and_peel_the_exact_tail ... ok
+test compiler_constants_and_staged_fields_keep_their_own_copies ... ok
+test conjugation_requires_every_row_and_column ... ok
+test constants_are_checked_and_enums_remain_nominal ... ok
+test contracts_reject_invalid_types_before_solving ... ok
+test coordinate_requirements_are_checked_before_using_the_reduction ... ok
+test decimal_choices_get_an_actionable_type_hint ... ok
+test deeply_nested_contracts_and_constants_are_diagnostics ... ok
+test diagnostic_span_notes_and_spelling_are_public ... ok
+test distinct_module_names_and_private_implementation ... ok
+test dynamic_groups_capture_once_and_retry_each_observation ... ok
+test edit_block_tracks_each_field_and_previous_version ... ok
+test effectful_calls_prove_memory_versions_before_llvm ... ok
+test evaluation_order_survives_wire_packing ... ok
+test every_limit_in_both_word_sizes ... ok
+test exclusive_call_requires_disjoint_operands_and_preserves_no_stores ... ok
+test exhaustive_and_lazy_when ... ok
+test explicit_offsets_and_address_domains ... ok
+test float_cast_preprocessing_keeps_theory_obligations_and_models ... ok
+test floating_profile_and_deep_arithmetic ... ok
+test fuse_compatible_capacity_checks_only ... ok
+test history_operators_require_a_postcondition_and_a_signal ... ok
+test interval_tests_preserve_one_observation_and_project_both_edges ... ok
+test invariant_initialization_preservation_exit_and_no_vacuous_zero_trip ... ok
+test ipc_and_wire_use_the_frozen_decoder ... ok
+test join_intersects_read_sets_and_excludes_retained_arm ... ok
+test joins_keep_only_dominating_names_and_live_ranges ... ok
+test joins_merge_values_without_merging_slot_identity ... ok
+test keep_going_collects_independent_errors_only ... ok
+test lexical_positions_and_literal_limits ... ok
+test library_line_endings_match_the_cli_for_comments_and_diagnostics ... ok
+test loan_names_are_not_scalar_requirements ... ok
+test local_loop_selection_and_retry_labels ... ok
+test logical_connectives_in_executable_tests_have_a_specific_hint ... ok
+test move_and_borrows_preserve_identity ... ok
+test named_store_offsets_do_not_truncate_or_repeat_observations ... ok
+test nested_and_checked_joins_have_real_predecessors ... ok
+test nested_block_and_expression_budgets_are_independent ... ok
+test nested_input_limits_are_diagnostics ... ok
+test nested_signed_blocks_and_arithmetic_keep_both_depth_budgets ... ok
+test nested_slice_failures_and_expressions_keep_both_depth_budgets ... ok
+test nested_traversals_share_both_depth_budgets_with_slice_failures ... ok
+test no_write_before_cancel_and_release_last ... ok
+test only_fully_observed_receipts_can_be_consumed ... ok
+test ordinary_bounds_handle_min_and_max ... ok
+test pre_loop_addresses_survive_induction_only_with_a_stable_origin ... ok
+test prefix_is_lazy_and_cannot_be_negated_or_used_as_a_premise ... ok
+test private_functions_and_non_recursive_calls ... ok
+test retry_edges_are_original_predicates ... ok
+test retry_requires_a_limit_and_an_explicit_failure_path ... ok
+test rv64_uses_signed_extension_for_calls_only ... ok
+test simd_aliases_and_protected_protocol_calls_are_opt_in ... ok
+test simd_raw_profiles_match_the_target ... ok
+test single_arbitrary_position_is_shared_and_never_escapes_into_the_abi ... ok
+test slots_and_signals_are_not_wasm_values ... ok
+test subranges_are_bounded_on_success_and_cannot_escape ... ok
+test terminal_when_fallback_uses_the_same_ir_as_a_guard ... ok
+test traversal_keeps_the_latch_and_checks_nonfinal_calls ... ok
+test two_independent_field_masks_and_phis ... ok
+test typed_record_dispatch_and_release_order ... ok
+test value_class_evidence_is_path_local ... ok
+test wire_rejects_bad_layout_and_truncation ... ok
+test wrong_resource_paths ... ok
+
+test result: ok. 71 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 22.97s
+
+     Running tests/one_shot.rs (target/debug/build/aidc/8a342ab2c7bb1c30/out/one_shot-8a342ab2c7bb1c30)
+
+running 7 tests
+test burst_of_old_signals_stays_on_retired_objects ... ok
+test delivery_wins_or_cancel_is_too_early ... ok
+test expired_senders_cannot_be_rebound_as_waiters ... ok
+test foreign_ring_and_corrupt_cancelled_cqe_cannot_retire_the_wait ... ok
+test matching_two_requests_requires_teardown ... ok
+test quota_dup_and_full_queue_fail_before_publication ... ok
+test same_row_and_mask_out_of_order_late_reply ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+   Doc-tests aidc
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+UTC 2027-01-01T07:24:58Z, exit 0
+
+UTC 2027-01-01T07:23:12Z, local changes to 5ffd7ad50a191b7a9fda4dc4ad1b5b313d2e05cd, Linux AArch64
+$ PYTHONPATH=tests python3 -B -m unittest -v test_interval_fusion test_fusion test_guard_machine test_intervals test_loop_ir test_functions test_proof_profile
+test_contract_guards_and_retained_loops (test_interval_fusion.IntervalFusion.test_contract_guards_and_retained_loops) ... ok
+test_exact_operands_and_edge_structure (test_interval_fusion.IntervalFusion.test_exact_operands_and_edge_structure) ... ok
+test_exact_power_and_alias (test_interval_fusion.IntervalFusion.test_exact_power_and_alias) ... ok
+test_unmatched_and_effectful (test_interval_fusion.IntervalFusion.test_unmatched_and_effectful) ... ok
+test_all_supported_limits (test_fusion.GuardTests.test_all_supported_limits) ... ok
+test_cannot_optimize_an_invalid_source (test_fusion.GuardTests.test_cannot_optimize_an_invalid_source) ... ok
+test_graph_contraction_and_reference (test_fusion.GuardTests.test_graph_contraction_and_reference) ... ok
+test_linear_exits_cannot_be_folded (test_fusion.GuardTests.test_linear_exits_cannot_be_folded) ... ok
+test_trailing_acquire_is_still_conditional (test_fusion.GuardTests.test_trailing_acquire_is_still_conditional) ... ok
+test_unmatched_and_effectful_guards_are_preserved (test_fusion.GuardTests.test_unmatched_and_effectful_guards_are_preserved) ... ok
+test_invalid_fused_type_or_bound (test_fusion.GuardValidationTests.test_invalid_fused_type_or_bound) ... ok
+test_typed_but_changed_failure_or_continuation_is_rejected (test_fusion.GuardValidationTests.test_typed_but_changed_failure_or_continuation_is_rejected) ... ok
+test_typed_but_changed_limit_is_rejected (test_fusion.GuardValidationTests.test_typed_but_changed_limit_is_rejected) ... ok
+test_fixed_offset_and_single_acquire_are_both_checked (test_guard_machine.MachineTests.test_fixed_offset_and_single_acquire_are_both_checked) ... ok
+test_malformed_machine_access (test_guard_machine.MachineTests.test_malformed_machine_access) ... ok
+test_semantic_mask_and_carry_mutations (test_guard_machine.MachineTests.test_semantic_mask_and_carry_mutations) ... ok
+test_session_and_report_use_selected_guard_mode (test_guard_machine.MachineTests.test_session_and_report_use_selected_guard_mode) ... ok
+test_signature_and_load_predicate (test_guard_machine.MachineTests.test_signature_and_load_predicate) ... ok
+test_cfg_verifies_actual_word_and_both_limits (test_intervals.Intervals.test_cfg_verifies_actual_word_and_both_limits) ... ok
+test_decisions (test_intervals.Intervals.test_decisions) ... ok
+test_harbor_index_and_signed_endpoints (test_intervals.Intervals.test_harbor_index_and_signed_endpoints) ... ok
+test_mutations_change_only_executable_tests (test_intervals.Intervals.test_mutations_change_only_executable_tests) ... ok
+test_nonzero_and_overflow_exclusions_are_attached_to_the_return_version (test_intervals.Intervals.test_nonzero_and_overflow_exclusions_are_attached_to_the_return_version) ... ok
+test_retry_history_and_definedness (test_intervals.Intervals.test_retry_history_and_definedness) ... ok
+test_signal_and_volatile_receipt_are_read_once (test_intervals.Intervals.test_signal_and_volatile_receipt_are_read_once) ... ok
+test_auto_budgets_body_copies_and_never_uses_an_extra_iteration (test_loop_ir.LoopLowering.test_auto_budgets_body_copies_and_never_uses_an_extra_iteration) ... ok
+test_auto_leaves_room_for_wide_vectorizers_and_checks_actual_edges (test_loop_ir.LoopLowering.test_auto_leaves_room_for_wide_vectorizers_and_checks_actual_edges) ... ok
+test_cache_and_batch_recheck_each_program (test_loop_ir.LoopLowering.test_cache_and_batch_recheck_each_program) ... ok
+test_cli_profiles_and_overrides (test_loop_ir.LoopLowering.test_cli_profiles_and_overrides) ... ok
+test_decisions_per_keyword_and_selector_errors (test_loop_ir.LoopLowering.test_decisions_per_keyword_and_selector_errors) ... ok
+test_default_and_short_loop_compatibility (test_loop_ir.LoopLowering.test_default_and_short_loop_compatibility) ... ok
+test_dynamic_bound_and_nonzero_start (test_loop_ir.LoopLowering.test_dynamic_bound_and_nonzero_start) ... ok
+test_dynamic_groups_and_scalar_cleanup (test_loop_ir.LoopLowering.test_dynamic_groups_and_scalar_cleanup) ... ok
+test_fixed_index_contexts_and_unrolled_stage (test_loop_ir.LoopLowering.test_fixed_index_contexts_and_unrolled_stage) ... ok
+test_layout_is_bound_to_the_rechecked_graph (test_loop_ir.LoopLowering.test_layout_is_bound_to_the_rechecked_graph) ... ok
+test_partial_unroll_and_exact_tail (test_loop_ir.LoopLowering.test_partial_unroll_and_exact_tail) ... ok
+test_prefix_fusion_and_namespace_positions (test_loop_ir.LoopLowering.test_prefix_fusion_and_namespace_positions) ... ok
+test_proof_memory_and_call_budget_unchanged (test_loop_ir.LoopLowering.test_proof_memory_and_call_budget_unchanged) ... ok
+test_protected_capture_and_retry_facts (test_loop_ir.LoopLowering.test_protected_capture_and_retry_facts) ... ok
+test_real_cfg_and_rejected_loop_gate (test_loop_ir.LoopLowering.test_real_cfg_and_rejected_loop_gate) ... ok
+test_reject_bad_templates_and_late_errors_before_llvm (test_loop_ir.LoopLowering.test_reject_bad_templates_and_late_errors_before_llvm) ... ok
+test_retry_group_keeps_normal_and_exhausted_versions (test_loop_ir.LoopLowering.test_retry_group_keeps_normal_and_exhausted_versions) ... ok
+test_retry_normal_exhausted_and_early_publication (test_loop_ir.LoopLowering.test_retry_normal_exhausted_and_early_publication) ... ok
+test_staged_field_keeps_its_old_value_on_nested_retry_and_early_finish (test_loop_ir.LoopLowering.test_staged_field_keeps_its_old_value_on_nested_retry_and_early_finish) ... ok
+test_x86_uses_no_runtime_disambiguation_in_update31 (test_loop_ir.LoopLowering.test_x86_uses_no_runtime_disambiguation_in_update31) ... ok
+test_zero_one_and_terminal_body (test_loop_ir.LoopLowering.test_zero_one_and_terminal_body) ... ok
+test_bad_loan_requirement_does_not_abort_independent_diagnostics (test_functions.CallTests.test_bad_loan_requirement_does_not_abort_independent_diagnostics) ... ok
+test_budget_includes_both_subtrees_but_not_discarded_calls (test_functions.CallTests.test_budget_includes_both_subtrees_but_not_discarded_calls) ... ok
+test_budget_is_checked_before_proof_and_recomputed_on_the_graph (test_functions.CallTests.test_budget_is_checked_before_proof_and_recomputed_on_the_graph) ... ok
+test_checked_specialization_and_incremental (test_functions.CallTests.test_checked_specialization_and_incremental) ... ok
+test_completed_calls_release_the_module_without_cyclic_gc (test_functions.CallTests.test_completed_calls_release_the_module_without_cyclic_gc) ... ok
+test_composed_block_depth_and_early_returns (test_functions.CallTests.test_composed_block_depth_and_early_returns) ... ok
+test_composed_depth_preserves_arguments_and_loan_reads (test_functions.CallTests.test_composed_depth_preserves_arguments_and_loan_reads) ... ok
+test_concrete_execution_and_internal_linkage (test_functions.CallTests.test_concrete_execution_and_internal_linkage) ... ok
+test_failing_helper_does_not_authorize_an_assumption (test_functions.CallTests.test_failing_helper_does_not_authorize_an_assumption) ... ok
+test_interpreter_rejects_an_unchecked_call_cycle (test_functions.CallTests.test_interpreter_rejects_an_unchecked_call_cycle) ... ok
+test_invalid_call_has_no_result (test_functions.CallTests.test_invalid_call_has_no_result) ... ok
+test_proof_program_and_bundle (test_functions.CallTests.test_proof_program_and_bundle) ... ok
+test_recheck_graph_before_lowering (test_functions.CallTests.test_recheck_graph_before_lowering) ... ok
+test_requirements_and_call_shapes (test_functions.CallTests.test_requirements_and_call_shapes) ... ok
+test_summaries_do_not_leak_between_verification_passes (test_functions.CallTests.test_summaries_do_not_leak_between_verification_passes) ... ok
+test_word_arguments_keep_validation_and_rows_keep_isolation (test_functions.CallTests.test_word_arguments_keep_validation_and_rows_keep_isolation) ... ok
+test_cli_build_group_and_atomic_refusal (test_proof_profile.ProfileTests.test_cli_build_group_and_atomic_refusal) ... ok
+test_exact_program_only_and_no_cross_session_hits (test_proof_profile.ProfileTests.test_exact_program_only_and_no_cross_session_hits) ... ok
+test_identical_rendering_is_required_on_all_targets (test_proof_profile.ProfileTests.test_identical_rendering_is_required_on_all_targets) ... ok
+test_proof_timings_cover_entry_and_call_and_families (test_proof_profile.ProfileTests.test_proof_timings_cover_entry_and_call_and_families) ... ok
+test_requirements_and_unknown_are_never_reused_as_proofs (test_proof_profile.ProfileTests.test_requirements_and_unknown_are_never_reused_as_proofs) ... ok
+
+----------------------------------------------------------------------
+Ran 67 tests in 25.851s
+
+OK
+UTC 2027-01-01T07:23:39Z, exit 0
+
+UTC 2027-01-01T07:23:56Z, Linux AArch64, CPU 7, AID 5ffd7ad50a191b7a9fda4dc4ad1b5b313d2e05cd, local tree
+$ python3 -B -u -m verification.arithmetic.interval_fusion
+PASS u32 64 interval forms 128 UNSAT against explicit powers of two
+PASS u64 128 interval forms 256 UNSAT against explicit powers of two
+PASS debug: 207 cases, 207 identical IR, 0 identical codes and positions (0 error codes)
+PASS release: 207 cases, 207 identical IR, 0 identical codes and positions (0 error codes)
+PASS 15 fallbacks keep the full checked input
+PASS aarch64 ring 0 bytes direct 1112 fused 1088 identical to three guards 0a19dec636b26ddc2314a7d43f96c18ac97b923e7b244ac8608f2217acdd9de4
+PASS aarch64 ring 1 bytes direct 664 fused 656 identical to three guards a1e4536d27590fe5c11d51a06905bf69e4ad26abf9ed2ac5c4e9bacdf914c0b3
+PASS A64 ring_bytes 1 7 instructions 1 UNSAT
+PASS aarch64 ring 2 bytes direct 664 fused 656 identical to three guards a1e4536d27590fe5c11d51a06905bf69e4ad26abf9ed2ac5c4e9bacdf914c0b3
+PASS A64 ring_bytes 2 7 instructions 1 UNSAT
+PASS aarch64 ring 3 bytes direct 664 fused 656 identical to three guards a1e4536d27590fe5c11d51a06905bf69e4ad26abf9ed2ac5c4e9bacdf914c0b3
+PASS A64 ring_bytes 3 7 instructions 1 UNSAT
+PASS riscv64 ring 0 bytes direct 1440 fused 1416 identical to three guards 31fded224c8f640e60522177fc9d998cb5a8aa42b427e25f7008509405a32fac
+PASS riscv64 ring 1 bytes direct 848 fused 840 identical to three guards 29f71989ebac93875e20e7de37942a4ae48b60d587dd83e7eceb3f76126f577a
+PASS riscv64 ring 2 bytes direct 848 fused 840 identical to three guards 29f71989ebac93875e20e7de37942a4ae48b60d587dd83e7eceb3f76126f577a
+PASS riscv64 ring 3 bytes direct 848 fused 840 identical to three guards 29f71989ebac93875e20e7de37942a4ae48b60d587dd83e7eceb3f76126f577a
+PASS x86_64 ring 0 bytes direct 1040 fused 1032 identical to three guards 90e43581748bd2b26886221db87488e58990521446b240b7c479321294e0e1ac
+PASS x86_64 ring 1 bytes direct 656 fused 648 identical to three guards 2323586385d2d537ddd301c1ec68438793feb153891fd97879fa46ea2594f2e6
+PASS x86_64 ring 2 bytes direct 656 fused 648 identical to three guards 2323586385d2d537ddd301c1ec68438793feb153891fd97879fa46ea2594f2e6
+PASS x86_64 ring 3 bytes direct 656 fused 648 identical to three guards 2323586385d2d537ddd301c1ec68438793feb153891fd97879fa46ea2594f2e6
+PASS aarch64 queue 0 bytes direct 1760 fused 1680 identical to three guards 12a2174da4243097d76a91bbbdd62899f10f9cbee0cbaeb2dc0a2b3490cf1a2f
+PASS aarch64 queue 1 bytes direct 1096 fused 944 identical to three guards 404cd62d2f4897a23e79d2d3d90886592fbc182c3dd30ca47bb7b3e2ba60cccc
+PASS A64 sq_space 1 11 instructions 2 UNSAT
+PASS A64 cq_space 1 12 instructions 2 UNSAT
+PASS A64 sq_offset 1 8 instructions 1 UNSAT
+PASS A64 cq_offset 1 13 instructions 1 UNSAT
+PASS aarch64 queue 2 bytes direct 1096 fused 944 identical to three guards 404cd62d2f4897a23e79d2d3d90886592fbc182c3dd30ca47bb7b3e2ba60cccc
+PASS A64 sq_space 2 11 instructions 2 UNSAT
+PASS result and acquire negative controls SAT ['head=0x6fffffff tail=0x70000000 entries=0x00000200 actual=0x000001ff expected=0x00000000', 'head=0x00000000 tail=0x00000000 entries=0x00000200 actual=0x00000001 expected=0x00000000']
+PASS A64 cq_space 2 12 instructions 2 UNSAT
+PASS A64 sq_offset 2 8 instructions 1 UNSAT
+PASS A64 cq_offset 2 13 instructions 1 UNSAT
+PASS aarch64 queue 3 bytes direct 1096 fused 944 identical to three guards 404cd62d2f4897a23e79d2d3d90886592fbc182c3dd30ca47bb7b3e2ba60cccc
+PASS A64 sq_space 3 11 instructions 2 UNSAT
+PASS A64 cq_space 3 12 instructions 2 UNSAT
+PASS A64 sq_offset 3 8 instructions 1 UNSAT
+PASS A64 cq_offset 3 13 instructions 1 UNSAT
+PASS riscv64 queue 0 bytes direct 2408 fused 2320 identical to three guards 4c70f8d423553334933989d247f9edff59856a5004b4ec599c0b8331f5ea096f
+PASS riscv64 queue 1 bytes direct 1408 fused 1152 identical to three guards e33e370199d517b0f72ebf22d90d376bf5453a375ed63e49e171722b47e80efb
+PASS riscv64 queue 2 bytes direct 1408 fused 1152 identical to three guards e33e370199d517b0f72ebf22d90d376bf5453a375ed63e49e171722b47e80efb
+PASS riscv64 queue 3 bytes direct 1408 fused 1152 identical to three guards e33e370199d517b0f72ebf22d90d376bf5453a375ed63e49e171722b47e80efb
+PASS x86_64 queue 0 bytes direct 1536 fused 1488 identical to three guards c79521840dd7472dc41892535c4438fb2b6c444eec651a83031953088c9eb59a
+PASS x86_64 queue 1 bytes direct 1048 fused 888 identical to three guards ef54c12c20cbc38f7b4300988673e285aa9cd2bbe4e2df895d92764e21eca9d4
+PASS x86_64 queue 2 bytes direct 1048 fused 888 identical to three guards ef54c12c20cbc38f7b4300988673e285aa9cd2bbe4e2df895d92764e21eca9d4
+PASS x86_64 queue 3 bytes direct 1048 fused 888 identical to three guards ef54c12c20cbc38f7b4300988673e285aa9cd2bbe4e2df895d92764e21eca9d4
+PASS dynamic loop aarch64 both guard settings 7 policies, LLVM O2
+PASS dynamic loop riscv64 both guard settings 7 policies, LLVM O2
+PASS dynamic loop x86_64 both guard settings 7 policies, LLVM O2
+PASS dynamic loop wasm32 both guard settings 7 policies, LLVM O2
+UTC 2027-01-01T07:24:10Z, exit 0
+
+UTC 2027-01-01T07:25:13Z, Linux AArch64, CPU 7, AID 5ffd7ad50a191b7a9fda4dc4ad1b5b313d2e05cd, local tree
+$ python3 -B -u -m verification.arithmetic.interval_bench
+AArch64 O2 CPU [7] 40 blocks of 524288
+split and interval have fusion disabled, legacy and aid respectively enable it.
+PASS ring_bytes symbol bytes 36 32 28 28
+PASS sq_space symbol bytes 52 96 44 44
+PASS cq_space symbol bytes 56 100 48 48
+PASS sq_offset symbol bytes 36 36 32 32
+PASS cq_offset symbol bytes 60 104 52 52
+link order reverse False ratios split/legacy, interval/aid, legacy/aid
+sq_space addresses mod 64 48 32 16 32
+cq_space addresses mod 64 36 0 0 16
+sq_offset addresses mod 64 28 36 48 0
+cq_offset addresses mod 64 0 8 16 32
+ring_bytes addresses mod 64 24 12 32 48
+workload            split   interval     legacy        aid   ratios and wins
+bytes_valid         2.501      2.501      2.501      2.501    1.000    1.000    1.000   [19, 17, 19]
+bytes_mixed         2.501      2.501      2.501      2.501    1.000    1.000    1.000   [14, 14, 17]
+queue_8             9.182     10.430      9.173      9.178    1.002    1.147    1.001   [24, 40, 23]
+queue_valid         8.766     10.015      8.763      8.761    1.001    1.145    1.001   [22, 40, 22]
+queue_mixed        12.079     15.872     12.622     12.415    0.967    1.282    1.013   [9, 40, 28]
+client_local       27.761     28.113     27.824     27.857    0.998    1.008    0.998   [11, 37, 17]
+p95 bytes_valid ns per iteration [2.576, 2.578, 2.525, 2.574] checksum 3628433408
+ns bytes_valid [[1311094, 1318646, 1310990, 1311042], [1311042, 695573, 1311094, 1319323], [1311198, 1370625, 1311094, 1349740], [1319844, 1316459, 1311146, 1311093], [1340625, 1310990, 1317500, 1311042], [1352709, 1310990, 1310938, 1311042], [1310990, 1310990, 1310989, 1323646], [1310990, 1316407, 1310990, 1328073], [1311094, 1310990, 1321770, 1352917], [1310990, 1311042, 1317709, 1311094], [1311823, 1311094, 1311094, 1324896], [1310989, 748802, 1310937, 1317864], [1350364, 1310989, 1311041, 1317343], [1311042, 1311041, 1324375, 1311094], [1335364, 1311041, 1316406, 1310989], [1310990, 1311093, 1317083, 1311146], [1310990, 1324271, 1310990, 1310990], [1310989, 1317812, 1310989, 1248073], [1311094, 1317448, 1311198, 1310938], [1317187, 1310990, 1320260, 1310989], [1310990, 1316406, 1310989, 1310989], [1310990, 1375782, 1311042, 1317084], [1310989, 1324427, 1310990, 1310990], [1317708, 1310990, 1310990, 1310989], [1361719, 1310990, 1318594, 1310990], [1325365, 1310990, 1310990, 1310990], [1310938, 1311771, 1310990, 1317761], [1311042, 1317500, 1310990, 1360417], [1310989, 1310937, 1310989, 899270], [1310989, 1310989, 1316458, 1310937], [1317187, 1310990, 1338958, 1310990], [1310990, 1310990, 1323646, 1310990], [1311094, 1316198, 1310989, 1310989], [1311042, 1351771, 1322552, 1317500], [1326458, 1310990, 1311042, 1310990], [1310989, 1310989, 1317343, 1311093], [1310990, 749948, 1310989, 1310989], [1310990, 1317396, 1311042, 1330833], [1311042, 1318073, 1311042, 1310990], [1336771, 1310937, 1310989, 1311042]]
+p95 bytes_mixed ns per iteration [2.528, 2.592, 2.552, 2.551] checksum 2044870656
+ns bytes_mixed [[1311042, 1310990, 1310990, 1318177], [1319844, 1310990, 1336042, 1311042], [1310990, 1310990, 1310990, 1316823], [1310989, 1359062, 1310937, 1325781], [1311093, 1310989, 1311198, 1357291], [1310990, 1310990, 1319063, 1310990], [1317864, 1311041, 1326406, 1311041], [1310989, 1310989, 1338229, 1311042], [1310989, 1316823, 1310990, 1310990], [1310989, 1325364, 1310989, 1350104], [1311094, 1352500, 1311145, 1310989], [1317656, 1311094, 1310989, 1310990], [1325156, 1310989, 1316562, 1311041], [1094375, 1310990, 1311042, 1311146], [1310989, 1311042, 1311042, 1319062], [1311042, 1315573, 1310990, 1320260], [1310989, 1310990, 1311146, 1332709], [1310990, 1310989, 1318750, 1310989], [1310937, 1310990, 1323333, 1318854], [1310990, 1375729, 1311042, 1317396], [1311042, 1310990, 1310990, 1319688], [1310990, 1310989, 1328645, 1311042], [1356927, 1311093, 1382448, 1311042], [1310989, 1310937, 1317343, 1311093], [1311041, 1324844, 1310990, 1310990], [1311042, 1316354, 1310990, 1337240], [1310989, 1317083, 1310989, 1311093], [1325469, 1310989, 1311094, 1310990], [1316770, 1311042, 998021, 1310989], [1315573, 1311042, 1310938, 1310989], [1311042, 1311042, 1311042, 1319532], [1310990, 1368490, 1310990, 1316927], [1311093, 1311041, 1311042, 1318229], [1310990, 1310990, 1325521, 1310938], [1332656, 1311041, 1316354, 1310989], [1311042, 1317031, 1310989, 1320000], [1310990, 1310990, 1313385, 1329688], [1310989, 1310990, 1318177, 1310937], [1317396, 1311041, 1348593, 1311041], [1311719, 649635, 1335625, 1310937]]
+p95 queue_8 ns per iteration [9.315, 10.587, 9.26, 9.203] checksum 584450048
+ns queue_8 [[4814792, 5472708, 4806979, 4303646], [4387343, 5469218, 4482604, 4350521], [4812084, 5323854, 4811406, 4200312], [4811927, 5388490, 4251250, 4441042], [4553021, 5476927, 4214271, 4812604], [4453125, 5312239, 4811198, 4823125], [4822917, 5475781, 4235781, 4190677], [3529375, 4972396, 4827552, 4814896], [4682500, 5468489, 4811303, 4363333], [4813281, 4963541, 4619167, 4430208], [4813803, 5522083, 4812344, 4251041], [4814114, 5376927, 4315468, 4460313], [4813229, 5164323, 4210208, 4812240], [4408542, 5483020, 4811979, 4811927], [4457552, 5467969, 4292761, 4755156], [4275573, 5550468, 4823750, 4814739], [4944479, 5631614, 4549063, 4812344], [4816406, 5473438, 4279167, 4814271], [4871511, 5055729, 4548854, 4812552], [4821042, 5146927, 4812969, 4812813], [4732604, 5236302, 4818646, 4432084], [4892709, 5024635, 4761042, 4510729], [4813907, 5366302, 4925781, 4249375], [4813438, 5363282, 4822344, 4457813], [4815469, 5172812, 4816510, 4824739], [4300729, 5232396, 4818333, 4813334], [4305312, 5470000, 4814271, 4598958], [4818021, 5548385, 4571250, 4876458], [4341197, 5483386, 4539166, 4821250], [4738854, 5471823, 4203594, 4813802], [4815677, 5553802, 4839739, 4817708], [4836510, 5509844, 4828125, 4813333], [4817969, 5467604, 4871303, 4220521], [4815729, 5469531, 4427864, 4274635], [4820729, 5203229, 4735365, 4815364], [4883750, 5111250, 4855000, 4838020], [4863490, 5475677, 4813385, 4823750], [4813854, 5500677, 4628802, 4470156], [4816093, 5483438, 4821563, 4825261], [4315521, 5380365, 4306302, 4364583]]
+p95 queue_valid ns per iteration [8.884, 10.099, 8.853, 8.841] checksum 3743316992
+ns queue_valid [[4606979, 5249792, 4599792, 4152760], [4596094, 5162604, 4438958, 4287917], [4593803, 5260469, 4593855, 4602292], [4595833, 5252448, 4286666, 4635052], [4022239, 5293385, 4643906, 4599844], [4655208, 5255521, 4614063, 4599687], [4527240, 5309427, 4629427, 4596302], [4371562, 5134740, 4633854, 4595625], [4596302, 5269166, 4634375, 4389323], [4680156, 5144740, 4595781, 4605469], [4132083, 5250938, 3969166, 4600938], [4613490, 5252865, 4472343, 4596042], [4241875, 5250990, 4581198, 4046510], [4597188, 5254740, 4355677, 4599583], [4594427, 5234843, 4594531, 4021771], [4597552, 5252709, 4206302, 4325573], [4657656, 5206459, 4223958, 4596459], [4614011, 5257552, 3982292, 4596615], [4705781, 5188750, 4381563, 4596407], [4642656, 5294843, 4598281, 4048073], [4598020, 5131302, 4600260, 4499218], [4597813, 5204531, 4596302, 4584636], [4203073, 5252656, 4599115, 4432865], [4082344, 5253854, 4641667, 4597604], [4357135, 5251823, 4577292, 4666094], [4596094, 5251562, 4602448, 4143021], [4593229, 5256979, 4594479, 4629166], [4198802, 5249115, 4186718, 4265989], [4010885, 5231770, 4302187, 4593437], [4082500, 5250365, 4071927, 4060782], [4602344, 5321354, 4645886, 4644115], [4597760, 5261562, 4063750, 4171771], [4600520, 5190000, 4081145, 4595416], [4372136, 5279739, 4596354, 4592813], [4626979, 5114114, 4253490, 4594791], [4598333, 5181094, 4593750, 4430572], [4594792, 5081563, 4594635, 4372344], [4005625, 5148802, 4594427, 3960313], [4293438, 5249844, 3981510, 4576927], [4197865, 5114792, 4594532, 4593177]]
+p95 queue_mixed ns per iteration [12.495, 16.286, 12.802, 12.771] checksum 2112583936
+ns queue_mixed [[6481250, 8523698, 6664739, 6807761], [6167657, 8058229, 6119635, 6538281], [5959740, 8140729, 6623959, 6644844], [6302552, 8515990, 6611355, 6280312], [6150937, 8538333, 6703281, 6662187], [6326823, 8268333, 6345156, 6597656], [6123802, 8221667, 6665208, 6051459], [6558646, 8069740, 6729271, 6688385], [5914635, 8198177, 6433541, 6216562], [6511771, 8340104, 6563073, 5985365], [6392136, 8359896, 6290990, 6421927], [6519688, 8236094, 6171094, 6651042], [6144271, 8068020, 6656563, 6468021], [6566406, 7660208, 6683177, 6247761], [6520156, 8552760, 6476771, 6616510], [6114218, 8380313, 6434167, 6023073], [6409219, 8442500, 6669063, 6653125], [6206354, 8104114, 6121875, 6480000], [5969687, 8480782, 6652395, 6638646], [6339063, 8467500, 6596354, 6238229], [6461302, 8028958, 6246719, 6040937], [6510521, 8302396, 6393593, 6695938], [6178958, 8518490, 6669271, 6156146], [6550989, 8077292, 6632760, 6439010], [6000834, 8180938, 6472447, 6255417], [6518958, 8384948, 6590208, 6023802], [6385729, 8543855, 6690990, 6628385], [6509010, 8211979, 6144219, 6631250], [6146823, 8261511, 6576979, 6431823], [5915833, 8506719, 6634687, 6209791], [6491250, 8458333, 6666719, 6543490], [6496093, 8274635, 6679531, 6628021], [6233854, 8372031, 6645938, 6540834], [5984375, 8098802, 6636406, 6293803], [6496666, 8513750, 6516145, 6637969], [6139479, 8378646, 6468698, 6083958], [6462916, 8492187, 6066406, 6658385], [6147500, 8134948, 6737136, 6709844], [5948230, 8132292, 6696198, 6657084], [6539062, 8471198, 6712083, 6353021]]
+p95 client_local ns per iteration [27.888, 28.219, 27.977, 28.225] checksum 3686484736
+ns client_local [[14532448, 14738959, 14587500, 14568177], [14529688, 14749687, 14668230, 14854792], [14594323, 14731042, 14557344, 14606875], [14600052, 14722708, 14553854, 14614635], [14540469, 14723073, 14563802, 14612813], [14517135, 14794791, 14644479, 14593698], [14576094, 14759791, 14585572, 14538594], [14547917, 14726563, 14633750, 14555938], [14560469, 14755781, 14625730, 14603281], [14542344, 14728958, 14542448, 14677813], [14586042, 14736354, 14585313, 14629427], [14621355, 14760156, 14695000, 14643489], [14515573, 14695052, 14599010, 14597188], [14617135, 14707135, 14588541, 14644114], [14751094, 14795781, 14607395, 14576406], [14598802, 14770104, 14659688, 14798021], [14520364, 14765365, 14580104, 14650000], [14590625, 14706771, 14621041, 14591979], [14539583, 14796614, 14535052, 14632031], [14592292, 14757292, 14561407, 14561041], [14598646, 14756042, 14559791, 14925052], [14588177, 14716823, 14567708, 14614896], [14553542, 14721927, 14588125, 14595886], [14508125, 14770625, 14573437, 14625312], [14519947, 14753333, 14571146, 14584167], [14525781, 14749583, 14647344, 14636302], [62260208, 14745052, 14641146, 14677187], [14593959, 14743802, 14594375, 14636042], [14542083, 14725833, 14609375, 14608750], [14558542, 14730625, 14589375, 14550469], [14544427, 14723490, 14600208, 14634375], [14555989, 14760677, 14574792, 14600365], [14522448, 14737500, 14532552, 14565938], [14519271, 14739636, 14699844, 14598697], [14524427, 14745364, 14583490, 14572812], [14532187, 14706250, 14512917, 14586615], [14584115, 14706614, 14606875, 14592239], [14571145, 14740573, 14582448, 14600833], [14531146, 14696406, 14587760, 14677604], [14571354, 14736979, 14621302, 14584010]]
+link order reverse True ratios split/legacy, interval/aid, legacy/aid
+sq_space addresses mod 64 0 16 0 48
+cq_space addresses mod 64 52 48 48 32
+sq_offset addresses mod 64 44 20 32 16
+cq_offset addresses mod 64 16 56 0 48
+ring_bytes addresses mod 64 40 60 16 0
+workload            split   interval     legacy        aid   ratios and wins
+bytes_valid         2.501      2.501      2.501      2.501    1.000    1.000    1.000   [15, 22, 20]
+bytes_mixed         2.501      2.501      2.501      2.501    1.000    1.000    1.000   [18, 16, 21]
+queue_8             9.179     10.435      9.181      9.181    1.000    1.135    1.002   [20, 40, 22]
+queue_valid         8.761     10.013      8.761      8.656    1.000    1.158    1.000   [20, 40, 22]
+queue_mixed        12.396     13.559     12.102     12.259    1.017    1.115    0.980   [25, 38, 18]
+client_local       27.939     28.294     27.784     27.834    1.006    1.017    0.999   [38, 40, 8]
+p95 bytes_valid ns per iteration [2.631, 2.596, 2.588, 2.599] checksum 3628433408
+ns bytes_valid [[1405416, 1365625, 1311979, 1123125], [1311094, 655312, 1324635, 1311094], [1322239, 1311042, 1347083, 1332812], [1310989, 1346562, 1310989, 1311042], [1310989, 1310989, 1350937, 1318230], [1310989, 1317552, 1325781, 1310989], [1360781, 1350208, 1356770, 1310989], [1310990, 1311198, 1320157, 1311094], [1311042, 1327500, 1310989, 1311041], [1310990, 1320886, 1311042, 1360104], [1310990, 1318386, 1312917, 1310990], [1341354, 1311042, 1311042, 1330365], [1318698, 1310989, 1355833, 1311041], [1317396, 1311042, 1310990, 1310938], [1311094, 1311042, 1311041, 1324375], [1311042, 1360938, 1310990, 1316667], [1311041, 1351041, 1350625, 1321875], [1311094, 1311041, 1443854, 1310990], [1406563, 1310990, 1318073, 1310989], [1310990, 1311146, 1322135, 1311042], [1310989, 1350313, 1310989, 1311093], [1310990, 1318698, 1311042, 1369688], [1350469, 1319063, 1311093, 1388802], [1342500, 1311094, 1311093, 1311459], [1319583, 1310990, 1358906, 1310990], [1358437, 1311041, 1310989, 1310989], [1310990, 1310990, 1310990, 1325365], [1310990, 1345573, 1311042, 1362709], [1311042, 1311094, 1310989, 1322552], [1311042, 1311041, 1328593, 1310989], [1379635, 1311042, 1348906, 1311093], [1310938, 1310989, 1324896, 1311094], [1310990, 1325781, 1310990, 1311042], [1310990, 1316406, 1310990, 1335261], [1311094, 1325781, 1311094, 1311042], [1318438, 1311042, 1328646, 1310990], [1311042, 1323855, 1311042, 1311042], [1310990, 1361510, 1311042, 1317135], [1311094, 1327604, 1311042, 1311042], [1317812, 1310937, 1310937, 1311093]]
+p95 bytes_mixed ns per iteration [2.577, 2.596, 2.593, 2.6] checksum 2044870656
+ns bytes_mixed [[1311041, 1310989, 1310989, 1327187], [1310990, 1310990, 1318282, 1311042], [1318646, 1311041, 1336302, 1311041], [1310989, 1311041, 1320937, 1310990], [1311042, 1317084, 1310990, 1311042], [1311042, 1371510, 1311042, 1318333], [1311042, 1325677, 1310989, 1310989], [1316094, 1310990, 1310989, 1310990], [1341250, 1310989, 1320729, 1310989], [1320157, 1311042, 1311042, 1310990], [1311041, 1311041, 1310989, 1317291], [1311562, 1320312, 1311042, 1403697], [1350833, 1310989, 1359636, 1319427], [1311042, 1310990, 1317813, 1311042], [1324843, 1310989, 1311042, 1482396], [1310990, 1349740, 1405729, 1350625], [1311041, 1318281, 1388178, 1311042], [1311093, 1371719, 1311614, 1320521], [1311094, 1330156, 1311563, 1311563], [1319635, 1310989, 1311562, 1311145], [1354584, 1332969, 1322500, 1311198], [1310990, 1311042, 1310938, 1362917], [1310990, 1319115, 1311042, 1310990], [1411719, 1361042, 1350417, 1311042], [1311562, 1310937, 1355260, 1310989], [1318802, 1310990, 1311042, 1310938], [1310990, 1310990, 1316250, 1355937], [1310989, 1321250, 1311094, 1322031], [1311042, 1310990, 1311094, 1317084], [1311042, 1310990, 1348021, 1310990], [1326563, 1311042, 1322865, 1310990], [1310990, 1310990, 1317813, 1311042], [1310990, 1326823, 1310990, 1311042], [1311041, 1320729, 1310989, 1333177], [1310990, 1318438, 1311042, 1310990], [1338542, 1310990, 1311094, 1311042], [1317604, 1311042, 1325364, 1311146], [1316718, 1311093, 1310937, 1311093], [1311041, 1310989, 1311093, 1344739], [1310990, 1351875, 1310990, 1317708]]
+p95 queue_8 ns per iteration [9.283, 10.509, 9.317, 9.329] checksum 584450048
+ns queue_8 [[4728125, 5507396, 4831927, 4882292], [4941093, 5474948, 4900313, 4928646], [4908541, 5240260, 4884844, 4855000], [4465313, 5132812, 4812500, 4818333], [4744063, 5472761, 4858958, 4910104], [4820208, 5471250, 4855365, 4872032], [4820677, 5194688, 4725573, 4813437], [4728542, 5550677, 4818281, 4209687], [4844688, 5471041, 4813593, 4508906], [4816771, 5499062, 4864427, 4818073], [4852865, 5482344, 4813489, 4260989], [4827240, 5389480, 4819688, 3603802], [4816146, 5164166, 4694791, 4815000], [4403645, 5300990, 4854740, 4854427], [4384115, 5471719, 4269011, 4840625], [4269167, 5507709, 4732604, 4813698], [4433698, 5482656, 4863906, 4813386], [4866718, 5469271, 4832083, 4816302], [4668594, 5020521, 4891146, 4817239], [4444740, 5031146, 4814427, 4813698], [4681354, 5475209, 4812917, 4384323], [4811979, 5511406, 4560521, 4422032], [4814740, 5389532, 4817240, 4209636], [4813020, 5325573, 4237604, 4822657], [4814115, 5194063, 4813386, 4891250], [4249427, 5509792, 4813281, 4778073], [4276563, 5476875, 4813386, 4570104], [4816615, 5471666, 3974323, 4794219], [4352396, 5446771, 4844687, 4820312], [4737708, 5469427, 4250417, 4817968], [4831354, 5476198, 3896302, 4812709], [4817135, 5134896, 4812239, 4812657], [4745573, 5270677, 4814479, 4853021], [4813385, 5481927, 4850885, 4326458], [4811302, 5318073, 4828125, 4171771], [4811927, 5503385, 4788802, 4398854], [4812396, 5480833, 4813229, 4709375], [4317291, 5191875, 4313229, 4796667], [4823073, 5468437, 4813854, 4635416], [4813906, 5472291, 4489948, 4839740]]
+p95 queue_valid ns per iteration [8.818, 10.119, 8.797, 8.775] checksum 3743316992
+ns queue_valid [[4594323, 5180417, 4015104, 4593959], [4324583, 5274687, 4595677, 4593385], [4524375, 5119062, 4205417, 4595625], [4598750, 5310000, 4593229, 4593855], [4550573, 5197916, 4230886, 4333073], [4597188, 5260104, 4604323, 4437761], [4066302, 5249323, 4595573, 4301510], [4022812, 5250573, 4608802, 4593697], [4286979, 5249792, 4625416, 4051198], [4594636, 5088281, 4365677, 4268438], [4593802, 5276510, 4596719, 4110833], [4593438, 5252084, 4304636, 4397552], [4602500, 5248750, 4255573, 4594844], [4598698, 5249166, 4044062, 3948698], [4594479, 5203177, 4559115, 4595833], [4579375, 5231198, 4473125, 4709167], [4601354, 5259740, 4595937, 4585416], [4140729, 5186563, 4593386, 4594791], [4246511, 5252135, 4612291, 4518177], [4137292, 5263593, 4596146, 4594115], [4420677, 5250729, 4593020, 4187500], [4636197, 5160938, 4462396, 4333333], [3992447, 5248542, 4593907, 4182448], [4594010, 5252917, 4418646, 4558333], [4624532, 5273490, 4378125, 4593750], [4595990, 5163438, 4160938, 4035938], [4593073, 5195833, 4631198, 4594375], [4593907, 5322969, 4058542, 4182396], [4596198, 5177760, 4105416, 4594010], [4397083, 5253334, 4595261, 4593594], [4464687, 5298281, 4598021, 4595157], [4320886, 5138073, 4593542, 4595365], [4623125, 5249896, 4595000, 4320260], [4593125, 5152344, 4600729, 4444688], [4082760, 5249791, 4594636, 4274427], [3957135, 5235834, 4568177, 4600520], [4279844, 5149687, 4565885, 4660156], [4596459, 5250625, 3811667, 4231719], [4592969, 5305105, 4594583, 4116250], [4594791, 5140625, 4251093, 4434636]]
+p95 queue_mixed ns per iteration [12.647, 14.196, 12.754, 12.693] checksum 2112583936
+ns queue_mixed [[6581041, 6875260, 6686614, 6179948], [6604948, 7126562, 6147864, 6098281], [6592864, 7367187, 6285105, 6422917], [6125885, 7280834, 6416354, 5954687], [6561093, 7405104, 6216459, 6030625], [6488541, 7169844, 6480260, 6637969], [6114532, 7197240, 6131146, 6280677], [6011511, 6239948, 6340104, 6639635], [6630677, 7089635, 6225260, 6431406], [6568958, 7142865, 6476094, 6634584], [6539636, 6851198, 6073958, 6280521], [5990365, 7404011, 6246563, 6631511], [6462656, 7442864, 6048489, 6628125], [6529219, 6178229, 6424479, 6636719], [6498854, 7160260, 6036719, 6218698], [6573229, 7032812, 6648437, 6654896], [6320677, 7264895, 6643281, 6615990], [6290000, 6935104, 6185833, 6174740], [6305469, 7014218, 6623541, 6035104], [6597656, 7003177, 6437552, 6137656], [6244688, 7257500, 6659635, 6547604], [6334375, 6848073, 6158073, 6490521], [6639583, 6928594, 6705260, 6635208], [6499792, 7412760, 6712031, 6384063], [6078386, 6995364, 6545573, 6364375], [6075156, 7390937, 6671771, 6281041], [6597656, 7379843, 6419271, 6579636], [6199427, 7357500, 6073646, 6676250], [6600573, 6850573, 6327291, 6132084], [6578178, 7216771, 6573386, 6064792], [6580417, 6955521, 6275209, 6432031], [6168594, 6966093, 6393698, 6064636], [6593073, 6839114, 6445261, 6151875], [6797708, 7445208, 6524635, 6652448], [6464375, 7410312, 6166875, 6668437], [6599322, 7090625, 6124375, 6642084], [6384948, 6938958, 6002969, 6643386], [6433281, 6993750, 6332344, 6634010], [6325729, 7447500, 6349792, 6135677], [6595677, 7000156, 6037968, 6167032]]
+p95 client_local ns per iteration [28.067, 28.425, 27.875, 27.952] checksum 3686484736
+ns client_local [[14641406, 14841771, 14614636, 14574167], [14704583, 14854219, 14574323, 14588177], [14550834, 14834375, 14567084, 14641406], [14636250, 14841927, 14565052, 14593073], [14666250, 14796927, 14586614, 14602239], [14655677, 14814479, 14566979, 14581250], [14671562, 14805886, 14579688, 14568594], [14631094, 14811718, 14615990, 14586511], [14695000, 14803334, 14540834, 14591354], [14666927, 14942344, 14573281, 14579583], [14633906, 14900937, 14553750, 14593073], [14646823, 14782084, 14562447, 14606719], [14785938, 15150260, 14603854, 14663542], [14666250, 14881771, 14586562, 14600730], [14742969, 14813906, 14607709, 14616510], [14622343, 14854271, 14546667, 14559896], [14608230, 14810468, 14573177, 14566042], [14590365, 14842031, 14571146, 14551667], [14646823, 14839270, 14581407, 14600157], [14661718, 14827031, 14544427, 14585730], [14637864, 14879948, 14542136, 14611198], [14677656, 14885104, 14597760, 14582136], [14695833, 14897969, 14557813, 14565000], [14602135, 14774479, 14563333, 14607083], [14655938, 14867968, 14562291, 14619375], [14673281, 14833125, 14531510, 14610104], [14639427, 14818333, 14721302, 14606979], [14648177, 14857552, 14548489, 14579114], [14690937, 14800104, 14532604, 14654844], [14681875, 14883281, 14601250, 14580261], [14627760, 14810729, 14555208, 14625208], [14715208, 14827969, 14608125, 14667865], [14648437, 14857292, 14572812, 14583489], [14649843, 14768541, 14566198, 14590938], [14644531, 14834479, 14548333, 14577812], [14632760, 14818281, 14558906, 14604479], [14611042, 14808750, 14558072, 14635156], [14644115, 14839219, 14560260, 14571667], [14665625, 14816770, 14602968, 14609584], [14588802, 14902812, 14587240, 14600730]]
+UTC 2027-01-01T07:25:30Z, exit 0
