@@ -313,4 +313,4 @@ python3 -B verification/aid_core.py ../aid-core --live --modular --smp 1
 
 Собственные материалы AID Language распространяются по [Apache License 2.0](LICENSE). Авторство указано в [NOTICE](NOTICE). [AID Core](https://github.com/RolleXXX404/aid-core), LLVM, Z3, инструменты сборки и локальные проекты участников распространяются отдельно на своих условиях.
 
-[Как участвовать](CONTRIBUTING.md) · [Предложить изменение](https://github.com/RolleXXX404/AID/issues/new/choose) · [Сообщить о проблеме безопасности](SECURITY.md)
+[Помощь](SUPPORT.md) · [Как участвовать](CONTRIBUTING.md) · [Правила общения](CODE_OF_CONDUCT.md) · [Предложить изменение](https://github.com/RolleXXX404/AID/issues/new/choose) · [Сообщить о проблеме безопасности](SECURITY.md)

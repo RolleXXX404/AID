@@ -1,5 +1,8 @@
 blank_issues_enabled: true
 contact_links:
+  - name: Помощь с диагностикой и инструментами
+    url: https://github.com/RolleXXX404/AID/blob/main/SUPPORT.md
+    about: Где найти пояснение кода, как проверить результат и подготовить открытый пример
   - name: Закрытое сообщение о проблеме безопасности
     url: https://github.com/RolleXXX404/AID/security/advisories/new
     about: Конфиденциальное сообщение сопровождающему AID Language
