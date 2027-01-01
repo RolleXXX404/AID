@@ -1,0 +1,24 @@
+name: Предложение для языка или инструментов
+description: Практическая задача, ожидаемая семантика и способ её проверить
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: Какую задачу трудно решить сейчас?
+      description: Достаточно короткого обезличенного примера
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: Как должно измениться поведение?
+      description: Приведите ожидаемый результат и пример недопустимого использования
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Как проверить результат?
+      description: Какие гарантии важны, как измерить стоимость, что должно сохраниться для существующих программ
+    validations:
+      required: true

@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Закрытое сообщение о проблеме безопасности
+    url: https://github.com/RolleXXX404/AID/security/advisories/new
+    about: Конфиденциальное сообщение сопровождающему AID Language
+  - name: Как запустить проверки
+    url: https://github.com/RolleXXX404/AID/blob/main/docs/testing.md
+    about: Команды, зависимости и границы разных видов испытаний

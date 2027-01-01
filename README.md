@@ -17,6 +17,7 @@
   <a href="docs/contracts-report.md">Отчёт по контрактам</a> ·
   <a href="docs/developer-feedback.md">Отзывы и изменения</a> ·
   <a href="TESTS.md">Испытания</a> ·
+  <a href="CHANGELOG.md">История</a> ·
   <a href="ROADMAP.md">План развития</a>
 </p>
 
@@ -46,6 +47,8 @@ proc accept_cqe(c: receipt<u64, 4>,
 [Встроенная справка](docs/guide.md) работает без сети. Откройте `./aid guide` для выбора темы или `./aid guide E24` для разбора ошибки индекса. Команда `./aid guide retry --example | ./aid check -` сразу проверяет пример с ограниченными повторами.
 
 Для [проверки нескольких версий](docs/incremental.md) запустите `./aid prove --incremental examples/models/rewind.aid examples/models/rewind.aid`. На втором проходе все шесть запросов используют доказательства первого. Сессия принимает также поток полных текстов из редактора.
+
+В [Harbor](docs/harbor.md#первая-разница-между-обработчиками) два обработчика отвечали одинаковым кодом 0, хотя один терял груз. `aid cases --from-session` находит первую различающуюся команду в сохранённой смене. Для [примера с двумя заявками](docs/cases.md#команды-из-записанной-смены) из этого репозитория запустите `./aid guide sessions`.
 
 Чтобы проверить последовательность команд, запустите [конечную модель](docs/finite.md) через `./aid model examples/models/rewind.aid --spec examples/models/rewind.json`. Добавьте `--step refund`, чтобы получить два шага до нарушения правила оплаты.
 
@@ -310,4 +313,4 @@ python3 -B verification/aid_core.py ../aid-core --live --modular --smp 1
 
 Собственные материалы AID Language распространяются по [Apache License 2.0](LICENSE). Авторство указано в [NOTICE](NOTICE). [AID Core](https://github.com/RolleXXX404/aid-core), LLVM, Z3, инструменты сборки и локальные проекты участников распространяются отдельно на своих условиях.
 
-[Предложить изменение](https://github.com/RolleXXX404/AID/issues/new/choose) · [Сообщить о проблеме безопасности](SECURITY.md)
+[Как участвовать](CONTRIBUTING.md) · [Предложить изменение](https://github.com/RolleXXX404/AID/issues/new/choose) · [Сообщить о проблеме безопасности](SECURITY.md)

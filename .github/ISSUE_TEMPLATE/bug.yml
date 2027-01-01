@@ -1,0 +1,49 @@
+name: Ошибка компилятора или инструмента
+description: Воспроизводимый отказ, неверная диагностика или расхождение результатов
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Если программа нарушает гарантию безопасности, используйте [закрытое сообщение](https://github.com/RolleXXX404/AID/security/advisories/new).
+        Не прикладывайте закрытые исходники. Отчёт о мутациях может содержать весь текст программы.
+  - type: input
+    id: revision
+    attributes:
+      label: Какую ревизию проверяли?
+      description: Хеш из git rev-parse HEAD или ссылка на коммит
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Окружение
+      description: ОС, процессор, язык фронтенда, цель и версии задействованных инструментов
+    validations:
+      required: true
+  - type: textarea
+    id: program
+    attributes:
+      label: Минимальный открытый пример
+      description: Для ошибки CLI без программы оставьте поле пустым
+      render: text
+  - type: textarea
+    id: command
+    attributes:
+      label: Как повторить?
+      description: Команда из корня проекта с параметрами, входом и seed, если он применялся
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Что должно произойти?
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Что получилось?
+      description: Код завершения, диагностика и место первого расхождения
+    validations:
+      required: true
