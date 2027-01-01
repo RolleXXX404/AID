@@ -71,6 +71,8 @@ def frontend_rows(log):
         'system_contracts': 'Системные программы',
         'joins_native': 'Слияния CFG',
         'records': 'Типизированные записи',
+        'arithmetic.logic': 'Короткое замыкание',
+        'arithmetic.saved_flags': 'Сохранённые условия',
     }
     labels = {
         'PASS retry edges:': 'Факты на рёбрах повторов',
@@ -80,9 +82,16 @@ def frontend_rows(log):
         'Contract token mutations:': 'Замены токенов в контрактах',
     }
     current = 'Отдельный прогон'
+    suite = ''
     for line in log.splitlines():
-        if m := re.match(r'^\$ python3 -B verification/(\w+)\.py', line):
-            current = suites.get(m[1], m[1])
+        if m := re.match(r'^\$ python3 -B (?:verification/(\w+)\.py|-m verification\.([\w.]+))', line):
+            suite = m[1] or m[2]
+            current = suites.get(suite, suite)
+        if suite == 'arithmetic.saved_flags' and (m := re.match(
+            r'^(u32|u64|i32|i64|mixed|typed): \d+ executions,', line
+        )):
+            part = {'mixed': 'смешанные типы', 'typed': 'логические операнды'}.get(m[1], m[1])
+            current = f'{suites[suite]} · {part}'
         for marker, name in labels.items():
             if line.startswith(marker):
                 current = name

@@ -102,48 +102,88 @@ class Corpus:
         except AidError:
             pass
 
-    def compare(self, binary, *, keep_ir=False, group_size=1, batch_size=None):
+    def _batches(self, batch_size):
         # Partition complete input frames before launching the first child.
-        # A failed batch aborts the comparison. Never bisect or retry it.
-        if batch_size is not None and (type(batch_size) is not int or batch_size<1):
+        if batch_size is not None and (type(batch_size) is not int or batch_size < 1):
             raise ValueError('invalid Rust comparison batch size')
-        count=len(self.cases)
-        if not count or len(self.boundaries)!=count+1 or self.boundaries[-1]!=len(self.payload):
+        count = len(self.cases)
+        if (not count or len(self.boundaries) != count + 1 or self.boundaries[0] != 0
+                or self.boundaries[-1] != len(self.payload)
+                or any(a >= b for a, b in zip(self.boundaries, self.boundaries[1:]))):
             raise ValueError('incomplete Rust comparison corpus')
         size = batch_size or count
-        opts = ['--group-claims',str(group_size)] if group_size != 1 else []
-        accepted = []
-        for start in range(0,count,size):
-            end=min(count,start+size)
-            payload=self.payload if size>=count else self.payload[self.boundaries[start]:self.boundaries[end]]
-            proc = subprocess.run([binary,*opts], input=payload, stdout=subprocess.PIPE,
-                                  cwd=ROOT, check=True, timeout=180)
-            stream = io.BytesIO(proc.stdout)
-            for idx in range(start,end):
-                target,source,status,expected=self.cases[idx]
-                line=stream.readline()
-                if not line.endswith(b'\n'):
-                    raise ValueError(f'missing or truncated Rust reply at case {idx+1}')
-                header=line[:-1].decode('ascii')
-                actual=b''
-                if header.startswith('OK '):
-                    if status!='OK' or header!=f'OK {len(expected)}':
-                        raise ValueError(f'case {idx+1} {target}: Python {status} ({len(expected)} bytes), Rust {header}')
-                    actual=stream.read(len(expected))
-                    header='OK'
-                if (header,actual)!=(status,expected):
-                    raise ValueError(f'case {idx+1} {target}: Python {status}, Rust {header}\n{source}\n'
-                                     f'first 400 IR bytes: {expected[:400]!r} vs {actual[:400]!r}')
-                if keep_ir and header=='OK':
-                    accepted.append(actual.decode('utf-8'))
-            if stream.read():
-                raise ValueError(f'extra Rust corpus output after case {end}')
-            if size<count:
-                print(f'Checked {binary.parent.parent.name} cases {start+1}..{end} of {count}',flush=True)
+        for start in range(0, count, size):
+            end = min(count, start + size)
+            payload = self.payload if size >= count else self.payload[self.boundaries[start]:self.boundaries[end]]
+            yield start, end, payload
+
+    @staticmethod
+    def _run(binary, payload, group_size):
+        opts = ['--group-claims', str(group_size)] if group_size != 1 else []
+        return subprocess.run([binary, *opts], input=payload, stdout=subprocess.PIPE,
+                              cwd=ROOT, check=True, timeout=180).stdout
+
+    def _verify_batch(self, output, start, end, accepted=None):
+        stream = io.BytesIO(output)
+        for idx in range(start, end):
+            target, source, status, expected = self.cases[idx]
+            line = stream.readline()
+            if not line.endswith(b'\n'):
+                raise ValueError(f'missing or truncated Rust reply at case {idx+1}')
+            header = line[:-1].decode('ascii')
+            actual = b''
+            if header.startswith('OK '):
+                if status != 'OK' or header != f'OK {len(expected)}':
+                    raise ValueError(f'case {idx+1} {target}: Python {status} ({len(expected)} bytes), Rust {header}')
+                actual = stream.read(len(expected))
+                header = 'OK'
+            if (header, actual) != (status, expected):
+                raise ValueError(f'case {idx+1} {target}: Python {status}, Rust {header}\n{source}\n'
+                                 f'first 400 IR bytes: {expected[:400]!r} vs {actual[:400]!r}')
+            if accepted is not None and header == 'OK':
+                accepted.append(actual.decode('utf-8'))
+        if stream.read():
+            raise ValueError(f'extra Rust corpus output after case {end}')
+
+    def _passed(self, binary):
         print(f'PASS {binary.parent.parent.name}: {len(self.cases)} cases, '
               f'{self.codes["OK"]} identical IR, {len(self.cases) - self.codes["OK"]} '
               f'identical codes and positions ({len(self.codes.keys() - {"OK"})} error codes)', flush=True)
+
+    def compare(self, binary, *, keep_ir=False, group_size=1, batch_size=None):
+        accepted = []
+        count = len(self.cases)
+        for start, end, payload in self._batches(batch_size):
+            result = self._run(binary, payload, group_size)
+            self._verify_batch(result, start, end, accepted if keep_ir else None)
+            if end - start < count:
+                print(f'Checked {binary.parent.parent.name} cases {start+1}..{end} of {count}', flush=True)
+        self._passed(binary)
         return accepted
+
+    def compare_pair(self, debug, release, *, batch_size=256):
+        """Check one complete batch in both profiles before starting the next.
+
+        Children keep their own time limits. Only this thread reads replies,
+        emits progress and certifies the pair. A failure is never retried.
+        """
+        from concurrent.futures import ThreadPoolExecutor
+
+        if debug == release:
+            raise ValueError('expected two distinct Rust comparison profiles')
+        profiles = (debug, release)
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            for start, end, payload in self._batches(batch_size):
+                jobs = [pool.submit(self._run, binary, payload, 1) for binary in profiles]
+                for binary, job in zip(profiles, jobs, strict=True):
+                    result = job.result()
+                    try:
+                        self._verify_batch(result, start, end)
+                    except ValueError as exc:
+                        raise ValueError(f'{binary.parent.parent.name}: {exc}') from exc
+                print(f'Checked debug and release cases {start+1}..{end} of {len(self.cases)}', flush=True)
+        for binary in profiles:
+            self._passed(binary)
 
 
 def main():

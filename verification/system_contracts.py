@@ -182,7 +182,10 @@ def cases():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--rust', action='store_true')
+    parser.add_argument('--serial', action='store_true', help='run the Rust comparison profiles one at a time')
     args = parser.parse_args()
+    if args.serial and not args.rust:
+        parser.error('--serial requires --rust')
     corpus = Corpus()
     for src, want in cases():
         try:
@@ -193,9 +196,12 @@ def main():
             require(want == 'OK', f'missed {want} in {src}')
     print(f'PASS system programs: {len(corpus.cases)} cases, {dict(corpus.codes)}', flush=True)
     if args.rust:
-        for mode in ('debug', 'release'):
-            corpus.compare(OUT / mode / 'examples/check_corpus', batch_size=256)
-    if args.rust:
+        profiles = [OUT / mode / 'examples/check_corpus' for mode in ('debug', 'release')]
+        if args.serial:
+            for binary in profiles:
+                corpus.compare(binary, batch_size=256)
+        else:
+            corpus.compare_pair(*profiles, batch_size=256)
         check_files([RUST])
         print('PASS Rust multi-file source locations and protected dependencies',flush=True)
     solver = z3_api()

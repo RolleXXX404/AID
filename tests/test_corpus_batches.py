@@ -4,6 +4,7 @@ from contextlib import redirect_stdout
 from io import BytesIO, StringIO
 from pathlib import Path
 import subprocess
+from threading import Barrier
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
@@ -11,6 +12,7 @@ from unittest.mock import patch
 from verification.rust_frontend import Corpus
 
 BINARY = Path('target/debug/examples/check_corpus')
+OTHER = Path('target/release/examples/check_corpus')
 
 
 class CorpusBatches(unittest.TestCase):
@@ -94,3 +96,56 @@ class CorpusBatches(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.corpus.compare(BINARY, batch_size=5)
         child.assert_not_called()
+
+    def test_paired_runs_have_one_barrier_per_complete_batch(self):
+        barrier = Barrier(2, timeout=5)
+        for fault in (None, 'truncated', 'unknown', 'extra', 'late', 'different'):
+            seen = {BINARY: [], OTHER: []}
+            log = StringIO()
+
+            def child(argv, **kwargs):
+                (profile,) = argv
+                self.assertEqual(kwargs['timeout'], 180)
+                self.assertTrue(kwargs['check'])
+                start = len(seen[profile]) * 3
+                stop = min(7, start + 3)
+                lo, hi = self.corpus.boundaries[start], self.corpus.boundaries[stop]
+                self.assertEqual(kwargs['input'], self.corpus.payload[lo:hi])
+                seen[profile].append(start)
+                barrier.wait()
+                self.assertEqual(seen[BINARY], seen[OTHER])
+                data = b''.join(
+                    (f'OK {len(ir)}\n'.encode() + ir) if status == 'OK' else (status + '\n').encode()
+                    for _, _, status, ir in self.corpus.cases[start:stop]
+                )
+                if profile == OTHER and start == 3 and fault:
+                    if fault == 'late':
+                        raise subprocess.TimeoutExpired('check_corpus', 180)
+                    data = {
+                        'truncated': data[:-1],
+                        'unknown': b'E74 1 1\n',
+                        'extra': data + b'\n',
+                        'different': data.replace(b'E16 ', b'E17 ', 1),
+                    }[fault]
+                return SimpleNamespace(stdout=data)
+
+            with (
+                self.subTest(fault=fault),
+                redirect_stdout(log),
+                patch('verification.rust_frontend.subprocess.run', side_effect=child),
+            ):
+                if fault is None:
+                    self.corpus.compare_pair(BINARY, OTHER, batch_size=3)
+                    self.assertEqual(seen[BINARY], [0, 3, 6])
+                    self.assertEqual(log.getvalue().count('PASS '), 2)
+                else:
+                    with self.assertRaises(subprocess.TimeoutExpired if fault == 'late' else ValueError):
+                        self.corpus.compare_pair(BINARY, OTHER, batch_size=3)
+                    self.assertEqual(seen[BINARY], [0, 3])
+                    self.assertNotIn('PASS', log.getvalue())
+                    self.assertNotIn('4..6', log.getvalue())
+                self.assertEqual(seen[BINARY], seen[OTHER])
+
+    def test_paired_profiles_must_differ(self):
+        with self.assertRaises(ValueError):
+            self.corpus.compare_pair(BINARY, BINARY)

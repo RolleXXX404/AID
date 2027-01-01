@@ -15,6 +15,22 @@ TOOLS = ('abc', '', {'Python': '3.13', 'cc': 'name|version'})
 
 
 class ReportTests(unittest.TestCase):
+    def test_module_corpora_do_not_inherit_the_last_file_name(self):
+        log = """$ python3 -B verification/wasm.py --rust
+$ python3 -B -m verification.arithmetic.logic
+PASS debug: 480 cases, 480 identical IR, 0 identical codes and positions (0 error codes)
+$ python3 -B -m verification.arithmetic.saved_flags
+i32: 70470 executions, {}
+PASS release: 3888 cases, 435 identical IR, 3453 identical codes and positions (2 error codes)
+typed: 138278 executions, {}
+PASS debug: 12000 cases, 1411 identical IR, 10589 identical codes and positions (3 error codes)
+"""
+        text=render(log, ['--rust'], TIME, 0, 0, TOOLS)
+        self.assertIn('| Короткое замыкание | debug | 480 |', text)
+        self.assertIn('| Сохранённые условия · i32 | release | 3888 |', text)
+        self.assertIn('| Сохранённые условия · логические операнды | debug | 12000 |', text)
+        self.assertNotIn('| wasm |', text)
+
     def test_history_evidence_keeps_corpus_names_and_source_pairs(self):
         log = """$ python3 -B verification/observations.py --rust
 PASS retry observations: 140 cases, {}
