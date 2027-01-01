@@ -1,0 +1,40 @@
+// Append to the checked local Harbor module. This is a separate negative control.
+// Allow the wrong acknowledgement only once the current cargo is already marked.
+proc premature(s: edit Pier, code: u32) -> u32 uses [read(s), write(s)]
+    ensures [result <= 1, result != 0 => unwritten(s)] {
+    if s.stamp == s.head {
+        return transition(&mut s, code, BLIND);
+    }
+    return transition(&mut s, code, SAFE);
+}
+
+// A successful stale return may drain only the selected channel.
+proc reply_identity(a: loan Pier, command: u32, b: loan Pier) -> u32
+    uses [read(a), read(b)] {
+    if command == code(Op.ReturnL) {
+        guard a.left != a.head else return 0;
+        guard b.left == 0 else return 1;
+        guard b.right == a.right else return 2;
+    } else {
+        guard command == code(Op.ReturnR) else return 0;
+        guard a.right != a.head else return 0;
+        guard b.right == 0 else return 1;
+        guard b.left == a.left else return 2;
+    }
+    guard b.head == a.head else return 3;
+    guard b.tail == a.tail else return 4;
+    guard b.phase == a.phase else return 5;
+    guard b.stamp == a.stamp else return 6;
+    guard b.amber == a.amber else return 7;
+    guard b.mint == a.mint else return 8;
+    guard b.blue == a.blue else return 9;
+    return 0;
+}
+
+// A separate requirement for installations that promise an atomic lift and mark.
+proc lift_recorded(a: loan Pier, command: u32, b: loan Pier) -> u32
+    uses [read(a), read(b)] {
+    guard command == code(Op.Lift) else return 0;
+    guard b.stamp == a.head else return 1;
+    return 0;
+}

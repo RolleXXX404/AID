@@ -1,0 +1,40 @@
+UTC 2027-01-01T09:07:52Z, Linux AArch64, CPU 3,4,5, AID 9d07207ca51859103b2d7f8417e39816896b574c, local tree
+$ python3 -B -u -m verification.harbor.replies ../Harbor
+PASS 319 x 12 nominal inputs, 1028 enabled, 2800 disabled, table 65ab8119a9e34657efd4d3d34e700de50d5da3ea3d9bbcf459b57fa5a039c22e
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 0 15312 calls, blind 152, gap 20, premature 112, silent 112 per flawed reply policy 8168 676a1d0282574ce165da15ff738e1d8ab25fa43d2083011b8047fb38dc6d81a5
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 1 15312 calls, blind 152, gap 20, premature 112, silent 112 per flawed reply policy 3872 69bbde742ae4d2cb0c79e9f0bbf950aa187ecf77595649daaeb7e06cc5991888
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 2 15312 calls, blind 152, gap 20, premature 112, silent 112 per flawed reply policy 3760 b1fe72574dffd54f992b8e745a25eb9bca34b61a0cb62036d618fce29d53d10b
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 3 15312 calls, blind 152, gap 20, premature 112, silent 112 per flawed reply policy 3936 2c399909eede28a49a5bd232763dfcf18b0a0dd0868dd0de1586bb44db0dde0e
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 0 15312 calls, blind 152, gap 20, premature 112, silent 112 per flawed reply policy 10480 929c023a652174d6524035945b88a928a62b8d9b571b89f2bd889c05d763e371
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 1 15312 calls, blind 152, gap 20, premature 112, silent 112 per flawed reply policy 3936 3673da608a8110df600454cf25e86b3cb5d11c3f1e7ddbc20d19e74e34394cff
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 2 15312 calls, blind 152, gap 20, premature 112, silent 112 per flawed reply policy 3832 1c32ebba3f872e81b590f8d948f1a4a995720262c219301c7a6cb8771847cd7f
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 3 15312 calls, blind 152, gap 20, premature 112, silent 112 per flawed reply policy 3848 9e8a3fa2a153c792d450a6371fb5d3a8c05e0a0d8a4383aa5b57a83fbd64264b
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 0 15312 calls, blind 152, gap 20, premature 112, silent 112 per flawed reply policy 6096 63e6cf7e9599d476c1f4e6a61c7fe8feb12bd7753f62fef0f0f0a19ea8ae5063
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 1 15312 calls, blind 152, gap 20, premature 112, silent 112 per flawed reply policy 3240 5009127507d0c19d5826c408e5d5beebb2c097fea115bb6bf410804f2d44eb71
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 2 15312 calls, blind 152, gap 20, premature 112, silent 112 per flawed reply policy 3144 b53b46afadd4d5f21128850cb173e8b23e1261ac6fddec237b237bd0ed13a76e
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 3 15312 calls, blind 152, gap 20, premature 112, silent 112 per flawed reply policy 3176 47a80fbe860d87adc9aa9e6def56eb481600254f57053ed97ee88d5641e9142f
+PASS Node Wasm32 C11 guest, zero imports
+PASS wasm32 0 15312 calls, blind 152, gap 20, premature 112, silent 112 per flawed reply policy 8277 54d1219fe89acff9f1312ac2dc19be31d84cd38ea0199bfd2844e66a3655a88a
+PASS Node Wasm32 C11 guest, zero imports
+PASS wasm32 1 15312 calls, blind 152, gap 20, premature 112, silent 112 per flawed reply policy 3530 75fb0a7435ad755e076245ba393d678d7913ebbbf4162099247649abbc80c265
+PASS Node Wasm32 C11 guest, zero imports
+PASS wasm32 2 15312 calls, blind 152, gap 20, premature 112, silent 112 per flawed reply policy 2886 5179e6a297964abb2e5194786cc90ddc0cba24f46da13f08fb7b0015d2d0e988
+PASS Node Wasm32 C11 guest, zero imports
+PASS wasm32 3 15312 calls, blind 152, gap 20, premature 112, silent 112 per flawed reply policy 2886 5179e6a297964abb2e5194786cc90ddc0cba24f46da13f08fb7b0015d2d0e988
+UTC 2027-01-01T09:08:35Z, exit 0

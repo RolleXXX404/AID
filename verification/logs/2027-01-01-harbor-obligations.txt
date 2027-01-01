@@ -1,0 +1,77 @@
+UTC 2027-01-01T08:57:21Z, Linux AArch64, CPU 6, AID 146fb4ca7661f9838a7a353ca193d72a7cc12783, local tree
+$ python3 -B -u -m verification.harbor.obligations ../Harbor --out build/harbor-audit
+PASS group 1 27 claims 62463 SMT bytes 27 queries
+PASS group 1 36 claims 86891 SMT bytes 36 queries
+PASS group 1 blind old contract accepted, stronger E72 in a modular model, condition 3
+PASS group 1 gap old contract accepted, stronger E72 in a modular model, condition 5
+PASS group 1 premature old contract accepted, stronger E72 in a modular model, condition 3
+PASS debug: 8 cases, 5 identical IR, 3 identical codes and positions (1 error codes)
+PASS release: 8 cases, 5 identical IR, 3 identical codes and positions (1 error codes)
+PASS group 8 27 claims 61842 SMT bytes 13 queries
+PASS group 8 36 claims 85627 SMT bytes 13 queries
+PASS group 8 blind old contract accepted, stronger E72 in a modular model, condition 3
+PASS group 8 gap old contract accepted, stronger E72 in a modular model, condition 5
+PASS group 8 premature old contract accepted, stronger E72 in a modular model, condition 3
+PASS debug: 8 cases, 5 identical IR, 3 identical codes and positions (1 error codes)
+PASS release: 8 cases, 5 identical IR, 3 identical codes and positions (1 error codes)
+PASS aarch64 logical ABI and identical IR, assembly and object O0-O3
+PASS riscv64 logical ABI and identical IR, assembly and object O0-O3
+PASS x86_64 logical ABI and identical IR, assembly and object O0-O3
+PASS wasm32 logical ABI and identical IR, assembly and object O0-O3
+PASS operate closed 319 1028 23 3828 33 pilot {'0': 1, '1': 15, '2': 36, '3': 15, '4': 14, '5': 28, '6': 46, '7': 37, '8': 15, '9': 24, '10': 31, '11': 29, '12': 15, '13': 7, '14': 4, '15': 2}
+PASS premature closed 319 1028 23 3828 33 pilot {'0': 1, '1': 31, '2': 52, '3': 11, '4': 6, '5': 28, '6': 50, '7': 35, '8': 10, '9': 18, '10': 25, '11': 25, '12': 14, '13': 7, '14': 4, '15': 2}
+PASS protected closed 319 1028 23 3828 33 pilot {'0': 1, '1': 15, '2': 36, '3': 15, '4': 14, '5': 28, '6': 46, '7': 37, '8': 15, '9': 24, '10': 31, '11': 29, '12': 15, '13': 7, '14': 4, '15': 2}
+PASS blind ReturnL all original laws False destination reachable False 20
+PASS blind ReturnL all original laws True destination reachable True 56
+PASS blind ReturnR all original laws False destination reachable False 20
+PASS blind ReturnR all original laws True destination reachable True 56
+PASS gap Lift all original laws True destination reachable False 20
+PASS premature ReturnL all original laws True destination reachable True 56
+PASS premature ReturnR all original laws True destination reachable True 56
+PASS gap lift_recorded=1 depth 2 [2, 3] states 7 attempts 28 queue peak 5
+PASS blind reply_identity=3 depth 10 [1, 2, 3, 4, 6, 2, 3, 4, 5, 8] states 92 attempts 900 queue peak 17
+PASS premature reply_identity=3 depth 12 [1, 2, 3, 4, 6, 2, 3, 4, 5, 2, 3, 8] states 126 attempts 1367 queue peak 25
+PASS lower depth 11 unknown
+PASS 12 commands [1, 2, 3, 4, 6, 2, 3, 4, 5, 2, 3, 8] common first 11 states after commands, stale return, stock 0/0
+prior {'head': 2, 'tail': 2, 'phase': 2, 'stamp': 2, 'left': 1, 'right': 0, 'amber': 1, 'mint': 1, 'blue': 0}
+operate {'head': 2, 'tail': 2, 'phase': 2, 'stamp': 2, 'left': 0, 'right': 0, 'amber': 1, 'mint': 1, 'blue': 0}
+premature {'head': 3, 'tail': 2, 'phase': 0, 'stamp': 0, 'left': 0, 'right': 0, 'amber': 1, 'mint': 1, 'blue': 0}
+PASS exact CLI replay with 3 predicates and reachable input reduction
+UTC 2027-01-01T08:58:32Z, exit 0
+
+UTC 2027-01-01T09:02:55Z, Linux AArch64, scheduler-selected CPUs
+$ ../../aid prove contract.aid --group-claims 8
+PASS 36 claims, 13 grouped checks
+$ ../../aid model monitored.aid --spec old.json --step premature --policy pilot --rust
+PASS closed exit 0 23 None None None
+$ ../../aid model monitored.aid --spec guarded.json --step premature --depth 11 --rust
+PASS unknown exit 3 11 None None depth
+$ ../../aid model monitored.aid --spec guarded.json --step premature --rust
+PASS violation exit 1 12 None None None
+$ ../../aid cases monitored.aid --proc operate --against premature --model guarded.json --from-session premature.json --watch stock=inventory --where inventory --where fifo --where possible --enabled-only --rust --replay witness.json
+PASS difference exit 1 None 12 True None
+UTC 2027-01-01T09:03:22Z, exit 0
+
+UTC 2027-01-01T08:58:45Z, Linux AArch64, CPU 6, AID 146fb4ca7661f9838a7a353ca193d72a7cc12783, local tree
+$ python3 -B -u -m verification.harbor.proofs ../Harbor --obligations --samples 20
+PASS Python port 1 fresh base 62463 SMT bytes 27 queries 0 reused median 707.618 ms p95 734.666 ms [699.88625, 635.841875, 677.624531, 648.447291, 680.967656, 734.665625, 722.491094, 732.300208, 723.898437, 712.948021, 691.197135, 757.101979, 724.00427, 715.690833, 713.608958, 698.197864, 713.271042, 687.034166, 685.012761, 702.286979]
+PASS Python port 1 fresh strong 86891 SMT bytes 36 queries 0 reused median 1538.932 ms p95 1658.335 ms [1527.571718, 1432.936197, 1554.121041, 1484.808958, 1521.410781, 1570.731458, 1545.435832, 1617.989322, 1564.109218, 1517.160885, 1557.969791, 1658.335155, 1666.915728, 1485.712291, 1569.132968, 1499.02177, 1529.92927, 1502.055989, 1532.428229, 1550.585416]
+PASS Python port 1 repeat base 62463 SMT bytes 27 queries 27 reused median 71.889 ms p95 74.589 ms [71.092083, 71.037552, 70.15875, 67.926562, 68.542448, 71.638854, 71.77401, 71.593958, 72.163177, 72.631771, 71.344791, 73.253229, 73.786406, 73.060938, 75.257604, 71.06401, 74.58875, 72.004584, 72.663541, 72.719479]
+PASS Python port 1 repeat strong 86891 SMT bytes 36 queries 36 reused median 81.771 ms p95 83.458 ms [80.284583, 80.220625, 79.07151, 77.097032, 83.001146, 82.136927, 81.085417, 80.612031, 82.486041, 81.933854, 81.687656, 81.756615, 81.492604, 83.476146, 82.288385, 82.770417, 83.016614, 81.784531, 83.458229, 81.439167]
+PASS Python 1 unchanged edit: weaker proved, stronger E72, both recovered
+PASS Rust port 1 fresh base 53769 SMT bytes 27 queries 0 reused median 734.809 ms p95 1172.536 ms [726.870937, 736.387031, 732.397552, 758.358281, 733.231406, 724.314167, 708.902135, 731.467864, 713.686979, 701.711874, 703.033385, 719.287864, 738.315052, 787.756042, 810.841145, 994.88901, 1017.84375, 1172.535937, 1239.832135, 1158.817083]
+PASS Rust port 1 fresh strong 80426 SMT bytes 36 queries 0 reused median 1529.617 ms p95 2121.111 ms [1497.42651, 1480.395885, 1546.020625, 1508.954635, 1522.468385, 1500.423124, 1505.360884, 1603.991614, 1664.273801, 1521.470416, 1454.490781, 1536.765677, 1454.372499, 1494.342135, 1920.336093, 2121.110936, 1750.343749, 1998.06927, 2157.54651, 2072.538906]
+PASS Rust port 1 repeat base 53769 SMT bytes 27 queries 27 reused median 38.528 ms p95 49.200 ms [46.117188, 53.023906, 48.088073, 28.695937, 42.01375, 49.200052, 38.71875, 34.380156, 30.3925, 35.990156, 38.669636, 35.428073, 44.293333, 34.089635, 47.148854, 43.408854, 38.385573, 31.406198, 28.852813, 31.136719]
+PASS Rust port 1 repeat strong 80426 SMT bytes 36 queries 36 reused median 37.538 ms p95 51.015 ms [37.622813, 43.808854, 35.567708, 36.015469, 51.015104, 35.064062, 46.58224, 35.878386, 21.750572, 37.575052, 39.401719, 35.858906, 38.123854, 37.501562, 57.655364, 35.000677, 29.390937, 41.197343, 31.176928, 47.941562]
+PASS Rust 1 unchanged edit: weaker proved, stronger E72, both recovered
+PASS Python port 8 fresh base 61842 SMT bytes 13 queries 0 reused median 683.940 ms p95 781.270 ms [571.032552, 594.760104, 571.81875, 565.239531, 701.042187, 657.295469, 680.519426, 617.703021, 660.211823, 771.231042, 740.933437, 763.688906, 790.353437, 781.270364, 750.271042, 729.772031, 687.36151, 728.559427, 594.775521, 615.303594]
+PASS Python port 8 fresh strong 85627 SMT bytes 13 queries 0 reused median 1177.787 ms p95 1437.583 ms [1072.987395, 1081.143749, 1092.219999, 1067.364531, 1133.192917, 1133.754478, 1169.30651, 1101.403177, 1206.000313, 1344.755103, 1217.285729, 1490.956458, 1437.58302, 1200.190156, 1169.237603, 1250.039218, 1205.75078, 1186.267604, 1138.715885, 1186.409323]
+PASS Python port 8 repeat base 61842 SMT bytes 13 queries 13 reused median 73.344 ms p95 76.079 ms [72.08776, 77.462448, 76.079114, 72.698698, 71.877448, 72.982604, 72.547813, 72.073854, 72.871927, 75.402761, 74.89375, 73.145364, 73.312448, 74.761197, 74.275521, 73.494063, 74.833594, 73.166823, 73.864271, 73.375781]
+PASS Python port 8 repeat strong 85627 SMT bytes 13 queries 13 reused median 83.482 ms p95 84.643 ms [82.476615, 87.516719, 83.216823, 82.108907, 82.997969, 83.438333, 81.609375, 83.024896, 83.52474, 83.834688, 83.745573, 82.440573, 83.633594, 84.643438, 83.039375, 84.351822, 84.010781, 83.210886, 84.487395, 84.331302]
+PASS Python 8 unchanged edit: weaker proved, stronger E72, both recovered
+PASS Rust port 8 fresh base 53148 SMT bytes 13 queries 0 reused median 1218.453 ms p95 1387.563 ms [1262.649271, 1201.561146, 1175.068021, 1242.724635, 1235.344895, 1171.415312, 1174.972448, 1154.644531, 1366.403229, 1185.976041, 1168.280781, 1671.948124, 1297.473124, 1188.965937, 1343.078125, 1137.471249, 1387.563072, 1365.857499, 1186.927865, 1265.775937]
+PASS Rust port 8 fresh strong 79162 SMT bytes 13 queries 0 reused median 1704.719 ms p95 1878.930 ms [1791.036354, 1671.272447, 1879.692656, 1766.322343, 1693.184218, 1796.418853, 1697.41677, 1754.301979, 1736.518229, 1743.0875, 1734.025832, 1878.929791, 1636.364791, 1648.247291, 1639.208436, 1693.173228, 1712.020833, 1651.191301, 1606.798437, 1687.066823]
+PASS Rust port 8 repeat base 53148 SMT bytes 13 queries 13 reused median 61.517 ms p95 73.692 ms [79.075261, 57.118958, 71.736459, 60.720521, 46.275625, 57.119584, 71.848854, 55.231093, 70.48323, 66.5325, 52.973959, 73.692188, 71.006927, 56.951146, 63.782187, 63.316562, 59.905104, 58.859375, 54.356197, 62.314479]
+PASS Rust port 8 repeat strong 79162 SMT bytes 13 queries 13 reused median 62.929 ms p95 88.841 ms [49.567708, 88.840937, 64.486615, 55.032083, 66.121979, 79.544271, 60.568489, 59.809323, 43.958073, 47.263698, 59.968021, 49.794375, 70.277917, 64.317447, 64.316458, 92.207813, 57.843177, 71.547084, 61.542448, 66.898333]
+PASS Rust 8 unchanged edit: weaker proved, stronger E72, both recovered
+UTC 2027-01-01T09:02:32Z, exit 0

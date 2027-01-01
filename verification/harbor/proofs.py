@@ -11,8 +11,9 @@ from verification.harbor.intervals import variants, change
 from verification.proof_edits import PYTHON, RUST, process
 
 
-def benchmark(label, exe, group, name, pair, expected, samples):
+def benchmark(label, exe, group, name, pair, expected, samples, *, changed=None):
     flags = ['--group-claims', str(group)]
+    counts = (expected, expected) if type(expected) is int else expected
     for cache in (False, True):
         # Warm each distinct set of formulas separately before recording.
         # Alternate each pair's order to balance position and thermal drift.
@@ -27,9 +28,9 @@ def benchmark(label, exe, group, name, pair, expected, samples):
                     conditions = sum(p['conditions'] for p in procs)
                     size = sum(p['smt_bytes'] for p in procs)
                     queries = sum(p['queries'] for p in procs)
-                    require(conditions == expected and queries > 0, 'coverage changed')
+                    require(conditions == counts[which] and queries > 0, 'coverage changed')
                     if group == 1:
-                        require(queries == expected, 'unexpected group size one count')
+                        require(queries == counts[which], 'unexpected group size one count')
                     require(
                         meta.setdefault(which, (size, queries)) == (size, queries), 'unstable query shape'
                     )
@@ -37,13 +38,16 @@ def benchmark(label, exe, group, name, pair, expected, samples):
                         require(result['solver_queries'] == (0 if cache else queries), 'unexpected reuse')
                         data[which].append(round(ms, 6))
             if cache:
-                bad = (
-                    change(pair[1], 'guard input.command in 1..13', 'guard input.command in 0..13')
-                    if name == 'gate'
-                    else change(
+                if changed is not None:
+                    allowed, bad = changed
+                    accepted, _ = submit(allowed)
+                    require(accepted['ok'] and accepted['solver_queries'] > 0, 'bad weak control')
+                elif name == 'gate':
+                    bad = change(pair[1], 'guard input.command in 1..13', 'guard input.command in 0..13')
+                else:
+                    bad = change(
                         pair[1], 'guard h == ticket else return 0;', 'guard h == ticket else return 1;'
                     )
-                )
                 problem, _ = submit(bad)
                 require(not problem['ok'] and problem['error']['code'] == 'E72', 'stale proof accepted')
                 for text in pair:
@@ -59,7 +63,7 @@ def benchmark(label, exe, group, name, pair, expected, samples):
                 name,
                 group,
                 'repeat' if cache else 'fresh',
-                'range' if side else 'base',
+                ('strong' if changed is not None else 'range') if side else 'base',
                 size,
                 'SMT bytes',
                 queries,
@@ -76,9 +80,24 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('source', type=Path)
     parser.add_argument('--samples', type=int, default=20)
+    parser.add_argument(
+        '--obligations', action='store_true', help='compare 27 and 36 claims on the same body'
+    )
     options = parser.parse_args()
     require(options.samples > 0, 'positive sample count required')
-    base, updated, _ = variants(read_case(options.source))
+    files = read_case(options.source)
+    if options.obligations:
+        from verification.harbor.obligations import strengthened, policies
+
+        source = files['src/port.aid'].decode()
+        pair = (source, strengthened(source))
+        changed = tuple(policies(text)['premature'] for text in pair)
+        for group in (1, 8):
+            for label, exe in [('Python', PYTHON), ('Rust', RUST)]:
+                benchmark(label, exe, group, 'port', pair, (27, 36), options.samples, changed=changed)
+                print('PASS', label, group, 'unchanged edit: weaker proved, stronger E72, both recovered')
+        return
+    base, updated, _ = variants(files)
     for group in (1, 8):
         for name, expected in (('port', 27), ('gate', 13)):
             for label, exe in [('Python', PYTHON), ('Rust', RUST)]:
