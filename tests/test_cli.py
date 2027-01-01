@@ -103,6 +103,27 @@ class DiagnosticTests(unittest.TestCase):
 
 
 class CliTests(unittest.TestCase):
+    def test_package_version_without_toolchain_or_input(self):
+        import tomllib
+
+        version = tomllib.loads((ROOT / 'Cargo.toml').read_text(encoding='utf-8'))['package']['version']
+        with tempfile.TemporaryDirectory() as work:
+            folder = Path(work)
+            (folder / 'Cargo.toml').write_text('[package]\nversion = "9.9.9"\n')
+            for name in ('aid', 'aidc.py'):
+                for flag in ('-V', '--version'):
+                    result = subprocess.run(
+                        [sys.executable, '-B', ROOT / name, flag],
+                        cwd=folder, stdin=subprocess.DEVNULL, capture_output=True, timeout=30,
+                        env=dict(os.environ, PATH='', AID_LIBLLVM=str(folder / 'no-llvm')),
+                    )
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertEqual(result.stdout, f'{name} {version}\n'.encode())
+                    self.assertFalse(result.stderr)
+        self.assertIn('--version', invoke('--help').stdout)
+        for args in (['check', 'verification/broken.aid', '--version'], ['-V', 'check', '-']):
+            self.assertNotEqual(invoke(*args).returncode, 0)
+
     def test_no_output_clobber_on_error(self):
         with tempfile.TemporaryDirectory() as work:
             out = Path(work) / 'out'

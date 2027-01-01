@@ -10,7 +10,7 @@ body:
     id: revision
     attributes:
       label: Какую ревизию проверяли?
-      description: Хеш из git rev-parse HEAD или ссылка на коммит
+      description: Вывод ./aid --version и git rev-parse HEAD либо ссылка на коммит
     validations:
       required: true
   - type: textarea

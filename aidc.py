@@ -42,6 +42,20 @@ def dump_unknown(errors, path):
 
 
 def main():
+    if sys.argv[1:] in (['-V'], ['--version']):
+        # The Rust CLI uses CARGO_PKG_VERSION from this same manifest.
+        # Keep normal builds independent of parsing project metadata.
+        import tomllib
+
+        try:
+            with Path(__file__).with_name('Cargo.toml').open('rb') as stream:
+                version = tomllib.load(stream)['package']['version']
+            if not isinstance(version, str) or not version.strip():
+                raise ValueError('missing package version')
+        except (OSError, KeyError, TypeError, ValueError) as error:
+            sys.exit(f'cannot read the AID version from Cargo.toml: {error}')
+        print(f'{Path(sys.argv[0]).name} {version}')
+        return
     if sys.argv[1:2] == ['cases']:
         from casecheck import main as generate_cases
         sys.exit(generate_cases(sys.argv[2:]))
@@ -69,7 +83,9 @@ def main():
     if len(sys.argv) > 1 and sys.argv[1] in ('verify','replay'):
         from semantic_verify import main as verify
         sys.exit(verify(sys.argv[1:]))
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(
+        description=__doc__, epilog='Use -V or --version alone to print the AID package version.'
+    )
     parser.add_argument('action', choices=('check', 'run', 'flow', 'abi', 'raw', 'ir', 'asm', 'obj',
                                           'build', 'batch', 'specialize', 'prove', 'explain', 'verify', 'replay',
                                           'outcomes', 'independent', 'window', 'handoff', 'diagnose-unknown', 'guide', 'model', 'cases'))

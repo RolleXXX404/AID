@@ -97,6 +97,10 @@ def compare(binary, work):
 
 
 def main():
+    version = subprocess.check_output(
+        [sys.executable, '-B', ROOT / 'aid', '--version'], cwd=ROOT, timeout=30
+    )
+    require(version.startswith(b'aid '), 'unexpected AID version prefix')
     with TemporaryDirectory() as temp:
         folder = Path(temp)
         (folder / 'empty').mkdir()
@@ -104,6 +108,10 @@ def main():
             dest = folder / f'aid-{mode}'
             shutil.copyfile(OUT / mode / 'aidc-rs', dest)
             dest.chmod(0o700)
+            for flag in ('-V', '--version'):
+                actual = subprocess.check_output([dest, flag], cwd=folder, timeout=30)
+                require(actual == b'aidc-rs ' + version[4:], 'different Python and Rust versions')
+            print('PASS', mode, 'Python and Rust package version', version[4:].decode().strip(), flush=True)
             compare(dest, folder)
         for file in ('aid', 'aidguide.py', 'guide.txt', 'diagnostic-help.txt'):
             shutil.copyfile(ROOT / file, folder / file)
