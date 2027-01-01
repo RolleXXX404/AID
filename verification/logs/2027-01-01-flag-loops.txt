@@ -1,0 +1,48 @@
+Linux AArch64, AID 08634b8 with the adjacent verification fixtures
+$ node --version
+v22.24.0
+$ tsc --version
+Version 5.9.3
+
+$ python3 -B -m verification.loops.flags --cross
+Executing aarch64 O0
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+Executing aarch64 O1
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+Executing aarch64 O2
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+Executing aarch64 O3
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64: 7 identical Python/Rust IR pairs, 2580480 calls per profile
+Executing riscv64 O0
+PASS QEMU user riscv64 3 CPU profiles
+Executing riscv64 O1
+PASS QEMU user riscv64 3 CPU profiles
+Executing riscv64 O2
+PASS QEMU user riscv64 3 CPU profiles
+Executing riscv64 O3
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64: 7 identical Python/Rust IR pairs, 2580480 calls per profile
+Executing x86_64 O0
+PASS QEMU user x86_64 1 CPU profiles
+Executing x86_64 O1
+PASS QEMU user x86_64 1 CPU profiles
+Executing x86_64 O2
+PASS QEMU user x86_64 1 CPU profiles
+Executing x86_64 O3
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64: 7 identical Python/Rust IR pairs, 2580480 calls per profile
+PASS Node 28 direct Wasm bundles, loan and memory guards
+PASS wasm32: 7 identical Python/Rust IR pairs, 2580480 calls per profile
+
+$ python3 -B -m verification.wasm_exports --rust --typescript
+PASS Wasm O0 393 bytes 1 calls linked, ABI, memory guards, bool, FP and i64 1398b5de15daf9d941173a6b8620b49346b00d6bc0c9195f4cd677d8cf9efd6d
+PASS Wasm O1 306 bytes 0 calls linked, ABI, memory guards, bool, FP and i64 354f361bbbfc5916112b13eb10fa188730d59e24f6dc0fda88f5af94bdbc266d
+PASS Wasm O2 306 bytes 0 calls linked, ABI, memory guards, bool, FP and i64 354f361bbbfc5916112b13eb10fa188730d59e24f6dc0fda88f5af94bdbc266d
+PASS Wasm O3 306 bytes 0 calls linked, ABI, memory guards, bool, FP and i64 354f361bbbfc5916112b13eb10fa188730d59e24f6dc0fda88f5af94bdbc266d
+PASS TypeScript client, correct calls and five negative type checks
+PASS multi-target selection, five CLI refusals without partial publication

@@ -22,6 +22,7 @@ proc mark(n:u64, v:float, dst:edit Sample)->double uses[fp,write(dst)] {
     return double(v);
 }
 proc tick(n:u64)->u64 uses[]{return inc(n);}
+proc accepts(enabled:bool, n:u32)->bool uses[]{return enabled && n!=0;}
 proc local_only(x:u32)->u32 uses[]{return x;}
 """
 CLIENT = r"""
@@ -34,12 +35,18 @@ assert(WebAssembly.validate(bytes));
 assert.equal(createHash('sha256').update(bytes).digest('hex'),abi.sha256);
 const code=new WebAssembly.Module(bytes);
 assert.deepEqual(WebAssembly.Module.imports(code),[{module:'env',name:'__linear_memory',kind:'memory'}]);
-assert.deepEqual(WebAssembly.Module.exports(code).map(x=>x.name).sort(),['mark','tick']);
+assert.deepEqual(WebAssembly.Module.exports(code).map(x=>x.name).sort(),['accepts','mark','tick']);
 const memory=new WebAssembly.Memory({initial:1});
 assert.throws(()=>instantiate(code,undefined),WebAssembly.LinkError);
 assert.throws(()=>instantiate(code,new WebAssembly.Memory({initial:1,maximum:1,shared:true})),WebAssembly.LinkError);
 const api=instantiate(code,memory);
 assert.equal(api.local_only,undefined);
+const accepts=abi.exports.find(e=>e.name==='accepts');
+assert.equal(accepts.arguments[0].type,'bool');
+assert.equal(accepts.returns.type,'bool');
+assert.equal(api.accepts(1,0xffffffff),1);
+assert.equal(api.accepts(1,0),0);
+assert.equal(api.accepts(0,7),0);
 assert.equal(api.tick(0xffffffffffffffffn),0n);
 assert.equal(api.tick(0x7fffffffffffffffn),-0x8000000000000000n);
 assert.throws(()=>api.tick(1),TypeError);
@@ -65,6 +72,12 @@ declare const memory: WebAssembly.Memory
 const api=instantiate(code,memory)
 const value:number=api.mark(22n,0.5,abi.records[0].alignment)
 const t:bigint=api.tick(0n)
+const active:0 | 1=api.accepts(1,42)
+const forwarded:0 | 1=api.accepts(active,0)
+// @ts-expect-error a raw flag has two representations
+api.accepts(2,42)
+// @ts-expect-error the raw Wasm export accepts a number
+api.accepts(true,42)
 // @ts-expect-error i64 is BigInt
 api.tick(1)
 // @ts-expect-error wrong pointer representation
@@ -87,7 +100,7 @@ def verify(root, rust, tsc):
     ir = checked_ir(SAMPLE, module, rust)
     for level in range(4):
         folder = root / str(level)
-        report = build(module, SAMPLE.encode(), folder, level, False, wasm_export=('tick', 'mark'))
+        report = build(module, SAMPLE.encode(), folder, level, False, wasm_export=('tick', 'mark', 'accepts'))
         raw = (folder / 'raw.ll').read_bytes()
         require(ir.encode() == raw and b'wasm-export-name' not in raw, 'front end IR changed')
         obj = (folder / 'module.o').read_bytes()
@@ -104,7 +117,7 @@ def verify(root, rust, tsc):
         command(folder, 'node', '--input-type=module', '-e', CLIENT)
         print(
             f'PASS Wasm O{level} {len(wasm)} bytes {report["wasm"]["resolved_calls"]} calls linked, '
-            f'ABI, memory guards, FP and i64 {sha256(wasm).hexdigest()}',
+            f'ABI, memory guards, bool, FP and i64 {sha256(wasm).hexdigest()}',
             flush=True,
         )
     if tsc:
@@ -112,7 +125,7 @@ def verify(root, rust, tsc):
         command(
             folder, tsc, '--strict', '--target', 'ES2022', '--module', 'nodenext', '--noEmit', 'client.mts'
         )
-        print('PASS TypeScript client, correct calls and three negative type checks', flush=True)
+        print('PASS TypeScript client, correct calls and five negative type checks', flush=True)
 
     src = root / 'host.aid'
     src.write_text(SAMPLE)

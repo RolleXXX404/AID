@@ -29,6 +29,18 @@ def wasm(text, names, level=3, **kwargs):
 
 
 class HostTests(unittest.TestCase):
+    def test_flag_is_an_i32_on_the_wire_and_a_union_in_typescript(self):
+        source = 'proc toggle(x:boolean)->bool uses[]{return !x;}'
+        _, files, report = wasm(source, ['toggle'])
+        (export,) = report['wasm']['exports']
+        self.assertEqual(export['parameters'], ['i32'])
+        self.assertEqual(export['result'], 'i32')
+        (proc,) = json.loads(files['abi.json'])['procedures']
+        self.assertEqual(proc['arguments'][0]['type'], 'bool')
+        self.assertEqual(proc['result']['type'], 'bool')
+        self.assertIn(b'"toggle": (p0: 0 | 1) => 0 | 1;', files['module.d.mts'])
+        self.assertIn(b'zeroext i1 @toggle(i1 zeroext ', files['raw.ll'])
+
     def test_selected_symbols_and_signature(self):
         m, files, report = wasm(NESTED, ['stats::wrap'])
         self.assertEqual(files['raw.ll'], m.ir.encode())

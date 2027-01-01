@@ -1,0 +1,45 @@
+// The carried bit may skip the load or the entire right operand.
+proc any(data: loan view<u32,32>, n: u32, enabled: bool) -> bool uses [read(data)] {
+    let mut found = false;
+    for i in 0..n limit 32 {
+        found = found || (enabled && data[i] != 0);
+    } else return false;
+    return found;
+}
+
+proc parity(data: loan view<u32,32>, n: u32, initial: bool) -> bool uses [read(data)] {
+    let mut odd = initial;
+    for i in 0..n limit 32 {
+        if data[i] == 1 { odd = !odd; }
+    } else return false;
+    return odd;
+}
+
+// An odd number of iterations leaves a tail for every group size.
+proc toggles(n: u32, initial: bool) -> bool uses [] {
+    let mut x = initial;
+    for i in 0..31 {
+        x = (!x && n != i) || (x && n == i);
+    }
+    return x;
+}
+
+proc done(n: u32, skip: bool) -> bool uses [] {
+    let mut hit = false;
+    let mut i: u32 = 0;
+    do limit 11 {
+        hit = !skip && i == n;
+        i +%= 1;
+    } when !hit && (i < 11 || skip) exhausted return false;
+    return hit;
+}
+
+proc advanced(flag: bool, x: u32) -> u32 uses [] {
+    let mut odd = flag;
+    let mut count: u32 = 0;
+    for i in 0..17 {
+        if odd && x > i { count += 1; }
+        odd = !odd;
+    }
+    return count;
+}

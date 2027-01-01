@@ -102,6 +102,10 @@ PYTHONPATH=tests python3 -B -m unittest -v test_saved_flags
 python3 -B -m verification.arithmetic.logic
 python3 -B -m verification.arithmetic.saved_flags
 python3 -B -m verification.arithmetic.boolean --cross
+python3 -B -m verification.loops.flags --cross
+python3 -B -m verification.wasm_exports --rust --typescript
 ```
 
 [Стенд](../verification/arithmetic/boolean.py) сравнивает LLVM IR двух реализаций с контрактами и без них, затем собирает клиенты [C11](../verification/arithmetic/boolean.c) и [Rust](../verification/arithmetic/boolean.rs). Профиль без `--cross` проверяет нативный хост. С флагом добавляются QEMU user-mode и Node.
+
+[Отдельный набор](../verification/loops/flags.aid) проверяет изменяемый флаг, который передаётся между итерациями. Например, `parity` меняет флаг на каждом слове, равном единице. У длины 0 ответ совпадает с исходным флагом, при длине свыше 32 всегда срабатывает `else return false`. Отдельные [клиенты C](../verification/loops/flags.c) и [JavaScript](../verification/loops/flags.mjs) вычисляют эталон через число единиц и сравнивают фактический ответ при каждой политике цикла. Последняя команда требует `tsc` и проверяет допустимые типы при вызове из TypeScript.
