@@ -879,11 +879,10 @@ impl<'a, 's> Proof<'a, 's> {
                 return result;
             }
             Expr::Select(test, left, right) => self.select_value(state, *test, *left, *right),
-            Expr::Join(and, left, right) => {
-                let op = if *and { "and" } else { "or" };
+            Expr::Either(left, right) => {
                 let a = self.program_value(state, *left);
                 let b = self.program_value(state, *right);
-                format!("({op} {a} {b})")
+                format!("(or {a} {b})")
             }
             Expr::Interval(span) => {
                 let raw = self.program_value(state, span.value);
@@ -1924,7 +1923,7 @@ impl<'a, 's> Proof<'a, 's> {
         let expr = &self.program.exprs[id];
         let at = expr.at;
         Ok(match &expr.kind {
-            Expr::Call(_) | Expr::Choice(..) | Expr::Select(..) | Expr::Join(..) => {
+            Expr::Call(_) | Expr::Choice(..) | Expr::Select(..) | Expr::Either(..) => {
                 return Err(at.error("E70", "executable operation in contract"));
             }
             Expr::Name if self.ordinal_name == Some(at.text) => {
@@ -2556,7 +2555,7 @@ impl<'a, 's> Proof<'a, 's> {
             Expr::Call(..)
             | Expr::Choice(..)
             | Expr::Select(..)
-            | Expr::Join(..)
+            | Expr::Either(..)
             | Expr::Name
             | Expr::Literal(..)
             | Expr::Decimal(..)

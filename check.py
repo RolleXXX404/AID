@@ -481,11 +481,61 @@ def narrow_pair(env, cond, op, left, right):
             env.names[node.t.s] = replace(old, lo=lo, hi=hi, origin=origin)
 
 
+def narrow_alternatives(env, condition, truth):
+    """Project a list of patterns on one integer binding, without visiting the arm."""
+    pending = [condition]
+    spans = []
+    name = None
+    while pending:
+        test = pending.pop()
+        if test.op == 'either':
+            pending.extend(test.args)
+            continue
+        if test.op == 'in':
+            subject, first, last = test.args
+        elif test.op == '==':
+            subject, item = test.args
+            first = last = literal(item)
+            if first is None:
+                return
+        else:
+            return
+        if subject.op != 'name' or name is not None and subject.t.s != name:
+            return
+        name = subject.t.s
+        spans.append((first, last))
+    old = env.names.get(name)
+    if not old or fm.real(old.ref.domain):
+        return
+    if not truth:
+        # Walk the gaps once. Subtracting individual labels in source order
+        # loses a boundary when a later label closes an earlier gap.
+        gaps = []
+        cursor = old.lo
+        for first, last in sorted(spans):
+            gaps.append((cursor, first - 1))
+            cursor = max(cursor, last + 1)
+        gaps.append((cursor, old.hi))
+        spans = gaps
+    pieces = []
+    for first, last in spans:
+        lo, hi = max(first, old.lo), min(last, old.hi)
+        if lo <= hi:
+            pieces.append(replace(old, lo=lo, hi=hi))
+    if pieces:
+        env.names[name] = Value.joined(pieces, old.ref, old.origin)
+    else:
+        env.dead = True
+
+
 def narrow(env, cond, truth):
     # Refine the value currently bound to this name on one edge. Impossible
     # edges are still type checked and retain all linear obligations.
     edge = 'true' if truth else 'false'
     env.path.append(Note(cond.t, f'{edge} branch of this condition'))
+    if cond.op == 'either':
+        narrow_alternatives(env, cond, truth)
+        return
     if cond.op in ('in', '!in'):
         arg, first, last = cond.args
         table, key = env.place(arg)
@@ -809,7 +859,7 @@ class Checker:
             if not interval_fits(x.w, d, lo, hi):
                 t.fail('E10', 'range endpoint outside the tested integer type')
             return top(self.operation(t, op, 1, [x.ref, Ref(lo, x.w, d), Ref(hi, x.w, d)]))
-        if op in ('both','either'):
+        if op == 'either':
             values=[self.value(env,arg,1).ref for arg in args]
             return top(self.operation(t,op,1,values))
         if op in ('is','!is','wrap'):

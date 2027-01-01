@@ -428,11 +428,10 @@ impl<'s> Writer<'_, 's> {
                     ))
                 }
             }
-            Expr::Join(and, left, right) => {
-                let op = if *and { "and" } else { "or" };
+            Expr::Either(left, right) => {
                 let a = self.value(state, *left);
                 let b = self.value(state, *right);
-                self.fresh(format!("{op} i1 {a}, {b}"))
+                self.fresh(format!("or i1 {a}, {b}"))
             }
             Expr::Call(args) => {
                 if let Some(helpers) = &mut self.protected_calls {

@@ -8,6 +8,7 @@ use crate::lexer::Token;
 use crate::numeric::{self, Widths, floating, signed};
 use crate::{MAX_DEPTH, Result, Target};
 mod integers;
+mod patterns;
 
 #[derive(Clone, Copy)]
 struct Range {
@@ -620,6 +621,10 @@ fn refine_pair(
 
 fn refine<'s>(nodes: &[Expression<'s>], state: &mut State<'s>, cond: Id, truth: bool) {
     let expr = &nodes[cond];
+    if matches!(expr.kind, Expr::Either(..)) {
+        patterns::refine(nodes, state, cond, truth);
+        return;
+    }
     if let Expr::Interval(span) = &expr.kind {
         if let Some(value) = state.place(nodes, span.value)
             && let Some((first, last)) = span.ordered(value.w, value.domain)
@@ -1253,7 +1258,7 @@ impl<'s> Checker<'_, 's> {
                     _ => a.union(b),
                 }
             }
-            Expr::Join(_, left, right) => {
+            Expr::Either(left, right) => {
                 self.value(state, *left, Some(1), depth + 1)?;
                 self.value(state, *right, Some(1), depth + 1)?;
                 Range::full(1)
@@ -1872,7 +1877,7 @@ impl<'s> Checker<'_, 's> {
                     x.negate(at)?
                 }
             }
-            Expr::Choice(..) | Expr::Select(..) | Expr::Join(..) => {
+            Expr::Choice(..) | Expr::Select(..) | Expr::Either(..) => {
                 self.choice_value(state, id, expected, domain, depth)?
             }
             Expr::Interval(span) => {

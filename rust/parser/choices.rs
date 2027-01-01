@@ -71,13 +71,7 @@ impl<'s> Parser<'s> {
         Ok((a, b))
     }
 
-    fn pattern(
-        &mut self,
-        patterns: &mut Patterns<'s>,
-        subject: Id,
-        stable: Id,
-        depth: usize,
-    ) -> Result<Id> {
+    fn pattern(&mut self, patterns: &mut Patterns<'s>, subject: Id, depth: usize) -> Result<Id> {
         let t = self.current;
         if matches!(t.text, "is" | "!") {
             let negative = self.take()?.text == "!";
@@ -93,17 +87,20 @@ impl<'s> Parser<'s> {
             if patterns.domain.is_some() || !patterns.tests.insert((domain, negative)) {
                 return Err(ty.error("E92", "mixed or repeated type pattern"));
             }
-            return Ok(self.push(t, Expr::Is(stable, domain, negative)));
+            return Ok(self.push(t, Expr::Is(subject, domain, negative)));
         }
         if self.accept("in")? {
             let (lo, hi) = self.interval_bounds(t)?;
             patterns.add(t, lo, hi, None)?;
-            let endpoint = |v: i128| if v < 0 { Token { text: "-", ..t } } else { t };
-            let a = self.push(endpoint(lo), Expr::Literal(lo.unsigned_abs() as u64));
-            let b = self.push(endpoint(hi), Expr::Literal(hi.unsigned_abs() as u64));
-            let start = self.push(Token { text: ">=", ..t }, Expr::Binary(subject, a));
-            let end = self.push(Token { text: "<=", ..t }, Expr::Binary(subject, b));
-            return Ok(self.push(t, Expr::Join(true, start, end)));
+            return Ok(self.push(
+                t,
+                Expr::Interval(Box::new(Interval {
+                    value: subject,
+                    first: lo,
+                    last: hi,
+                    negative: false,
+                })),
+            ));
         }
         let item = self.expr(11, depth)?;
         match self.exprs[item].kind {
@@ -146,14 +143,13 @@ impl<'s> Parser<'s> {
             };
             let value = self.expr(1, depth + 1)?;
             self.expect(")")?;
-            let reference = self.push(name, Expr::Name);
-            let stable = if name.text == hidden.text && matches!(self.exprs[value].kind, Expr::Name)
-            {
-                value
-            } else {
-                reference
-            };
-            subject = Some((reference, stable));
+            subject = Some(
+                if name.text == hidden.text && matches!(self.exprs[value].kind, Expr::Name) {
+                    value
+                } else {
+                    self.push(name, Expr::Name)
+                },
+            );
             binding = Some(Box::new(Binding {
                 name,
                 hint: None,
@@ -172,17 +168,17 @@ impl<'s> Parser<'s> {
             let condition = if self.accept("else")? {
                 fallback = true;
                 None
-            } else if let Some((id, stable)) = subject {
-                let mut test = self.pattern(&mut patterns, id, stable, depth + 1)?;
+            } else if let Some(id) = subject {
+                let mut test = self.pattern(&mut patterns, id, depth + 1)?;
                 while self.current.text == "," {
                     let join = self.take()?;
-                    let more = self.pattern(&mut patterns, id, stable, depth + 1)?;
+                    let more = self.pattern(&mut patterns, id, depth + 1)?;
                     if matches!(self.exprs[test].kind, Expr::Is(..))
                         || matches!(self.exprs[more].kind, Expr::Is(..))
                     {
                         return Err(join.error("E92", "type patterns require a separate arm"));
                     }
-                    test = self.push(join, Expr::Join(false, test, more));
+                    test = self.push(join, Expr::Either(test, more));
                 }
                 Some(test)
             } else {

@@ -276,11 +276,16 @@ def check_guides():
         require(fragment in (ROOT / 'examples/systems'/f'{example}.aid').read_text(encoding='ascii'),
                 f'{example} guide drift')
     require(run(compile_source(prefix),'prefix',[[5,7,9,11],2])['result']==12,'prefix guide drift')
-    definitions,get,opcode,read=examples('choices.md','const FIRST:', 'proc get(', 'proc opcode(', 'proc read_lane(')
+    definitions,get,opcode,read,lookup=examples(
+        'choices.md','const FIRST:', 'proc get(', 'proc opcode(', 'proc read_lane(', 'proc lookup('
+    )
     require(definitions in (ROOT/'examples/systems/values.aid').read_text(encoding='ascii'),'value guide drift')
     require(run(compile_source(get),'get',[[8,7,6,5],3])['result']==5,'smart cast guide drift')
     require(run(compile_source(opcode),'opcode',['Mode.Wait'])['result']==29,'when guide drift')
     require(run(compile_source(read),'read_lane',[2,19])['events']==[['acquire','s']],'speculative when read')
+    indexed = compile_source(lookup)
+    require([run(indexed,'lookup',[k, [10,11,12,13]])['result'] for k in range(5)] == [10,9,12,13,9],
+            'when range or list drift')
     print('PASS systems guides: layout, function, loop, casts and lazy when')
     lib,app=examples('modules.md','module math {','use math::LIMIT;')
     for name,fragment in [('math',lib),('main',app)]:

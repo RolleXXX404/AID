@@ -441,8 +441,72 @@ def refine_interval(frame, ref, first, last, inside):
             frame.excluded[ref] = bits
 
 
+def refine_alternatives(frame, root, truth, producers):
+    """Recover a union only from tests on the exact same SSA operand."""
+    pending = [root.result]
+    seen = set()
+    word = None
+    intervals = []
+    while pending:
+        result = pending.pop()
+        if result in seen:
+            continue
+        seen.add(result)
+        test = producers.get(result)
+        if test is None:
+            return
+        if test.op == 'either':
+            pending.extend(test.args)
+            continue
+        if test.op == 'in':
+            ref, start, end = test.args
+        elif test.op == '==':
+            ref, start = test.args
+            if type(start.key) is not int:
+                return
+            end = start
+        else:
+            return
+        if type(ref.key) is not str or word is not None and word != ref:
+            return
+        word = ref
+        intervals.append((start.key, end.key))
+    if word is None or fm.real(word.domain):
+        return
+    lo, hi = frame.bounds(word)
+    if word not in frame.scalars:
+        # A checked nominal view can refer to an underlying integer SSA word.
+        word = Ref(word.key, word.width)
+    if truth:
+        matches = [(a, b) for a, b in intervals if a <= hi and b >= lo]
+        if not matches:
+            frame.dead = True
+            return
+        lo = max(lo, min(a for a, _ in matches))
+        hi = min(hi, max(b for _, b in matches))
+    else:
+        intervals.sort()
+        for a, b in intervals:
+            if a <= lo <= b:
+                lo = b + 1
+        for a, b in reversed(intervals):
+            if a <= hi <= b:
+                hi = a - 1
+        if lo > hi:
+            frame.dead = True
+            return
+    frame.scalars[word] = lo, hi
+    if sm.signed(word.domain):
+        for k, flag in ((0, sm.ZERO), (-1, sm.NEG_ONE)):
+            if any(a <= k <= b for a, b in intervals) != truth:
+                frame.excluded[word] = frame.excluded.get(word, 0) | flag
+
+
 def refine(frame, comparison, truth, producers=None):
     """Apply a comparison to its edge using independent interval intersection."""
+    if comparison is not None and comparison.op == 'either' and producers is not None:
+        refine_alternatives(frame, comparison, truth, producers)
+        return
     if comparison is not None and comparison.op in ('in', '!in'):
         subject, lo, hi = comparison.args
         refine_interval(frame, subject, lo.key, hi.key, truth == (comparison.op == 'in'))
@@ -698,7 +762,7 @@ def last_scalar_uses(graph: Graph) -> dict[str, int] | None:
         if type(ref) is Ref and type(ref.key) is str and last.get(ref.key, -1) < until:
             last[ref.key] = until
 
-    predicates = COMPARISONS | {'is', '!is', 'in', '!in', 'bounded_pow2', '&', 'bits'}
+    predicates = COMPARISONS | {'is', '!is', 'in', '!in', 'either', 'bounded_pow2', '&', 'bits'}
     for i in range(len(graph.blocks) - 1, -1, -1):
         block = graph.blocks[i]
         end = block.end
@@ -1024,7 +1088,7 @@ class Verifier:
                 'invalid integer endpoints',
             )
             return 0, 1
-        if op in ('both','either'):
+        if op == 'either':
             require(len(args)==2 and all(r.width==1 and not r.domain for r in (*args,inst.result))
                     and not inst.resource,'invalid pattern connective')
             return 0,1

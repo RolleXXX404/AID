@@ -217,11 +217,10 @@ class _Activation:
         if op == 'select':
             condition = yield from self.expr(a[0])
             return (yield from self.expr(a[1] if condition else a[2]))
-        if op in ('both', 'either'):
-            values = []
-            for operand in a:
-                values.append((yield from self.expr(operand)))
-            return all(values) if op == 'both' else any(values)
+        if op == 'either':
+            left = yield from self.expr(a[0])
+            right = yield from self.expr(a[1])
+            return left or right
         if op == 'call':
             actual = []
             references = {}

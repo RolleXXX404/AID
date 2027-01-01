@@ -808,9 +808,8 @@ class Obligations:
         if op in ('in', '!in'):
             arg, lo, hi = inst.args
             return interval_term(values[0], arg.width, arg.domain, lo.key, hi.key, op == '!in')
-        if op in ('both', 'either'):
-            keyword = 'and' if op == 'both' else 'or'
-            return f'({keyword} {values[0]} {values[1]})'
+        if op == 'either':
+            return f'(or {values[0]} {values[1]})'
         if op in ('is','!is'):
             typed=membership(inst.tested,values[0])
             return typed if op=='is' else f'(not {typed})'

@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 from hashlib import sha256
 import re
 
+from choices import RangePattern
 from syntax import IDENT, Node, body_open, lex, number
 
 INVERT = {'==': '!=', '!=': '==', '<': '>=', '>=': '<', '>': '<=', '<=': '>'}
@@ -104,7 +105,7 @@ class Body:
             while pending:
                 node = pending.pop()
                 if isinstance(node, Node):
-                    if node.op in ('in', '!in'):
+                    if node.op in ('in', '!in') and not isinstance(node, RangePattern):
                         self.intervals.setdefault(self.offset(node.t), set()).add(node.args[1:])
                     pending.append(node.args)
                 elif isinstance(node, tuple):

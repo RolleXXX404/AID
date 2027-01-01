@@ -163,7 +163,7 @@ pub enum Expr<'s> {
     Old(Id),
     Choice(Option<Box<Binding<'s>>>, Id),
     Select(Id, Id, Id),
-    Join(bool, Id, Id),
+    Either(Id, Id),
     Interval(Box<Interval>),
     Is(Id, usize, bool),
     Wrap(Id, usize),

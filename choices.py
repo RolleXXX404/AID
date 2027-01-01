@@ -8,12 +8,19 @@ from syntax import Node, Note
 TERMINALS = {'return', 'finish', 'publish', 'cancel', 'consume', 'retain'}
 
 
+class RangePattern(Node):
+    """Same integer test as 'in', but the source grammar forbids '!in' here."""
+
+    __slots__ = ()
+
+
 class Patterns:
     def __init__(self, parser, binder, stable, depth):
         self.p = parser
         self.depth = depth
-        self.subject = Node(binder, 'name') if binder else None
-        self.stable = stable or self.subject
+        # A plain local already names the evaluated word. Any computed
+        # subject has one binding, explicit or hidden, throughout the tests.
+        self.subject = stable or (Node(binder, 'name') if binder else None)
         self.domain = None
         self.seen = []
         self.types = set()
@@ -49,14 +56,12 @@ class Patterns:
             if self.domain or (ty.s, negative) in self.types:
                 ty.fail('E92', 'mixed or repeated type pattern')
             self.types.add((ty.s, negative))
-            return Node(token, '!is' if negative else 'is', (self.stable, d))
+            return Node(token, '!is' if negative else 'is', (self.subject, d))
         if token.s == 'in':
             p.take()
             lo, hi = p.interval_bounds(token)
             self.add(token, lo, hi)
-            start = Node(token, '>=', (self.subject, Node(token, 'lit', (lo,))))
-            end = Node(token, '<=', (self.subject, Node(token, 'lit', (hi,))))
-            return Node(token, 'both', (start, end))
+            return RangePattern(token, 'in', (self.subject, lo, hi))
         item = p.expr(8, depth=self.depth)
         if item.op == 'lit':
             value = item.args[0]

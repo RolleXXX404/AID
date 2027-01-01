@@ -105,9 +105,8 @@ class Emitter:
                 value = f'i{arg.width} {shifted}'
             pred = 'ule' if op == 'in' else 'ugt'
             return self.fresh(f'icmp {pred} {value}, {hi.key - lo.key}')
-        if op in ('both','either'):
-            keyword='and' if op=='both' else 'or'
-            return self.fresh(f'{keyword} i1 {self.ref(args[0])}, {self.ref(args[1])}')
+        if op == 'either':
+            return self.fresh(f'or i1 {self.ref(args[0])}, {self.ref(args[1])}')
         if op=='call':
             def value_type(arg,ret=False):
                 if real(arg.domain):
