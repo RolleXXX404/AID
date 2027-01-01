@@ -8,7 +8,7 @@ import re
 from library.cases import require
 from model import run
 from tool_reports import public_procedure
-from workspaces import Binding
+from workspaces import Binding, parameters
 
 
 @dataclass(frozen=True)
@@ -21,20 +21,6 @@ class Argument:
     def get(self, data):
         value = data[self.index]
         return value if self.member is None else value[self.member]
-
-
-def parameters(proc):
-    """Expose the actual ABI arguments, including grouped arguments only once."""
-    groups = {g.first: g for g in proc.workspaces}
-    i = 0
-    while i < len(proc.params):
-        if group := groups.get(i):
-            yield group.name.s, group
-            i += len(group.layout.fields)
-        else:
-            token, ty = proc.params[i]
-            yield token.s, ty
-            i += 1
 
 
 def compatible(actual, formal):

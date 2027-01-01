@@ -21,6 +21,16 @@ proc bump(x: u32) -> u32 uses [] {
 proc toggle(x: boolean) -> bool uses [] ensures [result != x] {
     return !x;
 }
+@specialize|Фиксация параметра|bind --bind специализация подстановка|docs/specialize.md|
+Команда specialize у aid принимает целое без знака или логическое значение. Пример фиксирует enabled и оставляет один аргумент value. У флага допустимы только true и false. Сначала проверяется исходный модуль, затем заново доказываются контракты полученной программы.
+  aid guide specialize --example | aid specialize - --bind enabled=false > closed.aid
+  aid run closed.aid --proc accept__enabled_false --args '[42]'
+Результат при любом value равен false.
+===
+proc accept(enabled: bool, value: u32) -> bool uses []
+    ensures [result == (enabled && value != 0)] {
+    return enabled && value != 0;
+}
 @bounds|Границы индекса|guard view index egress границы индекс|docs/guards.md|E24
 Для длины 4 докажите i < 4 по каждому пути к чтению. Проверьте тот же экземпляр значения, которым индексируете массив. После нового acquire нужна новая проверка. В контракте предварительное условие можно поставить слева от =>. Для нумерации с единицы см. aid guide in.
 ===

@@ -62,6 +62,20 @@ class Binding:
         )
 
 
+def parameters(proc):
+    """Source arguments in order. Each group consumes its expanded fields once."""
+    groups = {g.first: g for g in proc.workspaces}
+    i = 0
+    while i < len(proc.params):
+        if group := groups.get(i):
+            yield group.name.s, group
+            i += len(group.layout.fields)
+        else:
+            token, ty = proc.params[i]
+            yield token.s, ty
+            i += 1
+
+
 def parse_layout(parser):
     parser.take('workspace')
     name = parser.name()

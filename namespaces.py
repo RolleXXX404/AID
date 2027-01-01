@@ -67,7 +67,15 @@ class Package:
         return name not in self.symbols or self.symbols[name].public
 
     def flatten(self):
-        return ' '.join(t.s for t in self.tokens[:-1]) + '\n'
+        # A newline can separate when arms even without punctuation.
+        parts = []
+        previous = None
+        for token in self.tokens[:-1]:
+            if previous is not None:
+                parts.append(' ' if previous == token.line else '\n')
+            parts.append(token.s)
+            previous = token.line
+        return ''.join(parts) + '\n'
 
     def display(self, text):
         return IDENT.sub(lambda match: self.external(match[0]), text)

@@ -126,7 +126,7 @@ def main():
     parser.add_argument('--compare-abi', type=Path, metavar='ABI.json',
                         help='compare logical declarations against another target before writing an interface')
     parser.add_argument('--proc', help='procedure name for run, optional filter for flow, prove or specialize')
-    parser.add_argument('--bind', help='specialize a scalar parameter, e.g. --bind n=8')
+    parser.add_argument('--bind', help='specialize a scalar parameter, e.g. --bind n=8 or --bind enabled=true')
     parser.add_argument('--args', default='[]', help='JSON array of inputs for run')
     parser.add_argument('--closed', action='store_true', help='reject undefined ELF symbols in obj, build or batch')
     parser.add_argument('--no-builtins', action='store_true',
