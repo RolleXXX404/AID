@@ -394,6 +394,27 @@ fn execute(options: Options) -> Result<(), String> {
     {
         return Err("refusing to overwrite the input source".into());
     }
+    // A shell may have redirected a regular input file. Compare the
+    // actual descriptor before opening an output alias for writing.
+    #[cfg(unix)]
+    if stdin
+        && let Some(out) = &options.output
+        && out.is_file()
+    {
+        use std::os::fd::AsFd;
+        use std::os::unix::fs::MetadataExt;
+        let input = io::stdin()
+            .as_fd()
+            .try_clone_to_owned()
+            .and_then(|fd| fs::File::from(fd).metadata())
+            .map_err(|e| format!("stdin: {e}"))?;
+        let output = out
+            .metadata()
+            .map_err(|e| format!("{}: {e}", out.display()))?;
+        if (input.dev(), input.ino()) == (output.dev(), output.ino()) {
+            return Err("refusing to overwrite the input source".into());
+        }
+    }
     let main_source = if stdin {
         io::read_to_string(io::stdin())
     } else {

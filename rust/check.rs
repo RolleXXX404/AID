@@ -1552,7 +1552,12 @@ impl<'s> Checker<'_, 's> {
             }
             Expr::Literal(k) => {
                 let w = expected.unwrap_or(64);
-                if w == 1 || at.text == "-" || *k > mask(w) {
+                if w == 1 {
+                    let mut err = at.error("E10", "expected bool, got an integer literal");
+                    err.hint = Some("Use true or false, or compare the value explicitly.".into());
+                    return Err(err);
+                }
+                if at.text == "-" || *k > mask(w) {
                     return Err(at.error("E10", "literal requires a fitting unsigned type"));
                 }
                 Range {
@@ -1738,11 +1743,37 @@ impl<'s> Checker<'_, 's> {
         domain: Option<usize>,
     ) -> Result<()> {
         let at = self.nodes[id].at;
+        let label = |d: Option<usize>, w: u8| {
+            if w == 1 {
+                return "bool".to_string();
+            }
+            d.map(|i| self.domains[i].name.to_string())
+                .unwrap_or_else(|| format!("u{w}"))
+        };
+        if let Some(w) = expected
+            && w != range.w
+            && (w == 1 || range.w == 1)
+        {
+            let code = if domain == range.domain { "E12" } else { "E55" };
+            let mut err = at.error(
+                code,
+                format!(
+                    "expected {}, got {}",
+                    label(domain, w),
+                    label(range.domain, range.w)
+                ),
+            );
+            err.hint = Some(
+                if w == 1 {
+                    "Use true or false, or compare the value explicitly."
+                } else {
+                    "Use when (flag) to select a result of the declared type."
+                }
+                .into(),
+            );
+            return Err(err);
+        }
         if expected.is_some() && domain != range.domain {
-            let label = |d: Option<usize>, w: u8| {
-                d.map(|i| self.domains[i].name.to_string())
-                    .unwrap_or_else(|| format!("u{w}"))
-            };
             let mut err = at.error(
                 "E55",
                 format!(

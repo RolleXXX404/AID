@@ -47,6 +47,8 @@ class LimitsTests(TestCase):
             compile_source(source)
         err = failed.exception
         self.assertEqual((err.code, err.token.line, err.token.col), ('E90', 1, source.index('(x)') + 2))
+        from diagnostics import location
+        self.assertEqual(location(err.token)['end_column'], err.token.col + 1)
 
     def test_depths_and_diagnostics(self):
         for source, expected in depth_cases():

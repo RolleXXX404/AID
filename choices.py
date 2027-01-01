@@ -32,7 +32,8 @@ class Patterns:
         if stable:
             # The definition stays at "when". A use in a pattern points
             # to the explicit subject for source diagnostics.
-            self.subject = CapturedName(replace(stable.t, s=binder.s), 'name', (stable,))
+            token = replace(stable.t, s=binder.s, spelling=stable.t.spelling or stable.t.s)
+            self.subject = CapturedName(token, 'name', (stable,))
         self.domain = None
         self.seen = []
         self.types = set()
@@ -159,6 +160,8 @@ def choice(p, at, expression, depth):
     p.when_depth -= 1
     if not arms or (not has_else and not patterns.exhaustive()):
         missing = ''
+        if patterns.boolean:
+            missing = 'false' if patterns.seen[0][0] else 'true'
         if patterns.domain:
             seen = {i for i, _, _ in patterns.seen}
             missing = ', '.join(t.s for t, k in patterns.domain.variants if k not in seen)

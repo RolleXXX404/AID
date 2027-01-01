@@ -14,6 +14,43 @@ from objectinfo import require
 from verification.frontend import OUT, ROOT
 
 
+def flags_from_stdin(binary, work):
+    """The range of the highlighted token is part of the editor interface."""
+    entry = [sys.executable, '-B', ROOT / 'aid']
+    raw = render(['bool', '--example']).encode()
+    outputs = []
+    for cli in (entry, [binary]):
+        outputs.append(subprocess.check_output([*cli, 'raw', '-'], input=raw, cwd=work, timeout=30))
+    require(outputs[0] == outputs[1] and b'ret i1' in outputs[0], 'bool stdin mismatch')
+    labels = ', '.join(map(str, range(126)))
+    examples = [
+        ('E10', 'proc f()->bool uses[]{return 1;}'),
+        ('E12', 'proc f(x:bool)->u32 uses[]{return x;}'),
+        ('E12', 'proc f(x:u32)->bool uses[]{return x;}'),
+        ('E55', 'proc f(x:i64)->bool uses[]{return x;}'),
+        ('E92', 'proc f(x:bool)->u32 uses[]{return when(x){false->3;};}'),
+        ('E90', 'proc f(x:u32)->u32 uses[]{return when (x) {' + labels + ' -> 1; else -> 2;};}'),
+    ]
+    for code, text in examples:
+        rows = []
+        for cli in (entry, [binary]):
+            p = subprocess.run(
+                [*cli, 'check', '-', '--diagnostic-format=json'],
+                input=text.encode(),
+                cwd=work,
+                capture_output=True,
+                timeout=30,
+            )
+            require(p.returncode == 1 and not p.stdout, f'expected {code} at stdin')
+            diag = json.loads(p.stderr)
+            require(diag['code'] == code, f'wrong diagnostic for {text[:50]}')
+            rows.append(tuple(diag[k] for k in ('line', 'column', 'end_column', 'message', 'help')))
+        require(rows[0] == rows[1], f'different {code} span or explanation: {rows}')
+    print(
+        'PASS', binary.name, 'bool stdin and', len(examples), 'exact diagnostic spans and hints', flush=True
+    )
+
+
 def compare(binary, work):
     topics, hints = catalog()
     calls = 0
@@ -112,6 +149,7 @@ def main():
                 actual = subprocess.check_output([dest, flag], cwd=folder, timeout=30)
                 require(actual == b'aidc-rs ' + version[4:], 'different Python and Rust versions')
             print('PASS', mode, 'Python and Rust package version', version[4:].decode().strip(), flush=True)
+            flags_from_stdin(dest, folder)
             compare(dest, folder)
         for file in ('aid', 'aidguide.py', 'guide.txt', 'diagnostic-help.txt'):
             shutil.copyfile(ROOT / file, folder / file)

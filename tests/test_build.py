@@ -208,6 +208,12 @@ class BuildTests(unittest.TestCase):
             self.assertEqual(src.read_bytes(), (dst / 'source.aid').read_bytes())
             self.assertEqual((dst / 'raw.ll').read_bytes(), (ROOT / 'verification/ipc.ll').read_bytes())
             self.assertNotIn(work, (dst / 'report.json').read_text())
+            piped = Path(work) / 'from-pipe'
+            subprocess.run([sys.executable, '-B', ROOT / 'aidc.py', 'build', '-',
+                            '--closed', '-o', piped], input=src.read_bytes(), check=True,
+                           capture_output=True, timeout=30)
+            self.assertEqual({p.name:p.read_bytes() for p in dst.iterdir()},
+                             {p.name:p.read_bytes() for p in piped.iterdir()})
 
     def test_c_name_conflict_does_not_discard_elf(self):
         src = 'proc switch()->u32 uses[]{return 0;}'

@@ -264,6 +264,21 @@ fn cli_preserves_existing_files_on_failure() {
         fs::read_to_string(&input).unwrap(),
         IPC.replace('\n', "\r\n")
     );
+    #[cfg(unix)]
+    for path in [&input, &alias] {
+        let bad = Command::new(compiler)
+            .args(["raw", "-", "-o"])
+            .arg(path)
+            .stdin(fs::File::open(&input).unwrap())
+            .output()
+            .unwrap();
+        assert!(!bad.status.success());
+        assert!(String::from_utf8_lossy(&bad.stderr).contains("overwrite"));
+        assert_eq!(
+            fs::read_to_string(&input).unwrap(),
+            IPC.replace('\n', "\r\n")
+        );
+    }
     fs::remove_dir_all(dir).unwrap();
 }
 

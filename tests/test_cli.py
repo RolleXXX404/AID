@@ -25,6 +25,21 @@ def invoke(*args):
 
 
 class DiagnosticTests(unittest.TestCase):
+    def test_boolean_expectations_name_the_source_type(self):
+        prefix = 'proc f(x:u32)->bool uses[]{return '
+        for src, code, message, hint in (
+            (prefix+'x;}', 'E12', 'expected bool, got u32', 'compare'),
+            (prefix+'1;}', 'E10', 'expected bool, got an integer literal', 'true or false'),
+            (prefix.replace('x:u32','x:i64')+'x;}', 'E55', 'expected bool, got i64', 'compare'),
+            ('proc f(x:bool)->u32 uses[]{return x;}', 'E12', 'expected u32, got bool', 'when (flag)'),
+        ):
+            data = self.diagnose(src)
+            self.assertEqual((data['code'],data['message']),(code,message))
+            self.assertIn(hint,data['help'])
+        for present,missing in [('true','false'),('false','true')]:
+            src = f'proc f(x:bool)->u32 uses[]{{return when(x){{{present}->3;}};}}'
+            self.assertEqual(self.diagnose(src)['message'], f'non-exhaustive when, add else or cover {missing}')
+
     def diagnose(self, src):
         with self.assertRaises(AidError) as err:
             compile_source(src)
@@ -103,6 +118,40 @@ class DiagnosticTests(unittest.TestCase):
 
 
 class CliTests(unittest.TestCase):
+    def test_pipe_source_to_inspection_and_execution(self):
+        data = b'proc f(x:bool)->bool uses[]{return !x;}\r\n'
+        with tempfile.TemporaryDirectory() as work:
+            path = Path(work)/'input.aid'
+            path.write_bytes(data)
+            for action,options in (('raw',[]), ('flow',[]), ('abi',[]),
+                                   ('run',['--proc','f','--args','[false]'])):
+                def call(name):
+                    return subprocess.run(
+                        [sys.executable,'-B',ROOT/'aid',action,name,*options],
+                        input=data,cwd=work,capture_output=True,check=True,timeout=30,
+                    ).stdout
+                self.assertEqual(call('-'),call(path))
+
+    def test_redirected_source_has_the_same_protection_as_a_named_input(self):
+        with tempfile.TemporaryDirectory() as work:
+            source=Path(work)/'flags.aid'
+            data=b'proc f(x:bool)->bool uses[]{return !x;}'
+            source.write_bytes(data)
+            aliases=[source]
+            if hasattr(os,'link'):
+                other=Path(work)/'mirror.aid'
+                other.hardlink_to(source)
+                aliases.append(other)
+            for output in aliases:
+                with source.open('rb') as stream:
+                    result = subprocess.run(
+                        [sys.executable,'-B',ROOT/'aid','raw','-','-o',output],
+                        cwd=work,stdin=stream,capture_output=True,timeout=30,
+                    )
+                self.assertEqual(result.returncode,2)
+                self.assertIn(b'overwrite',result.stderr)
+                self.assertEqual(source.read_bytes(),data)
+
     def test_package_version_without_toolchain_or_input(self):
         import tomllib
 

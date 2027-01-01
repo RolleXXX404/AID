@@ -89,7 +89,7 @@ def main():
     parser.add_argument('action', choices=('check', 'run', 'flow', 'abi', 'raw', 'ir', 'asm', 'obj',
                                           'build', 'batch', 'specialize', 'prove', 'explain', 'verify', 'replay',
                                           'outcomes', 'independent', 'window', 'handoff', 'diagnose-unknown', 'guide', 'model', 'cases'))
-    parser.add_argument('source', type=Path, help='AID source (- for check/prove), JSONL for batch, or help topic')
+    parser.add_argument('source', type=Path, help='AID source (- for stdin), JSONL for batch, or help topic')
     parser.add_argument('--module',type=Path,action='append',default=[],metavar='FILE',
                         help='prepend this explicit module source in command-line order, repeatable')
     parser.add_argument('--target', choices=TARGETS, default='aarch64')
@@ -247,8 +247,11 @@ def execute(parser,args):
     if args.action == 'run' and not args.proc:
         parser.error('run requires --proc NAME')
     try:
-        stdin = args.action in ('check','prove') and args.source == Path('-')
+        stdin = args.source == Path('-')
         paths = [*args.module] if stdin else [*args.module,args.source]
+        if (stdin and args.out and args.out.is_file()
+                and os.path.samestat(os.fstat(sys.stdin.fileno()), args.out.stat())):
+            parser.error('refusing to overwrite the input source')
         if args.dump_unknown and args.out and args.dump_unknown.resolve() == args.out.resolve():
             parser.error('the UNKNOWN diagnostic and compilation output must have different paths')
         if args.out and any(path.resolve() == args.out.resolve()

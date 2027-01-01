@@ -899,6 +899,17 @@ class Checker:
             v = replace(v, ref=replace(v.ref, domain=v.cast), cast=None)
         if fm.real(v.ref.domain) and not self.p.fp:
             n.t.fail('E18', 'floating expression requires uses [fp]')
+        if width is not None and v.w != width and 1 in (width, v.w):
+            def label(w, d):
+                return d.name.s if d else 'bool' if w == 1 else f'u{w}'
+
+            code = 'E55' if domain != v.ref.domain else 'E12'
+            hint = (
+                'Use true or false, or compare the value explicitly.'
+                if width == 1
+                else 'Use when (flag) to select a result of the declared type.'
+            )
+            n.t.fail(code, f'expected {label(width, domain)}, got {label(v.w, v.ref.domain)}', hint=hint)
         if expected is not None and domain != v.ref.domain:
             want = domain.name.s if domain else f'u{width}'
             got = v.ref.domain.name.s if v.ref.domain else f'u{v.w}'
@@ -1166,7 +1177,10 @@ class Checker:
                     t.fail('E10', f'literal outside {expected.name.s}')
                 return Value(Ref(k, expected.width, expected), k, k)
             k, w = args[0], expected or 64
-            if w == 1 or t.s == '-' or not 0 <= k < 1 << w:
+            if w == 1:
+                t.fail('E10', 'expected bool, got an integer literal',
+                       hint='Use true or false, or compare the value explicitly.')
+            if t.s == '-' or not 0 <= k < 1 << w:
                 t.fail('E10', 'literal requires a fitting unsigned type')
             return Value(Ref(k, w), k, k)
         if op == 'name':

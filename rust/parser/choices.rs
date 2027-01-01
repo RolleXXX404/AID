@@ -239,6 +239,17 @@ impl<'s> Parser<'s> {
         };
         if arms.is_empty() || (!fallback && !exhaustive) {
             let mut err = at.error("E92", "non-exhaustive when, add else or all variants");
+            if patterns.boolean {
+                let missing = if patterns.spans[0].0 == 1 {
+                    "false"
+                } else {
+                    "true"
+                };
+                return Err(at.error(
+                    "E92",
+                    format!("non-exhaustive when, add else or cover {missing}"),
+                ));
+            }
             if let Some(id) = patterns.domain {
                 let domain = &self.definitions[id];
                 let missing = domain
