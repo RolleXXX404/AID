@@ -75,6 +75,24 @@ proc fetch(index: u32, table: loan view<u32, 4>) -> u32 uses [read(table)] {
 
 [Проверка графа](../flowcheck.py) восстанавливает следствия из определений и фактических рёбер. Если результат `phi` возможен только на одном входе, можно восстановить условия, обязательные для этого входа. Одноимённый параметр, подставленный вместо настоящего операнда, такого доказательства не даёт. [Rust](../rust/check/flags.rs) следит за заменами скаляров, областью действия и совпадением определений на входах.
 
+### Флаг после проверки памяти
+
+Условие о прочитанной ячейке может действовать и после выбора логического значения.
+
+```aid
+proc quotient(n: i32, a: loan view<i32,1>, divide: bool) -> i32 uses [read(a)] {
+    guard a[0] != 0 else return 7;
+    guard a[0] != -1 else return 7;
+    let pick = when (divide) { true -> true; false -> false; };
+    if pick { return n / a[0]; }
+    return n % a[0];
+}
+```
+
+Для деления и остатка проверены обе опасные ситуации, нулевой делитель и деление минимального знакового числа на `-1`. При слиянии ветвей сведения о ячейке сохраняются, только если они действуют на каждом достижимом пути. Если заменить `loan` на `edit`, добавить `write(a)` и записать в `a[0]` новое значение, прежние проверки на него не распространяются.
+
+При проверке самого флага граф отдельно учитывает, какие входы в `phi` возможны при выбранном логическом результате. Например, в `false || i < 4` истинность результата доказывает `i < 4`. В `b || i < 4` такой вывод для произвольного `b` недопустим. В обоих случаях вывод об индексе не зависит от того, какие ещё ячейки памяти проверяли ранее.
+
 ### Условие внутри when
 
 Временная привязка в `when` сохраняет проверку так же, как явный `let`. В этом примере событие чтения сигнала возникает ровно один раз. В ветви `true` индекс уже ограничен.
@@ -166,11 +184,13 @@ PYTHONPATH=tests python3 -B -m unittest -v test_saved_flags
 PYTHONPATH=tests python3 -B -m unittest -v test_condition_flags
 PYTHONPATH=tests python3 -B -m unittest -v test_flag_identity
 PYTHONPATH=tests python3 -B -m unittest -v test_when_flags
+PYTHONPATH=tests python3 -B -m unittest -v test_flag_cells
 python3 -B -m verification.arithmetic.logic
 python3 -B -m verification.arithmetic.saved_flags
 python3 -B -m verification.arithmetic.saved_flags --stress
 python3 -B -m verification.arithmetic.when_flags
 python3 -B -m verification.arithmetic.when_state
+python3 -B -m verification.arithmetic.flag_cells --seeds 32
 python3 -B -m verification.arithmetic.flag_identity --pairs 40
 python3 -B -m verification.arithmetic.boolean --cross
 python3 -B -m verification.loops.flags --cross

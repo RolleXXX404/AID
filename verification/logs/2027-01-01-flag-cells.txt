@@ -1,0 +1,50 @@
+0 {'TypeError': 40, 'E24': 46, 'InvalidGraph': 28, 'OK': 30, 'E17': 8} -> {'OK': 98, 'E24': 46, 'E17': 8}
+1 {'TypeError': 38, 'E24': 46, 'InvalidGraph': 30, 'OK': 30, 'E17': 8} -> {'OK': 98, 'E24': 46, 'E17': 8}
+2 {'TypeError': 38, 'E24': 46, 'InvalidGraph': 30, 'OK': 30, 'E17': 8} -> {'OK': 98, 'E24': 46, 'E17': 8}
+3 {'TypeError': 42, 'E24': 46, 'InvalidGraph': 28, 'OK': 28, 'E17': 8} -> {'OK': 98, 'E24': 46, 'E17': 8}
+4 {'TypeError': 38, 'E24': 46, 'InvalidGraph': 30, 'OK': 30, 'E17': 8} -> {'OK': 98, 'E24': 46, 'E17': 8}
+5 {'TypeError': 42, 'E24': 46, 'InvalidGraph': 28, 'OK': 28, 'E17': 8} -> {'OK': 98, 'E24': 46, 'E17': 8}
+6 {'TypeError': 42, 'E24': 46, 'InvalidGraph': 28, 'OK': 28, 'E17': 8} -> {'OK': 98, 'E24': 46, 'E17': 8}
+7 {'TypeError': 38, 'E24': 46, 'InvalidGraph': 30, 'OK': 30, 'E17': 8} -> {'OK': 98, 'E24': 46, 'E17': 8}
+8 {'TypeError': 42, 'E24': 46, 'InvalidGraph': 28, 'OK': 28, 'E17': 8} -> {'OK': 98, 'E24': 46, 'E17': 8}
+9 {'TypeError': 40, 'E24': 46, 'InvalidGraph': 28, 'OK': 30, 'E17': 8} -> {'OK': 98, 'E24': 46, 'E17': 8}
+10 {'TypeError': 42, 'E24': 46, 'InvalidGraph': 28, 'OK': 28, 'E17': 8} -> {'OK': 98, 'E24': 46, 'E17': 8}
+11 {'TypeError': 42, 'E24': 46, 'InvalidGraph': 28, 'OK': 28, 'E17': 8} -> {'OK': 98, 'E24': 46, 'E17': 8}
+12 {'TypeError': 42, 'E24': 46, 'InvalidGraph': 28, 'OK': 28, 'E17': 8} -> {'OK': 98, 'E24': 46, 'E17': 8}
+13 {'TypeError': 38, 'E24': 46, 'InvalidGraph': 30, 'OK': 30, 'E17': 8} -> {'OK': 98, 'E24': 46, 'E17': 8}
+14 {'TypeError': 42, 'E24': 46, 'InvalidGraph': 28, 'OK': 28, 'E17': 8} -> {'OK': 98, 'E24': 46, 'E17': 8}
+15 {'TypeError': 40, 'E24': 46, 'InvalidGraph': 28, 'OK': 30, 'E17': 8} -> {'OK': 98, 'E24': 46, 'E17': 8}
+16 {'TypeError': 38, 'E24': 46, 'InvalidGraph': 30, 'OK': 30, 'E17': 8} -> {'OK': 98, 'E24': 46, 'E17': 8}
+17 {'TypeError': 38, 'E24': 46, 'InvalidGraph': 30, 'OK': 30, 'E17': 8} -> {'OK': 98, 'E24': 46, 'E17': 8}
+18 {'TypeError': 38, 'E24': 46, 'InvalidGraph': 30, 'OK': 30, 'E17': 8} -> {'OK': 98, 'E24': 46, 'E17': 8}
+19 {'TypeError': 38, 'E24': 46, 'InvalidGraph': 30, 'OK': 30, 'E17': 8} -> {'OK': 98, 'E24': 46, 'E17': 8}
+20 {'TypeError': 38, 'E24': 46, 'InvalidGraph': 30, 'OK': 30, 'E17': 8} -> {'OK': 98, 'E24': 46, 'E17': 8}
+21 {'TypeError': 42, 'E24': 46, 'InvalidGraph': 28, 'OK': 28, 'E17': 8} -> {'OK': 98, 'E24': 46, 'E17': 8}
+22 {'TypeError': 38, 'E24': 46, 'InvalidGraph': 30, 'OK': 30, 'E17': 8} -> {'OK': 98, 'E24': 46, 'E17': 8}
+23 {'TypeError': 42, 'E24': 46, 'InvalidGraph': 28, 'OK': 28, 'E17': 8} -> {'OK': 98, 'E24': 46, 'E17': 8}
+24 {'TypeError': 38, 'E24': 46, 'InvalidGraph': 30, 'OK': 30, 'E17': 8} -> {'OK': 98, 'E24': 46, 'E17': 8}
+25 {'TypeError': 42, 'E24': 46, 'InvalidGraph': 28, 'OK': 28, 'E17': 8} -> {'OK': 98, 'E24': 46, 'E17': 8}
+26 {'TypeError': 38, 'E24': 46, 'InvalidGraph': 30, 'OK': 30, 'E17': 8} -> {'OK': 98, 'E24': 46, 'E17': 8}
+27 {'TypeError': 42, 'E24': 46, 'InvalidGraph': 28, 'OK': 28, 'E17': 8} -> {'OK': 98, 'E24': 46, 'E17': 8}
+28 {'TypeError': 38, 'E24': 46, 'InvalidGraph': 30, 'OK': 30, 'E17': 8} -> {'OK': 98, 'E24': 46, 'E17': 8}
+29 {'TypeError': 42, 'E24': 46, 'InvalidGraph': 28, 'OK': 28, 'E17': 8} -> {'OK': 98, 'E24': 46, 'E17': 8}
+30 {'TypeError': 42, 'E24': 46, 'InvalidGraph': 28, 'OK': 28, 'E17': 8} -> {'OK': 98, 'E24': 46, 'E17': 8}
+31 {'TypeError': 38, 'E24': 46, 'InvalidGraph': 30, 'OK': 30, 'E17': 8} -> {'OK': 98, 'E24': 46, 'E17': 8}
+663ebbf912f6e7ce5e2d076018ef670d1d36dc79 {'TypeError': 1278, 'E24': 1472, 'InvalidGraph': 926, 'OK': 932, 'E17': 256}
+PASS 4864 cases, stable IR and diagnostics
+aarch64 {'OK': 98, 'E24': 46, 'E17': 8}
+Checked debug and release cases 1..152 of 152
+PASS debug: 152 cases, 98 identical IR, 54 identical codes and positions (2 error codes)
+PASS release: 152 cases, 98 identical IR, 54 identical codes and positions (2 error codes)
+riscv64 {'OK': 98, 'E24': 46, 'E17': 8}
+Checked debug and release cases 1..152 of 152
+PASS debug: 152 cases, 98 identical IR, 54 identical codes and positions (2 error codes)
+PASS release: 152 cases, 98 identical IR, 54 identical codes and positions (2 error codes)
+x86_64 {'OK': 98, 'E24': 46, 'E17': 8}
+Checked debug and release cases 1..152 of 152
+PASS debug: 152 cases, 98 identical IR, 54 identical codes and positions (2 error codes)
+PASS release: 152 cases, 98 identical IR, 54 identical codes and positions (2 error codes)
+wasm32 {'OK': 98, 'E24': 46, 'E17': 8}
+Checked debug and release cases 1..152 of 152
+PASS debug: 152 cases, 98 identical IR, 54 identical codes and positions (2 error codes)
+PASS release: 152 cases, 98 identical IR, 54 identical codes and positions (2 error codes)

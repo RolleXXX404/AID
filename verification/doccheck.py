@@ -286,14 +286,19 @@ def check_guides():
     indexed = compile_source(lookup)
     require([run(indexed,'lookup',[k, [10,11,12,13]])['result'] for k in range(5)] == [10,9,12,13,9],
             'when range or list drift')
-    flags, threshold, saved, captured, selection = examples(
-        'boolean.md', 'proc toggle(', 'proc above(', 'proc fetch(', 'proc fetch_ready(', 'proc selected('
+    flags, threshold, saved, division, captured, selection = examples(
+        'boolean.md', 'proc toggle(', 'proc above(', 'proc fetch(', 'proc quotient(',
+        'proc fetch_ready(', 'proc selected('
     )
     toggler, above = compile_source(flags), compile_source(threshold)
     for bit in (True, False):
         require(run(toggler, 'toggle', [bit])['result'] is not bit, 'boolean result drift')
     for n, d in ((10, 0), (12, 4), (7, 4)):
         require(run(above, 'above', [n,d])['result'] is (d != 0 and n // d > 2), 'boolean guard drift')
+    quotient = compile_source(division)
+    for divisor, expected in ((2, [-3, -1]), (0, [7, 7]), (-1, [7, 7])):
+        results = [run(quotient, 'quotient', [-7, [divisor], bit])['result'] for bit in (True, False)]
+        require(results == expected, 'boolean join changed checked division')
     fetch = compile_source(saved)
     require([run(fetch,'fetch',[i,[5,6,7,8]])['result'] for i in (0,3,4)] == [5,8,9],
             'saved boolean bound drift')

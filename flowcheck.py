@@ -198,6 +198,26 @@ class Cell:
     cast: Domain | None
     excluded: int
 
+    @staticmethod
+    def joined(cells, common):
+        """Join snapshots of one location, independent of edge selection."""
+        head = cells[0]
+        last = head.last if head.last in common else None
+        low, high = head.bounds
+        zero, one = head.bits
+        cast, excluded = head.cast, head.excluded
+        for other in cells[1:]:
+            low = min(low, other.bounds[0])
+            high = max(high, other.bounds[1])
+            excluded &= other.excluded
+            zero &= other.bits[0]
+            one &= other.bits[1]
+            if last != other.last:
+                last = None
+            if cast != other.cast:
+                cast = None
+        return Cell(last, (low, high), (zero, one), cast, excluded)
+
 
 @dataclass(frozen=True, slots=True, eq=False)
 class TestPath:
@@ -1011,13 +1031,13 @@ class Verifier:
             # The phi itself still needs the original prefix, so its unique
             # remaining input can justify the tests between the two prefixes.
             prefix = TestPath.common(frames)
-            excluded = ()
+            excluded_edges = set()
             if len(possible) < len(frames):
-                excluded = {label for label, edge in edges.items()
-                            if edge.dead and TestPath.contradicted(edge.trail, prefix)}
+                excluded_edges = {label for label, edge in edges.items()
+                                  if edge.dead and TestPath.contradicted(edge.trail, prefix)}
             merged.trail = prefix
-            if excluded and len(excluded) < len(edges):
-                merged.trail = TestPath.common([f for label, f in edges.items() if label not in excluded])
+            if excluded_edges and len(excluded_edges) < len(edges):
+                merged.trail = TestPath.common([f for label, f in edges.items() if label not in excluded_edges])
         require(all(first.rights.compatible(f.rights) for f in frames[1:]), 'ownership mismatch at join')
         merged.rights=first.rights.fork()
         merged.dead = not possible
@@ -1029,22 +1049,7 @@ class Verifier:
         merged.fitted = frozenset.intersection(*(f.fitted for f in possible))
         merged.sums = SumLimits.join([f.sums for f in possible])
         for key in set.intersection(*(set(f.cells) for f in possible)):
-            cells = [f.cells[key] for f in possible]
-            head = cells[0]
-            last = head.last if head.last in common else None
-            zero, one = head.bits
-            cast = head.cast
-            excluded = head.excluded
-            for other in cells[1:]:
-                excluded &= other.excluded
-                if last != other.last:
-                    last = None
-                if cast != other.cast:
-                    cast = None
-                zero &= other.bits[0]
-                one &= other.bits[1]
-            limits = min(c.bounds[0] for c in cells), max(c.bounds[1] for c in cells)
-            merged.cells[key] = Cell(last, limits, (zero, one), cast, excluded)
+            merged.cells[key] = Cell.joined([f.cells[key] for f in possible], common)
         for i, value in first.fields.items():
             if all(f.fields[i] == value for f in frames):
                 merged.fields[i] = value
@@ -1065,8 +1070,8 @@ class Verifier:
                     pairs.append((edges[label], ref))
                 self.define(merged, phi.result, merged.inherit(phi.result, pairs))
                 if phi.result.width == 1:
-                    if excluded:
-                        pairs = [(edges[label], ref) for label, ref in phi.incoming if label not in excluded]
+                    if excluded_edges:
+                        pairs = [(edges[label], ref) for label, ref in phi.incoming if label not in excluded_edges]
                     self.boolean_phi(phi.result, pairs, prefix)
                 count+=1
                 continue
