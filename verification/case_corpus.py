@@ -21,6 +21,8 @@ NAMES = (
     'contracts/relay',
     'contracts/fanout',
     'systems/retry',
+    'systems/flags',
+    'systems/short_circuit',
     'systems/values',
     'systems/modules',
     'systems/when',
@@ -68,6 +70,30 @@ def corpus():
     require(min(counts['actions'], counts['observations']) > 0, 'missing protocol cases')
 
 
+def truth_tables():
+    rows = 0
+    for width in range(1, 11):
+        names = [f'f{i}' for i in range(width)]
+        params = ','.join(f'{name}:bool' for name in names)
+        expr = names[0]
+        for flag in names[1:]:
+            expr = f'({expr} != {flag})'
+        src = f'proc odd({params})->bool uses[]{{return {expr};}}'.encode()
+        table = evaluate(src, 'odd', truth_table=True, rust=True)
+        require(table['status'] == 'generated' and table['truth_table']['complete'], 'incomplete domain')
+        require(table['checked'] == len(table['cases']) == 1 << width, 'wrong number of rows')
+        for number, item in enumerate(table['cases']):
+            bits = [x == '1' for x in f'{number:0{width}b}']
+            require(same(item['args'], bits), 'noncanonical bit or order')
+            require(item['output']['result'] is bool(number.bit_count() & 1), 'incorrect parity')
+            rows += 1
+    src = render(['truth', '--example']).encode()
+    result = evaluate(src, 'both', against='first', truth_table=True, rust=True)
+    require(result['status'] == 'difference' and same(result['reduced']['args'], [True, False]),
+            'missed a row in the guide example')
+    print(f'PASS truth tables: {rows} rows, 1..10 flags and the guide counterexample', flush=True)
+
+
 def exercise():
     with TemporaryDirectory() as work:
         d = Path(work)
@@ -107,5 +133,6 @@ def exercise():
 
 
 if __name__ == '__main__':
+    truth_tables()
     exercise()
     corpus()

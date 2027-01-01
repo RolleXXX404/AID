@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 from collections import Counter
 from hashlib import sha256
+from itertools import product
 from pathlib import Path
 import re
 import subprocess
@@ -12,7 +13,7 @@ import sys
 
 from case_domain import Admission
 from flow import Compute
-from library.cases import normalize, require, samples, shape, shrink, words
+from library.cases import Word, normalize, require, samples, shape, shrink, words
 from mutation_model import observable, trace
 from tool_reports import parse, public_procedure, publish, same, verify_source
 
@@ -158,6 +159,7 @@ def evaluate(
     observe='effects',
     seed=0,
     count=None,
+    truth_table=False,
     ranges=None,
     args=None,
     max_words=1 << 20,
@@ -180,6 +182,16 @@ def evaluate(
     require(type(max_words) is int and max_words > 0, 'expected a positive input budget')
     require(type(max_shrinks) is int and max_shrinks >= 0, 'expected a nonnegative reduction budget')
     require(type(enabled_only) is bool, 'expected a boolean enabled_only flag')
+    require(type(truth_table) is bool, 'expected a boolean truth_table flag')
+    if truth_table:
+        require(
+            args is None and model is None and session is None and trace_report is None,
+            '--truth-table cannot be combined with an explicit input, model, trace or session',
+        )
+        require(
+            seed == 0 and count is None and max_draws is None and not ranges,
+            '--truth-table uses a fixed order and size without random draws or ranges',
+        )
     require(not enabled_only or model is not None, '--enabled-only requires --model')
     require(type(watch) in (tuple, list), 'expected watch bindings')
     if session is not None:
@@ -205,7 +217,7 @@ def evaluate(
     if args is not None or trace_report is not None:
         require(count in (None, 1), 'one explicit input requires count 1')
         count = 1
-    elif model is None and count is None:
+    elif model is None and count is None and not truth_table:
         count = 16
     require(isinstance(proc, str) and proc, 'expected a procedure name')
     ranges = dict(ranges or {})
@@ -261,7 +273,23 @@ def evaluate(
     journal = None
     if admission.checks:
         report['where'] = admission.rows
-    if model is not None:
+    if truth_table:
+        require(
+            spec and all(isinstance(item, Word) and item.boolean for item in spec),
+            '--truth-table requires one or more arguments, all bool',
+        )
+        names = [name.s for name, _ in left.exports[a].params]
+        report.update(input='truth_table', drawn=0, truth_table=dict(parameters=names, complete=False))
+        # Check the word budget before forming the product or a potentially
+        # enormous decimal row count. The first parameter varies slowest.
+        if len(spec) > max_words.bit_length():
+            return dict(report, status='unknown', cutoff='input_words')
+        count = 1 << len(spec)
+        report['requested'] = count
+        if cost * count > max_words:
+            return dict(report, status='unknown', cutoff='input_words', required_words=cost * count)
+        cases = (list(row) for row in product((False, True), repeat=len(spec)))
+    elif model is not None:
         from case_reachable import Reachable
 
         if session is not None:
@@ -323,13 +351,21 @@ def evaluate(
 
     generated = []
     for number, data in enumerate(cases, 1):
+        if truth_table:
+            # Independently check the row number before filtering. The count
+            # alone would not reveal a duplicate row replacing a missing one.
+            if len(data) != len(spec) or any(
+                type(bit) is not bool or bit != bool((number - 1) & (1 << k))
+                for k, bit in enumerate(reversed(data))
+            ):
+                return dict(report, status='unknown', cutoff='incomplete_truth_table')
         if reachable is not None:
             if (report['drawn'] + 1) * cost > max_words:
                 return dict(report, status='unknown', cutoff='input_words')
             if journal is not None and reachable.state(data) not in reachable.ids:
                 return dict(report, status='unknown', cutoff='session_unreachable_state', at=number)
             reachable.accepts(data, explicit=True)
-        if admission.checks or reachable is not None:
+        if admission.checks or reachable is not None or truth_table:
             report['drawn'] += 1
         if admission.checks and not admission.accepts(
             data, explicit=args is not None or journal is not None
@@ -405,6 +441,8 @@ def evaluate(
                 not original['prefix']['same_states'] or example['prefix']['same_states'],
                 'lost the common prefix during reduction',
             )
+        if truth_table:
+            report['truth_table']['complete'] = report['drawn'] == count
         return dict(
             report,
             status='difference',
@@ -413,7 +451,13 @@ def evaluate(
             reduced=example,
             shrink=stats,
         )
-    if reachable is not None:
+    if truth_table:
+        if report['drawn'] != count:
+            return dict(report, status='unknown', cutoff='incomplete_truth_table')
+        if not report['checked']:
+            return dict(report, status='unknown', cutoff='empty_domain')
+        report['truth_table']['complete'] = True
+    elif reachable is not None:
         if report['checked'] == 0:
             return dict(report, status='unknown', cutoff='empty_domain')
         if peer is None:
@@ -429,7 +473,7 @@ def main(argv):
     from finite_session import journal_options
 
     parser = argparse.ArgumentParser(prog='aid cases', description=__doc__, allow_abbrev=False)
-    parser.add_argument('source', type=Path)
+    parser.add_argument('source', type=Path, help='AID source (- for stdin)')
     parser.add_argument('--proc', required=True)
     parser.add_argument(
         '--against', help='other public procedure, default is the same name with --reference'
@@ -442,6 +486,9 @@ def main(argv):
         '--count', type=int, help='default 16 random inputs, one explicit input or the whole model'
     )
     explicit = parser.add_mutually_exclusive_group()
+    explicit.add_argument(
+        '--truth-table', action='store_true', help='enumerate all bool input combinations, false first'
+    )
     explicit.add_argument('--args', help='test or reduce one AID input as a JSON argument array')
     explicit.add_argument(
         '--from-trace', type=Path, help='verify a failing model report and use the last command'
@@ -487,12 +534,13 @@ def main(argv):
             data = parse(opt.args.encode())
             require(type(data) is list, 'expected an argument array')
         result = evaluate(
-            opt.source.read_bytes(),
+            sys.stdin.buffer.read() if opt.source == Path('-') else opt.source.read_bytes(),
             opt.proc,
             reference=opt.reference.read_bytes() if opt.reference else None,
             against=opt.against,
             seed=opt.seed,
             count=opt.count,
+            truth_table=opt.truth_table,
             args=data,
             observe=opt.observe,
             max_words=opt.max_words,

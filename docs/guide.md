@@ -10,6 +10,7 @@ aid guide --search память
 aid guide --search NaN fp
 aid guide retry --example | aid check -
 aid guide before --example | aid prove - --group-claims 8
+aid guide truth --example | aid cases - --proc both --truth-table
 ```
 
 Справку также открывают `python3 -B aidc.py guide` и `target/release/aidc-rs guide`. Для просмотра не требуются сеть, LLVM или Z3. В исполняемый файл Rust встроены каталог, примеры и пояснения к кодам ошибок. Для отдельного запуска Python достаточно `aid`, [aidguide.py](../aidguide.py), [guide.txt](../guide.txt), [diagnostic-help.txt](../diagnostic-help.txt) и интерпретатора. Проверка примера выполняется отдельной командой со штатными зависимостями компилятора.
@@ -20,6 +21,7 @@ aid guide before --example | aid prove - --group-claims 8
 |---|---|
 | `aid guide` | Указатель тем |
 | `aid guide bounds` | Правило проверки индекса, пример и глава руководства |
+| `aid guide truth` | [Таблица истинности](cases.md#таблица-истинности) и пример различия между двумя процедурами |
 | `aid guide in` | Проверку целого диапазона и безопасный переход от номера к индексу |
 | `aid guide loan` | Полное определение читающей функции, вызов с `&s`, передачу владения и `drop` |
 | `aid guide --policy` | Действия из перечисления и проверку завершения диспетчера |

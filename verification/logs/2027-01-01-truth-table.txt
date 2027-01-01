@@ -1,0 +1,37 @@
+$ python3 -B -m verification.guide
+PASS debug Python and Rust package version 0.1.0
+PASS aid-debug bool stdin and 6 exact diagnostic spans and hints
+PASS aid-debug 472 CLI comparisons 78 diagnostics 35 identical examples 39 claims, embedded help with empty PATH
+PASS release Python and Rust package version 0.1.0
+PASS aid-release bool stdin and 6 exact diagnostic spans and hints
+PASS aid-release 472 CLI comparisons 78 diagnostics 35 identical examples 39 claims, embedded help with empty PATH
+PASS standalone Python guide, no compiler, external tools or additional files
+
+$ python3 -B -m verification.case_corpus
+PASS truth tables: 2046 rows, 1..10 flags and the guide counterexample
+PASS example difference 2 {'status': 'local', 'attempts': 11, 'accepted': 1}
+PASS two sources difference 2 {'status': 'local', 'attempts': 11, 'accepted': 1}
+PASS input difference 1 {'status': 'local', 'attempts': 11, 'accepted': 1}
+PASS sample sampled 16
+PASS cut unknown 0
+PASS reduction budget difference 1 {'status': 'unknown', 'cutoff': 'shrink_budget', 'attempts': 1, 'accepted': 0}
+PASS completion Python execution and Rust IR, cumulative {'procedures': 1, 'cases': 16, 'observations': 0, 'actions': 16, 'events': 41}
+PASS wire/msg_info Python execution and Rust IR, cumulative {'procedures': 3, 'cases': 48, 'observations': 0, 'actions': 16, 'events': 41}
+PASS contracts/relay Python execution and Rust IR, cumulative {'procedures': 4, 'cases': 64, 'observations': 0, 'actions': 48, 'events': 96}
+PASS contracts/fanout Python execution and Rust IR, cumulative {'procedures': 5, 'cases': 80, 'observations': 0, 'actions': 96, 'events': 177}
+PASS systems/retry Python execution and Rust IR, cumulative {'procedures': 7, 'cases': 112, 'observations': 19, 'actions': 112, 'events': 227}
+PASS systems/flags Python execution and Rust IR, cumulative {'procedures': 11, 'cases': 176, 'observations': 19, 'actions': 112, 'events': 227}
+PASS systems/short_circuit Python execution and Rust IR, cumulative {'procedures': 13, 'cases': 208, 'observations': 78, 'actions': 112, 'events': 286}
+PASS systems/values Python execution and Rust IR, cumulative {'procedures': 17, 'cases': 272, 'observations': 78, 'actions': 112, 'events': 288}
+PASS systems/modules Python execution and Rust IR, cumulative {'procedures': 18, 'cases': 288, 'observations': 78, 'actions': 112, 'events': 288}
+PASS systems/when Python execution and Rust IR, cumulative {'procedures': 20, 'cases': 320, 'observations': 78, 'actions': 128, 'events': 313}
+PASS systems/address Python execution and Rust IR, cumulative {'procedures': 22, 'cases': 352, 'observations': 78, 'actions': 144, 'events': 365}
+PASS systems/slices Python execution and Rust IR, cumulative {'procedures': 24, 'cases': 384, 'observations': 78, 'actions': 144, 'events': 437}
+PASS systems/workspace Python execution and Rust IR, cumulative {'procedures': 25, 'cases': 400, 'observations': 78, 'actions': 144, 'events': 957}
+PASS systems/edit_blocks Python execution and Rust IR, cumulative {'procedures': 26, 'cases': 416, 'observations': 78, 'actions': 144, 'events': 965}
+PASS systems/blocks Python execution and Rust IR, cumulative {'procedures': 29, 'cases': 464, 'observations': 78, 'actions': 144, 'events': 998}
+PASS systems/ownership Python execution and Rust IR, cumulative {'procedures': 32, 'cases': 512, 'observations': 78, 'actions': 176, 'events': 1277}
+PASS arithmetic/signed Python execution and Rust IR, cumulative {'procedures': 44, 'cases': 704, 'observations': 78, 'actions': 176, 'events': 1322}
+PASS arithmetic/floating Python execution and Rust IR, cumulative {'procedures': 61, 'cases': 976, 'observations': 78, 'actions': 176, 'events': 1460}
+PASS arithmetic/division Python execution and Rust IR, cumulative {'procedures': 64, 'cases': 1024, 'observations': 78, 'actions': 176, 'events': 1536}
+PASS models/rewind Python execution and Rust IR, cumulative {'procedures': 69, 'cases': 1104, 'observations': 78, 'actions': 176, 'events': 1634}
