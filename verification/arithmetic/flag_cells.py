@@ -4,7 +4,6 @@ from argparse import ArgumentParser
 from collections import Counter
 import json
 import os
-from pathlib import Path
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
@@ -12,6 +11,7 @@ from tempfile import TemporaryDirectory
 from aidllvm import TARGETS
 from objectinfo import require
 from verification.frontend import OUT, ROOT
+from verification.local_control import extract
 from verification.rust_frontend import Corpus
 
 BASE = '663ebbf912f6e7ce5e2d076018ef670d1d36dc79'
@@ -66,13 +66,7 @@ def compare(seeds):
     totals = Counter()
     reference = None
     with TemporaryDirectory(prefix='aid-flag-cells-') as name:
-        archive = subprocess.check_output(
-            ['git', '--no-replace-objects', 'archive', BASE],
-            cwd=ROOT,
-            timeout=120,
-            env=dict(os.environ, GIT_NO_LAZY_FETCH='1', GIT_ALLOW_PROTOCOL='file'),
-        )
-        subprocess.run(['tar', '-xf', '-'], cwd=Path(name), input=archive, timeout=120, check=True)
+        extract(name, BASE)
         for seed in range(seeds):
             old = decisions(name, seed, inputs, 'control')
             new = decisions(ROOT, seed, inputs, 'candidate')

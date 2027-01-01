@@ -1,0 +1,42 @@
+Local inputs 138, 349213 bytes, group=1, control=18d86d7b2b01bab187fb7f0d5d419e3d4a4dd182
+Input manifest 3beb773d53d5e609e0e3be521a5007783fd2a5b358c6caf32561c83353cd398d
+IR AID-Scope/aid/reader.aid: 7242 -> 7211 bytes
+  O0 object 2488 -> 2480 bytes, object and assembly equal=False
+  O1 object 1080 -> 1080 bytes, object and assembly equal=True
+  O2 object 1120 -> 1120 bytes, object and assembly equal=True
+  O3 object 1176 -> 1176 bytes, object and assembly equal=True
+IR AID-Scope/aid/trace.aid: 5340 -> 5309 bytes
+  O0 object 2632 -> 2624 bytes, object and assembly equal=False
+  O1 object 1368 -> 1368 bytes, object and assembly equal=True
+  O2 object 1368 -> 1368 bytes, object and assembly equal=True
+  O3 object 1368 -> 1368 bytes, object and assembly equal=True
+IR AID-Scope/experiments/distill-original.aid: 4563 -> 4532 bytes
+  O0 object 1680 -> 1664 bytes, object and assembly equal=False
+  O1 object 864 -> 864 bytes, object and assembly equal=True
+  O2 object 904 -> 904 bytes, object and assembly equal=True
+  O3 object 960 -> 960 bytes, object and assembly equal=True
+IR AID-Scope/experiments/reader-original.aid: 7165 -> 7134 bytes
+  O0 object 2336 -> 2320 bytes, object and assembly equal=False
+  O1 object 1080 -> 1080 bytes, object and assembly equal=True
+  O2 object 1120 -> 1120 bytes, object and assembly equal=True
+  O3 object 1176 -> 1176 bytes, object and assembly equal=True
+UNKNOWN AID-Strata/aid/fleet.aid ['E74 117 46', 'E74 117 46', 'OK', 'E74 117 46']
+IR AID-Strata/aid/floor.aid: 4127 -> 4032 bytes
+  O0 object 2208 -> 2168 bytes, object and assembly equal=False
+  O1 object 1120 -> 1112 bytes, object and assembly equal=False
+  O2 object 1120 -> 1112 bytes, object and assembly equal=False
+  O3 object 1120 -> 1112 bytes, object and assembly equal=False
+IR Harbor/src/gate.aid: 1481 -> 1450 bytes
+  O0 object 1104 -> 1088 bytes, object and assembly equal=False
+  O1 object 672 -> 672 bytes, object and assembly equal=True
+  O2 object 672 -> 672 bytes, object and assembly equal=True
+  O3 object 672 -> 672 bytes, object and assembly equal=True
+UNKNOWN Horizon/src/bracket.aid ['E74 34 35', 'E74 34 35', 'OK', 'OK']
+IR Vesper/aid/pilot.aid: 3355 -> 3212 bytes
+  O0 object 1688 -> 1640 bytes, object and assembly equal=False
+  O1 object 768 -> 768 bytes, object and assembly equal=True
+  O2 object 768 -> 768 bytes, object and assembly equal=True
+  O3 object 768 -> 768 bytes, object and assembly equal=True
+Per-file comparison {'identical_ir': 85, 'identical_optimized': 6, 'unknown': 2, 'different_optimized': 1, 'same_refusal': 44}
+Python/Rust control {('OK', 'OK'): 92, ('E74', 'E74'): 2, ('E72', 'E72'): 6, ('E55', 'E55'): 1, ('E04', 'E04'): 11, ('E02', 'E02'): 8, ('E80', 'E80'): 4, ('E16', 'E16'): 1, ('E77', 'E77'): 3, ('E78', 'E78'): 1, ('E94', 'E94'): 2, ('E95', 'E95'): 1, ('E32', 'E32'): 1, ('E70', 'E70'): 1, ('E88', 'E88'): 2, ('E85', 'E85'): 2}
+Python/Rust candidate {('OK', 'OK'): 93, ('OK', 'E74'): 1, ('E72', 'E72'): 6, ('E55', 'E55'): 1, ('E04', 'E04'): 11, ('E02', 'E02'): 8, ('E80', 'E80'): 4, ('E16', 'E16'): 1, ('E77', 'E77'): 3, ('E78', 'E78'): 1, ('E94', 'E94'): 2, ('E95', 'E95'): 1, ('E32', 'E32'): 1, ('E70', 'E70'): 1, ('E88', 'E88'): 2, ('E85', 'E85'): 2}

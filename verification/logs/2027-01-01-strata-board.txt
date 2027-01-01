@@ -1,0 +1,82 @@
+PASS python E72, layout=0, cell=272, wall 1 -> 0
+PASS rust E72, layout=0, cell=264, wall 1 -> 0
+AArch64 O0 18d86d7 -> candidate, object 2208 -> 2168, only str_wall differs, body 548 -> 512 bytes
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 O0 per profile 3 x 4638 calls, differences 0 / 0 / 14
+AArch64 O1 18d86d7 -> candidate, object 1120 -> 1112, only str_wall differs, body 176 -> 172 bytes
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 O1 per profile 3 x 4638 calls, differences 0 / 0 / 14
+AArch64 O2 18d86d7 -> candidate, object 1120 -> 1112, only str_wall differs, body 176 -> 172 bytes
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 O2 per profile 3 x 4638 calls, differences 0 / 0 / 14
+AArch64 O3 18d86d7 -> candidate, object 1120 -> 1112, only str_wall differs, body 176 -> 172 bytes
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 O3 per profile 3 x 4638 calls, differences 0 / 0 / 14
+PASS QEMU user riscv64 3 CPU profiles
+PASS QEMU user riscv64 3 CPU profiles
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 O0 per profile 3 x 4638 calls, differences 0 / 0 / 14
+PASS QEMU user riscv64 3 CPU profiles
+PASS QEMU user riscv64 3 CPU profiles
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 O1 per profile 3 x 4638 calls, differences 0 / 0 / 14
+PASS QEMU user riscv64 3 CPU profiles
+PASS QEMU user riscv64 3 CPU profiles
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 O2 per profile 3 x 4638 calls, differences 0 / 0 / 14
+PASS QEMU user riscv64 3 CPU profiles
+PASS QEMU user riscv64 3 CPU profiles
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 O3 per profile 3 x 4638 calls, differences 0 / 0 / 14
+PASS QEMU user x86_64 1 CPU profiles
+PASS QEMU user x86_64 1 CPU profiles
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 O0 per profile 3 x 4638 calls, differences 0 / 0 / 14
+PASS QEMU user x86_64 1 CPU profiles
+PASS QEMU user x86_64 1 CPU profiles
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 O1 per profile 3 x 4638 calls, differences 0 / 0 / 14
+PASS QEMU user x86_64 1 CPU profiles
+PASS QEMU user x86_64 1 CPU profiles
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 O2 per profile 3 x 4638 calls, differences 0 / 0 / 14
+PASS QEMU user x86_64 1 CPU profiles
+PASS QEMU user x86_64 1 CPU profiles
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 O3 per profile 3 x 4638 calls, differences 0 / 0 / 14
+PASS Node Wasm32 C11 guest, zero imports
+PASS Node Wasm32 C11 guest, zero imports
+PASS Node Wasm32 C11 guest, zero imports
+PASS wasm32 O0 per profile 3 x 4638 calls, differences 0 / 0 / 14
+PASS Node Wasm32 C11 guest, zero imports
+PASS Node Wasm32 C11 guest, zero imports
+PASS Node Wasm32 C11 guest, zero imports
+PASS wasm32 O1 per profile 3 x 4638 calls, differences 0 / 0 / 14
+PASS Node Wasm32 C11 guest, zero imports
+PASS Node Wasm32 C11 guest, zero imports
+PASS Node Wasm32 C11 guest, zero imports
+PASS wasm32 O2 per profile 3 x 4638 calls, differences 0 / 0 / 14
+PASS Node Wasm32 C11 guest, zero imports
+PASS Node Wasm32 C11 guest, zero imports
+PASS Node Wasm32 C11 guest, zero imports
+PASS wasm32 O3 per profile 3 x 4638 calls, differences 0 / 0 / 14

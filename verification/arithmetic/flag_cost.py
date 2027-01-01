@@ -13,6 +13,8 @@ import sys
 from tempfile import TemporaryDirectory
 from time import perf_counter_ns
 
+from verification.local_control import extract
+
 BASE = '49e9cc91db5d7fb16dfa7c892c42cc6d966a1983'
 BEFORE_JOINS = '9812a1789dd4b5402c19706bc784cb6db2072c12'
 ROOT = Path(__file__).resolve().parents[2]
@@ -130,10 +132,7 @@ def main():
         old = Path(work)
         if opt.joins:
             control = 'full frontend from ' + BEFORE_JOINS
-            data = subprocess.check_output(
-                ['git', '--no-replace-objects', 'archive', BEFORE_JOINS], cwd=ROOT, timeout=120
-            )
-            subprocess.run(['tar', '-xf', '-'], cwd=old, input=data, timeout=120, check=True)
+            extract(old, BEFORE_JOINS)
         else:
             control = 'flowcheck.py from ' + BASE
             (old / 'flowcheck.py').write_bytes(

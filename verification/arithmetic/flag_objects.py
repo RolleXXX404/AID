@@ -18,7 +18,8 @@ from objectinfo import require
 from verification.arithmetic.flag_identity import BASE
 from verification.arithmetic.saved_flags import mixed
 from verification.c11 import exercise
-from verification.frontend import OUT, ROOT
+from verification.frontend import OUT
+from verification.local_control import extract, release
 from verification.native import native_target
 
 HERE = Path(__file__).resolve()
@@ -27,27 +28,8 @@ HEADER = 'proc f(x:u32,y:u32,b:bool,t:view<u32,4>)->u32 uses[read(t)]{'
 
 
 def baseline(folder, *, revision=BASE):
-    archive = subprocess.check_output(
-        ['git', '--no-replace-objects', 'archive', revision], cwd=ROOT, timeout=120
-    )
-    subprocess.run(['tar', '-x', '-f', '-'], cwd=folder, input=archive, check=True, timeout=120)
-    subprocess.run(
-        [
-            'cargo',
-            'build',
-            '--release',
-            '--offline',
-            '--locked',
-            '--example',
-            'check_corpus',
-            '--target-dir',
-            'target',
-        ],
-        cwd=folder,
-        timeout=360,
-        check=True,
-    )
-    return folder / 'target/release/examples/check_corpus'
+    extract(folder, revision)
+    return release(folder, example=True)
 
 
 def compile_batch(binary, target, texts):
