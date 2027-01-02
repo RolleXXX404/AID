@@ -109,6 +109,7 @@ const CHAIN_CHECK: &str = concat!(
     "(using-params ctx-simplify :max-steps 5000) solve-eqs qfbv))",
 );
 const FLAT_CHECK: &str = "(check-sat-using (then simplify solve-eqs qfbv))";
+const INDUCTION_DIVISION: &str = "(check-sat-using (then simplify solve-eqs smt))";
 const SPLIT_CHECK: &str = concat!(
     "(check-sat-using (then simplify (using-params simplify :elim-and true) ",
     "(or-else split-clause skip) simplify solve-eqs qfbv))",
@@ -264,6 +265,15 @@ pub(crate) fn check_command(program: &str) -> &'static str {
     }
     let scalar = program.contains("; aid: scalar joins\n");
     if scalar || program.contains("; aid: event order\n") {
+        if scalar
+            && program.contains("; aid: induction only\n")
+            && !program.contains("; aid: event order\n")
+            && !program.contains("; aid: symbolic product\n")
+            && program.contains("(bvsdiv ")
+            && program.contains("(bvmul ")
+        {
+            return INDUCTION_DIVISION;
+        }
         let large = large_context(program);
         if scalar
             && program.contains("(bvmul ")

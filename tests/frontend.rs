@@ -1642,6 +1642,32 @@ fn named_store_offsets_do_not_truncate_or_repeat_observations() {
 }
 
 #[test]
+fn joined_divisions_use_the_full_induction_queries() {
+    let src = include_str!("../verification/arithmetic/induction_join.aid");
+    let m = compile(src, Target::Aarch64).unwrap();
+    let queries = m.postconditions_smt2().unwrap();
+    let text = &queries[0].1;
+    assert_eq!(
+        text.matches("(check-sat-using (then simplify solve-eqs smt))")
+            .count(),
+        2
+    );
+    for token in ["(bvsdiv ", "(bvmul ", "(= coverage #x00000001)"] {
+        assert!(text.contains(token));
+    }
+    for clause in ["i < 128", "i > 0", "1 / (128-i) <= 1"] {
+        error(&src.replace("i <= 128", clause), "E88");
+    }
+    error(
+        &src.replace(
+            "uses [write(data)]",
+            "uses [write(data)] ensures [result!=0]",
+        ),
+        "E72",
+    );
+}
+
+#[test]
 fn invariant_initialization_preservation_exit_and_no_vacuous_zero_trip() {
     for form in ["", " invariant[i<=1]"] {
         error(

@@ -3,6 +3,7 @@
 from hashlib import sha256
 from io import StringIO
 import json
+from pathlib import Path
 from unittest import TestCase
 from unittest.mock import patch
 
@@ -128,6 +129,36 @@ def shape(n, selects, *, arms=8, tag=''):
 
 
 class ProofStrategy(TestCase):
+    def test_induction_with_divisions_checks_the_full_formula_once(self):
+        source = (Path(__file__).resolve().parents[1] / 'verification/arithmetic/induction_join.aid').read_text('ascii')
+        for width in (1, 8):
+            with group_claims(width):
+                module, (proof,) = compile_with_proofs(source)
+                self.assertEqual(proof.query.count(solver.INDUCTION_DIVISION), 2)
+                self.assertIn('(bvsdiv ', proof.query)
+                self.assertIn('(bvmul ', proof.query)
+                self.assertIn('(= coverage #x00000001)', proof.query)
+                self.assertEqual(proof.invariant_checks, 2)
+                for clause in ('i < 128', 'i > 0', '1 / (128-i) <= 1'):
+                    with self.assertRaises(AidError) as err:
+                        compile_source(source.replace('i <= 128', clause))
+                    self.assertEqual(err.exception.code, 'E88')
+                with self.assertRaises(AidError) as err:
+                    compile_source(source.replace('uses [write(data)]', 'uses [write(data)] ensures [result!=0]'))
+                self.assertEqual(err.exception.code, 'E72')
+                full, (extra,) = compile_with_proofs(source.replace('uses [write(data)]', 'uses [write(data)] ensures [result==0]'))
+                self.assertNotIn(solver.INDUCTION_DIVISION, extra.query)
+                self.assertEqual(full.ir, module.ir)
+        with patch.object(solver, 'solve', side_effect=solver.Unknown(1, 'timeout')) as issue:
+            with self.assertRaises(AidError) as err:
+                compile_source(source)
+            self.assertEqual(issue.call_count, 1)
+            self.assertEqual(err.exception.code, 'E74')
+            self.assertEqual(err.exception.proof['strategy'], solver.INDUCTION_DIVISION)
+            self.assertEqual(err.exception.proof['condition'], 1)
+            self.assertEqual(err.exception.proof['query'], 2)
+            self.assertEqual(solver.check_command(err.exception.unproved_program), solver.INDUCTION_DIVISION)
+
     def test_timing_harness_rejects_partial_or_reordered_success(self):
         prefix = b''.join(f'(define-fun claim{i} () Bool true)\n'.encode() for i in range(3))
         pair = b'(push 1)\n(assert (not (and claim0 claim1)))\n(check-sat)\n(pop 1)\n'

@@ -465,6 +465,9 @@ class Obligations:
             self.claim(0, Value('true', 1))
             self.count = 1
         self.group_size = _group_size.get()
+        if (not proc.fp and self.invariants and not (self.calls or proc.ensures or proc.requires)
+                and any('(bvsdiv ' in line for line in self.lines)):
+            self.lines.append('; aid: induction only')
         if proc.fp:
             floatproof.finish_points(self, after_entry)
         self.windows = (

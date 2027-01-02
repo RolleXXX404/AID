@@ -1,0 +1,11 @@
+proc stripe(data: edit buffer<i32,128>, delta: i32) -> u32 uses [write(data)] {
+    for i in 0..128 invariant [i <= 128] {
+        let quotient = (delta +% i32(i)) / 5;
+        let color = when (quotient < 0) {
+            true -> quotient *% 29;
+            false -> quotient;
+        };
+        data[i] = color;
+    }
+    return 0;
+}

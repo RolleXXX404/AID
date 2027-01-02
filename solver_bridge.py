@@ -98,6 +98,9 @@ DIVISION_CHECK = '(check-sat-using (then simplify (using-params ctx-simplify :ma
 # Simplify reconverging Boolean paths before bit-blasting word products.
 # This tactic is selected before the first check. It never retries UNKNOWN.
 PRODUCT_JOINS = '(check-sat-using (then (using-params simplify :elim-and true) aig qfbv))'
+# The only claims concern loop entry and preservation. Word arithmetic
+# may enter through coverage alone. Keep the full query, including exits.
+INDUCTION_DIVISION = '(check-sat-using (then simplify solve-eqs smt))'
 MATRIX_EXTREMA = '(check-sat-using (then (using-params simplify :bv-sort-ac true) solve-eqs qfbv))'
 CHAIN_CHECK = (
     '(check-sat-using (then simplify solve-eqs elim-uncnstr simplify '
@@ -226,6 +229,10 @@ def check_command(program):
     # scalar phis before bit-blasting word-sized sums. Keep QF_BV and timeout.
     scalar = '; aid: scalar joins\n' in program
     if scalar or '; aid: event order\n' in program:
+        if (scalar and '; aid: induction only\n' in program and '; aid: event order\n' not in program
+                and '; aid: symbolic product\n' not in program and '(bvsdiv ' in program
+                and '(bvmul ' in program):
+            return INDUCTION_DIVISION
         large = large_context(program)
         # A long sequence of independent joins can also be costly even
         # when explicit sharing has avoided an exponential expansion.

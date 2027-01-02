@@ -3337,6 +3337,15 @@ impl<'a, 's> Proof<'a, 's> {
         if proc.ensures.is_empty() && proof.leading() == 0 {
             proof.claim(0, Symbol::new("true".into(), bool_ty()));
         }
+        if !proc.fp
+            && !proof.invariants.is_empty()
+            && proof.obligations.is_empty()
+            && proc.ensures.is_empty()
+            && proc.requires.is_empty()
+            && proof.smt.contains("(bvsdiv ")
+        {
+            proof.smt.push_str("; aid: induction only\n");
+        }
         let has_prefix = proof.input.contains_key("ordinal");
         if proc.fp && has_prefix && !proc.families.is_empty() {
             proof.smt.push_str("; aid: fp prefix members\n");
