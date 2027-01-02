@@ -2,6 +2,7 @@
 mod ast;
 mod casts;
 mod check;
+mod cost;
 mod diagnostic;
 pub mod guide;
 mod lexer;
@@ -61,6 +62,7 @@ pub struct Module<'s> {
     body: Body<'s>,
     symbols: Vec<String>,
     proofs: Vec<post::Snapshot>,
+    costs: Vec<cost::Report>,
     squares: std::collections::BTreeMap<String, SumSquares>,
 }
 
@@ -249,10 +251,16 @@ fn compile_request<'s>(
                 proof.name = full.clone();
             }
         }
+        if let Some(pkg) = &package {
+            for report in &mut compiled.costs {
+                report.rename(&pkg.names);
+            }
+        }
         Ok(Module {
             body: Body::Linked { normal, unfused },
             symbols: compiled.symbols,
             proofs: compiled.proofs,
+            costs: compiled.costs,
             squares: compiled.squares,
         })
     } else {
@@ -283,8 +291,11 @@ fn compile_unit<'s>(
         parser::parse_with_storage(lex, pool)
     }
     .map_err(|e| vec![*e])?;
-    let check::Verified { widths, proofs } =
-        check::verify(&program, target, keep_going, laws.group_size, laws.cache)?;
+    let check::Verified {
+        widths,
+        proofs,
+        costs,
+    } = check::verify(&program, target, keep_going, laws.group_size, laws.cache)?;
     let squares = sumsq::check(&program, &widths, laws.required, laws.names)?;
     for (name, &policy) in named {
         let matches: Vec<_> = program
@@ -330,11 +341,17 @@ fn compile_unit<'s>(
         }),
         symbols,
         proofs,
+        costs,
         squares,
     })
 }
 
 impl Module<'_> {
+    /// Conservative counts before optimization, with one row per source location.
+    pub fn cost_json(&self, name: Option<&str>) -> std::result::Result<String, String> {
+        cost::json(&self.costs, name)
+    }
+
     /// Only requested and structurally verified left folds are present.
     pub fn sumsq(&self, name: &str) -> Option<&SumSquares> {
         self.squares.get(name)

@@ -57,10 +57,11 @@ impl<'s> Parser<'s> {
             }
         };
         if self.current.text == "invariant" {
-            if start != 0 || stop > 65536 {
+            let maximum = crate::cost::limit(self.compute);
+            if start != 0 || stop > maximum {
                 return Err(at.error(
                     "E80",
-                    "an invariant needs a zero-based range with limit at most 65536",
+                    format!("an invariant needs a zero-based range with limit at most {maximum}, got {start}..{stop}"),
                 ));
             }
             return self.induction(at, depth, index, stop as u32, dynamic.then_some(end));
@@ -255,8 +256,10 @@ impl<'s> Parser<'s> {
             return Err(source.error("E94", "chunks needs a buffer"));
         }
         let count = parent.count / view.count;
-        if !parent.count.is_multiple_of(view.count) || !(1..=65536).contains(&count) {
-            return Err(marker.error("E80", "expected 1..65536 complete chunks without a tail"));
+        let maximum = crate::cost::limit(self.compute);
+        let tail = parent.count % view.count;
+        if tail != 0 || !(1..=maximum).contains(&u64::from(count)) {
+            return Err(marker.error("E80", format!("expected 1..{maximum} complete chunks without a tail, got {count} and {tail} remaining")));
         }
         let counter = self.push(index, Expr::Name);
         let size = self.push(self.exprs[length].at, Expr::Literal(u64::from(view.count)));

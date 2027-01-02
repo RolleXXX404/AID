@@ -59,6 +59,7 @@ def _helpers(module):
         key: (
             fn.effectful,
             fn.fp,
+            fn.compute,
             fn.write_fields,
             fn.result,
             fn.returns,
@@ -82,6 +83,7 @@ def _verify(original, clone, parameter, value, alias=None):
         or _shape(clone.params) != _shape(remaining)
         or groups != actual
         or clone.fp != original.fp
+        or clone.compute != original.compute
         or clone.internal != original.internal
         or clone.result != original.result
         or clone.returns != original.returns

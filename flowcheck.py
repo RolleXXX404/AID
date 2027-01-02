@@ -16,7 +16,7 @@ from syntax import has_fp_type
 from flow import Branch, Change, Checked, Compute, Finish, Graph, Jump, LoanRef, Phi, ScalarPhi, Ref, Slice, Stage, Store
 from flowshape import InvalidGraph, Representation, require
 from flow import Walk, Repeat, Step, SumLimits
-from syntax import MAX_DEPTH, MAX_STEPS, MAX_WALK
+from syntax import MAX_DEPTH, MAX_STEPS
 from ownership import Rights
 from syntax import MAX_CALL_DEPTH, MAX_CALLS, AidError, Domain, Procedure, Token
 
@@ -139,13 +139,18 @@ def shifted_bounds(a, b, c, d, width):
     return low, high
 
 
-def charge_call(at: Token, used: tuple[int, int], callee: tuple[int, int]) -> tuple[int, int]:
+def check_calls(at, depth, work, limit, detail):
+    if depth > MAX_CALL_DEPTH or work > limit:
+        at.fail('E79', f'call tree needs {work} calls (limit {limit}) at depth {depth} (limit {MAX_CALL_DEPTH})',
+                notes=detail() if detail else ())
+    return depth, work
+
+
+def charge_call(at: Token, used: tuple[int, int], callee: tuple[int, int], limit=MAX_CALLS, detail=None):
     """Include the call itself and the entire statically bounded subtree."""
     depth = max(used[0], callee[0] + 1)
     work = used[1] + callee[1] + 1
-    if depth > MAX_CALL_DEPTH or work > MAX_CALLS:
-        at.fail('E79', f'call tree exceeds depth {MAX_CALL_DEPTH} or {MAX_CALLS} calls')
-    return depth, work
+    return check_calls(at, depth, work, limit, detail)
 
 
 def charge_steps(at, steps):
@@ -154,12 +159,10 @@ def charge_steps(at, steps):
     return steps
 
 
-def charge_walk(at, count, before, after):
+def charge_walk(at, count, before, after, limit=MAX_CALLS, detail=None):
     depth, work = after
     work = before[1] + count * (work - before[1])
-    if work > MAX_CALLS:
-        at.fail('E79', f'call tree exceeds depth {MAX_CALL_DEPTH} or {MAX_CALLS} calls')
-    return depth, work
+    return check_calls(at, depth, work, limit, detail)
 
 
 @dataclass(frozen=True, slots=True)
@@ -914,6 +917,8 @@ class Verifier:
         self.walk_exits = {}
         self.nesting = {'entry': ()}
         require(not proc.requires or proc.internal, 'unverified external caller')
+        require(not proc.compute or all(t.kind in ('int', 'view') for _,t in proc.params),
+                'compute profile with protocol resources')
         require(proc.fp or (not fm.real(proc.returns) and not any(has_fp_type(t) for _, t in proc.params)),
                 'floating signature outside FP profile')
         require(not proc.fp or all(t.kind in ('int', 'view') for _,t in proc.params),
@@ -1296,8 +1301,9 @@ class Verifier:
             refine_edits(frame, fn, fn.ensures, args)
             require((w,inst.result.domain)==(fn.result,fn.returns), 'invalid call result')
             require(self.proc.fp or not fn.fp, 'call crosses the FP profile boundary')
+            require(self.proc.compute or not fn.compute, 'call crosses the compute profile boundary')
             self.called[inst.resource] = fn
-            self.budget = charge_call(inst.token, self.budget, callee.budget)
+            self.budget = charge_call(inst.token, self.budget, callee.budget, self.proc.call_limit)
             self.steps = charge_steps(inst.token, self.steps + callee.steps)
             if callee.result_excluded:
                 require(
@@ -1448,7 +1454,7 @@ class Verifier:
                 inst.count.domain is None and inst.result.domain is None, 'invalid counter type')
         low, high = frame.bounds(inst.count)
         minimum = 0 if inst.invariants else 1
-        require(minimum <= low <= high <= inst.maximum <= MAX_WALK, 'unproved iteration count')
+        require(minimum <= low <= high <= inst.maximum <= self.proc.walk_limit, 'unproved iteration count')
         if inst.invariants:
             require(len(block.instructions) == 2 and isinstance(block.end,Branch),
                     'induction needs one header comparison')
@@ -1488,7 +1494,7 @@ class Verifier:
         for (_, _, ref), value in zip(head.carried, end.updated, strict=True):
             frame.bounds(value)
             require((ref.width, ref.domain) == (value.width, value.domain), 'wrong update type')
-        self.budget = charge_walk(head.token, head.maximum, before, self.budget)
+        self.budget = charge_walk(head.token, head.maximum, before, self.budget, self.proc.call_limit)
         self.steps = charge_steps(head.token, steps + head.maximum * (1 + self.steps - steps))
         if isinstance(end,Repeat):
             self.edge(end.target, frame)
@@ -1895,7 +1901,7 @@ class Verifier:
         require(not self.walks, 'missing counted latch')
 
 
-def call_budget(graph, earlier):
+def call_budget(graph, earlier, limit=MAX_CALLS):
     """Reconstruct the conservative bound from the final graph for ABI reporting."""
     budget = (0, 0)
     starts = {}
@@ -1905,10 +1911,10 @@ def call_budget(graph, earlier):
                 starts[block.label] = (budget, inst.maximum)
             if isinstance(inst, Compute) and inst.op == 'call':
                 require(inst.resource in earlier, 'missing callee budget')
-                budget = charge_call(inst.token, budget, earlier[inst.resource])
+                budget = charge_call(inst.token, budget, earlier[inst.resource], limit)
         if isinstance(block.end, (Repeat, Step)):
             before, count = starts.pop(block.end.header)
-            budget = charge_walk(block.end.token, count, before, budget)
+            budget = charge_walk(block.end.token, count, before, budget, limit)
     return budget
 
 

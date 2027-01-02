@@ -92,9 +92,10 @@ fn reduce(x: u32) -> u32 ensures [result < 4] = x & 3;
 proc lane(n: u32) -> u32 uses [] ensures [result < 4] {
     return reduce(n);
 }
-@calls|Функции и внутренние процедуры|fn internal requires effects uses вызов эффекты|docs/internal.md|E05 E13 E20 E21 E23 E75 E76 E77 E78 E79
+@calls|Функции и внутренние процедуры|fn internal requires effects uses вызов эффекты cost compute бюджет стоимость|docs/internal.md|E05 E13 E20 E21 E23 E75 E76 E77 E78 E79
 Объявите помощника раньше вызова. Передайте заём через & или &mut и разрешите эффекты в обеих сигнатурах. Вызывающая сторона обязана доказать requires. После возврата она может использовать только объявленные гарантии помощника. Рекурсия запрещена.
 Для одной записи можно ограничить запись полями через write(s.count, s.tag). Вложенные вызовы обязаны соблюдать тот же предел. Пример с сохранением s.mode находится в examples/systems/field_writes.aid.
+Команда aid cost FILE --proc NAME показывает предел вызовов, шагов и вклад каждой строки до оптимизации. Обычный бюджет 65536 вызовов. Для вычислений с обычной памятью можно явно выбрать uses [compute] на каждом вызывающем уровне. Тогда предел вызовов и длины одного обхода равен 1048576. Глубина 32 и суммарный предел 16777216 шагов сохраняются. См. examples/systems/compute.aid.
 ===
 internal proc save(a: edit view<u32,1>, x: u32) -> u32
     uses [read(a), write(a)] requires [x < 4]

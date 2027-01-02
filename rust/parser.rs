@@ -90,6 +90,7 @@ struct Parser<'s> {
     result: Type,
     in_post: bool,
     fp: bool,
+    compute: bool,
     in_pre: bool,
     exprs: Vec<Expression<'s>>,
     indices: BTreeMap<&'s str, u64>,
@@ -135,6 +136,7 @@ pub fn parse_with_storage<'s>(mut lexer: Lexer<'s>, pool: &'s [NameSlot]) -> Res
         result: Type::scalar(64, None),
         in_post: false,
         fp: false,
+        compute: false,
         in_pre: false,
         exprs: Vec::new(),
         indices: BTreeMap::new(),
@@ -338,6 +340,7 @@ impl<'s> Parser<'s> {
         self.result = self.scalar()?;
         let result = self.result.width;
         self.fp = false;
+        self.compute = false;
         let mut effects = if internal && !effectful && self.current.text != "uses" {
             vec![]
         } else {
@@ -345,8 +348,8 @@ impl<'s> Parser<'s> {
             self.expect("[")?;
             self.list("]", Self::effect)?
         };
-        if self.fp {
-            effects.retain(|e| e.at.text != "fp");
+        if self.fp || self.compute {
+            effects.retain(|e| !matches!(e.at.text, "fp" | "compute"));
         }
         let effects = self.spaces.effects(effects)?;
         for (param, ty) in &params {
@@ -454,6 +457,7 @@ impl<'s> Parser<'s> {
             families,
             effects,
             fp: self.fp,
+            compute: self.compute,
             order,
             body,
         })
@@ -569,11 +573,16 @@ impl<'s> Parser<'s> {
 
     fn effect(&mut self) -> Result<Effect<'s>> {
         let at = self.take()?;
-        if at.text == "fp" {
-            if self.fp {
-                return Err(at.error("E23", "duplicate fp profile"));
+        if matches!(at.text, "fp" | "compute") {
+            let flag = if at.text == "fp" {
+                &mut self.fp
+            } else {
+                &mut self.compute
+            };
+            if *flag {
+                return Err(at.error("E23", format!("duplicate {} profile", at.text)));
             }
-            self.fp = true;
+            *flag = true;
             return Ok(Effect {
                 at,
                 name: at,

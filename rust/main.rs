@@ -11,13 +11,14 @@ use aidc::{CodegenOptions, LoopPolicy, Target, compile_with_requirements, explai
 mod revision_cli;
 
 const HELP: &str = "aidc-rs (experimental AID Language front end)
-Usage: aidc-rs <check|raw|prove> FILE [--target aarch64|riscv64|x86_64|wasm32] [-o FILE]
+Usage: aidc-rs <check|cost|raw|prove> FILE [--target aarch64|riscv64|x86_64|wasm32] [-o FILE]
               [--module FILE ...] [--diagnostic-format text|json] [--no-guard-fusion]
               [--dump-unknown NEW_FILE] [--group-claims 1..8] [--require-sumsq NAME ...]
        aidc-rs explain ERROR_CODE
        aidc-rs guide [TOPIC|ERROR_CODE|--search WORD ...] [--json|--example]
        aidc-rs prove --incremental SOURCE ... [--cache-bytes N]
   check   Validate the source and print its procedure names [--keep-going]
+  cost    Check the source and report static call and traversal budgets [--proc NAME]
   raw     Emit textual IR before LLVM optimization [--simd[=auto|neon|sse2|avx2|rvv|simd128]]
           [--loops expand|auto|keep|2|4|8|16] [--loop-at LABEL=POLICY | LINE:COLUMN=POLICY ...]
           [--window PROC.ARG=ROWSxCOLUMNS ...]
@@ -27,6 +28,7 @@ Use - as FILE to read standard input. The default target is aarch64.";
 #[derive(PartialEq)]
 enum Action {
     Check,
+    Cost,
     Raw,
     Prove,
 }
@@ -90,6 +92,7 @@ fn options() -> Result<Option<Options>, String> {
         }
         Some("raw") => Action::Raw,
         Some("check") => Action::Check,
+        Some("cost") => Action::Cost,
         Some("prove") => Action::Prove,
         _ => return Err(HELP.into()),
     };
@@ -153,26 +156,30 @@ fn options() -> Result<Option<Options>, String> {
                 };
             }
             Some(s)
-                if action == Action::Prove && (s == "--format" || s.starts_with("--format=")) =>
+                if matches!(action, Action::Prove | Action::Cost)
+                    && (s == "--format" || s.starts_with("--format=")) =>
             {
                 let value = s
                     .strip_prefix("--format=")
                     .map(String::from)
                     .or_else(|| args.next()?.into_string().ok());
                 smt2 = match value.as_deref() {
-                    Some("smt2") => true,
+                    Some("smt2") if action == Action::Prove => true,
                     Some("json") => false,
+                    _ if action == Action::Cost => return Err("cost expects --format json".into()),
                     _ => return Err("expected --format json or smt2".into()),
                 };
             }
-            Some("--proc") if action == Action::Prove => {
+            Some("--proc") if matches!(action, Action::Prove | Action::Cost) => {
                 proc = Some(
                     args.next()
                         .and_then(|s| s.into_string().ok())
                         .ok_or("missing procedure name")?,
                 );
             }
-            Some(s) if action == Action::Prove && s.starts_with("--proc=") => {
+            Some(s)
+                if matches!(action, Action::Prove | Action::Cost) && s.starts_with("--proc=") =>
+            {
                 proc = Some(s[7..].to_string())
             }
             Some("--no-guard-fusion") => fuse_guards = false,
@@ -480,6 +487,8 @@ fn execute(options: Options) -> Result<(), String> {
         } else {
             module.llvm_ir_unfused()
         }
+    } else if options.action == Action::Cost {
+        module.cost_json(options.proc.as_deref())?
     } else if options.action == Action::Prove {
         let selected = |name: &str| options.proc.as_deref().is_none_or(|n| n == name);
         let mut proofs = module

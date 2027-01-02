@@ -88,7 +88,8 @@ def projected(data):
             raise ValueError('invalid exported ABI symbol')
         if not isinstance(proc['arguments'], list):
             raise ValueError('invalid ABI arguments')
-        fields = {k: proc[k] for k in ('qualified','completion_order','group_atomic','fp','workspaces') if k in proc}
+        fields = {k: proc[k] for k in ('qualified','completion_order','group_atomic','fp','workspaces',
+                                      'execution_profile') if k in proc}
         symbols[name] = dict(
             parameters=proc['parameters'],
             effects=proc['effects'],

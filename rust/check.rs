@@ -6,7 +6,7 @@ use std::rc::Rc;
 use crate::ast::*;
 use crate::lexer::Token;
 use crate::numeric::{self, Widths, floating, signed};
-use crate::{MAX_DEPTH, Result, Target};
+use crate::{MAX_DEPTH, Result, Target, cost};
 mod flags;
 mod integers;
 mod patterns;
@@ -385,6 +385,8 @@ struct Checker<'a, 's> {
     proc: &'a Procedure<'s>,
     statement_rhs: Option<Id>,
     functions: &'a BTreeMap<&'s str, Callee<'a, 's>>,
+    earlier: &'a [cost::Report],
+    ledger: cost::Ledger<'s>,
     obligations: bool,
     depth: usize,
     work: usize,
@@ -405,6 +407,7 @@ struct Checker<'a, 's> {
 pub struct Verified {
     pub widths: Widths,
     pub proofs: Vec<crate::post::Snapshot>,
+    pub costs: Vec<cost::Report>,
 }
 
 pub fn verify<'s>(
@@ -418,6 +421,7 @@ pub fn verify<'s>(
     let mut errors = Vec::new();
     let mut widths = Widths::new(program.exprs.len());
     let mut proofs = Vec::new();
+    let mut costs = Vec::new();
     let mut functions = BTreeMap::new();
     for proc in &program.procs {
         if let Some(first) = names.get(proc.name.text) {
@@ -437,6 +441,8 @@ pub fn verify<'s>(
             proc,
             statement_rhs: None,
             functions: &functions,
+            earlier: &costs,
+            ledger: cost::Ledger::default(),
             depth: 0,
             work: 0,
             steps: 0,
@@ -457,6 +463,12 @@ pub fn verify<'s>(
         let obligations = checker.obligations;
         let (depth, work) = (checker.depth, checker.work);
         let steps = checker.steps;
+        if typed.is_ok() {
+            let report = checker
+                .ledger
+                .report(proc.name.text, proc.compute, depth, work, steps);
+            costs.push(report);
+        }
         let checked = typed.and_then(|_| {
             if obligations {
                 proofs.push(crate::post::verify(
@@ -488,7 +500,11 @@ pub fn verify<'s>(
         }
     }
     if errors.is_empty() {
-        Ok(Verified { widths, proofs })
+        Ok(Verified {
+            widths,
+            proofs,
+            costs,
+        })
     } else {
         Err(errors)
     }
@@ -1049,6 +1065,16 @@ impl<'s> Checker<'_, 's> {
     }
 
     fn procedure(&mut self, proc: &Procedure<'s>, target: Target) -> Result<()> {
+        if proc.compute
+            && proc
+                .params
+                .iter()
+                .any(|(_, ty)| !matches!(ty.kind, Kind::Int | Kind::View))
+        {
+            return Err(proc
+                .name
+                .error("E18", "compute cannot share an atomic or linear protocol"));
+        }
         if !proc.fp
             && (floating(proc.returns)
                 || proc.params.iter().any(|(_, ty)| {
@@ -1459,6 +1485,11 @@ impl<'s> Checker<'_, 's> {
                 if f.fp && !self.proc.fp {
                     return Err(at.error("E18", "calling an fp function requires uses [fp]"));
                 }
+                if f.compute && !self.proc.compute {
+                    return Err(
+                        at.error("E21", "a call to a compute helper requires uses [compute]")
+                    );
+                }
                 if f.params.len() != args.len() {
                     return Err(at
                         .error(
@@ -1627,11 +1658,18 @@ impl<'s> Checker<'_, 's> {
                 self.obligations |= !f.requires.is_empty();
                 self.depth = self.depth.max(callee.depth + 1);
                 self.work += 1 + callee.work;
-                if self.depth > 32 || self.work > 65536 {
-                    return Err(at.error("E79", "call tree exceeds depth 32 or 65536 calls"));
+                self.ledger.call(at, callee.work, callee.steps);
+                if self.depth > cost::DEPTH || self.work as u64 > cost::limit(self.proc.compute) {
+                    return Err(self.ledger.exceeded(
+                        at,
+                        self.proc.compute,
+                        self.depth,
+                        self.work as u64,
+                        self.earlier,
+                    ));
                 }
                 self.steps += callee.steps;
-                if self.steps > 16_777_216 {
+                if self.steps > cost::STEPS {
                     return Err(at.error("E81", "counted traversals exceed 16777216 steps"));
                 }
                 callee.result
@@ -2522,6 +2560,7 @@ impl<'s> Checker<'_, 's> {
             self.fresh(state, key.index)?;
         }
         let old = (self.obligations, self.depth, self.work, self.steps);
+        let sites = self.ledger.len();
         let mut child = state.clone();
         if let Some(binding) = borrow {
             child.rights.change(
@@ -2538,6 +2577,7 @@ impl<'s> Checker<'_, 's> {
         let end = self.block(child, body, at, true)?;
         if *discard {
             (self.obligations, self.depth, self.work, self.steps) = old;
+            self.ledger.truncate(sites);
         } else if let Some(mut live) = end {
             if let Some(binding) = borrow {
                 live.rights.end();
@@ -2803,6 +2843,7 @@ impl<'s> Checker<'_, 's> {
             None
         };
         let (work, steps) = (self.work, self.steps);
+        let start = self.ledger.open(at);
         let Some(end) = self.block(inner, body, at, true)? else {
             return Err(at.error(
                 "E80",
@@ -2813,12 +2854,19 @@ impl<'s> Checker<'_, 's> {
             return Err(at.error("E95", "ownership must be restored on each iteration"));
         }
         let calls = (work as u64) + u64::from(*count) * (self.work - work) as u64;
-        if calls > 65536 {
-            return Err(at.error("E79", "call tree exceeds depth 32 or 65536 calls"));
+        self.ledger.close(start, *count);
+        if calls > cost::limit(self.proc.compute) {
+            return Err(self.ledger.exceeded(
+                at,
+                self.proc.compute,
+                self.depth,
+                calls,
+                self.earlier,
+            ));
         }
         self.work = calls as usize;
         self.steps = steps + u64::from(*count) * (1 + self.steps - steps);
-        if self.steps > 16_777_216 {
+        if self.steps > cost::STEPS {
             return Err(at.error("E81", "counted traversals exceed 16777216 steps"));
         }
         state.join(&[exit.unwrap_or(end)], at, self)

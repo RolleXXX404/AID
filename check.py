@@ -9,6 +9,7 @@ import floatmath as fm
 from syntax import F32, F64, INTEGER_TARGETS, OPS, has_fp_type
 from choices import original as pattern_origin
 import casts
+from costs import Charges
 from ownership import Rights
 from flow import Store, Change, LoanRef, Slice, Walk, Repeat, Step, SumLimits
 
@@ -882,6 +883,7 @@ class Checker:
         self.p, self.widths, self.target = p, widths, target
         self.functions = functions or {}
         self.budget = (0, 0)
+        self.charges = Charges()
         self.steps = 0
         self.resources = {}
         self.linear = {}
@@ -926,6 +928,8 @@ class Checker:
 
     def function(self):
         env = State({}, {}, set(), [])
+        if self.p.compute and any(t.kind not in ('int', 'view') for _,t in self.p.params):
+            self.p.name.fail('E18','compute cannot share an atomic or linear protocol')
         if not self.p.fp and (fm.real(self.p.returns) or any(has_fp_type(t) for _, t in self.p.params)):
             self.p.name.fail('E18', 'floating signature requires uses [fp]')
         if self.p.fp and any(t.kind in ('slot','receipt','signal') for _,t in self.p.params):
@@ -1227,6 +1231,8 @@ class Checker:
                 t.fail('E77', 'use an internal procedure as a complete binding, assignment or return in a proc')
             if fn.fp and not self.p.fp:
                 t.fail('E18', 'a call to an fp helper requires uses [fp]')
+            if fn.compute and not self.p.compute:
+                t.fail('E21', 'a call to a compute helper requires uses [compute]')
             if len(args)!=len(fn.params):
                 t.fail('E77',f'{t.s} expects {len(fn.params)} arguments, got {len(args)}',
                        notes=[Note(fn.name,'declared here')])
@@ -1300,7 +1306,9 @@ class Checker:
                             continue
                         index = (loan.row.key, index)
                     env.cells[loan.token.s, index] = fact
-            self.budget = charge_call(t, self.budget, callee.budget)
+            self.charges.call(t)
+            self.budget = charge_call(t, self.budget, callee.budget, self.p.call_limit,
+                                      lambda: self.charges.notes(self.functions))
             self.steps = charge_steps(t, self.steps + callee.steps)
             ref=self.operation(t,op,fn.result,actual,resource=t.s,domain=fn.returns)
             return Value(
@@ -1886,6 +1894,7 @@ class Checker:
         if stop.w != 32 or stop.ref.domain or stop.hi > count:
             st.t.fail('E83','induction needs a u32 upper bound within its limit')
         before, steps = self.budget, self.steps
+        site_start = len(self.charges.sites)
         self.label += 1
         head = f'b{self.label}'
         predecessor = self.current
@@ -1931,7 +1940,9 @@ class Checker:
             st.t.fail('E80','counted traversal needs a path to the next iteration')
         if not after.rights.compatible(env.rights):
             st.t.fail('E95','ownership must be restored on each iteration')
-        self.budget = charge_walk(st.t, count, before, self.budget)
+        self.charges.close(site_start, count)
+        self.budget = charge_walk(st.t, count, before, self.budget, self.p.call_limit,
+                                  lambda: self.charges.notes(self.functions))
         self.steps = charge_steps(st.t, steps + count * (1 + self.steps - steps))
         updated = tuple(after.names[name].ref for name,_,_ in carried)
         if clauses:
@@ -1991,6 +2002,7 @@ class Checker:
                     dry.resources,dry.effects,dry.linear,dry.order=self.resources,self.effects,self.linear,self.order
                     dry.tmp=self.tmp
                     dry.budget = self.budget
+                    dry.charges.sites = self.charges.sites.copy()
                     dry.steps = self.steps
                     dry.block(env.fork(),statements,st.t,fallthrough=True)
                     continue

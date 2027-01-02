@@ -1,0 +1,41 @@
+{"procedure": "paint", "profile": "compute", "calls": 83160, "steps": 83160, "smt_bytes": 8855, "queries": 15, "python_check": {"samples": 20, "median_ms": 76.331, "p95_ms": 89.643}, "python_run": {"samples": 20, "median_ms": 4488.426, "p95_ms": 4583.937}, "pixels": 82944}
+{"file": "-", "line": 2, "column": 5, "end_column": 8, "code": "E80", "message": "an invariant needs a zero-based range with limit at most 65536, got 0..82944", "notes": [], "help": "Use a constant range or add a static limit. Large zero-based traversals need an invariant and may require compute."}
+{"procedure": "fill", "profile": "compute", "calls": 0, "steps": 82944, "smt_bytes": 1733, "queries": 2, "python_check": {"samples": 20, "median_ms": 22.817, "p95_ms": 25.463}, "python_run": {"samples": 20, "median_ms": 390.502, "p95_ms": 394.774}, "pixels": 82944}
+{"file": "-", "line": 17, "column": 5, "end_column": 8, "code": "E79", "message": "call tree needs 83160 calls (limit 65536) at depth 2 (limit 32)", "notes": [{"line": 18, "column": 20, "end_column": 24, "message": "scan contributes 216 * (1 + 384) = 83160 calls"}, {"line": 12, "column": 21, "end_column": 26, "message": "pixel contributes 216 * 384 * (1 + 0) = 82944 calls"}], "help": "Check call contributions with aid cost. Reduce the call tree or opt into compute for bounded non-protocol workloads."}
+{"procedure": "render", "profile": "compute", "calls": 83160, "steps": 83160, "smt_bytes": 4353, "queries": 4, "python_check": {"samples": 20, "median_ms": 47.286, "p95_ms": 48.322}, "python_run": {"samples": 20, "median_ms": 2100.428, "p95_ms": 2114.536}, "pixels": 82944}
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 O0 82944 pixels and 2 sentinels, smaller profile pair byte-identical
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 O1 82944 pixels and 2 sentinels, smaller profile pair byte-identical
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 O2 82944 pixels and 2 sentinels, smaller profile pair byte-identical
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+PASS aarch64 O3 82944 pixels and 2 sentinels, smaller profile pair byte-identical
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 O0 82944 pixels and 2 sentinels, smaller profile pair byte-identical
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 O1 82944 pixels and 2 sentinels, smaller profile pair byte-identical
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 O2 82944 pixels and 2 sentinels, smaller profile pair byte-identical
+PASS QEMU user riscv64 3 CPU profiles
+PASS riscv64 O3 82944 pixels and 2 sentinels, smaller profile pair byte-identical
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 O0 82944 pixels and 2 sentinels, smaller profile pair byte-identical
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 O1 82944 pixels and 2 sentinels, smaller profile pair byte-identical
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 O2 82944 pixels and 2 sentinels, smaller profile pair byte-identical
+PASS QEMU user x86_64 1 CPU profiles
+PASS x86_64 O3 82944 pixels and 2 sentinels, smaller profile pair byte-identical
+PASS Node Wasm32 C11 guest, zero imports
+PASS wasm32 O0 82944 pixels and 2 sentinels, smaller profile pair byte-identical
+PASS Node Wasm32 C11 guest, zero imports
+PASS wasm32 O1 82944 pixels and 2 sentinels, smaller profile pair byte-identical
+PASS Node Wasm32 C11 guest, zero imports
+PASS wasm32 O2 82944 pixels and 2 sentinels, smaller profile pair byte-identical
+PASS Node Wasm32 C11 guest, zero imports
+PASS wasm32 O3 82944 pixels and 2 sentinels, smaller profile pair byte-identical

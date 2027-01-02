@@ -367,6 +367,7 @@ pub struct Procedure<'s> {
     pub loop_labels: BTreeMap<&'s str, Token<'s>>,
     pub effects: Vec<Effect<'s>>,
     pub fp: bool,
+    pub compute: bool,
     pub order: Option<Vec<Token<'s>>>,
     pub body: Block<'s>,
 }

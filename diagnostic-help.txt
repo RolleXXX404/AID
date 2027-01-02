@@ -13,7 +13,7 @@ E14 Use a nonempty bit range contained in the input word.
 E15 Bound the shift count below the word width on every path.
 E16 Prove a safe range with a guard or use checked arithmetic with a failure branch.
 E17 Prove the divisor is nonzero or use div_checked or rem_checked with a failure branch.
-E18 Declare uses [fp] for floating arithmetic and keep it separate from atomic and linear protocols.
+E18 Declare uses [fp] for floating arithmetic. Keep fp and compute separate from atomic and linear protocols.
 E19 Use let n: i32 = fit(value) else return ... with a numeric source and explicit integer result type.
 E20 Choose an operation compatible with the resource's declared kind.
 E21 Check the declared effects in uses, including permitted record fields, callee effects and success codes.
@@ -55,8 +55,8 @@ E75 Put satisfiable boolean requirements on fn before ensures. Only inputs exist
 E76 Prove the callee requirement on every path to this call. Add a guard or strengthen the caller contract.
 E77 Check the internal function signature, arity and argument types. Protocol procedures are entry points.
 E78 Declare the called function before use. Recursion, forward calls and calls to proc are forbidden.
-E79 Reduce call depth or repeated fan-out. The acyclic call tree is bounded before code emission.
-E80 Use a constant half-open range or add a static limit for a dynamic upper bound.
+E79 Check call contributions with aid cost. Reduce the call tree or opt into compute for bounded non-protocol workloads.
+E80 Use a constant range or add a static limit. Large zero-based traversals need an invariant and may require compute.
 E81 Reduce the iteration count, nesting depth or expanded size of this loop.
 E82 Assign only to a scalar declared with let mut, keeping its original type.
 E83 Prove the loop bound with a guard or supply a terminating else branch for excess counts.

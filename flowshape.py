@@ -297,6 +297,7 @@ class Representation:
         require(type(proc.effectful) is bool and (not proc.effectful or proc.internal),
                 'invalid internal procedure mode')
         require(type(proc.fp) is bool, 'invalid FP profile')
+        require(type(proc.compute) is bool, 'invalid compute profile')
         self.domain(proc.returns, proc.result)
         param = token if proc.workspaces else identifier
         require(

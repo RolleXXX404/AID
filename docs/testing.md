@@ -4,6 +4,8 @@
 
 ## Быстрый прогон
 
+Для [бюджетов](cost.md) выполните `PYTHONPATH=tests python3 -B -m unittest -v test_costs test_functions test_chunks`. После сборки Rust в режимах debug и release запустите `python3 -B -m verification.budgets --reports --cross`. При наличии локального Glow добавьте `--glow ../Glow --samples 20`. Сценарий проверяет SHA-256 обоих входов и ожидаемые отказы, затем в памяти добавляет профиль только внешнему входу. Для отдельного замера можно опустить `--cross`.
+
 Для [сравнения команд Z3 при индукции](proof-groups.md#выбор-стратегии-для-целых-чисел) выполните `PYTHONPATH=tests python3 -B -m unittest -v test_claim_strategy` и `cargo test --locked --offline joined_divisions_use_the_full_induction_queries`. При наличии локального Glow и собранного `target/release/aidc-rs` запустите `python3 -B -m verification.glow_proof ../Glow --samples 20`. Для воспроизведения нужен исполняемый `z3` в PATH. В каждой паре сравниваются те же утверждения и та же граница 5 000 мс на запрос. Скрипт проверяет хеши прежних экспортов. При `unknown` серия прерывается без подсчёта её медианы, процесс возвращает ненулевой код.
 
 Для [ввода и вывода больших буферов](start.md#большие-аргументы-и-двоичный-буфер) выполните `PYTHONPATH=tests python3 -B -m unittest -v test_run_buffer test_cli`. Если рядом есть оригинал Glow, команда `python3 -B -m verification.glow_run ../Glow --trace` сверит SHA-256 исходника и всех трёх полных отчётов. Для каждого входа она сравнит двоичный файл с результатом в JSON и проверит код процедуры. Исходные данные кейса не нужны для стандартного CI.

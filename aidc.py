@@ -86,7 +86,7 @@ def main():
     parser = argparse.ArgumentParser(
         description=__doc__, epilog='Use -V or --version alone to print the AID package version.'
     )
-    parser.add_argument('action', choices=('check', 'run', 'flow', 'abi', 'raw', 'ir', 'asm', 'obj',
+    parser.add_argument('action', choices=('check', 'cost', 'run', 'flow', 'abi', 'raw', 'ir', 'asm', 'obj',
                                           'build', 'batch', 'specialize', 'prove', 'explain', 'verify', 'replay',
                                           'outcomes', 'independent', 'window', 'handoff', 'diagnose-unknown', 'guide', 'model', 'cases'))
     parser.add_argument('source', type=Path, help='AID source (- for stdin), JSONL for batch, or help topic')
@@ -125,7 +125,7 @@ def main():
     parser.add_argument('--format', choices=('json', 'c', 'target-c', 'rust', 'smt2'), help='interface or proof output')
     parser.add_argument('--compare-abi', type=Path, metavar='ABI.json',
                         help='compare logical declarations against another target before writing an interface')
-    parser.add_argument('--proc', help='procedure name for run, optional filter for flow, prove or specialize')
+    parser.add_argument('--proc', help='procedure name for run, optional filter for cost, flow, prove or specialize')
     parser.add_argument('--bind', help='specialize a scalar parameter, e.g. --bind n=8 or --bind enabled=true')
     arguments = parser.add_mutually_exclusive_group()
     arguments.add_argument('--args', default='[]', help='JSON array of inputs for run')
@@ -230,8 +230,9 @@ def execute(parser,args):
     if (args.action == 'specialize') != (args.bind is not None):
         parser.error('specialize requires --bind NAME=VALUE and only specialize takes --bind')
     if args.format and not ((args.action == 'abi' and args.format != 'smt2')
+                            or (args.action == 'cost' and args.format == 'json')
                             or (args.action == 'prove' and args.format in ('json','smt2'))):
-        parser.error('--format requires a compatible abi or prove action')
+        parser.error('--format requires a compatible abi, cost or prove action')
     if args.closed and (args.action not in ('obj', 'build', 'batch') or args.target == 'wasm32'):
         parser.error('--closed requires obj, build or batch and a native target')
     if args.reviewed and (args.action not in ('obj', 'build') or args.target == 'wasm32' or args.O != 2):
@@ -342,6 +343,9 @@ def execute(parser,args):
             return
         if args.action == 'check':
             data = ('OK: ' + ', '.join(m.source_name(name) for name in m.exports) + '\n').encode()
+        elif args.action == 'cost':
+            from costs import report
+            data = (json.dumps(report(m, args.proc),indent=2) + '\n').encode()
         elif args.action == 'prove':
             proofs = [p for p in verified if not args.proc or p.procedure == args.proc]
             if not proofs:

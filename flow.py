@@ -354,6 +354,8 @@ def render(proc, graph: Graph) -> str:
     kind='internal proc' if proc.effectful else 'fn' if proc.internal else 'proc'
     if proc.fp:
         effects = 'fp' + (', ' + effects if effects else '')
+    if proc.compute:
+        effects = 'compute' + (', ' + effects if effects else '')
     lines = [f'{kind} {proc.name.s}({params}) -> {result} uses [{effects}]']
     if proc.order:
         lines[0] += ' ordered [' + ', '.join(t.s for t in proc.order) + ']'

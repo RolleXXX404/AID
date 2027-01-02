@@ -219,6 +219,8 @@ def describe(module, *, simd=None):
                         extension=None if real(proc.returns) else extension(proc.result, target))))
         if proc.fp:
             procedures[-1]['fp'] = 'ieee-rne'
+        if proc.compute:
+            procedures[-1]['execution_profile'] = 'compute'
         if proc.workspaces:
             procedures[-1]['workspaces'] = [
                 dict(name=g.name.s, layout=g.layout.name.s, access=g.mode, first=g.first,
@@ -274,7 +276,7 @@ def describe(module, *, simd=None):
         budgets={}
         for item in procedures:
             graph=module.graphs[item['symbol']]
-            depth,work=call_budget(graph,budgets)
+            depth,work=call_budget(graph,budgets,module.procs[item['symbol']].call_limit)
             budgets[item['symbol']]=(depth,work)
             item['call_depth']=depth
             item['call_limit']=work

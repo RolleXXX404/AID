@@ -6,7 +6,7 @@ import floatmath as fm
 import casts
 from copy import deepcopy
 
-from syntax import MAX_CALL_DEPTH, MAX_CALLS, WRAPPING
+from syntax import MAX_CALL_DEPTH, WRAPPING
 
 
 OPS = {
@@ -76,6 +76,7 @@ def _invoke(module, name, args, *, store_values=False, collect_events=True):
     if store_values and not collect_events:
         raise ValueError('store values require event collection')
     stack = [_Activation(module, name, args, store_values, collect_events).evaluate()]
+    call_limit = module.procs[name].call_limit
     response = None
     work = 0
     while stack:
@@ -88,7 +89,7 @@ def _invoke(module, name, args, *, store_values=False, collect_events=True):
         # A suspended caller has already evaluated its arguments. Resume it
         # at the call site, never by replaying the enclosing expression.
         work += 1
-        if len(stack) > MAX_CALL_DEPTH or work > MAX_CALLS:
+        if len(stack) > MAX_CALL_DEPTH or work > call_limit:
             raise AssertionError('execution exceeded the verified call budget')
         stack.append(_Activation(module, target, actual, store_values, collect_events, borrowed=True).evaluate())
         response = None

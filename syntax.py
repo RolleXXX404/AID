@@ -312,6 +312,15 @@ class Procedure:
     # Only explicitly narrowed write effects appear here. Indices refer to
     # members of one record, never to rows, flattened cells or byte offsets.
     write_fields: Mapping[str, frozenset[int]] = field(default_factory=lambda: MappingProxyType({}))
+    compute: bool = False
+
+    @property
+    def call_limit(self):
+        return COMPUTE_LIMIT if self.compute else MAX_CALLS
+
+    @property
+    def walk_limit(self):
+        return COMPUTE_LIMIT if self.compute else MAX_WALK
 
     def field_names(self, resource):
         ty = next(ty for name, ty in self.params if name.s == resource)
@@ -348,6 +357,7 @@ MAX_DEPTH = 128
 MAX_CALL_DEPTH = 32
 MAX_CALLS = 65_536
 MAX_WALK = 65_536
+COMPUTE_LIMIT = 1_048_576
 MAX_STEPS = 16_777_216
 
 
@@ -792,6 +802,11 @@ class Parser:
 
     def effect(self):
         t = self.take()
+        if t.s == 'compute':
+            if self.compute:
+                t.fail('E23', 'duplicate compute profile')
+            self.compute = True
+            return t, t, None
         if t.s == 'fp':
             if self.fp:
                 t.fail('E23', 'duplicate fp profile')
@@ -1013,14 +1028,15 @@ class Parser:
             result, self.returns = self.scalar()
             self.result = result
             self.fp = False
+            self.compute = False
             self.write_fields = {}
             effects = []
             if effectful or not internal or self.cur.s == 'uses':
                 self.take('uses')
                 self.take('[')
                 effects = self.items(']', self.effect)
-                if self.fp:
-                    effects = [effect for effect in effects if effect[0].s != 'fp']
+                if self.fp or self.compute:
+                    effects = [effect for effect in effects if effect[0].s not in ('fp','compute')]
                 if self.groups:
                     effects = workspaces.effects(self.groups, effects)
             for param, ty in params:
@@ -1076,7 +1092,7 @@ class Parser:
                 tuple(posts), internal, tuple(pres), tuple(self.loops),
                 MappingProxyType(self.aliases.copy()), tuple(self.retries), MappingProxyType(families),
                 MappingProxyType(self.loop_labels), self.fp, effectful, MappingProxyType(self.slices.copy()),
-                tuple(self.groups.values()), MappingProxyType(self.write_fields.copy()),
+                tuple(self.groups.values()), MappingProxyType(self.write_fields.copy()), self.compute,
             ))
             self.groups.clear()
             if internal:
@@ -1199,8 +1215,9 @@ class Parser:
                     LoopSite(start,stop,dynamic,barrier))
 
     def induction(self, token, depth, index, start, stop, end):
-        if start != 0 or not 0 <= stop <= MAX_WALK:
-            token.fail('E80', 'an invariant needs a zero-based range with limit at most 65536')
+        maximum = COMPUTE_LIMIT if self.compute else MAX_WALK
+        if start != 0 or not 0 <= stop <= maximum:
+            token.fail('E80', f'an invariant needs a zero-based range with limit at most {maximum}, got {start}..{stop}')
         if self.walk_depth + self.retry_depth + len(self.indices) >= 8:
             token.fail('E81', 'loop nesting exceeds 8')
         marker = self.take('invariant')
@@ -1254,8 +1271,9 @@ class Parser:
         if not parent.buffer:
             source.t.fail('E94', 'chunks needs a buffer')
         count, tail = divmod(parent.size, view.size)
-        if tail or not 1 <= count <= MAX_WALK:
-            iterator.fail('E80', 'expected 1..65536 complete chunks without a tail')
+        maximum = COMPUTE_LIMIT if self.compute else MAX_WALK
+        if tail or not 1 <= count <= maximum:
+            iterator.fail('E80', f'expected 1..{maximum} complete chunks without a tail, got {count} and {tail} remaining')
         size = Node(length.t,'lit',(view.size,))
         offset = Node(replace(at, s='*'), '*', (Node(index,'name'), size))
         part = Node(at, 'slice', (source.t, name, offset, None))

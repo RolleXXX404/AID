@@ -1,0 +1,32 @@
+const WIDTH: u32 = 384;
+const HEIGHT: u32 = 216;
+const WORDS: u32 = 82944;
+
+fn pixel(x: u32, y: u32) -> u32
+    ensures [result >> 24 == 255] {
+    let r = x & 255;
+    let g = y & 255;
+    let b = (x ^ y) & 255;
+    return 0xff000000 | (b << 16) | (g << 8) | r;
+}
+
+internal proc line(img: edit buffer<u32,WORDS>, y: u32) -> u32
+    uses [write(img)]
+    requires [y < HEIGHT]
+    ensures [result == 0, !unwritten(img)] {
+    let base = y * WIDTH;
+    for x in 0..WIDTH invariant [x <= WIDTH, x > 0 => !unwritten(img)] {
+        let pos = base + x;
+        img[pos] = pixel(x, y);
+    }
+    return 0;
+}
+
+proc paint(img: edit buffer<u32,WORDS>) -> u32
+    uses [compute, write(img)]
+    ensures [result == 0, !unwritten(img)] {
+    for y in 0..HEIGHT invariant [y <= HEIGHT, y > 0 => !unwritten(img)] {
+        let status = line(&mut img, y);
+    }
+    return 0;
+}
