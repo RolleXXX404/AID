@@ -83,7 +83,7 @@ function layout(abi, record) {
       ++pad;
     }
   }
-  const slots = fields.map(field => {
+  const slots = Array.from(fields, field => {
     const {name, offset, type} = field;
     check(typeof name === 'string' && name && !names.has(name), 'Invalid or duplicate field');
     names.add(name);
@@ -99,16 +99,26 @@ function layout(abi, record) {
   return slots;
 }
 
-export function recordAt(abi, memory, name, ptr) {
+export function recordsAt(abi, memory, name, ptr, length) {
   metadata(abi);
   check(memory instanceof WebAssembly.Memory && memory.buffer instanceof ArrayBuffer,
     'Expected caller-owned, unshared WebAssembly.Memory');
   const record = named(abi.records, name);
   const fields = layout(abi, record);
-  const {bytes, alignment} = record;
-  if (!Number.isInteger(ptr) || ptr < 0 || ptr % alignment || ptr + bytes > 2 ** 32 ||
-      ptr + bytes > memory.buffer.byteLength) {
-    throw new RangeError('Record address outside memory or misaligned');
+  const {bytes: stride, alignment} = record;
+  const limit = Math.min(2 ** 32, memory.buffer.byteLength);
+  if (!Number.isSafeInteger(ptr) || ptr < 0 || ptr % alignment ||
+      !Number.isSafeInteger(length) || length < 1 || length > Math.floor((limit - ptr) / stride)) {
+    throw new RangeError('Record range outside memory or misaligned');
+  }
+  const bytes = stride * length;
+  const names = Object.freeze(fields.map(f => f.name));
+  const slots = new Map(fields.map(f => [f.name, f]));
+  function offset(index) {
+    if (!Number.isSafeInteger(index) || index < 0 || index >= length) {
+      throw new RangeError('Record index outside the bound array');
+    }
+    return index * stride;
   }
 
   // A fresh view after memory.grow avoids access through a detached buffer.
@@ -119,14 +129,19 @@ export function recordAt(abi, memory, name, ptr) {
     return view;
   }
 
-  const scratch = new DataView(new ArrayBuffer(bytes));
-  const image = new Uint8Array(scratch.buffer);
+  // Read-only projections do not allocate a row image. A first write
+  // reserves exactly one scratch row for all handles of this array.
+  let scratch, image;
   let writing = false;
-  function write(row) {
+  function write(start, row) {
     check(!writing && row !== null && typeof row === 'object' && !Array.isArray(row),
       'Expected a record object');
     writing = true;
     try {
+      if (!scratch) {
+        scratch = new DataView(new ArrayBuffer(stride));
+        image = new Uint8Array(scratch.buffer);
+      }
       check(Reflect.ownKeys(row).length === fields.length, 'Expected all fields and no extras');
       for (const field of fields) {
         const prop = Object.getOwnPropertyDescriptor(row, field.name);
@@ -135,19 +150,50 @@ export function recordAt(abi, memory, name, ptr) {
         scratch[field.set](field.offset, prop.value, true);
       }
       // Padding stays zero. No destination byte is touched during validation.
-      new Uint8Array(current().buffer, ptr, bytes).set(image);
+      new Uint8Array(current().buffer, ptr + start, stride).set(image);
     } finally {
       writing = false;
     }
   }
 
-  function read() {
-    const data = current();
-    return Object.fromEntries(fields.map(field => {
-      const value = data[field.get](field.offset, true);
-      check(field.valid(value), 'Invalid guest value in ' + field.name);
-      return [field.name, value];
-    }));
+  function load(data, start, field) {
+    const value = data[field.get](start + field.offset, true);
+    if (!field.valid(value)) throw new TypeError('Invalid guest value in ' + field.name);
+    return value;
   }
-  return Object.freeze({ptr, bytes, alignment, names: Object.freeze(fields.map(f => f.name)), read, write});
+
+  function get(index, key) {
+    const start = offset(index);
+    const field = slots.get(key);
+    check(field !== undefined, 'Unknown record field');
+    return load(current(), start, field);
+  }
+
+  function at(index) {
+    const start = offset(index);
+    const access = Object.create(null);
+    for (const field of fields) {
+      Object.defineProperty(access, field.name, {
+        enumerable: true, get: () => load(current(), start, field),
+      });
+    }
+    function read() {
+      const data = current();
+      return Object.fromEntries(fields.map(field => [field.name, load(data, start, field)]));
+    }
+    const handle = {
+      ptr: ptr + start, bytes: stride, alignment, names, read,
+      get: key => get(index, key), write: row => write(start, row),
+    };
+    // Enumerating a handle must not accidentally read guest memory.
+    Object.defineProperty(handle, 'fields', {value: Object.freeze(access)});
+    return Object.freeze(handle);
+  }
+
+  // No table, row object or cache entry is created per element of the array.
+  return Object.freeze({ptr, bytes, length, stride, alignment, names, at, get});
+}
+
+export function recordAt(abi, memory, name, ptr) {
+  return recordsAt(abi, memory, name, ptr, 1).at(0);
 }

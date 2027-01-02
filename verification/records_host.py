@@ -86,7 +86,7 @@ def exercise(ts):
                 timeout=90,
                 check=True,
             )
-            print('PASS generated types and 11 expected static errors', flush=True)
+            print('PASS generated types and 18 expected static errors', flush=True)
 
 
 if __name__ == '__main__':

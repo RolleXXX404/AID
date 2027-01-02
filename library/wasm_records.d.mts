@@ -47,9 +47,26 @@ export interface RecordView<T> {
   readonly bytes: number;
   readonly alignment: number;
   readonly names: readonly (keyof T)[];
+  readonly fields: Readonly<T>;
+  get<K extends keyof T>(name: K): T[K];
   read(): T;
   write(row: T): void;
 }
+
+export interface RecordArray<T> {
+  readonly ptr: number;
+  readonly bytes: number;
+  readonly length: number;
+  readonly stride: number;
+  readonly alignment: number;
+  readonly names: readonly (keyof T)[];
+  at(index: number): RecordView<T>;
+  get<K extends keyof T>(index: number, name: K): T[K];
+}
+
+export declare function recordsAt<A extends Metadata, N extends Supported<A>>(
+  abi: A, memory: WebAssembly.Memory, name: N, ptr: number, length: number
+): RecordArray<RecordValue<A, N>>;
 
 export declare function recordAt<A extends Metadata, N extends Supported<A>>(
   abi: A, memory: WebAssembly.Memory, name: N, ptr: number
