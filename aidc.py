@@ -127,7 +127,12 @@ def main():
                         help='compare logical declarations against another target before writing an interface')
     parser.add_argument('--proc', help='procedure name for run, optional filter for flow, prove or specialize')
     parser.add_argument('--bind', help='specialize a scalar parameter, e.g. --bind n=8 or --bind enabled=true')
-    parser.add_argument('--args', default='[]', help='JSON array of inputs for run')
+    arguments = parser.add_mutually_exclusive_group()
+    arguments.add_argument('--args', default='[]', help='JSON array of inputs for run')
+    arguments.add_argument('--args-file', type=Path, metavar='PATH',
+                           help='read run arguments as UTF-8 JSON from a file or - for stdin')
+    parser.add_argument('--dump-buffer', metavar='NAME',
+                        help='run and save a writable numeric array as little-endian bytes in -o NEW_FILE')
     parser.add_argument('--closed', action='store_true', help='reject undefined ELF symbols in obj, build or batch')
     parser.add_argument('--no-builtins', action='store_true',
                         help='disable LLVM library optimizations on all definitions before target emission')
@@ -158,6 +163,12 @@ def main():
 def execute(parser,args):
     if args.incremental:
         parser.error('--incremental requires prove')
+    if args.action != 'run' and (args.args_file is not None or args.dump_buffer is not None):
+        parser.error('--args-file and --dump-buffer require run')
+    if args.args_file == Path('-') and args.source == Path('-'):
+        parser.error('source and run arguments cannot both use stdin')
+    if args.dump_buffer is not None and (not args.out or args.out == Path('-')):
+        parser.error('--dump-buffer requires -o NEW_FILE')
     if args.also_target and args.action!='build':
         parser.error('--also-target requires build')
     if args.wasm_export and (args.action != 'build' or 'wasm32' not in (args.target, *args.also_target)):
@@ -257,6 +268,16 @@ def execute(parser,args):
         if args.out and any(path.resolve() == args.out.resolve()
                          or (args.out.exists() and path.samefile(args.out)) for path in paths):
             parser.error('refusing to overwrite the input source')
+        if args.out and args.args_file is not None:
+            if args.args_file == Path('-'):
+                conflict = args.out.is_file() and os.path.samestat(os.fstat(sys.stdin.fileno()), args.out.stat())
+            else:
+                conflict = (args.args_file.resolve() == args.out.resolve()
+                            or args.out.exists() and args.args_file.samefile(args.out))
+            if conflict:
+                parser.error('refusing to overwrite the input arguments')
+        if args.dump_buffer is not None and args.out.exists():
+            parser.error('--dump-buffer requires a new output file')
         if args.out and args.compare_abi and (
             args.out.resolve() == args.compare_abi.resolve()
             or (args.out.exists() and args.compare_abi.samefile(args.out))
@@ -346,7 +367,16 @@ def execute(parser,args):
                 data = (json.dumps(summaries, indent=2) + '\n').encode()
         elif args.action == 'run':
             from floatmath import DecimalInput
-            inputs = json.loads(args.args, parse_float=DecimalInput)
+            text = args.args
+            if args.args_file is not None:
+                raw = sys.stdin.buffer.read() if args.args_file == Path('-') else args.args_file.read_bytes()
+                text = raw.decode('utf-8')
+            inputs = json.loads(text, parse_float=DecimalInput)
+            if args.dump_buffer is not None:
+                from run_buffer import save
+                report = save(m, args.proc, inputs, args.dump_buffer, args.out)
+                print(json.dumps(report, allow_nan=False))
+                return
             data = (json.dumps(run(m, args.proc, inputs), indent=2, allow_nan=False) + '\n').encode()
         elif args.action == 'abi':
             if args.compare_abi:

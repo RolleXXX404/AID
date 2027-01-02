@@ -3,6 +3,7 @@
   aid check main.aid
   aid run main.aid --proc smaller --args '[8,3]'
 Ожидаемый результат 3. Имена в AID состоят из символов ASCII. В комментарии // допустим UTF-8.
+Большой массив передайте через --args-file data.json или --args-file - для стандартного ввода. Форма --dump-buffer image -o image.bin записывает слова в новый файл и возвращает короткий JSON без журнала. Проверьте код процедуры в result.
 ===
 proc smaller(a: u32, b: u32) -> u32 uses [] {
     if a < b { return a; }

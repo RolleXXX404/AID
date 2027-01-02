@@ -4,6 +4,8 @@
 
 ## Быстрый прогон
 
+Для [ввода и вывода больших буферов](start.md#большие-аргументы-и-двоичный-буфер) выполните `PYTHONPATH=tests python3 -B -m unittest -v test_run_buffer test_cli`. Если рядом есть оригинал Glow, команда `python3 -B -m verification.glow_run ../Glow --trace` сверит SHA-256 исходника и всех трёх полных отчётов. Для каждого входа она сравнит двоичный файл с результатом в JSON и проверит код процедуры. Исходные данные кейса не нужны для стандартного CI.
+
 Для [прав на поля записей](internal.md#разрешённые-поля-записи) выполните `PYTHONPATH=tests python3 -B -m unittest -v test_field_writes test_record_facts test_internal_procs`. После сборки обоих вариантов `check_corpus` полная сверка решений и координат ошибок выполняется командой `python3 -B verification/system_contracts.py --rust`.
 
 Для [заимствования одной строки](slices.md#заём-одной-записи-на-время-вызова) выполните `PYTHONPATH=tests python3 -B -m unittest -v test_row_borrow` и `python3 -B -m verification.row_borrows`. Вторая команда входит в `verify.py --rust --cross`. Нужны компилятор Rust в режиме release, инструменты LLVM, QEMU user и Node. [Клиент C11](../verification/row_borrows.c) сверяет все поля, защитные строки и промежутки после каждого вызова.

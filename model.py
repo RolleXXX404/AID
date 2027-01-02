@@ -57,7 +57,7 @@ def scalar(value, ty, *, output_row=False):
     return value
 
 
-def run(module, name, args, *, store_values=False):
+def run(module, name, args, *, store_values=False, collect_events=True):
     name = module.resolve(name)
     if name not in module.exports:
         raise ValueError(f'no procedure {name!r}')
@@ -65,15 +65,17 @@ def run(module, name, args, *, store_values=False):
     if proc.workspaces:
         from workspaces import expand_args, pack
         args = expand_args(proc, args)
-    result = _invoke(module, name, args, store_values=store_values)
+    result = _invoke(module, name, args, store_values=store_values, collect_events=collect_events)
     if proc.workspaces and 'objects' in result:
         result['objects'] = pack(proc, result['objects'])
     return fm.external(result) if module.exports[name].fp else result
 
 
-def _invoke(module, name, args, *, store_values=False):
+def _invoke(module, name, args, *, store_values=False, collect_events=True):
     """Run one checked call tree without nesting the host stack across calls."""
-    stack = [_Activation(module, name, args, store_values=store_values).evaluate()]
+    if store_values and not collect_events:
+        raise ValueError('store values require event collection')
+    stack = [_Activation(module, name, args, store_values, collect_events).evaluate()]
     response = None
     work = 0
     while stack:
@@ -88,7 +90,7 @@ def _invoke(module, name, args, *, store_values=False):
         work += 1
         if len(stack) > MAX_CALL_DEPTH or work > MAX_CALLS:
             raise AssertionError('execution exceeded the verified call budget')
-        stack.append(_Activation(module, target, actual, store_values=store_values).evaluate())
+        stack.append(_Activation(module, target, actual, store_values, collect_events, borrowed=True).evaluate())
         response = None
     return response
 
@@ -99,7 +101,7 @@ class _Activation:
     __slots__ = ('module', 'proc', 'env', 'slots', 'receipts', 'fields', 'events', 'observations', 'types',
                  'store_values', 'slices')
 
-    def __init__(self, module, name, args, *, store_values=False):
+    def __init__(self, module, name, args, store_values=False, collect_events=True, *, borrowed=False):
         if name not in module.procs:
             raise ValueError(f'no procedure {name!r}')
         p = module.procs[name]
@@ -111,9 +113,34 @@ class _Activation:
         self.store_values = store_values
         self.slices = {}
         self.env, self.slots, self.receipts = {}, {}, {}
-        self.fields, self.events, self.observations = {}, [], {}
+        self.fields, self.events, self.observations = {}, [] if collect_events else None, {}
         self.types = {param.s: ty for param, ty in p.params}
-        self.bind(args)
+        if borrowed:
+            self.bind_call(args)
+        else:
+            self.bind(args)
+
+    def bind_call(self, args):
+        """A child borrows from its suspended parent's private, typed snapshot.
+
+        Full input validation and detachment happen at every invocation root,
+        including direct _invoke of an internal helper during witness replay.
+        No external list enters this path. The checker has established nominal
+        layout, extent, lifetime and non-overlap before lowering the call.
+        """
+        if not self.proc.internal:
+            raise AssertionError('external procedure used as a helper')
+        for (param, ty), arg in zip(self.proc.params, args, strict=True):
+            if ty.kind == 'int':
+                arg = scalar(arg, ty)
+            elif ty.kind != 'view' or ty.mode not in ('loan', 'edit'):
+                raise AssertionError('invalid internal argument mode')
+            elif ty.record and not ty.block:
+                if not isinstance(arg, dict):
+                    raise AssertionError('expected a borrowed record')
+            elif not isinstance(arg, list) or len(arg) != ty.size:
+                raise AssertionError('invalid borrowed extent')
+            self.env[param.s] = arg
 
     def root(self, name):
         return self.proc.aliases.get(name, name)
@@ -253,6 +280,8 @@ class _Activation:
                     self.env[key] = updated
                 else:
                     self.env[key][start:start+count] = updated
+            if self.events is None:
+                return called['result']
             for event in called['events']:
                 if event[0] in ('loan', 'edit', 'end', 'drop'):
                     # These local names end inside the callee. Only its
@@ -261,6 +290,9 @@ class _Activation:
                 if event[0] not in ('read', 'store'):
                     raise AssertionError('unexpected internal effect')
                 key, start, count, row = references[event[1]]
+                if not row and count is None and key == event[1]:
+                    self.events.append(event)
+                    continue
                 if row:
                     self.events.append([event[0], key, start, *event[2:]])
                     continue
@@ -328,17 +360,20 @@ class _Activation:
             key, start, _ = self.region(n.t.s)
             index = start + (yield from self.expr(a[0]))
             field = self.types[key].field(a[1])
-            self.events.append(['read', key, index, field])
+            if self.events is not None:
+                self.events.append(['read', key, index, field])
             return self.env[key][index][field]
         if op in ('index', 'member'):
             key, start, _ = self.region(n.t.s)
             i = start + (yield from self.expr(a[0])) if op == 'index' else self.types[key].field(a[0])
-            self.events.append(['read', key, i])
+            if self.events is not None:
+                self.events.append(['read', key, i])
             if key in self.receipts:
                 return self.receipts[key]['row'][i]
             return self.env[key][i]
         if op == 'acquire':
-            self.events.append(['acquire', a[0].s])
+            if self.events is not None:
+                self.events.append(['acquire', a[0].s])
             if a[0].s in self.observations:
                 try:
                     return next(self.observations[a[0].s])
@@ -378,13 +413,16 @@ class _Activation:
                     return (yield from self.block(failure))
                 self.slices[dest.s] = root, start + index, count
             elif op in ('move', 'drop'):
-                self.events.append([op, *[v.s for v in a]])
+                if self.events is not None:
+                    self.events.append([op, *[v.s for v in a]])
             elif op == 'borrow':
                 source, dest, nested = a
-                self.events.append([st.t.s, source.s, dest.s])
+                if self.events is not None:
+                    self.events.append([st.t.s, source.s, dest.s])
                 outer = set(self.env)
                 result = yield from self.block(nested)
-                self.events.append(['end', dest.s])
+                if self.events is not None:
+                    self.events.append(['end', dest.s])
                 if result is not None:
                     return result
                 for local in self.env.keys() - outer:
@@ -479,12 +517,14 @@ class _Activation:
                 if ty.block:
                     row = start + flat // len(ty.record.fields)
                     self.env[key][row][index] = value
-                    self.events.append(['store', key, row, index])
+                    if self.events is not None:
+                        self.events.append(['store', key, row, index])
                 else:
                     if start:
                         index += start
                     self.env[key][index] = value
-                    self.events.append(['store', key, index])
+                    if self.events is not None:
+                        self.events.append(['store', key, index])
                 if self.store_values:
                     self.events[-1].append(value)
             elif op == 'stage':
@@ -499,19 +539,24 @@ class _Activation:
                     if op == 'consume':
                         receipt = self.receipts[key]
                         receipt['head'] = receipt['next']
-                        self.events.append(['release', key, receipt['next']])
+                        if self.events is not None:
+                            self.events.append(['release', key, receipt['next']])
                     elif op == 'retain':
-                        self.events.append(['retain', key])
+                        if self.events is not None:
+                            self.events.append(['retain', key])
                     elif op == 'publish':
                         slot = self.slots[key]
                         for i in range(self.types[key].size):
                             field = self.types[key].field(i)
                             slot['row'][field] = self.fields[key, i]
-                            self.events.append(['write', key, field])
+                            if self.events is not None:
+                                self.events.append(['write', key, field])
                         slot['tail'] = slot['next']
-                        self.events.append(['release', key, slot['next']])
+                        if self.events is not None:
+                            self.events.append(['release', key, slot['next']])
                     elif op == 'cancel':
-                        self.events.append(['cancel', key])
+                        if self.events is not None:
+                            self.events.append(['cancel', key])
                     else:
                         raise AssertionError(op)
                 return r
@@ -521,7 +566,9 @@ class _Activation:
         result = yield from self.block(self.proc.body)
         if result is None:
             raise AssertionError('unterminated procedure')
-        out = dict(result=result, slots=self.slots, events=self.events)
+        out = dict(result=result, slots=self.slots)
+        if self.events is not None:
+            out['events'] = self.events
         objects = {name: self.env[name] for name, ty in self.types.items() if ty.writable}
         if self.proc.workspaces and not self.proc.internal:
             for group in self.proc.workspaces:
