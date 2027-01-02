@@ -272,7 +272,10 @@ def walk_footprints(proc, graph, functions=None):
                             if fn and arg.resource in records:
                                 columns = fn.write_fields.get(fn.params[j][0].s)
                             for _, _, _, edits in opened.values():
-                                edits.add((arg.resource, None, columns))
+                                # A call can modify just the projected row.
+                                # Slices stay relative to their own binding.
+                                row = arg.row if arg.resource == roots[arg.resource] else None
+                                edits.add((arg.resource, row, columns))
         if isinstance(block.end, (Repeat, Step)):
             candidate, index, origins, edits = opened.pop(block.end.header)
             affected = {}

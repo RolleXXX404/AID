@@ -1,0 +1,98 @@
+Linux AArch64 · 2027-01-02 UTC · b3c7744 + row borrow
+$ PYTHONPATH=tests python3 -B -m unittest -v test_row_borrow
+test_absolute_address_and_argument_order (test_row_borrow.RowBorrow.test_absolute_address_and_argument_order) ... ok
+test_decisions (test_row_borrow.RowBorrow.test_decisions) ... ok
+test_exact_row_and_no_alias_to_host (test_row_borrow.RowBorrow.test_exact_row_and_no_alias_to_host) ... ok
+test_multiple_arguments_and_workspace (test_row_borrow.RowBorrow.test_multiple_arguments_and_workspace) ... ok
+test_recheck_cfg_projection (test_row_borrow.RowBorrow.test_recheck_cfg_projection) ... ok
+test_requirements_see_the_selected_row_after_writes (test_row_borrow.RowBorrow.test_requirements_see_the_selected_row_after_writes) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 2.454s
+
+OK
+$ verification.rust_frontend.Corpus · test_row_borrow.cases()
+89 Counter({'OK': 35, 'E72': 15, 'E77': 9, 'E95': 8, 'E24': 8, 'E16': 6, 'E94': 2, 'E55': 2, 'E70': 1, 'E23': 1, 'E78': 1, 'E76': 1})
+PASS debug: 89 cases, 35 identical IR, 54 identical codes and positions (11 error codes)
+PASS release: 89 cases, 35 identical IR, 54 identical codes and positions (11 error codes)
+$ python3 -B -m verification.row_borrows
+aarch64 loops=expand O3 760 bytes
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+aarch64 loops=keep O0 1432 bytes
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+aarch64 loops=keep O1 720 bytes
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+aarch64 loops=keep O2 720 bytes
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+aarch64 loops=keep O3 720 bytes
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+aarch64 loops=2 O3 728 bytes
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+aarch64 loops=auto O3 760 bytes
+PASS host aarch64 C11 caller
+PASS QEMU user aarch64 1 CPU profiles
+riscv64 loops=expand O3 928 bytes
+PASS QEMU user riscv64 3 CPU profiles
+riscv64 loops=keep O0 1944 bytes
+PASS QEMU user riscv64 3 CPU profiles
+riscv64 loops=keep O1 888 bytes
+PASS QEMU user riscv64 3 CPU profiles
+riscv64 loops=keep O2 888 bytes
+PASS QEMU user riscv64 3 CPU profiles
+riscv64 loops=keep O3 888 bytes
+PASS QEMU user riscv64 3 CPU profiles
+riscv64 loops=2 O3 896 bytes
+PASS QEMU user riscv64 3 CPU profiles
+riscv64 loops=auto O3 928 bytes
+PASS QEMU user riscv64 3 CPU profiles
+x86_64 loops=expand O3 712 bytes
+PASS QEMU user x86_64 1 CPU profiles
+x86_64 loops=keep O0 1376 bytes
+PASS QEMU user x86_64 1 CPU profiles
+x86_64 loops=keep O1 688 bytes
+PASS QEMU user x86_64 1 CPU profiles
+x86_64 loops=keep O2 688 bytes
+PASS QEMU user x86_64 1 CPU profiles
+x86_64 loops=keep O3 688 bytes
+PASS QEMU user x86_64 1 CPU profiles
+x86_64 loops=2 O3 696 bytes
+PASS QEMU user x86_64 1 CPU profiles
+x86_64 loops=auto O3 712 bytes
+PASS QEMU user x86_64 1 CPU profiles
+wasm32 loops=expand O3 415 bytes
+PASS Node Wasm32 C11 guest, zero imports
+wasm32 loops=keep O0 735 bytes
+PASS Node Wasm32 C11 guest, zero imports
+wasm32 loops=keep O1 398 bytes
+PASS Node Wasm32 C11 guest, zero imports
+wasm32 loops=keep O2 386 bytes
+PASS Node Wasm32 C11 guest, zero imports
+wasm32 loops=keep O3 386 bytes
+PASS Node Wasm32 C11 guest, zero imports
+wasm32 loops=2 O3 399 bytes
+PASS Node Wasm32 C11 guest, zero imports
+wasm32 loops=auto O3 415 bytes
+PASS Node Wasm32 C11 guest, zero imports
+PASS 28 identical object pairs and execution checks
+$ python3 -B -m verification.proof_stack --measure
+rustc 1.100.1 (20ddd0171 2026-11-25) aarch64-unknown-linux-gnu -> x86_64-unknown-linux-musl debug, default thread stack
+Maximum debug CFA offset from rsp, bytes {'program_value': 4064, 'walk': 2912}
+running 10 tests
+test deeply_nested_contracts_and_constants_are_diagnostics ... ok
+test floating_profile_and_deep_arithmetic ... ok
+test nested_and_checked_joins_have_real_predecessors ... ok
+test nested_block_and_expression_budgets_are_independent ... ok
+test nested_boolean_conditions_share_both_depth_budgets ... ok
+test nested_input_limits_are_diagnostics ... ok
+test nested_signed_blocks_and_arithmetic_keep_both_depth_budgets ... ok
+test nested_slice_failures_and_expressions_keep_both_depth_budgets ... ok
+test nested_traversals_share_both_depth_budgets_with_slice_failures ... ok
+test proof_walk_keeps_the_full_block_and_expression_budgets_on_either_edge ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 67 filtered out; finished in 9.37s

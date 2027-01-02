@@ -194,7 +194,7 @@ pub struct Interval {
 
 pub enum Expr<'s> {
     Prefix(Box<Prefix<'s>>),
-    Reference(Token<'s>, bool),
+    Reference(Token<'s>, bool, Option<Id>),
     Old(Id),
     Choice(Option<Box<Binding<'s>>>, Id),
     Select(Id, Id, Id),

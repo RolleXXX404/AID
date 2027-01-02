@@ -1589,10 +1589,15 @@ class Parser:
             self.take()
             name = self.name()
             # Keep &mut valid as a shared borrow of an existing object named mut.
-            if name.s == 'mut' and IDENT.fullmatch(self.cur.s):
-                n = Node(t, 'edit_ref', (self.name(),))
-            else:
-                n = Node(t, 'reference', (name,))
+            mutable = name.s == 'mut' and IDENT.fullmatch(self.cur.s)
+            if mutable:
+                name = self.name()
+            operands = (name,)
+            if self.cur.s == '[':
+                self.take('[')
+                operands += (self.expr(depth=child),)
+                self.take(']')
+            n = Node(t, 'edit_ref' if mutable else 'reference', operands)
         elif t.s == '-':
             self.take()
             if self.cur.s[0].isdigit() and decimal(self.cur):

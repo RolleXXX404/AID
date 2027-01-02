@@ -270,12 +270,18 @@ class State:
         # A new acquire has no stable place, even for the same signal.
         return self.cells, None
 
-    def invalidate(self, proc, root, *, alias=None, members=None):
+    def invalidate(self, proc, root, *, alias=None, members=None, span=None):
         for key in list(self.cells):
             name, cell = key
-            if (proc.aliases.get(name, name) == root
-                    and (alias is None or alias == name)
-                    and (members is None or cell in members)):
+            if proc.aliases.get(name, name) != root or (alias is not None and alias != name):
+                continue
+            if span is not None:
+                # Row and column are distinct coordinates even in a block
+                # of one-field records. A dynamic borrow covers its hull.
+                row, cell = cell
+                if not span[0] <= row < span[1]:
+                    continue
+            if members is None or cell in members:
                 del self.cells[key]
 
     def fail(self, token, code, message, *values, notes=(), hint=None):
@@ -1226,7 +1232,7 @@ class Checker:
                        notes=[Note(fn.name,'declared here')])
             actual = []
             borrows = {}
-            changes = {}
+            changes = []
             for arg, (formal, ty) in zip(args, fn.params, strict=True):
                 if ty.kind == 'int':
                     actual.append(self.value(env,arg,ty.domain or ty.width).ref)
@@ -1235,16 +1241,34 @@ class Checker:
                 if arg.op != ('edit_ref' if mutable else 'reference'):
                     arg.t.fail('E77', 'pass &mut object for an edit parameter' if mutable
                                else 'pass &object for a loan parameter')
-                source,=arg.args
-                root = env.rights.check(self.p, source, source.s, 'write' if mutable else 'loan')
+                source = arg.args[0]
+                offset = span = None
+                if len(arg.args) == 2:
+                    offset = self.value(env, arg.args[1])
+                    if offset.ref.domain:
+                        source.fail('E55', 'a borrowed row needs an unsigned index')
+                    if offset.w == 1:
+                        source.fail('E24', 'a boolean cannot select a row')
+                    span = offset.lo, offset.hi + 1
+                root = env.rights.check(self.p, source, source.s, 'write' if mutable else 'loan', span)
                 obj=self.resources.get(root)
-                if not obj or obj.kind != 'view' or replace(obj, mode=ty.mode) != ty:
+                if offset is not None:
+                    if (not obj or obj.kind != 'view' or not obj.block or ty.block or ty.buffer
+                            or not ty.record or obj.record != ty.record):
+                        source.fail('E77', 'borrow one row of a block with the declared record type')
+                    if offset.hi >= obj.size:
+                        env.fail(source, 'E24', f'borrow index not proven within 0..{obj.size-1}', offset)
+                elif not obj or obj.kind != 'view' or replace(obj, mode=ty.mode) != ty:
                     source.fail('E77', 'borrow requires the declared object type and extent')
                 if mutable and not obj.writable:
                     source.fail('E95', 'exclusive call borrow needs a writable object')
-                if root in borrows and (mutable or borrows[root].mutable):
+                for prior, region in borrows.get(root, ()):
+                    if not mutable and not prior.mutable:
+                        continue
+                    if span and region and (span[1] <= region[0] or region[1] <= span[0]):
+                        continue
                     source.fail('E95', 'overlapping arguments to a mutable call',
-                                notes=[Note(borrows[root].token, 'first borrow here')])
+                                notes=[Note(prior.token, 'first borrow here')])
                 needs = {'write'} if mutable else {'read'}
                 needs.update(effect.s for effect, name, _ in fn.effects if name.s == formal.s)
                 for effect in sorted(needs):
@@ -1260,17 +1284,22 @@ class Checker:
                         if not required <= allowed:
                             source.fail('E21', f'call to {t.s} may write outside the declared fields of {root}',
                                         notes=[Note(formal, 'callee edit parameter')])
-                    changes[root] = fields
-                borrow = LoanRef(source, root, mutable)
-                borrows[root] = borrow
+                    changes.append((root, fields, span))
+                borrow = LoanRef(source, root, mutable, offset.ref if offset is not None else None)
+                borrows.setdefault(root, []).append((borrow, span))
                 actual.append(borrow)
-            for root, fields in changes.items():
-                env.invalidate(self.p, root, members=fields)
+            for root, fields, span in changes:
+                env.invalidate(self.p, root, members=fields, span=span)
             if fn.effectful:
-                edits = {name.s: arg.token.s for (name, ty), arg in zip(fn.params, actual, strict=True)
+                edits = {name.s: arg for (name, ty), arg in zip(fn.params, actual, strict=True)
                          if ty.mode == 'edit'}
                 for (formal, index), fact in contract_cells(fn, fn.ensures).items():
-                    env.cells[edits[formal], index] = fact
+                    loan = edits[formal]
+                    if loan.row is not None:
+                        if type(loan.row.key) is not int:
+                            continue
+                        index = (loan.row.key, index)
+                    env.cells[loan.token.s, index] = fact
             self.budget = charge_call(t, self.budget, callee.budget)
             self.steps = charge_steps(t, self.steps + callee.steps)
             ref=self.operation(t,op,fn.result,actual,resource=t.s,domain=fn.returns)

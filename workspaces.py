@@ -188,7 +188,7 @@ def arguments(parser, name, args):
             result.append(arg)
             continue
         mode = 'edit_ref' if expected.mode == 'edit' else 'reference'
-        if arg.op != mode:
+        if arg.op != mode or len(arg.args) != 1:
             arg.t.fail('E77', 'workspace requires the matching explicit borrow')
         token = arg.args[0]
         actual = parser.groups.get(token.s)

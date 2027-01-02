@@ -11,6 +11,12 @@ mod flags;
 mod integers;
 mod patterns;
 
+struct CallBorrow<'s> {
+    name: Token<'s>,
+    exclusive: bool,
+    span: Option<(u64, u64)>,
+}
+
 #[derive(Clone, Copy)]
 struct Range {
     domain: Option<usize>,
@@ -1461,7 +1467,8 @@ impl<'s> Checker<'_, 's> {
                         )
                         .note(f.name, "declared here"));
                 }
-                let mut references = BTreeMap::new();
+                let mut references = BTreeMap::<_, Vec<CallBorrow>>::new();
+                let mut changes = Vec::new();
                 for (id, (formal, ty)) in args.iter().zip(&f.params) {
                     if ty.kind == Kind::View {
                         let arg = &self.nodes[*id];
@@ -1471,39 +1478,86 @@ impl<'s> Checker<'_, 's> {
                         } else {
                             "pass &object for a loan parameter"
                         };
-                        let Expr::Reference(name, edit) = arg.kind else {
+                        let Expr::Reference(name, edit, row) = arg.kind else {
                             return Err(arg.at.error("E77", message));
                         };
                         if edit != mutable {
                             return Err(arg.at.error("E77", message));
                         }
-                        let key = state.rights.access(
+                        let span = if let Some(position) = row {
+                            let index = self.value(state, position, None, depth + 1)?;
+                            if index.domain.is_some() {
+                                return Err(
+                                    name.error("E55", "a borrowed row needs an unsigned index")
+                                );
+                            }
+                            if index.w == 1 {
+                                return Err(name.error("E24", "a boolean cannot select a row"));
+                            }
+                            Some((index.lo, index.hi.saturating_add(1)))
+                        } else {
+                            None
+                        };
+                        let key = state.rights.range_access(
                             self.proc,
                             name,
                             if mutable { "write" } else { "loan" },
+                            span,
                         )?;
-                        if !self.resources.get(key.text).is_some_and(|s| {
-                            s.kind == Kind::View
-                                && s.domain == ty.domain
-                                && s.block == ty.block
-                                && s.buffer == ty.buffer
-                                && (s.record, s.width, s.count) == (ty.record, ty.width, ty.count)
-                        }) {
+                        let actual = self
+                            .resources
+                            .get(key.text)
+                            .filter(|s| {
+                                s.kind == Kind::View
+                                    && (s.domain, s.record, s.width)
+                                        == (ty.domain, ty.record, ty.width)
+                            })
+                            .ok_or_else(|| name.error("E77", "loan type or extent mismatch"))?;
+                        if let Some((_, high)) = span {
+                            if !actual.block || ty.record.is_none() || ty.block || ty.buffer {
+                                return Err(name.error(
+                                    "E77",
+                                    "borrow one row of a block with the declared record type",
+                                ));
+                            }
+                            if high > u64::from(actual.count) {
+                                return Err(name.error(
+                                    "E24",
+                                    format!(
+                                        "borrow index not proven within 0..{}",
+                                        actual.count - 1
+                                    ),
+                                ));
+                            }
+                        } else if (actual.block, actual.buffer, actual.count)
+                            != (ty.block, ty.buffer, ty.count)
+                        {
                             return Err(name.error("E77", "loan type or extent mismatch"));
                         }
-                        if mutable && !self.resources[key.text].writable() {
+                        if mutable && !actual.writable() {
                             return Err(
                                 name.error("E95", "exclusive call borrow needs a writable object")
                             );
                         }
                         let fields = f.write_fields(formal.text);
-                        if let Some((prior, first, _)) =
-                            references.insert(key.text, (mutable, name, fields))
-                            && (prior || mutable)
-                        {
+                        let earlier = references.entry(key.text).or_default();
+                        for prior in earlier.iter() {
+                            if !mutable && !prior.exclusive
+                                || matches!((span,prior.span), (Some((a,b)),Some((c,d))) if b<=c || d<=a)
+                            {
+                                continue;
+                            }
                             return Err(name
                                 .error("E95", "overlapping arguments to a mutable call")
-                                .note(first, "first borrow here"));
+                                .note(prior.name, "first borrow here"));
+                        }
+                        earlier.push(CallBorrow {
+                            name,
+                            exclusive: mutable,
+                            span,
+                        });
+                        if mutable {
+                            changes.push((key.text, fields, span));
                         }
                         for mode in ["read", "write"] {
                             if (mode == if mutable { "write" } else { "read" }
@@ -1534,20 +1588,38 @@ impl<'s> Checker<'_, 's> {
                     }
                     self.typed(state, *id, Some(ty.width), ty.domain, depth + 1)?;
                 }
-                for (root, (mutable, _, fields)) in references {
-                    if let Some(mask) = fields {
-                        state.cells.retain(|(alias, member), _| {
-                            self.proc.root(alias) != root || mask & (1u64 << member) == 0
-                        });
-                    } else if mutable {
-                        state.invalidate(self.proc, root);
-                    }
+                for (root, fields, span) in changes {
+                    state.cells.retain(|(alias, key), _| {
+                        if self.proc.root(alias) != root {
+                            return true;
+                        }
+                        // State::place reserves 64 keys per row regardless
+                        // of the physical stride of the record.
+                        let column = if let Some((lo, hi)) = span {
+                            if !(lo..hi).contains(&(key / 64)) {
+                                return true;
+                            }
+                            key % 64
+                        } else {
+                            *key
+                        };
+                        fields.is_some_and(|mask| mask & (1u64 << column) == 0)
+                    });
                 }
                 if f.effectful {
                     for ((formal, index), range) in self.contract_cells(f, &f.ensures) {
                         let position = f.params.iter().position(|(t, _)| t.text == formal).unwrap();
-                        let Expr::Reference(token, true) = self.nodes[args[position]].kind else {
+                        let Expr::Reference(token, true, row) = self.nodes[args[position]].kind
+                        else {
                             unreachable!("checked edit argument")
+                        };
+                        let index = if let Some(row) = row {
+                            let Some(fixed) = literal(&self.nodes[row]) else {
+                                continue;
+                            };
+                            fixed * 64 + index
+                        } else {
+                            index
                         };
                         state.cells.insert((token.text, index), range);
                     }

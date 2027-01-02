@@ -29,7 +29,7 @@ impl<'s> Rights<'s> {
         self.range_access(proc, name, mode, None)
     }
 
-    fn range_access(
+    pub(crate) fn range_access(
         &self,
         proc: &Procedure<'s>,
         name: Token<'s>,

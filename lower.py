@@ -119,8 +119,14 @@ class Emitter:
                 if not ext:
                     return ty
                 return f'{ext} {ty}' if ret else f'{ty} {ext}'
-            actual=', '.join(f'ptr {self.resources[a.resource][1]}' if isinstance(a,LoanRef)
-                             else f'{value_type(a)} {self.ref(a)}' for a in args)
+            def argument(a):
+                if not isinstance(a, LoanRef):
+                    return f'{value_type(a)} {self.ref(a)}'
+                ty, ptr = self.resources[a.resource]
+                if a.row is not None:
+                    ptr = self.fresh(f'getelementptr [{ty.record.size} x i8], ptr {ptr}, {self.typed(a.row)}')
+                return f'ptr {ptr}'
+            actual=', '.join(argument(a) for a in args)
             return self.fresh(f'call {value_type(inst.result,True)} @aid.fn.{inst.resource}({actual})')
         if op in ('bind', 'code', 'raw','limit','wrap','unbox'):
             return self.ref(args[0])

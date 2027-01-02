@@ -1207,7 +1207,7 @@ impl<'s> Parser<'s> {
                         if matches!(operand.kind, Expr::Name)
                             && let Some((_, ty)) = self.slices.get(operand.at.text)
                         {
-                            operand.kind = Expr::Reference(operand.at, ty.writable());
+                            operand.kind = Expr::Reference(operand.at, ty.writable(), None);
                         }
                     }
                 }
@@ -1248,7 +1248,14 @@ impl<'s> Parser<'s> {
                         .first()
                         .is_some_and(|c| c.is_ascii_alphabetic() || *c == b'_');
                 let name = if mutable { self.name()? } else { name };
-                self.push(at, Expr::Reference(name, mutable))
+                let row = if self.accept("[")? {
+                    let index = self.expr(1, depth + 1)?;
+                    self.expect("]")?;
+                    Some(index)
+                } else {
+                    None
+                };
+                self.push(at, Expr::Reference(name, mutable, row))
             }
             "-" => {
                 self.take()?;

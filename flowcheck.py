@@ -330,12 +330,19 @@ class Frame:
         if self.sums.rows:
             self.sums.rows = {k: v for k, v in self.sums.rows.items() if k in self.scalars}
 
-    def invalidate(self, resource, alias=None, members=None):
+    def invalidate(self, resource, alias=None, members=None, span=None):
+        def untouched(index):
+            if span is not None:
+                require(type(index) is tuple, 'expected a record row and member')
+                row, index = index
+                if row < span[0] or row >= span[1]:
+                    return True
+            return members is not None and index not in members
+
         self.cells = {
             key: data
             for key, data in self.cells.items()
-            if (key[0] != resource or (alias is not None and key[1] != alias)
-                or (members is not None and key[2] not in members))
+            if key[0] != resource or (alias is not None and key[1] != alias) or untouched(key[2])
         }
 
     def read(self, inst):
@@ -814,6 +821,10 @@ def refine_edits(frame, proc, clauses, actuals=None):
         field = ty.record.fields[cell[1]] if isinstance(cell, tuple) else ty.element(index)
         if field.domain or not 0 <= k < 1 << field.width:
             continue
+        if actual.row is not None:
+            if type(actual.row.key) is not int:
+                continue
+            cell = (actual.row.key, cell)
         key = actual.resource, actual.token.s, cell
         item = Ref('cell', field.width)
         initial = frame.cells[key].bounds if key in frame.cells else full(field.width)
@@ -873,7 +884,7 @@ def last_scalar_uses(graph: Graph) -> dict[str, int] | None:
                 predicate = capture or inst.op in predicates or (inst.op == 'bind' and inst.result.width == 1)
                 until = max(i, last.get(inst.result.key, i)) if predicate else i
                 for operand in inst.args:
-                    touch(operand, until)
+                    touch(operand.row if type(operand) is LoanRef else operand, until)
             elif isinstance(inst, (Phi, ScalarPhi)):
                 for predecessor, operand in inst.incoming:
                     # Preserve the input in the saved edge frame. Other arms
@@ -1230,10 +1241,10 @@ class Verifier:
                         and (group.mode=='loan' or actual_group.mode=='edit'), 'workspace type mismatch')
                 for j, member in enumerate(group.layout.fields,group.first):
                     ref = args[j]
-                    require(isinstance(ref,LoanRef) and ref.resource == root+'.'+member.name.s
+                    require(isinstance(ref,LoanRef) and ref.row is None and ref.resource == root+'.'+member.name.s
                             and ref.token.s == ref.resource, 'workspace borrow has mixed origins')
             references = {}
-            changes = {}
+            changes = []
             for r,(formal,ty) in zip(args,fn.params,strict=True):
                 if ty.kind=='int':
                     require(isinstance(r,Ref) and (r.width,r.domain)==(ty.width,ty.domain),'invalid call signature')
@@ -1242,25 +1253,37 @@ class Verifier:
                             and ty.mode == ('edit' if r.mutable else 'loan')
                             and (not r.mutable or fn.effectful), 'invalid loan mode at call')
                     access = 'write' if r.mutable else 'loan'
-                    require(frame.rights.check(self.proc,r.token,r.token.s,access)==r.resource,
+                    span = None
+                    if r.row is not None:
+                        require(r.row.width in INTEGERS and r.row.domain is None, 'invalid borrowed row type')
+                        lo, hi = frame.bounds(r.row)
+                        span = lo, hi + 1
+                    require(frame.rights.check(self.proc,r.token,r.token.s,access,span)==r.resource,
                             'invalid call borrow')
                     actual = self.resources.get(r.resource)
                     require(
                         actual is not None and actual.kind == 'view'
                         and (not r.mutable or actual.writable)
                         and actual.domain == ty.domain
-                        and actual.block == ty.block
-                        and actual.buffer == ty.buffer
-                        and (actual.width, actual.size, actual.record) == (ty.width, ty.size, ty.record),
+                        and (actual.width, actual.record) == (ty.width, ty.record),
                         'borrowed object type mismatch',
                     )
-                    require(r.resource not in references or not (r.mutable or references[r.resource]),
-                            'overlapping mutable call arguments')
-                    references[r.resource] = r.mutable
+                    if span is None:
+                        require((actual.block, actual.buffer, actual.size) == (ty.block, ty.buffer, ty.size),
+                                'borrowed object extent mismatch')
+                    else:
+                        require(actual.block and ty.record is not None and not ty.block and not ty.buffer,
+                                'invalid record projection')
+                        require(0 <= span[0] < span[1] <= actual.size, 'unproved record projection index')
+                    for exclusive, earlier in references.get(r.resource, ()):
+                        if r.mutable or exclusive:
+                            require(span and earlier and (span[0] >= earlier[1] or span[1] <= earlier[0]),
+                                    'overlapping mutable call arguments')
+                    references.setdefault(r.resource, []).append((r.mutable, span))
                     require(('write' if r.mutable else 'read', r.resource) in self.effects,
                             'undeclared loan at call')
                     if r.mutable:
-                        changes[r.resource] = fn.write_fields.get(formal.s)
+                        changes.append((r.resource, fn.write_fields.get(formal.s), span))
                     for op, param, _ in fn.effects:
                         if param.s == formal.s:
                             require((op.s, r.resource) in self.effects, 'missing callee effect')
@@ -1268,8 +1291,8 @@ class Verifier:
                                 allowed = self.proc.write_fields[r.resource]
                                 members = fn.write_fields.get(formal.s, range(ty.cells))
                                 require(all(i in allowed for i in members), 'callee exceeds record write set')
-            for root, fields in changes.items():
-                frame.invalidate(root, members=fields)
+            for root, fields, span in changes:
+                frame.invalidate(root, members=fields, span=span)
             refine_edits(frame, fn, fn.ensures, args)
             require((w,inst.result.domain)==(fn.result,fn.returns), 'invalid call result')
             require(self.proc.fp or not fn.fp, 'call crosses the FP profile boundary')

@@ -481,9 +481,25 @@ impl<'s> Writer<'_, 's> {
                     ""
                 };
                 let mut values = Vec::new();
+                let mut projections = Vec::new();
                 for &arg in args {
-                    if let Expr::Reference(name, _) = self.module.program.exprs[arg].kind {
-                        values.push(format!("ptr {}", self.pointer(name.text)));
+                    if let Expr::Reference(name, _, row) = self.module.program.exprs[arg].kind {
+                        let base = self.pointer(name.text);
+                        if let Some(id) = row {
+                            let ty = self.resources[self.proc.root(name.text)].1;
+                            let bytes = self.module.program.records
+                                [ty.record.expect("checked record")]
+                            .bytes;
+                            let width = self.module.widths[id];
+                            let index = self.value(state, id);
+                            projections.push((
+                                values.len(),
+                                format!(
+                                    "getelementptr [{bytes} x i8], ptr {base}, i{width} {index}"
+                                ),
+                            ));
+                        }
+                        values.push(format!("ptr {base}"));
                         continue;
                     }
                     let ty = self.module.widths[arg];
@@ -499,6 +515,11 @@ impl<'s> Writer<'_, 's> {
                         self.module.widths.llvm(arg),
                         self.value(state, arg)
                     ));
+                }
+                // Compute all argument values in source order. Materialize
+                // the row pointers only after the final value is available.
+                for (position, expr) in projections {
+                    values[position] = format!("ptr {}", self.fresh(expr));
                 }
                 self.fresh(format!(
                     "call {result}{} @aid.fn.{}({})",

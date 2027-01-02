@@ -264,7 +264,7 @@ impl<'s> Parser<'s> {
             };
             let at = self.exprs[id].at;
             let bad = || at.error("E77", "workspace requires the matching explicit borrow");
-            let Expr::Reference(token, mutable) = self.exprs[id].kind else {
+            let Expr::Reference(token, mutable, None) = self.exprs[id].kind else {
                 return Err(bad());
             };
             if mutable != (mode == Mode::Edit) {
@@ -289,7 +289,7 @@ impl<'s> Parser<'s> {
                 result.push(self.exprs.len());
                 self.exprs.push(Expression {
                     at,
-                    kind: Expr::Reference(part, mutable && ty.writable()),
+                    kind: Expr::Reference(part, mutable && ty.writable(), None),
                     induction: None,
                 });
             }

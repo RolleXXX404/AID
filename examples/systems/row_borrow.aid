@@ -1,0 +1,21 @@
+record Entry { tag: u32; value: u32; }
+
+internal proc set_value(item: edit Entry, data: u32) -> u32
+    uses [read(item), write(item.value)]
+    ensures [result == old(item.value), item.value == data, !unwritten(item)] {
+    let before = item.value;
+    item.value = data;
+    return before;
+}
+
+proc replace_at(items: edit buffer<Entry,80>, i: u64, probe: u64, data: u32) -> u32
+    uses [read(items), write(items)]
+    ensures [
+        i >= 80 => result == 0 && unwritten(items),
+        i < 80 => result == old(items[i].value) && items[i].value == data && !unwritten(items),
+        probe < 80 => items[probe].tag == old(items[probe].tag),
+        probe < 80 && probe != i => items[probe].value == old(items[probe].value)
+    ] {
+    guard i < 80 else return 0;
+    return set_value(&mut items[i], data);
+}

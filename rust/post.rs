@@ -144,7 +144,7 @@ impl Snapshot {
 enum Argument<'s> {
     Word(String),
     Buffer(&'s str, usize),
-    Loan(Vec<String>),
+    Loan(Vec<String>, Option<Region<'s>>),
     Block(&'s str),
 }
 
@@ -740,17 +740,29 @@ impl<'a, 's> Proof<'a, 's> {
     fn begin_region(&mut self, part: &Slice<'s>, state: &mut State<'s>) -> Result<()> {
         let (parent, view) = self.proc.slices[part.name.text];
         let w = self.widths[part.offset];
-        let mut start = self.program_value(state, part.offset);
+        let start = self.program_value(state, part.offset);
         if let Some(failure) = &part.failure {
             let maximum = self.view_type(parent).count - view.count;
             let success = self.define(1, format!("(bvule {start} {})", bv(maximum.into(), w)));
             self.guard_failure(state, &success, failure)?;
         }
-        let mut fixed = match self.program.exprs[part.offset].kind {
+        let region = self.region(parent, part.offset, start, view.count);
+        self.regions.insert(part.name.text, region);
+        Ok(())
+    }
+
+    fn region(
+        &mut self,
+        parent: &'s str,
+        offset: Id,
+        mut start: String,
+        length: u32,
+    ) -> Region<'s> {
+        let mut fixed = match self.program.exprs[offset].kind {
             Expr::Literal(k) | Expr::Constant(k, _) => Some(k),
             _ => None,
         };
-        if w == 32 {
+        if self.widths[offset] == 32 {
             start = format!("((_ zero_extend 32) {start})");
         }
         let backing = self.backing(parent);
@@ -760,28 +772,33 @@ impl<'a, 's> Proof<'a, 's> {
         }
         // A statically impossible success edge can contain a huge literal.
         // Do not form an out-of-range address even while encoding that edge.
-        let last = u64::from(self.params[backing].1.count - view.count);
+        let last = u64::from(self.params[backing].1.count - length);
         fixed = fixed.filter(|&n| n <= last);
         let start = self.define(64, start);
-        self.regions.insert(
-            part.name.text,
-            Region {
-                backing,
-                start,
-                fixed,
-            },
-        );
-        Ok(())
+        Region {
+            backing,
+            start,
+            fixed,
+        }
     }
 
-    fn positions(&self, root: &'s str, index: u64) -> Vec<(u64, String)> {
-        let slice = &self.regions[root];
+    fn positions(
+        &mut self,
+        root: &'s str,
+        index: u64,
+        row: Option<&Region<'s>>,
+    ) -> Vec<(u64, String)> {
+        let slice = row.unwrap_or_else(|| &self.regions[root]);
         let ty = self.view_type(root);
         let stride = ty.cells(&self.program.records) / u64::from(ty.count);
         if let Some(offset) = slice.fixed {
             return vec![(offset * stride + index, "true".into())];
         }
-        let last = self.params[slice.backing].1.count - ty.count;
+        let length = if row.is_some() { 1 } else { ty.count };
+        let last = self.params[slice.backing].1.count - length;
+        if row.is_some() && !self.buffers.charge(last as usize + 1) {
+            return Vec::new();
+        }
         (0..=u64::from(last))
             .map(|k| {
                 (
@@ -801,12 +818,25 @@ impl<'a, 's> Proof<'a, 's> {
     }
 
     fn read_cell(&mut self, state: &State<'s>, name: &'s str, index: u64) -> String {
+        self.read_at(state, name, index, None)
+    }
+
+    fn read_at(
+        &mut self,
+        state: &State<'s>,
+        name: &'s str,
+        index: u64,
+        row: Option<&Region<'s>>,
+    ) -> String {
         let root = self.proc.root(name);
         let base = self.backing(root);
         if self.params[base].1.buffer {
+            if let Some(place) = row {
+                return self.buffer_load(place.backing, index, Some((place.start.clone(), 64)));
+            }
             return self.buffer_load(root, index, None);
         }
-        if root == base {
+        if root == base && row.is_none() {
             return self.original_cell(state, root, index);
         }
         let width = self
@@ -814,20 +844,37 @@ impl<'a, 's> Proof<'a, 's> {
             .element(&self.program.records, index)
             .width;
         let mut value = bv(0, width);
-        for (i, test) in self.positions(root, index).into_iter().rev() {
+        for (i, test) in self.positions(root, index, row).into_iter().rev() {
             let v = self.original_cell(state, base, i);
             value = format!("(ite {test} {v} {value})");
         }
         self.define(width, value)
     }
 
-    fn write_cell(&mut self, state: &mut State<'s>, root: &'s str, index: u64, value: String) {
+    fn write_cell(
+        &mut self,
+        state: &mut State<'s>,
+        root: &'s str,
+        index: u64,
+        value: String,
+        row: Option<&Region<'s>>,
+    ) {
         let base = self.backing(root);
         if self.params[base].1.buffer {
+            if let Some(place) = row {
+                self.buffer_store(
+                    place.backing,
+                    index,
+                    value,
+                    state.on.clone(),
+                    Some((place.start.clone(), 64)),
+                );
+                return;
+            }
             self.buffer_store(root, index, value, state.on.clone(), None);
             return;
         }
-        if root == base {
+        if root == base && row.is_none() {
             state
                 .memory
                 .insert((root, index), MemoryCell::written(value));
@@ -837,7 +884,7 @@ impl<'a, 's> Proof<'a, 's> {
             .view_type(root)
             .element(&self.program.records, index)
             .width;
-        for (i, test) in self.positions(root, index) {
+        for (i, test) in self.positions(root, index, row) {
             let term = if test == "true" {
                 value.clone()
             } else {
@@ -865,13 +912,13 @@ impl<'a, 's> Proof<'a, 's> {
                 if !ty.writable() {
                     continue;
                 }
-                let Expr::Reference(token, true) = self.program.exprs[id].kind else {
+                let Expr::Reference(token, true, _) = self.program.exprs[id].kind else {
                     unreachable!("checked edit argument")
                 };
                 let root = self.proc.root(token.text);
-                let before: &[String] = match &actual[i] {
-                    Argument::Loan(values) => values,
-                    Argument::Buffer(..) => &[],
+                let (before, row): (&[String], _) = match &actual[i] {
+                    Argument::Loan(values, row) => (values, row.as_ref()),
+                    Argument::Buffer(..) => (&[], None),
                     _ => unreachable!("missing call entry memory"),
                 };
                 let writes = f
@@ -901,11 +948,12 @@ impl<'a, 's> Proof<'a, 's> {
                     self.buffers
                         .forget(root, format!("(and {} {written})", state.on), None);
                 } else if before.is_empty() {
-                    let start = self.regions[root].start.clone();
+                    let start = row.unwrap_or_else(|| &self.regions[root]).start.clone();
+                    let length = if row.is_some() { 1 } else { ty.count };
                     self.buffers.forget(
                         backing,
                         format!("(and {} {written})", state.on),
-                        Some((start, ty.count)),
+                        Some((start, length)),
                     );
                 }
                 let mut cells = Vec::with_capacity(before.len());
@@ -923,7 +971,7 @@ impl<'a, 's> Proof<'a, 's> {
                         format!("{}()#{n}.{label}", f.name.text),
                     );
                     let term = self.define(cell.width, format!("(ite {written} {output} {prior})"));
-                    self.write_cell(state, root, j as u64, term.clone());
+                    self.write_cell(state, root, j as u64, term.clone(), row);
                     cells.push(term);
                 }
                 edits.insert(formal.text, Edited { written, cells });
@@ -965,19 +1013,22 @@ impl<'a, 's> Proof<'a, 's> {
             .find(|p| p.name.text == at.text)
             .expect("checked function");
         let mut actual = Vec::new();
-        for (&id, (_, ty)) in args.iter().zip(&f.params) {
+        for (&id, (formal, ty)) in args.iter().zip(&f.params) {
             actual.push(
-                if let Expr::Reference(token, _) = self.program.exprs[id].kind {
+                if let Expr::Reference(token, _, position) = self.program.exprs[id].kind {
+                    let root = self.proc.root(token.text);
+                    let row = position.map(|pos| {
+                        let term = self.program_value(state, pos);
+                        self.region(root, pos, term, 1)
+                    });
                     if ty.buffer {
-                        let root = self.proc.root(token.text);
                         Argument::Buffer(root, self.buffers.version(root))
                     } else if !f.contract_reads
-                        && self.regions.contains_key(self.proc.root(token.text))
-                        && self.params[self.backing(self.proc.root(token.text))]
-                            .1
-                            .buffer
+                        && f.write_fields(formal.text).is_none()
+                        && (row.is_some() || self.regions.contains_key(root))
+                        && self.params[self.backing(root)].1.buffer
                     {
-                        Argument::Loan(Vec::new())
+                        Argument::Loan(Vec::new(), row)
                     } else if ty.block
                         && self
                             .params
@@ -987,9 +1038,9 @@ impl<'a, 's> Proof<'a, 's> {
                         Argument::Block(self.proc.root(token.text))
                     } else {
                         let cells = (0..ty.cells(&self.program.records))
-                            .map(|i| self.read_cell(state, token.text, i))
+                            .map(|i| self.read_at(state, token.text, i, row.as_ref()))
                             .collect();
-                        Argument::Loan(cells)
+                        Argument::Loan(cells, row)
                     }
                 } else {
                     Argument::Word(self.program_value(state, id))
@@ -1428,14 +1479,33 @@ impl<'a, 's> Proof<'a, 's> {
                         let expr = &self.program.exprs[*id];
                         if let Expr::Call(args) = &expr.kind {
                             for (i, &arg) in args.iter().enumerate() {
-                                if let Expr::Reference(token, true) = self.program.exprs[arg].kind {
+                                if let Expr::Reference(token, true, position) =
+                                    self.program.exprs[arg].kind
+                                {
                                     let fields = self
                                         .program
                                         .procs
                                         .iter()
                                         .find(|f| f.name.text == expr.at.text)
                                         .and_then(|f| f.write_fields(f.params[i].0.text));
-                                    targets.insert((self.proc.root(token.text), None, fields));
+                                    let name = self.proc.root(token.text);
+                                    let origin = position.and_then(|id| {
+                                        let value = &self.program.exprs[id];
+                                        if !matches!(value.kind, Expr::Name)
+                                            || self.proc.slices.contains_key(name)
+                                        {
+                                            None
+                                        } else if value.at.text == index {
+                                            Some(Origin::Fixed(0))
+                                        } else {
+                                            offsets.get(value.at.text).copied()
+                                        }
+                                    });
+                                    targets.insert((
+                                        name,
+                                        origin,
+                                        fields.filter(|_| position.is_none()),
+                                    ));
                                 }
                             }
                         }
@@ -1768,7 +1838,7 @@ impl<'a, 's> Proof<'a, 's> {
                 Some((row, self.widths[*id])),
             );
         } else {
-            self.write_cell(state, root, index, v);
+            self.write_cell(state, root, index, v, None);
         }
     }
 
@@ -3026,7 +3096,7 @@ impl<'a, 's> Proof<'a, 's> {
                         );
                         continue;
                     }
-                    Argument::Loan(fields) => {
+                    Argument::Loan(fields, _) => {
                         if !function.requires.is_empty() {
                             for (j, term) in fields.iter().enumerate() {
                                 let key = format!("arg{}_{i}_{j}", call_id + 1);

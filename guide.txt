@@ -223,8 +223,9 @@ proc clear(s: own Sample) -> u32 uses [read(s), write(s)] {
     drop owned;
     return 0;
 }
-@slices|Срезы и смещения|slice slice_mut buffer срез буфер|docs/slices.md|
+@slices|Срезы и смещения|slice slice_mut buffer row rows срез буфер строка|docs/slices.md|
 У среза статическая длина. Когда смещение неизвестно заранее, укажите ветвь отказа. Сначала проверяйте base <= capacity, затем count <= capacity - base. Пересекающиеся изменяемые займы запрещены. Срок жизни среза ограничен исходным заёмом.
+Для одной записи передайте &items[i] или &mut items[i]. Докажите границы до вызова. Если row уже имеет тип edit view<Entry,1>, передайте &mut row[0] для параметра edit Entry. См. examples/systems/row_borrow.aid.
 ===
 internal proc pair(v: edit view<u32,2>) -> u32 uses [write(v)] {
     v[0] = 4;

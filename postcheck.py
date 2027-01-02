@@ -495,16 +495,20 @@ class Obligations:
             for (n, ty), x in zip(fn.params, inst.args, strict=True)
             if not isinstance(x,LoanRef)
         }
+        rows = {}
         for i, ((n, ty), x) in enumerate(zip(fn.params, inst.args, strict=True)):
             if isinstance(x, LoanRef):
                 if ty.buffer:
                     self.buffers.bindings[n.s] = (x.resource, self.buffers.version(x.resource),
                                                   i if fn.requires else None)
                     continue
-                if x.resource in self.regions and self.params[self.backing(x.resource)][1].buffer:
+                if x.row is not None:
+                    rows[n.s] = self.region(x.resource, x.row)
+                if ((x.row is not None or x.resource in self.regions)
+                        and self.params[self.backing(x.resource)][1].buffer):
                     if fn.name.s not in self.contract_reads:
                         self.contract_reads[fn.name.s] = bufferproof.observes_contents(fn)
-                    if not self.contract_reads[fn.name.s]:
+                    if not self.contract_reads[fn.name.s] and n.s not in fn.write_fields:
                         self.loan_args[n.s] = (ty, ())
                         continue
                 if ty.block and x.resource in self.params and not self.params[x.resource][1].writable:
@@ -512,7 +516,7 @@ class Obligations:
                     # A loan of an edit block must see preceding stores.
                     self.block_loans[n.s] = (ty, x.resource, i if fn.requires else None)
                     continue
-                cells = [self.read_cell(fields, x.resource, i) for i in range(ty.cells)]
+                cells = [self.read_cell(fields, x.resource, j, rows.get(n.s)) for j in range(ty.cells)]
                 self.loan_args[n.s] = (ty, cells)
         self.bindings['result'] = Value(result, fn.result, fn.returns)
         if fn.requires:
@@ -565,8 +569,9 @@ class Obligations:
                 elif not before:
                     # The verified contract refers only to the status or effect.
                     # A later load still sees an arbitrary new value in the slice.
-                    base, start, _ = self.regions[arg.resource]
-                    self.buffers.write(self, base, None, 0, '', both(on,flag), (start,ty.size))
+                    base, start, _ = rows[n.s] if arg.row is not None else self.regions[arg.resource]
+                    length = 1 if arg.row is not None else ty.size
+                    self.buffers.write(self, base, None, 0, '', both(on,flag), (start,length))
                 after = []
                 changed = fn.write_fields.get(n.s)
                 for j, prior in enumerate(before):
@@ -578,7 +583,7 @@ class Obligations:
                     label = f'{fn.name.s}()#{self.call_count}.{ty.label(n.s, j)}'
                     value = self.input(key, field, label)
                     term = self.share(f'(ite {flag} {value} {prior})', field.width)
-                    self.write_cell(fields, arg.resource, j, term, on)
+                    self.write_cell(fields, arg.resource, j, term, on, rows.get(n.s))
                     after.append(term)
                 self.edit_args[n.s] = (flag, after)
         self.in_call_post = True
@@ -644,48 +649,62 @@ class Obligations:
         return self.params[name][1]
 
     def open_slice(self, inst):
-        parent, ty = self.proc.slices[inst.name]
-        start = self.ref(inst.offset)
-        if inst.offset.width == 32:
+        parent, _ = self.proc.slices[inst.name]
+        self.regions[inst.name] = self.region(parent, inst.offset)
+
+    def region(self, parent, offset):
+        """One evaluated row offset, relative to its immediate borrow."""
+        start = self.ref(offset)
+        if offset.width == 32:
             start = f'((_ zero_extend 32) {start})'
-        fixed = inst.offset.key if type(inst.offset.key) is int else None
+        fixed = offset.key if type(offset.key) is int else None
         if parent in self.regions:
             parent, outer, literal_start = self.regions[parent]
             start = self.share(f'(bvadd {outer} {start})', 64)
             fixed = literal_start + fixed if None not in (literal_start, fixed) else None
-        self.regions[inst.name] = parent, start, fixed
+        return parent, start, fixed
 
-    def positions(self, name, index):
-        root, start, fixed = self.regions[name]
+    def positions(self, name, index, row=None):
+        root, start, fixed = row if row is not None else self.regions[name]
         ty = self.view_type(name)
+        length = 1 if row is not None else ty.size
         stride = len(ty.record.fields) if ty.block else 1
         if fixed is not None:
             yield (root, fixed * stride + index), 'true'
         else:
             # Finite selection over valid *starts*. A write preserves all
             # other cells of the root, including the other fields in a row.
-            for i in range(self.params[root][1].size - ty.size + 1):
+            choices = self.params[root][1].size - length + 1
+            if row is not None:
+                self.buffers.charge(self, choices)
+            for i in range(choices):
                 yield (root, i * stride + index), f'(= {start} {word(i,64)})'
 
-    def read_cell(self, fields, name, index):
+    def buffer_cell(self, name, index, row):
+        if row is not None:
+            root, start, _ = row
+            return self.buffers.locate(self, root, index, start)
+        return self.buffers.locate(self, name, index)
+
+    def read_cell(self, fields, name, index, row=None):
         if self.params[self.backing(name)][1].buffer:
-            return self.buffers.read(self,*self.buffers.locate(self,name,index))
-        if name not in self.regions:
+            return self.buffers.read(self, *self.buffer_cell(name, index, row))
+        if row is None and name not in self.regions:
             return fields[name,index] if (name,index) in fields else self.memory(name,index)
         width = self.view_type(name).element(index).width
         options = [(path, fields[key] if key in fields else self.memory(*key))
-                   for key, path in self.positions(name, index)]
+                   for key, path in self.positions(name, index, row)]
         return self.share(choose(options, word(0,width)),width)
 
-    def write_cell(self, fields, name, index, value, on):
+    def write_cell(self, fields, name, index, value, on, row=None):
         if self.params[self.backing(name)][1].buffer:
-            self.buffers.write(self,*self.buffers.locate(self,name,index),value,on)
+            self.buffers.write(self, *self.buffer_cell(name, index, row), value, on)
             return
-        if name not in self.regions:
+        if row is None and name not in self.regions:
             fields[name,index] = value
             return
         width = self.view_type(name).element(index).width
-        for key, path in self.positions(name,index):
+        for key, path in self.positions(name, index, row):
             if path == 'true':
                 fields[key] = value
             else:

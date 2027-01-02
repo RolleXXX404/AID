@@ -381,6 +381,8 @@ class Representation:
                         and type(ref.mutable) is bool,
                         'invalid loan operand',
                     )
+                    if ref.row is not None:
+                        self.reference(ref.row)
                 else:
                     self.reference(ref)
             if inst.tested is not None:

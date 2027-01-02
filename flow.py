@@ -27,6 +27,7 @@ class LoanRef:
     token:Token
     resource:str
     mutable: bool = False
+    row: Ref | None = None
 
 
 class SumLimits:
@@ -242,7 +243,8 @@ def render(proc, graph: Graph) -> str:
 
     def value(ref):
         if isinstance(ref,LoanRef):
-            return ('&mut ' if ref.mutable else '&') + ref.token.s
+            row = f'[{value(ref.row)}]' if ref.row is not None else ''
+            return ('&mut ' if ref.mutable else '&') + ref.token.s + row
         key = ref.key
         if type(key) is str:
             key = proc.params[int(key[1:])][0].s if key.startswith('p') else '%' + key

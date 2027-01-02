@@ -55,6 +55,7 @@ from test_shifted_prefix import cases as shifted_prefix_cases
 from test_workspaces import cases as workspace_cases
 from test_record_facts import cases as record_facts
 from test_field_writes import cases as field_writes
+from test_row_borrow import cases as row_borrows
 from test_sum_limits import cases as sum_limits
 from test_static_prefix import cases as static_members
 from test_components import cases as components, EXAMPLE as COMPONENTS
@@ -160,6 +161,7 @@ def cases():
     yield from workspace_cases()
     yield from record_facts()
     yield from field_writes()
+    yield from row_borrows()
     yield from sum_limits()
     yield from static_members()
     yield from components()

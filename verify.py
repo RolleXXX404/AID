@@ -117,6 +117,7 @@ def main(args):
                 step('-m', 'verification.loops.flags', '--cross', timeout=300)
                 step('-m', 'verification.arithmetic.angles', timeout=300)
                 step('-m', 'verification.blocks', timeout=300)
+                step('-m', 'verification.row_borrows', timeout=300)
                 step('-m', 'verification.block_scale', '--samples', '1', timeout=90)
             step('verification/listings.py')
             step('verification/joins_native.py', *frontend, timeout=360)

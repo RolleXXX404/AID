@@ -231,15 +231,25 @@ class _Activation:
             for arg, (formal, _) in zip(a, self.module.procs[n.t.s].params, strict=True):
                 if arg.op in ('reference', 'edit_ref'):
                     key, start, count = self.region(arg.args[0].s)
-                    references[formal.s] = key, start, count
                     value = self.env[key]
-                    actual.append(value if count is None else value[start:start+count])
+                    row = len(arg.args) == 2
+                    if row:
+                        index = yield from self.expr(arg.args[1])
+                        if not 0 <= index < (len(value) if count is None else count):
+                            raise AssertionError('unproved record projection')
+                        start += index
+                        actual.append(value[start])
+                    else:
+                        actual.append(value if count is None else value[start:start+count])
+                    references[formal.s] = key, start, count, row
                 else:
                     actual.append((yield from self.expr(arg)))
             called = yield (n.t.s, actual)
             for name, updated in called.get('objects', {}).items():
-                key, start, count = references[name]
-                if count is None:
+                key, start, count, row = references[name]
+                if row:
+                    self.env[key][start] = updated
+                elif count is None:
                     self.env[key] = updated
                 else:
                     self.env[key][start:start+count] = updated
@@ -250,7 +260,10 @@ class _Activation:
                     continue
                 if event[0] not in ('read', 'store'):
                     raise AssertionError('unexpected internal effect')
-                key, start, count = references[event[1]]
+                key, start, count, row = references[event[1]]
+                if row:
+                    self.events.append([event[0], key, start, *event[2:]])
+                    continue
                 position = event[2] if count is None else event[2] + start
                 self.events.append([event[0], key, position, *event[3:]])
             return called['result']
