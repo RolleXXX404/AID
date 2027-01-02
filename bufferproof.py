@@ -188,19 +188,22 @@ def fixed_bindings(proc):
     return names
 
 
-def walk_footprints(proc, graph):
+def walk_footprints(proc, graph, functions=None):
     """Prove the prefix frame from actual stores and exclusive arguments.
 
     An arbitrary previous iteration may have written anywhere in a root.
     Use a prefix only for a direct store at this counter, a checked addition
     of one fixed base to it, or the unique iterator slice at the header.
-    Every write to a given root must agree. Calls can change a whole root.
+    Every write to a given buffer must agree. For standalone records take
+    the union of direct stores and verified callee write sets. Any unknown
+    effect loses the frame, even when it occurs on just one incoming path.
     """
     from flow import Walk, Repeat, Step, Slice, Compute, LoanRef, Store as Write, Ref
 
     if not any(isinstance(block.end, (Repeat, Step)) for block in graph.blocks):
         return {}
     roots = {name.s: name.s for name, _ in proc.params}
+    records = {name.s for name, ty in proc.params if ty.record and not ty.block and not ty.buffer}
     for key, (parent, _) in proc.slices.items():
         roots[key] = roots[parent]
     params = {
@@ -258,24 +261,33 @@ def walk_footprints(proc, graph):
                         if candidate and candidate.name == inst.name and candidate is not inst:
                             opened[label] = None, index, origins, edits
                 elif isinstance(inst, Write):
+                    columns = frozenset((inst.index,)) if inst.resource in records else None
                     for _, _, _, edits in opened.values():
-                        edits.add((inst.resource, inst.row))
+                        edits.add((inst.resource, inst.row, columns))
                 elif isinstance(inst, Compute) and inst.op == 'call':
-                    for arg in inst.args:
+                    fn = functions.get(inst.resource) if functions else None
+                    for j, arg in enumerate(inst.args):
                         if isinstance(arg, LoanRef) and arg.mutable:
+                            columns = None
+                            if fn and arg.resource in records:
+                                columns = fn.write_fields.get(fn.params[j][0].s)
                             for _, _, _, edits in opened.values():
-                                edits.add((arg.resource, None))
+                                edits.add((arg.resource, None, columns))
         if isinstance(block.end, (Repeat, Step)):
             candidate, index, origins, edits = opened.pop(block.end.header)
             affected = {}
-            for name, row in edits:
+            for name, row, columns in edits:
                 root = roots[name]
+                if root in records:
+                    prior = affected.get(root, frozenset())
+                    affected[root] = None if prior is None or columns is None else prior | columns
+                    continue
                 region = frame(row, index, origins) if name == root else None
                 if affected.setdefault(root, region) != region:
                     affected[root] = None
-            if candidate and (candidate.name, None) in edits:
+            if candidate and (candidate.name, None, None) in edits:
                 root = roots[candidate.name]
-                if all(key == candidate.name or roots[key] != root for key, _ in edits):
+                if all(key == candidate.name or roots[key] != root for key, _, _ in edits):
                     affected[root] = Prefix(stride=proc.slices[candidate.name][1].size)
             result[block.end.header] = affected
     return result

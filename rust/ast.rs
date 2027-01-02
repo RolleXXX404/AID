@@ -340,6 +340,8 @@ pub struct Effect<'s> {
     pub at: Token<'s>,
     pub name: Token<'s>,
     pub success: Option<u64>,
+    /// One bit per declared member of a single record. None covers the whole object.
+    pub fields: Option<u64>,
 }
 
 pub struct Projection {
@@ -370,6 +372,13 @@ pub struct Procedure<'s> {
 }
 
 impl<'s> Procedure<'s> {
+    pub fn write_fields(&self, name: &str) -> Option<u64> {
+        self.effects
+            .iter()
+            .find(|e| e.name.text == name && e.at.text == "write")
+            .and_then(|e| e.fields)
+    }
+
     pub fn root(&self, name: &'s str) -> &'s str {
         self.aliases.get(name).copied().unwrap_or(name)
     }

@@ -330,12 +330,12 @@ class Frame:
         if self.sums.rows:
             self.sums.rows = {k: v for k, v in self.sums.rows.items() if k in self.scalars}
 
-    def invalidate(self, resource, alias=None, member=None):
+    def invalidate(self, resource, alias=None, members=None):
         self.cells = {
             key: data
             for key, data in self.cells.items()
             if (key[0] != resource or (alias is not None and key[1] != alias)
-                or (member is not None and key[2] != member))
+                or (members is not None and key[2] not in members))
         }
 
     def read(self, inst):
@@ -1233,6 +1233,7 @@ class Verifier:
                     require(isinstance(ref,LoanRef) and ref.resource == root+'.'+member.name.s
                             and ref.token.s == ref.resource, 'workspace borrow has mixed origins')
             references = {}
+            changes = {}
             for r,(formal,ty) in zip(args,fn.params,strict=True):
                 if ty.kind=='int':
                     require(isinstance(r,Ref) and (r.width,r.domain)==(ty.width,ty.domain),'invalid call signature')
@@ -1258,12 +1259,17 @@ class Verifier:
                     references[r.resource] = r.mutable
                     require(('write' if r.mutable else 'read', r.resource) in self.effects,
                             'undeclared loan at call')
+                    if r.mutable:
+                        changes[r.resource] = fn.write_fields.get(formal.s)
                     for op, param, _ in fn.effects:
                         if param.s == formal.s:
                             require((op.s, r.resource) in self.effects, 'missing callee effect')
-            for root, mutable in references.items():
-                if mutable:
-                    frame.invalidate(root)
+                            if op.s == 'write' and r.resource in self.proc.write_fields:
+                                allowed = self.proc.write_fields[r.resource]
+                                members = fn.write_fields.get(formal.s, range(ty.cells))
+                                require(all(i in allowed for i in members), 'callee exceeds record write set')
+            for root, fields in changes.items():
+                frame.invalidate(root, members=fields)
             refine_edits(frame, fn, fn.ensures, args)
             require((w,inst.result.domain)==(fn.result,fn.returns), 'invalid call result')
             require(self.proc.fp or not fn.fp, 'call crosses the FP profile boundary')
@@ -1441,7 +1447,11 @@ class Verifier:
                     (old.width, old.domain) == (target.width, target.domain), 'wrong carried type')
             saved[name] = target
         self.walks[self.current] = (inst, self.budget, self.steps, frame.rights.fork())
-        frame.cells.clear()
+        frame.cells = {
+            key: value for key, value in frame.cells.items()
+            if key[0] == key[1] and key[0] in self.proc.write_fields
+            and key[2] not in self.proc.write_fields[key[0]]
+        }
         self.define(frame, inst.result, (0, high-minimum))
         for ref in saved.values():
             self.define(frame, ref, full(ref.width, ref.domain))
@@ -1824,6 +1834,8 @@ class Verifier:
                     require(('write',inst.resource) in self.effects,'undeclared write')
                     ty=self.resources[inst.resource]
                     require(ty.writable and type(inst.index) is int and 0<=inst.index<ty.cells,'invalid store')
+                    if inst.resource in self.proc.write_fields:
+                        require(inst.index in self.proc.write_fields[inst.resource], 'store outside record write set')
                     if inst.row is not None:
                         require(ty.buffer and inst.index < ty.cells // ty.size,
                                 'invalid buffer store column')
@@ -1836,8 +1848,8 @@ class Verifier:
                     require((inst.value.width,inst.value.domain)==(member.width,member.domain),'store type mismatch')
                     # Derive the affected cell from this verified store.
                     # Never use the source's write set as a proof premise.
-                    column = inst.index if ty.record is not None and not ty.block and not ty.buffer else None
-                    frame.invalidate(inst.resource, member=column)
+                    columns = {inst.index} if ty.record is not None and not ty.block and not ty.buffer else None
+                    frame.invalidate(inst.resource, members=columns)
                 elif isinstance(inst, Stage):
                     require(frame.rights.check(self.proc,inst.token,inst.via or inst.slot,'stage')==inst.slot,
                             'invalid stage alias')

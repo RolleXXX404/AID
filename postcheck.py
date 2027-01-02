@@ -374,7 +374,7 @@ class Obligations:
         self.prefix_root = None
         self.selected_member = None
         self.members = {}
-        self.footprints = bufferproof.walk_footprints(proc,graph)
+        self.footprints = bufferproof.walk_footprints(proc, graph, self.functions)
         # A mask applies only while translating a lazy RHS. The coverage and
         # definedness obligations, result and counterexample site stay global.
         self.memory_paths = None
@@ -568,7 +568,11 @@ class Obligations:
                     base, start, _ = self.regions[arg.resource]
                     self.buffers.write(self, base, None, 0, '', both(on,flag), (start,ty.size))
                 after = []
+                changed = fn.write_fields.get(n.s)
                 for j, prior in enumerate(before):
+                    if changed is not None and j not in changed:
+                        after.append(prior)
+                        continue
                     field = ty.element(j)
                     key = f'c{self.call_count}_out{i}_{j}'
                     label = f'{fn.name.s}()#{self.call_count}.{ty.label(n.s, j)}'
@@ -967,8 +971,10 @@ class Obligations:
                 span = region.span(index) if region else None
                 self.buffers.write(self, name, None, 0, '', guard, span)
             else:
-                self.buffers.charge(self, ty.cells)
-                for j in range(ty.cells):
+                columns = self.footprints[label][name]
+                indices = sorted(columns) if isinstance(columns, frozenset) else range(ty.cells)
+                self.buffers.charge(self, len(indices))
+                for j in indices:
                     field = ty.element(j)
                     old = self.read_cell(fields, name, j)
                     fresh = self.input(f'c{serial}_{i}_{j}', field, ty.label(name, j))

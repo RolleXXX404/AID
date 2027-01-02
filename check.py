@@ -270,12 +270,12 @@ class State:
         # A new acquire has no stable place, even for the same signal.
         return self.cells, None
 
-    def invalidate(self, proc, root, *, alias=None, member=None):
+    def invalidate(self, proc, root, *, alias=None, members=None):
         for key in list(self.cells):
             name, cell = key
             if (proc.aliases.get(name, name) == root
                     and (alias is None or alias == name)
-                    and (member is None or member == cell)):
+                    and (members is None or cell in members)):
                 del self.cells[key]
 
     def fail(self, token, code, message, *values, notes=(), hint=None):
@@ -1226,6 +1226,7 @@ class Checker:
                        notes=[Note(fn.name,'declared here')])
             actual = []
             borrows = {}
+            changes = {}
             for arg, (formal, ty) in zip(args, fn.params, strict=True):
                 if ty.kind == 'int':
                     actual.append(self.value(env,arg,ty.domain or ty.width).ref)
@@ -1249,12 +1250,22 @@ class Checker:
                 for effect in sorted(needs):
                     if (effect, root) not in self.effects:
                         source.fail('E21', f'passing {source.s} requires {effect}({root})')
+                if mutable:
+                    fields = fn.write_fields.get(formal.s)
+                    allowed = self.p.write_fields.get(root)
+                    if allowed is not None and any(
+                        op.s == 'write' and name.s == formal.s for op, name, _ in fn.effects
+                    ):
+                        required = fields if fields is not None else set(range(ty.cells))
+                        if not required <= allowed:
+                            source.fail('E21', f'call to {t.s} may write outside the declared fields of {root}',
+                                        notes=[Note(formal, 'callee edit parameter')])
+                    changes[root] = fields
                 borrow = LoanRef(source, root, mutable)
                 borrows[root] = borrow
                 actual.append(borrow)
-            for root, borrow in borrows.items():
-                if borrow.mutable:
-                    env.invalidate(self.p, root)
+            for root, fields in changes.items():
+                env.invalidate(self.p, root, members=fields)
             if fn.effectful:
                 edits = {name.s: arg.token.s for (name, ty), arg in zip(fn.params, actual, strict=True)
                          if ty.mode == 'edit'}
@@ -1852,9 +1863,13 @@ class Checker:
         self.terminate(Jump(st.t, head))
         self.current = head
         inner = env.fork()
-        # A previous iteration may have changed any writable cell. Immutable
-        # scalar copies of pre-loop reads still refer to the original values.
-        inner.cells.clear()
+        # A previous iteration cannot change a record member outside this
+        # procedure's declared footprint. Keep only facts on the parameter
+        # itself, without extending the lifetime of a borrowed alias.
+        inner.cells = {
+            key: value for key, value in inner.cells.items()
+            if key[0] in self.p.write_fields and key[1] not in self.p.write_fields[key[0]]
+        }
         inner.comparison = None
         counter = self.fresh(32)
         inner.names[index.s] = Value(counter, 0, stop.hi if clauses else count-1)
@@ -2016,12 +2031,14 @@ class Checker:
                     row = offset.ref
                 if i>=ty.cells:
                     st.t.fail('E24','store outside object')
+                if root in self.p.write_fields and i not in self.p.write_fields[root]:
+                    name.fail('E21', f'write to {root}.{ty.field(i)} is outside the declared fields')
                 field=ty.element(i)
                 val=self.value(env,rhs,field.domain or field.width)
                 # Only a single, layout-checked record has member indices
                 # independent of a row or a slice. Invalidate all its aliases.
-                member = i if ty.record is not None and not ty.block and not ty.buffer else None
-                env.invalidate(self.p, root, member=member)
+                members = {i} if ty.record is not None and not ty.block and not ty.buffer else None
+                env.invalidate(self.p, root, members=members)
                 self.instructions.append(Store(st.t,root,i,val.ref,name.s,row))
                 if self.trace is not None and st.loop is not None:
                     self.trace.store(st, self.instructions[-1])

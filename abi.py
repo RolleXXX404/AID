@@ -201,6 +201,8 @@ def describe(module, *, simd=None):
         effects = []
         for op, name, code in proc.effects:
             item = dict(effect=op.s, parameter=name.s)
+            if op.s == 'write' and name.s in proc.write_fields:
+                item['fields'] = proc.field_names(name.s)
             if code is not None:
                 # A u64 success code must survive JSON clients that use IEEE 754 numbers.
                 success = str(bool(code)).lower() if proc.result == 1 else str(code)

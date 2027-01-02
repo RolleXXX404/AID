@@ -59,6 +59,7 @@ def _helpers(module):
         key: (
             fn.effectful,
             fn.fp,
+            fn.write_fields,
             fn.result,
             fn.returns,
             tuple((g.name.s, g.mode, g.layout, g.first) for g in fn.workspaces),
@@ -85,6 +86,7 @@ def _verify(original, clone, parameter, value, alias=None):
         or clone.result != original.result
         or clone.returns != original.returns
         or _shape(clone.effects) != _shape(original.effects)
+        or clone.write_fields != original.write_fields
         or _shape(clone.order) != _shape(original.order)
         or _shape(body) != _shape(original.body)
         or first.op != 'let'

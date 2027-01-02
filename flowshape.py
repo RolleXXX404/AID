@@ -317,6 +317,19 @@ class Representation:
             ),
             'invalid effect',
         )
+        require(type(proc.write_fields) is MappingProxyType, 'invalid field write set')
+        if proc.write_fields:
+            writes = {n.s for op, n, _ in proc.effects if op.s == 'write'}
+            params = {name.s: ty for name, ty in proc.params}
+            for root, fields in proc.write_fields.items():
+                require(type(root) is str and root in writes and root in params, 'undeclared field write set')
+                ty = params[root]
+                require(
+                    ty.writable and ty.record is not None and not ty.block and not ty.buffer
+                    and type(fields) is frozenset and fields
+                    and all(type(i) is int and 0 <= i < len(ty.record.fields) for i in fields),
+                    'invalid record write set',
+                )
         require(
             proc.order is None or (type(proc.order) is tuple and all(map(identifier, proc.order))),
             'invalid resolution order',

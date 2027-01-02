@@ -309,6 +309,13 @@ class Procedure:
     slices: Mapping[str, tuple[str, Type]] = field(default_factory=lambda: MappingProxyType({}))
     # Each public group becomes one pointer. Proofs keep the resources distinct.
     workspaces: tuple = ()
+    # Only explicitly narrowed write effects appear here. Indices refer to
+    # members of one record, never to rows, flattened cells or byte offsets.
+    write_fields: Mapping[str, frozenset[int]] = field(default_factory=lambda: MappingProxyType({}))
+
+    def field_names(self, resource):
+        ty = next(ty for name, ty in self.params if name.s == resource)
+        return [ty.field(i) for i in sorted(self.write_fields[resource])]
 
     @property
     def symbol(self):
@@ -794,6 +801,21 @@ class Parser:
             t.fail('E05', 'unknown effect')
         self.take('(')
         name = self.name()
+        if t.s == 'write' and self.cur.s == '.':
+            fields = set()
+            base = name
+            while True:
+                if base.s != name.s:
+                    base.fail('E23', 'use a separate write effect for each record')
+                index = self.member(base)
+                if index in fields:
+                    base.fail('E23', 'duplicate field in write effect')
+                fields.add(index)
+                if self.cur.s != ',':
+                    break
+                self.take(',')
+                base = self.name()
+            self.write_fields[name.s] = frozenset(fields)
         self.take(')')
         code = None
         if t.s in ('publish', 'consume'):
@@ -991,6 +1013,7 @@ class Parser:
             result, self.returns = self.scalar()
             self.result = result
             self.fp = False
+            self.write_fields = {}
             effects = []
             if effectful or not internal or self.cur.s == 'uses':
                 self.take('uses')
@@ -1053,7 +1076,7 @@ class Parser:
                 tuple(posts), internal, tuple(pres), tuple(self.loops),
                 MappingProxyType(self.aliases.copy()), tuple(self.retries), MappingProxyType(families),
                 MappingProxyType(self.loop_labels), self.fp, effectful, MappingProxyType(self.slices.copy()),
-                tuple(self.groups.values()),
+                tuple(self.groups.values()), MappingProxyType(self.write_fields.copy()),
             ))
             self.groups.clear()
             if internal:

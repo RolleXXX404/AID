@@ -18,6 +18,23 @@ enum Origin<'s> {
     Captured(&'s str),
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Footprint<'s> {
+    Whole,
+    Prefix(Origin<'s>, u32),
+    Members(u64),
+}
+
+impl Footprint<'_> {
+    fn union(&mut self, other: Self) {
+        if let (Self::Members(a), Self::Members(b)) = (*self, other) {
+            *self = Self::Members(a | b);
+        } else if *self != other {
+            *self = Self::Whole;
+        }
+    }
+}
+
 impl Origin<'_> {
     fn term(self, state: &State<'_>) -> String {
         match self {
@@ -892,7 +909,12 @@ impl<'a, 's> Proof<'a, 's> {
                     );
                 }
                 let mut cells = Vec::with_capacity(before.len());
+                let fields = f.write_fields(formal.text);
                 for (j, prior) in before.iter().enumerate() {
+                    if fields.is_some_and(|mask| mask & (1u64 << j) == 0) {
+                        cells.push(prior.clone());
+                        continue;
+                    }
                     let cell = ty.element(&self.program.records, j as u64);
                     let label = ty.cell_label(&self.program.records, formal.text, j);
                     let output = self.variable(
@@ -1358,7 +1380,7 @@ impl<'a, 's> Proof<'a, 's> {
         index: &str,
         chunks: bool,
         stable: &BTreeSet<&str>,
-    ) -> BTreeMap<&'s str, Option<(Origin<'s>, u32)>> {
+    ) -> BTreeMap<&'s str, Footprint<'s>> {
         let mut pending = vec![(body, 0)];
         let mut targets = BTreeSet::new();
         // A child inherits exactly the immutable let bindings preceding it.
@@ -1373,7 +1395,7 @@ impl<'a, 's> Proof<'a, 's> {
             for stmt in block {
                 let depth = locals.len();
                 match &stmt.kind {
-                    Stmt::Store(place, _, _, kind) => {
+                    Stmt::Store(place, column, _, kind) => {
                         let origin = if let StoreIndex::BufferRow(id) = kind
                             && let row = &self.program.exprs[*id]
                             && matches!(row.kind, Expr::Name)
@@ -1386,7 +1408,11 @@ impl<'a, 's> Proof<'a, 's> {
                         } else {
                             None
                         };
-                        targets.insert((self.proc.root(place.text), origin));
+                        let name = self.proc.root(place.text);
+                        let members = self.params.get(name).and_then(|(_, ty)| {
+                            (ty.record.is_some() && !ty.block && !ty.buffer).then(|| 1u64 << column)
+                        });
+                        targets.insert((name, origin, members));
                     }
                     Stmt::Assign(_, id) | Stmt::Let { value: id, .. } | Stmt::Return(id) => {
                         if let Stmt::Let {
@@ -1399,10 +1425,17 @@ impl<'a, 's> Proof<'a, 's> {
                             locals.push(name.text);
                             offsets.insert(name.text, base);
                         }
-                        if let Expr::Call(args) = &self.program.exprs[*id].kind {
-                            for &arg in args {
+                        let expr = &self.program.exprs[*id];
+                        if let Expr::Call(args) = &expr.kind {
+                            for (i, &arg) in args.iter().enumerate() {
                                 if let Expr::Reference(token, true) = self.program.exprs[arg].kind {
-                                    targets.insert((self.proc.root(token.text), None));
+                                    let fields = self
+                                        .program
+                                        .procs
+                                        .iter()
+                                        .find(|f| f.name.text == expr.at.text)
+                                        .and_then(|f| f.write_fields(f.params[i].0.text));
+                                    targets.insert((self.proc.root(token.text), None, fields));
                                 }
                             }
                         }
@@ -1440,13 +1473,14 @@ impl<'a, 's> Proof<'a, 's> {
             key
         };
         let mut changes = BTreeMap::new();
-        for &(name, origin) in &targets {
+        for &(name, origin, members) in &targets {
             let key = root(name);
-            let region = origin.filter(|_| name == key).map(|base| (base, 1));
-            let prior = changes.entry(key).or_insert(region);
-            if *prior != region {
-                *prior = None;
-            }
+            let region = match (key == name, origin, members) {
+                (true, Some(base), _) => Footprint::Prefix(base, 1),
+                (true, None, Some(mask)) => Footprint::Members(mask),
+                _ => Footprint::Whole,
+            };
+            changes.entry(key).or_insert(region).union(region);
         }
         if chunks
             && let Some(Statement {
@@ -1461,15 +1495,15 @@ impl<'a, 's> Proof<'a, 's> {
             // followed by a write through the parent loses the prefix frame.
             if view.writable()
                 && self.params.get(base).is_some_and(|(_, ty)| ty.buffer)
-                && targets.contains(&(key, None))
-                && targets.iter().all(|&(x, _)| x == key || root(x) != base)
+                && targets.contains(&(key, None, None))
+                && targets.iter().all(|&(x, _, _)| x == key || root(x) != base)
                 && start.at.text == "*"
                 && let Expr::Binary(k, size) = start.kind
                 && matches!(self.program.exprs[k].kind, Expr::Name)
                 && self.program.exprs[k].at.text == index
                 && matches!(self.program.exprs[size].kind,Expr::Literal(n) if n==u64::from(view.count))
             {
-                changes.insert(base, Some((Origin::Fixed(0), view.count)));
+                changes.insert(base, Footprint::Prefix(Origin::Fixed(0), view.count));
             }
         }
         changes
@@ -1610,23 +1644,34 @@ impl<'a, 's> Proof<'a, 's> {
                 .or_default()
                 .push(guard.clone());
             if ty.buffer {
-                let span = footprint[name].map(|(origin, size)| {
-                    (
+                let span = if let Footprint::Prefix(origin, size) = footprint[name] {
+                    Some((
                         origin.term(state),
                         format!(
                             "(bvmul ((_ zero_extend 32) {k}) {})",
                             bv(u64::from(size), 64)
                         ),
-                    )
-                });
+                    ))
+                } else {
+                    None
+                };
                 self.buffers.forget_span(name, guard, span);
                 continue;
             }
             let size = ty.cells(&self.program.records);
-            if !self.buffers.charge(size as usize) {
+            let cost = match footprint[name] {
+                Footprint::Members(mask) => mask.count_ones() as usize,
+                _ => size as usize,
+            };
+            if !self.buffers.charge(cost) {
                 continue;
             }
             for j in 0..size {
+                if let Footprint::Members(mask) = footprint[name]
+                    && mask & (1u64 << j) == 0
+                {
+                    continue;
+                }
                 let field = ty.element(&self.program.records, j);
                 let before = self.read_cell(state, name, j);
                 let fresh = self.variable(

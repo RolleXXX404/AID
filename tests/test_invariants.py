@@ -173,7 +173,11 @@ def cases():
     yield RECORD.replace('s.done=i+1;', 's.done=i;'), 'E88'
     yield RECORD.replace('s.done=i+1;', 's.tag=0;s.done=i+1;'), 'E88'
     yield RECORD.replace('s.done=0;', ''), 'E88'
-    yield RECORD.replace(',s.tag==old(s.tag)', ''), 'E72'
+    # The direct store touches only done. Keep the postcondition on tag
+    # and remove just the redundant invariant, then violate the frame.
+    framed = RECORD.replace(',s.tag==old(s.tag)', '')
+    yield framed, 'OK'
+    yield framed.replace('s.done=i+1;', 'if i==0 {s.tag=0;}s.done=i+1;'), 'E72'
     yield PAIR.replace('d[i]=i;', 'd[i]=7;'), 'E88'
     yield PAIR.replace('probe<i=>d[probe]==probe', 'i<=8'), 'E72'
     yield FILL.replace('data[i] = value;', 'data[i] = value; data[65535]=value;'), 'E72'

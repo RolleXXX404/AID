@@ -93,6 +93,7 @@ proc lane(n: u32) -> u32 uses [] ensures [result < 4] {
 }
 @calls|Функции и внутренние процедуры|fn internal requires effects uses вызов эффекты|docs/internal.md|E05 E13 E20 E21 E23 E75 E76 E77 E78 E79
 Объявите помощника раньше вызова. Передайте заём через & или &mut и разрешите эффекты в обеих сигнатурах. Вызывающая сторона обязана доказать requires. После возврата она может использовать только объявленные гарантии помощника. Рекурсия запрещена.
+Для одной записи можно ограничить запись полями через write(s.count, s.tag). Вложенные вызовы обязаны соблюдать тот же предел. Пример с сохранением s.mode находится в examples/systems/field_writes.aid.
 ===
 internal proc save(a: edit view<u32,1>, x: u32) -> u32
     uses [read(a), write(a)] requires [x < 4]
@@ -169,10 +170,10 @@ proc edges(x: u32) -> u32 uses [] {
     return Pair.pack(low=Pair.low(x), high=Pair.high(x));
 }
 @records|Именованные поля и раскладка|record struct layout fields запись поля|docs/records.md|E50 E51 E56 E57
-record описывает именованные поля. Для точных смещений внешнего формата используйте struct с layout и at. Запись соседнего поля сохраняет доказанное ограничение неизменённого счётчика. Передача всей записи в edit может его снять.
+record описывает именованные поля. Для точных смещений внешнего формата используйте struct с layout и at. Эффект write(s.score) разрешает изменить только score. Вызов с write(s) может изменить и счётчик tick. Перечисляйте все разрешённые поля одной записи в одном эффекте.
 ===
 record State { tick: u32; score: u32; }
-proc step(s: edit State) -> u32 uses [read(s), write(s)]
+proc step(s: edit State) -> u32 uses [read(s), write(s.tick, s.score)]
     ensures [result != 0 => unwritten(s),
              result == 0 => s.tick == old(s.tick) + 1] {
     guard s.tick < 512 else return 1;

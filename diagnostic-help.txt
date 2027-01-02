@@ -16,9 +16,9 @@ E17 Prove the divisor is nonzero or use div_checked or rem_checked with a failur
 E18 Declare uses [fp] for floating arithmetic and keep it separate from atomic and linear protocols.
 E19 Use let n: i32 = fit(value) else return ... with a numeric source and explicit integer result type.
 E20 Choose an operation compatible with the resource's declared kind.
-E21 Declare the required effect in uses, including its success code when applicable.
+E21 Check the declared effects in uses, including permitted record fields, callee effects and success codes.
 E22 List every slot and receipt exactly once in ordered [...] after uses.
-E23 Declare each effect on a parameter only once.
+E23 Declare each effect once per parameter. List distinct fields of one record in a single write effect.
 E24 Prove the index is smaller than the row length on every live path.
 E30 Resolve all live resources before exiting, including on failure paths.
 E31 Return the success code declared for this publish or consume effect.

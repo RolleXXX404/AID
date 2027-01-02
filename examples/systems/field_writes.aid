@@ -1,0 +1,27 @@
+record Meter {
+    count: u32;
+    tag: u32;
+    mode: u32;
+}
+
+internal proc mark(item: edit Meter, tag: u32) -> u32
+    uses [read(item), write(item.count, item.tag)]
+    ensures [result == 0, item.tag == tag] {
+    item.count = item.count +% 1;
+    item.tag = tag;
+    return 0;
+}
+
+proc sweep(s: edit Meter) -> u32
+    uses [read(s), write(s.count, s.tag)]
+    ensures [
+        s.mode == old(s.mode),
+        old(s.mode) >= 4 => result == 0 && unwritten(s),
+        old(s.mode) < 4 => result == old(s.mode) + 1
+    ] {
+    guard s.mode < 4 else return 0;
+    for k in 0..79 invariant [k <= 79] {
+        let status = mark(&mut s, k);
+    }
+    return s.mode + 1;
+}

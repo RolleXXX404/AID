@@ -336,7 +336,10 @@ def render(proc, graph: Graph) -> str:
 
     params = ', '.join(param(t, ty) for t, ty in proc.params)
     def effect(op, name, code):
-        text = f'{op.s}({name.s})'
+        subject = name.s
+        if op.s == 'write' and name.s in proc.write_fields:
+            subject = ', '.join(f'{name.s}.{key}' for key in proc.field_names(name.s))
+        text = f'{op.s}({subject})'
         if code is None:
             return text
         label = proc.returns.label(code) if proc.returns else code

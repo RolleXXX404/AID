@@ -1496,7 +1496,9 @@ impl<'s> Checker<'_, 's> {
                                 name.error("E95", "exclusive call borrow needs a writable object")
                             );
                         }
-                        if let Some((prior, first)) = references.insert(key.text, (mutable, name))
+                        let fields = f.write_fields(formal.text);
+                        if let Some((prior, first, _)) =
+                            references.insert(key.text, (mutable, name, fields))
                             && (prior || mutable)
                         {
                             return Err(name
@@ -1516,12 +1518,28 @@ impl<'s> Checker<'_, 's> {
                                 ));
                             }
                         }
+                        if mutable
+                            && let Some(allowed) = self.proc.write_fields(key.text)
+                            && f.effects
+                                .iter()
+                                .any(|e| e.name.text == formal.text && e.at.text == "write")
+                        {
+                            let required = fields.unwrap_or_else(|| u64::MAX >> (64 - ty.count));
+                            if required & !allowed != 0 {
+                                return Err(name.error("E21", format!("call to {} may write outside the declared fields of {}", at.text, key.text))
+                                    .note(*formal, "callee edit parameter"));
+                            }
+                        }
                         continue;
                     }
                     self.typed(state, *id, Some(ty.width), ty.domain, depth + 1)?;
                 }
-                for (root, (mutable, _)) in references {
-                    if mutable {
+                for (root, (mutable, _, fields)) in references {
+                    if let Some(mask) = fields {
+                        state.cells.retain(|(alias, member), _| {
+                            self.proc.root(alias) != root || mask & (1u64 << member) == 0
+                        });
+                    } else if mutable {
                         state.invalidate(self.proc, root);
                     }
                 }
@@ -2120,6 +2138,15 @@ impl<'s> Checker<'_, 's> {
                 if *index >= ty.cells(self.records) {
                     return Err(at.error("E24", "store outside object"));
                 }
+                if let Some(mask) = self.proc.write_fields(name.text)
+                    && mask & (1u64 << index) == 0
+                {
+                    let label = ty.cell_label(self.records, name.text, *index as usize);
+                    return Err(name.error(
+                        "E21",
+                        format!("write to {label} is outside the declared fields"),
+                    ));
+                }
                 let field = ty.element(self.records, *index);
                 self.typed(state, *value, Some(field.width), field.domain, 0)?;
                 if ty.record.is_some() && !ty.block && !ty.buffer {
@@ -2645,7 +2672,11 @@ impl<'s> Checker<'_, 's> {
             return Err(at.error("E83", "induction needs a u32 upper bound within its limit"));
         }
         let mut inner = state.clone();
-        inner.cells.clear();
+        inner.cells.retain(|(name, member), _| {
+            self.proc
+                .write_fields(name)
+                .is_some_and(|mask| mask & (1u64 << member) == 0)
+        });
         inner.compared = None;
         for name in state.mutable.keys() {
             let old = state.scalars[name];

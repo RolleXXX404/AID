@@ -165,6 +165,7 @@ impl<'s> Spaces<'s> {
                             ..item.name
                         },
                         success: None,
+                        fields: None,
                     });
                 }
             }

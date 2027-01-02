@@ -578,6 +578,7 @@ impl<'s> Parser<'s> {
                 at,
                 name: at,
                 success: None,
+                fields: None,
             });
         }
         if !matches!(
@@ -588,6 +589,27 @@ impl<'s> Parser<'s> {
         }
         self.expect("(")?;
         let name = self.name()?;
+        let fields = if at.text == "write" && self.current.text == "." {
+            let mut mask = 0u64;
+            let mut base = name;
+            loop {
+                if base.text != name.text {
+                    return Err(base.error("E23", "use a separate write effect for each record"));
+                }
+                let bit = 1u64 << self.member(base)?;
+                if mask & bit != 0 {
+                    return Err(base.error("E23", "duplicate field in write effect"));
+                }
+                mask |= bit;
+                if !self.accept(",")? {
+                    break;
+                }
+                base = self.name()?;
+            }
+            Some(mask)
+        } else {
+            None
+        };
         self.expect(")")?;
         let success = if matches!(at.text, "publish" | "consume") {
             self.expect("on")?;
@@ -595,7 +617,12 @@ impl<'s> Parser<'s> {
         } else {
             None
         };
-        Ok(Effect { at, name, success })
+        Ok(Effect {
+            at,
+            name,
+            success,
+            fields,
+        })
     }
 
     fn finish_definition(&mut self) -> Result<bool> {
